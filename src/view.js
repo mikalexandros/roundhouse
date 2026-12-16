@@ -37,6 +37,9 @@
     rifle:    { w: 16, back: 0.075, up: 0.012, side: 0.005, pitch: 0.19, yaw: 0.03, roll: 0.06, camP: 0.017, camY: 0.003, camR: 0.01 },
     launcher: { w: 12, back: 0.1, up: 0.028, side: 0.006, pitch: 0.12, yaw: 0.03, roll: 0.05, camP: 0.022, camY: 0.004, camR: 0.012 },
     ray:      { w: 16, back: 0.05, up: 0.01, side: 0.004, pitch: 0.13, yaw: 0.02, roll: 0.05, camP: 0.012, camY: 0.002, camR: 0.008 },
+    stay:     { w: 22, back: 0.03, up: 0.008, side: 0.006, pitch: 0.1, yaw: 0.03, roll: 0.07, camP: 0.005, camY: 0.002, camR: 0.004 },
+    bottle:   { w: 12, back: -0.06, up: 0.05, side: 0.0, pitch: -0.3, yaw: 0.0, roll: 0.05, camP: 0.002, camY: 0, camR: 0 },
+    yeet:     { w: 14, back: 0.07, up: 0.016, side: 0.004, pitch: 0.18, yaw: 0.02, roll: 0.06, camP: 0.016, camY: 0.003, camR: 0.01 },
     knol:     { w: 10, back: 0.13, up: 0.04, side: 0.01, pitch: 0.32, yaw: 0.05, roll: 0.1, camP: 0.035, camY: 0.006, camR: 0.02 },
   };
   // Magazine reloads: how far the gun rolls and tips to show the well, and where the free hand goes.
@@ -50,6 +53,7 @@
   const ADS = {
     pistol: { z: -0.5, near: 0 }, smg: { z: -0.56, near: 0.38 }, shotgun: { z: -0.54, near: 0.31 }, rifle: { z: -0.54, near: 0.3 },
     launcher: { z: -0.64, near: 0.56 }, ray: { z: -0.6, near: 0 }, knol: { z: -0.56, near: 0 },
+    stay: { z: -0.5, near: 0 }, bottle: { z: -0.48, near: 0 }, yeet: { z: -0.6, near: 0 },
   };
   // Reload/animation channels: gun x y z, pitch yaw roll, free hand x y z, trigger hand x y z.
   const CH = 12;
@@ -226,7 +230,7 @@
       const group = new THREE.Group();
       const gun = RH.models.weapon(kit, type);
       // Guns are drawn smaller in hand so they do not fill the view.
-      const size = { pistol: 0.86, smg: 0.74, shotgun: 0.74, rifle: 0.7, launcher: 0.68, ray: 0.66, knol: 0.58 }[type];
+      const size = { pistol: 0.86, smg: 0.74, shotgun: 0.74, rifle: 0.7, launcher: 0.68, ray: 0.66, knol: 0.58, stay: 0.86, bottle: 0.9, yeet: 0.64 }[type] || 0.74;
       gun.scale.setScalar(size);
       group.add(gun);
       const up = new THREE.Vector3(0, 1, 0);
@@ -252,7 +256,7 @@
       arm(-0.025 * size, -0.06 * size, 0.008, -1, -0.5, 0.42);
       into = support;
       if (type === 'knol') arm(0.25 * size, -0.12 * size, -0.012, -0.75, -0.55, -0.8);
-      else if (type === 'pistol' || type === 'ray') arm(-0.01 * size, -0.09 * size, -0.032, -0.75, -0.52, -0.82);
+      else if (type === 'pistol' || type === 'ray' || type === 'yeet' || type === 'bottle' || type === 'stay') arm(-0.01 * size, -0.09 * size, -0.032, -0.75, -0.52, -0.82);
       else arm((type === 'launcher' ? 0.24 : 0.28) * size, -0.035 * size, -0.012, -0.75, -0.55, -0.8);
       group.rotation.y = Math.PI / 2;
       group.userData.muzzle = gun.userData.muzzle * size;
@@ -310,8 +314,11 @@
         if (k.gone) continue;
         seen.add(k.id);
         let p = this.pickups.get(k.id);
+        // A loot spot that rolled something new gets a new model.
+        if (p && p.item !== k.item) { this.scene.remove(p.root); p = null; }
         if (!p) {
           p = RH.models.pickup(this.world.kit, k.item);
+          p.item = k.item;
           this.scene.add(p.root);
           this.pickups.set(k.id, p);
         }
@@ -319,7 +326,7 @@
         const on = k.active;
         p.spin.visible = p.halo.visible = p.tag.visible = on;
         p.ringMat.opacity = on ? 0.9 : 0.28;
-        p.fill.scale.setScalar(on ? 1 : Math.max(0.02, 1 - k.timer / RH.RESPAWN[k.item]));
+        p.fill.scale.setScalar(on ? 1 : Math.max(0.02, 1 - k.timer / (k.wait || RH.RESPAWN[k.item] || 10)));
         p.fill.material.opacity = on ? 0.16 + 0.08 * Math.sin(this.time * 4) : 0.14;
         const model = p.spin.children[0];
         if (model.userData.animate) model.userData.animate(dt, 1, 0);
@@ -478,7 +485,7 @@
       if (eye.lower > 0) low = Math.max(low, smooth(eye.lower));
       const loose = 1 - a * 0.85, still = 1 - a * 0.7;
       const br = Math.sin(t * 1.7), br2 = Math.sin(t * 0.85 + 1.3), arc = Math.sin(Math.PI * a);
-      const small = vt === 'pistol';
+      const small = vt === 'pistol' || vt === 'stay' || vt === 'bottle';
       const hipX = small ? 0.14 : 0.17, hipY = small ? -0.15 : -0.165, hipZ = small ? -0.52 : -0.5;
       // The sight line runs through the middle of the screen for every gun.
       const adsY = -gun.sight, adsZ = ADS[vt].z;
@@ -495,7 +502,10 @@
       gun.limbs.position.y = -a * 0.075;
       gun.support.position.set(an[6], an[7], an[8]);
       gun.main.position.set(an[9], an[10], an[11]);
-      if (gun.animate) gun.animate(dt, 1 - p.blastCool / p.blastTotal, vt === 'knol' ? p.charge / w.charge : 0);
+      if (gun.animate) {
+        if (vt === 'yeet') gun.animate(dt, 1 - RH.clamp(p.cool / w.rate, 0, 1), 0, p.weapon && p.weapon.type === 'yeet' ? p.weapon.ammo / w.ammo : 0);
+        else gun.animate(dt, 1 - p.blastCool / p.blastTotal, vt === 'knol' ? p.charge / w.charge : 0);
+      }
       eye.ads = a;
       eye.vmCam.fov = 54 - a * (vt === 'rifle' ? 6 : 4);
       const a4 = a * a * a * a;
@@ -512,7 +522,7 @@
 
       const power = vt === 'knol';
       const firing = !game.over && p.alive && p.shotType === vt && game.time - p.shotAt < (power ? 0.16 : 0.055);
-      eye.flash.visible = firing && vt !== 'ray';
+      eye.flash.visible = firing && vt !== 'ray' && vt !== 'bottle' && vt !== 'yeet';
       if (eye.flash.visible && dt > 0) {
         const size = (power ? 0.7 : vt === 'shotgun' || vt === 'launcher' ? 0.34 : 0.2) * (0.8 + Math.random() * 0.4) * (1 - a * 0.5);
         eye.flash.material.color.setHex(power ? 0xff3818 : 0xffc068);
@@ -521,7 +531,7 @@
         eye.flash.material.rotation = Math.random() * Math.PI * 2;
       }
       eye.flashLight.intensity = firing ? (power ? 5 : 2.2) : p.charge > 0 ? 1.4 : 0;
-      eye.flashLight.color.setHex(vt === 'ray' ? 0xb0ff40 : power ? 0xff3818 : 0xffb050);
+      eye.flashLight.color.setHex(vt === 'ray' ? 0xb0ff40 : vt === 'yeet' ? 0x40b0ff : power ? 0xff3818 : 0xffb050);
       eye.charge.visible = !game.over && p.alive && p.charge > 0 && vt === type;
       if (eye.charge.visible) {
         const size = 0.06 + (p.charge / w.charge) * (power ? 0.34 : 0.2) + Math.random() * 0.03;

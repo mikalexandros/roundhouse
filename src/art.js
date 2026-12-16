@@ -829,13 +829,17 @@
     return c;
   }
 
-  function pad(ray) {
+  // hue: optional colour for a special item's pad.
+  function pad(ray, hue) {
     const c = canvas(256, 256), g = c.getContext('2d');
-    ring(g, 128, 128, 112, ray ? '#c6ff4f' : '#e8dfc4', 10);
-    ring(g, 128, 128, 92, ray ? 'rgba(198,255,79,.5)' : 'rgba(232,223,196,.45)', 3);
+    const col = hue || (ray ? '#c6ff4f' : '#e8dfc4');
+    ring(g, 128, 128, 112, col, 10);
+    g.globalAlpha = 0.5;
+    ring(g, 128, 128, 92, col, 3);
+    g.globalAlpha = 1;
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * TAU;
-      line(g, 128 + Math.cos(a) * 94, 128 + Math.sin(a) * 94, 128 + Math.cos(a) * 110, 128 + Math.sin(a) * 110, ray ? '#c6ff4f' : '#e8dfc4', 7);
+      line(g, 128 + Math.cos(a) * 94, 128 + Math.sin(a) * 94, 128 + Math.cos(a) * 110, 128 + Math.sin(a) * 110, col, 7);
     }
     return c;
   }

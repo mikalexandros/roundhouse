@@ -211,7 +211,13 @@
       else if (weapon === 'rifle') { this.hiss(0.62 * v, 0.2, 4400, 'lowpass'); this.tone(0.36 * v, 0.15, 210, 44, 'square'); this.hiss(0.22 * v, 0.015, 8000, 'highpass'); this.hiss(0.14 * v, 0.4, 900, 'lowpass', null, 0, 0.08); }
       else if (weapon === 'launcher') { this.hiss(0.42 * v, 0.38, 700, 'lowpass'); this.tone(0.3 * v, 0.3, 110, 50, 'sawtooth'); this.hiss(0.16 * v, 0.5, 2400, 'bandpass', null, 0.7, 0.04); }
       else if (weapon === 'knol') { this.hiss(1 * v, 0.6, 900, 'lowpass'); this.tone(0.8 * v, 0.7, 170, 24, 'sawtooth'); this.tone(0.6 * v, 0.9, 70, 22, 'sine'); this.tone(0.3 * v, 0.4, 1800, 130, 'square'); this.hiss(0.3 * v, 0.5, 5000, 'highpass'); }
-      else if (weapon === 'ray') { this.tone(0.3 * v, 0.35, 1500, 110, 'sawtooth'); this.tone(0.22 * v, 0.42, 760, 70, 'square'); this.hiss(0.2 * v, 0.25, 6000, 'highpass'); }
+      else if (weapon === 'ray') { this.tone(0.42 * v, 0.4, 1700, 90, 'sawtooth'); this.tone(0.3 * v, 0.5, 760, 50, 'square'); this.hiss(0.26 * v, 0.28, 6000, 'highpass'); this.tone(0.2 * v, 0.3, 90, 40, 'sine'); }
+      // A wet pop: an eyeball leaving the barrel.
+      else if (weapon === 'stay') { this.tone(0.24 * v, 0.08, 520, 140, 'sine'); this.hiss(0.24 * v, 0.06, 1400, 'bandpass', null, 2); this.tone(0.1 * v, 0.05, 1200, 600, 'triangle', null, 0.02); }
+      // A swish of the arm.
+      else if (weapon === 'bottle') { this.hiss(0.18 * v, 0.22, 900, 'bandpass', null, 1.2); }
+      // A howl that rises.
+      else if (weapon === 'yeet') { this.tone(0.28 * v, 0.55, 380, 980, 'sawtooth', null, 0, 0.05); this.tone(0.18 * v, 0.5, 760, 1900, 'triangle', null, 0.03); this.hiss(0.22 * v, 0.3, 3000, 'bandpass', null, 1); }
     }
 
     // A round that passes close by snaps past the ear.
@@ -275,6 +281,21 @@
           this.wet = 0.4;
           this.hiss(0.95 * v, 0.8, 620, 'lowpass', pan); this.tone(0.7 * v, 0.6, 110, 24, 'sine', pan); this.hiss(0.25 * v, 0.3, 2800, 'lowpass', pan);
           this.hiss(0.12 * v, 1.1, 300, 'lowpass', pan, 0, 0.12);
+        } else if (ev.type === 'flashbang') {
+          // Glass breaking, then a sharp crack.
+          this.wet = 0.3;
+          for (let i = 0; i < 5; i++) this.tone(0.08 * v, 0.12, 2400 + i * 700, 2000 + i * 600, 'triangle', pan, i * 0.012);
+          this.hiss(0.4 * v, 0.12, 5200, 'highpass', pan);
+          this.hiss(0.7 * v, 0.35, 1800, 'bandpass', pan, 0.8, 0.02);
+        } else if (ev.type === 'blind' && ear && ev.id === ear.id) {
+          // Ears ring while the eyes are gone.
+          this.mf = 0;
+          this.tone(0.07 * base, Math.min(3, ev.t), 3900, 3850, 'sine', 0);
+        } else if (ev.type === 'stun') {
+          this.tone(0.14 * v, 0.18, 900, 300, 'square', pan); this.tone(0.1 * v, 0.2, 1400, 1300, 'triangle', pan, 0.05);
+        } else if (ev.type === 'yeet') {
+          this.wet = 0.35;
+          this.tone(0.3 * base, 0.6, 300, 1600, 'sawtooth', pan, 0, 0.04); this.hiss(0.3 * base, 0.5, 2200, 'bandpass', pan, 1);
         } else if (ev.type === 'hit') this.hit(ev, ear, base, pan);
         else if (ev.type === 'death') this.death(ev, ear, base, pan);
         else if (ev.type === 'impact') {

@@ -134,7 +134,7 @@
   // ---------- state on the wire ----------
   const P_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'aim', 'pitch', 'hp', 'alive', 'respawn', 'score', 'cool', 'charge', 'dashT', 'dashCd', 'dashX', 'dashY', 'invuln', 'ground',
     'ads', 'bloom', 'punchP', 'punchY', 'shots', 'reload', 'pistolMag', 'blaster', 'slot', 'blastCool', 'blastTotal', 'walk', 'stride', 'recoil', 'flash', 'lastHit', 'shotAt', 'shotType',
-    'lastHitHead', 'fireBuf', 'jumpBuf', 'coyote', 'fireHeld', 'jumpHeld', 'dashHeld', 'swapHeld', 'reloadHeld', 'cycleHeld', 'rewarded'];
+    'lastHitHead', 'fireBuf', 'jumpBuf', 'coyote', 'fireHeld', 'jumpHeld', 'dashHeld', 'swapHeld', 'reloadHeld', 'cycleHeld', 'rewarded', 'stun', 'blind', 'yeetAt', 'hand'];
   // Movement fields replayed by the guest's prediction.
   const MOVE_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'aim', 'pitch', 'walk', 'stride', 'ground', 'dashT', 'dashCd', 'dashX', 'dashY', 'dashHeld', 'jumpBuf', 'jumpHeld', 'coyote', 'ads'];
   const r3 = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 1000) / 1000 : v);
@@ -145,7 +145,7 @@
       return [o, p.weapon ? [p.weapon.type, p.weapon.ammo, p.weapon.mag] : null, p.dealt ? [r3(p.dealt.t), p.dealt.head, r3(p.dealt.dmg), p.dealt.kill, p.dealt.weapon] : null];
     });
     const shots = game.projectiles.map((b) => [b.x, b.y, b.z, b.vx, b.vy, b.vz, b.ox, b.oy, b.oz, b.life, b.max, b.born, b.owner, b.type, b.dmg].map(r3));
-    const items = game.pickups.map((k) => [k.id, r3(k.x), r3(k.y), k.item, k.active ? 1 : 0, r3(k.timer), k.dropped ? 1 : 0, k.gone ? 1 : 0, k.center ? 1 : 0, k.ammo, k.mag, r3(k.ttl)]);
+    const items = game.pickups.map((k) => [k.id, r3(k.x), r3(k.y), k.item, k.active ? 1 : 0, r3(k.timer), k.dropped ? 1 : 0, k.gone ? 1 : 0, k.center ? 1 : 0, k.ammo, k.mag, r3(k.ttl), r3(k.wait)]);
     const props = game.crates.concat(game.barrels).map((o) => (o.dead ? 1 : 0));
     const tt = game.turntable;
     return { t: 'st', ack, time: r3(game.time), over: game.over, winner: game.winner, players, shots, items, props,
@@ -163,7 +163,7 @@
       p.dealt = d ? { t: d[0], head: d[1], dmg: d[2], kill: d[3], weapon: d[4] } : null;
     });
     game.projectiles = s.shots.map((a) => ({ x: a[0], y: a[1], z: a[2], vx: a[3], vy: a[4], vz: a[5], ox: a[6], oy: a[7], oz: a[8], life: a[9], max: a[10], born: a[11], owner: a[12], type: a[13], dmg: a[14] }));
-    game.pickups = s.items.map((a) => ({ id: a[0], x: a[1], y: a[2], item: a[3], active: !!a[4], timer: a[5], dropped: !!a[6], gone: !!a[7], center: !!a[8], ammo: a[9], mag: a[10], ttl: a[11] }));
+    game.pickups = s.items.map((a) => ({ id: a[0], x: a[1], y: a[2], item: a[3], active: !!a[4], timer: a[5], dropped: !!a[6], gone: !!a[7], center: !!a[8], ammo: a[9], mag: a[10], ttl: a[11], wait: a[12] }));
     const props = game.crates.concat(game.barrels);
     s.props.forEach((dead, i) => {
       const o = props[i];
