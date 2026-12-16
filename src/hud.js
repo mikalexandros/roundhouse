@@ -328,8 +328,13 @@
           pane.danceTag.style.opacity = Math.min(1, me.dance * 2.5).toFixed(2);
           pane.danceTag.style.transform = `translate(-50%,-50%) scale(${(1 + 0.12 * pulse).toFixed(3)}) rotate(${(Math.sin(game.time * Math.PI * 2.05) * 8).toFixed(1)}deg)`;
           pane.danceTag.style.color = `rgb(${c1})`;
-          pane.danceTag.textContent = 'DANCE! ' + Math.ceil(me.dance);
-        } else if (pane.wasDancing) { pane.disco.style.opacity = 0; pane.danceTag.style.opacity = 0; }
+          const MOVES = ['DISCO', 'RUNNING MAN', 'ROBOT', 'WAVE', 'HYPE'];
+          const move = MOVES[((me.danceMove | 0) + Math.floor(Math.max(0, (me.danceLen || 0) - me.dance) / 2.4)) % 5];
+          const html = 'DANCE! ' + Math.ceil(me.dance) + '<div style="font-size:20px;margin-top:8px;letter-spacing:.3em">' + move + '</div>';
+          if (pane.danceHtml !== html) { pane.danceHtml = html; pane.danceTag.innerHTML = html; }
+          pane.danceTag.style.textAlign = 'center';
+          pane.cross.style.opacity = 0;
+        } else if (pane.wasDancing) { pane.disco.style.opacity = 0; pane.danceTag.style.opacity = 0; pane.cross.style.opacity = ''; }
         pane.wasDancing = dancing;
         text(pane.gun, w.name);
         text(pane.reserve, power || (me.weapon && !w.mag) ? '' : me.weapon ? '/ ' + (me.weapon.ammo - me.weapon.mag) : '/ ∞');

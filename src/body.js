@@ -1339,6 +1339,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     function alive(p, dt, floor) {
       model.equip(RH.heldType(p));
       const held = guns[model.type];
+      // Dancing to a Booget bomb: the weapon is put away while the hands are busy.
+      held.visible = !(RH.skeleton.danceK && RH.skeleton.danceK(p) > 0.5);
       if (held.userData.animate) held.userData.animate(dt, 1 - p.blastCool / p.blastTotal, p.charge / RH.WEAPONS.knol.charge);
       // The loot guns animate themselves from the same state the first-person view uses.
       if (held.userData.tick) {

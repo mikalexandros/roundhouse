@@ -705,7 +705,30 @@
         const tumble = p.flyT > 0 ? smoother(fk) * Math.PI * 2 : 0;
         cam.rotation.set(pitch + p.punchP + eye.cp.x + by + jx + rx + Math.sin(Math.PI * fk) * 0.25 - dPitch, eye.yaw - p.punchY + eye.cyw.x + bx + jy + ry,
           eye.roll * (1 - a) + eye.cr.x + 0.0022 * amp * sway + reel * Math.sin(t * 1.7) * 0.07 + tumble + dRoll);
+        // Made to dance: the camera pulls out in front so you watch yourself, circles slowly to
+        // the beat, and comes back in just before the dance ends. Walls push it closer.
+        eye.danceCam = follow(eye.danceCam || 0, p.dance > 0.45 ? 1 : 0, p.dance > 0.45 ? 4.5 : 9, dt);
+        if (eye.danceCam > 0.002) {
+          const THREE = this.THREE;
+          const tv = eye.tv || (eye.tv = { q0: new THREE.Quaternion(), q1: new THREE.Quaternion(), pos: new THREE.Vector3(), at: new THREE.Vector3() });
+          const k = smoother(eye.danceCam);
+          tv.q0.copy(cam.quaternion);
+          const dt0 = Math.max(0, (p.danceLen || 0) - p.dance);
+          const ang = p.aim + Math.PI * 0.82 + dt0 * 0.42 + Math.sin(dt0 * Math.PI * 2.05 * 0.5) * 0.05;
+          const want = 115, hgt = 26;
+          const ex = p.x, ey = p.y, ez = p.z + 52;
+          const cx = ex + Math.cos(ang) * want, cy = ey + Math.sin(ang) * want, cz = ez + hgt;
+          const hit = game.raycast3 ? game.raycast3(ex, ey, ez, cx, cy, cz) : null;
+          const reach = hit ? Math.max(0.25, hit.t - 0.12) : 1;
+          tv.pos.set((ex + (cx - ex) * reach) * M, (ez + (cz - ez) * reach) * M, (ey + (cy - ey) * reach) * M);
+          tv.at.set(p.x * M, (p.z + 44) * M, p.y * M);
+          cam.position.lerp(tv.pos, k);
+          cam.lookAt(tv.at);
+          tv.q1.copy(cam.quaternion);
+          cam.quaternion.copy(tv.q0).slerp(tv.q1, k);
+        }
       } else {
+        eye.danceCam = 0;
         // Slump and turn to whoever did it.
         eye.deadT += dt;
         const k = Math.min(1, eye.deadT * 2.2);
@@ -809,7 +832,9 @@
         cam.fov = (2 * Math.atan(Math.tan((RH.clamp(fit, 54, 76) * RAD) / 2) * (alive ? eye.zoom : 1))) / RAD + eye.fov;
         cam.updateProjectionMatrix();
         eye.vmCam.updateProjectionMatrix();
-        this.fighters[id].root.visible = false;
+        // Your own body is drawn only while the dance camera has pulled out to show it.
+        const outside = alive && (eye.danceCam || 0) > 0.06;
+        this.fighters[id].root.visible = outside;
         this.fighters[1 - id].root.visible = true;
         const y = this.h - r.y - r.h;
         renderer.setViewport(r.x, y, r.w, r.h);
@@ -818,7 +843,7 @@
         renderer.clear();
         renderer.render(this.scene, cam);
         if (!alive) continue;
-        if (!eye.scoped) {
+        if (!eye.scoped && !outside) {
           renderer.clearDepth();
           renderer.render(eye.vm, eye.vmCam);
         }

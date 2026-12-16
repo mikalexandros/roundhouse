@@ -569,11 +569,9 @@ globalThis.RH.STAY_URL = '';</script>
     d.cant = 0;
     // Caught by a Booget bomb: the time left is the clock, so the dance (and the hitboxes on it)
     // is the same on every screen. k fades it in and out; beat runs about two steps a second.
-    const dw = RH.WEAPONS && RH.WEAPONS.boogie;
-    if (p.dance > 0 && dw) {
-      d.danceK = Math.min(1, p.dance * 3, (dw.dance - p.dance) * 5 + 0.15);
-      d.danceT = (dw.dance - p.dance) * Math.PI * 2.05;
-    } else { d.danceK = 0; d.danceT = 0; }
+    d.danceK = danceK(p);
+    d.danceT = d.danceK > 0 ? Math.max(0, (p.danceLen || 0) - p.dance) : 0;
+    d.danceM = p.danceMove | 0;
     return d;
   }
 
@@ -681,10 +679,9 @@ globalThis.RH.STAY_URL = '';</script>
     // Turn-on-the-spot shuffle: a little lift when the feet re-align.
     if (d.shuffle) fZ += Math.max(0, Math.sin(Math.PI * clamp(d.shuffle * 2 - (side > 0 ? 0 : 1), 0, 1))) * 3;
     // Dancing: step-touch, one foot lifts and taps out to the side on each beat.
-    if (d.danceK > 0) {
-      const st = Math.max(0, Math.sin(d.danceT + (side > 0 ? 0 : Math.PI)));
-      fZ += st * 2.6 * d.danceK;
-      fR += side * st * 2.2 * d.danceK;
+    if (d.danceK > 0 && d.dancePose) {
+      const o = side > 0 ? d.dancePose.fr : d.dancePose.fl, k = d.danceK;
+      fF += o[0] * k; fR += o[1] * k; fZ += (o[2] + d.dancePose.lift) * k;
     }
     // Airborne: tuck while rising, reach down when falling.
     if (d.air > 0) {
@@ -720,6 +717,107 @@ globalThis.RH.STAY_URL = '';</script>
     place(toe, ankle, footF, R.footLen - 1, 0, -R.ankle + 1.2);
   }
 
+  // ---------- Booget bomb dances ----------
+  // How far into a dance the body is (0 none, 1 fully): in over a quarter second, out over the
+  // last 0.4 s. Above 0.5 the weapon is put away and the hands are free.
+  function danceK(p) {
+    if (!(p.dance > 0)) return 0;
+    const t = (p.danceLen || 0) - p.dance;
+    return Math.min(1, p.dance * 2.5, t * 4);
+  }
+  const BPS = 2.05; // beats a second (the disco beat in audio.js is 123 a minute)
+  const DANCES = 5, ROUTINE = 2.4; // routines change every 2.4 s, so a dance runs through two or three
+  // A pose: wrists (forward, right, up from the chest, in the chest frame), body angles, pelvis
+  // drop, a jump for the whole body, and foot offsets (forward, right, up) for each foot.
+  const newPose = () => ({ wr: [0, 0, 0], wl: [0, 0, 0], pz: 0, lift: 0, pr: 0, py: 0, sy: 0, cy: 0, cp: 0, cr: 0, hy: 0, hp: 0, hr: 0, fl: [0, 0, 0], fr: [0, 0, 0] });
+  const PA = newPose(), PB = newPose(), PD = newPose();
+  const zeroPose = (o) => {
+    o.pz = o.lift = o.pr = o.py = o.sy = o.cy = o.cp = o.cr = o.hy = o.hp = o.hr = 0;
+    for (const v of [o.wr, o.wl, o.fl, o.fr]) v[0] = v[1] = v[2] = 0;
+    return o;
+  };
+  const sm = (k) => k * k * (3 - 2 * k);
+  const snap = (k) => { k = clamp(k, 0, 1); const c = 2.2; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+  const lerp3 = (o, a, b, k) => set(o, a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k);
+  // The robot's four stops: right wrist, left wrist, chest yaw, head yaw, head pitch.
+  const ROBOT = [
+    [[11, 10, -3], [11, -10, -3], 0, 0, 0],
+    [[3, 12, 11], [11, -10, -3], 0.45, 0.7, -0.1],
+    [[11, 10, -3], [3, -12, 11], -0.45, -0.7, -0.1],
+    [[13, 4, 5], [13, -4, 5], 0, 0, 0.3],
+  ];
+  function routine(m, t, o) {
+    zeroPose(o);
+    const B = t * BPS, n = Math.floor(B), ph = B - n, TAU2 = Math.PI * 2;
+    // Knees give on every beat.
+    const dip = 0.5 + 0.5 * Math.cos(TAU2 * B);
+    if (m === 0) {
+      // Disco point: the right hand stabs up and out, then sweeps down across the hips, two
+      // beats each way; the left hand rests on the hip; hips swing to the pointing side.
+      const up = n % 2 === 0;
+      const k = sm(clamp(ph / 0.3, 0, 1)), u = up ? k : 1 - k;
+      lerp3(o.wr, [9, -7, -15], [7, 15, 23], u);
+      set(o.wl, 1, -9.5, -9);
+      const sw = u * 2 - 1;
+      o.pr = 0.14 * sw; o.cr = -0.12 * sw; o.cy = 0.22 * sw; o.py = 0.1 * sw;
+      o.hp = -0.45 * u + 0.25 * (1 - u); o.hy = 0.3 * sw; o.hr = 0.1 * sw;
+      o.pz = 1.6 * dip;
+      // The foot on the low side taps out.
+      const tap = Math.sin(Math.PI * ph);
+      if (up) { o.fl[1] = -3 * tap; o.fl[2] = 2 * tap; } else { o.fr[1] = 3 * tap; o.fr[2] = 2 * tap; }
+    } else if (m === 1) {
+      // Running man: one knee drives up while the other foot slides back, swapping each beat;
+      // fists pump at the chest against the legs.
+      const a = Math.sin(Math.PI * B), up = Math.max(0, a), dn = Math.max(0, -a);
+      o.fr[2] = 9 * up; o.fr[0] = 3 * up - 7 * dn;
+      o.fl[2] = 9 * dn; o.fl[0] = 3 * dn - 7 * up;
+      set(o.wr, 7 - 7 * a, 7, -5 + 4 * dn);
+      set(o.wl, 7 + 7 * a, -7, -5 + 4 * up);
+      o.cp = 0.14; o.cy = 0.16 * a; o.py = -0.08 * a; o.hp = 0.12 + 0.1 * dip;
+      o.pz = 2.4 * (1 - Math.abs(a)) + 0.6;
+    } else if (m === 2) {
+      // Robot: stiff stops, one per beat, each snapped into with a little overshoot.
+      const P0 = ROBOT[(n + 3) % 4], P1 = ROBOT[n % 4], k = snap(ph / 0.16);
+      lerp3(o.wr, P0[0], P1[0], k); lerp3(o.wl, P0[1], P1[1], k);
+      o.cy = P0[2] + (P1[2] - P0[2]) * k;
+      o.hy = P0[3] + (P1[3] - P0[3]) * k;
+      o.hp = P0[4] + (P1[4] - P0[4]) * k;
+      o.pz = 0.8 * Math.max(0, 1 - ph / 0.2);
+    } else if (m === 3) {
+      // Arm wave: arms out to the sides, a ripple runs from one hand through the chest to the
+      // other and back; the body rolls with it.
+      const w = TAU2 * B * 0.5;
+      set(o.wl, 2, -21, 4 + 6 * Math.sin(w));
+      set(o.wr, 2, 21, 4 + 6 * Math.sin(w - 2.2));
+      o.cr = 0.14 * Math.sin(w - 1.1); o.pr = -0.06 * Math.sin(w - 1.1);
+      o.cp = 0.07 * Math.sin(TAU2 * B); o.hr = 0.18 * Math.sin(w - 1.4); o.hy = 0.15 * Math.sin(w - 1.1);
+      o.pz = 1.4 * dip;
+      o.fl[1] = -1.5; o.fr[1] = 1.5;
+    } else {
+      // Hype: jumping on the beat, both fists pumping over the head, head banging.
+      const hop = Math.sin(Math.PI * ph);
+      o.lift = 5.5 * hop;
+      o.pz = 2.6 * Math.max(0, 1 - hop * 1.6);
+      const pump = Math.sin(TAU2 * B);
+      set(o.wr, 4, 6, 20 + 4 * pump); set(o.wl, 4, -6, 20 + 4 * pump);
+      o.hp = 0.4 * dip - 0.15; o.cp = -0.06 + 0.08 * dip;
+      o.fl[2] = o.fr[2] = 1.5 * hop; o.fl[1] = -1.2 * hop; o.fr[1] = 1.2 * hop;
+    }
+    return o;
+  }
+  // The pose at time t into dance m: routines change every ROUTINE seconds, cross-fading.
+  function dancePose(m, t) {
+    const idx = Math.floor(t / ROUTINE), tl = t - idx * ROUTINE;
+    const cur = (m + idx) % DANCES;
+    routine(cur, t, PA);
+    if (idx === 0 || tl >= 0.35) return PA;
+    routine((m + idx - 1) % DANCES, t, PB);
+    const k = sm(tl / 0.35), o = zeroPose(PD);
+    for (const key of ['pz', 'lift', 'pr', 'py', 'sy', 'cy', 'cp', 'cr', 'hy', 'hp', 'hr']) o[key] = PB[key] + (PA[key] - PB[key]) * k;
+    for (const key of ['wr', 'wl', 'fl', 'fr']) lerp3(o[key], PB[key], PA[key], k);
+    return o;
+  }
+
   const tmpD = {};
   function pose(p, out) {
     out = out || create();
@@ -741,24 +839,27 @@ globalThis.RH.STAY_URL = '';</script>
     // Run: lowest at mid-stance, highest in the flight. Walk: highest over the planted leg.
     const bob = m * (run * 1.2 * -Math.cos(Math.PI * 2 * (ph2 - s * FRONT)) + (1 - run) * 1.1 * -Math.cos(Math.PI * 2 * (ph2 - Math.max(0, s - 0.5) / 2)));
     // Knees always a touch soft (an athletic stance, never locked straight), lower in a run.
-    const dk = d.danceK || 0, dT = d.danceT || 0;
-    const dSway = Math.sin(dT) * dk, dBob = Math.abs(Math.sin(dT)) * dk;
-    const pelvisZ = -1.4 * dBob + R.pelvis - 0.9 * (1 - d.air) - 1.0 * run * m - 0.6 * d.ads - d.squat + bob - 0.6 * d.air;
+    const dk = d.danceK || 0;
+    const DP = dk > 0 ? dancePose(d.danceM | 0, d.danceT || 0) : zeroPose(PD);
+    d.dancePose = dk > 0 ? DP : null;
+    const pelvisZ = (DP.lift - DP.pz) * dk + R.pelvis - 0.9 * (1 - d.air) - 1.0 * run * m - 0.6 * d.ads - d.squat + bob - 0.6 * d.air;
     const swingSide = Math.sin(Math.PI * 2 * d.phase);
     const H = HOLD[d.type] || HOLD.smg;
     // Long guns blade the chest: the left shoulder comes forward to reach the fore-end.
     const tw = d.flinchY + H.twist * (1 - 0.35 * m) * (1 - 0.5 * d.air);
-    frame(FP, d.legYaw * 0.55 + d.stanceYaw * 0.6 + tw * 0.25 + swingSide * 0.12 * m * (1 - d.air), d.lean * 0.45 + d.squat * 0.012, d.roll * 0.3 + swingSide * 0.035 * m + 0.13 * dSway);
+    frame(FP, d.legYaw * 0.55 + d.stanceYaw * 0.6 + tw * 0.25 + swingSide * 0.12 * m * (1 - d.air) + DP.py * dk, d.lean * 0.45 + d.squat * 0.012, d.roll * 0.3 + swingSide * 0.035 * m + DP.pr * dk);
     const pelvis = set(out.pelvis, 0, 0, pelvisZ);
     // Spine and chest: lean into motion, face the aim, look up and down partly with the back.
-    frame(FS, d.legYaw * 0.2 + tw * 0.55 + 0.15 * dSway, d.lean * 0.8 + 0.03 - q * 0.12 + d.flinchP * 0.6 - 0.05 * dk, d.roll * 0.7 + d.flinchR * 0.6 - 0.1 * dSway);
-    frame(FC, tw + 0.3 * dSway, d.lean + 0.06 - q * 0.28 + d.flinchP + breathe * 0.01 + d.ads * 0.04 - 0.08 * dk, d.roll + d.flinchR - d.ads * 0.03 - 0.16 * dSway);
+    // Dancing, the gun's aim no longer bends the back: the dance does.
+    const qb = q * (1 - dk);
+    frame(FS, d.legYaw * 0.2 + tw * 0.55 + (DP.py + DP.cy * 0.4) * dk, d.lean * 0.8 + 0.03 - qb * 0.12 + d.flinchP * 0.6 + DP.cp * 0.4 * dk, d.roll * 0.7 + d.flinchR * 0.6 + (DP.pr + DP.cr * 0.4) * dk);
+    frame(FC, tw * (1 - dk) + (DP.py + DP.cy) * dk, d.lean + 0.06 - qb * 0.28 + d.flinchP + breathe * 0.01 + d.ads * 0.04 + DP.cp * dk, d.roll + d.flinchR - d.ads * 0.03 + (DP.pr + DP.cr) * dk);
     const chest = place(out.chest, pelvis, FS, 0, 0, R.chest - R.pelvis);
     const neck = place(out.neck, chest, FC, 0.4, 0, R.neck - R.chest + breathe * 0.12);
     // Head follows the aim, cants onto the stock when aiming.
     // Head pitch is absolute (body pitch already applied to the neck); head centre sits above and ahead.
     const hp = -q * 0.9 + d.ads * 0.08 + d.flinchP * 0.6;
-    frame(FH, d.flinchY * 0.4 - 0.2 * dSway, hp - 0.12 * dBob, d.ads * 0.12 + d.flinchR * 0.8 + d.cant + 0.22 * dSway);
+    frame(FH, d.flinchY * 0.4 + (DP.py + DP.cy + DP.hy) * dk, hp * (1 - dk) + DP.hp * dk, d.ads * 0.12 + d.flinchR * 0.8 + d.cant + DP.hr * dk);
     place(out.head, neck, FH, 0.9, 0.35 * d.ads, R.head - R.neck);
 
     // Hips and legs.
@@ -811,11 +912,6 @@ globalThis.RH.STAY_URL = '';</script>
     }
     handFrame(hl, T[0], T[1]);
     const wL = place(out.wristL, sup, hl, -HAND_A, -HAND_B, 0);
-    // Dancing: whatever is in hand goes up over the head and is waved side to side on the beat.
-    if (dk > 0) {
-      const ux = -5 * dk, uy = 6 * dSway, uz = (13 + 3 * dBob) * dk;
-      gun[0] += ux; gun[1] += uy; gun[2] += uz; wR[0] += ux; wR[1] += uy; wR[2] += uz; wL[0] += ux; wL[1] += uy; wL[2] += uz;
-    }
     // Both hands must really reach the gun: when a hold would stretch an arm past its length
     // (long guns at the hip, steep aim), the whole gun comes back towards the chest instead
     // of a hand floating off the fore-end.
@@ -842,6 +938,12 @@ globalThis.RH.STAY_URL = '';</script>
       wL[1] += (pouch[1] - wL[1]) * away + (mag[1] - wL[1]) * well;
       wL[2] += (pouch[2] - wL[2]) * away + (mag[2] - wL[2]) * well;
     }
+    // Dancing: the hands leave the gun (it is put away) for the routine's own moves.
+    if (dk > 0) {
+      const tr = place(T[3], chest, FC, DP.wr[0], DP.wr[1], DP.wr[2]);
+      const tl = place(T[4], chest, FC, DP.wl[0], DP.wl[1], DP.wl[2]);
+      for (let i = 0; i < 3; i++) { wR[i] += (tr[i] - wR[i]) * dk; wL[i] += (tl[i] - wL[i]) * dk; }
+    }
     // Shoulders shrug towards the hands a little.
     for (let si = 0; si < 2; si++) {
       const sh = si ? shR : shL, w = si ? wR : wL;
@@ -858,6 +960,18 @@ globalThis.RH.STAY_URL = '';</script>
     norm(pl, pl);
     ik(out.elbowR, wR, shR, wR, R.upperArm, R.foreArm, pr);
     ik(out.elbowL, wL, shL, wL, R.upperArm, R.foreArm, pl);
+    // Free hands: knuckles run on down the forearm, palms in and a little down.
+    if (dk > 0.5) {
+      for (let si = 0; si < 2; si++) {
+        const side = si ? 1 : -1, el = si ? out.elbowR : out.elbowL, w = si ? wR : wL;
+        const v = norm(T[5], sub(T[5], w, el));
+        const pa = set(T[6], -side * FC[1][0] - 0.6 * FC[2][0], -side * FC[1][1] - 0.6 * FC[2][1], -side * FC[1][2] - 0.6 * FC[2][2]);
+        madd(pa, pa, v, -dot(pa, v));
+        if (len(pa) < 0.05) set(pa, FC[0][0], FC[0][1], FC[0][2]);
+        norm(pa, pa);
+        handFrame(si ? out.handRF : out.handLF, pa, cross(T[7], v, pa));
+      }
+    }
 
     // Frames out.
     copyF(out.pelvisF, FP); copyF(out.torsoF, FC); copyF(out.headF, FH);
@@ -879,7 +993,7 @@ globalThis.RH.STAY_URL = '';</script>
     return F;
   }
 
-  RH.skeleton = { cycleOf, stanceOf, stanceFor, HAND_A, HAND_B, REST, JOINTS, FRAMES, HOLD, create, drivers, solve, pose, ik, frame };
+  RH.skeleton = { cycleOf, stanceOf, stanceFor, HAND_A, HAND_B, REST, JOINTS, FRAMES, HOLD, create, drivers, solve, pose, ik, frame, danceK };
   if (typeof module !== 'undefined' && module.exports) module.exports = RH.skeleton;
 })(globalThis.RH = globalThis.RH || {});
 </script>
@@ -1139,8 +1253,8 @@ globalThis.RH.STAY_URL = '';</script>
     bottle:   { name: 'Fles-Beng', dmg: 0, rate: 0.8, speed: 1150, pellets: 1, ammo: 3, life: 2.4, kick: 0.6, value: 2.6, ideal: 480, throw: true, gravity: 720, flash: 340, blind: 3.6, cloud: 2.6, cloudR: 110, hip: 0, aim: 0, move: 0, bloom: 0, punch: 0.01, drift: 0, zoom: 0.9, adsTime: 0.15, adsMove: 0.85, draw: 0.5 },
     // Booget bomb: a black disco ball, lobbed. Glances off one wall like the bottle, then pops open and
     // hangs in the air throwing neon light: every opponent in reach who it can see is made to dance.
-    // Dancing: no shooting, no sights, no dash or jump, a slow shuffle. The thrower is never caught.
-    boogie:   { name: 'Booget Bomb', dmg: 0, rate: 0.8, speed: 1100, pellets: 1, ammo: 2, life: 2.4, kick: 0.6, value: 3.0, ideal: 420, throw: true, dance: 3.8, gravity: 700, danceR: 175, disco: 3.8, hip: 0, aim: 0, move: 0, bloom: 0, punch: 0.01, drift: 0, zoom: 0.9, adsTime: 0.15, adsMove: 0.85, draw: 0.5 },
+    // Dancing (5 to 7 s): no shooting, no sights, no dash or jump, a slow shuffle. The thrower is never caught.
+    boogie:   { name: 'Booget Bomb', dmg: 0, rate: 0.8, speed: 1100, pellets: 1, ammo: 2, life: 2.4, kick: 0.6, value: 3.0, ideal: 420, throw: true, dance: 5, danceMax: 7, gravity: 700, danceR: 175, disco: 4.5, hip: 0, aim: 0, move: 0, bloom: 0, punch: 0.01, drift: 0, zoom: 0.9, adsTime: 0.15, adsMove: 0.85, draw: 0.5 },
     // Yaraskyeet: wind it up, it howls, and whoever is in the cone in front of it is thrown in a high arc
     // to the far side of the map, landing stunned. Hard to miss. Three howls, a wait between. Rare.
     yeet:     { name: 'Yaraskyeet', dmg: 12, rate: 2.6, speed: 0, pellets: 1, ammo: 3, life: 0, kick: 2.6, value: 4.2, ideal: 700, howl: true, charge: 0.32, range: 2100, cone: 0.1, hip: 0.004, aim: 0.001, move: 0.01, bloom: 0, punch: 0.07, drift: 0.01, zoom: 0.72, adsTime: 0.18, adsMove: 0.7, draw: 0.6 },
@@ -1357,7 +1471,7 @@ globalThis.RH.STAY_URL = '';</script>
         id, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, aim: 0, pitch: 0, hp: 100, alive: false, respawn: 0, score: 0,
         weapon: null, cool: 0, charge: 0, dashT: 0, dashCd: 0, dashX: 0, dashY: 0, invuln: 0, ground: true,
         swapHeld: false, dashHeld: false, jumpHeld: false, reloadHeld: false, cycleHeld: false, ads: 0, bloom: 0, punchP: 0, punchY: 0, shots: 0, reload: 0, pistolMag: 12, blaster: false, blastCool: 0, blastTotal: 8, rewarded: false, walk: 0, stride: 0, recoil: 0, flash: 0, lastHit: -9, shotAt: -9, input: blankInput(),
-        fireHeld: false, fireBuf: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null, stun: 0, blind: 0, hand: 0, dance: 0,
+        fireHeld: false, fireBuf: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null, stun: 0, blind: 0, hand: 0, dance: 0, danceLen: 0, danceMove: 0,
         slots: [null, null], active: 0, switchAt: -9, slot1Held: false, slot2Held: false,
         slow: 0, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fx1: 0, fy1: 0,
       }));
@@ -2205,15 +2319,18 @@ globalThis.RH.STAY_URL = '';</script>
         const d = Math.sqrt((ex - x) * (ex - x) + (ey - y) * (ey - y) + (ez - bz) * (ez - bz));
         if (d > w.danceR) continue;
         if (d > 40 && !this.clear3(x, y, bz, ex, ey, ez)) continue;
-        this.startDance(p, w.dance, owner);
+        this.startDance(p, w.dance + this.rand() * (w.danceMax - w.dance), owner);
       }
     }
 
     startDance(p, t, owner) {
       const fresh = p.dance <= 0;
+      // danceLen - dance is the dance's own clock, so a longer second dose extends it smoothly.
+      if (fresh) { p.danceLen = t; p.danceMove = Math.floor(this.rand() * 5); }
+      else if (t > p.dance) p.danceLen += t - p.dance;
       p.dance = Math.max(p.dance, t);
       p.charge = 0; p.ads = 0; p.reload = 0; p.dashT = 0;
-      if (fresh) this.emit('dance', { x: p.x, y: p.y, z: p.z, id: p.id, t, from: owner, move: Math.floor(this.rand() * 4) });
+      if (fresh) this.emit('dance', { x: p.x, y: p.y, z: p.z, id: p.id, t, from: owner, move: p.danceMove });
     }
 
     // A hanging Booget ball keeps pulling in whoever walks under it in its first moments.
@@ -2229,7 +2346,7 @@ globalThis.RH.STAY_URL = '';</script>
           if (!p.alive || p.id === c.owner || p.dance > 0 || p.flyT > 0) continue;
           if (RH.hypot(p.x - c.x, p.y - c.y) > w.danceR * 0.75) continue;
           if (!this.clear3(c.x, c.y, c.z, p.x, p.y, p.z + EYE * 0.6)) continue;
-          this.startDance(p, w.dance * 0.8, c.owner);
+          this.startDance(p, w.dance + this.rand() * (w.danceMax - w.dance) * 0.5, c.owner);
         }
       }
     }
@@ -11313,6 +11430,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     function alive(p, dt, floor) {
       model.equip(RH.heldType(p));
       const held = guns[model.type];
+      // Dancing to a Booget bomb: the weapon is put away while the hands are busy.
+      held.visible = !(RH.skeleton.danceK && RH.skeleton.danceK(p) > 0.5);
       if (held.userData.animate) held.userData.animate(dt, 1 - p.blastCool / p.blastTotal, p.charge / RH.WEAPONS.knol.charge);
       // The loot guns animate themselves from the same state the first-person view uses.
       if (held.userData.tick) {
@@ -13463,7 +13582,30 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         const tumble = p.flyT > 0 ? smoother(fk) * Math.PI * 2 : 0;
         cam.rotation.set(pitch + p.punchP + eye.cp.x + by + jx + rx + Math.sin(Math.PI * fk) * 0.25 - dPitch, eye.yaw - p.punchY + eye.cyw.x + bx + jy + ry,
           eye.roll * (1 - a) + eye.cr.x + 0.0022 * amp * sway + reel * Math.sin(t * 1.7) * 0.07 + tumble + dRoll);
+        // Made to dance: the camera pulls out in front so you watch yourself, circles slowly to
+        // the beat, and comes back in just before the dance ends. Walls push it closer.
+        eye.danceCam = follow(eye.danceCam || 0, p.dance > 0.45 ? 1 : 0, p.dance > 0.45 ? 4.5 : 9, dt);
+        if (eye.danceCam > 0.002) {
+          const THREE = this.THREE;
+          const tv = eye.tv || (eye.tv = { q0: new THREE.Quaternion(), q1: new THREE.Quaternion(), pos: new THREE.Vector3(), at: new THREE.Vector3() });
+          const k = smoother(eye.danceCam);
+          tv.q0.copy(cam.quaternion);
+          const dt0 = Math.max(0, (p.danceLen || 0) - p.dance);
+          const ang = p.aim + Math.PI * 0.82 + dt0 * 0.42 + Math.sin(dt0 * Math.PI * 2.05 * 0.5) * 0.05;
+          const want = 115, hgt = 26;
+          const ex = p.x, ey = p.y, ez = p.z + 52;
+          const cx = ex + Math.cos(ang) * want, cy = ey + Math.sin(ang) * want, cz = ez + hgt;
+          const hit = game.raycast3 ? game.raycast3(ex, ey, ez, cx, cy, cz) : null;
+          const reach = hit ? Math.max(0.25, hit.t - 0.12) : 1;
+          tv.pos.set((ex + (cx - ex) * reach) * M, (ez + (cz - ez) * reach) * M, (ey + (cy - ey) * reach) * M);
+          tv.at.set(p.x * M, (p.z + 44) * M, p.y * M);
+          cam.position.lerp(tv.pos, k);
+          cam.lookAt(tv.at);
+          tv.q1.copy(cam.quaternion);
+          cam.quaternion.copy(tv.q0).slerp(tv.q1, k);
+        }
       } else {
+        eye.danceCam = 0;
         // Slump and turn to whoever did it.
         eye.deadT += dt;
         const k = Math.min(1, eye.deadT * 2.2);
@@ -13567,7 +13709,9 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         cam.fov = (2 * Math.atan(Math.tan((RH.clamp(fit, 54, 76) * RAD) / 2) * (alive ? eye.zoom : 1))) / RAD + eye.fov;
         cam.updateProjectionMatrix();
         eye.vmCam.updateProjectionMatrix();
-        this.fighters[id].root.visible = false;
+        // Your own body is drawn only while the dance camera has pulled out to show it.
+        const outside = alive && (eye.danceCam || 0) > 0.06;
+        this.fighters[id].root.visible = outside;
         this.fighters[1 - id].root.visible = true;
         const y = this.h - r.y - r.h;
         renderer.setViewport(r.x, y, r.w, r.h);
@@ -13576,7 +13720,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         renderer.clear();
         renderer.render(this.scene, cam);
         if (!alive) continue;
-        if (!eye.scoped) {
+        if (!eye.scoped && !outside) {
           renderer.clearDepth();
           renderer.render(eye.vm, eye.vmCam);
         }
@@ -13933,8 +14077,13 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
           pane.danceTag.style.opacity = Math.min(1, me.dance * 2.5).toFixed(2);
           pane.danceTag.style.transform = `translate(-50%,-50%) scale(${(1 + 0.12 * pulse).toFixed(3)}) rotate(${(Math.sin(game.time * Math.PI * 2.05) * 8).toFixed(1)}deg)`;
           pane.danceTag.style.color = `rgb(${c1})`;
-          pane.danceTag.textContent = 'DANCE! ' + Math.ceil(me.dance);
-        } else if (pane.wasDancing) { pane.disco.style.opacity = 0; pane.danceTag.style.opacity = 0; }
+          const MOVES = ['DISCO', 'RUNNING MAN', 'ROBOT', 'WAVE', 'HYPE'];
+          const move = MOVES[((me.danceMove | 0) + Math.floor(Math.max(0, (me.danceLen || 0) - me.dance) / 2.4)) % 5];
+          const html = 'DANCE! ' + Math.ceil(me.dance) + '<div style="font-size:20px;margin-top:8px;letter-spacing:.3em">' + move + '</div>';
+          if (pane.danceHtml !== html) { pane.danceHtml = html; pane.danceTag.innerHTML = html; }
+          pane.danceTag.style.textAlign = 'center';
+          pane.cross.style.opacity = 0;
+        } else if (pane.wasDancing) { pane.disco.style.opacity = 0; pane.danceTag.style.opacity = 0; pane.cross.style.opacity = ''; }
         pane.wasDancing = dancing;
         text(pane.gun, w.name);
         text(pane.reserve, power || (me.weapon && !w.mag) ? '' : me.weapon ? '/ ' + (me.weapon.ammo - me.weapon.mag) : '/ ∞');
@@ -14319,6 +14468,20 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     }
 
     // A round that passes close by snaps past the ear.
+    // The Booget bomb's disco beat, beats from..to (123 a minute): four on the floor, open hats on
+    // the off-beat, claps on two and four, an octave bass line and a stab every bar. Fades at the end.
+    discoBeat(v, pan, from, to) {
+      const b = 60 / 123, bass = [55, 110, 55, 110, 65.4, 130.8, 49, 98];
+      for (let i = from; i < to; i++) {
+        const at = 0.18 + i * b, fade = 1 - Math.max(0, i - to + 3) * 0.25;
+        this.tone(0.55 * v * fade, 0.2, 140, 42, 'sine', pan, at);
+        this.hiss(0.12 * v * fade, 0.07, 8000, 'highpass', pan, 0, at + b / 2);
+        if (i % 2) this.hiss(0.22 * v * fade, 0.1, 1500, 'bandpass', pan, 1.4, at);
+        this.tone(0.16 * v * fade, b * 0.45, bass[i % 8], bass[i % 8], 'sawtooth', pan, at + b / 2);
+        if (i % 4 === 0) for (const f of [523, 659, 784]) this.tone(0.05 * v * fade, 0.18, f, f, 'square', pan, at + b * 0.75);
+      }
+    }
+
     whiz(ev, ear, v) {
       const w = RH.WEAPONS[ev.weapon];
       if (!w || w.rocket || ev.weapon === 'knol') return;
@@ -14400,19 +14563,12 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
           this.wet = 0.35;
           this.tone(0.4 * v, 0.2, 180, 900, 'square', pan); this.hiss(0.5 * v, 0.15, 2400, 'bandpass', pan, 0.7);
           for (let i = 0; i < 8; i++) this.tone(0.06 * v, 0.25, 2600 + ((i * 7) % 5) * 500, 2600 + ((i * 7) % 5) * 500, 'sine', pan, 0.05 + i * 0.04);
-          const b = 60 / 123, n = Math.floor((ev.t || 3.8) / b);
-          const bass = [55, 110, 55, 110, 65.4, 130.8, 49, 98];
-          for (let i = 0; i < n; i++) {
-            const at = 0.18 + i * b, fade = 1 - Math.max(0, i - n + 3) * 0.25;
-            this.tone(0.55 * v * fade, 0.2, 140, 42, 'sine', pan, at);
-            this.hiss(0.12 * v * fade, 0.07, 8000, 'highpass', pan, 0, at + b / 2);
-            if (i % 2) this.hiss(0.22 * v * fade, 0.1, 1500, 'bandpass', pan, 1.4, at);
-            this.tone(0.16 * v * fade, b * 0.45, bass[i % 8], bass[i % 8], 'sawtooth', pan, at + b / 2);
-            if (i % 4 === 0) for (const f of [523, 659, 784]) this.tone(0.05 * v * fade, 0.18, f, f, 'square', pan, at + b * 0.75);
-          }
+          this.discoBeat(v, pan, 0, Math.floor((ev.t || 4.5) / (60 / 123)));
         } else if (ev.type === 'dance' && ear && ev.id === ear.id) {
-          // Caught: a record scratch.
+          // Caught: a record scratch, and the beat carries on in your ears as long as you dance.
           this.tone(0.2 * base, 0.12, 300, 1400, 'sawtooth', 0); this.tone(0.2 * base, 0.14, 1400, 200, 'sawtooth', 0, 0.12);
+          const b = 60 / 123, from = Math.floor(RH.WEAPONS.boogie.disco / b), to = Math.floor((ev.t || 0) / b);
+          if (to > from) this.discoBeat(base * 0.8, 0, from, to);
         } else if (ev.type === 'blind' && ear && ev.id === ear.id) {
           // Ears ring while the eyes are gone.
           this.mf = 0;
@@ -14660,7 +14816,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
   // ---------- state on the wire ----------
   const P_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'aim', 'pitch', 'hp', 'alive', 'respawn', 'score', 'cool', 'charge', 'dashT', 'dashCd', 'dashX', 'dashY', 'invuln', 'ground',
     'ads', 'bloom', 'punchP', 'punchY', 'shots', 'reload', 'pistolMag', 'blaster', 'blastCool', 'blastTotal', 'walk', 'stride', 'recoil', 'flash', 'lastHit', 'shotAt', 'shotType',
-    'lastHitHead', 'fireBuf', 'jumpBuf', 'coyote', 'fireHeld', 'jumpHeld', 'dashHeld', 'swapHeld', 'reloadHeld', 'cycleHeld', 'rewarded', 'stun', 'blind', 'dance', 'hand',
+    'lastHitHead', 'fireBuf', 'jumpBuf', 'coyote', 'fireHeld', 'jumpHeld', 'dashHeld', 'swapHeld', 'reloadHeld', 'cycleHeld', 'rewarded', 'stun', 'blind', 'dance', 'danceLen', 'danceMove', 'hand',
     'active', 'switchAt', 'slot1Held', 'slot2Held', 'slow', 'linkT', 'linkBy', 'linkHits', 'flyT', 'fx0', 'fy0', 'fx1', 'fy1'];
   // Movement fields replayed by the guest's prediction.
   const MOVE_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'aim', 'pitch', 'walk', 'stride', 'ground', 'dashT', 'dashCd', 'dashX', 'dashY', 'dashHeld', 'jumpBuf', 'jumpHeld', 'coyote', 'ads', 'flyT'];

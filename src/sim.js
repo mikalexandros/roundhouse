@@ -23,8 +23,8 @@
     bottle:   { name: 'Fles-Beng', dmg: 0, rate: 0.8, speed: 1150, pellets: 1, ammo: 3, life: 2.4, kick: 0.6, value: 2.6, ideal: 480, throw: true, gravity: 720, flash: 340, blind: 3.6, cloud: 2.6, cloudR: 110, hip: 0, aim: 0, move: 0, bloom: 0, punch: 0.01, drift: 0, zoom: 0.9, adsTime: 0.15, adsMove: 0.85, draw: 0.5 },
     // Booget bomb: a black disco ball, lobbed. Glances off one wall like the bottle, then pops open and
     // hangs in the air throwing neon light: every opponent in reach who it can see is made to dance.
-    // Dancing: no shooting, no sights, no dash or jump, a slow shuffle. The thrower is never caught.
-    boogie:   { name: 'Booget Bomb', dmg: 0, rate: 0.8, speed: 1100, pellets: 1, ammo: 2, life: 2.4, kick: 0.6, value: 3.0, ideal: 420, throw: true, dance: 3.8, gravity: 700, danceR: 175, disco: 3.8, hip: 0, aim: 0, move: 0, bloom: 0, punch: 0.01, drift: 0, zoom: 0.9, adsTime: 0.15, adsMove: 0.85, draw: 0.5 },
+    // Dancing (5 to 7 s): no shooting, no sights, no dash or jump, a slow shuffle. The thrower is never caught.
+    boogie:   { name: 'Booget Bomb', dmg: 0, rate: 0.8, speed: 1100, pellets: 1, ammo: 2, life: 2.4, kick: 0.6, value: 3.0, ideal: 420, throw: true, dance: 5, danceMax: 7, gravity: 700, danceR: 175, disco: 4.5, hip: 0, aim: 0, move: 0, bloom: 0, punch: 0.01, drift: 0, zoom: 0.9, adsTime: 0.15, adsMove: 0.85, draw: 0.5 },
     // Yaraskyeet: wind it up, it howls, and whoever is in the cone in front of it is thrown in a high arc
     // to the far side of the map, landing stunned. Hard to miss. Three howls, a wait between. Rare.
     yeet:     { name: 'Yaraskyeet', dmg: 12, rate: 2.6, speed: 0, pellets: 1, ammo: 3, life: 0, kick: 2.6, value: 4.2, ideal: 700, howl: true, charge: 0.32, range: 2100, cone: 0.1, hip: 0.004, aim: 0.001, move: 0.01, bloom: 0, punch: 0.07, drift: 0.01, zoom: 0.72, adsTime: 0.18, adsMove: 0.7, draw: 0.6 },
@@ -241,7 +241,7 @@
         id, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, aim: 0, pitch: 0, hp: 100, alive: false, respawn: 0, score: 0,
         weapon: null, cool: 0, charge: 0, dashT: 0, dashCd: 0, dashX: 0, dashY: 0, invuln: 0, ground: true,
         swapHeld: false, dashHeld: false, jumpHeld: false, reloadHeld: false, cycleHeld: false, ads: 0, bloom: 0, punchP: 0, punchY: 0, shots: 0, reload: 0, pistolMag: 12, blaster: false, blastCool: 0, blastTotal: 8, rewarded: false, walk: 0, stride: 0, recoil: 0, flash: 0, lastHit: -9, shotAt: -9, input: blankInput(),
-        fireHeld: false, fireBuf: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null, stun: 0, blind: 0, hand: 0, dance: 0,
+        fireHeld: false, fireBuf: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null, stun: 0, blind: 0, hand: 0, dance: 0, danceLen: 0, danceMove: 0,
         slots: [null, null], active: 0, switchAt: -9, slot1Held: false, slot2Held: false,
         slow: 0, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fx1: 0, fy1: 0,
       }));
@@ -1089,15 +1089,18 @@
         const d = Math.sqrt((ex - x) * (ex - x) + (ey - y) * (ey - y) + (ez - bz) * (ez - bz));
         if (d > w.danceR) continue;
         if (d > 40 && !this.clear3(x, y, bz, ex, ey, ez)) continue;
-        this.startDance(p, w.dance, owner);
+        this.startDance(p, w.dance + this.rand() * (w.danceMax - w.dance), owner);
       }
     }
 
     startDance(p, t, owner) {
       const fresh = p.dance <= 0;
+      // danceLen - dance is the dance's own clock, so a longer second dose extends it smoothly.
+      if (fresh) { p.danceLen = t; p.danceMove = Math.floor(this.rand() * 5); }
+      else if (t > p.dance) p.danceLen += t - p.dance;
       p.dance = Math.max(p.dance, t);
       p.charge = 0; p.ads = 0; p.reload = 0; p.dashT = 0;
-      if (fresh) this.emit('dance', { x: p.x, y: p.y, z: p.z, id: p.id, t, from: owner, move: Math.floor(this.rand() * 4) });
+      if (fresh) this.emit('dance', { x: p.x, y: p.y, z: p.z, id: p.id, t, from: owner, move: p.danceMove });
     }
 
     // A hanging Booget ball keeps pulling in whoever walks under it in its first moments.
@@ -1113,7 +1116,7 @@
           if (!p.alive || p.id === c.owner || p.dance > 0 || p.flyT > 0) continue;
           if (RH.hypot(p.x - c.x, p.y - c.y) > w.danceR * 0.75) continue;
           if (!this.clear3(c.x, c.y, c.z, p.x, p.y, p.z + EYE * 0.6)) continue;
-          this.startDance(p, w.dance * 0.8, c.owner);
+          this.startDance(p, w.dance + this.rand() * (w.danceMax - w.dance) * 0.5, c.owner);
         }
       }
     }

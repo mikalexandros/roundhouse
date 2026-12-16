@@ -223,6 +223,20 @@
     }
 
     // A round that passes close by snaps past the ear.
+    // The Booget bomb's disco beat, beats from..to (123 a minute): four on the floor, open hats on
+    // the off-beat, claps on two and four, an octave bass line and a stab every bar. Fades at the end.
+    discoBeat(v, pan, from, to) {
+      const b = 60 / 123, bass = [55, 110, 55, 110, 65.4, 130.8, 49, 98];
+      for (let i = from; i < to; i++) {
+        const at = 0.18 + i * b, fade = 1 - Math.max(0, i - to + 3) * 0.25;
+        this.tone(0.55 * v * fade, 0.2, 140, 42, 'sine', pan, at);
+        this.hiss(0.12 * v * fade, 0.07, 8000, 'highpass', pan, 0, at + b / 2);
+        if (i % 2) this.hiss(0.22 * v * fade, 0.1, 1500, 'bandpass', pan, 1.4, at);
+        this.tone(0.16 * v * fade, b * 0.45, bass[i % 8], bass[i % 8], 'sawtooth', pan, at + b / 2);
+        if (i % 4 === 0) for (const f of [523, 659, 784]) this.tone(0.05 * v * fade, 0.18, f, f, 'square', pan, at + b * 0.75);
+      }
+    }
+
     whiz(ev, ear, v) {
       const w = RH.WEAPONS[ev.weapon];
       if (!w || w.rocket || ev.weapon === 'knol') return;
@@ -304,19 +318,12 @@
           this.wet = 0.35;
           this.tone(0.4 * v, 0.2, 180, 900, 'square', pan); this.hiss(0.5 * v, 0.15, 2400, 'bandpass', pan, 0.7);
           for (let i = 0; i < 8; i++) this.tone(0.06 * v, 0.25, 2600 + ((i * 7) % 5) * 500, 2600 + ((i * 7) % 5) * 500, 'sine', pan, 0.05 + i * 0.04);
-          const b = 60 / 123, n = Math.floor((ev.t || 3.8) / b);
-          const bass = [55, 110, 55, 110, 65.4, 130.8, 49, 98];
-          for (let i = 0; i < n; i++) {
-            const at = 0.18 + i * b, fade = 1 - Math.max(0, i - n + 3) * 0.25;
-            this.tone(0.55 * v * fade, 0.2, 140, 42, 'sine', pan, at);
-            this.hiss(0.12 * v * fade, 0.07, 8000, 'highpass', pan, 0, at + b / 2);
-            if (i % 2) this.hiss(0.22 * v * fade, 0.1, 1500, 'bandpass', pan, 1.4, at);
-            this.tone(0.16 * v * fade, b * 0.45, bass[i % 8], bass[i % 8], 'sawtooth', pan, at + b / 2);
-            if (i % 4 === 0) for (const f of [523, 659, 784]) this.tone(0.05 * v * fade, 0.18, f, f, 'square', pan, at + b * 0.75);
-          }
+          this.discoBeat(v, pan, 0, Math.floor((ev.t || 4.5) / (60 / 123)));
         } else if (ev.type === 'dance' && ear && ev.id === ear.id) {
-          // Caught: a record scratch.
+          // Caught: a record scratch, and the beat carries on in your ears as long as you dance.
           this.tone(0.2 * base, 0.12, 300, 1400, 'sawtooth', 0); this.tone(0.2 * base, 0.14, 1400, 200, 'sawtooth', 0, 0.12);
+          const b = 60 / 123, from = Math.floor(RH.WEAPONS.boogie.disco / b), to = Math.floor((ev.t || 0) / b);
+          if (to > from) this.discoBeat(base * 0.8, 0, from, to);
         } else if (ev.type === 'blind' && ear && ev.id === ear.id) {
           // Ears ring while the eyes are gone.
           this.mf = 0;
