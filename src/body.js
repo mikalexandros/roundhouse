@@ -1339,9 +1339,23 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     function alive(p, dt, floor) {
       model.equip(RH.heldType(p));
       const held = guns[model.type];
-      if (held.userData.animate) {
-        if (model.type === 'yeet') held.userData.animate(dt, 1 - Math.min(1, Math.max(0, p.cool) / RH.WEAPONS.yeet.rate), 0, p.weapon ? p.weapon.ammo / RH.WEAPONS.yeet.ammo : 0);
-        else held.userData.animate(dt, 1 - p.blastCool / p.blastTotal, p.charge / RH.WEAPONS.knol.charge);
+      if (held.userData.animate) held.userData.animate(dt, 1 - p.blastCool / p.blastTotal, p.charge / RH.WEAPONS.knol.charge);
+      // The loot guns animate themselves from the same state the first-person view uses.
+      if (held.userData.tick) {
+        const w = RH.WEAPONS[model.type];
+        const ts = st.tick || (st.tick = {});
+        ts.time = (st.clock = (st.clock || 0) + dt);
+        // Shots are timed against this body's own clock: a new shot restarts it.
+        if (p.shotAt !== st.lastShotAt) { st.lastShotAt = p.shotAt; st.shotClock = ts.time; }
+        ts.shotAt = p.shotType === model.type ? st.shotClock : -9; ts.hand = p.hand;
+        ts.charge = w.charge && p.charge > 0 ? Math.min(1, p.charge / w.charge) : 0;
+        ts.ready = w.rate > 1.5 ? 1 - Math.min(1, Math.max(0, p.cool) / w.rate) : 1;
+        ts.ammo = p.weapon && Number.isFinite(p.weapon.ammo) ? p.weapon.ammo / w.ammo : 1;
+        ts.reload = p.reload > 0 && w.reload ? 1 - p.reload / w.reload : -1;
+        if (p.switchAt !== st.lastSwitchAt) { st.lastSwitchAt = p.switchAt; st.switchClock = ts.time; }
+        ts.draw = ts.time - (st.switchClock || -9);
+        ts.link = 0; ts.move = Math.min(1, Math.hypot(p.vx, p.vy) / RH.SPEED);
+        held.userData.tick(dt, ts);
       }
       root.position.set(p.x * M, p.z * M, p.y * M);
       RH.skeleton.drivers(p, raw);

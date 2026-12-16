@@ -203,7 +203,7 @@ thead th:nth-child(3) { color: #14605b; }
         <tr><th>Aim</th><td>Right click</td><td>;</td></tr>
         <tr><th>Reload</th><td>R</td><td>'</td></tr>
         <tr><th>Take gun</th><td>E</td><td>'</td></tr>
-        <tr><th>Switch</th><td>Q or wheel</td><td>]</td></tr>
+        <tr><th>Switch slot</th><td>Q, wheel, 1 or 2</td><td>]</td></tr>
         <tr><th>Jump</th><td>Space</td><td>Right Shift</td></tr>
         <tr><th>Dash</th><td>Left Shift</td><td>/</td></tr>
         <tr><th>Pad</th><td colspan="2">LT aim, RT fire, A jump, B dash, X take or reload, Y switch</td></tr>
@@ -1109,15 +1109,19 @@ globalThis.RH.STAY_URL = '';</script>
     rifle:    { name: 'Rifle',    dmg: 58, rate: 0.85,  speed: 9000, pellets: 1, ammo: 15, life: 0.34, kick: 2.4, value: 3.6, ideal: 650, hip: 0.07,  aim: 0.0006, move: 0.08,  bloom: 0.02,  punch: 0.085, drift: 0.01,  zoom: 0.3,  adsTime: 0.24, adsMove: 0.45, mag: 5,  reload: 2.1, head: 1.9 },
     launcher: { name: 'Launcher', dmg: 35, rate: 1.0,   speed: 1350, pellets: 1, ammo: 6,  life: 2.6,  kick: 3.0, value: 4.0, ideal: 420, rocket: true, splash: 80, radius: 140, hip: 0.01, aim: 0.002, move: 0.015, bloom: 0, punch: 0.06, drift: 0.01, zoom: 0.75, adsTime: 0.2, adsMove: 0.65, mag: 1, reload: 1.3 },
     ray:      { name: 'Ray gun',  dmg: 85, rate: 0.85,  speed: 0,    pellets: 1, ammo: 7,  life: 0,    kick: 2.8, value: 4.7, ideal: 520, beam: true, charge: 0.4, range: 2600, hip: 0.006, aim: 0, move: 0.012, bloom: 0, punch: 0.055, drift: 0.008, zoom: 0.65, adsTime: 0.2, adsMove: 0.65 },
-    // Stay Connected: two pistols fired in turn, throwing eyeballs that stun for a split second. Rare.
-    stay:     { name: 'Stay Connected', dmg: 17, rate: 0.17, speed: 2700, pellets: 1, ammo: 40, life: 0.9, kick: 1.1, value: 4.4, ideal: 380, gravity: 160, stun: 0.35, ball: 4, hip: 0.012, aim: 0.004, move: 0.02, bloom: 0.006, punch: 0.018, drift: 0.006, zoom: 0.8, adsTime: 0.12, adsMove: 0.8, mag: 20, reload: 1.7, head: 1.6 },
-    // Fles-Beng: a thrown bottle that bursts into a blinding flash. No fire, no damage; it blinds the thrower too if too close.
-    bottle:   { name: 'Fles-Beng', dmg: 0, rate: 0.9, speed: 1250, pellets: 1, ammo: 3, life: 3, kick: 0.6, value: 2.4, ideal: 480, throw: true, gravity: 700, ball: 5, flash: 300, blind: 3.2, hip: 0, aim: 0, move: 0, bloom: 0, punch: 0.01, drift: 0, zoom: 0.9, adsTime: 0.15, adsMove: 0.85 },
-    // Yaraskyeet: a wolf bolt that throws whoever it hits to the far side of the map. Two shots, long wait between. Rare.
-    yeet:     { name: 'Yaraskyeet', dmg: 15, rate: 5, speed: 3400, pellets: 1, ammo: 2, life: 1.2, kick: 2.2, value: 3.9, ideal: 600, yeet: true, ball: 7, hip: 0.006, aim: 0.001, move: 0.012, bloom: 0, punch: 0.05, drift: 0.008, zoom: 0.7, adsTime: 0.18, adsMove: 0.7 },
+    // Stay Connected: two linked pistols firing eyeballs in turn. A hit slows and "connects" the target:
+    // marked through walls, eyeballs bend towards them, and every third connected hit stuns. Rare.
+    stay:     { name: 'Stay Connected', dmg: 14, rate: 0.15, speed: 2500, pellets: 1, ammo: 72, life: 1.0, kick: 1.1, value: 4.4, ideal: 380, gravity: 120, link: 4, slow: 0.9, stun: 0.7, home: 3.2, hip: 0.014, aim: 0.005, move: 0.02, bloom: 0.005, punch: 0.016, drift: 0.006, zoom: 0.8, adsTime: 0.12, adsMove: 0.8, mag: 24, reload: 1.6, head: 1.6, draw: 0.42 },
+    // Fles-Beng: a swing-top bottle, lobbed. Glances off one wall, bursts on the floor, a body or a second wall
+    // into a white flash that blinds (and makes you reel) everyone who sees it, the thrower too. Leaves a glare
+    // cloud for a moment. No fire, no damage.
+    bottle:   { name: 'Fles-Beng', dmg: 0, rate: 0.8, speed: 1150, pellets: 1, ammo: 3, life: 2.4, kick: 0.6, value: 2.6, ideal: 480, throw: true, gravity: 720, flash: 340, blind: 3.6, cloud: 2.6, cloudR: 110, hip: 0, aim: 0, move: 0, bloom: 0, punch: 0.01, drift: 0, zoom: 0.9, adsTime: 0.15, adsMove: 0.85, draw: 0.5 },
+    // Yaraskyeet: wind it up, it howls, and whoever is in the cone in front of it is thrown in a high arc
+    // to the far side of the map, landing stunned. Hard to miss. Three howls, a wait between. Rare.
+    yeet:     { name: 'Yaraskyeet', dmg: 12, rate: 2.6, speed: 0, pellets: 1, ammo: 3, life: 0, kick: 2.6, value: 4.2, ideal: 700, howl: true, charge: 0.32, range: 2100, cone: 0.1, hip: 0.004, aim: 0.001, move: 0.01, bloom: 0, punch: 0.07, drift: 0.01, zoom: 0.72, adsTime: 0.18, adsMove: 0.7, draw: 0.6 },
     knol:     { name: 'Knol-powerblast', dmg: 100, rate: 8, hitRate: 5, speed: 2300, pellets: 1, ammo: Infinity, life: 1.8, kick: 4.6, value: 5, ideal: 420, rocket: true, charge: 0.45, splash: 80, radius: 175, hip: 0.006, aim: 0, move: 0.01, bloom: 0, punch: 0.17, drift: 0.02, zoom: 0.7, adsTime: 0.2, adsMove: 0.65 },
   };
-  const RESPAWN = { smg: 9, shotgun: 11, rifle: 14, launcher: 22, ray: 30, medkit: 16, knol: 20, stay: 32, bottle: 14, yeet: 40 };
+  const RESPAWN = { smg: 9, shotgun: 11, rifle: 14, launcher: 22, ray: 30, medkit: 16, knol: 20, stay: 30, bottle: 14, yeet: 34 };
   // Weapon spots roll what they hold each time they fill again. Weights: the rare ones are rare.
   const LOOT = [['smg', 24], ['shotgun', 20], ['rifle', 15], ['launcher', 10], ['bottle', 12], ['ray', 7], ['stay', 4], ['yeet', 3]];
   // The middle spot leans towards the strong stuff.
@@ -1130,7 +1134,11 @@ globalThis.RH.STAY_URL = '';</script>
     return table[0][0];
   };
   const BLIND_MAX = 3.2;
-  const heldType = (p) => (p.slot === 'blast' && p.blaster ? 'knol' : p.weapon ? p.weapon.type : 'pistol');
+  // Two slots: each holds a weapon or nothing (nothing = the sidearm). p.weapon is the slot in hand.
+  const heldType = (p) => (p.weapon ? p.weapon.type : 'pistol');
+  const hasType = (p, type) => !!(p.slots && p.slots.some((w) => w && w.type === type));
+  const FLIGHT = 1.45; // seconds a Yaraskyeet throw lasts
+  const FLIGHT_H = 560; // how high the arc goes
 
   const SPEED = 285;
   const ACCEL = 2600;
@@ -1289,7 +1297,7 @@ globalThis.RH.STAY_URL = '';</script>
     return { d: Math.max(0, bd), part: bo && bo.part };
   }
 
-  const blankInput = () => ({ mx: 0, my: 0, aim: 0, pitch: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false });
+  const blankInput = () => ({ mx: 0, my: 0, aim: 0, pitch: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false, slot1: false, slot2: false });
 
   class Game {
     constructor(arena, opts) {
@@ -1323,8 +1331,10 @@ globalThis.RH.STAY_URL = '';</script>
       this.players = [0, 1].map((id) => ({
         id, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, aim: 0, pitch: 0, hp: 100, alive: false, respawn: 0, score: 0,
         weapon: null, cool: 0, charge: 0, dashT: 0, dashCd: 0, dashX: 0, dashY: 0, invuln: 0, ground: true,
-        swapHeld: false, dashHeld: false, jumpHeld: false, reloadHeld: false, cycleHeld: false, ads: 0, bloom: 0, punchP: 0, punchY: 0, shots: 0, reload: 0, pistolMag: 12, blaster: false, slot: 'gun', blastCool: 0, blastTotal: 8, rewarded: false, walk: 0, stride: 0, recoil: 0, flash: 0, lastHit: -9, shotAt: -9, input: blankInput(),
-        fireHeld: false, fireBuf: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null, stun: 0, blind: 0, yeetAt: -9, hand: 0,
+        swapHeld: false, dashHeld: false, jumpHeld: false, reloadHeld: false, cycleHeld: false, ads: 0, bloom: 0, punchP: 0, punchY: 0, shots: 0, reload: 0, pistolMag: 12, blaster: false, blastCool: 0, blastTotal: 8, rewarded: false, walk: 0, stride: 0, recoil: 0, flash: 0, lastHit: -9, shotAt: -9, input: blankInput(),
+        fireHeld: false, fireBuf: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null, stun: 0, blind: 0, hand: 0,
+        slots: [null, null], active: 0, switchAt: -9, slot1Held: false, slot2Held: false,
+        slow: 0, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fx1: 0, fy1: 0,
       }));
       this.spawn(this.players[0], 0);
       this.spawn(this.players[1], 1);
@@ -1346,7 +1356,9 @@ globalThis.RH.STAY_URL = '';</script>
       // Standing still and aimed is where shots go true; the first shot after a pause is the truest.
       const still = speed < 0.2 && p.ground;
       const base = (w.hip + (w.aim - w.hip) * p.ads) * (still && p.shots === 0 ? 0.55 : still ? 0.85 : 1);
-      return base + w.move * Math.pow(speed, 1.3) * (1 - p.ads * 0.45) + (p.ground ? 0 : 0.05) + p.bloom * (1 - p.ads * 0.35);
+      // Dazzled by a Fles-Beng: shots reel about.
+      const reel = p.blind > 0 ? Math.min(0.09, p.blind * 0.03) : 0;
+      return base + w.move * Math.pow(speed, 1.3) * (1 - p.ads * 0.45) + (p.ground ? 0 : 0.05) + p.bloom * (1 - p.ads * 0.35) + reel;
     }
 
     startReload(p) {
@@ -1443,10 +1455,11 @@ globalThis.RH.STAY_URL = '';</script>
         spot = ranked[0].s;
       }
       p.x = spot.x; p.y = spot.y; p.z = 0; p.vx = p.vy = p.vz = 0; p.ground = true;
-      p.hp = 100; p.alive = true; p.weapon = null; p.cool = 0.2; p.charge = 0;
+      p.hp = 100; p.alive = true; p.weapon = null; p.slots = [null, null]; p.active = 0; p.cool = 0.2; p.charge = 0;
+      p.slow = 0; p.linkT = 0; p.linkBy = -1; p.linkHits = 0; p.flyT = 0;
       p.dashT = 0; p.dashCd = 0; p.invuln = 1.4; p.flash = 0; p.recoil = 0;
       p.ads = 0; p.bloom = 0; p.punchP = 0; p.punchY = 0; p.shots = 0; p.reload = 0; p.pistolMag = WEAPONS.pistol.mag;
-      p.blaster = false; p.slot = 'gun'; p.blastCool = 0; p.blastTotal = 8;
+      p.blaster = false; p.blastCool = 0; p.blastTotal = 8;
       p.fireBuf = 0; p.jumpBuf = 0; p.coyote = 0; p.stun = 0; p.blind = 0;
       p.fireHeld = !!p.input.fire; p.jumpHeld = !!p.input.jump;
       p.aim = this.outlook(p.x, p.y); p.pitch = 0;
@@ -1462,6 +1475,7 @@ globalThis.RH.STAY_URL = '';</script>
       for (const p of this.players) this.stepPlayer(p, dt);
       this.separatePlayers();
       this.stepProjectiles(dt);
+      this.stepClouds(dt);
       for (let i = this.pending.length - 1; i >= 0; i--) {
         const q = this.pending[i];
         q.t -= dt;
@@ -1522,6 +1536,16 @@ globalThis.RH.STAY_URL = '';</script>
       p.invuln = Math.max(0, p.invuln - dt);
       p.stun = Math.max(0, p.stun - dt);
       p.blind = Math.max(0, p.blind - dt);
+      p.slow = Math.max(0, p.slow - dt);
+      if (p.linkT > 0) { p.linkT = Math.max(0, p.linkT - dt); if (p.linkT <= 0) { p.linkBy = -1; p.linkHits = 0; } }
+      // Thrown by a Yaraskyeet: only the eyes move until the landing.
+      if (p.flyT > 0) {
+        p.aim = inp.aim; p.pitch = RH.clamp(inp.pitch || 0, -1.3, 1.3);
+        this.fly(p, dt);
+        p.swapHeld = inp.swap; p.cycleHeld = inp.cycle; p.slot1Held = inp.slot1; p.slot2Held = inp.slot2;
+        p.fireHeld = !!inp.fire; p.jumpHeld = !!inp.jump; p.dashHeld = inp.dash; p.reloadHeld = inp.reload;
+        return;
+      }
       // The trigger keeps the part of a tick it overshot, so fire rates are exact at any frame rate.
       if (inp.fire && !p.fireHeld) p.fireBuf = FIRE_BUFFER;
       else p.fireBuf = Math.max(0, p.fireBuf - dt);
@@ -1548,6 +1572,8 @@ globalThis.RH.STAY_URL = '';</script>
       p.pitch = RH.clamp(inp.pitch || 0, -1.3, 1.3);
       p.dashCd = Math.max(0, p.dashCd - dt);
       p.stun = Math.max(0, p.stun - dt);
+      p.slow = Math.max(0, p.slow - dt);
+      if (p.flyT > 0) { this.fly(p, dt); this.noises.length = nz; return this.events.splice(ev); }
       const want = inp.ads && p.dashT <= 0 && p.reload <= 0;
       p.ads = RH.clamp(p.ads + ((want ? 1 : -1) * dt) / WEAPONS[heldType(p)].adsTime, 0, 1);
       this.move(p, dt);
@@ -1592,7 +1618,7 @@ globalThis.RH.STAY_URL = '';</script>
         const sp = SPEED * 1.05 + (DASH_SPEED - SPEED * 1.05) * k * k * (3 - 2 * k);
         p.vx = p.dashX * sp; p.vy = p.dashY * sp;
       } else {
-        const slow = (p.charge > 0 ? 0.6 : 1) * (1 - (1 - WEAPONS[heldType(p)].adsMove) * p.ads);
+        const slow = (p.charge > 0 ? 0.6 : 1) * (p.slow > 0 ? 0.55 : 1) * (1 - (1 - WEAPONS[heldType(p)].adsMove) * p.ads);
         const tx = mx * SPEED * slow, ty = my * SPEED * slow;
         // In the air with no keys held, momentum carries; keys steer gently.
         if (p.ground || ml > 0.1) {
@@ -1626,12 +1652,14 @@ globalThis.RH.STAY_URL = '';</script>
     // Switching, reloading, sights and recoil settling.
     stepHands(p, dt) {
       const inp = p.input;
-      if (inp.cycle && !p.cycleHeld && p.blaster) {
-        p.slot = p.slot === 'blast' ? 'gun' : 'blast';
-        p.ads = 0; p.reload = 0; p.charge = 0; p.cool = Math.max(p.cool, 0.25);
-        this.emit('switch', { x: p.x, y: p.y, z: p.z, id: p.id });
-      }
-      p.cycleHeld = inp.cycle;
+      // Switching always answers: the wheel, Q or the pad flip slots; 1 and 2 pick one. It cuts a
+      // reload or a wind-up short, and the new gun takes a moment to come up.
+      let to = -1;
+      if (inp.slot1 && !p.slot1Held) to = 0;
+      else if (inp.slot2 && !p.slot2Held) to = 1;
+      else if (inp.cycle && !p.cycleHeld) to = 1 - p.active;
+      p.cycleHeld = inp.cycle; p.slot1Held = !!inp.slot1; p.slot2Held = !!inp.slot2;
+      if (to >= 0 && to !== p.active) this.selectSlot(p, to);
       if (inp.reload && !p.reloadHeld) this.startReload(p);
       p.reloadHeld = inp.reload;
       const w = WEAPONS[heldType(p)];
@@ -1743,7 +1771,7 @@ globalThis.RH.STAY_URL = '';</script>
       if (w.charge) {
         if (p.charge > 0) {
           p.charge += dt;
-          if (p.charge >= w.charge) { p.charge = 0; if (w.beam) this.fireBeam(p, w); else this.fireKnol(p, w); }
+          if (p.charge >= w.charge) { p.charge = 0; if (w.howl) this.fireHowl(p, w); else if (w.beam) this.fireBeam(p, w); else this.fireKnol(p, w); }
         } else if (want && p.cool <= 0 && !(type === 'knol' && p.blastCool > 0)) {
           p.charge = dt;
           p.fireBuf = 0;
@@ -1806,11 +1834,34 @@ globalThis.RH.STAY_URL = '';</script>
         return;
       }
       p.weapon.mag--;
-      if (--p.weapon.ammo <= 0) {
-        p.weapon = null;
-        p.cool = Math.max(p.cool, 0.35);
-        this.emit('empty', { x: p.x, y: p.y, z: p.z, id: p.id });
-      } else if (p.weapon.mag <= 0) this.startReload(p);
+      if (--p.weapon.ammo <= 0) this.emptied(p);
+      else if (p.weapon.mag <= 0) this.startReload(p);
+    }
+
+    // The gun in hand ran dry: the slot empties and the other slot comes up if it holds anything.
+    emptied(p) {
+      p.slots[p.active] = null;
+      p.weapon = null;
+      p.cool = Math.max(p.cool, 0.35);
+      this.emit('empty', { x: p.x, y: p.y, z: p.z, id: p.id });
+      if (p.slots[1 - p.active]) this.selectSlot(p, 1 - p.active);
+    }
+
+    selectSlot(p, i) {
+      p.active = i;
+      p.weapon = p.slots[i];
+      const w = WEAPONS[heldType(p)];
+      p.ads = 0; p.reload = 0; p.charge = 0; p.fireBuf = 0; p.shots = 0;
+      p.cool = Math.max(p.cool, w.draw || 0.28);
+      p.switchAt = this.time;
+      this.emit('switch', { x: p.x, y: p.y, z: p.z, id: p.id, weapon: heldType(p), slot: i });
+    }
+
+    // Puts a weapon into a slot; the one in hand is kept up to date.
+    putSlot(p, i, wpn) {
+      p.slots[i] = wpn;
+      if (i === p.active) p.weapon = wpn;
+      p.blaster = hasType(p, 'knol');
     }
 
     fireKnol(p, w) {
@@ -1915,10 +1966,7 @@ globalThis.RH.STAY_URL = '';</script>
       this.noise(p.x, p.y, p.id, 1900);
       this.punch(p, 'ray', w);
       if (p.weapon) p.weapon.mag--;
-      if (p.weapon && --p.weapon.ammo <= 0) {
-        p.weapon = null;
-        this.emit('empty', { x: p.x, y: p.y, z: p.z, id: p.id });
-      }
+      if (p.weapon && --p.weapon.ammo <= 0) this.emptied(p);
     }
 
     stepProjectiles(dt) {
@@ -1928,6 +1976,7 @@ globalThis.RH.STAY_URL = '';</script>
         const step = Math.min(dt, b.life);
         const grav = WEAPONS[b.type].gravity;
         if (grav) b.vz -= grav * step;
+        if (b.type === 'stay') this.homeIn(b, step);
         const x2 = b.x + b.vx * step, y2 = b.y + b.vy * step, z2 = b.z + b.vz * step;
         b.life -= dt;
         let hit = this.raycast3(b.x, b.y, b.z, x2, y2, z2);
@@ -1952,7 +2001,18 @@ globalThis.RH.STAY_URL = '';</script>
         // Shotgun and SMG lose punch at the end of their reach.
         const fall = b.type === 'shotgun' || b.type === 'smg' ? RH.clamp(0.45 + (b.life / b.max) * 1.1, 0.45, 1) : 1;
         if (WEAPONS[b.type].throw) {
-          // The bottle shatters on whatever it meets: a flash, no fire, no damage.
+          // The first wall it meets turns it aside (it rings off and drops); the floor, a body or a
+          // second wall breaks it: a flash, no fire, no damage.
+          const wall = !hit.player && hit.o && !hit.top && !hit.under && (hit.nx || hit.ny);
+          if (wall && !b.bounced) {
+            b.bounced = 1;
+            const d = b.vx * hit.nx + b.vy * hit.ny;
+            b.vx = (b.vx - 2 * d * hit.nx) * 0.45; b.vy = (b.vy - 2 * d * hit.ny) * 0.45; b.vz *= 0.5;
+            b.x = hx + hit.nx * 4; b.y = hy + hit.ny * 4; b.z = hz;
+            list.splice(i, 0, b);
+            this.emit('clink', { x: hx, y: hy, z: hz });
+            continue;
+          }
           this.flashBang(hx - ux * 6, hy - uy * 6, Math.max(4, hz - uz * 6), b.owner);
           continue;
         }
@@ -1962,11 +2022,7 @@ globalThis.RH.STAY_URL = '';</script>
           const head = !w.rocket && h.head;
           const done = this.hurt(hit.player, b.dmg * fall * (w.rocket ? 1 : partMult(h.kind, w.head || 1.5)), b.owner, ux, uy, b.type, head, h);
           if (done && b.type === 'knol') this.reward(b.owner);
-          if (done && hit.player.alive && w.stun) {
-            hit.player.stun = Math.max(hit.player.stun, w.stun);
-            this.emit('stun', { x: hx, y: hy, z: hz, id: hit.player.id, from: b.owner });
-          }
-          if (done && hit.player.alive && w.yeet) this.yeet(hit.player, b.owner);
+          if (done && hit.player.alive && w.link) this.connect(hit.player, b.owner, w, hx, hy, hz);
         } else if (hit.o && hit.o.hp !== undefined) this.damageProp(hit.o, b.dmg * fall, b.owner);
         if (WEAPONS[b.type].rocket) {
           const w = WEAPONS[b.type];
@@ -2001,12 +2057,112 @@ globalThis.RH.STAY_URL = '';</script>
       }
     }
 
+    // Stay Connected hit: slowed, marked for the shooter, and every third connected hit stuns.
+    connect(t, owner, w, x, y, z) {
+      if (t.linkBy !== owner) t.linkHits = 0;
+      t.linkBy = owner; t.linkT = w.link; t.slow = Math.max(t.slow, w.slow);
+      t.linkHits++;
+      if (t.linkHits >= 3) {
+        t.linkHits = 0;
+        t.stun = Math.max(t.stun, w.stun);
+        this.emit('stun', { x, y, z, id: t.id, from: owner });
+      } else this.emit('link', { x, y, z, id: t.id, from: owner, n: t.linkHits });
+    }
+
+    // Eyeballs bend towards a target connected to their shooter, if it is ahead of them.
+    homeIn(b, dt) {
+      const t = this.players[1 - b.owner];
+      if (!t.alive || t.linkBy !== b.owner || t.linkT <= 0) return;
+      const tx = t.x - b.x, ty = t.y - b.y, tz = t.z + 50 - b.z;
+      const d = Math.sqrt(tx * tx + ty * ty + tz * tz) || 1;
+      const sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz) || 1;
+      const ahead = (tx * b.vx + ty * b.vy + tz * b.vz) / (d * sp);
+      if (ahead < 0.7) return;
+      const k = Math.min(1, WEAPONS.stay.home * dt);
+      b.vx += (tx / d * sp - b.vx) * k; b.vy += (ty / d * sp - b.vy) * k; b.vz += (tz / d * sp - b.vz) * k;
+      const s2 = Math.sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz) || 1;
+      b.vx *= sp / s2; b.vy *= sp / s2; b.vz *= sp / s2;
+    }
+
+    // Yaraskyeet: a howl down a cone. Whoever stands in it, in sight, is thrown.
+    fireHowl(p, w) {
+      p.cool = Math.min(0, p.cool) + w.rate;
+      p.recoil = 1; p.invuln = 0;
+      p.shotAt = this.time; p.shotType = 'yeet';
+      const yaw = p.aim + p.punchY, up = p.pitch + p.punchP, ch = Math.cos(up);
+      const ux = Math.cos(yaw) * ch, uy = Math.sin(yaw) * ch, uz = Math.sin(up);
+      const x1 = p.x, y1 = p.y, z1 = p.z + EYE;
+      const wall = this.raycast3(x1, y1, z1, x1 + ux * w.range, y1 + uy * w.range, z1 + uz * w.range);
+      let end = wall ? wall.t * w.range : w.range;
+      const t = this.players[1 - p.id];
+      let caught = false;
+      if (t.alive && t.flyT <= 0) {
+        // In the cone if any of head, chest or hips is: near the line, wider the further it reaches.
+        for (const part of [[0, 66], [0, 50], [0, 34]]) {
+          const tx = t.x - x1, ty = t.y - y1, tz = t.z + part[1] - z1;
+          const along = tx * ux + ty * uy + tz * uz;
+          if (along < 0 || along > w.range) continue;
+          const off = Math.sqrt(Math.max(0, tx * tx + ty * ty + tz * tz - along * along));
+          if (off > 26 + along * Math.tan(w.cone)) continue;
+          if (!this.clear3(x1, y1, z1, t.x, t.y, t.z + part[1])) continue;
+          caught = true; end = Math.min(end, along); break;
+        }
+      }
+      if (caught && this.hurt(t, w.dmg, p.id, ux, uy, 'yeet', false, null) && t.alive) this.launch(t, p.id);
+      this.emit('howl', { x: x1, y: y1, z: z1, x2: x1 + ux * end, y2: y1 + uy * end, z2: z1 + uz * end, id: p.id, hit: caught });
+      this.emit('shot', { x: x1, y: y1, z: z1, a: yaw, q: up, id: p.id, weapon: 'yeet' });
+      this.noise(p.x, p.y, p.id, 2100);
+      this.punch(p, 'yeet', w);
+      if (p.weapon) p.weapon.mag--;
+      if (p.weapon && --p.weapon.ammo <= 0) this.emptied(p);
+    }
+
+    // Starts a throw to the far side: the spot nearest the mirror image of where they stand,
+    // never one close by.
+    launch(t, owner) {
+      const spots = this.arena.spawns;
+      if (!spots.length) return;
+      const mx = -t.x, my = this.arena.symmetry === 'mirror' ? t.y : -t.y;
+      let best = spots[0], bv = Infinity;
+      for (const s of spots) {
+        if (RH.hypot(s.x - t.x, s.y - t.y) < 900) continue;
+        const v = RH.hypot(s.x - mx, s.y - my) + this.rand() * 80;
+        if (v < bv) { bv = v; best = s; }
+      }
+      t.fx0 = t.x; t.fy0 = t.y; t.fx1 = best.x; t.fy1 = best.y;
+      t.flyT = FLIGHT;
+      t.charge = 0; t.reload = 0; t.ads = 0; t.dashT = 0; t.ground = false;
+      this.emit('yeet', { x: t.x, y: t.y, z: t.z, x2: best.x, y2: best.y, id: t.id, from: owner });
+      this.noise(t.x, t.y, owner, 1800);
+    }
+
+    // One step along the throw's arc; lands stunned.
+    fly(p, dt) {
+      p.flyT = Math.max(0, p.flyT - dt);
+      const k = 1 - p.flyT / FLIGHT, e = k * k * (3 - 2 * k) * 0.6 + k * 0.4;
+      const nx = p.fx0 + (p.fx1 - p.fx0) * e, ny = p.fy0 + (p.fy1 - p.fy0) * e;
+      p.vx = (nx - p.x) / Math.max(dt, 1e-4); p.vy = (ny - p.y) / Math.max(dt, 1e-4);
+      p.x = nx; p.y = ny;
+      p.z = FLIGHT_H * 4 * k * (1 - k);
+      p.vz = FLIGHT_H * 4 * (1 - 2 * k) / FLIGHT;
+      p.ground = false;
+      if (p.flyT <= 0) {
+        p.x = p.fx1; p.y = p.fy1; p.z = 0; p.vx = p.vy = p.vz = 0; p.ground = true;
+        this.collide(p);
+        p.stun = Math.max(p.stun, 0.55);
+        this.emit('land', { x: p.x, y: p.y, z: 0, id: p.id, v: 700 });
+        this.emit('yeetland', { x: p.x, y: p.y, z: 0, id: p.id });
+        this.noise(p.x, p.y, p.id, 1200);
+      }
+    }
+
     // Fles-Beng: everyone who can see the burst goes white, the thrower too. Closer and
     // facing it is worse. No damage.
     flashBang(x, y, z, owner) {
       const w = WEAPONS.bottle;
       this.emit('flashbang', { x, y, z, id: owner });
       this.noise(x, y, owner, 1500);
+      (this.clouds || (this.clouds = [])).push({ x, y, z: Math.max(30, z), t: w.cloud, owner });
       for (const p of this.players) {
         if (!p.alive) continue;
         const ex = p.x, ey = p.y, ez = p.z + EYE;
@@ -2024,24 +2180,19 @@ globalThis.RH.STAY_URL = '';</script>
       }
     }
 
-    // Yaraskyeet: the one hit is thrown to the far side of the map.
-    yeet(t, owner) {
-      const spots = this.arena.spawns;
-      if (!spots.length) return;
-      const x0 = t.x, y0 = t.y, z0 = t.z;
-      // The far side: the spots across the middle from where they stood, the farthest first.
-      let best = null, bv = -Infinity;
-      for (const s of spots) {
-        const v = RH.hypot(s.x - x0, s.y - y0) + this.rand() * 120;
-        if (v > bv) { bv = v; best = s; }
+    // The glare left by a Fles-Beng: walking into it keeps you dazzled.
+    stepClouds(dt) {
+      if (!this.clouds) return;
+      const w = WEAPONS.bottle;
+      for (let i = this.clouds.length - 1; i >= 0; i--) {
+        const c = this.clouds[i];
+        c.t -= dt;
+        if (c.t <= 0) { this.clouds.splice(i, 1); continue; }
+        for (const p of this.players) {
+          if (!p.alive || RH.hypot(p.x - c.x, p.y - c.y) > w.cloudR) continue;
+          if (p.blind < 1.1) { if (p.blind <= 0) this.emit('blind', { x: p.x, y: p.y, z: p.z, id: p.id, t: 1.1, from: c.owner }); p.blind = 1.1; }
+        }
       }
-      t.x = best.x; t.y = best.y; t.z = 0;
-      t.vx = t.vy = t.vz = 0; t.ground = true; t.dashT = 0;
-      t.charge = 0; t.yeetAt = this.time;
-      t.stun = Math.max(t.stun, 0.3);
-      this.collide(t);
-      this.emit('yeet', { x: x0, y: y0, z: z0, x2: t.x, y2: t.y, id: t.id, from: owner });
-      this.noise(x0, y0, owner, 1800);
     }
 
     damageProp(o, dmg, owner) {
@@ -2072,8 +2223,9 @@ globalThis.RH.STAY_URL = '';</script>
       p.alive = false;
       p.charge = 0; p.reload = 0; p.ads = 0;
       p.respawn = RESPAWN_TIME;
-      if (p.weapon && p.weapon.ammo > 0) this.drop(p.x, p.y, p.weapon);
-      p.weapon = null;
+      // The gun in hand falls; the Knol never does.
+      if (p.weapon && p.weapon.ammo > 0 && p.weapon.type !== 'knol') this.drop(p.x, p.y, p.weapon);
+      p.weapon = null; p.slots = [null, null]; p.blaster = false; p.flyT = 0;
       // Blowing yourself up gives the point away.
       const scorer = from === p.id ? 1 - p.id : from;
       this.players[scorer].score++;
@@ -2099,43 +2251,42 @@ globalThis.RH.STAY_URL = '';</script>
         const k = this.pickups[i];
         if (!k.active || k.gone) continue;
         if (RH.hypot(p.x - k.x, p.y - k.y) > PICK_R || p.z > 50) continue;
-        if (k.item === 'knol') {
-          if (p.blaster) continue;
-          p.blaster = true;
-          p.slot = 'blast';
-          p.blastCool = 0; p.charge = 0; p.reload = 0; p.ads = 0;
-          p.cool = Math.max(p.cool, 0.35);
-          this.take(k, p);
-          continue;
-        }
         if (k.item === 'medkit') {
           if (p.hp >= 100) continue;
           p.hp = Math.min(100, p.hp + 50);
           this.take(k, p);
           continue;
         }
-        const w = WEAPONS[k.item];
-        const ammo = k.ammo == null ? w.ammo : k.ammo;
-        const fresh = () => ({ type: k.item, ammo, mag: w.mag ? Math.min(k.mag != null ? k.mag : w.mag, ammo) : ammo });
-        const before = heldType(p);
-        if (!p.weapon) { p.weapon = fresh(); p.reload = 0; if (p.blastCool > 0) p.slot = 'gun'; }
-        else if (p.weapon.type === k.item) {
-          if (p.weapon.ammo >= w.ammo) continue;
-          p.weapon.ammo = Math.min(w.ammo, p.weapon.ammo + ammo);
-        } else {
-          if (!press) continue;
-          const old = p.weapon;
-          p.weapon = fresh();
-          p.slot = 'gun';
-          p.reload = 0;
-          if (heldType(p) !== before) p.charge = 0;
+        const knol = k.item === 'knol', w = WEAPONS[k.item];
+        const ammo = knol ? Infinity : k.ammo == null ? w.ammo : k.ammo;
+        const fresh = () => (knol ? { type: 'knol', ammo: Infinity, mag: Infinity } : { type: k.item, ammo, mag: w.mag ? Math.min(k.mag != null ? k.mag : w.mag, ammo) : ammo });
+        // Already carried: top it up.
+        const same = p.slots.findIndex((s) => s && s.type === k.item);
+        if (same >= 0) {
+          const s = p.slots[same];
+          if (knol || s.ammo >= w.ammo) continue;
+          s.ammo = Math.min(w.ammo, s.ammo + ammo);
           this.take(k, p);
-          this.drop(p.x, p.y, old);
-          break;
+          continue;
         }
-        if (heldType(p) !== before) p.charge = 0;
-        p.cool = Math.max(p.cool, 0.2);
+        // A free slot: the one in hand first (out goes the sidearm), else the other.
+        const free = !p.slots[p.active] ? p.active : !p.slots[1 - p.active] ? 1 - p.active : -1;
+        if (free >= 0) {
+          this.putSlot(p, free, fresh());
+          if (knol) p.blastCool = 0;
+          if (free === p.active) this.selectSlot(p, free);
+          this.take(k, p);
+          continue;
+        }
+        // Both full: E trades the gun in hand for it.
+        if (!press) continue;
+        const old = p.weapon;
+        this.putSlot(p, p.active, fresh());
+        if (knol) p.blastCool = 0;
+        this.selectSlot(p, p.active);
         this.take(k, p);
+        if (old && old.type !== 'knol') this.drop(p.x, p.y, old);
+        break;
       }
     }
 
@@ -2178,7 +2329,7 @@ globalThis.RH.STAY_URL = '';</script>
     }
   }
 
-  Object.assign(RH, { Game, WEAPONS, heldType, RESPAWN, LOOT, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, PIT_DEPTH, LIMB_MULT, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
+  Object.assign(RH, { Game, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, LOOT, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, PIT_DEPTH, LIMB_MULT, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
 })(globalThis.RH = globalThis.RH || {});
 </script>
 <script>
@@ -2608,8 +2759,11 @@ globalThis.RH.STAY_URL = '';</script>
 
     decide(me, foe, seen, see) {
       const game = this.game, skill = this.skill;
+      // Two slots: how strong the best one is, and what the weakest (or an empty one) is worth.
+      const carried = me.slots.filter((w) => w && w.type !== 'knol');
+      const powers = me.slots.map((w) => (w && w.type !== 'knol' ? this.power(w.type, w.ammo) : 1));
+      const mine = Math.max(...powers), weakest = Math.min(...powers);
       const myType = me.weapon && me.weapon.type;
-      const mine = this.power(myType, me.weapon ? me.weapon.ammo : 0);
       const theirs = seen.weapon ? RH.WEAPONS[seen.weapon].value : 1;
       const options = [];
 
@@ -2622,12 +2776,13 @@ globalThis.RH.STAY_URL = '';</script>
         if (k.item === 'medkit') {
           gain = ((100 - me.hp) / 100) * 6 - 0.6;
         } else if (k.item === 'knol') {
-          gain = me.blaster ? 0 : 3.2;
+          gain = RH.hasType(me, 'knol') ? 0 : 3.2;
         } else {
           const w = RH.WEAPONS[k.item];
           const ammo = k.ammo == null ? w.ammo : k.ammo;
-          if (myType === k.item) gain = ((w.ammo - me.weapon.ammo) / w.ammo) * 1.4 - 0.5;
-          else gain = this.power(k.item, ammo) - mine - 0.25;
+          const have = carried.find((c) => c.type === k.item);
+          if (have) gain = ((w.ammo - have.ammo) / w.ammo) * 1.4 - 0.5;
+          else gain = this.power(k.item, ammo) - weakest - 0.25 + (this.power(k.item, ammo) > mine ? 0.3 : 0);
           if (k.item === 'ray' && gain > 0) gain += 0.4;
           if (gain > 0) gain += (this.killedBy[k.item] || 0) * 0.15;
         }
@@ -3023,7 +3178,7 @@ globalThis.RH.STAY_URL = '';</script>
       // Lead the target: where will it be when the shot arrives?
       const d0 = RH.hypot(seen.x - me.x, seen.y - me.y);
       const windup = w.charge ? Math.max(0, w.charge - me.charge) : 0;
-      const flight = windup + (w.beam ? 0 : d0 / w.speed);
+      const flight = windup + (w.beam || w.howl || !w.speed ? 0 : d0 / w.speed);
       // Aim at the real body: the chest (or the head, for a sharpshooter's life) of the
       // posed skeleton, carried over to where the bot believes the enemy is.
       const chest = game.aimOffset(foe, 'chest'), skull = game.aimOffset(foe, 'head');
@@ -3106,11 +3261,14 @@ globalThis.RH.STAY_URL = '';</script>
 
     useSwap(me) {
       let want = false;
+      // Only when both slots are full does taking something cost the gun in hand.
+      const full = me.slots[0] && me.slots[1];
       for (const k of this.game.pickups) {
-        if (!k.active || k.gone || k.item === 'medkit' || k.item === 'knol' || !me.weapon || me.weapon.type === k.item) continue;
+        if (!full || !k.active || k.gone || k.item === 'medkit' || !me.weapon || me.weapon.type === 'knol' || RH.hasType(me, k.item)) continue;
         if (RH.hypot(k.x - me.x, k.y - me.y) > RH.PICK_R) continue;
-        const ammo = k.ammo == null ? RH.WEAPONS[k.item].ammo : k.ammo;
-        if (this.power(k.item, ammo) > this.power(me.weapon.type, me.weapon.ammo) + 0.25) want = true;
+        const ammo = k.item === 'knol' ? 1 : k.ammo == null ? RH.WEAPONS[k.item].ammo : k.ammo;
+        const gain = k.item === 'knol' ? 5 : this.power(k.item, ammo);
+        if (gain > this.power(me.weapon.type, me.weapon.ammo) + 0.25) want = true;
       }
       this.swapPulse = want && !this.swapPulse;
       me.input.swap = this.swapPulse;
@@ -3120,10 +3278,19 @@ globalThis.RH.STAY_URL = '';</script>
     handle(me, seen, see) {
       const inp = me.input;
       let cycle = false;
-      if (me.blaster && me.charge <= 0) {
+      if (me.charge <= 0 && me.reload <= 0 && this.game.time - me.switchAt > 0.6) {
+        // Hold whichever slot is best right now: the Knol when charged and not face to face.
         const close = see && RH.hypot(seen.x - me.x, seen.y - me.y) < 170;
-        const want = me.blastCool <= 0.6 && !close ? 'blast' : 'gun';
-        cycle = me.slot !== want;
+        const d = seen.alive ? RH.hypot(seen.x - me.x, seen.y - me.y) : 600;
+        const worth = (w) => {
+          if (!w) return 1;
+          if (w.type === 'knol') return me.blastCool <= 0.6 && !close ? 6 : 0.5;
+          if (w.type === 'bottle') return d > 320 && d < 650 && see ? 2.2 : 0.8;
+          if (w.type === 'yeet' && me.cool > 0.3 && me.active === me.slots.indexOf(w)) return 0.9;
+          return this.power(w.type, w.ammo);
+        };
+        const here = worth(me.slots[me.active]), there = worth(me.slots[1 - me.active]);
+        cycle = there > here + 0.3;
       }
       this.cyclePulse = cycle && !this.cyclePulse;
       inp.cycle = this.cyclePulse;
@@ -8273,6 +8440,21 @@ globalThis.RH.STAY_URL = '';</script>
   }
 
   // ---------- models ----------
+  // Every model gets userData.tick(dt, st), called each frame by whoever draws it (first person,
+  // third person, the pickup on the floor). st: { time, shotAt, hand, charge 0-1, ready 0-1,
+  // ammo 0-1, reload -1 or 0-1, draw (seconds since it came out), link 0-3, move 0-1 }.
+  // Missing fields mean "at rest", so a pickup can pass {}.
+
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const seg = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+  const ease = (k) => k * k * (3 - 2 * k);
+  const backOut = (k) => { const c = 1.9; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+  // A damped spring that is kicked and settles: x is the offset, v its speed.
+  const spring = (w, z) => ({ x: 0, v: 0, w, z });
+  const stepSpring = (s, dt) => {
+    const n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n;
+    for (let i = 0; i < n; i++) { s.v += (-s.w * s.w * s.x - 2 * s.z * s.w * s.v) * h; s.x += s.v * h; }
+  };
 
   function build(kit, type) {
     const { THREE } = kit;
@@ -8288,150 +8470,387 @@ globalThis.RH.STAY_URL = '';</script>
     };
     const box = (w, h, d, m, x, y, z, rz, parent) => put(kit.box(w, h, d, T), m, x, y, z, 0, 0, rz || 0, parent);
     const tube = (r, len, m, x, y, z, r2, seg, parent) => put(kit.cyl(r2 === undefined ? r : r2, r, len, seg || 16, T), m, x, y, z, 0, 0, -Math.PI / 2, parent);
+    const group = (x, y, z, parent) => { const q = new THREE.Group(); q.position.set(x, y, z); (parent || g).add(q); return q; };
     const chrome = L.metal('#c4c8cc', 0.16, 0.92), iron = L.metal('#2a2a2e', 0.55, 0.6), rubber = L.grip('#19181a', 0.88);
-    const eyeMat = new THREE.MeshStandardMaterial({ map: kit.texture(eyeMap()), roughness: 0.25, metalness: 0, emissive: 0x1a1816 });
+    const eyeTex = kit.texture(eyeMap());
 
-    if (type === 'stay') {
-      // Two pistols bolted side by side, both skinned in the picture, an eyeball loaded in each muzzle.
+    if (type === 'stay') return stayConnected();
+    if (type === 'bottle') return flesBeng();
+    return yaraskyeet();
+
+    // ===== Stay Connected =====
+    // Two compact pistols, side by side, skinned in the picture. Each carries a glass eye tank on its
+    // back with a live eyeball that glances about; the muzzles are irises that snap shut on a shot.
+    // A curly cord joins the grips and an antenna shows the connection, one bar per landed hit.
+    function stayConnected() {
       const tex = kit.texture(stayPattern(), true);
-      tex.repeat.set(1, 1);
-      const skin = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.42, metalness: 0.15, emissive: 0x0c0c0c });
-      // UVs in metres over a 0.12 m tile, so the picture repeats along the slide.
-      const slideGeo = kit.box(0.25, 0.05, 0.032, 0.1);
-      const frameGeo = kit.box(0.2, 0.026, 0.03, 0.1);
-      for (const s of [-1, 1]) {
-        const z = s * 0.024;
-        put(slideGeo, skin, 0.08, 0.08, z);
-        put(frameGeo, skin, 0.06, 0.044, z);
-        tube(0.0105, 0.016, chrome, 0.208, 0.078, z);
-        // The eyeball sitting in the muzzle, looking out.
-        put(new THREE.SphereGeometry(0.016, 18, 12), eyeMat, 0.222, 0.078, z, 0, -Math.PI / 2, 0);
-        box(0.01, 0.012, 0.005, chrome, 0.18, 0.11, z);
-        box(0.014, 0.01, 0.016, chrome, -0.03, 0.109, z);
-        // Grips, one for each hand's worth, joined.
-        box(0.05, 0.12, 0.028, rubber, -0.012, -0.012, z, -0.22);
-        box(0.052, 0.012, 0.03, chrome, -0.026, -0.072, z, -0.22);
+      const skin = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4, metalness: 0.12, emissive: 0x0a0a0a, envMap: L.env, envMapIntensity: 0.35 });
+      const black = L.metal('#17171b', 0.35, 0.7), gold = L.metal('#d8a83c', 0.26, 0.92);
+      // Slide: the picture on both flanks, dark steel elsewhere. Box faces: +x -x +y -y +z -z.
+      const slideMats = [black, black, black, black, skin, skin];
+      const guns = [];
+      for (const side of [1, -1]) {
+        const z = side * 0.043;
+        const gun = group(0, 0, z);
+        const slide = group(0, 0, 0, gun);
+        put(kit.box(0.235, 0.044, 0.032, 0.09), slideMats, 0.088, 0.084, 0, 0, 0, 0, slide);
+        // Cuts along the slide and a chrome rib with sights.
+        for (let i = 0; i < 6; i++) for (const s of [-1, 1]) box(0.003, 0.03, 0.002, black, -0.012 + i * 0.006, 0.084, s * 0.0165, 0, slide);
+        box(0.21, 0.006, 0.012, chrome, 0.09, 0.109, 0, 0, slide);
+        box(0.008, 0.012, 0.005, chrome, 0.19, 0.116, 0, 0, slide);
+        box(0.012, 0.008, 0.016, chrome, -0.018, 0.114, 0, 0, slide);
+        // Frame, rail and trigger guard.
+        put(kit.box(0.19, 0.026, 0.03, T), black, 0.062, 0.05, 0, 0, 0, 0, gun);
+        box(0.06, 0.008, 0.026, chrome, 0.12, 0.035, 0, 0, gun);
+        put(new THREE.TorusGeometry(0.022, 0.0035, 6, 14, Math.PI), chrome, 0.034, 0.034, 0, 0, 0, Math.PI, gun);
+        const trig = box(0.005, 0.02, 0.006, chrome, 0.03, 0.03, 0, 0.25, gun);
+        // Grip, with the picture in the side panels.
+        put(kit.box(0.05, 0.12, 0.03, 0.09), [rubber, rubber, rubber, rubber, skin, skin], -0.012, -0.012, 0, 0, 0, -0.22, gun);
+        box(0.054, 0.012, 0.032, gold, -0.026, -0.072, 0, -0.22, gun);
+        // Barrel and iris muzzle.
+        tube(0.0115, 0.03, chrome, 0.218, 0.08, 0, undefined, 14, gun);
+        const irisRoot = group(0.234, 0.08, 0, gun);
+        put(new THREE.TorusGeometry(0.0118, 0.0025, 6, 18), gold, 0, 0, 0, 0, Math.PI / 2, 0, irisRoot);
+        const blades = [];
+        for (let i = 0; i < 6; i++) {
+          const b = put(new THREE.CircleGeometry(0.0075, 3, 0, Math.PI / 2.4), black, 0, 0, 0.0002, 0, Math.PI / 2, (i / 6) * TAU, irisRoot);
+          blades.push(b);
+        }
+        const pupil = put(new THREE.CircleGeometry(0.006, 14), new THREE.MeshBasicMaterial({ color: 0x0a0a0a }), 0.0004, 0, 0, 0, Math.PI / 2, 0, irisRoot);
+        // Eye tank: glass dome over a live eyeball, its own glow.
+        const tank = group(0.0, 0.122, 0, gun);
+        const glass = new THREE.MeshStandardMaterial({ color: 0xd8f0ff, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.28, envMap: L.env, envMapIntensity: 1.4, depthWrite: false });
+        const fluidMat = new THREE.MeshBasicMaterial({ color: 0x3aa0ff, transparent: true, opacity: 0.22, depthWrite: false });
+        put(new THREE.SphereGeometry(0.021, 18, 12, 0, TAU, 0, Math.PI * 0.62), glass, 0, 0, 0, 0, 0, 0, tank);
+        put(new THREE.SphereGeometry(0.019, 14, 10), fluidMat, 0, 0, 0, 0, 0, 0, tank);
+        put(kit.cyl(0.023, 0.024, 0.008, 18, T), gold, 0, -0.012, 0, 0, 0, 0, tank);
+        const lid = group(-0.02, 0.016, 0, tank);
+        put(new THREE.SphereGeometry(0.0222, 14, 6, 0, TAU, 0, 0.5), gold, 0.02, -0.016, 0, 0, 0, 0, lid);
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.0135, 18, 12), new THREE.MeshStandardMaterial({ map: eyeTex, roughness: 0.2, emissive: 0x262420 }));
+        // The iris (u = 0.5 of the map) already faces +x on a sphere.
+        const eyeHolder = group(0, 0, 0, tank);
+        eyeHolder.add(eye);
+        guns.push({ gun, slide, blades, pupil, tank, lid, eyeHolder, eye, fluidMat, trig, side,
+          kick: spring(26, 0.42), slideK: spring(60, 0.7), iris: 0, look: [0, 0], to: [0, 0], next: Math.random() * 1.5 });
       }
-      // Bridge plates holding the pair together, gold.
-      const gold = L.metal('#d8a83c', 0.28, 0.9);
-      for (const x of [-0.02, 0.12]) box(0.026, 0.06, 0.07, gold, x, 0.066, 0);
-      box(0.24, 0.006, 0.066, gold, 0.08, 0.108, 0);
-      put(new THREE.TorusGeometry(0.024, 0.004, 6, 14, Math.PI), chrome, 0.034, 0.03, 0, 0, 0, Math.PI);
-      g.userData.muzzle = 0.23;
-      g.userData.height = 0.078;
+      // The curly cord between the grips.
+      const coil = [];
+      for (let i = 0; i <= 160; i++) {
+        const t = i / 160, a = t * TAU * 16, sag = Math.sin(Math.PI * t);
+        const zc = 0.043 - t * 0.086;
+        coil.push(new THREE.Vector3(-0.04 - sag * 0.018 + Math.cos(a) * 0.006, -0.07 - sag * 0.05 + Math.sin(a) * 0.006, zc));
+      }
+      put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(coil), 320, 0.0019, 5), L.plain(0xffde3a, 0.5, 0), 0, 0, 0);
+      // Gold clamp joining the guns under the barrels, and the antenna with its signal bars.
+      box(0.03, 0.02, 0.116, gold, 0.15, 0.04, 0);
+      put(kit.cyl(0.002, 0.003, 0.07, 6, T), chrome, -0.035, 0.14, -0.043, 0, 0, -0.35);
+      put(new THREE.SphereGeometry(0.0045, 8, 6), L.plain(0xff3a2a, 0.4, 0), -0.047, 0.173, -0.043);
+      const bars = [];
+      for (let i = 0; i < 3; i++) {
+        const m = new THREE.MeshBasicMaterial({ color: 0x2a2410 });
+        box(0.005, 0.006 + i * 0.005, 0.004, m, -0.03 + i * 0.008, 0.112 + i * 0.0025, -0.062, 0);
+        bars.push(m);
+      }
+      let lastShot = null, lastDraw = null, t = 0;
+      g.userData.muzzle = 0.24;
+      g.userData.height = 0.08;
       g.userData.sight = 0.118;
+      g.userData.tick = (dt, st) => {
+        t += dt;
+        const shotAt = st.shotAt === undefined ? null : st.shotAt;
+        // Only a shot newer than the last one seen counts, so coming back to this gun never fakes a kick.
+        if (lastShot !== null && shotAt !== null && shotAt > lastShot) {
+          // The hand that fired: kick, slide, iris and a startled eye.
+          const q = guns[st.hand ? 0 : 1];
+          q.kick.v += 9; q.slideK.v -= 2.6; q.iris = 1;
+          q.look = [(Math.random() - 0.5) * 1.2, 0.5];
+        }
+        if (shotAt !== null && (lastShot === null || shotAt > lastShot)) lastShot = shotAt;
+        // Drawn: both guns spin once round the trigger finger, one after the other.
+        const draw = st.draw === undefined ? 9 : st.draw;
+        if (lastDraw !== null && draw < lastDraw) for (const q of guns) q.iris = 0.6;
+        lastDraw = draw;
+        const reload = st.reload === undefined ? -1 : st.reload;
+        guns.forEach((q, i) => {
+          stepSpring(q.kick, dt); stepSpring(q.slideK, dt);
+          const spin = draw < 0.6 ? -TAU * (1 - Math.pow(1 - ease(seg(draw, 0.04 + i * 0.08, 0.38 + i * 0.08)), 2)) : 0;
+          // Reload: tip back, lid flips, the old eye drops out, a fresh one pops in.
+          const tip = reload >= 0 ? Math.sin(Math.PI * seg(reload, 0.02, 0.9)) : 0;
+          q.gun.rotation.z = q.kick.x * 0.05 + spin + tip * (0.75 + i * 0.12);
+          q.gun.position.x = -q.kick.x * 0.004;
+          q.gun.position.y = q.kick.x * 0.0015 + tip * 0.02;
+          q.slide.position.x = Math.max(-0.035, q.slideK.x * 0.012);
+          q.lid.rotation.z = reload >= 0 ? 2.2 * (seg(reload, 0.08, 0.22) - seg(reload, 0.78, 0.9)) : 0;
+          const out = reload >= 0 && reload > 0.2 && reload < 0.55;
+          const drop = reload >= 0 ? seg(reload, 0.22, 0.45) : 0;
+          q.eyeHolder.position.y = out ? drop * 0.05 : reload >= 0.55 && reload < 0.8 ? (1 - seg(reload, 0.55, 0.72)) * 0.04 : 0;
+          q.eye.scale.setScalar(out ? 1 - drop * 0.6 : 1);
+          q.trig.rotation.z = 0.25 - Math.min(1, q.kick.x * 0.6) * 0.3;
+          // Iris: snaps shut on the shot, opens again.
+          q.iris = Math.max(0, q.iris - dt * 7);
+          const shut = q.iris;
+          q.blades.forEach((b, k) => { b.position.set(0.0003, Math.cos((k / 6) * TAU) * 0.004 * (1 - shut), Math.sin((k / 6) * TAU) * 0.004 * (1 - shut)); b.scale.setScalar(0.6 + shut * 0.6); });
+          q.pupil.scale.setScalar(1 - shut * 0.7);
+          // The eye glances about, a little restless; it looks at the target once connected.
+          q.next -= dt;
+          if (q.next <= 0) { q.next = 0.5 + Math.random() * 1.6; q.to = [(Math.random() - 0.5) * 1.1, (Math.random() - 0.5) * 0.7]; }
+          const link = st.link || 0;
+          const want = link > 0 ? [0, -0.05] : q.to;
+          q.look[0] += (want[0] - q.look[0]) * Math.min(1, dt * 18);
+          q.look[1] += (want[1] - q.look[1]) * Math.min(1, dt * 18);
+          q.eyeHolder.rotation.set(0, q.look[0], q.look[1]);
+          const low = st.ammo !== undefined && st.ammo < 0.25;
+          q.fluidMat.color.setHex(link > 0 ? 0xffde3a : low ? 0xff3a2a : 0x3aa0ff);
+          q.fluidMat.opacity = 0.18 + 0.1 * Math.sin(t * 5 + i * 2) + (link > 0 ? 0.15 : 0);
+        });
+        const link = st.link || 0;
+        bars.forEach((m, i) => m.color.setHex(i < link ? 0xffde3a : 0x2a2410));
+      };
+      g.userData.tick(0, {});
       return g;
     }
 
-    if (type === 'bottle') {
-      // A green glass bottle with a cloth rag in the neck (no fire in this one) and a label.
-      const glass = new THREE.MeshStandardMaterial({ color: 0x2f7a3a, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.72, envMap: L.env, envMapIntensity: 1.2 });
-      const liquid = new THREE.MeshBasicMaterial({ color: 0xf8f6d8 });
-      const pts = [[0.0, -0.1], [0.036, -0.1], [0.04, -0.094], [0.04, 0.04], [0.032, 0.07], [0.014, 0.094], [0.013, 0.14], [0.016, 0.146], [0.0, 0.146]].map((p) => new THREE.Vector2(p[0], p[1]));
-      const body = put(new THREE.LatheGeometry(pts, 20), glass, 0, 0, 0);
-      // Lying along the throw, neck forward.
-      body.rotation.z = -Math.PI / 2;
-      body.position.set(0.04, 0.03, 0);
-      // Glowing white powder inside: the flash waiting.
-      const core = put(new THREE.CylinderGeometry(0.03, 0.03, 0.11, 14), liquid, -0.0, 0.03, 0, 0, 0, -Math.PI / 2);
-      core.scale.set(1, 1, 1);
-      const label = new THREE.MeshStandardMaterial({ map: kit.texture(bottleLabel()), roughness: 0.7, side: THREE.DoubleSide });
-      put(new THREE.CylinderGeometry(0.0408, 0.0408, 0.07, 24, 1, true), label, 0.02, 0.03, 0, 0, 0, -Math.PI / 2);
-      const rag = L.cloth('#cfc2a0');
-      put(new THREE.CylinderGeometry(0.012, 0.016, 0.05, 8), rag, 0.2, 0.03, 0, 0, 0, -Math.PI / 2);
-      put(new THREE.SphereGeometry(0.018, 8, 6), rag, 0.23, 0.036, 0.004);
-      g.userData.muzzle = 0.24;
+    // ===== Fles-Beng =====
+    // A swing-top bottle (a beugelfles) full of glowing white powder: ceramic stopper on a wire bail,
+    // a foil collar, a label. The thumb flips the stopper open when it comes out; then it is thrown.
+    function flesBeng() {
+      const glass = new THREE.MeshStandardMaterial({ color: 0x2f8a44, roughness: 0.06, metalness: 0.1, transparent: true, opacity: 0.6, envMap: L.env, envMapIntensity: 1.5, depthWrite: false, side: THREE.DoubleSide });
+      const glowMat = new THREE.MeshBasicMaterial({ color: 0xf6f6dc, transparent: true, opacity: 0.85 });
+      const bottle = group(0.02, 0.03, 0);
+      // Neck forward (+x): the lathe is built along +y and turned.
+      const inner = group(0, 0, 0, bottle);
+      inner.rotation.z = -Math.PI / 2;
+      const outline = [[0.0, -0.105], [0.034, -0.105], [0.039, -0.098], [0.04, -0.09], [0.04, 0.035], [0.037, 0.055], [0.027, 0.075], [0.017, 0.092], [0.0145, 0.108], [0.0145, 0.128], [0.017, 0.131], [0.017, 0.139], [0.0, 0.139]];
+      put(new THREE.LatheGeometry(outline.map((p) => new THREE.Vector2(p[0], p[1])), 24), glass, 0, 0, 0, 0, 0, 0, inner);
+      // The powder: a shorter glowing core that sloshes.
+      const fill = group(0, -0.02, 0, inner);
+      const powder = put(new THREE.CylinderGeometry(0.034, 0.035, 0.13, 18), glowMat, 0, 0, 0, 0, 0, 0, fill);
+      const bubbles = [];
+      for (let i = 0; i < 7; i++) {
+        const b = put(new THREE.SphereGeometry(0.003 + (i % 3) * 0.0012, 6, 5), new THREE.MeshBasicMaterial({ color: 0xffffff }), 0, 0, 0, 0, 0, 0, inner);
+        bubbles.push({ b, a: Math.random() * TAU, r: 0.012 + Math.random() * 0.018, y: Math.random(), v: 0.25 + Math.random() * 0.35 });
+      }
+      // Label with the name, and gold foil round the neck.
+      const label = new THREE.MeshStandardMaterial({ map: kit.texture(bottleLabel()), roughness: 0.7 });
+      put(new THREE.CylinderGeometry(0.0408, 0.0408, 0.075, 28, 1, true), label, 0, -0.03, 0, 0, Math.PI / 2, 0, inner);
+      put(new THREE.CylinderGeometry(0.0175, 0.028, 0.028, 18, 1, true), L.metal('#d9b24a', 0.25, 0.95), 0, 0.083, 0, 0, 0, 0, inner);
+      // Swing-top: the stopper hinges on the wire at the lip.
+      const hinge = group(0, 0.131, 0.0, inner);
+      const cap = group(0, 0, 0, hinge);
+      const ceramic = L.plain(0xf4f0e6, 0.35, 0), seal = L.plain(0xc8281e, 0.6, 0), wire = L.metal('#b9bcc0', 0.3, 0.9);
+      put(kit.cyl(0.0125, 0.015, 0.016, 16, T), ceramic, 0, 0.016, 0, 0, 0, 0, cap);
+      put(new THREE.SphereGeometry(0.0125, 14, 8, 0, TAU, 0, Math.PI / 2), ceramic, 0, 0.024, 0, 0, 0, 0, cap);
+      put(kit.cyl(0.0165, 0.0165, 0.004, 16, T), seal, 0, 0.007, 0, 0, 0, 0, cap);
+      for (const s of [-1, 1]) {
+        put(new THREE.TorusGeometry(0.018, 0.0012, 4, 12, Math.PI * 0.8), wire, 0, 0.012, s * 0.016, 0, s > 0 ? 0 : Math.PI, Math.PI * 0.6, cap);
+        put(kit.cyl(0.0012, 0.0012, 0.04, 4, T), wire, 0, 0.112, s * 0.0165, 0.1 * s, 0, 0, inner);
+      }
+      const lever = group(0, 0.094, 0, inner);
+      put(new THREE.TorusGeometry(0.019, 0.0015, 4, 14, Math.PI), wire, 0, 0, 0, Math.PI / 2, 0, 0, lever);
+      let lastShot = null, lastDraw = null, slosh = 0, sloshV = 0, prevMove = 0, flick = 1;
+      g.userData.muzzle = 0.18;
       g.userData.height = 0.03;
       g.userData.sight = 0.09;
+      g.userData.tick = (dt, st) => {
+        const now = st.time || 0, since = st.shotAt === undefined ? 9 : now - st.shotAt;
+        // A thrown bottle is gone from the hand; the next one comes up closed and is flipped open.
+        const gone = since >= 0 && since < 0.42;
+        bottle.visible = !gone;
+        const draw = st.draw === undefined ? 9 : st.draw;
+        if (lastShot !== null && st.shotAt > lastShot) flick = 0;
+        if (lastDraw !== null && draw < lastDraw) flick = 0;
+        if (st.shotAt !== undefined && (lastShot === null || st.shotAt > lastShot)) lastShot = st.shotAt;
+        lastDraw = draw;
+        if (!gone) flick = Math.min(1, flick + dt * 2.6);
+        const open = ease(seg(flick, 0.45, 0.85));
+        hinge.rotation.z = open * 2.5;
+        lever.rotation.z = open * 0.9;
+        // A pop of light when the stopper comes off.
+        powder.scale.y = 1 + Math.sin(Math.PI * seg(flick, 0.75, 1)) * 0.06;
+        // The powder sloshes against changes of pace.
+        const move = st.move || 0;
+        sloshV += ((move - prevMove) * -9 - slosh * 60) * dt - sloshV * 6 * dt;
+        prevMove = move;
+        slosh += sloshV * dt;
+        fill.rotation.x = clamp(slosh, -0.3, 0.3);
+        fill.position.x = clamp(slosh, -0.3, 0.3) * 0.01;
+        glowMat.opacity = 0.75 + 0.15 * Math.sin(now * 6) + open * 0.1;
+        for (const q of bubbles) {
+          q.y = (q.y + dt * q.v * (1 + open)) % 1;
+          q.a += dt * 2;
+          q.b.position.set(Math.cos(q.a) * q.r, -0.08 + q.y * 0.13, Math.sin(q.a) * q.r);
+        }
+      };
+      g.userData.tick(0, {});
       return g;
     }
 
-    // Yaraskyeet: a navy and ice-blue cannon shaped from the wolf mark, the head on its flanks.
-    const navy = L.paint('#13305a', '#3a3f48', 0.36, 0x02060e), ice = L.paint('#4cc4ec', '#55606a', 0.34, 0x06202c), pale = L.paint('#b9cbe6', '#55606a', 0.38, 0x0c1218);
-    const blue = kit.glow(0x5fd8ff);
-    tube(0.052, 0.36, navy, 0.2, 0.06, 0, 0.044, 20);
-    // Ears: two swept fins on top, like the logo's.
-    for (const s of [-1, 1]) {
-      const sh = new THREE.Shape();
-      sh.moveTo(0, 0); sh.lineTo(0.09, 0); sh.lineTo(-0.02, 0.11); sh.closePath();
-      const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.012, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 1 });
-      const fin = put(geo, s > 0 ? ice : pale, 0.02, 0.1, s * 0.03 - 0.006, s * 0.25, 0, 0);
-      fin.userData.fin = true;
+    // ===== Yaraskyeet =====
+    // A cannon that ends in the wolf from the logo: angular navy and ice-blue head, glowing eyes,
+    // ears that fold back as it winds up, jaws that open on a core of blue light, and a mane that
+    // bristles when it howls. Three cells on top, one per howl.
+    function yaraskyeet() {
+      const navy = L.paint('#13305a', '#3a3f48', 0.36, 0x02060e), deep = L.paint('#0c1d38', '#33373e', 0.4, 0x01030a);
+      const ice = L.paint('#4cc4ec', '#55606a', 0.34, 0x06202c), pale = L.paint('#c4d4ec', '#55606a', 0.38, 0x0c1218), snow = L.paint('#f2f6fc', '#606870', 0.4, 0x101418);
+      // Body: a tapered barrel and receiver.
+      tube(0.05, 0.3, navy, 0.17, 0.06, 0, 0.044, 8);
+      box(0.2, 0.074, 0.074, navy, -0.005, 0.045, 0);
+      box(0.18, 0.012, 0.078, ice, -0.005, 0.085, 0);
+      box(0.05, 0.13, 0.046, rubber, -0.035, -0.04, 0, -0.22);
+      box(0.054, 0.014, 0.05, ice, -0.05, -0.104, 0, -0.22);
+      put(new THREE.TorusGeometry(0.026, 0.004, 6, 14, Math.PI), chrome, 0.028, 0.0, 0, 0, 0, Math.PI);
+      const trig = box(0.006, 0.024, 0.007, chrome, 0.024, -0.004, 0, 0.3);
+      box(0.012, 0.016, 0.006, iron, -0.085, 0.1, 0);
+      // Cells: lit while there is a howl in them.
+      const cells = [];
+      for (let i = 0; i < 3; i++) {
+        const m = new THREE.MeshBasicMaterial({ color: 0x5fd8ff });
+        tube(0.012, 0.05, m, 0.06 + i * 0.065, 0.105, 0, undefined, 10);
+        tube(0.015, 0.008, chrome, 0.033 + i * 0.065, 0.105, 0, undefined, 10);
+        tube(0.015, 0.008, chrome, 0.087 + i * 0.065, 0.105, 0, undefined, 10);
+        cells.push(m);
+      }
+      // Wolf medallions on the receiver.
+      const face = new THREE.MeshBasicMaterial({ map: kit.texture(wolfBadge()), transparent: true, alphaTest: 0.4 });
+      for (const s of [-1, 1]) {
+        const holder = group(-0.01, 0.045, s * 0.038);
+        holder.rotation.y = s > 0 ? 0 : Math.PI;
+        put(new THREE.CylinderGeometry(0.045, 0.045, 0.006, 28), chrome, 0, 0, -0.002, Math.PI / 2, 0, 0, holder);
+        put(new THREE.CircleGeometry(0.041, 32), face, 0, 0, 0.0015, 0, 0, 0, holder);
+      }
+      // The head.
+      const head = group(0.33, 0.06, 0);
+      const angular = (r1, r2, h, m, x, y, z, parent) => { const mesh = put(new THREE.CylinderGeometry(r2, r1, h, 4), m, x, y, z, 0, 0, -Math.PI / 2, parent); mesh.rotation.x = Math.PI / 4; return mesh; };
+      // Skull and cheeks.
+      const skull = put(new THREE.IcosahedronGeometry(0.07, 0), navy, 0, 0.004, 0, 0, 0, 0, head);
+      skull.scale.set(1.05, 0.85, 0.95);
+      for (const s of [-1, 1]) {
+        const cheek = put(new THREE.IcosahedronGeometry(0.034, 0), pale, 0.04, -0.018, s * 0.04, 0, 0, 0, head);
+        cheek.scale.set(1.3, 0.8, 0.7);
+      }
+      const brow = put(new THREE.IcosahedronGeometry(0.04, 0), snow, 0.04, 0.03, 0, 0, 0, 0, head);
+      brow.scale.set(1.5, 0.45, 1.05);
+      // Eyes under an angry brow line.
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x5fd8ff });
+      const eyes = [];
+      for (const s of [-1, 1]) {
+        eyes.push(put(new THREE.SphereGeometry(0.0095, 10, 8), eyeMat, 0.06, 0.016, s * 0.028, 0, 0, 0, head));
+        box(0.03, 0.008, 0.014, deep, 0.062, 0.03, s * 0.028, s * 0.0, head).rotation.x = s * 0.45;
+      }
+      // Jaws pivot just behind the cheeks.
+      const upper = group(0.05, 0.0, 0, head);
+      angular(0.04, 0.018, 0.12, snow, 0.06, 0.006, 0, upper).scale.set(1, 1, 0.75);
+      put(new THREE.SphereGeometry(0.014, 10, 8), deep, 0.122, 0.012, 0, 0, 0, 0, upper);
+      const lower = group(0.05, -0.012, 0, head);
+      angular(0.03, 0.014, 0.1, pale, 0.05, -0.008, 0, lower).scale.set(1, 0.7, 0.7);
+      for (let i = 0; i < 4; i++) {
+        for (const s of [-1, 1]) {
+          put(new THREE.ConeGeometry(0.004, 0.016, 5), snow, 0.03 + i * 0.022, -0.012, s * (0.018 - i * 0.003), Math.PI, 0, 0, upper);
+          put(new THREE.ConeGeometry(0.0035, 0.012, 5), snow, 0.03 + i * 0.02, 0.003, s * (0.014 - i * 0.002), 0, 0, 0, lower);
+        }
+      }
+      // The core of light inside the mouth.
+      const coreMat = new THREE.MeshBasicMaterial({ color: 0x9ae8ff, transparent: true, opacity: 0.95 });
+      const core = put(new THREE.SphereGeometry(0.03, 16, 12), coreMat, 0.08, -0.004, 0, 0, 0, 0, head);
+      // Ears: navy with a pale inside, hinged at the base.
+      const ears = [];
+      for (const s of [-1, 1]) {
+        const ear = group(-0.012, 0.05, s * 0.032, head);
+        const shape = new THREE.Shape();
+        shape.moveTo(-0.025, 0); shape.lineTo(0.022, 0); shape.lineTo(-0.012, 0.075); shape.closePath();
+        const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 1 });
+        geo.translate(0, 0, -0.004);
+        put(geo, navy, 0, 0, 0, 0, 0, 0, ear);
+        const inside = new THREE.Shape();
+        inside.moveTo(-0.014, 0.008); inside.lineTo(0.01, 0.008); inside.lineTo(-0.008, 0.052); inside.closePath();
+        put(new THREE.ShapeGeometry(inside), ice, 0, 0, s * 0.0062, 0, s > 0 ? 0 : Math.PI, 0, ear);
+        ear.rotation.x = -s * 0.22;
+        ears.push({ ear, s, twitch: 0 });
+      }
+      // Mane: tufts round the back of the head.
+      const mane = group(-0.04, 0.0, 0, head);
+      const tufts = [];
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * TAU;
+        const tuft = group(0, Math.cos(a) * 0.055, Math.sin(a) * 0.06, mane);
+        tuft.rotation.x = -a;
+        const c = put(new THREE.ConeGeometry(0.014, 0.06, 4), i % 2 ? pale : ice, -0.018, 0.022, 0, 0, 0, 0.95, tuft);
+        tufts.push({ tuft, c, a });
+      }
+      const mk = spring(14, 0.35), kick = spring(18, 0.45);
+      let lastShot = null, jaw = 0, prevReady = 1, t = 0, lastDraw = null;
+      g.userData.muzzle = 0.5;
+      g.userData.height = 0.06;
+      g.userData.sight = 0.13;
+      g.userData.tick = (dt, st) => {
+        t += dt;
+        const charge = st.charge || 0, ready = st.ready === undefined ? 1 : st.ready;
+        const since = st.shotAt === undefined ? 9 : (st.time || 0) - st.shotAt;
+        if (lastShot !== null && st.shotAt > lastShot) { mk.v += 9; kick.v += 7; jaw = 1; }
+        if (st.shotAt !== undefined && (lastShot === null || st.shotAt > lastShot)) lastShot = st.shotAt;
+        stepSpring(mk, dt); stepSpring(kick, dt);
+        // Jaws: part as it winds up, gape on the howl, close slowly after.
+        jaw = Math.max(0, jaw - dt * 2.4);
+        const open = Math.max(charge * 0.45, ease(jaw) * 0.75, since < 0.06 ? 0.75 : 0);
+        upper.rotation.z = open * 0.55;
+        lower.rotation.z = -open * 0.7;
+        // Core: grows with the wind-up, flares on the howl, gone while it recharges.
+        const flare = since >= 0 && since < 0.18 ? 1 - since / 0.18 : 0;
+        core.scale.setScalar(Math.max(0.05, charge * 1.2 + flare * 1.6 + (ready >= 1 ? 0.25 + Math.sin(t * 6) * 0.06 : ready * 0.2)));
+        coreMat.color.setHex(flare > 0 ? 0xffffff : 0x9ae8ff);
+        // Ears go flat as it winds up, spring up after, and one flicks when it is ready again.
+        if (prevReady < 1 && ready >= 1) ears[Math.random() < 0.5 ? 0 : 1].twitch = 1;
+        prevReady = ready;
+        const draw = st.draw === undefined ? 9 : st.draw;
+        const perk = draw < 0.7 ? backOut(seg(draw, 0.15, 0.6)) : 1;
+        if (lastDraw !== null && draw < lastDraw) mk.v += 4;
+        lastDraw = draw;
+        for (const e of ears) {
+          e.twitch = Math.max(0, e.twitch - dt * 4);
+          e.ear.rotation.z = -charge * 1.1 - mk.x * 0.12 + Math.sin(e.twitch * Math.PI * 3) * 0.3 * e.twitch - (1 - perk) * 1.3;
+        }
+        // Mane bristles on the howl and with the wind-up.
+        const bristle = Math.max(0, mk.x * 0.5) + charge * 0.35;
+        for (const q of tufts) { q.c.rotation.z = 0.95 + bristle * 0.6; q.c.scale.setScalar(1 + bristle * 0.3); q.tuft.rotation.y = Math.sin(t * 3 + q.a * 2) * 0.05; }
+        // Head nods back with the kick; eyes burn with the charge and dim while it recharges.
+        head.position.x = 0.33 - kick.x * 0.012;
+        head.rotation.z = kick.x * 0.08 + Math.sin(t * 40) * 0.01 * charge;
+        const glow = ready < 1 ? 0.25 + ready * 0.5 : 0.85 + charge * 0.15;
+        eyeMat.color.setRGB(0.37 * glow + charge * 0.5, 0.85 * glow + charge * 0.15, glow);
+        for (const e of eyes) e.scale.setScalar(1 + charge * 0.4 + flare * 0.6);
+        trig.rotation.z = 0.3 - Math.min(1, charge * 2) * 0.3;
+        const n = st.ammo === undefined ? 3 : Math.round(st.ammo * 3);
+        cells.forEach((m, i) => {
+          // The next cell fills up as the wait runs down.
+          const filling = i === n - 1 && ready < 1;
+          const k = i < n ? (filling ? ready : 1) : 0;
+          m.color.setRGB(0.06 + 0.31 * k, 0.1 + 0.75 * k, 0.14 + 0.86 * k);
+        });
+      };
+      g.userData.tick(0, {});
+      return g;
     }
-    // Muzzle: a snout that flares into an ice ring and a glowing eye-blue core.
-    put(kit.cyl(0.075, 0.046, 0.1, 22, T, true), L.both(ice), 0.42, 0.06, 0, 0, 0, -Math.PI / 2);
-    put(new THREE.TorusGeometry(0.075, 0.009, 8, 26), pale, 0.47, 0.06, 0, 0, Math.PI / 2, 0);
-    const coreMat = new THREE.MeshBasicMaterial({ color: 0x5fd8ff });
-    const core = put(new THREE.SphereGeometry(0.036, 16, 12), coreMat, 0.44, 0.06, 0);
-    // Fur-like teeth around the snout.
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * TAU;
-      put(new THREE.ConeGeometry(0.01, 0.05, 6), pale, 0.495, 0.06 + Math.sin(a) * 0.066, Math.cos(a) * 0.066, 0, 0, -Math.PI / 2);
-    }
-    // Two cells, one per shot, along the top: lit while loaded.
-    const cells = [];
-    for (let i = 0; i < 2; i++) {
-      const m = new THREE.MeshBasicMaterial({ color: 0x5fd8ff });
-      tube(0.016, 0.07, m, 0.1 + i * 0.09, 0.118, 0);
-      tube(0.019, 0.01, chrome, 0.065 + i * 0.09, 0.118, 0);
-      tube(0.019, 0.01, chrome, 0.135 + i * 0.09, 0.118, 0);
-      cells.push(m);
-    }
-    // Body and grip.
-    box(0.2, 0.07, 0.07, navy, 0.0, 0.04, 0);
-    box(0.05, 0.13, 0.044, rubber, -0.03, -0.04, 0, -0.22);
-    box(0.054, 0.014, 0.05, ice, -0.044, -0.104, 0, -0.22);
-    put(new THREE.TorusGeometry(0.026, 0.004, 6, 14, Math.PI), chrome, 0.03, 0.0, 0, 0, 0, Math.PI);
-    box(0.012, 0.016, 0.006, iron, -0.08, 0.135, 0);
-    box(0.01, 0.014, 0.004, iron, 0.3, 0.12, 0);
-    // The wolf medallion on each side.
-    const face = new THREE.MeshBasicMaterial({ map: kit.texture(wolfBadge()), transparent: true, alphaTest: 0.4 });
-    for (const s of [-1, 1]) {
-      const holder = new THREE.Group();
-      holder.position.set(0.0, 0.045, s * 0.037);
-      holder.rotation.y = s > 0 ? 0 : Math.PI;
-      g.add(holder);
-      put(new THREE.CylinderGeometry(0.052, 0.052, 0.008, 28), chrome, 0, 0, -0.003, Math.PI / 2, 0, 0, holder);
-      put(new THREE.CircleGeometry(0.047, 32), face, 0, 0, 0.0015, 0, 0, 0, holder);
-    }
-    let pulse = 0;
-    g.userData.muzzle = 0.5;
-    g.userData.height = 0.06;
-    g.userData.sight = 0.14;
-    // loaded: shots left (0 to 2) as a fraction, ready: 0 just fired to 1 ready.
-    g.userData.animate = (dt, ready, windup, loaded) => {
-      pulse += dt * (ready < 1 ? 2 : 5);
-      core.scale.setScalar(ready < 1 ? 0.3 + ready * 0.5 : 1 + Math.sin(pulse) * 0.12);
-      coreMat.color.setHex(ready < 1 ? 0x1a4a66 : 0x5fd8ff);
-      const n = loaded === undefined ? 2 : Math.round(loaded * 2);
-      cells.forEach((m, i) => m.color.setHex(i < n ? 0x5fd8ff : 0x0e1a24));
-    };
-    g.userData.animate(0, 1, 0, 1);
-    return g;
   }
 
-  // Projectiles drawn by fx: an eyeball, a tumbling bottle, the wolf bolt.
+  // Projectiles drawn by fx: an eyeball trailing its nerve, and a tumbling bottle.
   function projectile(kit, type) {
     const { THREE } = kit;
     const g = new THREE.Group();
     if (type === 'stay') {
-      const m = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 12), new THREE.MeshBasicMaterial({ map: kit.texture(eyeMap()) }));
-      // Faces forward along +z (lookAt); the iris is at u = 0.5, which faces -x on a sphere.
-      m.rotation.y = Math.PI / 2;
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.07, 18, 12), new THREE.MeshBasicMaterial({ map: kit.texture(eyeMap()) }));
+      // lookAt points +z along the flight; the iris (u = 0.5) faces -x on a sphere, so turn it forward.
+      m.rotation.y = -Math.PI / 2;
       g.add(m);
+      const nerve = [];
+      for (let i = 0; i <= 10; i++) nerve.push(new THREE.Vector3(Math.sin(i * 0.9) * 0.02, Math.cos(i * 0.7) * 0.015, -0.06 - i * 0.035));
+      g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(nerve), 20, 0.012, 5), new THREE.MeshBasicMaterial({ color: 0xc8302a })));
+      g.userData.spin = m;
     } else if (type === 'bottle') {
       const b = build(kit, 'bottle');
       b.scale.setScalar(1.3);
       b.rotation.y = -Math.PI / 2;
       g.add(b);
       g.userData.tumble = b;
-    } else {
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: kit.texture(wolf()), transparent: true, depthWrite: false }));
-      s.scale.set(0.5, 0.68, 1);
-      g.add(s);
-      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: kit.texture(RH.art.puff(false)), color: 0x40b8ff, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
-      glow.scale.set(1.1, 1.1, 1);
-      g.add(glow);
     }
     return g;
   }
@@ -10594,9 +11013,23 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     function alive(p, dt, floor) {
       model.equip(RH.heldType(p));
       const held = guns[model.type];
-      if (held.userData.animate) {
-        if (model.type === 'yeet') held.userData.animate(dt, 1 - Math.min(1, Math.max(0, p.cool) / RH.WEAPONS.yeet.rate), 0, p.weapon ? p.weapon.ammo / RH.WEAPONS.yeet.ammo : 0);
-        else held.userData.animate(dt, 1 - p.blastCool / p.blastTotal, p.charge / RH.WEAPONS.knol.charge);
+      if (held.userData.animate) held.userData.animate(dt, 1 - p.blastCool / p.blastTotal, p.charge / RH.WEAPONS.knol.charge);
+      // The loot guns animate themselves from the same state the first-person view uses.
+      if (held.userData.tick) {
+        const w = RH.WEAPONS[model.type];
+        const ts = st.tick || (st.tick = {});
+        ts.time = (st.clock = (st.clock || 0) + dt);
+        // Shots are timed against this body's own clock: a new shot restarts it.
+        if (p.shotAt !== st.lastShotAt) { st.lastShotAt = p.shotAt; st.shotClock = ts.time; }
+        ts.shotAt = p.shotType === model.type ? st.shotClock : -9; ts.hand = p.hand;
+        ts.charge = w.charge && p.charge > 0 ? Math.min(1, p.charge / w.charge) : 0;
+        ts.ready = w.rate > 1.5 ? 1 - Math.min(1, Math.max(0, p.cool) / w.rate) : 1;
+        ts.ammo = p.weapon && Number.isFinite(p.weapon.ammo) ? p.weapon.ammo / w.ammo : 1;
+        ts.reload = p.reload > 0 && w.reload ? 1 - p.reload / w.reload : -1;
+        if (p.switchAt !== st.lastSwitchAt) { st.lastSwitchAt = p.switchAt; st.switchClock = ts.time; }
+        ts.draw = ts.time - (st.switchClock || -9);
+        ts.link = 0; ts.move = Math.min(1, Math.hypot(p.vx, p.vy) / RH.SPEED);
+        held.userData.tick(dt, ts);
       }
       root.position.set(p.x * M, p.z * M, p.y * M);
       RH.skeleton.drivers(p, raw);
@@ -11194,7 +11627,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       // Shockwaves thrown out by the blast.
       this.waves = [];
       const band = new THREE.TorusGeometry(1, 0.045, 8, 64);
-      for (let i = 0; i < 5; i++) {
+      for (let i = 0; i < 9; i++) {
         const m = new THREE.Mesh(band, additive(0xff3018, 0));
         m.visible = false;
         scene.add(m);
@@ -11217,8 +11650,9 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       this.quakes = [];
     }
 
-    wave(x, y, z, r, life, face) {
+    wave(x, y, z, r, life, face, color) {
       const w = this.waves.find((q) => !q.m.visible) || this.waves[0];
+      w.m.material.color.setHex(color || 0xff3018);
       w.m.position.set(x, y, z);
       if (face) w.m.lookAt(x + face.x, y + face.y, z + face.z);
       else w.m.rotation.set(Math.PI / 2, 0, 0);
@@ -11318,6 +11752,88 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       }
     }
 
+    // The wolf's head rushing down the howl, growing and fading.
+    wolfRush(a, b) {
+      if (!this.kit || !RH.loot) return;
+      const list = this.rushes || (this.rushes = []);
+      let r = list.find((q) => !q.s.visible);
+      if (!r) {
+        if (list.length >= 3) r = list[0];
+        else {
+          const s = new this.THREE.Sprite(new this.THREE.SpriteMaterial({ map: this.kit.texture(RH.loot.wolf()), transparent: true, depthWrite: false, blending: this.THREE.AdditiveBlending, color: 0x9ae8ff }));
+          this.scene.add(s);
+          r = { s };
+          list.push(r);
+        }
+      }
+      r.a = a.clone(); r.b = b.clone(); r.t = 0; r.s.visible = true;
+    }
+
+    stepRushes(dt) {
+      for (const r of this.rushes || []) {
+        if (!r.s.visible) continue;
+        r.t += dt;
+        const k = r.t / 0.32;
+        if (k >= 1) { r.s.visible = false; continue; }
+        r.s.position.lerpVectors(r.a, r.b, Math.min(1, k * 1.4));
+        const sz = 0.5 + k * 1.6;
+        r.s.scale.set(sz * 0.73, sz, 1);
+        r.s.material.opacity = 1 - k;
+      }
+    }
+
+    // Who is connected: an eye over their head that shows through walls, and a gold thread to
+    // the shooter. Thrown players leave a blue streak.
+    stepMarkers(game, dt) {
+      const THREE = this.THREE, M = RH.M;
+      if (!this.marks) {
+        this.marks = game.players.map(() => {
+          const eye = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.kit.texture(RH.loot.eyeMap()), transparent: true, depthTest: false, depthWrite: false }));
+          eye.scale.set(0.34, 0.17, 1);
+          eye.renderOrder = 10;
+          eye.visible = false;
+          // Not shown in the marked player's own view.
+          eye.onBeforeRender = (r, sc, cam) => {
+            const o = eye.userData.p;
+            eye.material.opacity = o && Math.abs(cam.position.x - o.x * RH.M) < 0.6 && Math.abs(cam.position.z - o.y * RH.M) < 0.6 ? 0 : eye.userData.op || 1;
+          };
+          this.scene.add(eye);
+          const thread = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 5, 1, true), this.additive(0xffde3a, 0.5));
+          thread.visible = false;
+          thread.frustumCulled = false;
+          this.scene.add(thread);
+          return { eye, thread };
+        });
+      }
+      const up = new THREE.Vector3(0, 1, 0), tmp = this.tmpV || (this.tmpV = new THREE.Vector3()), tmp2 = this.tmpV2 || (this.tmpV2 = new THREE.Vector3());
+      game.players.forEach((p, i) => {
+        const m = this.marks[i];
+        const on = p.alive && p.linkT > 0 && p.linkBy >= 0;
+        m.eye.visible = on;
+        m.thread.visible = on && game.players[p.linkBy] && game.players[p.linkBy].alive;
+        if (on) {
+          const pulse = 1 + Math.sin(this.time * 9) * 0.08;
+          m.eye.position.set(p.x * M, (p.z + 92) * M + Math.sin(this.time * 3) * 0.03, p.y * M);
+          m.eye.scale.set(0.34 * pulse, 0.17 * pulse, 1);
+          m.eye.userData.p = p;
+          m.eye.userData.op = Math.min(1, p.linkT * 2);
+        }
+        if (m.thread.visible) {
+          const o = game.players[p.linkBy];
+          tmp.set(o.x * M, (o.z + 50) * M, o.y * M);
+          tmp2.set(p.x * M, (p.z + 50) * M, p.y * M);
+          const len = tmp.distanceTo(tmp2);
+          m.thread.position.copy(tmp).add(tmp2).multiplyScalar(0.5);
+          m.thread.quaternion.setFromUnitVectors(up, tmp2.sub(tmp).normalize());
+          m.thread.scale.set(0.006, len, 0.006);
+          m.thread.material.opacity = 0.25 + 0.2 * Math.sin(this.time * 12 - len);
+        }
+        if (p.alive && p.flyT > 0) {
+          for (let k = 0; k < 3; k++) this.glows.add(p.x * M + rnd(-0.2, 0.2), (p.z + 40) * M + rnd(-0.4, 0.4), p.y * M + rnd(-0.2, 0.2), 0, 0, 0, { color: k ? 0x5fd8ff : 0xffffff, size: 0.14, end: 0.02, life: 0.5 });
+        }
+      });
+    }
+
     lootPool(type) {
       const pools = this.loot || (this.loot = { stay: [], bottle: [], yeet: [] });
       return pools[type];
@@ -11388,14 +11904,46 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
           this.light(x, y + 0.3, z, 0xffffff, 320, 0.5);
           this.sprite(x, y, z, 0xffffff, 1.2, 7, 0.35, 1);
           this.sprite(x, y, z, 0xfff4d0, 2.5, 5, 0.6, 0.6);
-          this.burst(this.glows, x, y, z, 40, 6, { color: 0xffffff, size: 0.08, end: 0.01, life: 0.5, drag: 2 });
+          this.burst(this.glows, x, y, z, 60, 7, { color: 0xffffff, size: 0.09, end: 0.01, life: 0.6, drag: 2 });
+          this.wave(x, y, z, 3.5, 0.3, null, 0xffffff);
+          // The glare that hangs there a moment.
+          for (let i = 0; i < 18; i++) this.glows.add(x + rnd(-1.2, 1.2), y + rnd(-0.3, 1.2), z + rnd(-1.2, 1.2), rnd(-0.2, 0.2), rnd(0, 0.3), rnd(-0.2, 0.2), { color: 0xfffbe8, size: 0.35, end: 0.1, life: rnd(1.6, 2.6), alpha: 0.5 });
           for (let i = 0; i < 22; i++) {
             const a = Math.random() * TAU, v = rnd(1.5, 4.5);
             this.sparks.add(x, y, z, Math.cos(a) * v, rnd(0.5, 3.5), Math.sin(a) * v, { color: 0x7ad08a, life: rnd(0.3, 0.8), len: 0.025 });
           }
           for (let i = 0; i < 14; i++) this.smoke.add(x + rnd(-0.4, 0.4), y + rnd(-0.1, 0.4), z + rnd(-0.4, 0.4), rnd(-1.2, 1.2), rnd(0.2, 1), rnd(-1.2, 1.2), { color: 0xe8e6e0, size: 0.6, end: 2.6, life: rnd(1.5, 2.6), alpha: 0.55, drag: 1.6, gravity: -0.2, soft: true });
         } else if (e.type === 'stun') {
-          this.burst(this.glows, x, y, z, 14, 2, { color: 0xffde3a, size: 0.06, end: 0.01, life: 0.4, drag: 2 });
+          // A ring of gold stars round the head.
+          this.burst(this.glows, x, y, z, 26, 2.6, { color: 0xffde3a, size: 0.08, end: 0.01, life: 0.55, drag: 2 });
+          const p = game.players[e.id];
+          if (p) for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; this.glows.add(p.x * M + Math.cos(a) * 0.25, (p.z + 76) * M, p.y * M + Math.sin(a) * 0.25, -Math.sin(a) * 1.2, 0.1, Math.cos(a) * 1.2, { color: 0xfff2a0, size: 0.07, end: 0.02, life: 0.7 }); }
+        } else if (e.type === 'link') {
+          this.burst(this.glows, x, y, z, 10 + 6 * (e.n || 1), 1.8, { color: 0xffde3a, size: 0.05, end: 0.01, life: 0.35, drag: 2 });
+          this.burst(this.smoke, x, y, z, 5, 1.4, { color: 0xb02820, size: 0.05, end: 0.02, life: 0.35, gravity: 6, alpha: 0.8 });
+        } else if (e.type === 'clink') {
+          this.burst(this.glows, x, y, z, 8, 2, { color: 0xd8ffe0, size: 0.03, end: 0.005, life: 0.2, drag: 3 });
+        } else if (e.type === 'howl') {
+          // The howl: a blue bolt with rings rolling down it and the wolf's head rushing out.
+          const a = this.muzzle(game.players[e.id]);
+          const b = new this.THREE.Vector3(e.x2 * M, e.z2 * M, e.y2 * M);
+          const dir = this.beam(a, b, [0xf0fbff, 0x5fd8ff, 0x1a5aff, 0x8ae8ff, 0xc8f2ff, 0x5fd8ff, 0x40b8ff]);
+          if (dir) {
+            const len = a.distanceTo(b);
+            for (let i = 0; i < 4; i++) {
+              const d = Math.min(len, 0.6 + i * len / 4);
+              this.wave(a.x + dir.x * d, a.y + dir.y * d, a.z + dir.z * d, 0.6 + i * 0.35, 0.35 + i * 0.08, dir, 0x5fd8ff);
+            }
+            this.wolfRush(a, b);
+          }
+          this.light(a.x, a.y, a.z, 0x40b8ff, 90, 0.35);
+          if (e.hit) this.sprite(b.x, b.y, b.z, 0xffffff, 0.8, 2.6, 0.3);
+        } else if (e.type === 'yeetland') {
+          this.wave(x, 0.08, z, 3.2, 0.5, null, 0x5fd8ff);
+          this.wave(x, 0.12, z, 1.8, 0.35, null, 0xffffff);
+          for (let i = 0; i < 20; i++) this.smoke.add(x + rnd(-0.3, 0.3), 0.1, z + rnd(-0.3, 0.3), rnd(-3, 3), rnd(0.2, 1), rnd(-3, 3), { color: 0x6c645a, size: 0.3, end: 1.2, life: 1, alpha: 0.4, drag: 2, soft: true });
+          this.burst(this.glows, x, 0.3, z, 30, 4, { color: 0x8ae8ff, size: 0.08, end: 0.01, life: 0.6, gravity: 6, floor: true });
+          this.quakes.push({ x, z, k: 0.8 });
         } else if (e.type === 'yeet') {
           // A blue column where they stood, and another where they land.
           for (const [px, pz] of [[x, z], [(e.x2 || 0) * M, (e.y2 || 0) * M]]) {
@@ -11524,15 +12072,17 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       this.quakes.push({ x, z, k: 1 });
     }
 
-    beam(a, b) {
+    // pal: [core, mid, outer, sparks] colours; the ray gun's lime by default.
+    beam(a, b, pal) {
       const THREE = this.THREE;
+      const P = pal || [0xf4ffe0, 0xb6ff38, 0x4fd018, 0xb6ff38, 0xd4ff80, 0xc6ff4f, 0xa0ff40];
       const dir = new THREE.Vector3().subVectors(b, a), len = dir.length();
       if (len < 0.05) return;
       dir.multiplyScalar(1 / len);
       const group = new THREE.Group();
       group.position.copy(a).addScaledVector(dir, len / 2);
       group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-      const layers = [[0xf4ffe0, 0.018, 1], [0xb6ff38, 0.055, 0.75], [0x4fd018, 0.15, 0.28]].map(([color, radius, alpha]) => {
+      const layers = [[P[0], 0.018, 1], [P[1], 0.055, 0.75], [P[2], 0.15, 0.28]].map(([color, radius, alpha]) => {
         const m = new THREE.Mesh(this.beamGeo, this.additive(color, alpha));
         m.scale.set(radius, len, radius);
         m.frustumCulled = false;
@@ -11546,11 +12096,12 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       for (let i = 0; i < n; i++) {
         const d = (i / n) * len, ang = d * 5.2;
         const ox = u.x * Math.cos(ang) + v.x * Math.sin(ang), oy = u.y * Math.cos(ang) + v.y * Math.sin(ang), oz = u.z * Math.cos(ang) + v.z * Math.sin(ang);
-        this.glows.add(a.x + dir.x * d + ox * 0.1, a.y + dir.y * d + oy * 0.1, a.z + dir.z * d + oz * 0.1, ox * 0.35, oy * 0.35, oz * 0.35, { color: 0xb6ff38, size: 0.055, end: 0.01, life: rnd(0.3, 0.7), alpha: 0.9 });
+        this.glows.add(a.x + dir.x * d + ox * 0.1, a.y + dir.y * d + oy * 0.1, a.z + dir.z * d + oz * 0.1, ox * 0.35, oy * 0.35, oz * 0.35, { color: P[3], size: 0.055, end: 0.01, life: rnd(0.3, 0.7), alpha: 0.9 });
       }
-      this.sprite(b.x, b.y, b.z, 0xd4ff80, 0.5, 1.6, 0.3);
-      this.burst(this.glows, b.x, b.y, b.z, 24, 4, { color: 0xc6ff4f, size: 0.07, life: 0.4, gravity: 7 });
-      this.light(b.x - dir.x * 0.3, b.y + 0.2, b.z - dir.z * 0.3, 0xa0ff40, 60, 0.3);
+      this.sprite(b.x, b.y, b.z, P[4], 0.5, 1.6, 0.3);
+      this.burst(this.glows, b.x, b.y, b.z, 24, 4, { color: P[5], size: 0.07, life: 0.4, gravity: 7 });
+      this.light(b.x - dir.x * 0.3, b.y + 0.2, b.z - dir.z * 0.3, P[6], 60, 0.3);
+      return dir;
     }
 
     tracer(i, ax, ay, az, bx, by, bz, width, color, alpha) {
@@ -11570,6 +12121,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       const M = RH.M;
       let used = 0, rocket = 0, ball = 0;
       const lootUsed = { stay: 0, bottle: 0, yeet: 0 };
+      this.time = (this.time || 0) + dt;
+      if (this.kit && RH.loot) { this.stepRushes(dt); this.stepMarkers(game, dt); }
       for (const p of game.players) {
         // Energy drawn into the muzzle while the blast winds up.
         if (!p.alive || p.charge <= 0 || game.weaponOf(p) !== 'knol') continue;
@@ -11612,6 +12165,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
           g.position.set(x, y, z);
           g.lookAt(x + ux, y + uy, z + uz);
           if (g.userData.tumble) g.userData.tumble.rotation.z = (game.time - b.born) * 14;
+          if (g.userData.spin) g.rotateZ((game.time - b.born) * 18);
           if (b.type === 'yeet') {
             this.light(x, y, z, 0x40b8ff, 24, 0.08);
             for (let i = 0; i < 2; i++) this.glows.add(x - ux * i * 0.3, y - uy * i * 0.3, z - uz * i * 0.3, rnd(-0.5, 0.5), rnd(-0.5, 0.5), rnd(-0.5, 0.5), { color: i ? 0x2a70ff : 0x8ae8ff, size: 0.16, end: 0.02, life: 0.3 });
@@ -12062,6 +12616,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       group.userData.bore = gun.userData.height * size;
       group.userData.sight = gun.userData.sight * size;
       group.userData.animate = gun.userData.animate;
+      group.userData.tick = gun.userData.tick;
       group.userData.limbs = limbs;
       group.userData.main = main;
       group.userData.support = support;
@@ -12129,6 +12684,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         p.fill.material.opacity = on ? 0.16 + 0.08 * Math.sin(this.time * 4) : 0.14;
         const model = p.spin.children[0];
         if (model.userData.animate) model.userData.animate(dt, 1, 0);
+        if (model.userData.tick) model.userData.tick(dt, { time: this.time });
         if (on) {
           p.spin.rotation.y += dt * 1.4;
           p.spin.position.y = 0.72 + Math.sin(this.time * 2.4 + k.id) * 0.06;
@@ -12203,6 +12759,76 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       }
       eye.prevCool = p.blastCool;
 
+      const since = game.time - p.shotAt, fired = p.alive && p.shotType === vt;
+
+      // Stay Connected: the gun that fired rocks its own side; a reload tips both back to load eyes.
+      if (vt === 'stay' && fired && since < 0.32) {
+        const k = 1 - since / 0.32, side = p.hand ? 1 : -1;
+        o[5] += side * 0.06 * k * k; o[4] += side * 0.025 * k; o[0] += side * 0.005 * k * k;
+      }
+      if (vt === 'stay' && reloading) {
+        const tip = hump(rt, 0.02, 0.92);
+        o[3] += 0.42 * tip; o[1] += 0.035 * tip; o[2] += 0.02 * tip;
+        // The free hand thumbs a fresh eye into each tank.
+        const press = hump(rt, 0.5, 0.62) + hump(rt, 0.64, 0.76);
+        o[6] -= 0.06 * tip; o[7] += 0.1 * tip - 0.03 * press; o[8] += 0.02 * tip;
+        if (passed(prev, rt, 0.6) || passed(prev, rt, 0.74)) { shove(eye.ky, -0.006); shove(eye.kr, 0.03); }
+        if (passed(prev, rt, 0.9)) { shove(eye.kp, 0.09); shove(eye.kz, 0.01); }
+      }
+
+      // Fles-Beng: wrist snaps forward, the arm follows through out of sight, a new bottle comes up.
+      if (vt === 'bottle' && p.alive) {
+        if (fired && since < 0.85) {
+          const thrust = seg(since, 0, 0.09), away = seg(since, 0.09, 0.36) * (1 - seg(since, 0.44, 0.8));
+          o[2] -= 0.26 * thrust * (1 - away);
+          o[1] += 0.12 * thrust * (1 - away) - 0.42 * away;
+          o[3] -= 1.1 * thrust * (1 - away) + 0.4 * away;
+          o[5] += 0.5 * away; o[0] += 0.05 * away;
+          o[9] -= 0.05 * thrust; o[10] += 0.04 * thrust;
+          if (passed(eye.sinceThrow || 0, since, 0.62)) { shove(eye.ky, 0.012); shove(eye.kp, 0.06); }
+        } else {
+          // Idle: now and then the bottle is tossed a little and caught.
+          const cyc = (game.time + eye.id * 1.7) % 4.2, still = RH.hypot(p.vx, p.vy) < 40 ? 1 : 0;
+          const toss = hump(cyc, 0, 0.55) * still * (1 - a);
+          o[1] += 0.07 * toss; o[3] += 0.35 * toss; o[5] -= 0.25 * toss;
+          if (still && passed((eye.prevCyc || 0), cyc, 0.55)) { shove(eye.ky, -0.008); shove(eye.kp, -0.04); }
+          eye.prevCyc = cyc;
+        }
+        eye.sinceThrow = since;
+      }
+
+      // Yaraskyeet: brace into the shoulder while it winds up, and work the pump after a howl.
+      if (vt === 'yeet' && p.alive) {
+        const c = p.charge > 0 ? Math.min(1, p.charge / w.charge) : 0;
+        o[2] += 0.035 * c; o[1] += 0.008 * c; o[3] -= 0.06 * c;
+        if (fired && since < 1.3) {
+          const pump = hump(since, 0.5, 1.15);
+          o[6] -= 0.09 * pump; o[5] += 0.2 * pump; o[3] += 0.06 * pump; o[1] -= 0.01 * pump;
+          if (passed(eye.sinceHowl || 0, since, 0.82)) { shove(eye.kz, 0.02); shove(eye.kr, -0.06); }
+          if (passed(eye.sinceHowl || 0, since, 1.05)) { shove(eye.kz, -0.016); shove(eye.kp, 0.05); }
+        }
+        eye.sinceHowl = since;
+      }
+
+      // Drawing any gun: each comes up its own way and settles with a check.
+      const dk = p.alive && vt === game.weaponOf(p) ? (game.time - p.switchAt) / (w.draw || 0.3) : 9;
+      if (dk >= 0 && dk < 1) {
+        const off = 1 - smooth(dk);
+        if (vt === 'pistol') { o[5] -= 1.1 * off; o[3] += 0.3 * off; }
+        else if (vt === 'smg' || vt === 'rifle' || vt === 'shotgun' || vt === 'launcher') { o[4] += 0.55 * off; o[5] += 0.4 * off; o[0] += 0.05 * off; }
+        else if (vt === 'bottle') { o[1] += 0.09 * hump(dk, 0, 0.8); o[3] += 1.2 * off; }
+        else if (vt === 'yeet') { o[1] -= 0.06 * off; o[5] += 0.35 * off; o[3] -= 0.3 * off; }
+        else if (vt === 'ray') { o[5] += 1.4 * off; }
+        else if (vt === 'knol') { o[3] -= 0.5 * off; o[1] -= 0.04 * off; }
+        else if (vt === 'stay') { o[1] -= 0.02 * off; }
+        if (passed(eye.drawK === undefined ? 1 : eye.drawK, dk, 0.78)) {
+          if (vt === 'pistol' || vt === 'smg' || vt === 'rifle' || vt === 'shotgun') { shove(eye.kz, 0.016); shove(eye.kp, 0.05); }
+          else if (vt === 'yeet' || vt === 'launcher' || vt === 'knol') { shove(eye.ky, -0.012); shove(eye.kr, 0.05); }
+          else { shove(eye.kp, 0.035); }
+        }
+      }
+      eye.drawK = dk;
+
       // Charging guns pull in and shiver.
       if (p.alive && p.charge > 0 && w.charge) {
         const c = Math.min(1, p.charge / w.charge), tt = this.time;
@@ -12222,7 +12848,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       } else eye.lower = Math.max(0, eye.lower - dt / 0.11);
       const vt = eye.type, w = RH.WEAPONS[vt], R = RECOIL[vt];
       const gun = eye.guns[vt].userData;
-      eye.raise = Math.min(1, eye.raise + dt / (vt === 'knol' ? 0.42 : vt === 'pistol' ? 0.26 : 0.34));
+      eye.raise = Math.min(1, eye.raise + dt / Math.max(0.18, (w.draw || (vt === 'knol' ? 0.42 : vt === 'pistol' ? 0.26 : 0.32)) * 0.8));
       const t = this.time;
 
       // Sights: the sim's linear ramp, eased so the gun accelerates out and settles in.
@@ -12282,6 +12908,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       // Draw / put away: the gun swings up from below with a slight overshoot.
       let low = 1 - backOut(eye.raise);
       if (eye.lower > 0) low = Math.max(low, smooth(eye.lower));
+      // Thrown through the air: the gun drops away until the landing.
+      if (p.flyT > 0) low = Math.max(low, Math.sin(Math.PI * Math.min(1, (1 - p.flyT / RH.FLIGHT) * 1.15)) * 0.9);
       const loose = 1 - a * 0.85, still = 1 - a * 0.7;
       const br = Math.sin(t * 1.7), br2 = Math.sin(t * 0.85 + 1.3), arc = Math.sin(Math.PI * a);
       const small = vt === 'pistol' || vt === 'stay' || vt === 'bottle';
@@ -12301,6 +12929,19 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       gun.limbs.position.y = -a * 0.075;
       gun.support.position.set(an[6], an[7], an[8]);
       gun.main.position.set(an[9], an[10], an[11]);
+      if (gun.tick) {
+        const wp = p.weapon && p.weapon.type === vt ? p.weapon : null;
+        const st = eye.tickState || (eye.tickState = {});
+        st.time = game.time; st.shotAt = p.shotType === vt ? p.shotAt : -9; st.hand = p.hand;
+        st.charge = w.charge && p.charge > 0 ? Math.min(1, p.charge / w.charge) : 0;
+        st.ready = w.rate > 1.5 ? 1 - RH.clamp(p.cool / w.rate, 0, 1) : 1;
+        st.ammo = wp && Number.isFinite(wp.ammo) ? wp.ammo / w.ammo : 1;
+        st.reload = p.reload > 0 && w.reload ? 1 - p.reload / w.reload : -1;
+        st.draw = game.time - p.switchAt;
+        st.link = foe.linkBy === p.id && foe.linkT > 0 ? Math.max(1, foe.linkHits + 1) : 0;
+        st.move = Math.min(1, RH.hypot(p.vx, p.vy) / RH.SPEED);
+        gun.tick(dt, st);
+      }
       if (gun.animate) {
         if (vt === 'yeet') gun.animate(dt, 1 - RH.clamp(p.cool / w.rate, 0, 1), 0, p.weapon && p.weapon.type === 'yeet' ? p.weapon.ammo / w.ammo : 0);
         else gun.animate(dt, 1 - p.blastCool / p.blastTotal, vt === 'knol' ? p.charge / w.charge : 0);
@@ -12352,7 +12993,14 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         const by = (Math.sin(t * 1.3 + 0.4) * 0.0005 + amp * dipY * 0.0008) * sc;
         cam.position.set(p.x * M, (p.z + RH.EYE) * M - dipY * 0.016 * amp + br * 0.0012 * (1 - a) + eye.cl.x, p.y * M);
         // The view rides the recoil; the sights go where the shots will.
-        cam.rotation.set(pitch + p.punchP + eye.cp.x + by + jx, eye.yaw - p.punchY + eye.cyw.x + bx + jy, eye.roll * (1 - a) + eye.cr.x + 0.0022 * amp * sway);
+        // Dazzled by a Fles-Beng the view reels like a drunk; stunned, it trembles; thrown, it tumbles.
+        const reel = Math.min(1, p.blind / 2), tremble = p.stun > 0 ? Math.min(1, p.stun * 3) * 0.012 : 0;
+        const rx = reel * (Math.sin(t * 1.3) * 0.03 + Math.sin(t * 2.9) * 0.012) + (Math.random() - 0.5) * tremble;
+        const ry = reel * Math.sin(t * 0.9 + 1) * 0.04 + (Math.random() - 0.5) * tremble;
+        const fk = p.flyT > 0 ? 1 - p.flyT / RH.FLIGHT : 0;
+        const tumble = p.flyT > 0 ? smoother(fk) * Math.PI * 2 : 0;
+        cam.rotation.set(pitch + p.punchP + eye.cp.x + by + jx + rx + Math.sin(Math.PI * fk) * 0.25, eye.yaw - p.punchY + eye.cyw.x + bx + jy + ry,
+          eye.roll * (1 - a) + eye.cr.x + 0.0022 * amp * sway + reel * Math.sin(t * 1.7) * 0.07 + tumble);
       } else {
         // Slump and turn to whoever did it.
         eye.deadT += dt;
@@ -12363,8 +13011,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         cam.position.set(p.x * M, floor + (RH.EYE * M) * (1 - k * k * 0.7), p.y * M);
         cam.rotation.set(-0.08 * k, eye.yaw, 0.32 * k);
       }
-      const rush = p.alive && p.dashT > 0;
-      eye.fov = follow(eye.fov, rush ? 11 : 0, rush ? 16 : 7, dt);
+      const rush = p.alive && p.dashT > 0, flying = p.alive && p.flyT > 0;
+      eye.fov = follow(eye.fov, flying ? 22 : rush ? 11 : 0, rush || flying ? 16 : 7, dt);
     }
 
     // ?dev&hitbox only: wireframe hitboxes over the fighters (RH.HitboxDebug in fx.js).
@@ -12543,6 +13191,17 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
 .pane .ammo .rl i { display: block; height: 100%; width: 0; background: var(--enamel); }
 .pane .ammo.reloading .rl { opacity: 1; }
 .pane .ammo.reloading .n { color: #8a8070; }
+.pane .slots { position: absolute; right: 12px; bottom: 116px; display: flex; gap: 6px; pointer-events: none; }
+.pane.narrow .slots { bottom: 98px; }
+.pane .slots div { position: relative; min-width: 86px; padding: 4px 9px 5px 22px; background: var(--grain), var(--iron); border: 2px solid #3a332d; color: #8d8270; font: 400 13px/1 var(--display); text-transform: uppercase; white-space: nowrap; transform: translateY(0) scale(.94); transform-origin: 50% 100%; transition: transform .16s cubic-bezier(.3,1.6,.5,1), color .12s, border-color .12s, opacity .12s; opacity: .72; }
+.pane .slots div b { position: absolute; left: 6px; top: 4px; font: 400 12px/1 var(--display); color: #6a6052; }
+.pane .slots div i { display: block; height: 2px; margin-top: 4px; background: #0b0a09; }
+.pane .slots div i u { display: block; height: 100%; background: currentColor; }
+.pane .slots div.on { color: #f6f0da; border-color: var(--team); opacity: 1; transform: translateY(-4px) scale(1); }
+.pane .slots div.on b { color: var(--team); }
+.pane .slots div.flash { animation: slotflash .35s ease-out; }
+@keyframes slotflash { 0% { background-color: rgba(255,240,200,.5); } 100% { background-color: transparent; } }
+.pane .chip { display: none; }
 `;
   let styled = false;
   function addStyle() {
@@ -12654,9 +13313,18 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         const reloadBar = el('', el('rl', ammo, 'span'), 'i');
         const chip = el('chip', node);
         const feed = el('feed', node);
+        // The two weapon slots: what each holds, which is in hand, how full it is.
+        const slots = el('slots', node);
+        const slotEls = [0, 1].map((i) => {
+          const d = el('', slots);
+          el('', d, 'b').textContent = String(i + 1);
+          const name = el('', d, 'span');
+          const fill = el('', el('', d, 'i'), 'u');
+          return { d, name, fill, key: '' };
+        });
         return {
           id: info.id, name: info.name, swapKey: info.swapKey, switchKey: info.switchKey, scope, reserve, chip, node, vig, blind, stun, cross, mark, arcs: [], arcRoot: arcs, nums, numbers: [], map, g: map.getContext('2d'), banner, bannerTop, bannerSub, prompt, hpn, bar, dash, count, gun, hurt: 0, markT: 0, bannerT: 0, toast: '', toastT: 0,
-          ammo, reloadBar, feed, lines: [], markDur: 0.2, markKind: '', gap: 8, kick: 0, hot: 0, state: {},
+          ammo, reloadBar, feed, slotEls, lastSwitch: -9, lines: [], markDur: 0.2, markKind: '', gap: 8, kick: 0, hot: 0, state: {},
         };
       });
     }
@@ -12732,8 +13400,9 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
             if (e.id === pane.id) this.banner(pane, e.self ? 'Own goal' : 'Down', e.self ? 'Point to ' + names[e.by] : `${names[e.by]} · ${weapon}`, 2.4);
             else if (e.by === pane.id) this.banner(pane, e.self ? 'Free point' : 'Kill', e.head ? 'Headshot' : weapon, 1.4);
           } else if (e.type === 'pickup' && e.id === pane.id) {
-            pane.toast = e.item === 'knol' ? `${RH.LABEL.knol}  ·  ${pane.switchKey} to switch` : RH.LABEL[e.item];
-            pane.toastT = e.item === 'knol' ? 2.6 : 1.1;
+            const mine = game.players[pane.id], inHand = mine.weapon && mine.weapon.type === e.item;
+            pane.toast = e.item === 'medkit' || inHand ? RH.LABEL[e.item] : `${RH.LABEL[e.item]}  ·  ${pane.switchKey} / wheel to switch`;
+            pane.toastT = inHand ? 1.1 : 2.2;
           } else if (e.type === 'knolhit' && e.id === pane.id) {
             pane.toast = 'Blast landed  ·  recharge 5s';
             pane.toastT = 1.6;
@@ -12787,9 +13456,22 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         pane.stun.style.opacity = me.alive && me.stun > 0 ? Math.min(1, me.stun / 0.2).toFixed(2) : 0;
         text(pane.gun, w.name);
         text(pane.reserve, power || (me.weapon && !w.mag) ? '' : me.weapon ? '/ ' + (me.weapon.ammo - me.weapon.mag) : '/ ∞');
-        const chip = me.alive && me.blaster && !power;
-        text(pane.chip, chip ? `${pane.switchKey}  Knol-powerblast  ${wait}` : '');
-        pane.chip.style.opacity = chip ? 1 : 0;
+        // Slots: name, a fill bar (ammo, or the Knol's recharge) and which one is up.
+        pane.slotEls.forEach((s, i) => {
+          const wp = me.slots && me.slots[i];
+          const t = wp ? wp.type : 'pistol';
+          const name = t === 'knol' ? 'Knol' : RH.WEAPONS[t].name;
+          text(s.name, name);
+          const full = t === 'knol' ? 1 - me.blastCool / me.blastTotal : wp ? wp.ammo / RH.WEAPONS[t].ammo : 1;
+          s.fill.style.width = (RH.clamp(full, 0, 1) * 100).toFixed(0) + '%';
+          s.d.style.color = me.active === i ? '' : RH.ITEM_COLOR[t] ? RH.ITEM_COLOR[t] + 'aa' : '';
+          s.d.classList.toggle('on', me.active === i);
+        });
+        if (me.switchAt !== pane.lastSwitch) {
+          pane.lastSwitch = me.switchAt;
+          const s = pane.slotEls[me.active];
+          if (s) { s.d.classList.remove('flash'); void s.d.offsetWidth; s.d.classList.add('flash'); }
+        }
         pane.node.classList.toggle('dead', !me.alive);
 
         pane.hurt = Math.max(0, pane.hurt - dt * 1.5);
@@ -12873,11 +13555,12 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         pane.toastT = Math.max(0, pane.toastT - dt);
         let prompt = pane.toastT > 0 ? pane.toast : '';
         if (!prompt && reloading) prompt = 'Reloading';
-        if (me.alive && me.weapon) {
+        // Both slots full: E trades the gun in hand.
+        if (me.alive && me.slots && me.slots[0] && me.slots[1]) {
           for (const k of game.pickups) {
-            if (!k.active || k.gone || k.item === 'medkit' || k.item === 'knol' || k.item === me.weapon.type) continue;
+            if (!k.active || k.gone || k.item === 'medkit' || RH.hasType(me, k.item)) continue;
             if (RH.hypot(k.x - me.x, k.y - me.y) > RH.PICK_R) continue;
-            prompt = `${pane.swapKey}  Take ${RH.LABEL[k.item]}`;
+            prompt = `${pane.swapKey}  Take ${RH.LABEL[k.item]}  ·  drops ${RH.LABEL[me.weapon.type] || ''}`;
           }
         }
         if (!prompt && this.arena.turntable && game.turntable.state !== 'idle' && RH.hypot(me.x, me.y) < this.arena.turntable.radius + 70) prompt = 'Table turning';
@@ -13191,7 +13874,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
           this.shot(ev.weapon, own ? v * 0.9 : v, own);
           if (ear && ev.id !== ear.id && ear.alive) this.whiz(ev, ear, base);
         } else if (ev.type === 'charge') {
-          if (ev.weapon === 'knol') { this.tone(0.26 * v, 0.45, 60, 420, 'sawtooth', pan, 0, 0.2); this.tone(0.14 * v, 0.45, 300, 1800, 'triangle', pan, 0, 0.3); }
+          if (ev.weapon === 'yeet') { this.tone(0.2 * v, 0.34, 120, 380, 'sawtooth', pan, 0, 0.3); this.hiss(0.12 * v, 0.3, 1400, 'bandpass', pan, 2); }
+          else if (ev.weapon === 'knol') { this.tone(0.26 * v, 0.45, 60, 420, 'sawtooth', pan, 0, 0.2); this.tone(0.14 * v, 0.45, 300, 1800, 'triangle', pan, 0, 0.3); }
           else this.tone(0.16 * v, 0.34, 220, 1300, 'triangle', pan);
         } else if (ev.type === 'reload') {
           const w = RH.WEAPONS[ev.weapon];
@@ -13207,7 +13891,14 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
           this.tone(0.07 * v, 0.018, 1900, 1100, 'square', pan);
         } else if (ev.type === 'knolready') { this.hiss(0.24 * v, 0.25, 4500, 'highpass', pan); this.tone(0.16 * v, 0.14, 520, 540, 'square', pan, 0.05); this.tone(0.16 * v, 0.22, 780, 800, 'square', pan, 0.17); }
         else if (ev.type === 'knolhit') { this.tone(0.18 * v, 0.09, 1300, 1320, 'triangle', pan, 0.03); this.tone(0.18 * v, 0.16, 1950, 1970, 'triangle', pan, 0.12); }
-        else if (ev.type === 'switch') { this.hiss(0.15 * v, 0.05, 1800, 'bandpass', pan, 7); this.hiss(0.15 * v, 0.05, 2600, 'bandpass', pan, 7, 0.09); }
+        else if (ev.type === 'switch') {
+          // Each gun announces itself as it comes out.
+          this.hiss(0.15 * v, 0.05, 1800, 'bandpass', pan, 7); this.hiss(0.15 * v, 0.05, 2600, 'bandpass', pan, 7, 0.09);
+          if (ev.weapon === 'bottle') { this.tone(0.08 * v, 0.12, 2300, 2250, 'triangle', pan, 0.18); this.tone(0.12 * v, 0.06, 520, 180, 'sine', pan, 0.35); }
+          else if (ev.weapon === 'stay') { this.tone(0.07 * v, 0.03, 1500, 1400, 'square', pan, 0.12); this.tone(0.07 * v, 0.03, 1700, 1600, 'square', pan, 0.22); }
+          else if (ev.weapon === 'yeet') { this.tone(0.12 * v, 0.35, 95, 70, 'sawtooth', pan, 0.1, 0.2); }
+          else if (ev.weapon === 'knol') { this.tone(0.1 * v, 0.3, 60, 180, 'sawtooth', pan, 0.05); }
+        }
         else if (ev.type === 'explosion') {
           this.wet = 0.4;
           this.hiss(0.95 * v, 0.8, 620, 'lowpass', pan); this.tone(0.7 * v, 0.6, 110, 24, 'sine', pan); this.hiss(0.25 * v, 0.3, 2800, 'lowpass', pan);
@@ -13222,6 +13913,19 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
           // Ears ring while the eyes are gone.
           this.mf = 0;
           this.tone(0.07 * base, Math.min(3, ev.t), 3900, 3850, 'sine', 0);
+        } else if (ev.type === 'link') {
+          // A rising beep per connected hit: one, two, three.
+          const n = ev.n || 1;
+          this.tone(0.12 * v, 0.07, 900 + n * 300, 920 + n * 300, 'square', pan);
+        } else if (ev.type === 'clink') {
+          this.tone(0.1 * v, 0.15, 2600, 2500, 'triangle', pan); this.tone(0.06 * v, 0.2, 3900, 3800, 'sine', pan, 0.01);
+        } else if (ev.type === 'yeetland') {
+          this.wet = 0.3;
+          this.tone(0.5 * v, 0.4, 90, 30, 'sine', pan); this.hiss(0.4 * v, 0.35, 700, 'lowpass', pan);
+        } else if (ev.type === 'howl') {
+          this.wet = 0.5;
+          this.tone(0.32 * v, 0.9, 420, 640, 'sawtooth', pan, 0.02, 0.08); this.tone(0.2 * v, 1.0, 840, 1280, 'triangle', pan, 0.04, 0.08);
+          if (ev.hit) this.tone(0.2 * v, 0.5, 300, 1800, 'square', pan, 0.05);
         } else if (ev.type === 'stun') {
           this.tone(0.14 * v, 0.18, 900, 300, 'square', pan); this.tone(0.1 * v, 0.2, 1400, 1300, 'triangle', pan, 0.05);
         } else if (ev.type === 'yeet') {
@@ -13451,16 +14155,18 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
 
   // ---------- state on the wire ----------
   const P_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'aim', 'pitch', 'hp', 'alive', 'respawn', 'score', 'cool', 'charge', 'dashT', 'dashCd', 'dashX', 'dashY', 'invuln', 'ground',
-    'ads', 'bloom', 'punchP', 'punchY', 'shots', 'reload', 'pistolMag', 'blaster', 'slot', 'blastCool', 'blastTotal', 'walk', 'stride', 'recoil', 'flash', 'lastHit', 'shotAt', 'shotType',
-    'lastHitHead', 'fireBuf', 'jumpBuf', 'coyote', 'fireHeld', 'jumpHeld', 'dashHeld', 'swapHeld', 'reloadHeld', 'cycleHeld', 'rewarded', 'stun', 'blind', 'yeetAt', 'hand'];
+    'ads', 'bloom', 'punchP', 'punchY', 'shots', 'reload', 'pistolMag', 'blaster', 'blastCool', 'blastTotal', 'walk', 'stride', 'recoil', 'flash', 'lastHit', 'shotAt', 'shotType',
+    'lastHitHead', 'fireBuf', 'jumpBuf', 'coyote', 'fireHeld', 'jumpHeld', 'dashHeld', 'swapHeld', 'reloadHeld', 'cycleHeld', 'rewarded', 'stun', 'blind', 'hand',
+    'active', 'switchAt', 'slot1Held', 'slot2Held', 'slow', 'linkT', 'linkBy', 'linkHits', 'flyT', 'fx0', 'fy0', 'fx1', 'fy1'];
   // Movement fields replayed by the guest's prediction.
-  const MOVE_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'aim', 'pitch', 'walk', 'stride', 'ground', 'dashT', 'dashCd', 'dashX', 'dashY', 'dashHeld', 'jumpBuf', 'jumpHeld', 'coyote', 'ads'];
+  const MOVE_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'aim', 'pitch', 'walk', 'stride', 'ground', 'dashT', 'dashCd', 'dashX', 'dashY', 'dashHeld', 'jumpBuf', 'jumpHeld', 'coyote', 'ads', 'flyT'];
   const r3 = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 1000) / 1000 : v);
 
   function snapshot(game, ack) {
     const players = game.players.map((p) => {
       const o = P_KEYS.map((k) => r3(p[k]));
-      return [o, p.weapon ? [p.weapon.type, p.weapon.ammo, p.weapon.mag] : null, p.dealt ? [r3(p.dealt.t), p.dealt.head, r3(p.dealt.dmg), p.dealt.kill, p.dealt.weapon] : null];
+      const pack = (w) => (w ? [w.type, w.ammo, w.mag] : null);
+      return [o, p.slots.map(pack), p.dealt ? [r3(p.dealt.t), p.dealt.head, r3(p.dealt.dmg), p.dealt.kill, p.dealt.weapon] : null];
     });
     const shots = game.projectiles.map((b) => [b.x, b.y, b.z, b.vx, b.vy, b.vz, b.ox, b.oy, b.oz, b.life, b.max, b.born, b.owner, b.type, b.dmg].map(r3));
     const items = game.pickups.map((k) => [k.id, r3(k.x), r3(k.y), k.item, k.active ? 1 : 0, r3(k.timer), k.dropped ? 1 : 0, k.gone ? 1 : 0, k.center ? 1 : 0, k.ammo, k.mag, r3(k.ttl), r3(k.wait)]);
@@ -13477,7 +14183,11 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     s.players.forEach(([o, w, d], i) => {
       const p = game.players[i];
       P_KEYS.forEach((k, j) => { if (o[j] !== null && o[j] !== undefined) p[k] = o[j]; });
-      p.weapon = w ? { type: w[0], ammo: w[1] === null ? Infinity : w[1], mag: w[2] } : null;
+      // Infinity travels as null (the Knol's endless charge).
+      const unpack = (a) => (a ? { type: a[0], ammo: a[1] === null ? Infinity : a[1], mag: a[2] === null ? Infinity : a[2] } : null);
+      p.slots = [unpack(w && w[0]), unpack(w && w[1])];
+      p.weapon = p.slots[p.active] || null;
+      p.blaster = p.slots.some((x) => x && x.type === 'knol');
       p.dealt = d ? { t: d[0], head: d[1], dmg: d[2], kill: d[3], weapon: d[4] } : null;
     });
     game.projectiles = s.shots.map((a) => ({ x: a[0], y: a[1], z: a[2], vx: a[3], vy: a[4], vz: a[5], ox: a[6], oy: a[7], oz: a[8], life: a[9], max: a[10], born: a[11], owner: a[12], type: a[13], dmg: a[14] }));
@@ -13493,7 +14203,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
   }
 
   // Guest controls: buttons packed into one number.
-  const BUTTONS = ['fire', 'ads', 'dash', 'jump', 'swap', 'reload', 'cycle'];
+  const BUTTONS = ['fire', 'ads', 'dash', 'jump', 'swap', 'reload', 'cycle', 'slot1', 'slot2'];
   const packButtons = (inp) => BUTTONS.reduce((n, k, i) => n | (inp[k] ? 1 << i : 0), 0);
   const unpackButtons = (n, inp) => { BUTTONS.forEach((k, i) => { inp[k] = !!(n & (1 << i)); }); return inp; };
 
@@ -13544,6 +14254,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     const keys = new Set(), tapped = new Set();
     const mouse = { down: false, tapped: false, ads: false, dx: 0, dy: 0, rx: 0, ry: 0, raw: false, drag: false };
     let padStartHeld = false, wasLocked = false, lostLock = -1000, shownAt = 0, lastWheel = 0, menuPad = '';
+    // Queued wheel switches; each is fed to the sim as one press with a release step after it.
+    let wheelAcc = 0, wheelQ = 0, wheelOn = false;
     // What each player last touched: aim help is for sticks and keys, not the mouse.
     const onPad = [false, false];
 
@@ -13581,7 +14293,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       $('pause').hidden = next !== 'pause';
       $('over').hidden = next !== 'over';
       $('hud').hidden = next === 'menu' || next === 'net';
-      keys.clear(); tapped.clear();
+      keys.clear(); tapped.clear(); wheelQ = 0; wheelAcc = 0;
       mouse.down = mouse.tapped = mouse.drag = mouse.ads = false;
       mouse.dx = mouse.dy = mouse.rx = mouse.ry = 0; mouse.raw = false;
       if (next !== 'play' && document.pointerLockElement) document.exitPointerLock();
@@ -13694,11 +14406,14 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       if (e.button === 2) mouse.ads = true;
     });
     window.addEventListener('wheel', (e) => {
-      if (screen !== 'play' || Math.abs(e.deltaY) <= 4) return;
-      // One swipe is one switch.
+      if (screen !== 'play') return;
+      // Every wheel notch is one switch, queued so none is lost however fast it spins.
+      // A trackpad's stream of small deltas adds up to notches instead of flooding.
       const now = performance.now();
-      if (now - lastWheel > 200) tapped.add('KeyQ');
+      if (now - lastWheel > 250) wheelAcc = 0;
       lastWheel = now;
+      wheelAcc += e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+      while (Math.abs(wheelAcc) >= 50) { wheelQ = Math.min(4, wheelQ + 1); wheelAcc -= Math.sign(wheelAcc) * 50; }
     }, { passive: true });
     window.addEventListener('mouseup', (e) => { if (e.button === 2) mouse.ads = false; if (e.button === 0) mouse.down = false; mouse.drag = e.buttons > 0 && mouse.drag; });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -13741,7 +14456,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     function humanInput(id, dt) {
       const p = game.players[id], inp = p.input;
       const pad = padFor(id);
-      let fwd = 0, side = 0, turn = 0, tilt = 0, fire = false, dash = false, jump = false, swap = false, ads = false, reload = false, cycle = false;
+      let fwd = 0, side = 0, turn = 0, tilt = 0, fire = false, dash = false, jump = false, swap = false, ads = false, reload = false, cycle = false, slot1 = false, slot2 = false;
       // Turning slows as the sights zoom in.
       const fine = 1 + (RH.WEAPONS[game.weaponOf(p)].zoom - 1) * p.ads;
       const keyboard2 = mode === '2p' && id === 1;
@@ -13755,6 +14470,9 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         ads = mouse.ads;
         reload = held('KeyR');
         cycle = held('KeyQ');
+        slot1 = held('Digit1', 'Numpad1');
+        slot2 = held('Digit2', 'Numpad2');
+        if (wheelQ > 0 && !wheelOn && !cycle) { cycle = true; wheelQ--; wheelOn = true; } else wheelOn = false;
         if (mode === '1p' || online()) {
           fwd = fwd || axis(['ArrowDown'], ['ArrowUp']);
           turn = axis(['ArrowLeft'], ['ArrowRight']);
@@ -13820,7 +14538,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       inp.mx = c * fwd - s * side;
       inp.my = s * fwd + c * side;
       inp.fire = fire; inp.dash = dash; inp.jump = jump; inp.swap = swap;
-      inp.ads = ads; inp.reload = reload; inp.cycle = cycle;
+      inp.ads = ads; inp.reload = reload; inp.cycle = cycle; inp.slot1 = slot1; inp.slot2 = slot2;
     }
 
     // ---------- score line ----------
@@ -13858,7 +14576,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     // ---------- online ----------
     // Host: the guest's newest controls, fed to player 1 one report per sim step.
     // Guest: its own inputs kept until the host confirms them, snapshots for the other fighter.
-    const EDGES = 0b1111101; // fire, dash, jump, swap, reload, cycle: a press must never be lost
+    const EDGES = 0b111111101; // fire, dash, jump, swap, reload, cycle, slot 1, slot 2: a press must never be lost
     const OWN = new Set(['jump', 'land', 'step', 'dash']);
     const INTERP = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'walk'];
     const remote = { q: [], last: 0, heard: 0, ack: 0 };
@@ -13870,7 +14588,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       guest.err = [0, 0, 0]; guest.was = false;
       outbox = []; sendT = 0;
     }
-    const quietInput = (inp) => Object.assign(inp, { mx: 0, my: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false });
+    const quietInput = (inp) => Object.assign(inp, { mx: 0, my: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false, slot1: false, slot2: false });
 
     function hostRemoteInput() {
       const inp = game.players[1].input;
@@ -14219,7 +14937,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
 
     // ?dev: handles for screenshots and checks from the console. Inert without it.
     if (params.has('dev')) {
-      const quiet = (p) => Object.assign(p.input, { mx: 0, my: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false });
+      const quiet = (p) => Object.assign(p.input, { mx: 0, my: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false, slot1: false, slot2: false });
       window.RHdev = {
         game: () => game, view: () => view, bots: () => bots, map: setMap,
         net: () => ({ mode, screen, link, code: link && link.code, open: !!(link && link.open), guest, remote }),
