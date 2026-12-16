@@ -410,6 +410,7 @@
       }
       this.stepWorld(dt);
       if (this.stepHazards) this.stepHazards(dt);
+      if (this.stepLeader) this.stepLeader(dt);
     }
 
     stepTurntable(dt) {
