@@ -216,6 +216,8 @@
       else if (weapon === 'stay') { this.tone(0.24 * v, 0.08, 520, 140, 'sine'); this.hiss(0.24 * v, 0.06, 1400, 'bandpass', null, 2); this.tone(0.1 * v, 0.05, 1200, 600, 'triangle', null, 0.02); }
       // A swish of the arm.
       else if (weapon === 'bottle') { this.hiss(0.18 * v, 0.22, 900, 'bandpass', null, 1.2); }
+      // An underarm bowl: a swish and the ball's lights chirping as it goes.
+      else if (weapon === 'boogie') { this.hiss(0.16 * v, 0.25, 700, 'bandpass', null, 1); this.tone(0.06 * v, 0.06, 1600, 2400, 'square', null, 0.05); this.tone(0.05 * v, 0.06, 2400, 3200, 'square', null, 0.12); }
       // A howl that rises.
       else if (weapon === 'yeet') { this.tone(0.28 * v, 0.55, 380, 980, 'sawtooth', null, 0, 0.05); this.tone(0.18 * v, 0.5, 760, 1900, 'triangle', null, 0.03); this.hiss(0.22 * v, 0.3, 3000, 'bandpass', null, 1); }
     }
@@ -282,6 +284,7 @@
           this.hiss(0.15 * v, 0.05, 1800, 'bandpass', pan, 7); this.hiss(0.15 * v, 0.05, 2600, 'bandpass', pan, 7, 0.09);
           if (ev.weapon === 'bottle') { this.tone(0.08 * v, 0.12, 2300, 2250, 'triangle', pan, 0.18); this.tone(0.12 * v, 0.06, 520, 180, 'sine', pan, 0.35); }
           else if (ev.weapon === 'stay') { this.tone(0.07 * v, 0.03, 1500, 1400, 'square', pan, 0.12); this.tone(0.07 * v, 0.03, 1700, 1600, 'square', pan, 0.22); }
+          else if (ev.weapon === 'boogie') { this.tone(0.1 * v, 0.03, 900, 300, 'square', pan, 0.2); this.tone(0.06 * v, 0.05, 1200, 1250, 'square', pan, 0.32); this.tone(0.06 * v, 0.05, 1600, 1650, 'square', pan, 0.38); this.tone(0.06 * v, 0.08, 2000, 2050, 'square', pan, 0.44); }
           else if (ev.weapon === 'yeet') { this.tone(0.12 * v, 0.35, 95, 70, 'sawtooth', pan, 0.1, 0.2); }
           else if (ev.weapon === 'knol') { this.tone(0.1 * v, 0.3, 60, 180, 'sawtooth', pan, 0.05); }
         }
@@ -295,6 +298,25 @@
           for (let i = 0; i < 5; i++) this.tone(0.08 * v, 0.12, 2400 + i * 700, 2000 + i * 600, 'triangle', pan, i * 0.012);
           this.hiss(0.4 * v, 0.12, 5200, 'highpass', pan);
           this.hiss(0.7 * v, 0.35, 1800, 'bandpass', pan, 0.8, 0.02);
+        } else if (ev.type === 'boogie') {
+          // The pop, a glitter of bells, then a disco beat for as long as the ball hangs there:
+          // four on the floor, open hats on the off-beat, claps on two and four, an octave bass.
+          this.wet = 0.35;
+          this.tone(0.4 * v, 0.2, 180, 900, 'square', pan); this.hiss(0.5 * v, 0.15, 2400, 'bandpass', pan, 0.7);
+          for (let i = 0; i < 8; i++) this.tone(0.06 * v, 0.25, 2600 + ((i * 7) % 5) * 500, 2600 + ((i * 7) % 5) * 500, 'sine', pan, 0.05 + i * 0.04);
+          const b = 60 / 123, n = Math.floor((ev.t || 3.8) / b);
+          const bass = [55, 110, 55, 110, 65.4, 130.8, 49, 98];
+          for (let i = 0; i < n; i++) {
+            const at = 0.18 + i * b, fade = 1 - Math.max(0, i - n + 3) * 0.25;
+            this.tone(0.55 * v * fade, 0.2, 140, 42, 'sine', pan, at);
+            this.hiss(0.12 * v * fade, 0.07, 8000, 'highpass', pan, 0, at + b / 2);
+            if (i % 2) this.hiss(0.22 * v * fade, 0.1, 1500, 'bandpass', pan, 1.4, at);
+            this.tone(0.16 * v * fade, b * 0.45, bass[i % 8], bass[i % 8], 'sawtooth', pan, at + b / 2);
+            if (i % 4 === 0) for (const f of [523, 659, 784]) this.tone(0.05 * v * fade, 0.18, f, f, 'square', pan, at + b * 0.75);
+          }
+        } else if (ev.type === 'dance' && ear && ev.id === ear.id) {
+          // Caught: a record scratch.
+          this.tone(0.2 * base, 0.12, 300, 1400, 'sawtooth', 0); this.tone(0.2 * base, 0.14, 1400, 200, 'sawtooth', 0, 0.12);
         } else if (ev.type === 'blind' && ear && ev.id === ear.id) {
           // Ears ring while the eyes are gone.
           this.mf = 0;

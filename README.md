@@ -32,6 +32,11 @@ The middle of the map leans towards the strong stuff. Medkits and the Knol stay 
 - **Fles-Beng**: a swing-top bottle full of glowing powder. Lob it: it glances off one wall and bursts on the floor,
   a player or a second wall into a white flash. Everyone who sees it is blinded and reels, you too if too close,
   and the glare hangs there a moment. No fire, no damage.
+- **Booget Bomb** (pink): a black mirror ball with neon bleeding through its seams and beams of light flickering out
+  of it. Pull the ring and bowl it underarm: it glances off one wall, then pops up to head height and hangs there
+  spinning for about 4 s, throwing neon over the floor to a disco beat. Every opponent in reach that it can see
+  (or who walks under it in its first second) has to dance: no shooting, no sights, no dash or jump, only a slow
+  shuffle, for 3.8 s. It never catches the thrower. Two per pickup.
 
 Stay Connected is skinned with a picture repeated over and over: put it in `assets/stay.jpg` (or `.png`, `.webp`)
 and rebuild. Without one it shows a stand-in pattern of eyeballs.

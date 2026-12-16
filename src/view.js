@@ -39,6 +39,7 @@
     ray:      { w: 16, back: 0.05, up: 0.01, side: 0.004, pitch: 0.13, yaw: 0.02, roll: 0.05, camP: 0.012, camY: 0.002, camR: 0.008 },
     stay:     { w: 22, back: 0.03, up: 0.008, side: 0.006, pitch: 0.1, yaw: 0.03, roll: 0.07, camP: 0.005, camY: 0.002, camR: 0.004 },
     bottle:   { w: 12, back: -0.06, up: 0.05, side: 0.0, pitch: -0.3, yaw: 0.0, roll: 0.05, camP: 0.002, camY: 0, camR: 0 },
+    boogie:   { w: 11, back: -0.05, up: 0.06, side: 0.0, pitch: -0.25, yaw: 0.0, roll: -0.08, camP: 0.002, camY: 0, camR: 0 },
     yeet:     { w: 14, back: 0.07, up: 0.016, side: 0.004, pitch: 0.18, yaw: 0.02, roll: 0.06, camP: 0.016, camY: 0.003, camR: 0.01 },
     knol:     { w: 10, back: 0.13, up: 0.04, side: 0.01, pitch: 0.32, yaw: 0.05, roll: 0.1, camP: 0.035, camY: 0.006, camR: 0.02 },
   };
@@ -53,7 +54,7 @@
   const ADS = {
     pistol: { z: -0.5, near: 0 }, smg: { z: -0.56, near: 0.38 }, shotgun: { z: -0.54, near: 0.31 }, rifle: { z: -0.54, near: 0.3 },
     launcher: { z: -0.64, near: 0.56 }, ray: { z: -0.6, near: 0 }, knol: { z: -0.56, near: 0 },
-    stay: { z: -0.5, near: 0 }, bottle: { z: -0.48, near: 0 }, yeet: { z: -0.6, near: 0 },
+    stay: { z: -0.5, near: 0 }, bottle: { z: -0.48, near: 0 }, boogie: { z: -0.48, near: 0 }, yeet: { z: -0.6, near: 0 },
   };
   // Reload/animation channels: gun x y z, pitch yaw roll, free hand x y z, trigger hand x y z.
   const CH = 12;
@@ -230,7 +231,7 @@
       const group = new THREE.Group();
       const gun = RH.models.weapon(kit, type);
       // Guns are drawn smaller in hand so they do not fill the view.
-      const size = { pistol: 0.86, smg: 0.74, shotgun: 0.74, rifle: 0.7, launcher: 0.68, ray: 0.66, knol: 0.58, stay: 0.86, bottle: 0.9, yeet: 0.64 }[type] || 0.74;
+      const size = { pistol: 0.86, smg: 0.74, shotgun: 0.74, rifle: 0.7, launcher: 0.68, ray: 0.66, knol: 0.58, stay: 0.86, bottle: 0.9, boogie: 0.9, yeet: 0.64 }[type] || 0.74;
       gun.scale.setScalar(size);
       group.add(gun);
       const up = new THREE.Vector3(0, 1, 0);
@@ -256,7 +257,7 @@
       arm(-0.025 * size, -0.06 * size, 0.008, -1, -0.5, 0.42);
       into = support;
       if (type === 'knol') arm(0.25 * size, -0.12 * size, -0.012, -0.75, -0.55, -0.8);
-      else if (type === 'pistol' || type === 'ray' || type === 'yeet' || type === 'bottle' || type === 'stay') arm(-0.01 * size, -0.09 * size, -0.032, -0.75, -0.52, -0.82);
+      else if (type === 'pistol' || type === 'ray' || type === 'yeet' || type === 'bottle' || type === 'boogie' || type === 'stay') arm(-0.01 * size, -0.09 * size, -0.032, -0.75, -0.52, -0.82);
       else arm((type === 'launcher' ? 0.24 : 0.28) * size, -0.035 * size, -0.012, -0.75, -0.55, -0.8);
       group.rotation.y = Math.PI / 2;
       group.userData.muzzle = gun.userData.muzzle * size;
@@ -444,6 +445,50 @@
         eye.sinceThrow = since;
       }
 
+      // Booget bomb: an underarm bowl. The arm swings back and low, then forward and up as the
+      // ball leaves the fingers, follows through high and out of sight; the next ball rises from
+      // below. Idle, the ball is rolled in the palm and spun on a fingertip now and then.
+      if (vt === 'boogie' && p.alive) {
+        if (fired && since < 0.9) {
+          const flingK = seg(since, 0, 0.12), high = seg(since, 0.12, 0.38) * (1 - seg(since, 0.46, 0.85));
+          o[2] -= 0.22 * flingK * (1 - high);
+          o[1] += 0.16 * flingK * (1 - high) + 0.1 * high - 0.5 * seg(since, 0.3, 0.45) * (1 - seg(since, 0.46, 0.85));
+          o[3] += 0.9 * flingK * (1 - high) + 0.5 * high;
+          o[5] -= 0.35 * high; o[0] -= 0.04 * flingK;
+          o[9] += 0.03 * flingK; o[10] += 0.05 * flingK;
+          // The free hand opens out for balance.
+          o[6] -= 0.06 * flingK * (1 - high); o[7] += 0.03 * flingK;
+          if (passed(eye.sinceBowl || 0, since, 0.6)) { shove(eye.ky, 0.014); shove(eye.kp, -0.05); }
+        } else {
+          const cyc = (game.time + eye.id * 1.3) % 5, still = RH.hypot(p.vx, p.vy) < 40 ? 1 : 0;
+          // A roll round the palm, then a hop and a spin on the fingertip, caught again.
+          const roll = Math.sin(game.time * 2.2) * 0.04 * (1 - a);
+          const spin = hump(cyc, 0, 1.1) * still * (1 - a);
+          o[5] += roll; o[4] += roll * 0.5;
+          o[1] += 0.06 * spin; o[3] += 0.25 * spin; o[5] += 0.3 * Math.sin(spin * Math.PI * 2) * spin;
+          if (still && passed(eye.prevSpin || 0, cyc, 1.1)) { shove(eye.ky, -0.008); shove(eye.kr, 0.04); }
+          eye.prevSpin = cyc;
+        }
+        eye.sinceBowl = since;
+      }
+
+      // Caught by a Booget bomb: whatever is in hand is waved over the head to the beat.
+      // Hands sway left and right on the bar, the gun bobs on every beat and rolls on the off-beat.
+      eye.danceK = follow(eye.danceK || 0, p.alive && p.dance > 0 ? 1 : 0, 9, dt);
+      if (eye.danceK > 0.001) {
+        const inn = eye.danceK;
+        const beat = game.time * Math.PI * 2 * 2.05, bar = game.time * Math.PI * 2.05;
+        const bob = Math.abs(Math.sin(beat * 0.5));
+        o[0] += 0.07 * Math.sin(bar) * inn;
+        o[1] += (0.11 + 0.04 * bob) * inn;
+        o[2] += 0.05 * inn;
+        o[3] += (0.5 + 0.15 * bob) * inn;
+        o[4] += 0.25 * Math.sin(bar) * inn;
+        o[5] += 0.45 * Math.sin(bar + 0.6) * inn;
+        o[6] += 0.06 * Math.sin(bar + Math.PI) * inn; o[7] += 0.12 * bob * inn;
+        o[10] += 0.04 * bob * inn;
+      }
+
       // Yaraskyeet: brace into the shoulder while it winds up, and work the pump after a howl.
       if (vt === 'yeet' && p.alive) {
         const c = p.charge > 0 ? Math.min(1, p.charge / w.charge) : 0;
@@ -464,6 +509,13 @@
         if (vt === 'pistol') { o[5] -= 1.1 * off; o[3] += 0.3 * off; }
         else if (vt === 'smg' || vt === 'rifle' || vt === 'shotgun' || vt === 'launcher') { o[4] += 0.55 * off; o[5] += 0.4 * off; o[0] += 0.05 * off; }
         else if (vt === 'bottle') { o[1] += 0.09 * hump(dk, 0, 0.8); o[3] += 1.2 * off; }
+        else if (vt === 'boogie') {
+          // Up from below, then the free hand reaches over and yanks the ring off the top.
+          o[1] -= 0.12 * off; o[5] -= 0.6 * off;
+          const reach = hump(dk, 0.2, 0.75), yank = seg(dk, 0.45, 0.6) * (1 - seg(dk, 0.6, 0.95));
+          o[6] += 0.07 * reach + 0.08 * yank; o[7] += 0.09 * reach + 0.06 * yank; o[8] -= 0.03 * reach;
+          if (passed(eye.drawK === undefined ? 1 : eye.drawK, dk, 0.5)) { shove(eye.kr, -0.05); shove(eye.ky, 0.006); }
+        }
         else if (vt === 'yeet') { o[1] -= 0.06 * off; o[5] += 0.35 * off; o[3] -= 0.3 * off; }
         else if (vt === 'ray') { o[5] += 1.4 * off; }
         else if (vt === 'knol') { o[3] -= 0.5 * off; o[1] -= 0.04 * off; }
@@ -559,7 +611,7 @@
       if (p.flyT > 0) low = Math.max(low, Math.sin(Math.PI * Math.min(1, (1 - p.flyT / RH.FLIGHT) * 1.15)) * 0.9);
       const loose = 1 - a * 0.85, still = 1 - a * 0.7;
       const br = Math.sin(t * 1.7), br2 = Math.sin(t * 0.85 + 1.3), arc = Math.sin(Math.PI * a);
-      const small = vt === 'pistol' || vt === 'stay' || vt === 'bottle';
+      const small = vt === 'pistol' || vt === 'stay' || vt === 'bottle' || vt === 'boogie';
       const hipX = small ? 0.14 : 0.17, hipY = small ? -0.15 : -0.165, hipZ = small ? -0.52 : -0.5;
       // The sight line runs through the middle of the screen for every gun.
       const adsY = -gun.sight, adsZ = ADS[vt].z;
@@ -609,7 +661,7 @@
 
       const power = vt === 'knol';
       const firing = !game.over && p.alive && p.shotType === vt && game.time - p.shotAt < (power ? 0.16 : 0.055);
-      eye.flash.visible = firing && vt !== 'ray' && vt !== 'bottle' && vt !== 'yeet';
+      eye.flash.visible = firing && vt !== 'ray' && vt !== 'bottle' && vt !== 'boogie' && vt !== 'yeet';
       if (eye.flash.visible && dt > 0) {
         const size = (power ? 0.7 : vt === 'shotgun' || vt === 'launcher' ? 0.34 : 0.2) * (0.8 + Math.random() * 0.4) * (1 - a * 0.5);
         eye.flash.material.color.setHex(power ? 0xff3818 : 0xffc068);
@@ -644,10 +696,15 @@
         const reel = Math.min(1, p.blind / 2), tremble = p.stun > 0 ? Math.min(1, p.stun * 3) * 0.012 : 0;
         const rx = reel * (Math.sin(t * 1.3) * 0.03 + Math.sin(t * 2.9) * 0.012) + (Math.random() - 0.5) * tremble;
         const ry = reel * Math.sin(t * 0.9 + 1) * 0.04 + (Math.random() - 0.5) * tremble;
+        // Dancing: the head bobs on the beat and sways on the bar.
+        const dz = p.dance > 0 ? Math.min(1, p.dance * 3) : 0;
+        const dbeat = game.time * Math.PI * 2.05;
+        cam.position.y -= dz * Math.abs(Math.sin(dbeat)) * 0.05;
+        const dRoll = dz * Math.sin(dbeat) * 0.09, dPitch = dz * Math.abs(Math.sin(dbeat)) * 0.04;
         const fk = p.flyT > 0 ? 1 - p.flyT / RH.FLIGHT : 0;
         const tumble = p.flyT > 0 ? smoother(fk) * Math.PI * 2 : 0;
-        cam.rotation.set(pitch + p.punchP + eye.cp.x + by + jx + rx + Math.sin(Math.PI * fk) * 0.25, eye.yaw - p.punchY + eye.cyw.x + bx + jy + ry,
-          eye.roll * (1 - a) + eye.cr.x + 0.0022 * amp * sway + reel * Math.sin(t * 1.7) * 0.07 + tumble);
+        cam.rotation.set(pitch + p.punchP + eye.cp.x + by + jx + rx + Math.sin(Math.PI * fk) * 0.25 - dPitch, eye.yaw - p.punchY + eye.cyw.x + bx + jy + ry,
+          eye.roll * (1 - a) + eye.cr.x + 0.0022 * amp * sway + reel * Math.sin(t * 1.7) * 0.07 + tumble + dRoll);
       } else {
         // Slump and turn to whoever did it.
         eye.deadT += dt;

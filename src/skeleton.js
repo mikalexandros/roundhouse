@@ -65,6 +65,7 @@
     rifle: { scale: 0.74, twist: 0.42, hip: [13.5, -2, -4.5], ads: [13, -6.8, 1.6], sup: [0.3, 0.032, 0] },
     launcher: { scale: 0.78, twist: 0.35, hip: [12, -1, -2.5], ads: [11.5, -5.6, -1.4], sup: [0.24, -0.07, 0], vgrip: true },
     stay: { scale: 0.85, twist: 0.08, hip: [19.5, -8, -6.5], ads: [21, -8.4, 3], sup: [-0.005, -0.045, -0.03], two: true },
+    boogie: { scale: 0.9, twist: 0.05, hip: [18, -9, -6], ads: [19, -9, 0], sup: [-0.005, -0.045, -0.03], two: true },
     bottle: { scale: 0.9, twist: 0.05, hip: [18, -9, -6], ads: [19, -9, 0], sup: [-0.005, -0.045, -0.03], two: true },
     yeet: { scale: 0.8, twist: 0.1, hip: [19, -7.6, -6], ads: [20.5, -8.2, 2.2], sup: [0.01, -0.05, -0.035], two: true },
     knol: { scale: 0.72, twist: 0.3, hip: [9.5, -1.5, -5], ads: [9.5, -5.2, -2], sup: [0.25, -0.12, -0.01] },
@@ -100,6 +101,13 @@
     d.reload = p.reload > 0 && w && w.reload ? clamp(1 - p.reload / w.reload, 0, 1) : -1;
     d.squat = 0; d.flinchP = 0; d.flinchR = 0; d.flinchY = 0; d.breathe = 0; d.shuffle = 0; d.stanceYaw = 0;
     d.cant = 0;
+    // Caught by a Booget bomb: the time left is the clock, so the dance (and the hitboxes on it)
+    // is the same on every screen. k fades it in and out; beat runs about two steps a second.
+    const dw = RH.WEAPONS && RH.WEAPONS.boogie;
+    if (p.dance > 0 && dw) {
+      d.danceK = Math.min(1, p.dance * 3, (dw.dance - p.dance) * 5 + 0.15);
+      d.danceT = (dw.dance - p.dance) * Math.PI * 2.05;
+    } else { d.danceK = 0; d.danceT = 0; }
     return d;
   }
 
@@ -206,6 +214,12 @@
     let fZ = lift * m;
     // Turn-on-the-spot shuffle: a little lift when the feet re-align.
     if (d.shuffle) fZ += Math.max(0, Math.sin(Math.PI * clamp(d.shuffle * 2 - (side > 0 ? 0 : 1), 0, 1))) * 3;
+    // Dancing: step-touch, one foot lifts and taps out to the side on each beat.
+    if (d.danceK > 0) {
+      const st = Math.max(0, Math.sin(d.danceT + (side > 0 ? 0 : Math.PI)));
+      fZ += st * 2.6 * d.danceK;
+      fR += side * st * 2.2 * d.danceK;
+    }
     // Airborne: tuck while rising, reach down when falling.
     if (d.air > 0) {
       const rising = clamp(d.vz / 240, -1, 1);
@@ -261,22 +275,24 @@
     // Run: lowest at mid-stance, highest in the flight. Walk: highest over the planted leg.
     const bob = m * (run * 1.2 * -Math.cos(Math.PI * 2 * (ph2 - s * FRONT)) + (1 - run) * 1.1 * -Math.cos(Math.PI * 2 * (ph2 - Math.max(0, s - 0.5) / 2)));
     // Knees always a touch soft (an athletic stance, never locked straight), lower in a run.
-    const pelvisZ = R.pelvis - 0.9 * (1 - d.air) - 1.0 * run * m - 0.6 * d.ads - d.squat + bob - 0.6 * d.air;
+    const dk = d.danceK || 0, dT = d.danceT || 0;
+    const dSway = Math.sin(dT) * dk, dBob = Math.abs(Math.sin(dT)) * dk;
+    const pelvisZ = -1.4 * dBob + R.pelvis - 0.9 * (1 - d.air) - 1.0 * run * m - 0.6 * d.ads - d.squat + bob - 0.6 * d.air;
     const swingSide = Math.sin(Math.PI * 2 * d.phase);
     const H = HOLD[d.type] || HOLD.smg;
     // Long guns blade the chest: the left shoulder comes forward to reach the fore-end.
     const tw = d.flinchY + H.twist * (1 - 0.35 * m) * (1 - 0.5 * d.air);
-    frame(FP, d.legYaw * 0.55 + d.stanceYaw * 0.6 + tw * 0.25 + swingSide * 0.12 * m * (1 - d.air), d.lean * 0.45 + d.squat * 0.012, d.roll * 0.3 + swingSide * 0.035 * m);
+    frame(FP, d.legYaw * 0.55 + d.stanceYaw * 0.6 + tw * 0.25 + swingSide * 0.12 * m * (1 - d.air), d.lean * 0.45 + d.squat * 0.012, d.roll * 0.3 + swingSide * 0.035 * m + 0.13 * dSway);
     const pelvis = set(out.pelvis, 0, 0, pelvisZ);
     // Spine and chest: lean into motion, face the aim, look up and down partly with the back.
-    frame(FS, d.legYaw * 0.2 + tw * 0.55, d.lean * 0.8 + 0.03 - q * 0.12 + d.flinchP * 0.6, d.roll * 0.7 + d.flinchR * 0.6);
-    frame(FC, tw, d.lean + 0.06 - q * 0.28 + d.flinchP + breathe * 0.01 + d.ads * 0.04, d.roll + d.flinchR - d.ads * 0.03);
+    frame(FS, d.legYaw * 0.2 + tw * 0.55 + 0.15 * dSway, d.lean * 0.8 + 0.03 - q * 0.12 + d.flinchP * 0.6 - 0.05 * dk, d.roll * 0.7 + d.flinchR * 0.6 - 0.1 * dSway);
+    frame(FC, tw + 0.3 * dSway, d.lean + 0.06 - q * 0.28 + d.flinchP + breathe * 0.01 + d.ads * 0.04 - 0.08 * dk, d.roll + d.flinchR - d.ads * 0.03 - 0.16 * dSway);
     const chest = place(out.chest, pelvis, FS, 0, 0, R.chest - R.pelvis);
     const neck = place(out.neck, chest, FC, 0.4, 0, R.neck - R.chest + breathe * 0.12);
     // Head follows the aim, cants onto the stock when aiming.
     // Head pitch is absolute (body pitch already applied to the neck); head centre sits above and ahead.
     const hp = -q * 0.9 + d.ads * 0.08 + d.flinchP * 0.6;
-    frame(FH, d.flinchY * 0.4, hp, d.ads * 0.12 + d.flinchR * 0.8 + d.cant);
+    frame(FH, d.flinchY * 0.4 - 0.2 * dSway, hp - 0.12 * dBob, d.ads * 0.12 + d.flinchR * 0.8 + d.cant + 0.22 * dSway);
     place(out.head, neck, FH, 0.9, 0.35 * d.ads, R.head - R.neck);
 
     // Hips and legs.
@@ -329,6 +345,11 @@
     }
     handFrame(hl, T[0], T[1]);
     const wL = place(out.wristL, sup, hl, -HAND_A, -HAND_B, 0);
+    // Dancing: whatever is in hand goes up over the head and is waved side to side on the beat.
+    if (dk > 0) {
+      const ux = -5 * dk, uy = 6 * dSway, uz = (13 + 3 * dBob) * dk;
+      gun[0] += ux; gun[1] += uy; gun[2] += uz; wR[0] += ux; wR[1] += uy; wR[2] += uz; wL[0] += ux; wL[1] += uy; wL[2] += uz;
+    }
     // Both hands must really reach the gun: when a hold would stretch an arm past its length
     // (long guns at the hip, steep aim), the whole gun comes back towards the chest instead
     // of a hand floating off the fore-end.

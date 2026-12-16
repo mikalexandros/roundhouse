@@ -9,6 +9,8 @@
 
   // Point particles. Each turns slowly so lumpy smoke never shows the same face twice.
   // tint scales colour for normal-blended systems (smoke is lit by the scene, roughly).
+  const DISCO = [0xff2bd6, 0x29f0ff, 0x9dff2e, 0xffe83a, 0x8a4bff, 0xff5a2b];
+
   function particles(THREE, count, additive, map, tint) {
     const pos = new Float32Array(count * 3), col = new Float32Array(count * 3), size = new Float32Array(count), alpha = new Float32Array(count), rot = new Float32Array(count);
     const vel = new Float32Array(count * 3), info = Array.from({ length: count }, () => null);
@@ -366,6 +368,7 @@
       this.brass.clear(); this.hulls.clear(); this.debris.clear();
       for (const d of this.decals) d.m.visible = false;
       for (const b of this.beams) this.scene.remove(b.group);
+      for (const d of this.discos || []) { d.g.visible = false; for (const s of d.spots) s.m.visible = false; }
       this.beams.length = 0;
       for (const l of this.lights) { l.light.intensity = 0; l.power = 0; }
     }
@@ -529,8 +532,98 @@
       });
     }
 
+    // The Booget ball after it pops: it rises to head height and hangs there spinning, throwing
+    // long neon beams, coloured spots that sweep the floor and walls, and light that changes on
+    // the beat. Confetti on the pop. Whoever dances gets coloured sparkles and notes.
+    discoBall(x, y, z, life, reach) {
+      if (!this.kit || !RH.loot) return;
+      const THREE = this.THREE, list = this.discos || (this.discos = []);
+      let d = list.find((q) => !q.g.visible);
+      if (!d) {
+        if (list.length >= 3) d = list[0];
+        else {
+          const g = RH.loot.build(this.kit, 'boogie');
+          g.userData.big = true;
+          this.scene.add(g);
+          const spots = [];
+          for (let i = 0; i < 9; i++) {
+            const m = new THREE.Mesh(new THREE.CircleGeometry(1, 20), new THREE.MeshBasicMaterial({ map: this.soft, color: DISCO[i % DISCO.length], transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+            m.rotation.x = -Math.PI / 2;
+            this.scene.add(m);
+            spots.push({ m, a: (i / 9) * TAU, r: 0.4 + Math.random(), s: 0.5 + Math.random() * 0.5 });
+          }
+          d = { g, spots };
+          list.push(d);
+        }
+      }
+      d.x = x; d.z = z; d.y0 = y; d.t = 0; d.life = life; d.reach = reach; d.beat = 0; d.c = 0;
+      d.g.visible = true;
+      d.g.position.set(x, y, z);
+      d.g.scale.setScalar(0.1);
+      // The pop: a flash of every colour and a shower of confetti.
+      this.light(x, y + 0.3, z, 0xff4ae0, 220, 0.4);
+      this.sprite(x, y, z, 0xffffff, 0.6, 3.2, 0.25, 1);
+      for (let i = 0; i < 5; i++) this.wave(x, 0.06 + i * 0.01, z, reach * (0.5 + i * 0.14), 0.45 + i * 0.08, null, DISCO[i % DISCO.length]);
+      for (let i = 0; i < 90; i++) {
+        const a = Math.random() * TAU, v = rnd(1, 4.5);
+        this.sparks.add(x, y, z, Math.cos(a) * v, rnd(1, 5), Math.sin(a) * v, { color: DISCO[i % DISCO.length], life: rnd(0.6, 1.4), len: 0.03 });
+      }
+      this.burst(this.glows, x, y, z, 50, 4, { color: 0xffffff, size: 0.08, end: 0.01, life: 0.5, drag: 2 });
+    }
+
+    stepDiscos(game, dt) {
+      const M = RH.M;
+      for (const d of this.discos || []) {
+        if (!d.g.visible) continue;
+        d.t += dt;
+        const k = d.t / d.life;
+        if (k >= 1) {
+          d.g.visible = false;
+          for (const s of d.spots) s.m.visible = false;
+          // It bursts into a last spray of glitter.
+          this.burst(this.glows, d.g.position.x, d.g.position.y, d.g.position.z, 40, 3, { color: 0xffffff, size: 0.06, end: 0.01, life: 0.6, gravity: 3 });
+          continue;
+        }
+        // Up to head height with a little overshoot, bobbing; grows in, shrinks out.
+        const rise = Math.min(1, d.t / 0.45), over = 1 + Math.sin(Math.min(1, d.t / 0.7) * Math.PI) * 0.12;
+        const hy = Math.max(d.y0, 1.9) ;
+        const y = d.y0 + (hy - d.y0) * (1 - Math.pow(1 - rise, 3)) * over + Math.sin(d.t * 2.4) * 0.05;
+        const grow = Math.min(1, d.t / 0.3) * (k > 0.9 ? 1 - (k - 0.9) / 0.1 : 1);
+        d.g.position.set(d.x, y, d.z);
+        d.g.scale.setScalar(Math.max(0.01, 4.2 * grow));
+        d.g.userData.tick(dt, { time: this.time });
+        // The beat: twice a second the light jumps to the next colour.
+        d.beat += dt;
+        // Each beat borrows a light from the shared pool (no new lights, so nothing recompiles).
+        if (d.beat > 0.24) { d.beat = 0; d.c = (d.c + 1) % DISCO.length; this.light(d.x, y, d.z, DISCO[d.c], 90 * grow, 0.3); }
+        // Spots sweep round the floor, each its own colour, flickering.
+        for (const s of d.spots) {
+          s.a += dt * (0.9 + s.s);
+          const r = d.reach * (0.25 + 0.7 * (0.5 + 0.5 * Math.sin(d.t * s.s * 1.7 + s.r * 3)));
+          s.m.visible = true;
+          s.m.position.set(d.x + Math.cos(s.a) * r, 0.03, d.z + Math.sin(s.a) * r);
+          s.m.scale.setScalar(0.35 + 0.25 * s.s);
+          s.m.material.color.setHex(DISCO[(d.c + Math.round(s.r * 5)) % DISCO.length]);
+          s.m.material.opacity = grow * (Math.random() < 0.1 ? 0.15 : 0.7);
+        }
+        if (Math.random() < dt * 30) {
+          const a = Math.random() * TAU, v = rnd(0.5, 2);
+          this.glows.add(d.x, y, d.z, Math.cos(a) * v, rnd(-0.6, 0.6), Math.sin(a) * v, { color: DISCO[Math.floor(Math.random() * DISCO.length)], size: 0.06, end: 0.01, life: 0.8 });
+        }
+      }
+      // Dancers sparkle in colours, with notes bobbing up over their heads.
+      for (const p of game.players) {
+        if (!p.alive || !(p.dance > 0)) continue;
+        if (Math.random() < dt * 22) {
+          const a = Math.random() * TAU;
+          this.glows.add(p.x * M + Math.cos(a) * 0.35, (p.z + rnd(5, 80)) * M, p.y * M + Math.sin(a) * 0.35, 0, rnd(0.3, 0.9), 0, { color: DISCO[Math.floor(Math.random() * DISCO.length)], size: 0.07, end: 0.01, life: 0.6 });
+        }
+        if (Math.random() < dt * 3) this.glows.add(p.x * M + rnd(-0.2, 0.2), (p.z + 90) * M, p.y * M + rnd(-0.2, 0.2), rnd(-0.2, 0.2), 0.8, rnd(-0.2, 0.2), { color: 0xffffff, size: 0.12, end: 0.04, life: 0.9 });
+      }
+    }
+
     lootPool(type) {
-      const pools = this.loot || (this.loot = { stay: [], bottle: [], yeet: [] });
+      const pools = this.loot || (this.loot = { stay: [], bottle: [], boogie: [], yeet: [] });
       return pools[type];
     }
 
@@ -608,6 +701,12 @@
             this.sparks.add(x, y, z, Math.cos(a) * v, rnd(0.5, 3.5), Math.sin(a) * v, { color: 0x7ad08a, life: rnd(0.3, 0.8), len: 0.025 });
           }
           for (let i = 0; i < 14; i++) this.smoke.add(x + rnd(-0.4, 0.4), y + rnd(-0.1, 0.4), z + rnd(-0.4, 0.4), rnd(-1.2, 1.2), rnd(0.2, 1), rnd(-1.2, 1.2), { color: 0xe8e6e0, size: 0.6, end: 2.6, life: rnd(1.5, 2.6), alpha: 0.55, drag: 1.6, gravity: -0.2, soft: true });
+        } else if (e.type === 'boogie') {
+          this.discoBall(x, y, z, e.t || 3.8, (e.r || 175) * M);
+        } else if (e.type === 'dance') {
+          // A ring of neon pops round whoever is caught.
+          const p = game.players[e.id];
+          if (p) for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU; this.glows.add(p.x * M + Math.cos(a) * 0.3, (p.z + 10) * M, p.y * M + Math.sin(a) * 0.3, Math.cos(a) * 1.6, rnd(0.6, 2), Math.sin(a) * 1.6, { color: DISCO[i % DISCO.length], size: 0.1, end: 0.01, life: 0.7, drag: 1.5 }); }
         } else if (e.type === 'stun') {
           // A ring of gold stars round the head.
           this.burst(this.glows, x, y, z, 26, 2.6, { color: 0xffde3a, size: 0.08, end: 0.01, life: 0.55, drag: 2 });
@@ -815,9 +914,9 @@
     update(game, dt) {
       const M = RH.M;
       let used = 0, rocket = 0, ball = 0;
-      const lootUsed = { stay: 0, bottle: 0, yeet: 0 };
+      const lootUsed = { stay: 0, bottle: 0, boogie: 0, yeet: 0 };
       this.time = (this.time || 0) + dt;
-      if (this.kit && RH.loot) { this.stepRushes(dt); this.stepMarkers(game, dt); }
+      if (this.kit && RH.loot) { this.stepRushes(dt); this.stepMarkers(game, dt); this.stepDiscos(game, dt); }
       for (const p of game.players) {
         // Energy drawn into the muzzle while the blast winds up.
         if (!p.alive || p.charge <= 0 || game.weaponOf(p) !== 'knol') continue;
@@ -851,7 +950,7 @@
           for (let i = 0; i < 4; i++) this.glows.add(x - ux * i * 0.28, y - uy * i * 0.28, z - uz * i * 0.28, rnd(-1, 1), rnd(-1, 1), rnd(-1, 1), { color: i % 2 ? 0xff2010 : 0xff6a40, size: 0.22, end: 0.02, life: 0.3 });
           continue;
         }
-        if (b.type === 'stay' || b.type === 'bottle' || b.type === 'yeet') {
+        if (b.type === 'stay' || b.type === 'bottle' || b.type === 'boogie' || b.type === 'yeet') {
           // Loot projectiles: eyeballs, bottles and wolf bolts, each from its own small pool.
           const pool = this.lootPool(b.type), n = lootUsed[b.type]++;
           const g = pool[n] || (pool[n] = this.lootMesh(b.type));
@@ -861,6 +960,12 @@
           g.lookAt(x + ux, y + uy, z + uz);
           if (g.userData.tumble) g.userData.tumble.rotation.z = (game.time - b.born) * 14;
           if (g.userData.spin) g.rotateZ((game.time - b.born) * 18);
+          if (g.userData.live) {
+            // The ball tumbles end over end, lights already going, shedding neon sparks.
+            g.userData.live.rotation.set((game.time - b.born) * 9, (game.time - b.born) * 5, 0);
+            g.userData.live.userData.tick(dt, { time: game.time });
+            if (Math.random() < dt * 40) this.glows.add(x, y, z, rnd(-0.4, 0.4), rnd(-0.2, 0.4), rnd(-0.4, 0.4), { color: DISCO[Math.floor(Math.random() * DISCO.length)], size: 0.07, end: 0.01, life: 0.35 });
+          }
           if (b.type === 'yeet') {
             this.light(x, y, z, 0x40b8ff, 24, 0.08);
             for (let i = 0; i < 2; i++) this.glows.add(x - ux * i * 0.3, y - uy * i * 0.3, z - uz * i * 0.3, rnd(-0.5, 0.5), rnd(-0.5, 0.5), rnd(-0.5, 0.5), { color: i ? 0x2a70ff : 0x8ae8ff, size: 0.16, end: 0.02, life: 0.3 });

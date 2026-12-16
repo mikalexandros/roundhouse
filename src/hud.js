@@ -71,7 +71,7 @@
   }
 
   // How much each shot opens the crosshair, in pixels.
-  const KICK_PX = { pistol: 5, smg: 2.6, shotgun: 12, rifle: 10, launcher: 12, ray: 9, knol: 14, stay: 6, bottle: 2, yeet: 10 };
+  const KICK_PX = { pistol: 5, smg: 2.6, shotgun: 12, rifle: 10, launcher: 12, ray: 9, knol: 14, stay: 6, bottle: 2, boogie: 2, yeet: 10 };
 
   // The plan keeps the arena's shape; a wider or taller map is fitted inside the same box.
   const planScale = (arena) => Math.min(MAP_W / arena.w, MAP_H / arena.h);
@@ -144,6 +144,12 @@
         // Stay Connected: a dizzy tint for the split second you are stunned.
         const stun = el('', node);
         stun.style.cssText = 'position:absolute;inset:0;box-shadow:inset 0 0 120px 30px rgba(255,214,40,.55);opacity:0;pointer-events:none;z-index:4';
+        // Booget bomb: coloured light washes round the edges on the beat, and the word bounces.
+        const disco = el('', node);
+        disco.style.cssText = 'position:absolute;inset:0;opacity:0;pointer-events:none;z-index:4;mix-blend-mode:screen';
+        const danceTag = el('', node);
+        danceTag.style.cssText = "position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);font:900 46px/1 'Arial Black',Impact,sans-serif;letter-spacing:.08em;color:#fff;opacity:0;pointer-events:none;z-index:6;text-shadow:0 0 12px #ff2bd6,0 0 26px #29f0ff,3px 3px 0 #000";
+        danceTag.textContent = 'DANCE!';
         const cross = el('cross', node);
         for (let i = 0; i < 4; i++) el('', cross, 'i');
         el('', cross, 'b');
@@ -180,7 +186,7 @@
           return { d, name, fill, key: '' };
         });
         return {
-          id: info.id, name: info.name, swapKey: info.swapKey, switchKey: info.switchKey, scope, reserve, chip, node, vig, blind, stun, cross, mark, arcs: [], arcRoot: arcs, nums, numbers: [], map, g: map.getContext('2d'), banner, bannerTop, bannerSub, prompt, hpn, bar, dash, count, gun, hurt: 0, markT: 0, bannerT: 0, toast: '', toastT: 0,
+          id: info.id, name: info.name, swapKey: info.swapKey, switchKey: info.switchKey, scope, reserve, chip, node, vig, blind, stun, disco, danceTag, cross, mark, arcs: [], arcRoot: arcs, nums, numbers: [], map, g: map.getContext('2d'), banner, bannerTop, bannerSub, prompt, hpn, bar, dash, count, gun, hurt: 0, markT: 0, bannerT: 0, toast: '', toastT: 0,
           ammo, reloadBar, feed, slotEls, lastSwitch: -9, lines: [], markDur: 0.2, markKind: '', gap: 8, kick: 0, hot: 0, state: {},
         };
       });
@@ -311,6 +317,20 @@
         // Blinded: white that holds, then fades over the last second and a half.
         pane.blind.style.opacity = me.alive && me.blind > 0 ? Math.min(1, me.blind / 1.5).toFixed(3) : 0;
         pane.stun.style.opacity = me.alive && me.stun > 0 ? Math.min(1, me.stun / 0.2).toFixed(2) : 0;
+        const dancing = me.alive && me.dance > 0;
+        if (dancing) {
+          const NE = ['255,43,214', '41,240,255', '157,255,46', '255,232,58', '138,75,255'];
+          const beat = game.time * 4.1, n = Math.floor(beat) % NE.length, pulse = 1 - (beat % 1);
+          const c0 = NE[n], c1 = NE[(n + 2) % NE.length];
+          pane.disco.style.background = `radial-gradient(ellipse at ${30 + 40 * Math.sin(game.time * 2.05)}% 100%, rgba(${c0},.55) 0%, transparent 55%), radial-gradient(ellipse at ${70 - 40 * Math.sin(game.time * 2.05)}% 0%, rgba(${c1},.45) 0%, transparent 50%)`;
+          pane.disco.style.boxShadow = `inset 0 0 ${90 + 60 * pulse}px ${20 + 20 * pulse}px rgba(${c0},.6)`;
+          pane.disco.style.opacity = Math.min(1, me.dance * 2.5).toFixed(2);
+          pane.danceTag.style.opacity = Math.min(1, me.dance * 2.5).toFixed(2);
+          pane.danceTag.style.transform = `translate(-50%,-50%) scale(${(1 + 0.12 * pulse).toFixed(3)}) rotate(${(Math.sin(game.time * Math.PI * 2.05) * 8).toFixed(1)}deg)`;
+          pane.danceTag.style.color = `rgb(${c1})`;
+          pane.danceTag.textContent = 'DANCE! ' + Math.ceil(me.dance);
+        } else if (pane.wasDancing) { pane.disco.style.opacity = 0; pane.danceTag.style.opacity = 0; }
+        pane.wasDancing = dancing;
         text(pane.gun, w.name);
         text(pane.reserve, power || (me.weapon && !w.mag) ? '' : me.weapon ? '/ ' + (me.weapon.ammo - me.weapon.mag) : '/ ∞');
         // Slots: name, a fill bar (ammo, or the Knol's recharge) and which one is up.

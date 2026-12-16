@@ -141,6 +141,89 @@
   }
 
   // ---------- models ----------
+  // The Booget bomb's skin: black mirror tiles in a grid that matches the sphere's facets, each with
+  // its own faint sheen; and the neon layer that glows through the seams and a scatter of tiles.
+  const BALL_U = 24, BALL_V = 14;
+  const NEON = [0xff2bd6, 0x29f0ff, 0x9dff2e, 0xffe83a, 0x8a4bff, 0xff5a2b];
+  const css = (hex) => '#' + hex.toString(16).padStart(6, '0');
+  let tileCanvas = null, seamCanvas = null, glintCanvas = null, rayCanvas = null;
+  function ballTiles() {
+    if (tileCanvas) return tileCanvas;
+    const c = document.createElement('canvas'); c.width = 768; c.height = 448;
+    const g = c.getContext('2d'), cw = c.width / BALL_U, ch = c.height / BALL_V;
+    g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
+    for (let v = 0; v < BALL_V; v++) for (let u = 0; u < BALL_U; u++) {
+      const x = u * cw + 1.5, y = v * ch + 1.5, w = cw - 3, h = ch - 3;
+      const l = 10 + Math.floor(Math.random() * 16);
+      const gr = g.createLinearGradient(x, y, x + w, y + h);
+      gr.addColorStop(0, `rgb(${l + 26},${l + 26},${l + 34})`);
+      gr.addColorStop(0.35, `rgb(${l},${l},${l + 6})`);
+      gr.addColorStop(1, `rgb(${Math.max(4, l - 6)},${Math.max(4, l - 6)},${l})`);
+      g.fillStyle = gr; g.fillRect(x, y, w, h);
+      // A few tiles hold a tint of the neon they have soaked up.
+      if (Math.random() < 0.12) { g.fillStyle = css(NEON[(u + v) % NEON.length]) + '22'; g.fillRect(x, y, w, h); }
+    }
+    tileCanvas = c;
+    return c;
+  }
+  // Seams: thin neon lines between the tiles, hue sweeping round the ball.
+  function ballSeams() {
+    if (seamCanvas) return seamCanvas;
+    const c = document.createElement('canvas'); c.width = 768; c.height = 448;
+    const g = c.getContext('2d'), cw = c.width / BALL_U, ch = c.height / BALL_V;
+    g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
+    g.globalCompositeOperation = 'lighter';
+    for (let pass = 0; pass < 2; pass++) {
+      g.lineWidth = pass ? 1.6 : 5;
+      g.globalAlpha = pass ? 1 : 0.35;
+      for (let u = 0; u <= BALL_U; u++) {
+        g.strokeStyle = css(NEON[Math.floor(u / 4) % NEON.length]);
+        g.beginPath(); g.moveTo(u * cw, 0); g.lineTo(u * cw, c.height); g.stroke();
+      }
+      for (let v = 0; v <= BALL_V; v++) {
+        const gr = g.createLinearGradient(0, 0, c.width, 0);
+        NEON.forEach((n, i) => gr.addColorStop(i / NEON.length, css(n)));
+        gr.addColorStop(1, css(NEON[0]));
+        g.strokeStyle = gr;
+        g.beginPath(); g.moveTo(0, v * ch); g.lineTo(c.width, v * ch); g.stroke();
+      }
+    }
+    seamCanvas = c;
+    return c;
+  }
+  // Lit tiles: a sparse scatter that the model slides round the ball so different tiles light up.
+  function ballGlints() {
+    if (glintCanvas) return glintCanvas;
+    const c = document.createElement('canvas'); c.width = 768; c.height = 448;
+    const g = c.getContext('2d'), cw = c.width / BALL_U, ch = c.height / BALL_V;
+    g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
+    for (let v = 1; v < BALL_V - 1; v++) for (let u = 0; u < BALL_U; u++) {
+      if (Math.random() > 0.16) continue;
+      const col = css(NEON[Math.floor(Math.random() * NEON.length)]);
+      const x = u * cw + 2, y = v * ch + 2, w = cw - 4, h = ch - 4;
+      const gr = g.createRadialGradient(x + w * 0.5, y + h * 0.5, 0, x + w * 0.5, y + h * 0.5, w * 0.7);
+      gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.3, col); gr.addColorStop(1, '#000000');
+      g.fillStyle = gr; g.fillRect(x, y, w, h);
+    }
+    glintCanvas = c;
+    return c;
+  }
+  // A beam of light: bright at the ball, gone at the tip, soft at the edges.
+  function rayFade() {
+    if (rayCanvas) return rayCanvas;
+    const c = document.createElement('canvas'); c.width = 64; c.height = 128;
+    const g = c.getContext('2d');
+    const v = g.createLinearGradient(0, 128, 0, 0);
+    v.addColorStop(0, 'rgba(255,255,255,1)'); v.addColorStop(0.25, 'rgba(255,255,255,0.55)'); v.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = v; g.fillRect(0, 0, 64, 128);
+    g.globalCompositeOperation = 'destination-in';
+    const h = g.createLinearGradient(0, 0, 64, 0);
+    h.addColorStop(0, 'rgba(0,0,0,0)'); h.addColorStop(0.5, 'rgba(0,0,0,1)'); h.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = h; g.fillRect(0, 0, 64, 128);
+    rayCanvas = c;
+    return c;
+  }
+
   // Every model gets userData.tick(dt, st), called each frame by whoever draws it (first person,
   // third person, the pickup on the floor). st: { time, shotAt, hand, charge 0-1, ready 0-1,
   // ammo 0-1, reload -1 or 0-1, draw (seconds since it came out), link 0-3, move 0-1 }.
@@ -177,6 +260,7 @@
 
     if (type === 'stay') return stayConnected();
     if (type === 'bottle') return flesBeng();
+    if (type === 'boogie') return bootgetBomb();
     return yaraskyeet();
 
     // ===== Stay Connected =====
@@ -386,6 +470,135 @@
       return g;
     }
 
+    // ===== Booget bomb =====
+    // A black mirror ball the size of a fist: glossy black tiles, neon bleeding through every seam,
+    // a ring of neon round the middle, and beams of coloured light that spin out of it and flicker
+    // like a club gone wrong. A chrome cap with a hanging loop and a pull ring on top. When it comes
+    // out the ring is pulled and the lights stutter on; when it is thrown the hand is empty a moment.
+    // userData.big turns it into the hanging disco ball of a burst: long beams, brighter, faster.
+    function bootgetBomb() {
+      const R = 0.05;
+      const holder = group(0.03, 0.035, 0);
+      const ball = group(0, 0, 0, holder);
+      const add = (color, opacity, map) => new THREE.MeshBasicMaterial({ color, map: map || null, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false });
+      // The ball: one facet per tile.
+      const shell = new THREE.MeshStandardMaterial({ map: kit.texture(ballTiles()), color: 0xffffff, metalness: 0.85, roughness: 0.16, envMap: L.env, envMapIntensity: 1.6, flatShading: true });
+      put(new THREE.SphereGeometry(R, BALL_U, BALL_V), shell, 0, 0, 0, 0, 0, 0, ball);
+      const seamMat = add(0xffffff, 0.9, kit.texture(ballSeams()));
+      put(new THREE.SphereGeometry(R * 1.004, BALL_U, BALL_V), seamMat, 0, 0, 0, 0, 0, 0, ball);
+      // The lit tiles slide round the ball a column at a time, so its own copy of the map.
+      const glintTex = kit.texture(ballGlints());
+      glintTex.wrapS = THREE.RepeatWrapping;
+      glintTex.needsUpdate = true;
+      const glintMat = add(0xffffff, 0.8, glintTex);
+      put(new THREE.SphereGeometry(R * 1.008, BALL_U, BALL_V), glintMat, 0, 0, 0, 0, 0, 0, ball);
+      // A band of neon round the equator, and a thinner one each side.
+      const band = put(new THREE.TorusGeometry(R * 1.03, R * 0.04, 6, 48), add(NEON[0], 0.95), 0, 0, 0, Math.PI / 2, 0, 0, holder);
+      const bandsThin = [-1, 1].map((sd) => {
+        const y = sd * R * 0.42, rr = Math.sqrt(R * R - y * y) * 1.03;
+        return put(new THREE.TorusGeometry(rr, R * 0.018, 5, 40), add(NEON[1], 0.8), 0, y, 0, Math.PI / 2, 0, 0, holder);
+      });
+      // A soft halo of the current colour behind the ball, so its rim always glows.
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: kit.texture(RH.art.puff(false)), color: NEON[0], transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+      halo.scale.set(R * 4.2, R * 4.2, 1);
+      holder.add(halo);
+      // Beams: thin cones out of the ball through its tiles, each with its own colour and flicker.
+      const rayGeo = new THREE.CylinderGeometry(1, 0.08, 1, 10, 1, true);
+      rayGeo.translate(0, 0.5, 0);
+      const rayTex = kit.texture(rayFade());
+      const rays = [];
+      const up = new THREE.Vector3(0, 1, 0);
+      for (let i = 0; i < 14; i++) {
+        // Spread evenly over the ball (a spiral), a little jittered.
+        const k = (i + 0.5) / 14, phi = Math.acos(1 - 2 * k), th = i * 2.399963 + Math.random() * 0.3;
+        const dir = new THREE.Vector3(Math.sin(phi) * Math.cos(th), Math.cos(phi) * 0.8, Math.sin(phi) * Math.sin(th)).normalize();
+        const mat = add(NEON[i % NEON.length], 0, rayTex);
+        mat.side = THREE.DoubleSide;
+        const m = new THREE.Mesh(rayGeo, mat);
+        m.quaternion.setFromUnitVectors(up, dir);
+        m.position.copy(dir).multiplyScalar(R * 0.7);
+        m.frustumCulled = false;
+        ball.add(m);
+        rays.push({ m, mat, c: i % NEON.length, len: 0.6 + Math.random() * 0.6, w: 0.5 + Math.random() * 0.7, on: Math.random() < 0.6, t: Math.random() * 0.4, lit: 0 });
+      }
+      // Chrome cap, hanging loop, and the pull ring on a short link.
+      const cap = group(0, R * 0.96, 0, holder);
+      put(kit.cyl(R * 0.24, R * 0.3, R * 0.16, 16, T), chrome, 0, 0, 0, 0, 0, 0, cap);
+      put(kit.cyl(R * 0.1, R * 0.12, R * 0.12, 10, T), chrome, 0, R * 0.13, 0, 0, 0, 0, cap);
+      put(new THREE.TorusGeometry(R * 0.11, R * 0.025, 6, 16), chrome, 0, R * 0.28, 0, 0, 0, 0, cap);
+      // Small neon pips round the cap.
+      const pips = [];
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * TAU;
+        pips.push(put(new THREE.SphereGeometry(R * 0.035, 6, 4), add(NEON[i % NEON.length], 1), Math.cos(a) * R * 0.27, R * 0.02, Math.sin(a) * R * 0.27, 0, 0, 0, cap));
+      }
+      const pull = group(R * 0.16, R * 0.28, 0, cap);
+      put(new THREE.TorusGeometry(R * 0.26, R * 0.03, 6, 22), L.metal('#e8c45a', 0.22, 0.95), R * 0.26, 0, 0, Math.PI / 2 * 0.25, 0, 0, pull);
+      put(kit.cyl(R * 0.02, R * 0.02, R * 0.12, 5, T), chrome, 0, 0, 0, 0, 0, Math.PI / 2, pull);
+      let lastShot = null, lastDraw = null, boot = 1, spin = 0, wob = 0, hue = 0, hueT = 0, glintT = 0, strobe = 0;
+      g.userData.muzzle = 0.16;
+      g.userData.height = 0.035;
+      g.userData.sight = 0.1;
+      g.userData.ball = ball;
+      g.userData.tick = (dt, st) => {
+        const big = !!g.userData.big;
+        const now = st.time || 0, since = st.shotAt === undefined ? 9 : now - st.shotAt;
+        // Thrown: the hand is empty a moment, then the next ball comes up dark and is woken.
+        const gone = !big && since >= 0 && since < 0.42;
+        holder.visible = !gone;
+        const draw = st.draw === undefined ? 9 : st.draw;
+        if (lastShot !== null && st.shotAt > lastShot) boot = 0;
+        if (lastDraw !== null && draw < lastDraw) boot = 0;
+        if (st.shotAt !== undefined && (lastShot === null || st.shotAt > lastShot)) lastShot = st.shotAt;
+        lastDraw = draw;
+        if (!gone) boot = Math.min(1, boot + dt * 1.9);
+        // The pin ring is yanked off, then the ball powers up in stutters.
+        const yank = ease(seg(boot, 0.15, 0.4));
+        pull.visible = !big && yank < 1;
+        pull.position.set(R * 0.16 + yank * R * 1.6, R * 0.28 + yank * R * 2.2, 0);
+        pull.rotation.z = -yank * 2.4;
+        const power = big ? 1 : boot < 0.4 ? 0 : boot < 0.95 ? (Math.sin(boot * 90) > 0.2 - boot ? seg(boot, 0.4, 0.95) : 0.08) : 1;
+        // Spin: lazy in the hand, fast once it is a disco ball; a wobble when the carrier moves.
+        const move = st.move || 0;
+        spin += dt * (big ? 2.2 : 0.9 + power * 0.8);
+        wob += (move * 0.25 - wob) * Math.min(1, dt * 4);
+        ball.rotation.set(Math.sin(now * 3.1) * 0.06 * (1 + move * 2), spin, wob * Math.sin(now * 9));
+        // The colour moves on to the beat, about twice a second.
+        hueT += dt;
+        if (hueT > (big ? 0.24 : 0.48)) { hueT = 0; hue = (hue + 1) % NEON.length; }
+        const c0 = NEON[hue], c1 = NEON[(hue + 2) % NEON.length];
+        band.material.color.setHex(c0);
+        band.material.opacity = (0.35 + 0.65 * power) * (0.85 + 0.15 * Math.sin(now * 23));
+        bandsThin.forEach((b, i) => { b.material.color.setHex(i ? c1 : NEON[(hue + 4) % NEON.length]); b.material.opacity = 0.75 * power; });
+        halo.material.color.setHex(c0);
+        halo.material.opacity = (big ? 0.85 : 0.5) * power * (0.8 + 0.2 * Math.sin(now * 17));
+        halo.scale.setScalar(R * (big ? 6 : 4.2) * (1 + 0.08 * Math.sin(now * 12)));
+        // Seams breathe; now and then the whole ball strobes.
+        strobe = Math.max(0, strobe - dt * 7);
+        if (Math.random() < dt * (big ? 1.6 : 0.5)) strobe = 1;
+        seamMat.opacity = power * (0.55 + 0.25 * Math.sin(now * 6) + 0.4 * strobe);
+        // Lit tiles hop round one column at a time.
+        glintT += dt;
+        if (glintT > (big ? 0.09 : 0.16)) { glintT = 0; glintTex.offset.x = (glintTex.offset.x + (Math.random() < 0.5 ? 1 : 3) / BALL_U) % 1; }
+        glintMat.opacity = power * (0.55 + 0.45 * Math.random());
+        pips.forEach((p, i) => { p.material.color.setHex(NEON[(hue + i) % NEON.length]); p.material.opacity = power * (Math.sin(now * 14 + i * 1.3) > -0.2 ? 1 : 0.15); });
+        // Beams: each flips on and off on its own short timer, takes the beat's colours, and is
+        // longer and brighter as a disco ball.
+        for (const r of rays) {
+          r.t -= dt;
+          if (r.t <= 0) { r.on = Math.random() < (big ? 0.72 : 0.55); r.t = 0.04 + Math.random() * (r.on ? 0.35 : 0.18); }
+          r.lit += ((r.on ? 1 : 0) - r.lit) * Math.min(1, dt * 40);
+          const flick = r.lit * (0.75 + 0.25 * Math.random());
+          r.mat.color.setHex(NEON[(r.c + hue) % NEON.length]);
+          r.mat.opacity = power * flick * (big ? 0.5 : 0.3);
+          const len = (big ? 1.5 : 0.11) * r.len, wide = (big ? 0.11 : 0.012) * r.w;
+          r.m.scale.set(wide, len, wide);
+        }
+      };
+      g.userData.tick(0, {});
+      return g;
+    }
+
     // ===== Yaraskyeet =====
     // A cannon that ends in the wolf from the logo: angular navy and ice-blue head, glowing eyes,
     // ears that fold back as it winds up, jaws that open on a core of blue light, and a mane that
@@ -552,6 +765,12 @@
       b.rotation.y = -Math.PI / 2;
       g.add(b);
       g.userData.tumble = b;
+    } else if (type === 'boogie') {
+      const b = build(kit, 'boogie');
+      b.scale.setScalar(1.25);
+      g.add(b);
+      g.userData.tumble = b;
+      g.userData.live = b;
     }
     return g;
   }

@@ -21,14 +21,18 @@
     // into a white flash that blinds (and makes you reel) everyone who sees it, the thrower too. Leaves a glare
     // cloud for a moment. No fire, no damage.
     bottle:   { name: 'Fles-Beng', dmg: 0, rate: 0.8, speed: 1150, pellets: 1, ammo: 3, life: 2.4, kick: 0.6, value: 2.6, ideal: 480, throw: true, gravity: 720, flash: 340, blind: 3.6, cloud: 2.6, cloudR: 110, hip: 0, aim: 0, move: 0, bloom: 0, punch: 0.01, drift: 0, zoom: 0.9, adsTime: 0.15, adsMove: 0.85, draw: 0.5 },
+    // Booget bomb: a black disco ball, lobbed. Glances off one wall like the bottle, then pops open and
+    // hangs in the air throwing neon light: every opponent in reach who it can see is made to dance.
+    // Dancing: no shooting, no sights, no dash or jump, a slow shuffle. The thrower is never caught.
+    boogie:   { name: 'Booget Bomb', dmg: 0, rate: 0.8, speed: 1100, pellets: 1, ammo: 2, life: 2.4, kick: 0.6, value: 3.0, ideal: 420, throw: true, dance: 3.8, gravity: 700, danceR: 175, disco: 3.8, hip: 0, aim: 0, move: 0, bloom: 0, punch: 0.01, drift: 0, zoom: 0.9, adsTime: 0.15, adsMove: 0.85, draw: 0.5 },
     // Yaraskyeet: wind it up, it howls, and whoever is in the cone in front of it is thrown in a high arc
     // to the far side of the map, landing stunned. Hard to miss. Three howls, a wait between. Rare.
     yeet:     { name: 'Yaraskyeet', dmg: 12, rate: 2.6, speed: 0, pellets: 1, ammo: 3, life: 0, kick: 2.6, value: 4.2, ideal: 700, howl: true, charge: 0.32, range: 2100, cone: 0.1, hip: 0.004, aim: 0.001, move: 0.01, bloom: 0, punch: 0.07, drift: 0.01, zoom: 0.72, adsTime: 0.18, adsMove: 0.7, draw: 0.6 },
     knol:     { name: 'Knol-powerblast', dmg: 100, rate: 8, hitRate: 5, speed: 2300, pellets: 1, ammo: Infinity, life: 1.8, kick: 4.6, value: 5, ideal: 420, rocket: true, charge: 0.45, splash: 80, radius: 175, hip: 0.006, aim: 0, move: 0.01, bloom: 0, punch: 0.17, drift: 0.02, zoom: 0.7, adsTime: 0.2, adsMove: 0.65 },
   };
-  const RESPAWN = { smg: 9, shotgun: 11, rifle: 14, launcher: 22, ray: 30, medkit: 16, knol: 20, stay: 30, bottle: 14, yeet: 34 };
+  const RESPAWN = { smg: 9, shotgun: 11, rifle: 14, launcher: 22, ray: 30, medkit: 16, knol: 20, stay: 30, bottle: 14, yeet: 34, boogie: 18 };
   // Weapon spots roll what they hold each time they fill again. Weights: the rare ones are rare.
-  const LOOT = [['smg', 24], ['shotgun', 20], ['rifle', 15], ['launcher', 10], ['bottle', 12], ['ray', 7], ['stay', 4], ['yeet', 3]];
+  const LOOT = [['smg', 24], ['shotgun', 20], ['rifle', 15], ['launcher', 10], ['bottle', 12], ['boogie', 8], ['ray', 7], ['stay', 4], ['yeet', 3]];
   // The middle spot leans towards the strong stuff.
   const LOOT_CENTER = [['ray', 50], ['launcher', 18], ['stay', 18], ['yeet', 14]];
   const rollLoot = (rand, table) => {
@@ -237,7 +241,7 @@
         id, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, aim: 0, pitch: 0, hp: 100, alive: false, respawn: 0, score: 0,
         weapon: null, cool: 0, charge: 0, dashT: 0, dashCd: 0, dashX: 0, dashY: 0, invuln: 0, ground: true,
         swapHeld: false, dashHeld: false, jumpHeld: false, reloadHeld: false, cycleHeld: false, ads: 0, bloom: 0, punchP: 0, punchY: 0, shots: 0, reload: 0, pistolMag: 12, blaster: false, blastCool: 0, blastTotal: 8, rewarded: false, walk: 0, stride: 0, recoil: 0, flash: 0, lastHit: -9, shotAt: -9, input: blankInput(),
-        fireHeld: false, fireBuf: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null, stun: 0, blind: 0, hand: 0,
+        fireHeld: false, fireBuf: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null, stun: 0, blind: 0, hand: 0, dance: 0,
         slots: [null, null], active: 0, switchAt: -9, slot1Held: false, slot2Held: false,
         slow: 0, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fx1: 0, fy1: 0,
       }));
@@ -365,7 +369,7 @@
       p.dashT = 0; p.dashCd = 0; p.invuln = 1.4; p.flash = 0; p.recoil = 0;
       p.ads = 0; p.bloom = 0; p.punchP = 0; p.punchY = 0; p.shots = 0; p.reload = 0; p.pistolMag = WEAPONS.pistol.mag;
       p.blaster = false; p.blastCool = 0; p.blastTotal = 8;
-      p.fireBuf = 0; p.jumpBuf = 0; p.coyote = 0; p.stun = 0; p.blind = 0;
+      p.fireBuf = 0; p.jumpBuf = 0; p.coyote = 0; p.stun = 0; p.blind = 0; p.dance = 0;
       p.fireHeld = !!p.input.fire; p.jumpHeld = !!p.input.jump;
       p.aim = this.outlook(p.x, p.y); p.pitch = 0;
       p.input.aim = p.aim; p.input.pitch = 0;
@@ -381,6 +385,7 @@
       this.separatePlayers();
       this.stepProjectiles(dt);
       this.stepClouds(dt);
+      this.stepDiscos(dt);
       for (let i = this.pending.length - 1; i >= 0; i--) {
         const q = this.pending[i];
         q.t -= dt;
@@ -441,6 +446,7 @@
       p.invuln = Math.max(0, p.invuln - dt);
       p.stun = Math.max(0, p.stun - dt);
       p.blind = Math.max(0, p.blind - dt);
+      p.dance = Math.max(0, p.dance - dt);
       p.slow = Math.max(0, p.slow - dt);
       if (p.linkT > 0) { p.linkT = Math.max(0, p.linkT - dt); if (p.linkT <= 0) { p.linkBy = -1; p.linkHits = 0; } }
       // Thrown by a Yaraskyeet: only the eyes move until the landing.
@@ -477,9 +483,10 @@
       p.pitch = RH.clamp(inp.pitch || 0, -1.3, 1.3);
       p.dashCd = Math.max(0, p.dashCd - dt);
       p.stun = Math.max(0, p.stun - dt);
+      p.dance = Math.max(0, p.dance - dt);
       p.slow = Math.max(0, p.slow - dt);
       if (p.flyT > 0) { this.fly(p, dt); this.noises.length = nz; return this.events.splice(ev); }
-      const want = inp.ads && p.dashT <= 0 && p.reload <= 0;
+      const want = inp.ads && p.dashT <= 0 && p.reload <= 0 && !(p.dance > 0);
       p.ads = RH.clamp(p.ads + ((want ? 1 : -1) * dt) / WEAPONS[heldType(p)].adsTime, 0, 1);
       this.move(p, dt);
       this.noises.length = nz;
@@ -490,8 +497,10 @@
     move(p, dt) {
       const inp = p.input;
       // Stunned: the legs stop answering for a moment.
-      const stunned = p.stun > 0;
-      let mx = stunned ? 0 : inp.mx, my = stunned ? 0 : inp.my;
+      // Dancing (a Booget bomb): the feet keep to the beat, no dash, no jump.
+      const stunned = p.stun > 0 || p.dance > 0;
+      const shuffle = p.stun <= 0 && p.dance > 0;
+      let mx = stunned && !shuffle ? 0 : inp.mx, my = stunned && !shuffle ? 0 : inp.my;
       const ml = RH.hypot(mx, my);
       if (ml > 1) { mx /= ml; my /= ml; }
 
@@ -523,7 +532,7 @@
         const sp = SPEED * 1.05 + (DASH_SPEED - SPEED * 1.05) * k * k * (3 - 2 * k);
         p.vx = p.dashX * sp; p.vy = p.dashY * sp;
       } else {
-        const slow = (p.charge > 0 ? 0.6 : 1) * (p.slow > 0 ? 0.55 : 1) * (1 - (1 - WEAPONS[heldType(p)].adsMove) * p.ads);
+        const slow = (p.charge > 0 ? 0.6 : 1) * (p.slow > 0 ? 0.55 : 1) * (p.dance > 0 ? 0.32 : 1) * (1 - (1 - WEAPONS[heldType(p)].adsMove) * p.ads);
         const tx = mx * SPEED * slow, ty = my * SPEED * slow;
         // In the air with no keys held, momentum carries; keys steer gently.
         if (p.ground || ml > 0.1) {
@@ -576,7 +585,7 @@
           else if (!p.weapon) p.pistolMag = WEAPONS.pistol.mag;
         }
       }
-      const want = inp.ads && p.dashT <= 0 && p.reload <= 0;
+      const want = inp.ads && p.dashT <= 0 && p.reload <= 0 && !(p.dance > 0);
       p.ads = RH.clamp(p.ads + ((want ? 1 : -1) * dt) / w.adsTime, 0, 1);
       p.bloom *= Math.exp(-dt * 7);
       const settle = Math.min(1, dt * (this.time - p.shotAt > Math.min(w.rate, 0.4) * 1.15 + 0.03 ? 9 : 1.4));
@@ -596,7 +605,7 @@
       const KICK = {
         pistol: [1, 1.15, 0.7, 2, 0.9, 0.5], smg: [1.25, 0.3, 1.5, 7, 0.42, 0.25], shotgun: [1, 1, 0.5, 1, 1.4, 1.6],
         rifle: [1, 1, 0.4, 1, 1.4, 1.6], launcher: [1, 1, 0.4, 1, 1.4, 1.6], ray: [1, 1, 0.4, 1, 1.4, 1.6], knol: [1, 1, 0.6, 1, 1.4, 1.6],
-        stay: [1, 0.8, 0.9, 2, 1.6, 0.8], bottle: [0.5, 0.5, 0.2, 1, 1, 0.5], yeet: [1, 1, 0.5, 1, 1.4, 1.2],
+        stay: [1, 0.8, 0.9, 2, 1.6, 0.8], bottle: [0.5, 0.5, 0.2, 1, 1, 0.5], boogie: [0.5, 0.5, 0.2, 1, 1, 0.5], yeet: [1, 1, 0.5, 1, 1.4, 1.2],
       };
       const k = KICK[type] || KICK.pistol, n = p.shots;
       const steady = (1 - 0.35 * p.ads) * (p.ground ? 1 : 1.25);
@@ -667,7 +676,7 @@
 
     stepWeapon(p, dt) {
       const type = this.weaponOf(p), w = WEAPONS[type];
-      if (p.stun > 0) { p.charge = 0; return; }
+      if (p.stun > 0 || p.dance > 0) { p.charge = 0; return; }
       const want = p.input.fire || p.fireBuf > 0;
       // A fresh pull on a gun that cannot answer gives a dry click.
       if (p.fireBuf === FIRE_BUFFER && p.charge <= 0 && (p.reload > 0 || (type === 'knol' && p.blastCool > 0 && p.cool <= 0))) {
@@ -709,7 +718,7 @@
         sx += -Math.sin(p.aim) * side; sy += Math.cos(p.aim) * side;
         conv = -side / w.ideal;
       }
-      // A bottle is lobbed: it leaves a little above the sights.
+      // A bottle or a Booget bomb is lobbed: it leaves a little above the sights.
       const lift = w.throw ? 0.14 : 0;
       for (let i = 0; i < w.pellets; i++) {
         let da = (this.rand() - 0.5) * 2 * spread, dp = (this.rand() - 0.5) * 2 * spread;
@@ -896,7 +905,7 @@
           if (b.life <= 0 || Math.abs(b.x) > this.arena.w / 2 + 40 || Math.abs(b.y) > this.arena.h / 2 + 40 || b.z > 900) {
             list.splice(i, 1);
             if (WEAPONS[b.type].rocket) this.explode(b.x, b.y, b.z, WEAPONS[b.type].radius, WEAPONS[b.type].splash, b.owner, b.type);
-            else if (WEAPONS[b.type].throw && b.life <= 0) this.flashBang(b.x, b.y, b.z, b.owner);
+            else if (WEAPONS[b.type].throw && b.life <= 0) this.burst(b.type, b.x, b.y, b.z, b.owner);
           }
           continue;
         }
@@ -918,7 +927,7 @@
             this.emit('clink', { x: hx, y: hy, z: hz });
             continue;
           }
-          this.flashBang(hx - ux * 6, hy - uy * 6, Math.max(4, hz - uz * 6), b.owner);
+          this.burst(b.type, hx - ux * 6, hy - uy * 6, Math.max(4, hz - uz * 6), b.owner);
           continue;
         }
         if (hit.player) {
@@ -1058,6 +1067,54 @@
         this.emit('land', { x: p.x, y: p.y, z: 0, id: p.id, v: 700 });
         this.emit('yeetland', { x: p.x, y: p.y, z: 0, id: p.id });
         this.noise(p.x, p.y, p.id, 1200);
+      }
+    }
+
+    burst(type, x, y, z, owner) {
+      if (WEAPONS[type].dance) this.boogie(x, y, z, owner);
+      else this.flashBang(x, y, z, owner);
+    }
+
+    // Booget bomb: the ball pops up to head height and spins; every opponent in reach who it
+    // can see starts to dance. The thrower dances with nobody.
+    boogie(x, y, z, owner) {
+      const w = WEAPONS.boogie;
+      const bz = Math.max(z, 56);
+      this.emit('boogie', { x, y, z: bz, id: owner, t: w.disco, r: w.danceR });
+      this.noise(x, y, owner, 1500);
+      (this.discos || (this.discos = [])).push({ x, y, z: bz, t: w.disco, owner });
+      for (const p of this.players) {
+        if (!p.alive || p.id === owner || p.flyT > 0) continue;
+        const ex = p.x, ey = p.y, ez = p.z + EYE * 0.6;
+        const d = Math.sqrt((ex - x) * (ex - x) + (ey - y) * (ey - y) + (ez - bz) * (ez - bz));
+        if (d > w.danceR) continue;
+        if (d > 40 && !this.clear3(x, y, bz, ex, ey, ez)) continue;
+        this.startDance(p, w.dance, owner);
+      }
+    }
+
+    startDance(p, t, owner) {
+      const fresh = p.dance <= 0;
+      p.dance = Math.max(p.dance, t);
+      p.charge = 0; p.ads = 0; p.reload = 0; p.dashT = 0;
+      if (fresh) this.emit('dance', { x: p.x, y: p.y, z: p.z, id: p.id, t, from: owner, move: Math.floor(this.rand() * 4) });
+    }
+
+    // A hanging Booget ball keeps pulling in whoever walks under it in its first moments.
+    stepDiscos(dt) {
+      if (!this.discos) return;
+      const w = WEAPONS.boogie;
+      for (let i = this.discos.length - 1; i >= 0; i--) {
+        const c = this.discos[i];
+        c.t -= dt;
+        if (c.t <= 0) { this.discos.splice(i, 1); continue; }
+        if (w.disco - c.t > 1.2) continue;
+        for (const p of this.players) {
+          if (!p.alive || p.id === c.owner || p.dance > 0 || p.flyT > 0) continue;
+          if (RH.hypot(p.x - c.x, p.y - c.y) > w.danceR * 0.75) continue;
+          if (!this.clear3(c.x, c.y, c.z, p.x, p.y, p.z + EYE * 0.6)) continue;
+          this.startDance(p, w.dance * 0.8, c.owner);
+        }
       }
     }
 
