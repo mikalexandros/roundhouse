@@ -1,0 +1,24 @@
+// node tools/build.js [out.html]  ->  roundhouse.html (one self-contained page with every map)
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const root = path.join(__dirname, '..');
+const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
+
+// The old form "build.js <layout.json> <out.html>" still works: a .json argument is ignored.
+const outFile = process.argv.slice(2).filter((a) => !a.endsWith('.json'))[0] || 'roundhouse.html';
+// Every map that ships; layouts/<name>.json each.
+const MAPS = ['roundhouse', 'beach'];
+const layouts = {};
+for (const m of MAPS) layouts[m] = JSON.parse(read(`layouts/${m}.json`));
+const files = ['geom', 'skeleton', 'arena', 'sim', 'nav', 'bot', 'art', 'world', 'beach', 'knol', 'models', 'body', 'fx', 'view', 'hud', 'audio', 'net', 'game'];
+const code = files.map((f) => read(`src/${f}.js`));
+const data = `(globalThis.RH = globalThis.RH || {}).LAYOUTS = ${JSON.stringify(layouts).replace(/</g, '\\u003c')};\nglobalThis.RH.LAYOUT = globalThis.RH.LAYOUTS.roundhouse;\nglobalThis.RH.LOGO_URL = 'data:image/png;base64,${fs.readFileSync(path.join(root, 'assets/kp.png')).toString('base64')}';`;
+const scripts = [data, ...code].map((s) => `<script>\n${s}</script>`).join('\n');
+const html = read('src/page.html').replace('<!--SCRIPTS-->', () => scripts);
+// Parsing each script here catches syntax errors before the page is published.
+code.forEach((s, i) => { try { new Function(s); } catch (e) { console.error(`src/${files[i]}.js: ${e.message}`); process.exit(1); } });
+fs.writeFileSync(path.join(root, outFile), html);
+// GitHub Pages serves index.html at the site root.
+if (outFile === 'roundhouse.html') fs.writeFileSync(path.join(root, 'index.html'), html);
+console.log(`${outFile} ${(html.length / 1024).toFixed(0)} KB, maps: ${MAPS.join(', ')}`);

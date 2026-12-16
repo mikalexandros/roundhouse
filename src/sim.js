@@ -1,0 +1,984 @@
+// The match itself: players, weapons, projectiles, pickups and the turntable.
+// No DOM here so matches can run headless. Units: 40 = 1 metre. z is up.
+(function (RH) {
+  'use strict';
+
+  // spread: hip / aimed / extra while running / growth per shot. punch: view climb per shot. zoom: view scale when aiming.
+  const WEAPONS = {
+    // Sidearm: dead accurate first shot, rewards tapping. SMG: close-range hose with a learnable climb.
+    // Shotgun: one-pump kill up close. Rifle: one headshot or two body shots at any range.
+    // Launcher: splash for corners and groups. Ray: strong but slow, short of ammo and loud.
+    pistol:   { name: 'Sidearm',  dmg: 15, rate: 0.24,  speed: 4600, pellets: 1, ammo: Infinity, life: 0.7,  kick: 1.0, value: 1.0, ideal: 340, hip: 0.014, aim: 0.003,  move: 0.03,  bloom: 0.011, punch: 0.02,  drift: 0.006, zoom: 0.8,  adsTime: 0.11, adsMove: 0.8,  mag: 12, reload: 1.1, head: 1.8 },
+    smg:      { name: 'SMG',      dmg: 9,  rate: 0.085, speed: 4600, pellets: 1, ammo: 90, life: 0.34, kick: 0.6, value: 2.9, ideal: 270, hip: 0.036, aim: 0.012,  move: 0.022, bloom: 0.004, punch: 0.0105, drift: 0.0075, zoom: 0.72, adsTime: 0.13, adsMove: 0.75, mag: 30, reload: 1.5 },
+    shotgun:  { name: 'Shotgun',  dmg: 12, rate: 0.85,  speed: 3600, pellets: 8, ammo: 18, life: 0.22, kick: 2.6, value: 2.8, ideal: 150, hip: 0.082, aim: 0.06,   move: 0.012, bloom: 0,     punch: 0.075, drift: 0.012, zoom: 0.85, adsTime: 0.17, adsMove: 0.75, mag: 6,  reload: 2.0 },
+    rifle:    { name: 'Rifle',    dmg: 58, rate: 0.85,  speed: 9000, pellets: 1, ammo: 15, life: 0.34, kick: 2.4, value: 3.6, ideal: 650, hip: 0.07,  aim: 0.0006, move: 0.08,  bloom: 0.02,  punch: 0.085, drift: 0.01,  zoom: 0.3,  adsTime: 0.24, adsMove: 0.45, mag: 5,  reload: 2.1, head: 1.9 },
+    launcher: { name: 'Launcher', dmg: 35, rate: 1.0,   speed: 1350, pellets: 1, ammo: 6,  life: 2.6,  kick: 3.0, value: 4.0, ideal: 420, rocket: true, splash: 80, radius: 140, hip: 0.01, aim: 0.002, move: 0.015, bloom: 0, punch: 0.06, drift: 0.01, zoom: 0.75, adsTime: 0.2, adsMove: 0.65, mag: 1, reload: 1.3 },
+    ray:      { name: 'Ray gun',  dmg: 60, rate: 1.1,   speed: 0,    pellets: 1, ammo: 5,  life: 0,    kick: 2.8, value: 4.3, ideal: 520, beam: true, charge: 0.4, range: 2600, hip: 0.006, aim: 0, move: 0.012, bloom: 0, punch: 0.055, drift: 0.008, zoom: 0.65, adsTime: 0.2, adsMove: 0.65 },
+    knol:     { name: 'Knol-powerblast', dmg: 100, rate: 8, hitRate: 5, speed: 2300, pellets: 1, ammo: Infinity, life: 1.8, kick: 4.6, value: 5, ideal: 420, rocket: true, charge: 0.45, splash: 80, radius: 175, hip: 0.006, aim: 0, move: 0.01, bloom: 0, punch: 0.17, drift: 0.02, zoom: 0.7, adsTime: 0.2, adsMove: 0.65 },
+  };
+  const RESPAWN = { smg: 9, shotgun: 11, rifle: 14, launcher: 22, ray: 30, medkit: 16, knol: 20 };
+  const heldType = (p) => (p.slot === 'blast' && p.blaster ? 'knol' : p.weapon ? p.weapon.type : 'pistol');
+
+  const SPEED = 285;
+  const ACCEL = 2600;
+  // Stopping and turning back bite harder than speeding up, so a counter-strafe settles fast.
+  const BRAKE = 3800;
+  const AIR = 0.35;
+  const DASH_SPEED = 850;
+  const DASH_TIME = 0.175;
+  // Presses a little early still count: a jump just before landing, a shot just before the gun is ready.
+  const JUMP_BUFFER = 0.12;
+  const FIRE_BUFFER = 0.12;
+  // A jump just after running off a ledge still counts.
+  const COYOTE = 0.09;
+  const DASH_COOLDOWN = 1.6;
+  const RESPAWN_TIME = 2.4;
+  const TURN_WARN = 3;
+  const TURN_TIME = 2.4;
+  const PICK_R = 38;
+  const EYE = 64;
+  const BODY = 74;
+  const JUMP = 240;
+  const GRAVITY = 700;
+  const PIT_DEPTH = 140;
+
+  // ---- Hitboxes -------------------------------------------------------------
+  // Per-part capsules laid over the same skeleton the fighter model is animated with
+  // (RH.skeleton, src/skeleton.js), so what you see is what you hit in every pose.
+  // kind: 'head' takes the weapon's headshot multiplier, 'limb' takes LIMB_MULT, 'body' takes 1.
+  const LIMB_MULT = 0.75;
+  // name, joint a, joint b, radius (sim units, 40 = 1 m), kind.
+  // Torso parts are crosswise capsules (shoulder to shoulder, hip to hip) so the chest
+  // is wide but not deep, like the model. Their ends are built in buildHitboxes.
+  const HIT_PARTS = [
+    ['head', 'head', 'head', 5.9, 'head'],
+    ['neck', 'neck', 'headBase', 3.4, 'body'],
+    ['chest', 'chestL', 'chestR', 6.6, 'body'],
+    ['belly', 'bellyL', 'bellyR', 6.1, 'body'],
+    ['pelvis', 'pelvisL', 'pelvisR', 6.2, 'body'],
+    ['thighL', 'hipL', 'kneeL', 4.6, 'limb'],
+    ['thighR', 'hipR', 'kneeR', 4.6, 'limb'],
+    ['shinL', 'kneeL', 'soleL', 3.7, 'limb'],
+    ['shinR', 'kneeR', 'soleR', 3.7, 'limb'],
+    ['footL', 'heelL', 'toeL', 2.6, 'limb'],
+    ['footR', 'heelR', 'toeR', 2.6, 'limb'],
+    ['armL', 'shoulderL', 'elbowL', 3.5, 'limb'],
+    ['armR', 'shoulderR', 'elbowR', 3.5, 'limb'],
+    ['forearmL', 'elbowL', 'wristL', 3.1, 'limb'],
+    ['forearmR', 'elbowR', 'wristR', 3.1, 'limb'],
+  ];
+  // Everything above fits inside this upright cylinder around the player (broad phase),
+  // a full running stride with the toe out in front included.
+  const HIT_REACH = 40;
+
+  // Joint positions as [x, y, z]; accepts {x,y,z} or arrays from the skeleton module.
+  const jx = (j) => (j.x !== undefined ? j.x : j[0]);
+  const jy = (j) => (j.y !== undefined ? j.y : j[1]);
+  const jz = (j) => (j.z !== undefined ? j.z : j[2]);
+
+  // Fallback skeleton following the shared contract, used only if src/skeleton.js is missing.
+  function fallbackPose(p) {
+    const a = p.aim || 0, q = p.pitch || 0, c = Math.cos(a), s = Math.sin(a);
+    const speed = Math.min(1, RH.hypot(p.vx || 0, p.vy || 0) / SPEED), ph = ((p.walk || 0) / 62) * Math.PI;
+    const swing = p.ground === false ? 0.4 : Math.sin(ph) * speed;
+    const P = (f, l, u) => [p.x + c * f - s * l, p.y + s * f + c * l, p.z + u];
+    const cq = Math.cos(q), sq = Math.sin(q);
+    // Arms pivot about the shoulders with the pitch.
+    const arm = (f, l, u) => { const du = u - 58; return P(f * cq - du * sq, l, 58 + f * sq + du * cq); };
+    return {
+      pelvis: P(0, 0, 40), chest: P(0, 0, 52), neck: P(sq * 1.5, 0, 61), head: P(sq * 4, 0, 67 - Math.abs(sq) * 0.6),
+      hipL: P(0, 4.5, 38), hipR: P(0, -4.5, 38),
+      kneeL: P(swing * 7, 4.5, 20), kneeR: P(-swing * 7, -4.5, 20),
+      ankleL: P(swing * 11, 4.5, 4), ankleR: P(-swing * 11, -4.5, 4),
+      shoulderL: P(0, 8.5, 58), shoulderR: P(0, -8.5, 58),
+      elbowL: arm(9, 7, 48), elbowR: arm(4, -11, 47),
+      wristL: arm(19, 1, 53), wristR: arm(13, -4, 51),
+    };
+  }
+
+  // Fills out[] (reused) with {part, kind, r, ax..bz} capsules for player p.
+  // skel: optional reusable RH.skeleton.create() record.
+  function buildHitboxes(p, out, skel) {
+    out = out || [];
+    const S = RH.skeleton;
+    let J = S && S.pose && p.alive ? S.pose(p, skel || S.create()) : null;
+    if (!J || !J.alive) J = fallbackPose(p);
+    const g = (n) => J[n];
+    const V = {};
+    const put = (n, x, y, z) => { V[n] = [x, y, z]; };
+    const cp = (n, j) => put(n, jx(j), jy(j), jz(j));
+    for (const n of ['head', 'neck', 'hipL', 'hipR', 'kneeL', 'kneeR', 'shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'wristL', 'wristR']) cp(n, g(n));
+    const head = V.head, neck = V.neck, chest = g('chest'), pelvis = g('pelvis');
+    // Lower end of the neck capsule: where the head sphere starts, along neck -> head.
+    put('headBase', neck[0] + (head[0] - neck[0]) * 0.45, neck[1] + (head[1] - neck[1]) * 0.45, neck[2] + (head[2] - neck[2]) * 0.45);
+    // Shins run from knee to the sole: carry the ankle down by its height above the floor.
+    for (const side of ['L', 'R']) {
+      const k = V['knee' + side], an = g('ankle' + side);
+      const ax = jx(an), ay = jy(an), az = jz(an);
+      const dx = ax - k[0], dy = ay - k[1], dz = az - k[2], len = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
+      const ext = 1.4 / len;
+      put('sole' + side, ax + dx * ext, ay + dy * ext, az + dz * ext);
+      // Foot: from just behind the ankle, low, to the toe.
+      const toe = g('toe' + side);
+      if (toe) {
+        const tx = jx(toe), ty = jy(toe), tz = jz(toe);
+        put('toe' + side, tx, ty, Math.max(tz, az - 1.2));
+        put('heel' + side, ax - (tx - ax) * 0.15, ay - (ty - ay) * 0.15, az - 1.2);
+      } else { put('toe' + side, ax, ay, az); put('heel' + side, ax, ay, az); }
+    }
+    // Torso: crosswise capsules. Side axis from the shoulders for the chest, from the hips below.
+    const sL = V.shoulderL, sR = V.shoulderR, hL = V.hipL, hR = V.hipR;
+    const side = (A, B) => { const x = B[0] - A[0], y = B[1] - A[1], z = B[2] - A[2], l = Math.sqrt(x * x + y * y + z * z) || 1; return [x / l, y / l, z / l]; };
+    const ss = side(sL, sR), hs = side(hL, hR), bs = side([0, 0, 0], [ss[0] + hs[0], ss[1] + hs[1], ss[2] + hs[2]]);
+    const cx = jx(chest), cy = jy(chest), cz = jz(chest), px = jx(pelvis), py = jy(pelvis), pz = jz(pelvis);
+    const mid = (A, B, t) => [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t];
+    const sm = mid(sL, sR, 0.5), hm = mid(hL, hR, 0.5);
+    const across = (n, c, ax, half) => { put(n + 'L', c[0] - ax[0] * half, c[1] - ax[1] * half, c[2] - ax[2] * half); put(n + 'R', c[0] + ax[0] * half, c[1] + ax[1] * half, c[2] + ax[2] * half); };
+    across('chest', mid([cx, cy, cz], sm, 0.42), ss, 4.6);
+    across('belly', mid([px, py, pz], [cx, cy, cz], 0.5), bs, 3.4);
+    across('pelvis', mid([px, py, pz], hm, 0.4), hs, 3.6);
+    for (let i = 0; i < HIT_PARTS.length; i++) {
+      const d = HIT_PARTS[i], A = V[d[1]], B = V[d[2]];
+      const o = out[i] || (out[i] = {});
+      o.part = d[0]; o.kind = d[4]; o.r = d[3];
+      o.ax = A[0]; o.ay = A[1]; o.az = A[2]; o.bx = B[0]; o.by = B[1]; o.bz = B[2];
+    }
+    out.length = HIT_PARTS.length;
+    return out;
+  }
+
+  // Player fields the pose depends on; the cached hitboxes are rebuilt when any changes.
+  const HB_KEYS = ['x', 'y', 'z', 'aim', 'pitch', 'walk', 'stride', 'vx', 'vy', 'vz', 'ground', 'ads', 'dashT', 'recoil', 'reload', 'alive'];
+
+  // Damage scale for a part kind; headMult is the weapon's headshot multiplier.
+  const partMult = (kind, headMult) => (kind === 'head' ? headMult : kind === 'limb' ? LIMB_MULT : 1);
+
+  // Nearest capsule a segment enters: {t, part, kind, x, y, z} or null.
+  // inflate grows every capsule (projectile radius). Broad phase: the upright reach cylinder.
+  function hitboxRay(p, boxes, x1, y1, z1, x2, y2, z2, inflate) {
+    const dx = x2 - x1, dy = y2 - y1, dz = z2 - z1;
+    let best = null, bt = Infinity;
+    for (const o of boxes) {
+      const t = RH.segCapsule(x1, y1, z1, dx, dy, dz, o.ax, o.ay, o.az, o.bx, o.by, o.bz, o.r + inflate);
+      if (t >= 0 && t < bt) { bt = t; best = o; }
+    }
+    if (!best) return null;
+    return { t: bt, part: best.part, kind: best.kind, head: best.kind === 'head', x: x1 + dx * bt, y: y1 + dy * bt, z: z1 + dz * bt };
+  }
+
+  // Distance from a point to the body surface and the nearest point on it.
+  function hitboxDist(boxes, x, y, z) {
+    let bd = Infinity, bo = null;
+    for (const o of boxes) {
+      const d = Math.sqrt(RH.pointSegDist2(x, y, z, o.ax, o.ay, o.az, o.bx, o.by, o.bz)) - o.r;
+      if (d < bd) { bd = d; bo = o; }
+    }
+    return { d: Math.max(0, bd), part: bo && bo.part };
+  }
+
+  const blankInput = () => ({ mx: 0, my: 0, aim: 0, pitch: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false });
+
+  class Game {
+    constructor(arena, opts) {
+      opts = opts || {};
+      this.arena = arena;
+      this.rand = RH.rng(opts.seed || 1234);
+      this.toWin = opts.toWin || 7;
+      this.time = 0;
+      this.over = false;
+      this.winner = -1;
+      this.events = [];
+      this.noises = [];
+      this.projectiles = [];
+      this.pending = [];
+      this.crates = arena.crates.map((c) => Object.assign({}, c));
+      this.barrels = arena.barrels.map((c) => Object.assign({}, c));
+      this.worldVersion = 0;
+      this.pickups = arena.pickups.map((p, i) => ({
+        id: i, x: p.x, y: p.y, item: p.item, center: !!p.center,
+        active: !p.center && p.item !== 'knol', timer: p.center ? 9 : p.item === 'knol' ? 6 : 0, dropped: false, ammo: null,
+      }));
+      this.nextPickupId = this.pickups.length;
+      // A map without a table keeps an idle one that never turns, so readers need no checks.
+      this.turntable = { angle: 0, from: 0, to: 0, state: 'idle', t: arena.turntable ? arena.turntable.period : Infinity, turns: 0 };
+      this.deck = RH.deckObstacles(arena, 0);
+      this.players = [0, 1].map((id) => ({
+        id, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, aim: 0, pitch: 0, hp: 100, alive: false, respawn: 0, score: 0,
+        weapon: null, cool: 0, charge: 0, dashT: 0, dashCd: 0, dashX: 0, dashY: 0, invuln: 0, ground: true,
+        swapHeld: false, dashHeld: false, jumpHeld: false, reloadHeld: false, cycleHeld: false, ads: 0, bloom: 0, punchP: 0, punchY: 0, shots: 0, reload: 0, pistolMag: 12, blaster: false, slot: 'gun', blastCool: 0, blastTotal: 8, rewarded: false, walk: 0, stride: 0, recoil: 0, flash: 0, lastHit: -9, shotAt: -9, input: blankInput(),
+        fireHeld: false, fireBuf: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null,
+      }));
+      this.spawn(this.players[0], 0);
+      this.spawn(this.players[1], 1);
+    }
+
+    emit(type, data) { data.type = type; this.events.push(data); }
+    // Things an opponent could hear.
+    noise(x, y, from, loud) { this.noises.push({ x, y, from, loud, t: this.time }); }
+
+    weaponOf(p) { return heldType(p); }
+
+    // Rounds loaded in whatever is in hand.
+    loaded(p) { return p.weapon ? p.weapon.mag : p.pistolMag; }
+
+    // How far shots can stray right now.
+    spreadOf(p) {
+      const w = WEAPONS[heldType(p)];
+      const speed = Math.min(1, RH.hypot(p.vx, p.vy) / SPEED);
+      // Standing still and aimed is where shots go true; the first shot after a pause is the truest.
+      const still = speed < 0.2 && p.ground;
+      const base = (w.hip + (w.aim - w.hip) * p.ads) * (still && p.shots === 0 ? 0.55 : still ? 0.85 : 1);
+      return base + w.move * Math.pow(speed, 1.3) * (1 - p.ads * 0.45) + (p.ground ? 0 : 0.05) + p.bloom * (1 - p.ads * 0.35);
+    }
+
+    startReload(p) {
+      const type = heldType(p), w = WEAPONS[type];
+      if (!w.mag || p.reload > 0) return;
+      if (this.loaded(p) >= Math.min(w.mag, p.weapon ? p.weapon.ammo : w.mag)) return;
+      p.reload = w.reload;
+      this.emit('reload', { x: p.x, y: p.y, z: p.z, id: p.id, weapon: type });
+      this.noise(p.x, p.y, p.id, 420);
+    }
+
+    solids() { return this._solids || (this._solids = this.arena.statics.concat(this.crates, this.barrels)); }
+
+    floorBelow(x, y) {
+      const def = this.arena.turntable;
+      if (!def || RH.hypot(x, y) >= def.radius) return 0;
+      return RH.onDeck(def, x, y, this.turntable.angle, 0) ? 0 : -PIT_DEPTH;
+    }
+
+    // Nearest thing a line through the air runs into: {t, nx, ny, o} (o is null for the floor).
+    raycast3(x1, y1, z1, x2, y2, z2, skip) {
+      let best = null;
+      const dz = z2 - z1;
+      const lists = [this.solids(), this.deck];
+      for (let l = 0; l < 2; l++) {
+        const list = lists[l];
+        for (let i = 0; i < list.length; i++) {
+          const o = list[i];
+          if (o.dead || (skip && skip.has(o))) continue;
+          const h = RH.segHit(x1, y1, x2, y2, o);
+          if (!h || (best && h.t >= best.t)) continue;
+          const z = z1 + dz * h.t, lo = o.base > 0 ? o.base : -Infinity;
+          if (z <= o.height && z >= lo) { best = { t: h.t, nx: h.nx, ny: h.ny, o }; continue; }
+          // Passing over or under: a falling line can still land on the top, a rising one
+          // can strike the underside of something raised (a lintel).
+          const face = dz < 0 ? o.height : dz > 0 && o.base > 0 ? o.base : null;
+          if (face === null) continue;
+          const t = (face - z1) / dz;
+          if (t < 0 || t > 1 || (best && t >= best.t)) continue;
+          const px = x1 + (x2 - x1) * t, py = y1 + (y2 - y1) * t;
+          if (o.circle ? RH.hypot(px - o.x, py - o.y) <= o.r : RH.pointInPts(px, py, o.pts)) best = { t, nx: 0, ny: 0, o, top: dz < 0, under: dz > 0 };
+        }
+      }
+      if (dz < 0) {
+        const level = this.floorBelow(x2, y2);
+        if (z2 < level) {
+          const t = RH.clamp((level - z1) / dz, 0, 1);
+          if (!best || t < best.t) best = { t, nx: 0, ny: 0, o: null };
+        }
+      }
+      return best;
+    }
+
+    clear3(x1, y1, z1, x2, y2, z2) {
+      const h = this.raycast3(x1, y1, z1, x2, y2, z2);
+      return !h || h.t > 0.999;
+    }
+
+    // Eye-height line across the floor, used for tactics.
+    lineClear(x1, y1, x2, y2) { return this.clear3(x1, y1, EYE, x2, y2, EYE); }
+
+    raycast(x1, y1, x2, y2) { return this.raycast3(x1, y1, EYE, x2, y2, EYE); }
+
+    // Face the most open way out, leaning towards the middle of the yard.
+    outlook(x, y) {
+      const home = Math.atan2(-y, -x);
+      let face = home, best = -Infinity;
+      for (let i = 0; i < 24; i++) {
+        const a = home + (i / 24) * RH.TAU;
+        let reach = 900;
+        for (const off of [-0.2, 0, 0.2]) {
+          const hit = this.raycast(x, y, x + Math.cos(a + off) * 900, y + Math.sin(a + off) * 900);
+          if (hit) reach = Math.min(reach, hit.t * 900);
+        }
+        const v = reach + Math.cos(a - home) * 220;
+        if (v > best) { best = v; face = a; }
+      }
+      return RH.wrapAngle(face);
+    }
+
+    spawn(p, forced) {
+      const other = this.players[1 - p.id];
+      const spots = this.arena.spawns;
+      let spot;
+      if (forced !== undefined) {
+        const side = spots.filter((s) => s.side === forced);
+        spot = side[Math.floor(this.rand() * side.length)] || spots[forced % spots.length];
+      } else {
+        const ranked = spots.map((s) => {
+          let v = RH.hypot(s.x - other.x, s.y - other.y);
+          if (other.alive && this.lineClear(s.x, s.y, other.x, other.y)) v -= 900;
+          return { s, v: v + this.rand() * 260 };
+        }).sort((a, b) => b.v - a.v);
+        spot = ranked[0].s;
+      }
+      p.x = spot.x; p.y = spot.y; p.z = 0; p.vx = p.vy = p.vz = 0; p.ground = true;
+      p.hp = 100; p.alive = true; p.weapon = null; p.cool = 0.2; p.charge = 0;
+      p.dashT = 0; p.dashCd = 0; p.invuln = 1.4; p.flash = 0; p.recoil = 0;
+      p.ads = 0; p.bloom = 0; p.punchP = 0; p.punchY = 0; p.shots = 0; p.reload = 0; p.pistolMag = WEAPONS.pistol.mag;
+      p.blaster = false; p.slot = 'gun'; p.blastCool = 0; p.blastTotal = 8;
+      p.fireBuf = 0; p.jumpBuf = 0; p.coyote = 0;
+      p.fireHeld = !!p.input.fire; p.jumpHeld = !!p.input.jump;
+      p.aim = this.outlook(p.x, p.y); p.pitch = 0;
+      p.input.aim = p.aim; p.input.pitch = 0;
+      this.emit('spawn', { x: p.x, y: p.y, z: 0, id: p.id });
+    }
+
+    step(dt) {
+      if (this.over) return;
+      this.time += dt;
+      while (this.noises.length && this.time - this.noises[0].t > 0.6) this.noises.shift();
+      this.stepTurntable(dt);
+      for (const p of this.players) this.stepPlayer(p, dt);
+      this.separatePlayers();
+      this.stepProjectiles(dt);
+      for (let i = this.pending.length - 1; i >= 0; i--) {
+        const q = this.pending[i];
+        q.t -= dt;
+        if (q.t <= 0) { this.pending.splice(i, 1); this.explode(q.x, q.y, q.z, q.radius, q.damage, q.owner); }
+      }
+      this.stepWorld(dt);
+    }
+
+    stepTurntable(dt) {
+      const tt = this.turntable, def = this.arena.turntable;
+      if (!def) return;
+      tt.t -= dt;
+      if (tt.state === 'idle' && tt.t <= 0) {
+        tt.state = 'warn'; tt.t = TURN_WARN;
+        this.emit('ttwarn', { x: 0, y: 0, z: 0 });
+      } else if (tt.state === 'warn' && tt.t <= 0) {
+        tt.state = 'turn'; tt.t = TURN_TIME;
+        tt.from = tt.angle; tt.to = tt.angle + def.step * Math.PI / 180;
+        this.emit('ttstart', { x: 0, y: 0, z: 0 });
+      } else if (tt.state === 'turn') {
+        const k = RH.clamp(1 - tt.t / TURN_TIME, 0, 1);
+        const ease = k * k * (3 - 2 * k);
+        const next = RH.lerp(tt.from, tt.to, ease);
+        this.rotateDeck(next - tt.angle);
+        tt.angle = next;
+        this.deck = RH.deckObstacles(this.arena, tt.angle);
+        if (tt.t <= 0) {
+          tt.state = 'idle'; tt.t = def.period; tt.turns++;
+          tt.angle = tt.to % Math.PI;
+          this.deck = RH.deckObstacles(this.arena, tt.angle);
+          this.emit('ttstop', { x: 0, y: 0, z: 0 });
+        }
+      }
+    }
+
+    rotateDeck(da) {
+      const def = this.arena.turntable, c = Math.cos(da), s = Math.sin(da), a = this.turntable.angle;
+      const carry = (e) => {
+        if (RH.hypot(e.x, e.y) > def.radius + 4 || !RH.onDeck(def, e.x, e.y, a, 0)) return false;
+        const x = e.x * c - e.y * s;
+        e.y = e.x * s + e.y * c;
+        e.x = x;
+        return true;
+      };
+      for (const p of this.players) {
+        if (p.alive && carry(p)) { p.aim = RH.wrapAngle(p.aim + da); p.input.aim = RH.wrapAngle(p.input.aim + da); p.carried = (p.carried || 0) + da; }
+      }
+      for (const k of this.pickups) if (k.dropped) carry(k);
+    }
+
+    stepPlayer(p, dt) {
+      const inp = p.input;
+      if (!p.alive) {
+        p.respawn -= dt;
+        if (p.respawn <= 0) this.spawn(p);
+        return;
+      }
+      p.invuln = Math.max(0, p.invuln - dt);
+      // The trigger keeps the part of a tick it overshot, so fire rates are exact at any frame rate.
+      if (inp.fire && !p.fireHeld) p.fireBuf = FIRE_BUFFER;
+      else p.fireBuf = Math.max(0, p.fireBuf - dt);
+      p.fireHeld = !!inp.fire;
+      p.cool = inp.fire || p.fireBuf > 0 ? Math.max(-dt, p.cool - dt) : Math.max(0, p.cool - dt);
+      p.dashCd = Math.max(0, p.dashCd - dt);
+      p.flash = Math.max(0, p.flash - dt * 4);
+      p.recoil = Math.max(0, p.recoil - dt * 6);
+      p.aim = inp.aim;
+      p.pitch = RH.clamp(inp.pitch || 0, -1.3, 1.3);
+      this.stepHands(p, dt);
+      this.move(p, dt);
+      this.stepWeapon(p, dt);
+      this.stepPickups(p);
+      p.swapHeld = inp.swap;
+    }
+
+    // Online guest: its own fighter's movement, sights and stride run ahead of the host's word
+    // so look and move answer at once. Nothing is fired, picked up or announced.
+    predictMove(p, dt) {
+      if (!p.alive || this.over) return;
+      const inp = p.input, ev = this.events.length, nz = this.noises.length;
+      p.aim = inp.aim;
+      p.pitch = RH.clamp(inp.pitch || 0, -1.3, 1.3);
+      p.dashCd = Math.max(0, p.dashCd - dt);
+      const want = inp.ads && p.dashT <= 0 && p.reload <= 0;
+      p.ads = RH.clamp(p.ads + ((want ? 1 : -1) * dt) / WEAPONS[heldType(p)].adsTime, 0, 1);
+      this.move(p, dt);
+      this.noises.length = nz;
+      return this.events.splice(ev);
+    }
+
+    // Dash, jump, running, collision, falling and the stride.
+    move(p, dt) {
+      const inp = p.input;
+      let mx = inp.mx, my = inp.my;
+      const ml = RH.hypot(mx, my);
+      if (ml > 1) { mx /= ml; my /= ml; }
+
+      if (inp.dash && !p.dashHeld && p.dashCd <= 0) {
+        const dx = ml > 0.1 ? mx : Math.cos(p.aim);
+        const dy = ml > 0.1 ? my : Math.sin(p.aim);
+        const l = RH.hypot(dx, dy) || 1;
+        p.dashX = dx / l; p.dashY = dy / l;
+        p.dashT = DASH_TIME; p.dashCd = DASH_COOLDOWN;
+        this.emit('dash', { x: p.x, y: p.y, z: p.z, id: p.id, dx: p.dashX, dy: p.dashY });
+        this.noise(p.x, p.y, p.id, 520);
+      }
+      p.dashHeld = inp.dash;
+
+      if (inp.jump && !p.jumpHeld) p.jumpBuf = JUMP_BUFFER;
+      else p.jumpBuf = Math.max(0, p.jumpBuf - dt);
+      p.jumpHeld = !!inp.jump;
+      p.coyote = p.ground ? COYOTE : Math.max(0, p.coyote - dt);
+      if (p.jumpBuf > 0 && (p.ground || (p.coyote > 0 && p.vz <= 0))) {
+        p.vz = JUMP; p.ground = false; p.jumpBuf = 0; p.coyote = 0;
+        this.emit('jump', { x: p.x, y: p.y, z: p.z, id: p.id });
+        this.noise(p.x, p.y, p.id, 420);
+      }
+
+      if (p.dashT > 0) {
+        // Full burst, then an eased hand-back to running pace instead of a hard stop.
+        p.dashT = Math.max(0, p.dashT - dt);
+        const k = RH.clamp(p.dashT / (DASH_TIME * 0.38), 0, 1);
+        const sp = SPEED * 1.05 + (DASH_SPEED - SPEED * 1.05) * k * k * (3 - 2 * k);
+        p.vx = p.dashX * sp; p.vy = p.dashY * sp;
+      } else {
+        const slow = (p.charge > 0 ? 0.6 : 1) * (1 - (1 - WEAPONS[heldType(p)].adsMove) * p.ads);
+        const tx = mx * SPEED * slow, ty = my * SPEED * slow;
+        // In the air with no keys held, momentum carries; keys steer gently.
+        if (p.ground || ml > 0.1) {
+          const v2 = p.vx * p.vx + p.vy * p.vy;
+          const braking = tx * p.vx + ty * p.vy < 0 || tx * tx + ty * ty < v2 - 1;
+          const dx = tx - p.vx, dy = ty - p.vy, d = RH.hypot(dx, dy);
+          const m = (braking ? BRAKE : ACCEL) * (p.ground ? 1 : AIR) * dt;
+          if (d <= m) { p.vx = tx; p.vy = ty; } else { p.vx += (dx / d) * m; p.vy += (dy / d) * m; }
+        }
+      }
+      const ox = p.x, oy = p.y;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      this.collide(p);
+      this.fall(p, dt);
+      const moved = RH.hypot(p.x - ox, p.y - oy);
+      const before = Math.floor(p.walk / 62);
+      p.walk += moved;
+      // Stride phase (0..1) for the shared skeleton, integrated here so the drawn legs and the
+      // leg hitboxes step together, and a change of pace never makes the legs jump.
+      const amp = Math.min(1.4, RH.hypot(p.vx, p.vy) / SPEED), ga = RH.clamp((amp - 0.35) / 0.6, 0, 1);
+      p.stride = ((p.stride || 0) + moved / (RH.skeleton && RH.skeleton.cycleOf ? RH.skeleton.cycleOf(amp) : 70 + 54 * ga * ga * (3 - 2 * ga))) % 1;
+      if (p.ground && Math.floor(p.walk / 62) !== before && p.dashT <= 0) {
+        // Creeping with the sights up is quieter than running.
+        const pace = Math.min(1, moved / Math.max(1e-6, dt) / SPEED);
+        this.emit('step', { x: p.x, y: p.y, z: p.z, id: p.id, pace, foot: Math.floor(p.walk / 62) & 1 });
+        this.noise(p.x, p.y, p.id, pace < 0.7 ? 200 : 340);
+      }
+    }
+
+    // Switching, reloading, sights and recoil settling.
+    stepHands(p, dt) {
+      const inp = p.input;
+      if (inp.cycle && !p.cycleHeld && p.blaster) {
+        p.slot = p.slot === 'blast' ? 'gun' : 'blast';
+        p.ads = 0; p.reload = 0; p.charge = 0; p.cool = Math.max(p.cool, 0.25);
+        this.emit('switch', { x: p.x, y: p.y, z: p.z, id: p.id });
+      }
+      p.cycleHeld = inp.cycle;
+      if (inp.reload && !p.reloadHeld) this.startReload(p);
+      p.reloadHeld = inp.reload;
+      const w = WEAPONS[heldType(p)];
+      if (p.reload > 0) {
+        p.reload -= dt;
+        if (p.reload <= 0) {
+          p.reload = 0;
+          if (p.weapon && w.mag) p.weapon.mag = Math.min(w.mag, p.weapon.ammo);
+          else if (!p.weapon) p.pistolMag = WEAPONS.pistol.mag;
+        }
+      }
+      const want = inp.ads && p.dashT <= 0 && p.reload <= 0;
+      p.ads = RH.clamp(p.ads + ((want ? 1 : -1) * dt) / w.adsTime, 0, 1);
+      p.bloom *= Math.exp(-dt * 7);
+      const settle = Math.min(1, dt * (this.time - p.shotAt > Math.min(w.rate, 0.4) * 1.15 + 0.03 ? 9 : 1.4));
+      p.punchP -= p.punchP * settle;
+      p.punchY -= p.punchY * settle;
+      if (this.time - p.shotAt > 0.35) p.shots = 0;
+      if (p.blastCool > 0) {
+        p.blastCool -= dt;
+        if (p.blastCool <= 0) { p.blastCool = 0; this.emit('knolready', { x: p.x, y: p.y, z: p.z, id: p.id }); }
+      }
+    }
+
+    // Each shot throws the sights up and to the side, in a pattern that can be learnt:
+    // the first shots climb straight, then the climb eases and the sights sway right, then left.
+    // KICK per weapon: [climb at first, climb later, sway, shots before the sway, sway speed, jitter].
+    punch(p, type, w) {
+      const KICK = {
+        pistol: [1, 1.15, 0.7, 2, 0.9, 0.5], smg: [1.25, 0.3, 1.5, 7, 0.42, 0.25], shotgun: [1, 1, 0.5, 1, 1.4, 1.6],
+        rifle: [1, 1, 0.4, 1, 1.4, 1.6], launcher: [1, 1, 0.4, 1, 1.4, 1.6], ray: [1, 1, 0.4, 1, 1.4, 1.6], knol: [1, 1, 0.6, 1, 1.4, 1.6],
+      };
+      const k = KICK[type] || KICK.pistol, n = p.shots;
+      const steady = (1 - 0.35 * p.ads) * (p.ground ? 1 : 1.25);
+      const up = n < k[3] ? k[0] : k[1];
+      // Before the sway a slight lean right; after it, a slow side to side.
+      const side = (n < k[3] ? 0.25 : Math.cos((n - k[3]) * k[4]) * k[2]) + (this.rand() - 0.5) * k[5];
+      p.punchP = Math.min(0.3, p.punchP + w.punch * up * steady);
+      p.punchY = RH.clamp(p.punchY + w.drift * side * steady, -0.12, 0.12);
+      p.bloom = Math.min(0.06, p.bloom + w.bloom * (n < 2 ? 0.5 : 1));
+      p.shots++;
+    }
+
+    // Low cover can be jumped onto; everything taller is a wall.
+    fall(p, dt) {
+      let floor = 0, ceiling = Infinity;
+      for (const o of this.solids()) {
+        if (o.dead) continue;
+        const raised = o.base > 0 && o.base >= p.z + BODY - 8;
+        if (!raised && (o.height > p.z + 8 || o.height > 44)) continue;
+        const b = o.bbox;
+        if (p.x < b[0] || p.x > b[2] || p.y < b[1] || p.y > b[3]) continue;
+        if (!(o.circle ? RH.hypot(p.x - o.x, p.y - o.y) < o.r : RH.pointInPts(p.x, p.y, o.pts))) continue;
+        if (raised) ceiling = Math.min(ceiling, o.base);
+        else floor = Math.max(floor, o.height);
+      }
+      p.vz -= GRAVITY * dt;
+      p.z += p.vz * dt;
+      // A jump under a lintel stops at its underside.
+      if (p.vz > 0 && p.z + BODY > ceiling) { p.z = ceiling - BODY; p.vz = 0; }
+      if (p.z <= floor) {
+        if (!p.ground && p.vz < -120) {
+          this.emit('land', { x: p.x, y: p.y, z: floor, id: p.id, v: -p.vz });
+          this.noise(p.x, p.y, p.id, 380);
+        }
+        p.z = floor; p.vz = 0; p.ground = true;
+      } else if (p.z > floor + 1) p.ground = false;
+    }
+
+    collide(p) {
+      const R = RH.PLAYER_R;
+      const hw = this.arena.w / 2 - R, hh = this.arena.h / 2 - R;
+      for (let pass = 0; pass < 3; pass++) {
+        let hit = false;
+        for (const list of [this.solids(), this.deck]) {
+          for (let i = 0; i < list.length; i++) {
+            const o = list[i];
+            // Raised solids only stop a body whose head reaches them.
+            if (o.move && !o.dead && o.height > p.z + 6 && !(o.base >= p.z + BODY) && RH.pushOut(p, R, o)) hit = true;
+          }
+        }
+        if (RH.pitPush(this.arena.turntable, p, this.turntable.angle)) hit = true;
+        p.x = RH.clamp(p.x, -hw, hw);
+        p.y = RH.clamp(p.y, -hh, hh);
+        if (!hit) break;
+      }
+    }
+
+    separatePlayers() {
+      const [a, b] = this.players;
+      if (!a.alive || !b.alive || Math.abs(a.z - b.z) > BODY) return;
+      const dx = b.x - a.x, dy = b.y - a.y, d = RH.hypot(dx, dy), m = RH.PLAYER_R * 2;
+      if (d >= m || d < 1e-6) return;
+      const k = (m - d) / 2 / d;
+      a.x -= dx * k; a.y -= dy * k;
+      b.x += dx * k; b.y += dy * k;
+      this.collide(a); this.collide(b);
+    }
+
+    stepWeapon(p, dt) {
+      const type = this.weaponOf(p), w = WEAPONS[type];
+      const want = p.input.fire || p.fireBuf > 0;
+      // A fresh pull on a gun that cannot answer gives a dry click.
+      if (p.fireBuf === FIRE_BUFFER && p.charge <= 0 && (p.reload > 0 || (type === 'knol' && p.blastCool > 0 && p.cool <= 0))) {
+        this.emit('dry', { x: p.x, y: p.y, z: p.z, id: p.id, weapon: type });
+      }
+      if (w.charge) {
+        if (p.charge > 0) {
+          p.charge += dt;
+          if (p.charge >= w.charge) { p.charge = 0; if (w.beam) this.fireBeam(p, w); else this.fireKnol(p, w); }
+        } else if (want && p.cool <= 0 && !(type === 'knol' && p.blastCool > 0)) {
+          p.charge = dt;
+          p.fireBuf = 0;
+          this.emit('charge', { x: p.x, y: p.y, z: p.z, id: p.id, weapon: type });
+          this.noise(p.x, p.y, p.id, 700);
+        }
+        return;
+      }
+      p.charge = 0;
+      if (!want || p.cool > 0 || p.reload > 0) return;
+      p.fireBuf = 0;
+      if (this.loaded(p) <= 0) this.startReload(p);
+      else this.fire(p, type, w);
+    }
+
+    fire(p, type, w) {
+      const spread = this.spreadOf(p);
+      p.cool = Math.min(0, p.cool) + w.rate;
+      p.recoil = 1;
+      p.invuln = 0;
+      p.shotAt = this.time;
+      p.shotType = type;
+      const eye = p.z + EYE;
+      for (let i = 0; i < w.pellets; i++) {
+        let da = (this.rand() - 0.5) * 2 * spread, dp = (this.rand() - 0.5) * 2 * spread;
+        if (w.pellets > 1 && i > 0) {
+          const ring = ((i - 1) / (w.pellets - 1)) * RH.TAU;
+          da = Math.cos(ring) * spread * 0.8 + da * 0.35;
+          dp = Math.sin(ring) * spread * 0.8 + dp * 0.35;
+        }
+        const a = p.aim + p.punchY + da, q = p.pitch + p.punchP + dp;
+        const sp = w.speed * (w.pellets > 1 ? 0.92 + this.rand() * 0.16 : 1);
+        const ch = Math.cos(q) * sp;
+        this.projectiles.push({
+          x: p.x, y: p.y, z: eye, ox: p.x, oy: p.y, oz: eye,
+          vx: Math.cos(a) * ch, vy: Math.sin(a) * ch, vz: Math.sin(q) * sp,
+          owner: p.id, type, dmg: w.dmg, life: w.life, max: w.life, born: this.time,
+        });
+      }
+      this.emit('shot', { x: p.x, y: p.y, z: eye, a: p.aim + p.punchY, q: p.pitch + p.punchP, id: p.id, weapon: type });
+      this.noise(p.x, p.y, p.id, 1700);
+      this.punch(p, type, w);
+      this.spend(p);
+    }
+
+    spend(p) {
+      if (!p.weapon) {
+        if (--p.pistolMag <= 0) this.startReload(p);
+        return;
+      }
+      p.weapon.mag--;
+      if (--p.weapon.ammo <= 0) {
+        p.weapon = null;
+        p.cool = Math.max(p.cool, 0.35);
+        this.emit('empty', { x: p.x, y: p.y, z: p.z, id: p.id });
+      } else if (p.weapon.mag <= 0) this.startReload(p);
+    }
+
+    fireKnol(p, w) {
+      const a = p.aim + p.punchY, q = p.pitch + p.punchP, eye = p.z + EYE;
+      p.cool = 0.5;
+      p.recoil = 1;
+      p.invuln = 0;
+      p.shotAt = this.time;
+      p.shotType = 'knol';
+      p.blastCool = p.blastTotal = w.rate;
+      p.rewarded = false;
+      const ch = Math.cos(q) * w.speed;
+      this.projectiles.push({
+        x: p.x, y: p.y, z: eye, ox: p.x, oy: p.y, oz: eye,
+        vx: Math.cos(a) * ch, vy: Math.sin(a) * ch, vz: Math.sin(q) * w.speed,
+        owner: p.id, type: 'knol', dmg: w.dmg, life: w.life, max: w.life, born: this.time,
+      });
+      // It kicks its owner backwards.
+      p.vx -= Math.cos(a) * 260; p.vy -= Math.sin(a) * 260;
+      this.emit('shot', { x: p.x, y: p.y, z: eye, a, q, id: p.id, weapon: 'knol' });
+      this.noise(p.x, p.y, p.id, 2200);
+      this.punch(p, 'knol', w);
+    }
+
+    // Landing a blast cuts the recharge from 8 seconds to 5.
+    reward(owner) {
+      const p = this.players[owner], w = WEAPONS.knol;
+      if (p.rewarded || !p.alive) return;
+      p.rewarded = true;
+      p.blastCool = Math.max(0.01, p.blastCool - (w.rate - w.hitRate));
+      p.blastTotal = w.hitRate;
+      this.emit('knolhit', { x: p.x, y: p.y, z: p.z, id: p.id });
+    }
+
+    // Current hitbox capsules of player p, rebuilt only when its pose inputs change.
+    hitboxes(p) {
+      const cache = this.hbCache || (this.hbCache = []);
+      const c = cache[p.id] || (cache[p.id] = { boxes: [], key: new Array(HB_KEYS.length + 1).fill(NaN), skel: RH.skeleton ? RH.skeleton.create() : null });
+      const k = c.key;
+      let same = k[0] === heldType(p);
+      for (let i = 0; same && i < HB_KEYS.length; i++) same = k[i + 1] === p[HB_KEYS[i]];
+      if (!same) {
+        buildHitboxes(p, c.boxes, c.skel);
+        k[0] = heldType(p);
+        for (let i = 0; i < HB_KEYS.length; i++) k[i + 1] = p[HB_KEYS[i]];
+      }
+      return c.boxes;
+    }
+
+    // Where a part of p is right now, as an offset from its feet: [dx, dy, dz].
+    // 'head' is the head sphere's centre, 'chest' the middle of the upper chest.
+    aimOffset(p, part) {
+      const boxes = this.hitboxes(p);
+      const o = boxes[part === 'head' ? 0 : 2];
+      return [(o.ax + o.bx) / 2 - p.x, (o.ay + o.by) / 2 - p.y, (o.az + o.bz) / 2 - p.z];
+    }
+
+    // Segment against a player's body: {t, x, y, z, part, kind, head} or null.
+    // inflate is the projectile's radius. Dead players are not solid.
+    bodyHit(t, x1, y1, z1, x2, y2, z2, inflate) {
+      if (!t.alive) return null;
+      inflate = inflate || 0;
+      // Broad phase: the upright cylinder every part fits inside.
+      const r = HIT_REACH + inflate;
+      const h = RH.segHit(x1, y1, x2, y2, { circle: true, x: t.x, y: t.y, r, bbox: [t.x - r, t.y - r, t.x + r, t.y + r] });
+      if (!h) return null;
+      const top = t.z + BODY + 6 + inflate, bottom = t.z - 3 - inflate;
+      if ((z1 > top && z2 > top) || (z1 < bottom && z2 < bottom)) return null;
+      return hitboxRay(t, this.hitboxes(t), x1, y1, z1, x2, y2, z2, inflate);
+    }
+
+    fireBeam(p, w) {
+      p.cool = Math.min(0, p.cool) + w.rate;
+      p.recoil = 1;
+      p.invuln = 0;
+      p.shotAt = this.time; p.shotType = 'ray';
+      const yaw = p.aim + p.punchY, up = p.pitch + p.punchP, ch = Math.cos(up);
+      const ux = Math.cos(yaw) * ch, uy = Math.sin(yaw) * ch, uz = Math.sin(up);
+      const x1 = p.x, y1 = p.y, z1 = p.z + EYE;
+      const ex = x1 + ux * w.range, ey = y1 + uy * w.range, ez = z1 + uz * w.range;
+      const skip = new Set();
+      let end = 1;
+      for (;;) {
+        const h = this.raycast3(x1, y1, z1, ex, ey, ez, skip);
+        if (!h) break;
+        if (h.o && (h.o.kind === 'crate' || h.o.kind === 'barrel')) {
+          skip.add(h.o);
+          this.damageProp(h.o, 100, p.id);
+          continue;
+        }
+        end = h.t;
+        break;
+      }
+      const t = this.players[1 - p.id];
+      if (t.alive) {
+        // The beam is a thick bolt: a few units of slack around every part.
+        const h = this.bodyHit(t, x1, y1, z1, x1 + (ex - x1) * end, y1 + (ey - y1) * end, z1 + (ez - z1) * end, 3);
+        if (h) this.hurt(t, w.dmg * partMult(h.kind, 1.4), p.id, ux, uy, 'ray', h.head, h);
+      }
+      this.emit('beam', { x: x1, y: y1, z: z1, x2: x1 + (ex - x1) * end, y2: y1 + (ey - y1) * end, z2: z1 + (ez - z1) * end, id: p.id });
+      this.emit('shot', { x: x1, y: y1, z: z1, a: yaw, q: up, id: p.id, weapon: 'ray' });
+      this.noise(p.x, p.y, p.id, 1900);
+      this.punch(p, 'ray', w);
+      if (p.weapon) p.weapon.mag--;
+      if (p.weapon && --p.weapon.ammo <= 0) {
+        p.weapon = null;
+        this.emit('empty', { x: p.x, y: p.y, z: p.z, id: p.id });
+      }
+    }
+
+    stepProjectiles(dt) {
+      const list = this.projectiles;
+      for (let i = list.length - 1; i >= 0; i--) {
+        const b = list[i];
+        const step = Math.min(dt, b.life);
+        const x2 = b.x + b.vx * step, y2 = b.y + b.vy * step, z2 = b.z + b.vz * step;
+        b.life -= dt;
+        let hit = this.raycast3(b.x, b.y, b.z, x2, y2, z2);
+        const t = this.players[1 - b.owner];
+        if (t.alive) {
+          // Bullets are thin (a hair of slack); rockets are fat and graze sooner.
+          const h = this.bodyHit(t, b.x, b.y, b.z, x2, y2, z2, WEAPONS[b.type].rocket ? 9 : 1);
+          if (h && (!hit || h.t < hit.t)) hit = { t: h.t, player: t, z: h.z, body: h };
+        }
+        if (!hit) {
+          b.x = x2; b.y = y2; b.z = z2;
+          if (b.life <= 0 || Math.abs(b.x) > this.arena.w / 2 + 40 || Math.abs(b.y) > this.arena.h / 2 + 40 || b.z > 900) {
+            list.splice(i, 1);
+            if (WEAPONS[b.type].rocket) this.explode(b.x, b.y, b.z, WEAPONS[b.type].radius, WEAPONS[b.type].splash, b.owner, b.type);
+          }
+          continue;
+        }
+        const hx = b.x + (x2 - b.x) * hit.t, hy = b.y + (y2 - b.y) * hit.t, hz = b.z + (z2 - b.z) * hit.t;
+        list.splice(i, 1);
+        const sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz) || 1, ux = b.vx / sp, uy = b.vy / sp, uz = b.vz / sp;
+        // Shotgun and SMG lose punch at the end of their reach.
+        const fall = b.type === 'shotgun' || b.type === 'smg' ? RH.clamp(0.45 + (b.life / b.max) * 1.1, 0.45, 1) : 1;
+        if (hit.player) {
+          // Rockets do the same damage wherever they land; bullets care which part they hit.
+          const w = WEAPONS[b.type], h = hit.body;
+          const head = !w.rocket && h.head;
+          const done = this.hurt(hit.player, b.dmg * fall * (w.rocket ? 1 : partMult(h.kind, w.head || 1.5)), b.owner, ux, uy, b.type, head, h);
+          if (done && b.type === 'knol') this.reward(b.owner);
+        } else if (hit.o && hit.o.hp !== undefined) this.damageProp(hit.o, b.dmg * fall, b.owner);
+        if (WEAPONS[b.type].rocket) {
+          const w = WEAPONS[b.type];
+          this.explode(hx - ux * 5, hy - uy * 5, hz - uz * 5, w.radius, w.splash, b.owner, b.type);
+        } else if (!hit.player) {
+          this.emit('impact', { x: hx, y: hy, z: hz, nx: hit.nx, ny: hit.ny, up: !hit.o || hit.top, kind: hit.o ? hit.o.kind : 'floor', deck: !!(hit.o && hit.o.deck) });
+        }
+      }
+    }
+
+    explode(x, y, z, radius, damage, owner, source) {
+      const power = source === 'knol';
+      this.emit('explosion', { x, y, z, radius, power });
+      this.noise(x, y, owner, 2000);
+      for (const p of [this.players[1 - owner] || this.players[0], this.players[owner] || this.players[1]]) {
+        if (!p.alive) continue;
+        const dx = p.x - x, dy = p.y - y;
+        const flat = RH.hypot(dx, dy) || 1;
+        // Distance to the nearest part of the body, not to its middle.
+        const near = hitboxDist(this.hitboxes(p), x, y, z), d = near.d;
+        if (d > radius) continue;
+        if (d > 22 && !this.clear3(x, y, z + 2, p.x, p.y, p.z + 40)) continue;
+        const k = 1 - 0.65 * (d / radius);
+        p.vx += (dx / flat) * (power ? 900 : 420) * k; p.vy += (dy / flat) * (power ? 900 : 420) * k;
+        p.vz += (power ? 260 : 170) * k; p.ground = false;
+        const done = this.hurt(p, damage * k * (p.id === owner ? (power ? 0.35 : 0.55) : 1), owner, dx / flat, dy / flat, power ? 'knol' : 'blast', false, near);
+        if (done && power && p.id !== owner) this.reward(owner);
+      }
+      for (const o of this.crates.concat(this.barrels)) {
+        if (o.dead) continue;
+        if (RH.hypot(o.x - x, o.y - y) - 20 <= radius) this.damageProp(o, 100, owner);
+      }
+    }
+
+    damageProp(o, dmg, owner) {
+      if (o.dead) return;
+      o.hp -= dmg;
+      if (o.hp > 0) return;
+      o.dead = true;
+      o.respawn = o.kind === 'barrel' ? 28 : 24;
+      this.worldVersion++;
+      if (o.kind === 'barrel') this.pending.push({ t: 0.09, x: o.x, y: o.y, z: 24, radius: 140, damage: 70, owner });
+      else this.emit('break', { x: o.x, y: o.y, z: 36, size: o.w });
+    }
+
+    // hit: optional {part, x, y, z} where the body was struck.
+    hurt(p, dmg, from, dx, dy, weapon, head, hit) {
+      if (this.over || !p.alive || p.invuln > 0) return false;
+      p.hp -= dmg;
+      p.flash = 1;
+      p.lastHit = this.time;
+      p.lastHitHead = !!head;
+      // The shooter's side of the hit, for markers and the confirm tick.
+      const by = from !== p.id ? this.players[from] : null;
+      if (by) by.dealt = { t: this.time, head: !!head, dmg, kill: p.hp <= 0, weapon };
+      const at = hit && hit.x !== undefined ? hit : null;
+      this.emit('hit', { x: at ? at.x : p.x, y: at ? at.y : p.y, z: at ? at.z : p.z + (head ? 66 : 42), dx, dy, id: p.id, dmg, from, weapon, head: !!head, part: hit ? hit.part : null });
+      if (p.hp > 0) return true;
+      p.hp = 0;
+      p.alive = false;
+      p.charge = 0; p.reload = 0; p.ads = 0;
+      p.respawn = RESPAWN_TIME;
+      if (p.weapon && p.weapon.ammo > 0) this.drop(p.x, p.y, p.weapon);
+      p.weapon = null;
+      // Blowing yourself up gives the point away.
+      const scorer = from === p.id ? 1 - p.id : from;
+      this.players[scorer].score++;
+      this.emit('death', { x: p.x, y: p.y, z: p.z, dx, dy, id: p.id, by: scorer, weapon, self: from === p.id, head: !!head });
+      if (this.players[scorer].score >= this.toWin) {
+        this.over = true;
+        this.winner = scorer;
+        for (const q of this.players) q.charge = 0;
+      }
+      return true;
+    }
+
+    drop(x, y, weapon) {
+      // Weapons never fall into the pit.
+      const q = { x, y };
+      RH.pitPush(this.arena.turntable, q, this.turntable.angle);
+      this.pickups.push({ id: this.nextPickupId++, x: q.x, y: q.y, item: weapon.type, ammo: weapon.ammo, mag: weapon.mag, active: true, timer: 0, dropped: true, ttl: 12 });
+    }
+
+    stepPickups(p) {
+      const press = p.input.swap && !p.swapHeld;
+      for (let i = 0; i < this.pickups.length; i++) {
+        const k = this.pickups[i];
+        if (!k.active || k.gone) continue;
+        if (RH.hypot(p.x - k.x, p.y - k.y) > PICK_R || p.z > 50) continue;
+        if (k.item === 'knol') {
+          if (p.blaster) continue;
+          p.blaster = true;
+          p.slot = 'blast';
+          p.blastCool = 0; p.charge = 0; p.reload = 0; p.ads = 0;
+          p.cool = Math.max(p.cool, 0.35);
+          this.take(k, p);
+          continue;
+        }
+        if (k.item === 'medkit') {
+          if (p.hp >= 100) continue;
+          p.hp = Math.min(100, p.hp + 50);
+          this.take(k, p);
+          continue;
+        }
+        const w = WEAPONS[k.item];
+        const ammo = k.ammo == null ? w.ammo : k.ammo;
+        const fresh = () => ({ type: k.item, ammo, mag: w.mag ? Math.min(k.mag != null ? k.mag : w.mag, ammo) : ammo });
+        const before = heldType(p);
+        if (!p.weapon) { p.weapon = fresh(); p.reload = 0; if (p.blastCool > 0) p.slot = 'gun'; }
+        else if (p.weapon.type === k.item) {
+          if (p.weapon.ammo >= w.ammo) continue;
+          p.weapon.ammo = Math.min(w.ammo, p.weapon.ammo + ammo);
+        } else {
+          if (!press) continue;
+          const old = p.weapon;
+          p.weapon = fresh();
+          p.slot = 'gun';
+          p.reload = 0;
+          if (heldType(p) !== before) p.charge = 0;
+          this.take(k, p);
+          this.drop(p.x, p.y, old);
+          break;
+        }
+        if (heldType(p) !== before) p.charge = 0;
+        p.cool = Math.max(p.cool, 0.2);
+        this.take(k, p);
+      }
+    }
+
+    take(k, p) {
+      k.active = false;
+      if (k.dropped) k.gone = true;
+      else k.timer = RESPAWN[k.item];
+      this.emit('pickup', { x: k.x, y: k.y, z: 20, item: k.item, id: p.id });
+      this.noise(p.x, p.y, p.id, 480);
+    }
+
+    stepWorld(dt) {
+      for (let i = this.pickups.length - 1; i >= 0; i--) {
+        const k = this.pickups[i];
+        if (k.dropped) {
+          k.ttl -= dt;
+          if (k.gone || k.ttl <= 0) this.pickups.splice(i, 1);
+        } else if (!k.active) {
+          k.timer -= dt;
+          if (k.timer <= 0) { k.active = true; this.emit('restock', { x: k.x, y: k.y, z: 20, item: k.item }); }
+        }
+      }
+      for (const list of [this.crates, this.barrels]) {
+        for (const o of list) {
+          if (!o.dead) continue;
+          o.respawn -= dt;
+          if (o.respawn > 0) continue;
+          if (this.players.some((p) => p.alive && RH.hypot(p.x - o.x, p.y - o.y) < 70)) { o.respawn = 2; continue; }
+          o.dead = false;
+          o.hp = o.maxHp;
+          this.worldVersion++;
+        }
+      }
+    }
+  }
+
+  Object.assign(RH, { Game, WEAPONS, heldType, RESPAWN, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, PIT_DEPTH, LIMB_MULT, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
+})(globalThis.RH = globalThis.RH || {});

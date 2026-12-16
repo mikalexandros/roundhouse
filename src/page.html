@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roundhouse</title>
+<meta name="claude:search" content="A first-person 3D arena shooter set in a railway roundhouse yard at night, for two players in split screen or one player against a bot. Find weapons around a turning railway table and be first to seven kills.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Stencil+Display:wght@700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Courier+Prime:wght@400;700&display=swap">
+<style>
+/* Layout: full-screen 3D yard, enamel station sign for menus, iron plates for each player's numbers. */
+:root {
+  color-scheme: dark;
+  --soot: #100e0d;
+  --iron: rgba(27, 24, 22, .86);
+  --enamel: #e6dcc0;
+  --ink: #211c16;
+  --signal: #c4361f;
+  --p1: #ff6a3d;
+  --p2: #3fd6c8;
+  --display: "Alfa Slab One", Rockwell, "Courier New", serif;
+  --body: "Courier Prime", "Courier New", monospace;
+  /* Printed card: fine fibre grain, then broad uneven ink and foxing. Both are noise, not gradients. */
+  --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .12  0 0 0 0 .1  0 0 0 0 .07  0 0 0 .5 -.12'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  --wear: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='420' height='420'><filter id='w'><feTurbulence type='fractalNoise' baseFrequency='.012 .03' numOctaves='4' seed='7' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .38  0 0 0 0 .28  0 0 0 0 .16  0 0 0 1.3 -.62'/></filter><rect width='100%' height='100%' filter='url(%23w)'/></svg>");
+  --rust: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='r'><feTurbulence type='fractalNoise' baseFrequency='.04' numOctaves='4' seed='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .42  0 0 0 0 .2  0 0 0 0 .09  0 0 0 1.6 -.9'/></filter><rect width='100%' height='100%' filter='url(%23r)'/></svg>");
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; background: var(--soot); }
+body { color: var(--enamel); font: 700 15px/1.2 var(--body); letter-spacing: 0; user-select: none; }
+[hidden] { display: none !important; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#fail { position: fixed; inset: auto 16px 16px; text-align: center; font-size: 20px; }
+
+/* ---------- in play ---------- */
+#hud, #panes { position: fixed; inset: 0; pointer-events: none; font-variant-numeric: tabular-nums; }
+.pane { position: absolute; overflow: hidden; --team: var(--p1); }
+.pane.p1 { --team: var(--p2); }
+.vig { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 42%, rgba(150, 8, 0, .78) 100%); }
+.dead .vig { background: radial-gradient(ellipse at center, rgba(40, 0, 0, .35) 0, rgba(70, 0, 0, .9) 100%); }
+
+.cross { position: absolute; left: 50%; top: 50%; --gap: 8px; --charge: 0%; }
+.cross i { position: absolute; background: #f6f0da; box-shadow: 0 0 2px #000; }
+.cross i:nth-child(1) { width: 2px; height: 8px; left: -1px; bottom: var(--gap); }
+.cross i:nth-child(2) { width: 2px; height: 8px; left: -1px; top: var(--gap); }
+.cross i:nth-child(3) { width: 8px; height: 2px; top: -1px; right: var(--gap); }
+.cross i:nth-child(4) { width: 8px; height: 2px; top: -1px; left: var(--gap); }
+.cross b { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%; opacity: 0; background: conic-gradient(var(--tint, #c6ff4f) var(--charge), rgba(255, 255, 255, .12) 0); -webkit-mask: radial-gradient(circle, transparent 17px, #000 18px); mask: radial-gradient(circle, transparent 17px, #000 18px); }
+.cross.charging b { opacity: 1; }
+.dead .cross { display: none; }
+.cross.ads i { display: none; }
+.cross.ads::after { content: ""; position: absolute; left: -2.5px; top: -2.5px; width: 5px; height: 5px; border-radius: 50%; background: #ff2a1c; box-shadow: 0 0 0 1px rgba(0, 0, 0, .7); }
+.cross.ads.power::after { left: -13px; top: -13px; width: 26px; height: 26px; background: transparent; border: 2px solid #ff3a2a; box-shadow: 0 0 0 1px rgba(0, 0, 0, .6), inset 0 0 0 1px rgba(0, 0, 0, .6); }
+.scoped .cross { display: none; }
+.scope { position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle closest-side at center, transparent 0, transparent 78%, rgba(0, 0, 0, .55) 90%, #030303 93%); }
+.scope::before, .scope::after { content: ""; position: absolute; background: #050505; }
+.scope::before { left: 0; right: 0; top: 50%; height: 1.5px; margin-top: -.75px; }
+.scope::after { top: 0; bottom: 0; left: 50%; width: 1.5px; margin-left: -.75px; }
+.scope i { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #ff2a1c; z-index: 1; }
+.chip { position: absolute; right: 12px; bottom: 116px; white-space: pre; opacity: 0; background: var(--grain), var(--wear), #b3221c; border: 2px solid #e8dcc8; color: #fff6f2; font: 400 15px/1 var(--display); text-transform: uppercase; padding: 5px 10px 6px; }
+.ammo em { display: block; font-style: normal; color: #b4a995; }
+.narrow .chip { bottom: 98px; font-size: 14px; }
+
+.mark { position: absolute; left: 50%; top: 50%; opacity: 0; }
+.mark i { position: absolute; width: 12px; height: 3px; left: -6px; top: -1.5px; background: #fff; box-shadow: 0 0 3px #000; }
+.mark i:nth-child(1) { transform: rotate(45deg) translateX(-15px); }
+.mark i:nth-child(2) { transform: rotate(135deg) translateX(-15px); }
+.mark i:nth-child(3) { transform: rotate(225deg) translateX(-15px); }
+.mark i:nth-child(4) { transform: rotate(315deg) translateX(-15px); }
+.mark.head i { background: #ff3b22; width: 15px; }
+
+.arcs { position: absolute; left: 50%; top: 50%; }
+.arcs i { position: absolute; left: -90px; top: -90px; width: 180px; height: 180px; border-radius: 50%; background: conic-gradient(from -28deg, #ff2d14 56deg, transparent 0); -webkit-mask: radial-gradient(circle, transparent 74px, #000 76px); mask: radial-gradient(circle, transparent 74px, #000 76px); }
+
+.nums b { position: absolute; left: 0; top: 0; font: 400 19px/1 var(--display); color: #fff6da; text-shadow: 0 2px 0 #000, 0 0 6px #000; }
+.nums b.head { color: #ffcf2e; font-size: 34px; }
+
+.map { position: absolute; top: 10px; left: 12px; width: 198px; height: 124px; border: 2px solid #3a332d; border-top: 4px solid var(--team); outline: 1px solid rgba(0, 0, 0, .5); }
+.p1 .map { left: auto; right: 12px; }
+
+.banner { position: absolute; left: 0; right: 0; top: 24%; text-align: center; opacity: 0; text-shadow: 0 3px 0 #000, 0 0 14px #000; }
+.banner b { display: block; font: 400 56px/1 var(--display); text-transform: uppercase; color: var(--enamel); }
+.banner span { display: block; font-size: 22px; text-transform: uppercase; }
+
+.prompt { position: absolute; left: 50%; bottom: 24%; transform: translateX(-50%) rotate(-.4deg); white-space: pre; background: var(--grain), var(--wear), var(--enamel); color: var(--ink); border: 2px solid var(--ink); text-shadow: 1px .5px 0 rgba(150, 40, 20, .25); font: 400 16px/1 var(--display); text-transform: uppercase; padding: 5px 12px 6px; }
+
+/* Cast plates: dark iron with rust coming through, a painted team stripe along the top. */
+.hp, .ammo { position: absolute; bottom: 12px; background: var(--grain), var(--rust), var(--iron); border: 2px solid #3a332d; border-top: 5px solid var(--team); padding: 5px 12px 8px; box-shadow: inset 0 1px 0 rgba(255, 240, 220, .06), inset 0 -2px 0 rgba(0, 0, 0, .4); }
+.hp .n, .ammo .n { text-shadow: 1px 1px 0 rgba(0, 0, 0, .6); }
+.hp { left: 12px; width: 232px; display: grid; grid-template-columns: 1fr auto; align-items: end; column-gap: 8px; }
+.hp .who { font: 400 15px/1.1 var(--display); text-transform: uppercase; color: var(--team); }
+.hp .n { font: 400 28px/.9 var(--display); }
+.track { grid-column: 1 / -1; height: 10px; margin-top: 6px; background: #0b0a09; overflow: hidden; box-shadow: inset 0 1px 2px #000; }
+.track i { display: block; height: 100%; background: var(--team); }
+.low .track:not(.thin) i { background: #ff2d1f; }
+.track.thin { height: 3px; margin-top: 4px; }
+.track.thin i { background: #9b9080; }
+.ammo { right: 12px; min-width: 132px; text-align: right; }
+.ammo .n { display: block; font: 400 34px/.95 var(--display); }
+.ammo span { display: block; text-transform: uppercase; }
+
+.narrow .map { width: 140px; height: 87px; }
+.narrow .hp { width: 168px; padding: 4px 8px 6px; }
+.narrow .hp .n { font-size: 28px; }
+.narrow .ammo { min-width: 92px; padding: 4px 8px 6px; }
+.narrow .ammo .n { font-size: 32px; }
+.narrow .banner b, .short .banner b { font-size: 50px; }
+.short .map { width: 140px; height: 87px; }
+.short .hp .n { font-size: 28px; }
+.short .ammo .n { font-size: 30px; }
+
+#score { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: auto auto auto; align-items: center; column-gap: 14px; background: var(--grain), var(--wear), var(--enamel); color: var(--ink); border: 3px solid var(--ink); outline: 2px solid var(--enamel); padding: 2px 14px 4px; text-align: center; white-space: nowrap; }
+#score b { font: 400 30px/1 var(--display); min-width: 26px; text-shadow: 1.5px .5px 0 rgba(33, 28, 22, .22); }
+#score b:first-of-type { color: #b23c1a; }
+#score b:last-of-type { color: #14706a; }
+#score span { font: 700 12px/1.1 var(--body); text-transform: uppercase; }
+#score i { display: none; }
+
+/* ---------- menus ---------- */
+.screen { position: fixed; inset: 0; display: flex; overflow: auto; padding: 16px; }
+#menu { align-items: safe center; justify-content: flex-start; padding-left: max(16px, 5vw); background: rgba(8, 6, 5, .28); }
+#pause, #over { align-items: safe center; justify-content: safe center; background: rgba(8, 6, 5, .6); }
+/* A printed notice pinned up slightly askew: card stock, foxed edges, the red plate printed a hair off the black. */
+.sign { position: relative; width: min(440px, 100%); flex: none; background: var(--grain), var(--wear), var(--enamel); color: var(--ink); border: 4px solid var(--ink); outline: 4px solid var(--enamel); padding: 16px 22px 18px; box-shadow: 3px 5px 0 rgba(0, 0, 0, .35), 10px 18px 28px rgba(0, 0, 0, .45); transform: rotate(-.5deg); }
+.sign::after { content: ""; position: absolute; inset: -8px; pointer-events: none; box-shadow: inset 0 0 18px 4px rgba(120, 88, 48, .28); }
+h1 { font: 400 clamp(36px, 6.7vw, 53px)/.9 var(--display); text-transform: uppercase; text-align: center; padding-bottom: 10px; border-bottom: 5px solid var(--ink); text-shadow: 2px 1px 0 rgba(176, 52, 28, .32); letter-spacing: .01em; }
+h2 { font: 400 38px/1 var(--display); text-transform: uppercase; text-align: center; text-shadow: 2px 1px 0 rgba(176, 52, 28, .32); }
+.row { display: flex; gap: 10px; margin-top: 12px; }
+button { flex: 1; font: 400 19px/1 var(--display); text-transform: uppercase; color: var(--ink); background: transparent; border: 3px solid var(--ink); padding: 10px 8px 9px; cursor: pointer; }
+button:hover { background: rgba(33, 28, 22, .12); }
+button.go { background: var(--grain), var(--wear), var(--signal); color: #f2e8cc; text-shadow: -1px 0 0 rgba(33, 28, 22, .35); }
+button.go:hover { background: var(--grain), var(--wear), #a42a17; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
+.pick { display: flex; align-items: center; margin-top: 10px; }
+.pick > span { width: 62px; flex: none; text-transform: uppercase; }
+.pick button { font-size: 18px; padding: 5px 4px; border-width: 2px; }
+.pick button + button { border-left: 0; }
+.pick button[aria-pressed="true"] { background: var(--grain), var(--ink); color: var(--enamel); }
+.pick input { flex: 1; accent-color: var(--signal); }
+table { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 15px; }
+th, td { text-align: left; padding: 2px 0; border-bottom: 1px solid rgba(33, 28, 22, .3); vertical-align: top; }
+thead th { text-transform: uppercase; border-bottom: 3px solid var(--ink); }
+tbody th { font-weight: 500; width: 18%; }
+thead th:nth-child(2) { color: #9d3418; }
+thead th:nth-child(3) { color: #14605b; }
+.small button { font: 700 13px/1 var(--body); padding: 7px; border-width: 2px; }
+#touch { margin-top: 12px; color: var(--signal); }
+#final { font: 400 52px/1.1 var(--display); text-align: center; }
+/* Online: room code, invite link, notes. */
+.note { margin-top: 12px; text-align: center; }
+#notice { color: var(--signal); }
+#room { display: block; font: 400 54px/1 var(--display); letter-spacing: .12em; text-align: center; margin-top: 6px; color: var(--signal); }
+.field { flex: 1; min-width: 0; font: 700 18px/1 var(--body); color: var(--ink); background: rgba(255, 255, 255, .35); border: 3px solid var(--ink); padding: 8px; }
+#code { text-transform: uppercase; letter-spacing: .2em; text-align: center; font: 400 22px/1 var(--display); }
+#invite { font-size: 13px; border-width: 2px; }
+#winner { -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
+/* Dev free camera (?dev): nothing on top of the view. */
+.flying #hud, .flying .screen { display: none !important; }
+
+@media (max-width: 720px) {
+  #menu { justify-content: center; padding-left: 16px; }
+  #score span { display: none; }
+  #score b { font-size: 28px; min-width: 16px; }
+}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="Arena"></canvas>
+
+<div id="hud" hidden>
+  <div id="panes"></div>
+  <div id="score"><b id="s0">0</b><span><em id="n0" style="font-style: normal">Player 1</em> · first to 7 · <em id="n1" style="font-style: normal">Player 2</em></span><b id="s1">0</b></div>
+</div>
+
+<div id="menu" class="screen">
+  <div class="sign">
+    <h1>Roundhouse</h1>
+    <div class="row"><button type="button" class="go" id="one">1 player</button><button type="button" class="go" id="two">2 players</button><button type="button" class="go" id="online">Online</button></div>
+    <p id="notice" class="note" role="status" hidden></p>
+    <div class="pick" role="group" aria-label="Map">
+      <span>Map</span>
+      <button type="button" data-map="roundhouse">Roundhouse</button>
+      <button type="button" data-map="beach">Beach house</button>
+    </div>
+    <div class="pick" role="group" aria-label="Bot difficulty">
+      <span>Bot</span>
+      <button type="button" data-skill="easy">Easy</button>
+      <button type="button" data-skill="normal">Normal</button>
+      <button type="button" data-skill="hard">Hard</button>
+    </div>
+    <div class="pick" role="group" aria-label="Split screen">
+      <span>Split</span>
+      <button type="button" data-split="side">Side by side</button>
+      <button type="button" data-split="stacked">Stacked</button>
+    </div>
+    <label class="pick"><span>Look</span><input type="range" class="look" min="0.3" max="2.5" step="0.05" value="1" aria-label="Look speed"></label>
+    <table>
+      <thead><tr><th></th><th>Player 1</th><th>Player 2</th></tr></thead>
+      <tbody>
+        <tr><th>Move</th><td>W A S D</td><td>↑ ↓ and , .</td></tr>
+        <tr><th>Look</th><td>Mouse</td><td>← →</td></tr>
+        <tr><th>Fire</th><td>Click or F</td><td>Enter</td></tr>
+        <tr><th>Aim</th><td>Right click</td><td>;</td></tr>
+        <tr><th>Reload</th><td>R</td><td>'</td></tr>
+        <tr><th>Take gun</th><td>E</td><td>'</td></tr>
+        <tr><th>Switch</th><td>Q or wheel</td><td>]</td></tr>
+        <tr><th>Jump</th><td>Space</td><td>Right Shift</td></tr>
+        <tr><th>Dash</th><td>Left Shift</td><td>/</td></tr>
+        <tr><th>Pad</th><td colspan="2">LT aim, RT fire, A jump, B dash, X take or reload, Y switch</td></tr>
+        <tr><th>Pause</th><td colspan="2">Esc or P · M mutes</td></tr>
+      </tbody>
+    </table>
+    <div class="row small"><button type="button" id="snd">Sound on</button><button type="button" id="full">Full screen</button></div>
+    <p id="touch" hidden>Needs a keyboard or a gamepad.</p>
+  </div>
+</div>
+
+<div id="pause" class="screen" hidden>
+  <div class="sign">
+    <h2 id="pausetitle">Paused</h2>
+    <div class="row"><button type="button" class="go" id="resume">Resume</button><button type="button" id="quit">Menu</button></div>
+    <label class="pick"><span>Look</span><input type="range" class="look" min="0.3" max="2.5" step="0.05" value="1" aria-label="Look speed"></label>
+  </div>
+</div>
+
+<div id="net" class="screen" hidden>
+  <div class="sign">
+    <h2>Online</h2>
+    <p class="note">Two players over the internet, one view each. The host picks the map.</p>
+    <div class="row"><button type="button" class="go" id="host">Host a game</button></div>
+    <div id="hosting" hidden>
+      <p class="note">Room code<b id="room"></b></p>
+      <div class="row small"><input id="invite" class="field" readonly aria-label="Invite link"><button type="button" id="copy" style="flex:none">Copy link</button></div>
+    </div>
+    <div class="row"><input id="code" class="field" maxlength="5" placeholder="CODE" autocomplete="off" spellcheck="false" aria-label="Room code"><button type="button" class="go" id="join">Join</button></div>
+    <p id="netmsg" class="note" role="status"></p>
+    <div class="row small"><button type="button" id="netback">Back</button></div>
+  </div>
+</div>
+
+<div id="over" class="screen" hidden>
+  <div class="sign">
+    <h2 id="winner">Player 1 wins</h2>
+    <p id="final">7 – 0</p>
+    <div class="row"><button type="button" class="go" id="rematch">Rematch</button><button type="button" id="home">Menu</button></div>
+  </div>
+</div>
+
+<p id="fail" hidden></p>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<!--SCRIPTS-->
+</body>
+</html>

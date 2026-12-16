@@ -1,0 +1,364 @@
+// Every sound is synthesised, so the page ships no audio files.
+// With one player on screen, sounds sit around that player: direction, distance, walls between.
+(function (RH) {
+  'use strict';
+
+  // Sounds a player makes with their own body or gun, heard dead centre by that player.
+  const OWN = new Set(['shot', 'step', 'jump', 'land', 'reload', 'dash', 'switch', 'dry', 'charge', 'empty', 'knolready', 'knolhit', 'pickup']);
+  // Worth a line-of-sight check: heard through a wall, these go dull.
+  const OCCLUDE = new Set(['shot', 'step', 'land', 'jump', 'reload', 'dash', 'charge', 'explosion', 'dry']);
+
+  class Sound {
+    constructor() {
+      this.ctx = null;
+      this.on = true;
+      this.motors = [];
+      this.reloads = [[], []];
+      // Placement of the sound being made: pan, muffle cutoff (0 = open), reverb send.
+      this.pan = 0; this.mf = 0; this.wet = 0.08;
+      this.track = null;
+    }
+
+    // Must be called from a click or key press.
+    wake() {
+      try {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          const c = this.ctx = new AC({ latencyHint: 'interactive' });
+          this.out = c.createDynamicsCompressor();
+          this.out.threshold.value = -16; this.out.knee.value = 10; this.out.ratio.value = 4;
+          this.out.attack.value = 0.002; this.out.release.value = 0.16;
+          this.gain = c.createGain();
+          this.gain.gain.value = 0.5;
+          this.out.connect(this.gain);
+          this.gain.connect(c.destination);
+          const len = c.sampleRate;
+          this.noise = c.createBuffer(1, len, len);
+          const d = this.noise.getChannelData(0);
+          for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+          // A short stone-yard room: shots and blasts ring off the walls a little.
+          try {
+            const n = Math.floor(c.sampleRate * 1.1), ir = c.createBuffer(2, n, c.sampleRate);
+            for (let ch = 0; ch < 2; ch++) {
+              const b = ir.getChannelData(ch);
+              for (let i = 0; i < n; i++) {
+                const k = i / n;
+                b[i] = (Math.random() * 2 - 1) * Math.pow(1 - k, 2.6) * (i < c.sampleRate * 0.012 ? i / (c.sampleRate * 0.012) : 1);
+              }
+            }
+            this.verb = c.createConvolver();
+            this.verb.buffer = ir;
+            const tone = c.createBiquadFilter();
+            tone.type = 'lowpass'; tone.frequency.value = 3200;
+            const back = c.createGain(); back.gain.value = 0.5;
+            this.verb.connect(tone); tone.connect(back); back.connect(this.out);
+          } catch (e) { this.verb = null; }
+        }
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+      } catch (e) { this.ctx = null; }
+    }
+
+    env(vol, attack, decay, pan, delay) {
+      const c = this.ctx;
+      const t = c.currentTime + (delay || 0);
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + attack);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
+      let tail = g;
+      if (this.mf > 0) {
+        const f = c.createBiquadFilter();
+        f.type = 'lowpass'; f.frequency.value = this.mf; f.Q.value = 0.5;
+        tail.connect(f); tail = f;
+      }
+      if (c.createStereoPanner) {
+        const p = c.createStereoPanner();
+        p.pan.value = RH.clamp(pan == null ? this.pan : pan, -0.9, 0.9);
+        tail.connect(p); tail = p;
+      }
+      tail.connect(this.out);
+      if (this.verb && this.wet > 0.001) {
+        const s = c.createGain();
+        s.gain.value = this.wet;
+        tail.connect(s); s.connect(this.verb);
+      }
+      return { g, t, end: t + attack + decay + 0.02 };
+    }
+
+    hiss(vol, decay, freq, type, pan, q, delay) {
+      const e = this.env(vol, 0.002, decay, pan, delay);
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noise;
+      const f = this.ctx.createBiquadFilter();
+      f.type = type || 'lowpass';
+      f.frequency.value = freq;
+      if (q) f.Q.value = q;
+      src.connect(f); f.connect(e.g);
+      src.start(e.t, Math.random() * 0.4);
+      src.stop(e.end);
+      if (this.track) this.track.push(src);
+    }
+
+    tone(vol, decay, from, to, type, pan, delay, attack) {
+      const e = this.env(vol, attack || 0.003, decay, pan, delay);
+      const o = this.ctx.createOscillator();
+      o.type = type || 'sine';
+      o.frequency.setValueAtTime(from, e.t);
+      o.frequency.exponentialRampToValueAtTime(Math.max(20, to), e.t + decay);
+      o.connect(e.g);
+      o.start(e.t);
+      o.stop(e.end);
+      if (this.track) this.track.push(o);
+    }
+
+    // One engine per player, running while their Knol-powerblast reloads.
+    motor(i) {
+      if (this.motors[i]) return this.motors[i];
+      const c = this.ctx;
+      const low = c.createOscillator(), sub = c.createOscillator(), beat = c.createOscillator();
+      low.type = 'sawtooth'; sub.type = 'square'; beat.type = 'square';
+      const rasp = c.createBufferSource(), band = c.createBiquadFilter(), grit = c.createGain();
+      rasp.buffer = this.noise; rasp.loop = true;
+      band.type = 'bandpass'; band.Q.value = 1.4; grit.gain.value = 0.5;
+      // The beat chops the tone into firing strokes.
+      const chop = c.createGain(), depth = c.createGain(), muffle = c.createBiquadFilter(), vol = c.createGain();
+      chop.gain.value = 0.62; depth.gain.value = 0.38; muffle.type = 'lowpass'; vol.gain.value = 0;
+      low.connect(chop); sub.connect(chop); rasp.connect(band); band.connect(grit); grit.connect(chop);
+      beat.connect(depth); depth.connect(chop.gain);
+      chop.connect(muffle); muffle.connect(vol);
+      let pan = null;
+      if (c.createStereoPanner) { pan = c.createStereoPanner(); vol.connect(pan); pan.connect(this.out); } else vol.connect(this.out);
+      for (const n of [low, sub, beat, rasp]) n.start();
+      return (this.motors[i] = { low, sub, beat, band, muffle, vol, pan });
+    }
+
+    engines(game, ids, width, running) {
+      if (!this.ctx) return;
+      const t = this.ctx.currentTime;
+      const ear = ids.length === 1 ? game.players[ids[0]] : null;
+      for (const p of game.players) {
+        const on = this.on && running && ids.length > 0 && p.alive && p.blaster && p.blastCool > 0;
+        if (!on && !this.motors[p.id]) continue;
+        const m = this.motor(p.id);
+        // Revs climb as the charge comes back, after a short cough on starting.
+        const k = on ? RH.clamp(1 - p.blastCool / p.blastTotal, 0, 1) : 0;
+        const catching = Math.min(1, k * 9);
+        const freq = 34 + catching * 14 + k * k * 120;
+        m.low.frequency.setTargetAtTime(freq, t, 0.05);
+        m.sub.frequency.setTargetAtTime(freq * 0.5, t, 0.05);
+        m.beat.frequency.setTargetAtTime(7 + catching * 5 + k * k * 34, t, 0.05);
+        m.band.frequency.setTargetAtTime(freq * 7, t, 0.05);
+        m.muffle.frequency.setTargetAtTime(320 + k * 1500, t, 0.05);
+        const mine = ids.includes(p.id);
+        let pan = RH.clamp(p.x / (width / 2) * 0.7, -0.8, 0.8), far = 1;
+        if (ear && !mine) { const s = this.place(p, ear, null); pan = s.pan; far = s.gain; }
+        else if (ear) pan = 0;
+        m.vol.gain.setTargetAtTime(on ? (mine ? 0.13 : 0.09 * far) * (0.7 + k * 0.5) : 0, t, on ? 0.04 : 0.02);
+        if (m.pan) m.pan.pan.setTargetAtTime(pan, t, 0.1);
+      }
+    }
+
+    // Where a sound at (src.x, src.y) sits for the listener: pan, loudness, muffle.
+    place(src, ear, game, occlude) {
+      const dx = src.x - ear.x, dy = src.y - ear.y, d = Math.sqrt(dx * dx + dy * dy);
+      // Right of the facing direction is aim + 90 degrees in sim space.
+      const rel = RH.wrapAngle(Math.atan2(dy, dx) - ear.aim);
+      const side = Math.sin(rel), front = Math.cos(rel);
+      let gain = 1 / (1 + Math.pow(d / 700, 1.3));
+      let mf = d > 300 ? 20000 / (1 + d / 450) : 0;
+      if (front < 0) { gain *= 1 + 0.18 * front; mf = Math.min(mf || 20000, 5200 + 6000 * (1 + front)); }
+      if (occlude && game && d > 60 && !game.clear3(ear.x, ear.y, ear.z + RH.EYE, src.x, src.y, (src.z || 0) + 40)) {
+        gain *= 0.5; mf = Math.min(mf || 20000, 1100);
+      }
+      return { pan: side * 0.85 * Math.min(1, d / 120), gain, mf: mf > 15000 ? 0 : mf, d };
+    }
+
+    // Cut the rest of a reload that was interrupted.
+    stopReload(id) {
+      const list = this.reloads[id];
+      if (!list || !list.length) return;
+      const t = this.ctx.currentTime;
+      for (const n of list) { try { n.stop(t); } catch (e) { /* already done */ } }
+      list.length = 0;
+    }
+
+    // Mag out, mag in, slide or bolt, timed to each gun's reload.
+    reloadSteps(weapon, v, long) {
+      const out = (t) => { this.hiss(0.2 * v, 0.06, 1500, 'bandpass', null, 5, t); this.tone(0.06 * v, 0.04, 320, 180, 'square', null, t); };
+      const into = (t) => { this.hiss(0.24 * v, 0.04, 2300, 'bandpass', null, 8, t); this.tone(0.1 * v, 0.05, 160, 90, 'sine', null, t); this.hiss(0.14 * v, 0.02, 4200, 'bandpass', null, 12, t + 0.03); };
+      const slide = (t) => { this.hiss(0.16 * v, 0.07, 2800, 'bandpass', null, 3, t); this.hiss(0.26 * v, 0.02, 3400, 'bandpass', null, 14, t + 0.07); this.tone(0.07 * v, 0.03, 1400, 900, 'square', null, t + 0.07); };
+      const shell = (t) => { this.hiss(0.18 * v, 0.03, 2600, 'bandpass', null, 10, t); this.tone(0.06 * v, 0.04, 520, 380, 'triangle', null, t); };
+      const pump = (t) => { this.hiss(0.22 * v, 0.08, 1300, 'bandpass', null, 2, t); this.hiss(0.3 * v, 0.025, 2400, 'bandpass', null, 10, t + 0.13); this.tone(0.1 * v, 0.04, 260, 140, 'square', null, t + 0.13); };
+      if (weapon === 'shotgun') {
+        for (let i = 0; i < 5; i++) shell(long * (0.12 + i * 0.14));
+        pump(long * 0.86);
+      } else if (weapon === 'rifle') {
+        slide(long * 0.05); out(long * 0.3); into(long * 0.6); slide(long * 0.84);
+      } else if (weapon === 'launcher') {
+        this.hiss(0.2 * v, 0.3, 900, 'bandpass', null, 1.5, long * 0.25); into(long * 0.62); slide(long * 0.85);
+      } else {
+        out(long * 0.14); into(long * 0.56); slide(long * 0.84);
+      }
+    }
+
+    shot(weapon, v, own) {
+      // Your own gun has weight under it; others crack and fade with distance.
+      if (own) this.tone(0.22 * v, 0.09, 110, 42, 'sine');
+      if (weapon === 'pistol') { this.hiss(0.36 * v, 0.09, 2800, 'lowpass'); this.tone(0.2 * v, 0.07, 280, 70, 'square'); this.hiss(0.14 * v, 0.012, 6500, 'highpass'); }
+      else if (weapon === 'smg') { this.hiss(0.28 * v, 0.055, 3600, 'lowpass'); this.tone(0.13 * v, 0.045, 340, 90, 'square'); this.hiss(0.1 * v, 0.01, 7000, 'highpass'); }
+      else if (weapon === 'shotgun') { this.hiss(0.72 * v, 0.26, 1500, 'lowpass'); this.tone(0.42 * v, 0.2, 140, 38, 'sawtooth'); this.hiss(0.2 * v, 0.02, 5000, 'highpass'); }
+      else if (weapon === 'rifle') { this.hiss(0.62 * v, 0.2, 4400, 'lowpass'); this.tone(0.36 * v, 0.15, 210, 44, 'square'); this.hiss(0.22 * v, 0.015, 8000, 'highpass'); this.hiss(0.14 * v, 0.4, 900, 'lowpass', null, 0, 0.08); }
+      else if (weapon === 'launcher') { this.hiss(0.42 * v, 0.38, 700, 'lowpass'); this.tone(0.3 * v, 0.3, 110, 50, 'sawtooth'); this.hiss(0.16 * v, 0.5, 2400, 'bandpass', null, 0.7, 0.04); }
+      else if (weapon === 'knol') { this.hiss(1 * v, 0.6, 900, 'lowpass'); this.tone(0.8 * v, 0.7, 170, 24, 'sawtooth'); this.tone(0.6 * v, 0.9, 70, 22, 'sine'); this.tone(0.3 * v, 0.4, 1800, 130, 'square'); this.hiss(0.3 * v, 0.5, 5000, 'highpass'); }
+      else if (weapon === 'ray') { this.tone(0.3 * v, 0.35, 1500, 110, 'sawtooth'); this.tone(0.22 * v, 0.42, 760, 70, 'square'); this.hiss(0.2 * v, 0.25, 6000, 'highpass'); }
+    }
+
+    // A round that passes close by snaps past the ear.
+    whiz(ev, ear, v) {
+      const w = RH.WEAPONS[ev.weapon];
+      if (!w || w.rocket || ev.weapon === 'knol') return;
+      const ux = Math.cos(ev.a), uy = Math.sin(ev.a);
+      const rx = ear.x - ev.x, ry = ear.y - ev.y;
+      const along = rx * ux + ry * uy, off = rx * uy - ry * ux;
+      if (along < 160 || Math.abs(off) > 75 || along > (w.beam ? w.range : w.speed * w.life)) return;
+      // Which ear it passes: the shooter's line crosses to the listener's left or right.
+      const rel = RH.wrapAngle(Math.atan2(-ry, -rx) - ear.aim);
+      const pan = Math.sin(rel) * 0.6;
+      const delay = w.beam ? 0 : along / w.speed;
+      const keep = this.mf; this.mf = 0; this.wet = 0.04;
+      this.hiss(0.2 * v, 0.07, 3800, 'bandpass', pan, 1.8, delay);
+      this.tone(0.06 * v, 0.06, 2400, 900, 'sawtooth', pan, delay);
+      this.mf = keep;
+    }
+
+    // ids: players on screen. One player means sounds are placed around them.
+    consume(events, width, quiet, ids, game) {
+      if (!this.ctx || !this.on) return;
+      const base = quiet ? 0.18 : 1;
+      const ear = game && ids && ids.length === 1 ? game.players[ids[0]] : null;
+      for (const ev of events) {
+        let v = base;
+        this.mf = 0; this.wet = 0.08;
+        const own = !!ear && ev.id === ear.id && OWN.has(ev.type);
+        if (ear && !own && ev.x !== undefined && ev.type !== 'hit' && ev.type !== 'death' && !/^tt/.test(ev.type)) {
+          const s = this.place(ev, ear, game, OCCLUDE.has(ev.type));
+          this.pan = s.pan; this.mf = s.mf; v *= s.gain;
+        } else this.pan = ear ? 0 : RH.clamp((ev.x || 0) / (width / 2) * 0.7, -0.8, 0.8);
+        const pan = this.pan;
+        // Interrupted reloads stop making noise.
+        if ((ev.type === 'switch' || ev.type === 'spawn' || ev.type === 'death' || (ev.type === 'pickup' && ev.item !== 'medkit')) && ev.id !== undefined) this.stopReload(ev.id);
+
+        if (ev.type === 'shot') {
+          this.wet = own ? 0.16 : 0.26;
+          this.shot(ev.weapon, own ? v * 0.9 : v, own);
+          if (ear && ev.id !== ear.id && ear.alive) this.whiz(ev, ear, base);
+        } else if (ev.type === 'charge') {
+          if (ev.weapon === 'knol') { this.tone(0.26 * v, 0.45, 60, 420, 'sawtooth', pan, 0, 0.2); this.tone(0.14 * v, 0.45, 300, 1800, 'triangle', pan, 0, 0.3); }
+          else this.tone(0.16 * v, 0.34, 220, 1300, 'triangle', pan);
+        } else if (ev.type === 'reload') {
+          const w = RH.WEAPONS[ev.weapon];
+          this.stopReload(ev.id);
+          this.track = this.reloads[ev.id] || (this.reloads[ev.id] = []);
+          this.wet = 0.04;
+          this.reloadSteps(ev.weapon, own ? v * 0.9 : v, (w && w.reload) || 1.2);
+          this.track = null;
+        } else if (ev.type === 'dry') {
+          // The hammer falls on nothing.
+          this.wet = 0;
+          this.hiss(0.22 * v, 0.012, 4200, 'bandpass', pan, 12);
+          this.tone(0.07 * v, 0.018, 1900, 1100, 'square', pan);
+        } else if (ev.type === 'knolready') { this.hiss(0.24 * v, 0.25, 4500, 'highpass', pan); this.tone(0.16 * v, 0.14, 520, 540, 'square', pan, 0.05); this.tone(0.16 * v, 0.22, 780, 800, 'square', pan, 0.17); }
+        else if (ev.type === 'knolhit') { this.tone(0.18 * v, 0.09, 1300, 1320, 'triangle', pan, 0.03); this.tone(0.18 * v, 0.16, 1950, 1970, 'triangle', pan, 0.12); }
+        else if (ev.type === 'switch') { this.hiss(0.15 * v, 0.05, 1800, 'bandpass', pan, 7); this.hiss(0.15 * v, 0.05, 2600, 'bandpass', pan, 7, 0.09); }
+        else if (ev.type === 'explosion') {
+          this.wet = 0.4;
+          this.hiss(0.95 * v, 0.8, 620, 'lowpass', pan); this.tone(0.7 * v, 0.6, 110, 24, 'sine', pan); this.hiss(0.25 * v, 0.3, 2800, 'lowpass', pan);
+          this.hiss(0.12 * v, 1.1, 300, 'lowpass', pan, 0, 0.12);
+        } else if (ev.type === 'hit') this.hit(ev, ear, base, pan);
+        else if (ev.type === 'death') this.death(ev, ear, base, pan);
+        else if (ev.type === 'impact') {
+          this.wet = 0.05;
+          if (ev.kind === 'barrel') { this.tone(0.07 * v, 0.12, 1250, 1180, 'triangle', pan); this.hiss(0.06 * v, 0.03, 3600, 'bandpass', pan, 4); }
+          else if (ev.kind === 'crate') { this.hiss(0.11 * v, 0.05, 760, 'bandpass', pan, 3); this.tone(0.05 * v, 0.04, 240, 150, 'triangle', pan); }
+          else { this.hiss(0.08 * v, 0.04, 3000, 'bandpass', pan, 3); this.hiss(0.05 * v, 0.07, 900, 'lowpass', pan, 0, 0.01); }
+        } else if (ev.type === 'break') { this.hiss(0.35 * v, 0.2, 1100, 'bandpass', pan, 1); this.tone(0.14 * v, 0.1, 170, 60, 'square', pan); this.hiss(0.12 * v, 0.06, 2400, 'bandpass', pan, 4, 0.08); }
+        else if (ev.type === 'pickup') { this.hiss(0.16 * v, 0.04, 2400, 'bandpass', pan, 8); this.hiss(0.16 * v, 0.05, 1600, 'bandpass', pan, 8, 0.07); this.tone(0.07 * v, 0.1, 620, 640, 'triangle', pan, 0.1); }
+        else if (ev.type === 'empty') { this.hiss(0.14 * v, 0.03, 3200, 'bandpass', pan, 10); this.hiss(0.1 * v, 0.03, 2400, 'bandpass', pan, 10, 0.06); }
+        else if (ev.type === 'dash') { this.hiss(0.18 * v, 0.2, 1300, 'bandpass', pan, 0.8); this.hiss(0.06 * v, 0.12, 400, 'lowpass', pan); }
+        else if (ev.type === 'jump') { this.wet = 0; this.hiss((own ? 0.05 : 0.1) * v, 0.08, 1100, 'bandpass', pan, 1); this.tone((own ? 0.04 : 0.07) * v, 0.05, 120, 70, 'sine', pan); }
+        else if (ev.type === 'land') {
+          // Heavier the further the drop.
+          const k = RH.clamp(((ev.v || 200) - 100) / 380, 0.25, 1) * (own ? 0.8 : 1.3);
+          this.wet = 0.03;
+          this.tone(0.24 * k * v, 0.13, 95, 38, 'sine', pan);
+          this.hiss(0.16 * k * v, 0.1, 620, 'lowpass', pan);
+          this.hiss(0.07 * k * v, 0.03, 2600, 'bandpass', pan, 5, 0.03);
+        } else if (ev.type === 'step') {
+          // Enemy steps carry: hearing them is how you know where they are.
+          this.wet = 0.02;
+          const pace = ev.pace == null ? 1 : ev.pace;
+          const k = (own ? 0.4 : 1.35) * (pace < 0.7 ? 0.45 : 1) * v;
+          const tilt = own ? (ev.foot ? 0.07 : -0.07) : pan;
+          const pitch = 1 + (Math.random() - 0.5) * 0.18;
+          this.tone(0.09 * k, 0.055, 120 * pitch, 55, 'sine', tilt);
+          this.hiss(0.075 * k, 0.045, 820 * pitch, 'lowpass', tilt);
+          this.hiss(0.03 * k, 0.025, 2600 * pitch, 'bandpass', tilt, 2, 0.012);
+        } else if (ev.type === 'ttwarn') for (let i = 0; i < 6; i++) { this.tone(0.14 * v, 0.4, 880, 872, 'sine', 0, i * 0.48); this.tone(0.07 * v, 0.3, 2210, 2200, 'sine', 0, i * 0.48); }
+        else if (ev.type === 'ttstart') { this.hiss(0.3 * v, 2.4, 190, 'lowpass', 0); this.tone(0.14 * v, 2.3, 52, 47, 'sawtooth', 0, 0, 0.2); }
+        else if (ev.type === 'ttstop') { this.tone(0.3 * v, 0.25, 90, 40, 'square', 0); this.hiss(0.2 * v, 0.15, 800, 'lowpass', 0); }
+      }
+      this.mf = 0; this.pan = 0; this.wet = 0.08;
+    }
+
+    hit(ev, ear, v, pan) {
+      this.wet = 0.02;
+      if (ear && ev.from === ear.id && ev.id !== ear.id) {
+        // Confirm tick in your ear; a headshot rings bright and metallic.
+        this.mf = 0;
+        if (ev.head) {
+          this.tone(0.2 * v, 0.14, 2700, 2600, 'triangle', 0);
+          this.tone(0.1 * v, 0.1, 5400, 5300, 'sine', 0, 0.004);
+          this.hiss(0.12 * v, 0.02, 7500, 'highpass', 0);
+        } else {
+          this.tone(0.15 * v, 0.045, 1750, 1500, 'triangle', 0);
+          this.hiss(0.07 * v, 0.015, 5000, 'bandpass', 0, 3);
+        }
+        // The thud of the round landing, from where they stand.
+        const s = this.place(ev, ear, null);
+        this.mf = s.mf;
+        this.tone(0.1 * v * s.gain, 0.06, 170, 80, 'triangle', s.pan);
+      } else if (ear && ev.id === ear.id) {
+        // Taking a hit: a body blow, close and low.
+        this.mf = 0;
+        this.tone(0.26 * v, 0.1, 150, 55, 'sine', 0);
+        this.hiss(0.18 * v, 0.07, 700, 'lowpass', 0);
+        if (ev.head) this.tone(0.1 * v, 0.3, 3100, 2900, 'sine', 0, 0.01);
+      } else {
+        this.tone(0.2 * v, 0.07, 190, 90, 'triangle', pan); this.hiss(0.16 * v, 0.05, 900, 'bandpass', pan, 2);
+      }
+    }
+
+    death(ev, ear, v, pan) {
+      this.wet = 0.12;
+      if (ear && ev.by === ear.id && ev.id !== ear.id) {
+        this.mf = 0;
+        // Kill confirm: a falling thump and a two-note chime.
+        this.tone(0.24 * v, 0.2, 140, 45, 'sine', 0);
+        this.tone(0.13 * v, 0.16, 990, 980, 'triangle', 0, 0.05);
+        this.tone(0.13 * v, 0.28, 1480, 1470, 'triangle', 0, 0.13);
+        if (ev.head) this.tone(0.07 * v, 0.3, 2960, 2940, 'sine', 0, 0.13);
+        const s = this.place(ev, ear, null);
+        this.mf = s.mf;
+        this.tone(0.2 * v * s.gain, 0.4, 220, 45, 'sawtooth', s.pan);
+      } else if (ear && ev.id === ear.id) {
+        this.mf = 900;
+        this.tone(0.3 * v, 0.6, 180, 40, 'sawtooth', 0); this.hiss(0.22 * v, 0.5, 400, 'lowpass', 0);
+      } else {
+        this.tone(0.32 * v, 0.45, 220, 45, 'sawtooth', pan); this.hiss(0.2 * v, 0.3, 500, 'lowpass', pan);
+      }
+    }
+  }
+
+  RH.Sound = Sound;
+})(globalThis.RH = globalThis.RH || {});

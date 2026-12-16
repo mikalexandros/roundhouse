@@ -1,0 +1,423 @@
+// What sits on top of each player's view: health, ammo, hits, the yard plan.
+(function (RH) {
+  'use strict';
+
+  const MAP_W = 264, MAP_H = 165;
+  const el = (cls, parent, tag) => {
+    const e = document.createElement(tag || 'div');
+    if (cls) e.className = cls;
+    if (parent) parent.appendChild(e);
+    return e;
+  };
+  const text = (node, value) => { if (node.textContent !== String(value)) node.textContent = value; };
+
+  // Styles for the combat read-outs (hit marks, kill feed, ammo warning, reload bar).
+  // Kept here so the page's own sheet stays as it is; uses the page's fonts and colours.
+  const CSS = `
+.pane .mark { transform-origin: 0 0; }
+.pane .mark i { transition: none; }
+.pane .mark.head i { background: #fff; width: 17px; height: 3px; left: -8.5px; }
+.pane .mark.head i:nth-child(1) { transform: rotate(45deg) translateX(-17px); }
+.pane .mark.head i:nth-child(2) { transform: rotate(135deg) translateX(-17px); }
+.pane .mark.head i:nth-child(3) { transform: rotate(225deg) translateX(-17px); }
+.pane .mark.head i:nth-child(4) { transform: rotate(315deg) translateX(-17px); }
+.pane .mark.kill i { background: #ff2a1c; width: 18px; height: 3.5px; left: -9px; top: -1.75px; box-shadow: 0 0 0 1px rgba(0,0,0,.65), 0 0 6px rgba(255,40,20,.55); }
+.pane .mark.kill i:nth-child(1) { transform: rotate(45deg) translateX(-14px); }
+.pane .mark.kill i:nth-child(2) { transform: rotate(135deg) translateX(-14px); }
+.pane .mark.kill i:nth-child(3) { transform: rotate(225deg) translateX(-14px); }
+.pane .mark.kill i:nth-child(4) { transform: rotate(315deg) translateX(-14px); }
+.pane .cross i { transition: background-color .12s; }
+.pane .cross.hot i { background: #fff; }
+.pane .feed { position: absolute; top: 146px; left: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.pane.p1 .feed { left: auto; right: 12px; align-items: flex-end; }
+.pane.narrow .feed, .pane.short .feed { top: 108px; }
+.pane .feed div { white-space: nowrap; background: var(--grain), var(--iron); border-left: 3px solid var(--team); padding: 3px 8px 4px; font: 700 13px/1 var(--body); color: #d8ccb2; text-transform: uppercase; }
+.pane.p1 .feed div { border-left: 0; border-right: 3px solid var(--team); }
+.pane .feed div.mine { background: var(--grain), rgba(60, 44, 30, .9); }
+.pane .feed b { font: 400 14px/1 var(--display); font-weight: 400; }
+.pane .feed b.t0 { color: var(--p1); }
+.pane .feed b.t1 { color: var(--p2); }
+.pane .feed em { font-style: normal; color: #9e9380; padding: 0 6px; }
+.pane .feed em.hs { color: #ffcf2e; padding: 0 4px 0 0; }
+.pane.narrow .feed div { font-size: 11px; padding: 2px 6px 3px; }
+.pane.narrow .feed b { font-size: 12px; }
+.pane .ammo .n { transition: color .15s; }
+.pane .ammo.lowammo .n { color: #ff4a2e; }
+.pane .ammo.empty .n { color: #ff2a1c; }
+.pane .ammo .rl { display: block; height: 3px; margin-top: 4px; background: #0b0a09; opacity: 0; box-shadow: inset 0 1px 2px #000; }
+.pane .ammo .rl i { display: block; height: 100%; width: 0; background: var(--enamel); }
+.pane .ammo.reloading .rl { opacity: 1; }
+.pane .ammo.reloading .n { color: #8a8070; }
+`;
+  let styled = false;
+  function addStyle() {
+    if (styled || typeof document === 'undefined') return;
+    styled = true;
+    const s = document.createElement('style');
+    s.id = 'hud-combat';
+    s.textContent = CSS;
+    document.head.appendChild(s);
+  }
+
+  // How much each shot opens the crosshair, in pixels.
+  const KICK_PX = { pistol: 5, smg: 3.2, shotgun: 12, rifle: 10, launcher: 12, ray: 9, knol: 14 };
+
+  // The plan keeps the arena's shape; a wider or taller map is fitted inside the same box.
+  const planScale = (arena) => Math.min(MAP_W / arena.w, MAP_H / arena.h);
+
+  function planBase(arena) {
+    const c = RH.art.canvas(MAP_W, MAP_H), g = c.getContext('2d');
+    const k = planScale(arena);
+    g.fillStyle = 'rgba(14,12,11,.78)';
+    g.fillRect(0, 0, MAP_W, MAP_H);
+    g.translate(MAP_W / 2, MAP_H / 2);
+    g.scale(k, k);
+    if (arena.theme === 'beach') {
+      // Sand, and the sea along the south edge.
+      const shore = (arena.layout.beach && arena.layout.beach.shore) || arena.h / 2 - 150;
+      g.fillStyle = 'rgba(205,184,140,.16)';
+      g.fillRect(-arena.w / 2, -arena.h / 2, arena.w, shore + arena.h / 2);
+      g.fillStyle = 'rgba(70,112,124,.45)';
+      g.fillRect(-arena.w / 2, shore, arena.w, arena.h / 2 - shore);
+    }
+    RH.eachCopy(arena.layout, arena.layout.floors, (f) => {
+      g.save(); g.translate(f.x, f.y); g.rotate(((f.a || 0) * Math.PI) / 180);
+      g.fillStyle = 'rgba(230,220,192,.09)'; g.fillRect(-f.w / 2, -f.h / 2, f.w, f.h);
+      g.restore();
+    });
+    const draw = (o, fill) => {
+      g.fillStyle = fill;
+      g.beginPath();
+      if (o.circle) g.arc(o.x, o.y, Math.max(o.r, 9), 0, RH.TAU);
+      else o.pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])));
+      g.fill();
+    };
+    // Lintels and other raised solids are only a faint line: you walk under them.
+    for (const o of arena.statics) if (!o.bound && o.kind !== 'post') draw(o, o.base >= RH.BODY ? 'rgba(181,170,148,.3)' : o.height > 60 ? '#b5aa94' : '#6f685c');
+    for (const o of arena.crates) draw(o, '#8a683c');
+    if (arena.turntable) {
+      g.fillStyle = '#050404';
+      g.beginPath(); g.arc(0, 0, arena.turntable.radius, 0, RH.TAU); g.fill();
+      g.strokeStyle = '#d9a521'; g.lineWidth = 9; g.stroke();
+    }
+    return c;
+  }
+
+  class Hud {
+    constructor(root, arena) {
+      this.root = root;
+      this.arena = arena;
+      this.base = planBase(arena);
+      this.panes = [];
+      addStyle();
+    }
+
+    // New map: only the plan depends on it.
+    setArena(arena) {
+      if (arena === this.arena) return;
+      this.arena = arena;
+      this.base = planBase(arena);
+    }
+
+    // list: [{id, name, swapKey}]
+    setup(list) {
+      this.root.textContent = '';
+      this.panes = list.map((info) => {
+        const node = el('pane p' + info.id, this.root);
+        const scope = el('scope', node);
+        el('', scope, 'i');
+        const vig = el('vig', node);
+        const cross = el('cross', node);
+        for (let i = 0; i < 4; i++) el('', cross, 'i');
+        el('', cross, 'b');
+        const mark = el('mark', node);
+        for (let i = 0; i < 4; i++) el('', mark, 'i');
+        const arcs = el('arcs', node);
+        const nums = el('nums', node);
+        const map = el('map', node, 'canvas');
+        map.width = MAP_W;
+        map.height = MAP_H;
+        const banner = el('banner', node);
+        const bannerTop = el('', banner, 'b'), bannerSub = el('', banner, 'span');
+        const prompt = el('prompt', node);
+        const hp = el('hp', node);
+        const who = el('who', hp, 'span');
+        who.textContent = info.name;
+        const hpn = el('n', hp, 'b');
+        const bar = el('', el('track', hp), 'i');
+        const dash = el('', el('track thin', hp), 'i');
+        const ammo = el('ammo', node);
+        const count = el('n', ammo, 'b');
+        const gun = el('', ammo, 'span');
+        const reserve = el('', ammo, 'em');
+        const reloadBar = el('', el('rl', ammo, 'span'), 'i');
+        const chip = el('chip', node);
+        const feed = el('feed', node);
+        return {
+          id: info.id, name: info.name, swapKey: info.swapKey, switchKey: info.switchKey, scope, reserve, chip, node, vig, cross, mark, arcs: [], arcRoot: arcs, nums, numbers: [], map, g: map.getContext('2d'), banner, bannerTop, bannerSub, prompt, hpn, bar, dash, count, gun, hurt: 0, markT: 0, bannerT: 0, toast: '', toastT: 0,
+          ammo, reloadBar, feed, lines: [], markDur: 0.2, markKind: '', gap: 8, kick: 0, hot: 0, state: {},
+        };
+      });
+    }
+
+    layout(rects) {
+      this.panes.forEach((p, i) => {
+        const r = rects[i];
+        if (!r) return;
+        Object.assign(p.node.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
+        p.node.classList.toggle('narrow', r.w < 620);
+        p.node.classList.toggle('short', r.h < 420);
+        p.w = r.w;
+        p.h = r.h;
+      });
+    }
+
+    banner(pane, top, sub, seconds) {
+      text(pane.bannerTop, top);
+      text(pane.bannerSub, sub || '');
+      pane.bannerT = seconds;
+    }
+
+    consume(game, names) {
+      for (const e of game.events) {
+        for (const pane of this.panes) {
+          if (e.type === 'shot' && e.id === pane.id) {
+            pane.kick = Math.min(2.2, pane.kick + 1);
+            pane.kickPx = KICK_PX[e.weapon] || 5;
+          } else if (e.type === 'hit') {
+            if (e.id === pane.id) {
+              pane.hurt = Math.min(1, pane.hurt + e.dmg / 45);
+              const me = game.players[pane.id];
+              const from = Math.atan2(-e.dy, -e.dx);
+              // A hit from the same side refreshes that marker instead of stacking another.
+              let a = pane.arcs.find((q) => Math.abs(RH.wrapAngle(q.from - from)) < 0.35);
+              if (!a) {
+                a = { node: el('', pane.arcRoot, 'i'), from, t: 0, peak: 0 };
+                pane.arcs.push(a);
+                if (pane.arcs.length > 4) pane.arcs.shift().node.remove();
+              }
+              a.from = from;
+              a.t = 1.1 + Math.min(0.6, e.dmg / 60);
+              a.peak = Math.min(1, Math.max(a.peak, 0.5 + e.dmg / 50));
+              a.node.style.transform = `rotate(${RH.wrapAngle(from - me.aim)}rad)`;
+            } else if (e.from === pane.id) {
+              if (pane.markKind !== 'kill' || pane.markT <= 0) {
+                pane.markKind = e.head ? 'head' : 'hit';
+                pane.markDur = pane.markT = e.head ? 0.32 : 0.2;
+                pane.mark.classList.toggle('head', !!e.head);
+                pane.mark.classList.remove('kill');
+              }
+              pane.hot = 0.12;
+              let n = pane.numbers[pane.numbers.length - 1];
+              if (!n || n.age > 0.09) {
+                n = { node: el('', pane.nums, 'b'), age: 0, total: 0, head: false, drift: (Math.random() - 0.5) * 36 };
+                pane.numbers.push(n);
+              }
+              n.total += e.dmg;
+              n.head = n.head || e.head;
+              n.x = e.x; n.y = e.y; n.z = e.z;
+              n.node.textContent = Math.round(n.total);
+              n.node.className = n.head ? 'head' : '';
+            }
+          } else if (e.type === 'death') {
+            const weapon = e.weapon === 'blast' ? 'Blast' : RH.WEAPONS[e.weapon].name;
+            this.feedLine(pane, e, names, weapon);
+            if (e.by === pane.id && !e.self) {
+              pane.markKind = 'kill';
+              pane.markDur = pane.markT = 0.55;
+              pane.mark.classList.remove('head');
+              pane.mark.classList.add('kill');
+            }
+            if (e.id === pane.id) this.banner(pane, e.self ? 'Own goal' : 'Down', e.self ? 'Point to ' + names[e.by] : `${names[e.by]} · ${weapon}`, 2.4);
+            else if (e.by === pane.id) this.banner(pane, e.self ? 'Free point' : 'Kill', e.head ? 'Headshot' : weapon, 1.4);
+          } else if (e.type === 'pickup' && e.id === pane.id) {
+            pane.toast = e.item === 'knol' ? `${RH.LABEL.knol}  ·  ${pane.switchKey} to switch` : RH.LABEL[e.item];
+            pane.toastT = e.item === 'knol' ? 2.6 : 1.1;
+          } else if (e.type === 'knolhit' && e.id === pane.id) {
+            pane.toast = 'Blast landed  ·  recharge 5s';
+            pane.toastT = 1.6;
+          } else if (e.type === 'spawn' && e.id === pane.id) {
+            pane.hurt = 0;
+            pane.bannerT = 0;
+            for (const a of pane.arcs) a.node.remove();
+            pane.arcs.length = 0;
+          }
+        }
+      }
+    }
+
+    // One line in the kill feed: killer, weapon, victim. Own kills and deaths stand out.
+    feedLine(pane, e, names, weapon) {
+      const line = el('', null);
+      const who = (id) => { const b = el('t' + id, line, 'b'); b.textContent = names[id] || ''; };
+      if (e.self) {
+        who(e.id);
+        const w = el('', line, 'em'); w.textContent = weapon;
+      } else {
+        who(e.by);
+        const w = el('', line, 'em'); w.textContent = weapon;
+        if (e.head) { const h = el('hs', line, 'em'); h.textContent = '✕'; }
+        who(e.id);
+      }
+      if (e.by === pane.id || e.id === pane.id) line.className = 'mine';
+      pane.feed.appendChild(line);
+      pane.lines.push({ node: line, t: 5 });
+      while (pane.lines.length > 4) pane.lines.shift().node.remove();
+    }
+
+    update(game, view, dt) {
+      const M = RH.M;
+      const v = this.tmp || (this.tmp = new view.THREE.Vector3());
+      for (const pane of this.panes) {
+        const me = game.players[pane.id], foe = game.players[1 - pane.id];
+        const type = game.weaponOf(me), w = RH.WEAPONS[type];
+        const hp = Math.ceil(me.hp);
+        text(pane.hpn, hp);
+        pane.bar.style.width = hp + '%';
+        pane.node.classList.toggle('low', hp <= 35 && me.alive);
+        pane.dash.style.width = Math.round((1 - me.dashCd / RH.DASH_COOLDOWN) * 100) + '%';
+        const power = type === 'knol';
+        const wait = me.blastCool > 0 ? Math.ceil(me.blastCool) + 's' : 'Ready';
+        text(pane.count, power ? wait : me.weapon ? me.weapon.mag : me.pistolMag);
+        text(pane.gun, w.name);
+        text(pane.reserve, power ? '' : me.weapon ? '/ ' + (me.weapon.ammo - me.weapon.mag) : '/ ∞');
+        const chip = me.alive && me.blaster && !power;
+        text(pane.chip, chip ? `${pane.switchKey}  Knol-powerblast  ${wait}` : '');
+        pane.chip.style.opacity = chip ? 1 : 0;
+        pane.node.classList.toggle('dead', !me.alive);
+
+        pane.hurt = Math.max(0, pane.hurt - dt * 1.5);
+        const low = me.alive && me.hp < 40 ? (40 - me.hp) / 60 : 0;
+        pane.vig.style.opacity = me.alive ? Math.min(1, pane.hurt * 0.9 + low) : 0.75;
+
+        // The gap shows how far a shot can stray from the middle right now.
+        const eye = view.eyes[pane.id];
+        const reach = (pane.h / 2) / Math.tan((eye.camera.fov * Math.PI) / 360);
+        // The gap eases towards the true spread and opens briefly with each shot.
+        const target = 4 + Math.tan(game.spreadOf(me)) * reach;
+        pane.gap = dt > 0 ? pane.gap + (target - pane.gap) * Math.min(1, dt * 16) : target;
+        pane.kick *= Math.exp(-dt * 11);
+        const gap = Math.min(pane.h * 0.3, pane.gap + pane.kick * (pane.kickPx || 5) * (1 - me.ads * 0.6));
+        const aiming = me.alive && me.ads > 0.6;
+        const reloading = me.reload > 0;
+        const charging = me.charge > 0;
+        const recharging = power && me.blastCool > 0;
+        pane.cross.style.setProperty('--gap', gap.toFixed(1) + 'px');
+        const ring = reloading ? 1 - me.reload / w.reload : charging ? me.charge / w.charge : recharging ? 1 - me.blastCool / me.blastTotal : 0;
+        pane.cross.style.setProperty('--charge', (ring * 100).toFixed(0) + '%');
+        pane.cross.style.setProperty('--tint', power ? '#ff3a2a' : charging ? '#c6ff4f' : '#f6f0da');
+        pane.cross.classList.toggle('charging', reloading || charging || recharging);
+        pane.cross.classList.toggle('ads', aiming);
+        pane.cross.classList.toggle('power', power);
+        pane.scope.style.opacity = me.alive ? Math.min(1, (eye.scopeZ || 0) * 1.25).toFixed(3) : 0;
+        pane.node.classList.toggle('scoped', eye.scoped && me.alive);
+        // Hit marks pop in a little large, settle, and fade out at the end.
+        pane.markT = Math.max(0, pane.markT - dt);
+        const mk = pane.markDur > 0 ? pane.markT / pane.markDur : 0;
+        pane.mark.style.opacity = pane.markT > 0 ? Math.min(1, mk * 4).toFixed(2) : 0;
+        const pop = pane.markKind === 'kill' ? 0.45 : pane.markKind === 'head' ? 0.35 : 0.22;
+        pane.mark.style.transform = `scale(${(1 + pop * Math.pow(mk, 3)).toFixed(3)})`;
+        pane.hot = Math.max(0, pane.hot - dt);
+        pane.cross.classList.toggle('hot', pane.hot > 0);
+
+        for (let i = pane.arcs.length - 1; i >= 0; i--) {
+          const a = pane.arcs[i];
+          a.t -= dt;
+          if (a.t <= 0) { a.node.remove(); pane.arcs.splice(i, 1); continue; }
+          a.node.style.opacity = (Math.min(1, a.t * 1.4) * a.peak).toFixed(2);
+          a.node.style.transform = `rotate(${RH.wrapAngle(a.from - me.aim)}rad)`;
+        }
+
+        for (let i = pane.lines.length - 1; i >= 0; i--) {
+          const l = pane.lines[i];
+          l.t -= dt;
+          if (l.t <= 0) { l.node.remove(); pane.lines.splice(i, 1); continue; }
+          l.node.style.opacity = Math.min(1, l.t * 1.5).toFixed(2);
+        }
+
+        // Ammo: running low turns the count red; a reload shows a filling bar.
+        const mag = power ? 0 : me.weapon ? me.weapon.mag : me.pistolMag;
+        const full = power ? 0 : w.mag || (Number.isFinite(w.ammo) ? w.ammo : 0);
+        const lowAmmo = !power && me.alive && full > 1 && !reloading && mag <= Math.max(1, Math.ceil(full * 0.25));
+        pane.ammo.classList.toggle('lowammo', lowAmmo && mag > 0);
+        pane.ammo.classList.toggle('empty', lowAmmo && mag <= 0);
+        pane.ammo.classList.toggle('reloading', reloading && !!w.reload);
+        if (reloading && w.reload) pane.reloadBar.style.width = (RH.clamp(1 - me.reload / w.reload, 0, 1) * 100).toFixed(1) + '%';
+
+        const cam = view.eyes[pane.id].camera;
+        for (let i = pane.numbers.length - 1; i >= 0; i--) {
+          const n = pane.numbers[i];
+          n.age += dt;
+          if (n.age > 0.8) { n.node.remove(); pane.numbers.splice(i, 1); continue; }
+          v.set(n.x * M, n.z * M + 0.35, n.y * M).project(cam);
+          if (v.z > 1) { n.node.style.opacity = 0; continue; }
+          n.node.style.opacity = Math.min(1, (0.8 - n.age) * 3);
+          n.node.style.transform = `translate(${(v.x * 0.5 + 0.5) * pane.w + n.drift}px, ${(-v.y * 0.5 + 0.5) * pane.h - n.age * 46}px) translate(-50%, -50%)`;
+        }
+
+        // Banner: deaths and kills, then the countdown back.
+        pane.bannerT = Math.max(0, pane.bannerT - dt);
+        const showBanner = pane.bannerT > 0 || !me.alive;
+        pane.banner.style.opacity = showBanner ? 1 : 0;
+        if (!me.alive && pane.bannerT <= 0.8 && !game.over) {
+          text(pane.bannerTop, Math.max(1, Math.ceil(me.respawn)));
+          text(pane.bannerSub, 'Back in');
+        }
+
+        pane.toastT = Math.max(0, pane.toastT - dt);
+        let prompt = pane.toastT > 0 ? pane.toast : '';
+        if (!prompt && reloading) prompt = 'Reloading';
+        if (me.alive && me.weapon) {
+          for (const k of game.pickups) {
+            if (!k.active || k.gone || k.item === 'medkit' || k.item === 'knol' || k.item === me.weapon.type) continue;
+            if (RH.hypot(k.x - me.x, k.y - me.y) > RH.PICK_R) continue;
+            prompt = `${pane.swapKey}  Take ${RH.LABEL[k.item]}`;
+          }
+        }
+        if (!prompt && this.arena.turntable && game.turntable.state !== 'idle' && RH.hypot(me.x, me.y) < this.arena.turntable.radius + 70) prompt = 'Table turning';
+        text(pane.prompt, prompt);
+        pane.prompt.style.opacity = prompt ? 1 : 0;
+
+        this.plan(pane, game, me, foe);
+      }
+    }
+
+    plan(pane, game, me, foe) {
+      const g = pane.g, a = this.arena, k = planScale(a);
+      g.clearRect(0, 0, MAP_W, MAP_H);
+      g.drawImage(this.base, 0, 0);
+      g.save();
+      g.translate(MAP_W / 2, MAP_H / 2);
+      if (a.turntable) {
+        g.save();
+        g.rotate(game.turntable.angle);
+        g.fillStyle = game.turntable.state === 'idle' ? '#7a6243' : '#e8a91f';
+        g.fillRect(-(a.turntable.radius + 20) * k, (-a.turntable.deckWidth / 2) * k, (a.turntable.radius + 20) * 2 * k, a.turntable.deckWidth * k);
+        g.restore();
+      }
+      for (const p of game.pickups) {
+        if (!p.active || p.gone) continue;
+        g.fillStyle = p.item === 'knol' ? '#ff2a1c' : p.item === 'ray' ? '#c6ff4f' : p.item === 'medkit' ? '#ff5a48' : '#ffd27a';
+        const s = p.item === 'ray' || p.item === 'knol' ? 8 : 5;
+        g.fillRect(p.x * k - s / 2, p.y * k - s / 2, s, s);
+      }
+      // Firing gives your position away.
+      if (foe.alive && game.time - foe.shotAt < 1.3) {
+        g.globalAlpha = 1 - (game.time - foe.shotAt) / 1.3;
+        g.fillStyle = RH.TEAM[foe.id].main;
+        g.beginPath(); g.arc(foe.x * k, foe.y * k, 6, 0, RH.TAU); g.fill();
+        g.globalAlpha = 1;
+      }
+      g.translate(me.x * k, me.y * k);
+      g.rotate(me.aim);
+      g.fillStyle = RH.TEAM[me.id].main;
+      g.strokeStyle = '#0c0a09';
+      g.lineWidth = 2;
+      g.beginPath(); g.moveTo(10, 0); g.lineTo(-6, -6); g.lineTo(-3, 0); g.lineTo(-6, 6); g.closePath();
+      g.stroke(); g.fill();
+      g.restore();
+    }
+  }
+
+  RH.Hud = Hud;
+})(globalThis.RH = globalThis.RH || {});

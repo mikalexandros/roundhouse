@@ -1,0 +1,684 @@
+// Cameras, the guns in your own hands, split screen and the fly-round behind the menu.
+(function (RH) {
+  'use strict';
+
+  const RAD = Math.PI / 180;
+  const JUMP_SPEED = 240;
+
+  // Easing and timing helpers. Everything that follows a target uses exp damping with dt.
+  const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+  const smooth = (t) => t * t * (3 - 2 * t);
+  const smoother = (t) => t * t * t * (t * (t * 6 - 15) + 10);
+  const seg = (t, a, b) => smooth(clamp01((t - a) / (b - a)));
+  const hump = (t, a, b) => { const u = (t - a) / (b - a); return u <= 0 || u >= 1 ? 0 : Math.sin(Math.PI * u); };
+  const follow = (cur, to, rate, dt) => cur + (to - cur) * (1 - Math.exp(-rate * dt));
+  const passed = (prev, now, at) => prev < at && now >= at;
+  const backOut = (t) => { const c = 1.25, u = t - 1; return 1 + (c + 1) * u * u * u + c * u * u; };
+
+  // Damped springs: x is the offset, v its speed; w the natural frequency, z the damping ratio.
+  const spring = (w, z) => ({ x: 0, v: 0, w, z });
+  // A shove that peaks near `amount` whatever the stiffness.
+  const shove = (s, amount) => { s.v += amount * s.w * 2.3; };
+  function stepSprings(list, dt) {
+    if (dt <= 0) return;
+    const n = Math.min(16, Math.ceil(dt * 240)), h = dt / n;
+    for (let i = 0; i < list.length; i++) {
+      const s = list[i], k = s.w * s.w, c = 2 * s.z * s.w;
+      for (let j = 0; j < n; j++) { s.v += (-k * s.x - c * s.v) * h; s.x += s.v * h; }
+    }
+  }
+
+  // How each gun kicks in the hands (viewmodel) and how much it rocks the camera.
+  // w: spring stiffness (snappy for light guns, slow for heavy). Distances in metres, angles in radians.
+  const RECOIL = {
+    pistol:   { w: 24, back: 0.034, up: 0.006, side: 0.004, pitch: 0.13, yaw: 0.03, roll: 0.06, camP: 0.006, camY: 0.002, camR: 0.004 },
+    smg:      { w: 32, back: 0.017, up: 0.002, side: 0.003, pitch: 0.035, yaw: 0.016, roll: 0.022, camP: 0.0028, camY: 0.0016, camR: 0.003 },
+    shotgun:  { w: 15, back: 0.08, up: 0.018, side: 0.006, pitch: 0.27, yaw: 0.04, roll: 0.08, camP: 0.022, camY: 0.004, camR: 0.012 },
+    rifle:    { w: 16, back: 0.075, up: 0.012, side: 0.005, pitch: 0.19, yaw: 0.03, roll: 0.06, camP: 0.017, camY: 0.003, camR: 0.01 },
+    launcher: { w: 12, back: 0.1, up: 0.028, side: 0.006, pitch: 0.12, yaw: 0.03, roll: 0.05, camP: 0.022, camY: 0.004, camR: 0.012 },
+    ray:      { w: 16, back: 0.05, up: 0.01, side: 0.004, pitch: 0.13, yaw: 0.02, roll: 0.05, camP: 0.012, camY: 0.002, camR: 0.008 },
+    knol:     { w: 10, back: 0.13, up: 0.04, side: 0.01, pitch: 0.32, yaw: 0.05, roll: 0.1, camP: 0.035, camY: 0.006, camR: 0.02 },
+  };
+  // Magazine reloads: how far the gun rolls and tips to show the well, and where the free hand goes.
+  const MAG = {
+    pistol:   { roll: 0.55, pitch: 0.2, hx: -0.04, hy: -0.16, hz: 0.04, slide: 0.8 },
+    smg:      { roll: 0.42, pitch: 0.1, hx: -0.07, hy: -0.17, hz: 0.03, slide: 0.8 },
+    rifle:    { roll: 0.62, pitch: 0.08, hx: -0.12, hy: -0.15, hz: 0.03, slide: 0.76 },
+    launcher: { roll: 0.2, pitch: -0.18, hx: -0.3, hy: -0.06, hz: 0.04, slide: 2 },
+  };
+  // Aimed: how far out the gun is held, and the near clip that hides the stock lying along the sight line.
+  const ADS = {
+    pistol: { z: -0.5, near: 0 }, smg: { z: -0.56, near: 0.38 }, shotgun: { z: -0.54, near: 0.31 }, rifle: { z: -0.54, near: 0.3 },
+    launcher: { z: -0.64, near: 0.56 }, ray: { z: -0.6, near: 0 }, knol: { z: -0.56, near: 0 },
+  };
+  // Reload/animation channels: gun x y z, pitch yaw roll, free hand x y z, trigger hand x y z.
+  const CH = 12;
+  const setRect = (r, x, y, w, h) => { r.x = x; r.y = y; r.w = w; r.h = h; };
+
+  // Darkening drawn over each pane: aiming tunnel, the blink of putting an eye to the scope,
+  // and the soft shadow inside the scope that slides when the rifle moves.
+  const OVERLAY_VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+  const OVERLAY_FS = [
+    'uniform float uAspect, uTunnel, uBlink, uScope; uniform vec2 uOff; varying vec2 vUv;',
+    'void main() {',
+    '  vec2 p = (vUv - 0.5) * 2.0;',
+    '  if (uAspect > 1.0) p.x *= uAspect; else p.y /= uAspect;',
+    '  float d = length(p);',
+    '  float a = uTunnel * smoothstep(0.3, 1.6, d);',
+    '  float s = length(p - uOff);',
+    '  a = max(a, uScope * (smoothstep(0.6, 0.8, s) * 0.9 + smoothstep(0.0, 0.8, d) * 0.1));',
+    '  a = max(a, uBlink * (0.55 + 0.45 * smoothstep(0.0, 1.0, d)));',
+    '  gl_FragColor = vec4(0.0, 0.0, 0.0, clamp(a, 0.0, 1.0));',
+    '}',
+  ].join('\n');
+
+  class View {
+    constructor(canvas, arena) {
+      const THREE = window.THREE;
+      this.THREE = THREE;
+      this.arena = arena;
+      const renderer = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.4));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.shadowMap.autoUpdate = false;
+      renderer.shadowMap.needsUpdate = true;
+      renderer.autoClear = false;
+      // Film-like response so lamp pools roll off instead of clipping; sRGB out.
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      this.pmrem = new THREE.PMREMGenerator(renderer);
+      this.pickups = new Map();
+      this.buildWorld(arena);
+      this.eyes = [0, 1].map((id) => this.makeEye(id));
+      this.orbit = new THREE.PerspectiveCamera(50, 1.6, 0.2, 400);
+      this.orbitAngle = 0.9;
+      // Free camera for the dev hook: {x, y, z, yaw, pitch} in sim units, or null.
+      this.fly = null;
+      this.flyCam = new THREE.PerspectiveCamera(70, 1.6, 0.05, 400);
+      this.flyCam.rotation.order = 'YXZ';
+      this.w = this.h = 1;
+      this.time = 0;
+      this.seen = new Set();
+      this.rectCache = [{ x: 0, y: 0, w: 1, h: 1 }, { x: 0, y: 0, w: 1, h: 1 }];
+      this.overlayCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+      this.overlayScene = new THREE.Scene();
+      this.overlayMat = new THREE.ShaderMaterial({
+        uniforms: { uAspect: { value: 1 }, uTunnel: { value: 0 }, uBlink: { value: 0 }, uScope: { value: 0 }, uOff: { value: new THREE.Vector2() } },
+        vertexShader: OVERLAY_VS, fragmentShader: OVERLAY_FS, transparent: true, depthTest: false, depthWrite: false,
+      });
+      const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.overlayMat);
+      quad.frustumCulled = false;
+      this.overlayScene.add(quad);
+    }
+
+    // Everything that belongs to one map: the world, the two fighters, effects and pickups.
+    buildWorld(arena) {
+      const THREE = this.THREE;
+      this.arena = arena;
+      this.world = new RH.World(THREE, arena);
+      this.scene = this.world.scene;
+      // A world may set its own exposure and hand over a small scene for reflections.
+      if (this.renderer) {
+        this.renderer.toneMappingExposure = this.world.exposure || 1;
+        if (this.world.envScene && !this.scene.environment) {
+          this.scene.environment = this.pmrem.fromScene(this.world.envScene, 0.02).texture;
+          this.world.envScene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+          this.world.envScene = null;
+        }
+      }
+      this.fighters = [0, 1].map((id) => {
+        const f = RH.models.fighter(this.world.kit, id);
+        this.scene.add(f.root);
+        return f;
+      });
+      this.fx = new RH.Effects(THREE, this.scene, this.world.kit);
+      this.pickups.clear();
+    }
+
+    // Changes map on the same renderer. Eyes and the guns in hand are kept; the guns still
+    // hold materials from the first world's kit, which is fine because nothing here frees them.
+    setArena(arena) {
+      if (arena === this.arena) return;
+      const keep = new Set();
+      const mark = (o) => {
+        if (o.geometry) keep.add(o.geometry);
+        for (const m of [].concat(o.material || [])) { keep.add(m); if (m.map) keep.add(m.map); }
+      };
+      for (const e of this.eyes) e.vm.traverse(mark);
+      const textures = new Set();
+      this.scene.traverse((o) => {
+        if (o.geometry && !keep.has(o.geometry)) o.geometry.dispose();
+        for (const m of [].concat(o.material || [])) {
+          if (keep.has(m)) continue;
+          for (const k in m) if (m[k] && m[k].isTexture && !keep.has(m[k])) textures.add(m[k]);
+          if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k].value; if (v && v.isTexture && !keep.has(v)) textures.add(v); }
+          m.dispose();
+        }
+      });
+      for (const t of textures) t.dispose();
+      if (this.scene.background && this.scene.background.isTexture) this.scene.background.dispose();
+      if (this.scene.environment) this.scene.environment.dispose();
+      this.scene.clear();
+      this.buildWorld(arena);
+      this.renderer.shadowMap.needsUpdate = true;
+    }
+
+    makeEye(id) {
+      const THREE = this.THREE, kit = this.world.kit;
+      const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 400);
+      camera.rotation.order = 'YXZ';
+      const vm = new THREE.Scene();
+      // The guns are lit like the yard: cool moon from above-left, warm lamp bounce from the right,
+      // and enough fill to read the parts.
+      vm.add(new THREE.HemisphereLight(0x8494b8, 0x3a3028, 1.3));
+      const key = new THREE.DirectionalLight(0xb8c6e8, 1.5);
+      key.position.set(-0.6, 1, 0.7);
+      const warm = new THREE.DirectionalLight(0xffb070, 0.9);
+      warm.position.set(1, 0.2, -0.3);
+      vm.add(key, warm);
+      const flashLight = new THREE.PointLight(0xffb050, 0, 3, 1.5);
+      flashLight.position.set(0.12, -0.02, -0.75);
+      vm.add(flashLight);
+      const vmCam = new THREE.PerspectiveCamera(54, 1, 0.02, 12);
+      const rig = new THREE.Group();
+      vm.add(rig);
+      const sprite = (color, shape) => {
+        const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: kit.texture(shape || RH.art.puff(false)), color, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+        s.visible = false;
+        rig.add(s);
+        return s;
+      };
+      const eye = {
+        id, camera, vm, vmCam, rig, flashLight, flash: sprite(0xffc068, RH.art.flash()), charge: sprite(0xc6ff4f), guns: {}, type: null,
+        raise: 1, lower: 0, ads: 0, scoped: false, scopeZ: 0, blink: 0, aim: 0, pitch: 0, fov: 0, deadT: 0, yaw: 0, roll: 0,
+        amp: 0, tilt: 0, fwd: 0, dash: 0, air: 0, landed: 0, jumped: 0, lastShot: -9, prevReload: 0, reloadT: 0, shells: 1, shellAt: 0,
+        prevCool: 0, crank: 0, sinceShot: 9,
+        // Gun kick (position and rotation), mouse sway, jump/land body bounce, camera kick and camera dip.
+        kx: spring(24, 0.8), ky: spring(24, 0.8), kz: spring(24, 0.8), kp: spring(24, 0.62), kyw: spring(24, 0.62), kr: spring(24, 0.62),
+        sx: spring(9, 0.72), sy: spring(9, 0.72), vb: spring(11, 0.55), vr: spring(11, 0.55),
+        cp: spring(22, 0.85), cyw: spring(22, 0.85), cr: spring(18, 0.7), cl: spring(13, 0.68),
+        anim: new Float32Array(CH), animTo: new Float32Array(CH),
+      };
+      eye.springs = [eye.kx, eye.ky, eye.kz, eye.kp, eye.kyw, eye.kr, eye.sx, eye.sy, eye.vb, eye.vr, eye.cp, eye.cyw, eye.cr, eye.cl];
+      return eye;
+    }
+
+    // Puts a gun in the hands (made once per type and kept).
+    equip(eye, type) {
+      if (eye.type) eye.guns[eye.type].visible = false;
+      if (!eye.guns[type]) { eye.guns[type] = this.handGun(eye, type); eye.rig.add(eye.guns[type]); }
+      eye.guns[type].visible = true;
+      eye.type = type;
+      eye.raise = 0;
+      eye.lower = 0;
+      const r = RECOIL[type];
+      for (const s of [eye.kx, eye.ky, eye.kz]) s.w = r.w;
+      for (const s of [eye.kp, eye.kyw, eye.kr]) s.w = r.w * 0.9;
+      eye.cp.w = eye.cyw.w = 14 + r.w * 0.35;
+    }
+
+    // Weapon plus the two forearms holding it.
+    handGun(eye, type) {
+      const THREE = this.THREE, kit = this.world.kit;
+      const team = RH.TEAM[eye.id];
+      const coat = kit.flat(new THREE.Color(team.coat).getHex(), 0x100604), glove = kit.flat(0x2e2117, 0x080503), trim = kit.glow(new THREE.Color(team.main).getHex());
+      const group = new THREE.Group();
+      const gun = RH.models.weapon(kit, type);
+      // Guns are drawn smaller in hand so they do not fill the view.
+      const size = { pistol: 0.86, smg: 0.74, shotgun: 0.74, rifle: 0.7, launcher: 0.68, ray: 0.66, knol: 0.58 }[type];
+      gun.scale.setScalar(size);
+      group.add(gun);
+      const up = new THREE.Vector3(0, 1, 0);
+      const limbs = new THREE.Group();
+      group.add(limbs);
+      // The trigger hand and the free hand move on their own for reloads and bolt work.
+      const main = new THREE.Group(), support = new THREE.Group();
+      limbs.add(main, support);
+      let into = main;
+      const arm = (hx, hy, hz, dx, dy, dz) => {
+        const dir = new THREE.Vector3(dx, dy, dz).normalize();
+        const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.046, 0.42, 4, 12), coat);
+        sleeve.position.set(hx, hy, hz).addScaledVector(dir, 0.3);
+        sleeve.quaternion.setFromUnitVectors(up, dir);
+        const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.047, 0.008, 6, 16), trim);
+        cuff.position.set(hx, hy, hz).addScaledVector(dir, 0.1);
+        cuff.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
+        const hand = new THREE.Mesh(new THREE.CapsuleGeometry(0.033, 0.036, 4, 10), glove);
+        hand.position.set(hx, hy, hz);
+        hand.quaternion.setFromUnitVectors(up, dir);
+        into.add(sleeve, cuff, hand);
+      };
+      arm(-0.025 * size, -0.06 * size, 0.008, -1, -0.5, 0.42);
+      into = support;
+      if (type === 'knol') arm(0.25 * size, -0.12 * size, -0.012, -0.75, -0.55, -0.8);
+      else if (type === 'pistol' || type === 'ray') arm(-0.01 * size, -0.09 * size, -0.032, -0.75, -0.52, -0.82);
+      else arm((type === 'launcher' ? 0.24 : 0.28) * size, -0.035 * size, -0.012, -0.75, -0.55, -0.8);
+      group.rotation.y = Math.PI / 2;
+      group.userData.muzzle = gun.userData.muzzle * size;
+      group.userData.bore = gun.userData.height * size;
+      group.userData.sight = gun.userData.sight * size;
+      group.userData.animate = gun.userData.animate;
+      group.userData.limbs = limbs;
+      group.userData.main = main;
+      group.userData.support = support;
+      group.userData.size = size;
+      return group;
+    }
+
+    resize(w, h) {
+      this.w = Math.max(1, w);
+      this.h = Math.max(1, h);
+      this.renderer.setSize(this.w, this.h, false);
+    }
+
+    // Screen areas in CSS pixels from the top left.
+    rects(count, stacked) {
+      const w = this.w, h = this.h;
+      if (count < 2) return [{ x: 0, y: 0, w, h }];
+      if (stacked) { const a = Math.floor(h / 2) - 1; return [{ x: 0, y: 0, w, h: a }, { x: 0, y: a + 3, w, h: h - a - 3 }]; }
+      const a = Math.floor(w / 2) - 1;
+      return [{ x: 0, y: 0, w: a, h }, { x: a + 3, y: 0, w: w - a - 3, h }];
+    }
+
+    // Same areas written into kept objects, for the per-frame render.
+    rectsInto(count, stacked) {
+      const w = this.w, h = this.h, c = this.rectCache, A = c[0], B = c[1];
+      if (count < 2) setRect(A, 0, 0, w, h);
+      else if (stacked) { const a = Math.floor(h / 2) - 1; setRect(A, 0, 0, w, a); setRect(B, 0, a + 3, w, h - a - 3); }
+      else { const a = Math.floor(w / 2) - 1; setRect(A, 0, 0, a, h); setRect(B, a + 3, 0, w - a - 3, h); }
+      return c;
+    }
+
+    reset() {
+      this.fx.clear();
+      for (const p of this.pickups.values()) this.scene.remove(p.root);
+      this.pickups.clear();
+      for (const f of this.fighters) f.revive();
+      for (const e of this.eyes) {
+        e.deadT = 0; e.raise = 0; e.lower = 0; e.landed = e.jumped = 0; e.blink = 0; e.scopeZ = 0; e.scoped = false;
+        for (const s of e.springs) s.x = s.v = 0;
+        e.anim.fill(0);
+      }
+      this.renderer.shadowMap.needsUpdate = true;
+    }
+
+    syncPickups(game, dt) {
+      const M = RH.M, seen = this.seen;
+      seen.clear();
+      for (const k of game.pickups) {
+        if (k.gone) continue;
+        seen.add(k.id);
+        let p = this.pickups.get(k.id);
+        if (!p) {
+          p = RH.models.pickup(this.world.kit, k.item);
+          this.scene.add(p.root);
+          this.pickups.set(k.id, p);
+        }
+        p.root.position.set(k.x * M, 0, k.y * M);
+        const on = k.active;
+        p.spin.visible = p.halo.visible = p.tag.visible = on;
+        p.ringMat.opacity = on ? 0.9 : 0.28;
+        p.fill.scale.setScalar(on ? 1 : Math.max(0.02, 1 - k.timer / RH.RESPAWN[k.item]));
+        p.fill.material.opacity = on ? 0.16 + 0.08 * Math.sin(this.time * 4) : 0.14;
+        const model = p.spin.children[0];
+        if (model.userData.animate) model.userData.animate(dt, 1, 0);
+        if (on) {
+          p.spin.rotation.y += dt * 1.4;
+          p.spin.position.y = 0.72 + Math.sin(this.time * 2.4 + k.id) * 0.06;
+        }
+        // Dropped guns blink before they vanish.
+        if (k.dropped && k.ttl < 3) p.spin.visible = Math.floor(k.ttl * 6) % 2 === 0;
+      }
+      for (const [id, p] of this.pickups) if (!seen.has(id)) { this.scene.remove(p.root); this.pickups.delete(id); }
+    }
+
+    // Reload motions, bolt work, the Knol crank and charge tremble, written as offsets into o:
+    // gun x y z, pitch yaw roll, free hand x y z, trigger hand x y z (hands in gun space, x forward).
+    animate(eye, p, game, vt, w, a, dt, o) {
+      const reloading = p.alive && p.reload > 0 && !!w.reload && vt === game.weaponOf(p);
+      if (reloading && (eye.prevReload <= 0 || p.reload > eye.prevReload + 1e-4)) {
+        // A reload has just begun: count the shells that go in.
+        const mag = w.mag || 1;
+        eye.shells = RH.clamp(mag - game.loaded(p), 1, mag);
+        eye.reloadT = 0;
+      }
+      eye.prevReload = p.alive ? p.reload : 0;
+      const rt = reloading ? 1 - p.reload / w.reload : 0, prev = eye.reloadT;
+      if (reloading && vt === 'shotgun') {
+        // Break open nose-down, thumb shells in one at a time, snap it shut.
+        const open = seg(rt, 0, 0.12) * (1 - seg(rt, 0.86, 0.96));
+        o[3] -= 0.32 * open; o[5] -= 0.22 * open; o[1] -= 0.03 * open; o[0] -= 0.045 * open; o[2] -= 0.01 * open;
+        if (passed(prev, rt, 0.1)) { shove(eye.kp, -0.09); shove(eye.ky, -0.008); }
+        if (passed(prev, rt, 0.9)) { shove(eye.kp, 0.14); shove(eye.ky, 0.012); shove(eye.kr, 0.05); }
+        const n = eye.shells, u = ((rt - 0.15) / 0.67) * n, was = ((prev - 0.15) / 0.67) * n;
+        if (u > 0 && u < n) {
+          const dip = Math.sin(Math.PI * (u - Math.floor(u)));
+          o[6] -= 0.05 * dip; o[7] -= 0.13 * dip * dip; o[8] += 0.03 * dip;
+        }
+        if (was >= 0 && Math.floor(u) > Math.floor(was) && Math.floor(u) <= n) { shove(eye.kp, -0.035); shove(eye.ky, -0.005); shove(eye.kz, 0.008); }
+      } else if (reloading && MAG[vt]) {
+        // Roll the gun to show the well, free hand drops the old mag and brings a new one, then rack.
+        const m = MAG[vt];
+        const pose = seg(rt, 0, 0.16) * (1 - seg(rt, 0.84, 1));
+        const out = seg(rt, 0.18, 0.38) * (1 - seg(rt, 0.46, 0.66));
+        o[5] -= m.roll * pose; o[3] += m.pitch * pose; o[0] -= 0.035 * pose; o[1] += 0.02 * pose; o[2] += 0.035 * pose;
+        o[6] += m.hx * out; o[7] += m.hy * out; o[8] += m.hz * out;
+        if (passed(prev, rt, 0.24)) { shove(eye.ky, -0.01); shove(eye.kr, -0.05); }
+        if (passed(prev, rt, 0.64)) { shove(eye.ky, 0.014); shove(eye.kp, 0.07); shove(eye.kr, 0.04); }
+        if (passed(prev, rt, m.slide)) { shove(eye.kz, 0.022); shove(eye.kr, 0.05); }
+        if (passed(prev, rt, m.slide + 0.06)) { shove(eye.kz, -0.016); shove(eye.kp, 0.04); }
+        const rack = hump(rt, m.slide - 0.09, m.slide + 0.1);
+        if (vt === 'rifle') { o[9] -= 0.05 * rack; o[10] += 0.05 * rack; o[11] += 0.045 * rack; }
+        else if (vt !== 'launcher') { o[6] -= 0.05 * rack; o[7] += 0.045 * rack; }
+      }
+      eye.reloadT = rt;
+
+      // The rifle's bolt is worked after every shot.
+      const ts = game.time - p.shotAt;
+      if (vt === 'rifle' && p.alive && !reloading && ts < 0.85) {
+        const loose = 1 - a * 0.85, b = hump(ts, 0.22, 0.78) * loose;
+        o[5] += 0.2 * b; o[1] += 0.008 * b; o[9] -= 0.04 * b; o[10] += 0.05 * b; o[11] += 0.05 * b;
+        if (passed(eye.sinceShot, ts, 0.36)) shove(eye.kz, 0.012 * loose);
+        if (passed(eye.sinceShot, ts, 0.6)) { shove(eye.kz, -0.01 * loose); shove(eye.kr, -0.03 * loose); }
+      }
+      eye.sinceShot = ts;
+
+      // The Knol-powerblast is cranked back up after a blast.
+      if (vt === 'knol' && p.alive) {
+        if (p.blastCool > 0) {
+          const since = game.time - p.shotAt;
+          const env = seg(since, 0.35, 0.65) * (1 - seg(since, 1.7, 2.2));
+          eye.crank += dt * 14 * env;
+          const c = Math.cos(eye.crank), s = Math.sin(eye.crank);
+          o[6] += 0.035 * c * env; o[7] += 0.035 * s * env; o[5] += (0.14 + 0.025 * s) * env; o[1] += 0.006 * s * env; o[3] -= 0.05 * env;
+        }
+        if (eye.prevCool > 0 && p.blastCool <= 0) { shove(eye.kp, 0.06); shove(eye.ky, 0.008); }
+      }
+      eye.prevCool = p.blastCool;
+
+      // Charging guns pull in and shiver.
+      if (p.alive && p.charge > 0 && w.charge) {
+        const c = Math.min(1, p.charge / w.charge), tt = this.time;
+        const j = c * c * 0.0022 * (vt === 'knol' ? 1.6 : 1);
+        o[0] += Math.sin(tt * 83) * j; o[1] += Math.sin(tt * 67 + 1) * j; o[2] += 0.018 * c; o[3] -= 0.025 * c; o[5] += Math.sin(tt * 59) * j * 4;
+      }
+    }
+
+    updateEye(eye, game, dt) {
+      const M = RH.M, p = game.players[eye.id], foe = game.players[1 - eye.id];
+      const type = game.weaponOf(p);
+      // Switching: the old gun drops out of view first, then the new one is drawn.
+      if (!eye.type) this.equip(eye, type);
+      else if (type !== eye.type) {
+        if (!p.alive || eye.raise < 0.4) this.equip(eye, type);
+        else { eye.lower += dt / 0.11; if (eye.lower >= 1) this.equip(eye, type); }
+      } else eye.lower = Math.max(0, eye.lower - dt / 0.11);
+      const vt = eye.type, w = RH.WEAPONS[vt], R = RECOIL[vt];
+      const gun = eye.guns[vt].userData;
+      eye.raise = Math.min(1, eye.raise + dt / (vt === 'knol' ? 0.42 : vt === 'pistol' ? 0.26 : 0.34));
+      const t = this.time;
+
+      // Sights: the sim's linear ramp, eased so the gun accelerates out and settles in.
+      const a = smoother(p.alive && vt === type ? p.ads : 0);
+
+      // Walking bob locked to the footsteps: one dip per step, a sideways swing every two.
+      const speed = RH.hypot(p.vx, p.vy);
+      const moving = p.ground && p.dashT <= 0 ? Math.min(1, speed / RH.SPEED) : 0;
+      eye.amp = follow(eye.amp, moving, moving > eye.amp ? 10 : 6, dt);
+      const amp = eye.amp * (1 - a * 0.8);
+      const step = p.walk / 62, fall = Math.abs(Math.cos(Math.PI * step)), sway = Math.cos(Math.PI * step);
+      const dipY = fall * fall;
+
+      // Mouse sway: the gun lags behind turns and springs back.
+      const aim = p.alive ? p.input.aim : p.aim, pitch = p.alive ? p.input.pitch : 0;
+      let da = RH.wrapAngle(aim - eye.aim), dq = pitch - eye.pitch;
+      if (Math.abs(da) > 0.6 || Math.abs(dq) > 0.6) da = dq = 0;
+      eye.aim = aim; eye.pitch = pitch;
+      const gain = 7.5 * (1 - a * 0.75);
+      eye.sx.v += RH.clamp(-da, -0.08, 0.08) * gain;
+      eye.sy.v += RH.clamp(-dq, -0.08, 0.08) * gain;
+
+      // Strafe lean, forward push, dash, air.
+      const lat = (p.vx * -Math.sin(aim) + p.vy * Math.cos(aim)) / RH.SPEED;
+      const fwd = (p.vx * Math.cos(aim) + p.vy * Math.sin(aim)) / RH.SPEED;
+      eye.tilt = follow(eye.tilt, p.dashT > 0 ? 0 : RH.clamp(lat, -1.2, 1.2), 8, dt);
+      eye.fwd = follow(eye.fwd, p.dashT > 0 ? 0 : RH.clamp(fwd, -1.2, 1.2), 6, dt);
+      eye.dash = follow(eye.dash, p.alive && p.dashT > 0 ? 1 : 0, p.dashT > 0 ? 24 : 7, dt);
+      eye.air = follow(eye.air, p.ground ? 0 : RH.clamp(-p.vz / JUMP_SPEED, -1, 1), 8, dt);
+      if (!p.ground) eye.fallV = Math.min(eye.fallV || 0, p.vz); else if (!eye.landed) eye.fallV = 0;
+      if (eye.jumped) { shove(eye.vb, -0.016); shove(eye.vr, -0.05); eye.jumped = 0; }
+      if (eye.landed) {
+        const hard = RH.clamp(-(eye.fallV || -240) / 300, 0.5, 1.6);
+        shove(eye.vb, -0.026 * hard); shove(eye.vr, -0.06 * hard); shove(eye.cl, -0.045 * hard); shove(eye.cp, -0.01 * hard);
+        eye.landed = 0; eye.fallV = 0;
+      }
+
+      // Shots: kick in the hands and a separate, smaller rock of the camera.
+      if (!game.over && p.alive && p.shotAt !== eye.lastShot && game.time - p.shotAt < 0.12) {
+        const g = 1 - a * 0.5, gr = 1 - a * 0.62, side = Math.random() * 2 - 1;
+        shove(eye.kz, R.back * g); shove(eye.ky, R.up * g); shove(eye.kx, R.side * side * g);
+        shove(eye.kp, R.pitch * gr); shove(eye.kyw, R.yaw * (Math.random() * 2 - 1) * gr); shove(eye.kr, R.roll * (Math.random() * 2 - 1) * gr);
+        shove(eye.cp, R.camP); shove(eye.cyw, R.camY * side); shove(eye.cr, R.camR * (Math.random() * 2 - 1));
+      }
+      eye.lastShot = p.shotAt;
+
+      const to = eye.animTo, an = eye.anim;
+      to.fill(0);
+      this.animate(eye, p, game, vt, w, a, dt, to);
+      const ease = 1 - Math.exp(-28 * dt);
+      for (let i = 0; i < CH; i++) an[i] += (to[i] - an[i]) * ease;
+
+      stepSprings(eye.springs, dt);
+      eye.sx.x = RH.clamp(eye.sx.x, -0.04, 0.04);
+      eye.sy.x = RH.clamp(eye.sy.x, -0.04, 0.04);
+
+      // Draw / put away: the gun swings up from below with a slight overshoot.
+      let low = 1 - backOut(eye.raise);
+      if (eye.lower > 0) low = Math.max(low, smooth(eye.lower));
+      const loose = 1 - a * 0.85, still = 1 - a * 0.7;
+      const br = Math.sin(t * 1.7), br2 = Math.sin(t * 0.85 + 1.3), arc = Math.sin(Math.PI * a);
+      const small = vt === 'pistol';
+      const hipX = small ? 0.14 : 0.17, hipY = small ? -0.15 : -0.165, hipZ = small ? -0.52 : -0.5;
+      // The sight line runs through the middle of the screen for every gun.
+      const adsY = -gun.sight, adsZ = ADS[vt].z;
+      const dash = eye.dash * (1 - a);
+      eye.rig.position.set(
+        hipX * (1 - a) + (eye.sx.x + 0.009 * amp * sway - eye.tilt * 0.007 + 0.0012 * br2 * still) * loose + an[0] + eye.kx.x + 0.04 * low - 0.03 * dash,
+        hipY + (adsY - hipY) * a - 0.012 * arc + (eye.sy.x - 0.011 * amp * dipY + 0.0022 * br * still + eye.air * 0.012 + eye.vb.x) * loose + an[1] + eye.ky.x - 0.26 * low - 0.04 * dash,
+        hipZ + (adsZ - hipZ) * a + (eye.fwd * 0.012 + 0.004 * amp * dipY) * loose + an[2] + eye.kz.x + 0.03 * low + 0.03 * dash);
+      eye.rig.rotation.set(
+        0.02 * (1 - a) + (eye.sy.x * 1.4 + eye.vr.x + eye.air * 0.03 + 0.004 * br2 * still - 0.012 * amp * dipY) * loose + an[3] + eye.kp.x - 0.85 * low - 0.16 * dash,
+        0.11 * (1 - a) + (eye.sx.x * 1.6 + 0.008 * amp * sway) * loose + an[4] + eye.kyw.x + 0.1 * dash,
+        (eye.sx.x * 1.8 + 0.014 * amp * sway - eye.tilt * 0.05) * loose + an[5] + eye.kr.x + 0.06 * arc + 0.35 * low + 0.42 * dash);
+      // The arms drop out of the sight picture when aiming; hands follow the reload.
+      gun.limbs.position.y = -a * 0.075;
+      gun.support.position.set(an[6], an[7], an[8]);
+      gun.main.position.set(an[9], an[10], an[11]);
+      if (gun.animate) gun.animate(dt, 1 - p.blastCool / p.blastTotal, vt === 'knol' ? p.charge / w.charge : 0);
+      eye.ads = a;
+      eye.vmCam.fov = 54 - a * (vt === 'rifle' ? 6 : 4);
+      const a4 = a * a * a * a;
+      eye.vmCam.near = 0.02 + Math.max(0, ADS[vt].near - 0.02) * a4;
+
+      // Rifle: the eye meets the scope, a blink, then the overlay and the real zoom.
+      const wasScoped = eye.scoped;
+      eye.scoped = p.alive && vt === 'rifle' && a > 0.93 && eye.lower === 0;
+      if (eye.scoped !== wasScoped) eye.blink = Math.max(eye.blink, eye.scoped ? 0.9 : 0.5);
+      eye.blink *= Math.exp(-dt * 9);
+      eye.scopeZ = follow(eye.scopeZ, eye.scoped ? 1 : 0, 22, dt);
+      if (vt === 'rifle') { const base = 1 - 0.14 * a; eye.zoom = base + (w.zoom - base) * eye.scopeZ; }
+      else eye.zoom = 1 + (w.zoom - 1) * a;
+
+      const power = vt === 'knol';
+      const firing = !game.over && p.alive && p.shotType === vt && game.time - p.shotAt < (power ? 0.16 : 0.055);
+      eye.flash.visible = firing && vt !== 'ray';
+      if (eye.flash.visible && dt > 0) {
+        const size = (power ? 0.7 : vt === 'shotgun' || vt === 'launcher' ? 0.34 : 0.2) * (0.8 + Math.random() * 0.4) * (1 - a * 0.5);
+        eye.flash.material.color.setHex(power ? 0xff3818 : 0xffc068);
+        eye.flash.position.set(0, gun.bore + 0.005, -gun.muzzle - 0.04);
+        eye.flash.scale.set(size * (0.9 + Math.random() * 0.3), size, 1);
+        eye.flash.material.rotation = Math.random() * Math.PI * 2;
+      }
+      eye.flashLight.intensity = firing ? (power ? 5 : 2.2) : p.charge > 0 ? 1.4 : 0;
+      eye.flashLight.color.setHex(vt === 'ray' ? 0xb0ff40 : power ? 0xff3818 : 0xffb050);
+      eye.charge.visible = !game.over && p.alive && p.charge > 0 && vt === type;
+      if (eye.charge.visible) {
+        const size = 0.06 + (p.charge / w.charge) * (power ? 0.34 : 0.2) + Math.random() * 0.03;
+        eye.charge.material.color.setHex(power ? 0xff4020 : 0xc6ff4f);
+        eye.charge.position.set(0, gun.bore, -gun.muzzle);
+        eye.charge.scale.set(size, size, 1);
+      }
+
+      const cam = eye.camera;
+      const shake = dt > 0 ? this.fx.shakeAt(p.x * M, p.y * M) * 0.035 + (game.turntable.state === 'turn' ? 0.0022 : 0) + p.flash * 0.008 : 0;
+      const jx = (Math.random() - 0.5) * shake, jy = (Math.random() - 0.5) * shake;
+      if (p.alive) {
+        eye.deadT = 0;
+        eye.yaw = -aim - Math.PI / 2;
+        eye.roll = follow(eye.roll, -RH.clamp(lat, -1.5, 1.5) * 0.012, 10, dt);
+        // A scoped rifle breathes a little.
+        const sc = eye.scopeZ;
+        const bx = (Math.sin(t * 0.9) * 0.0006 + Math.sin(t * 2.3) * 0.00015) * sc;
+        const by = (Math.sin(t * 1.3 + 0.4) * 0.0005 + amp * dipY * 0.0008) * sc;
+        cam.position.set(p.x * M, (p.z + RH.EYE) * M - dipY * 0.016 * amp + br * 0.0012 * (1 - a) + eye.cl.x, p.y * M);
+        // The view rides the recoil; the sights go where the shots will.
+        cam.rotation.set(pitch + p.punchP + eye.cp.x + by + jx, eye.yaw - p.punchY + eye.cyw.x + bx + jy, eye.roll * (1 - a) + eye.cr.x + 0.0022 * amp * sway);
+      } else {
+        // Slump and turn to whoever did it.
+        eye.deadT += dt;
+        const k = Math.min(1, eye.deadT * 2.2);
+        const to = -Math.atan2(foe.y - p.y, foe.x - p.x) - Math.PI / 2;
+        eye.yaw += RH.wrapAngle(to - eye.yaw) * (1 - Math.exp(-dt * 3));
+        const floor = Math.max(game.floorBelow(p.x, p.y), 0) * M;
+        cam.position.set(p.x * M, floor + (RH.EYE * M) * (1 - k * k * 0.7), p.y * M);
+        cam.rotation.set(-0.08 * k, eye.yaw, 0.32 * k);
+      }
+      const rush = p.alive && p.dashT > 0;
+      eye.fov = follow(eye.fov, rush ? 11 : 0, rush ? 16 : 7, dt);
+    }
+
+    // ?dev&hitbox only: wireframe hitboxes over the fighters (RH.HitboxDebug in fx.js).
+    drawHitboxes(game) {
+      if (this.hbDebug === undefined) this.hbDebug = RH.HitboxDebug && RH.HitboxDebug.wanted() ? new RH.HitboxDebug(this.THREE) : null;
+      if (this.hbDebug) this.hbDebug.update(game, this.scene);
+    }
+
+    pointScale(camera, heightPx) {
+      const s = (heightPx * this.renderer.getPixelRatio()) / (2 * Math.tan((camera.fov * RAD) / 2));
+      this.fx.glows.material.uniforms.scale.value = s;
+      this.fx.smoke.material.uniforms.scale.value = s;
+    }
+
+    // ids: which players get a view. None means the attract fly-round.
+    render(game, ids, stacked, dt) {
+      const renderer = this.renderer, M = RH.M;
+      this.time += dt;
+      for (const e of game.events) {
+        const eye = this.eyes[e.id];
+        if (!eye) continue;
+        if (e.type === 'land') { eye.landed = 1; if (e.v > 0) eye.fallV = Math.min(eye.fallV || 0, -e.v); }
+        else if (e.type === 'jump') eye.jumped = 1;
+        else if (e.type === 'hit' && e.from !== e.id) {
+          // Flinch: the view rolls away from the side the hit came from and nods back.
+          const p = game.players[e.id], k = RH.clamp(e.dmg / 40, 0.3, 1.6) * (1 - 0.5 * eye.ads);
+          const side = (e.dx || 0) * -Math.sin(p.aim) + (e.dy || 0) * Math.cos(p.aim);
+          shove(eye.cr, side * 0.03 * k); shove(eye.cp, 0.012 * k); shove(eye.cyw, -side * 0.006 * k);
+        }
+      }
+      if (this.world.sync(game, this.time)) renderer.shadowMap.needsUpdate = true;
+      this.fx.consume(game);
+      for (const e of game.events) {
+        if (e.type === 'death') this.fighters[e.id].die(e.dx, e.dy);
+        else if (e.type === 'hit' && this.fighters[e.id].hit) this.fighters[e.id].hit(e.dx, e.dy, e.dmg, e.head);
+      }
+      this.fx.update(game, dt);
+      this.fighters.forEach((f, i) => {
+        const p = game.players[i];
+        f.pose(p, dt, game.floorBelow(p.x, p.y), game);
+      });
+      this.drawHitboxes(game);
+      this.syncPickups(game, dt);
+
+      renderer.setScissorTest(true);
+      if (this.fly) {
+        const f = this.fly, cam = this.flyCam;
+        cam.aspect = this.w / this.h;
+        cam.updateProjectionMatrix();
+        cam.position.set(f.x * M, f.z * M, f.y * M);
+        cam.rotation.set(f.pitch || 0, -(f.yaw || 0) - Math.PI / 2, 0);
+        for (const fi of this.fighters) fi.root.visible = true;
+        renderer.setViewport(0, 0, this.w, this.h);
+        renderer.setScissor(0, 0, this.w, this.h);
+        this.pointScale(cam, this.h);
+        renderer.clear();
+        renderer.render(this.scene, cam);
+        return;
+      }
+      if (!ids.length) {
+        this.orbitAngle += dt * 0.055;
+        const cam = this.orbit, a = this.orbitAngle;
+        cam.aspect = this.w / this.h;
+        cam.position.set(Math.cos(a) * 25, 15 + Math.sin(a * 0.7) * 3, Math.sin(a) * 17);
+        cam.lookAt(0, 0, 0);
+        cam.updateProjectionMatrix();
+        for (const f of this.fighters) f.root.visible = true;
+        renderer.setViewport(0, 0, this.w, this.h);
+        renderer.setScissor(0, 0, this.w, this.h);
+        this.pointScale(cam, this.h);
+        renderer.clear();
+        renderer.render(this.scene, cam);
+        return;
+      }
+      const rects = this.rectsInto(ids.length, stacked);
+      if (ids.length > 1) {
+        renderer.setViewport(0, 0, this.w, this.h);
+        renderer.setScissor(0, 0, this.w, this.h);
+        renderer.setClearColor(0x0c0a09);
+        renderer.clear();
+      }
+      for (let n = 0; n < ids.length; n++) {
+        const id = ids[n], r = rects[n], eye = this.eyes[id], cam = eye.camera;
+        this.updateEye(eye, game, dt);
+        const aspect = r.w / r.h;
+        const fit = (2 * Math.atan(Math.tan(50 * RAD) / aspect)) / RAD;
+        cam.aspect = eye.vmCam.aspect = aspect;
+        // Aiming narrows the view (eased with the sights; the rifle's real zoom waits for the scope).
+        const alive = game.players[id].alive;
+        cam.fov = (2 * Math.atan(Math.tan((RH.clamp(fit, 54, 76) * RAD) / 2) * (alive ? eye.zoom : 1))) / RAD + eye.fov;
+        cam.updateProjectionMatrix();
+        eye.vmCam.updateProjectionMatrix();
+        this.fighters[id].root.visible = false;
+        this.fighters[1 - id].root.visible = true;
+        const y = this.h - r.y - r.h;
+        renderer.setViewport(r.x, y, r.w, r.h);
+        renderer.setScissor(r.x, y, r.w, r.h);
+        this.pointScale(cam, r.h);
+        renderer.clear();
+        renderer.render(this.scene, cam);
+        if (!alive) continue;
+        if (!eye.scoped) {
+          renderer.clearDepth();
+          renderer.render(eye.vm, eye.vmCam);
+        }
+        // Aiming tunnel, scope blink and the scope's sliding edge shadow.
+        const rifle = eye.type === 'rifle';
+        const tunnel = rifle ? (eye.scoped ? 0 : seg(eye.ads, 0.45, 0.93) * 0.85) : eye.ads * 0.2;
+        const scope = eye.scopeZ;
+        if (tunnel + eye.blink + scope > 0.004) {
+          const u = this.overlayMat.uniforms;
+          u.uAspect.value = aspect;
+          u.uTunnel.value = tunnel;
+          u.uBlink.value = eye.blink;
+          u.uScope.value = scope;
+          u.uOff.value.set(
+            RH.clamp(eye.sx.x * 14 + eye.kx.x * 8 + eye.kyw.x * 0.6, -0.3, 0.3),
+            RH.clamp(eye.sy.x * 14 + eye.ky.x * 6 + eye.kp.x * 0.5 + eye.vb.x * 4 - eye.cl.x * 2, -0.3, 0.3));
+          renderer.render(this.overlayScene, this.overlayCam);
+        }
+      }
+    }
+  }
+
+  RH.View = View;
+})(globalThis.RH = globalThis.RH || {});
