@@ -40,6 +40,15 @@ The middle of the map leans towards the strong stuff. Medkits and the Knol stay 
   A dancer puts the weapon away and runs through two or three routines on the beat (disco point, running man,
   robot, arm wave, hype jumps), cross-fading between them. The dancer's camera pulls out in front so they watch
   themselves dance, then swings back just before it ends. The hitboxes follow the dance.
+- **Skeleton Gun** (rare, green): a gun made of a body. A femur barrel, a spine of vertebrae along the top, a ribcage
+  under it holding a green soul (its size shows the ammo left), a forearm grip with a curled-finger trigger guard and
+  a skull for a stock with burning eye sockets. Drawn, the loose bones fly in and click together; each shot ripples
+  down the spine, flares the ribs and sets the jaw chattering. It fires a howling green ghost skull (24 damage, six shots).
+  A hit that does not kill strips the target to the bone for about 1.75 s: the skeleton rattles on its feet, falls into a
+  heap of loose bones, twitches, then pulls itself back together from the feet up, bones spiralling into place and the
+  skull hopping on last, and the flesh comes back in a green flash. While they are bones they can do nothing, and nothing
+  can hurt them. Their camera pulls out to watch it under a green x-ray wash. A Skeleton Gun kill falls into the heap
+  and stays down.
 
 Stay Connected is skinned with the photo in `assets/stay.jpg`, repeated over and over in a 4 x 4 grid.
 Without that file it shows a stand-in pattern of eyeballs.

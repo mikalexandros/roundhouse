@@ -81,7 +81,7 @@
   }
 
   // How much each shot opens the crosshair, in pixels.
-  const KICK_PX = { pistol: 5, smg: 2.6, shotgun: 12, rifle: 10, launcher: 12, ray: 9, knol: 14, stay: 6, bottle: 2, boogie: 2, yeet: 10 };
+  const KICK_PX = { pistol: 5, smg: 2.6, shotgun: 12, rifle: 10, launcher: 12, ray: 9, knol: 14, stay: 6, bottle: 2, boogie: 2, yeet: 10, bone: 8 };
 
   // The plan keeps the arena's shape; a wider or taller map is fitted inside the same box.
   const planScale = (arena) => Math.min(MAP_W / arena.w, MAP_H / arena.h);
@@ -165,6 +165,11 @@
         const danceTag = el('', node);
         danceTag.style.cssText = "position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);font:900 46px/1 'Arial Black',Impact,sans-serif;letter-spacing:.08em;color:#fff;opacity:0;pointer-events:none;z-index:6;text-shadow:0 0 12px #ff2bd6,0 0 26px #29f0ff,3px 3px 0 #000";
         danceTag.textContent = 'DANCE!';
+        // Skeleton Gun: a green x-ray wash with scan lines, and a rattling caption.
+        const xray = el('', node);
+        xray.style.cssText = 'position:absolute;inset:0;opacity:0;pointer-events:none;z-index:4;mix-blend-mode:screen';
+        const boneTag = el('', node);
+        boneTag.style.cssText = "position:absolute;left:50%;top:26%;transform:translate(-50%,-50%);font:900 42px/1 'Arial Black',Impact,sans-serif;letter-spacing:.12em;color:#d8ffc8;opacity:0;pointer-events:none;z-index:6;text-align:center;text-shadow:0 0 10px #3cff5a,0 0 26px #1a8a2a,3px 3px 0 #000";
         const cross = el('cross', node);
         for (let i = 0; i < 4; i++) el('', cross, 'i');
         el('', cross, 'b');
@@ -201,7 +206,7 @@
           return { d, name, fill, key: '' };
         });
         return {
-          id: info.id, name: info.name, swapKey: info.swapKey, switchKey: info.switchKey, scope, reserve, chip, node, vig, blind, stun, disco, danceTag, heat, pips, cross, mark, arcs: [], arcRoot: arcs, nums, numbers: [], map, g: map.getContext('2d'), banner, bannerTop, bannerSub, prompt, hpn, bar, dash, count, gun, hurt: 0, markT: 0, bannerT: 0, toast: '', toastT: 0,
+          id: info.id, name: info.name, swapKey: info.swapKey, switchKey: info.switchKey, scope, reserve, chip, node, vig, blind, stun, disco, danceTag, xray, boneTag, heat, pips, cross, mark, arcs: [], arcRoot: arcs, nums, numbers: [], map, g: map.getContext('2d'), banner, bannerTop, bannerSub, prompt, hpn, bar, dash, count, gun, hurt: 0, markT: 0, bannerT: 0, toast: '', toastT: 0,
           ammo, reloadBar, feed, slotEls, lastSwitch: -9, lines: [], markDur: 0.2, markKind: '', gap: 8, kick: 0, hot: 0, state: {},
         };
       });
@@ -369,6 +374,22 @@
           pane.cross.style.opacity = 0;
         } else if (pane.wasDancing) { pane.disco.style.opacity = 0; pane.danceTag.style.opacity = 0; pane.cross.style.opacity = ''; }
         pane.wasDancing = dancing;
+        const boned = me.alive && me.bone > 0;
+        if (boned) {
+          const L = me.boneLen || 1.75, t = L - me.bone, rising = me.bone < 0.68;
+          const fade = Math.min(1, t * 8, me.bone * 6);
+          const flash = Math.max(0, 1 - t * 3);
+          pane.xray.style.background = `repeating-linear-gradient(0deg, rgba(60,255,90,.10) 0 2px, transparent 2px 5px), radial-gradient(ellipse at 50% 60%, transparent 35%, rgba(40,255,80,${(0.35 + flash * 0.4).toFixed(2)}) 100%)`;
+          pane.xray.style.backgroundPosition = `0 ${((game.time * 60) % 5).toFixed(1)}px, 0 0`;
+          pane.xray.style.opacity = fade.toFixed(2);
+          const html = rising ? 'PULL YOURSELF<br>TOGETHER' : 'SKELETONIZED';
+          if (pane.boneHtml !== html) { pane.boneHtml = html; pane.boneTag.innerHTML = html; }
+          const rattle = rising ? 3 : 6 * (1 - t / L) + 1.5;
+          pane.boneTag.style.opacity = fade.toFixed(2);
+          pane.boneTag.style.transform = `translate(calc(-50% + ${((Math.random() - 0.5) * rattle).toFixed(1)}px), calc(-50% + ${((Math.random() - 0.5) * rattle).toFixed(1)}px)) scale(${(1 + flash * 0.25).toFixed(3)})`;
+          pane.cross.style.opacity = 0;
+        } else if (pane.wasBoned) { pane.xray.style.opacity = 0; pane.boneTag.style.opacity = 0; if (!dancing) pane.cross.style.opacity = ''; }
+        pane.wasBoned = boned;
         text(pane.gun, w.name);
         text(pane.reserve, power || (me.weapon && !w.mag) ? '' : me.weapon ? '/ ' + (me.weapon.ammo - me.weapon.mag) : '/ ∞');
         // Slots: name, a fill bar (ammo, or the Knol's recharge) and which one is up.
@@ -502,7 +523,7 @@
       for (const p of game.pickups) {
         if (!p.active || p.gone) continue;
         g.fillStyle = p.item === 'knol' ? '#ff2a1c' : p.item === 'medkit' ? '#ff5a48' : RH.ITEM_COLOR[p.item] || '#ffd27a';
-        const s = p.item === 'ray' || p.item === 'knol' || p.item === 'stay' || p.item === 'yeet' ? 8 : 5;
+        const s = p.item === 'ray' || p.item === 'knol' || p.item === 'stay' || p.item === 'yeet' || p.item === 'bone' ? 8 : 5;
         g.fillRect(p.x * k - s / 2, p.y * k - s / 2, s, s);
       }
       // Firing gives your position away.

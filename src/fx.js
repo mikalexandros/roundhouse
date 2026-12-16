@@ -623,7 +623,7 @@
     }
 
     lootPool(type) {
-      const pools = this.loot || (this.loot = { stay: [], bottle: [], boogie: [], yeet: [] });
+      const pools = this.loot || (this.loot = { stay: [], bottle: [], boogie: [], yeet: [], bone: [] });
       return pools[type];
     }
 
@@ -654,6 +654,15 @@
             continue;
           }
           if (e.weapon === 'bottle') continue;
+          if (e.weapon === 'bone') {
+            // A green breath out of the bored-out knee, and a few loose teeth of light.
+            const dir = { x: Math.cos(e.a) * Math.cos(e.q), y: Math.sin(e.q), z: Math.sin(e.a) * Math.cos(e.q) };
+            this.light(m.x, m.y, m.z, 0x50ff60, 34, 0.22);
+            this.sprite(m.x, m.y, m.z, 0x7aff6a, 0.45, 1.0, 0.16, 1, false, p);
+            for (let i = 0; i < 10; i++) this.glows.add(m.x, m.y, m.z, dir.x * rnd(1, 4) + rnd(-0.8, 0.8), dir.y * rnd(1, 4) + rnd(-0.3, 0.9), dir.z * rnd(1, 4) + rnd(-0.8, 0.8), { color: i % 3 ? 0x58ff60 : 0xe8ffd8, size: rnd(0.03, 0.06) * dim, end: 0.005, life: rnd(0.2, 0.45), drag: 3 });
+            for (let i = 0; i < 2; i++) this.smoke.add(m.x, m.y, m.z, dir.x * rnd(0.3, 0.9), rnd(0.1, 0.4), dir.z * rnd(0.3, 0.9), { color: 0x3a8a40, size: 0.08, end: 0.5, life: rnd(0.7, 1.1), alpha: 0.25, drag: 2.5, gravity: -0.3, soft: true });
+            continue;
+          }
           if (e.weapon === 'yeet') { this.light(m.x, m.y, m.z, 0x40b8ff, 40, 0.3); this.sprite(m.x, m.y, m.z, 0x60c8ff, 0.5, 1.2, 0.18, 1, false, p); continue; }
           if (e.weapon === 'ray') { this.light(m.x, m.y, m.z, 0xc0ff50, 30, 0.25); this.sprite(m.x, m.y, m.z, 0xd0ff70, 0.6, 1.1, 0.16, 1, false, p); continue; }
           const big = e.weapon === 'shotgun' || e.weapon === 'launcher', rifle = e.weapon === 'rifle';
@@ -738,6 +747,17 @@
           // A ring of neon pops round whoever is caught.
           const p = game.players[e.id];
           if (p) for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU; this.glows.add(p.x * M + Math.cos(a) * 0.3, (p.z + 10) * M, p.y * M + Math.sin(a) * 0.3, Math.cos(a) * 1.6, rnd(0.6, 2), Math.sin(a) * 1.6, { color: DISCO[i % DISCO.length], size: 0.1, end: 0.01, life: 0.7, drag: 1.5 }); }
+        } else if (e.type === 'bone') {
+          // Stripped to the bone: a shell of green light bursts off the body.
+          const p = game.players[e.id];
+          if (p) {
+            const cx = p.x * M, cz = p.y * M, base = (p.z || 0) * M;
+            for (let i = 0; i < 46; i++) {
+              const a = Math.random() * TAU, h = Math.random() * 1.75;
+              this.glows.add(cx + Math.cos(a) * 0.25, base + h, cz + Math.sin(a) * 0.25, Math.cos(a) * rnd(1, 3), rnd(0.2, 1.6), Math.sin(a) * rnd(1, 3), { color: i % 4 ? 0x4cff5a : 0xffffff, size: rnd(0.05, 0.11), end: 0.01, life: rnd(0.35, 0.7), drag: 2 });
+            }
+            this.wave(cx, base + 0.9, cz, 1.6, 0.25, null, 0x6aff6a);
+          }
         } else if (e.type === 'stun') {
           // A ring of gold stars round the head.
           this.burst(this.glows, x, y, z, 26, 2.6, { color: 0xffde3a, size: 0.08, end: 0.01, life: 0.55, drag: 2 });
@@ -945,7 +965,7 @@
     update(game, dt) {
       const M = RH.M;
       let used = 0, rocket = 0, ball = 0;
-      const lootUsed = { stay: 0, bottle: 0, boogie: 0, yeet: 0 };
+      const lootUsed = { stay: 0, bottle: 0, boogie: 0, yeet: 0, bone: 0 };
       this.time = (this.time || 0) + dt;
       if (this.kit && RH.loot) { this.stepRushes(dt); this.stepMarkers(game, dt); this.stepDiscos(game, dt); }
       for (const p of game.players) {
@@ -981,7 +1001,7 @@
           for (let i = 0; i < 4; i++) this.glows.add(x - ux * i * 0.28, y - uy * i * 0.28, z - uz * i * 0.28, rnd(-1, 1), rnd(-1, 1), rnd(-1, 1), { color: i % 2 ? 0xff2010 : 0xff6a40, size: 0.22, end: 0.02, life: 0.3 });
           continue;
         }
-        if (b.type === 'stay' || b.type === 'bottle' || b.type === 'boogie' || b.type === 'yeet') {
+        if (b.type === 'stay' || b.type === 'bottle' || b.type === 'boogie' || b.type === 'yeet' || b.type === 'bone') {
           // Loot projectiles: eyeballs, bottles and wolf bolts, each from its own small pool.
           const pool = this.lootPool(b.type), n = lootUsed[b.type]++;
           const g = pool[n] || (pool[n] = this.lootMesh(b.type));
@@ -997,7 +1017,17 @@
             g.userData.live.userData.tick(dt, { time: game.time });
             if (Math.random() < dt * 40) this.glows.add(x, y, z, rnd(-0.4, 0.4), rnd(-0.2, 0.4), rnd(-0.4, 0.4), { color: DISCO[Math.floor(Math.random() * DISCO.length)], size: 0.07, end: 0.01, life: 0.35 });
           }
-          if (b.type === 'yeet') {
+          if (g.userData.skull) {
+            // The skull howls along: jaw snapping, ghost fire flickering behind, a green wake.
+            const k = g.userData.skull, age = game.time - b.born;
+            k.jaw.rotation.x = 0.25 + Math.abs(Math.sin(age * 24)) * 0.55;
+            k.head.rotation.z = Math.sin(age * 9) * 0.25;
+            k.tail.scale.set(0.8 + Math.random() * 0.4, 1 + Math.random() * 0.5, 0.8 + Math.random() * 0.4);
+            k.core.scale.setScalar(0.85 + Math.random() * 0.3);
+            g.scale.setScalar(Math.min(1, 0.4 + travelled / 2.5));
+            this.light(x, y, z, 0x48ff58, 22, 0.08);
+            for (let i = 0; i < 2; i++) this.glows.add(x - ux * i * 0.25, y - uy * i * 0.25, z - uz * i * 0.25, rnd(-0.4, 0.4), rnd(0, 0.6), rnd(-0.4, 0.4), { color: i ? 0x30e848 : 0xb8ffb0, size: 0.12, end: 0.01, life: 0.35 });
+          } else if (b.type === 'yeet') {
             this.light(x, y, z, 0x40b8ff, 24, 0.08);
             for (let i = 0; i < 2; i++) this.glows.add(x - ux * i * 0.3, y - uy * i * 0.3, z - uz * i * 0.3, rnd(-0.5, 0.5), rnd(-0.5, 0.5), rnd(-0.5, 0.5), { color: i ? 0x2a70ff : 0x8ae8ff, size: 0.16, end: 0.02, life: 0.3 });
           } else if (b.type === 'stay' && Math.random() < dt * 30) {

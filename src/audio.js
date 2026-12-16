@@ -218,8 +218,16 @@
       else if (weapon === 'bottle') { this.hiss(0.18 * v, 0.22, 900, 'bandpass', null, 1.2); }
       // An underarm bowl: a swish and the ball's lights chirping as it goes.
       else if (weapon === 'boogie') { this.hiss(0.16 * v, 0.25, 700, 'bandpass', null, 1); this.tone(0.06 * v, 0.06, 1600, 2400, 'square', null, 0.05); this.tone(0.05 * v, 0.06, 2400, 3200, 'square', null, 0.12); }
+      // A ghost's wail that falls away, over the clack of bone on bone.
+      else if (weapon === 'bone') { this.tone(0.2 * v, 0.5, 820, 210, 'sawtooth', null, 0, 0.03); this.tone(0.14 * v, 0.45, 1230, 330, 'triangle', null, 0.02, 0.03); this.hiss(0.2 * v, 0.03, 2400, 'bandpass', null, 9); this.hiss(0.16 * v, 0.03, 1900, 'bandpass', null, 9, 0.05); this.tone(0.16 * v, 0.12, 160, 60, 'sine'); }
       // A howl that rises.
       else if (weapon === 'yeet') { this.tone(0.28 * v, 0.55, 380, 980, 'sawtooth', null, 0, 0.05); this.tone(0.18 * v, 0.5, 760, 1900, 'triangle', null, 0.03); this.hiss(0.22 * v, 0.3, 3000, 'bandpass', null, 1); }
+    }
+
+    // One dry bone knocking another: a short hollow click.
+    bonk(v, pan, at, pitch) {
+      this.tone(0.12 * v, 0.035, pitch, pitch * 0.8, 'triangle', pan, at);
+      this.hiss(0.1 * v, 0.02, pitch * 1.4, 'bandpass', pan, 10, at);
     }
 
     // A round that passes close by snaps past the ear.
@@ -300,6 +308,7 @@
           else if (ev.weapon === 'stay') { this.tone(0.07 * v, 0.03, 1500, 1400, 'square', pan, 0.12); this.tone(0.07 * v, 0.03, 1700, 1600, 'square', pan, 0.22); }
           else if (ev.weapon === 'boogie') { this.tone(0.1 * v, 0.03, 900, 300, 'square', pan, 0.2); this.tone(0.06 * v, 0.05, 1200, 1250, 'square', pan, 0.32); this.tone(0.06 * v, 0.05, 1600, 1650, 'square', pan, 0.38); this.tone(0.06 * v, 0.08, 2000, 2050, 'square', pan, 0.44); }
           else if (ev.weapon === 'yeet') { this.tone(0.12 * v, 0.35, 95, 70, 'sawtooth', pan, 0.1, 0.2); }
+          else if (ev.weapon === 'bone') { for (let i = 0; i < 6; i++) this.bonk(v * 0.5, pan, 0.06 + i * 0.05, 1500 + i * 180); this.tone(0.06 * v, 0.3, 300, 600, 'triangle', pan, 0.36); }
           else if (ev.weapon === 'knol') { this.tone(0.1 * v, 0.3, 60, 180, 'sawtooth', pan, 0.05); }
         }
         else if (ev.type === 'explosion') {
@@ -386,13 +395,31 @@
           this.wet = 0.5;
           this.tone(0.32 * v, 0.9, 420, 640, 'sawtooth', pan, 0.02, 0.08); this.tone(0.2 * v, 1.0, 840, 1280, 'triangle', pan, 0.04, 0.08);
           if (ev.hit) this.tone(0.2 * v, 0.5, 300, 1800, 'square', pan, 0.05);
+        } else if (ev.type === 'bone') {
+          // Down to the bone: the flesh goes with a whoosh, the skeleton rattles, the heap clatters
+          // down (the skull last), twitches, then climbs back up on a rising rattle and a chime.
+          this.wet = 0.35;
+          const L = ev.t || 1.75, rise = L - 0.68;
+          this.hiss(0.4 * v, 0.3, 3200, 'highpass', pan); this.tone(0.16 * v, 0.6, 330, 330, 'triangle', pan, 0, 0.05); this.tone(0.12 * v, 0.6, 392, 392, 'triangle', pan, 0, 0.05); this.tone(0.1 * v, 0.6, 466, 466, 'triangle', pan, 0, 0.05);
+          for (let i = 0; i < 9; i++) this.bonk(v * 0.45, pan, 0.05 + i * 0.04 + Math.random() * 0.02, 1700 + Math.random() * 900);
+          for (let i = 0; i < 16; i++) this.bonk(v * (0.9 - i * 0.04), pan, 0.5 + i * 0.03 + Math.random() * 0.04, 900 + Math.random() * 1400);
+          this.tone(0.26 * v, 0.18, 150, 60, 'sine', pan, 0.55); this.tone(0.3 * v, 0.25, 420, 380, 'triangle', pan, 0.64); this.tone(0.2 * v, 0.2, 140, 70, 'sine', pan, 0.64);
+          for (let i = 0; i < 4; i++) this.bonk(v * 0.25, pan, rise - 0.3 + i * 0.07, 1200 + i * 200);
+          for (let i = 0; i < 14; i++) this.bonk(v * 0.55, pan, rise + i * 0.04, 900 + i * 120);
+          this.tone(0.14 * v, 0.5, 200, 900, 'sawtooth', pan, rise, 0.25);
+          this.hiss(0.3 * v, 0.25, 2600, 'highpass', pan, 0, L - 0.08);
+          this.tone(0.12 * v, 0.4, 1320, 1320, 'sine', pan, L - 0.06); this.tone(0.1 * v, 0.45, 1760, 1760, 'sine', pan, L - 0.02);
         } else if (ev.type === 'stun') {
           this.tone(0.14 * v, 0.18, 900, 300, 'square', pan); this.tone(0.1 * v, 0.2, 1400, 1300, 'triangle', pan, 0.05);
         } else if (ev.type === 'yeet') {
           this.wet = 0.35;
           this.tone(0.3 * base, 0.6, 300, 1600, 'sawtooth', pan, 0, 0.04); this.hiss(0.3 * base, 0.5, 2200, 'bandpass', pan, 1);
         } else if (ev.type === 'hit') this.hit(ev, ear, base, pan);
-        else if (ev.type === 'death') this.death(ev, ear, base, pan);
+        else if (ev.type === 'death') {
+          this.death(ev, ear, base, pan);
+          // A Skeleton Gun kill: the bones fall and stay down.
+          if (ev.weapon === 'bone') for (let i = 0; i < 16; i++) this.bonk(v * (0.9 - i * 0.04), pan, 0.4 + i * 0.03 + Math.random() * 0.04, 900 + Math.random() * 1400);
+        }
         else if (ev.type === 'impact') {
           this.wet = 0.05;
           if (ev.kind === 'barrel') { this.tone(0.07 * v, 0.12, 1250, 1180, 'triangle', pan); this.hiss(0.06 * v, 0.03, 3600, 'bandpass', pan, 4); }

@@ -534,6 +534,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     boogie: { scale: 0.9, twist: 0.05, hip: [18, -9, -6], ads: [19, -9, 0], sup: [-0.005, -0.045, -0.03], two: true },
     bottle: { scale: 0.9, twist: 0.05, hip: [18, -9, -6], ads: [19, -9, 0], sup: [-0.005, -0.045, -0.03], two: true },
     yeet: { scale: 0.8, twist: 0.1, hip: [19, -7.6, -6], ads: [20.5, -8.2, 2.2], sup: [0.01, -0.05, -0.035], two: true },
+    bone: { scale: 0.8, twist: 0.35, hip: [11, -2, -4.5], ads: [10.5, -6.6, 1.4], sup: [0.14, -0.04, 0] },
     knol: { scale: 0.72, twist: 0.3, hip: [9.5, -1.5, -5], ads: [9.5, -5.2, -2], sup: [0.25, -0.12, -0.01] },
   };
 
@@ -1258,13 +1259,17 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     // Yaraskyeet: wind it up, it howls, and whoever is in the cone in front of it is thrown in a high arc
     // to the far side of the map, landing stunned. Hard to miss. Three howls, a wait between. Rare.
     yeet:     { name: 'Yaraskyeet', dmg: 12, rate: 2.6, speed: 0, pellets: 1, ammo: 3, life: 0, kick: 2.6, value: 4.2, ideal: 700, howl: true, charge: 0.32, range: 2100, cone: 0.1, hip: 0.004, aim: 0.001, move: 0.01, bloom: 0, punch: 0.07, drift: 0.01, zoom: 0.72, adsTime: 0.18, adsMove: 0.7, draw: 0.6 },
+    // Skeleton Gun: fires a howling green skull. A hit that does not kill strips the target to the bone
+    // for a moment: the skeleton rattles, falls into a heap of bones, and the heap pulls itself back up.
+    // While they are bones they can do nothing, and nothing can hurt them. Rare.
+    bone:     { name: 'Skeleton Gun', dmg: 24, rate: 0.95, speed: 2300, pellets: 1, ammo: 6, life: 1.3, kick: 1.8, value: 4.3, ideal: 460, bone: 1.75, hip: 0.012, aim: 0.0025, move: 0.02, bloom: 0, punch: 0.05, drift: 0.008, zoom: 0.75, adsTime: 0.16, adsMove: 0.75, head: 1.6, draw: 0.55 },
     knol:     { name: 'Knol-powerblast', dmg: 100, rate: 8, hitRate: 5, speed: 2300, pellets: 1, ammo: Infinity, life: 1.8, kick: 4.6, value: 5, ideal: 420, rocket: true, charge: 0.45, splash: 80, radius: 175, hip: 0.006, aim: 0, move: 0.01, bloom: 0, punch: 0.17, drift: 0.02, zoom: 0.7, adsTime: 0.2, adsMove: 0.65 },
   };
-  const RESPAWN = { smg: 9, shotgun: 11, rifle: 14, launcher: 22, ray: 30, medkit: 16, knol: 20, stay: 30, bottle: 14, yeet: 34, boogie: 18 };
+  const RESPAWN = { smg: 9, shotgun: 11, rifle: 14, launcher: 22, ray: 30, medkit: 16, knol: 20, stay: 30, bottle: 14, yeet: 34, boogie: 18, bone: 28 };
   // Weapon spots roll what they hold each time they fill again. Weights: the rare ones are rare.
-  const LOOT = [['smg', 24], ['shotgun', 20], ['rifle', 15], ['launcher', 10], ['bottle', 12], ['boogie', 8], ['ray', 7], ['stay', 4], ['yeet', 3]];
+  const LOOT = [['smg', 24], ['shotgun', 20], ['rifle', 15], ['launcher', 10], ['bottle', 12], ['boogie', 8], ['ray', 7], ['stay', 4], ['bone', 4], ['yeet', 3]];
   // The middle spot leans towards the strong stuff.
-  const LOOT_CENTER = [['ray', 50], ['launcher', 18], ['stay', 18], ['yeet', 14]];
+  const LOOT_CENTER = [['ray', 46], ['launcher', 16], ['stay', 16], ['bone', 12], ['yeet', 12]];
   const rollLoot = (rand, table) => {
     let total = 0;
     for (const e of table) total += e[1];
@@ -1471,7 +1476,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         id, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, aim: 0, pitch: 0, hp: 100, alive: false, respawn: 0, score: 0,
         weapon: null, cool: 0, charge: 0, dashT: 0, dashCd: 0, dashX: 0, dashY: 0, invuln: 0, ground: true,
         swapHeld: false, dashHeld: false, jumpHeld: false, reloadHeld: false, cycleHeld: false, ads: 0, bloom: 0, punchP: 0, punchY: 0, shots: 0, reload: 0, pistolMag: 12, blaster: false, blastCool: 0, blastTotal: 8, rewarded: false, walk: 0, stride: 0, recoil: 0, flash: 0, lastHit: -9, shotAt: -9, input: blankInput(),
-        fireHeld: false, fireBuf: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null, stun: 0, blind: 0, hand: 0, dance: 0, danceLen: 0, danceMove: 0,
+        fireHeld: false, fireBuf: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null, stun: 0, blind: 0, hand: 0, dance: 0, danceLen: 0, danceMove: 0, bone: 0, boneLen: 0,
         slots: [null, null], active: 0, switchAt: -9, slot1Held: false, slot2Held: false,
         slow: 0, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fx1: 0, fy1: 0,
       }));
@@ -1599,7 +1604,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       p.dashT = 0; p.dashCd = 0; p.invuln = 1.4; p.flash = 0; p.recoil = 0;
       p.ads = 0; p.bloom = 0; p.punchP = 0; p.punchY = 0; p.shots = 0; p.reload = 0; p.pistolMag = WEAPONS.pistol.mag;
       p.blaster = false; p.blastCool = 0; p.blastTotal = 8;
-      p.fireBuf = 0; p.jumpBuf = 0; p.coyote = 0; p.stun = 0; p.blind = 0; p.dance = 0;
+      p.fireBuf = 0; p.jumpBuf = 0; p.coyote = 0; p.stun = 0; p.blind = 0; p.dance = 0; p.bone = 0;
       p.fireHeld = !!p.input.fire; p.jumpHeld = !!p.input.jump;
       p.aim = this.outlook(p.x, p.y); p.pitch = 0;
       p.input.aim = p.aim; p.input.pitch = 0;
@@ -1681,6 +1686,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       p.stun = Math.max(0, p.stun - dt);
       p.blind = Math.max(0, p.blind - dt);
       p.dance = Math.max(0, p.dance - dt);
+      p.bone = Math.max(0, p.bone - dt);
       p.slow = Math.max(0, p.slow - dt);
       if (p.linkT > 0) { p.linkT = Math.max(0, p.linkT - dt); if (p.linkT <= 0) { p.linkBy = -1; p.linkHits = 0; } }
       // Thrown by a Yaraskyeet: only the eyes move until the landing.
@@ -1718,9 +1724,10 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       p.dashCd = Math.max(0, p.dashCd - dt);
       p.stun = Math.max(0, p.stun - dt);
       p.dance = Math.max(0, p.dance - dt);
+      p.bone = Math.max(0, p.bone - dt);
       p.slow = Math.max(0, p.slow - dt);
       if (p.flyT > 0) { this.fly(p, dt); this.noises.length = nz; return this.events.splice(ev); }
-      const want = inp.ads && p.dashT <= 0 && p.reload <= 0 && !(p.dance > 0);
+      const want = inp.ads && p.dashT <= 0 && p.reload <= 0 && !(p.dance > 0) && !(p.bone > 0);
       p.ads = RH.clamp(p.ads + ((want ? 1 : -1) * dt) / WEAPONS[heldType(p)].adsTime, 0, 1);
       this.move(p, dt);
       this.noises.length = nz;
@@ -1732,8 +1739,9 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       const inp = p.input;
       // Stunned: the legs stop answering for a moment.
       // Dancing (a Booget bomb): the feet keep to the beat, no dash, no jump.
-      const stunned = p.stun > 0 || p.dance > 0;
-      const shuffle = p.stun <= 0 && p.dance > 0;
+      // A heap of bones (the Skeleton Gun) does not walk at all.
+      const stunned = p.stun > 0 || p.dance > 0 || p.bone > 0;
+      const shuffle = p.stun <= 0 && p.bone <= 0 && p.dance > 0;
       let mx = stunned && !shuffle ? 0 : inp.mx, my = stunned && !shuffle ? 0 : inp.my;
       const ml = RH.hypot(mx, my);
       if (ml > 1) { mx /= ml; my /= ml; }
@@ -1819,7 +1827,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
           else if (!p.weapon) p.pistolMag = WEAPONS.pistol.mag;
         }
       }
-      const want = inp.ads && p.dashT <= 0 && p.reload <= 0 && !(p.dance > 0);
+      const want = inp.ads && p.dashT <= 0 && p.reload <= 0 && !(p.dance > 0) && !(p.bone > 0);
       p.ads = RH.clamp(p.ads + ((want ? 1 : -1) * dt) / w.adsTime, 0, 1);
       p.bloom *= Math.exp(-dt * 7);
       const settle = Math.min(1, dt * (this.time - p.shotAt > Math.min(w.rate, 0.4) * 1.15 + 0.03 ? 9 : 1.4));
@@ -1839,7 +1847,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       const KICK = {
         pistol: [1, 1.15, 0.7, 2, 0.9, 0.5], smg: [1.25, 0.3, 1.5, 7, 0.42, 0.25], shotgun: [1, 1, 0.5, 1, 1.4, 1.6],
         rifle: [1, 1, 0.4, 1, 1.4, 1.6], launcher: [1, 1, 0.4, 1, 1.4, 1.6], ray: [1, 1, 0.4, 1, 1.4, 1.6], knol: [1, 1, 0.6, 1, 1.4, 1.6],
-        stay: [1, 0.8, 0.9, 2, 1.6, 0.8], bottle: [0.5, 0.5, 0.2, 1, 1, 0.5], boogie: [0.5, 0.5, 0.2, 1, 1, 0.5], yeet: [1, 1, 0.5, 1, 1.4, 1.2],
+        stay: [1, 0.8, 0.9, 2, 1.6, 0.8], bottle: [0.5, 0.5, 0.2, 1, 1, 0.5], boogie: [0.5, 0.5, 0.2, 1, 1, 0.5], yeet: [1, 1, 0.5, 1, 1.4, 1.2], bone: [1, 1, 0.5, 1, 1.4, 1.1],
       };
       const k = KICK[type] || KICK.pistol, n = p.shots;
       const steady = (1 - 0.35 * p.ads) * (p.ground ? 1 : 1.25);
@@ -1910,7 +1918,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
 
     stepWeapon(p, dt) {
       const type = this.weaponOf(p), w = WEAPONS[type];
-      if (p.stun > 0 || p.dance > 0) { p.charge = 0; return; }
+      if (p.stun > 0 || p.dance > 0 || p.bone > 0) { p.charge = 0; return; }
       const want = p.input.fire || p.fireBuf > 0;
       // A fresh pull on a gun that cannot answer gives a dry click.
       if (p.fireBuf === FIRE_BUFFER && p.charge <= 0 && (p.reload > 0 || (type === 'knol' && p.blastCool > 0 && p.cool <= 0))) {
@@ -2171,6 +2179,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
           const done = this.hurt(hit.player, b.dmg * fall * (w.rocket ? 1 : partMult(h.kind, w.head || 1.5)), b.owner, ux, uy, b.type, head, h);
           if (done && b.type === 'knol') this.reward(b.owner);
           if (done && hit.player.alive && w.link) this.connect(hit.player, b.owner, w, hx, hy, hz);
+          if (done && hit.player.alive && w.bone) this.skeletonize(hit.player, b.owner, w, ux, uy);
         } else if (hit.o && hit.o.hp !== undefined) this.damageProp(hit.o, b.dmg * fall, b.owner);
         if (WEAPONS[b.type].rocket) {
           const w = WEAPONS[b.type];
@@ -2215,6 +2224,15 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         t.stun = Math.max(t.stun, w.stun);
         this.emit('stun', { x, y, z, id: t.id, from: owner });
       } else this.emit('link', { x, y, z, id: t.id, from: owner, n: t.linkHits });
+    }
+
+    // Skeleton Gun hit: down to the bone. The flesh comes back when the heap has stood up again.
+    skeletonize(t, owner, w, dx, dy) {
+      if (t.flyT > 0) return;
+      t.bone = t.boneLen = w.bone;
+      t.charge = 0; t.ads = 0; t.reload = 0; t.dashT = 0; t.dance = 0;
+      t.vx *= 0.2; t.vy *= 0.2;
+      this.emit('bone', { x: t.x, y: t.y, z: t.z, id: t.id, from: owner, t: w.bone, dx, dy });
     }
 
     // Eyeballs bend towards a target connected to their shooter, if it is ahead of them.
@@ -2408,6 +2426,8 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     // hit: optional {part, x, y, z} where the body was struck.
     hurt(p, dmg, from, dx, dy, weapon, head, hit) {
       if (this.over || !p.alive || p.invuln > 0) return false;
+      // Bones cannot be hurt: the skeleton is already as dead as it looks.
+      if (p.bone > 0) return false;
       p.hp -= dmg;
       p.flash = 1;
       p.lastHit = this.time;
@@ -3881,12 +3901,14 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       // Fire when the crosshair is on the body: torso half-width across, chest height up and down.
       const tol = Math.atan((this.headAim && !w.rocket ? 7 : 12) / Math.max(30, d)) + spread * 0.6;
       const tolUp = Math.atan((this.headAim && !w.rocket ? 8 : 22) / Math.max(30, d)) + spread * 0.6;
-      const range = { pistol: 1100, smg: 800, shotgun: 400, rifle: 2600, launcher: 1100, ray: 3000, knol: 900, stay: 900, bottle: 650, boogie: 620, yeet: 1600 }[type] || 900;
+      const range = { pistol: 1100, smg: 800, shotgun: 400, rifle: 2600, launcher: 1100, ray: 3000, knol: 900, stay: 900, bottle: 650, boogie: 620, yeet: 1600, bone: 1100 }[type] || 900;
       let ok = off[0] < tol && off[1] < tolUp && d < range;
       // A bottle thrown too close blinds the thrower too.
       if (type === 'bottle' && d < 320) ok = false;
       // A Booget bomb is no use once they are already dancing.
       if (type === 'boogie' && game.players[1 - me.id].dance > 0.6) ok = false;
+      // Bones cannot be hurt: wait for the flesh to come back.
+      if (game.players[1 - me.id].bone > 0.12) ok = false;
       if (w.rocket && ok) {
         const c = Math.cos(inp.aim), s = Math.sin(inp.aim);
         const hit = game.raycast(me.x, me.y, me.x + c * 220, me.y + s * 220);
@@ -9024,6 +9046,46 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     return stayCanvas;
   }
 
+  // Old bone: ivory with pores, darker grain along the length and a few hairline cracks.
+  let boneCanvas = null;
+  function boneMap() {
+    if (boneCanvas) return boneCanvas;
+    const n = 256;
+    boneCanvas = RH.art.canvas(n, n);
+    const g = boneCanvas.getContext('2d');
+    g.fillStyle = '#e4d8bc';
+    g.fillRect(0, 0, n, n);
+    for (let i = 0; i < 60; i++) {
+      // Long faint grain streaks.
+      const y = Math.random() * n, w = 1 + Math.random() * 3;
+      g.fillStyle = `rgba(${150 + Math.random() * 40 | 0},${130 + Math.random() * 30 | 0},${90 + Math.random() * 20 | 0},${0.08 + Math.random() * 0.1})`;
+      g.fillRect(0, y, n, w);
+    }
+    for (let i = 0; i < 900; i++) {
+      // Pores.
+      const r = Math.random() * 1.6 + 0.3;
+      g.fillStyle = `rgba(90,70,40,${0.1 + Math.random() * 0.25})`;
+      g.beginPath(); g.arc(Math.random() * n, Math.random() * n, r, 0, TAU); g.fill();
+    }
+    g.strokeStyle = 'rgba(70,52,30,.45)';
+    g.lineWidth = 0.8;
+    for (let i = 0; i < 7; i++) {
+      // Cracks.
+      let x = Math.random() * n, y = Math.random() * n;
+      g.beginPath(); g.moveTo(x, y);
+      for (let k = 0; k < 6; k++) { x += (Math.random() - 0.5) * 22; y += (Math.random() - 0.3) * 14; g.lineTo(x, y); }
+      g.stroke();
+    }
+    for (let i = 0; i < 14; i++) {
+      // Stains.
+      const x = Math.random() * n, y = Math.random() * n, r = 8 + Math.random() * 26;
+      const gr = g.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, 'rgba(120,96,56,.22)'); gr.addColorStop(1, 'rgba(120,96,56,0)');
+      g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    return boneCanvas;
+  }
+
   // A cartoon eyeball: white, a coloured iris, a pupil and a glint. look picks the iris colour.
   function eyeball(g, x, y, r, look) {
     const iris = ['#3a8fd8', '#4caf50', '#8a5a2c'][look || 0];
@@ -9242,7 +9304,174 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     if (type === 'stay') return stayConnected();
     if (type === 'bottle') return flesBeng();
     if (type === 'boogie') return bootgetBomb();
+    if (type === 'bone') return skeletonGun();
     return yaraskyeet();
+
+    // ===== Skeleton Gun =====
+    // A gun that is a body: a femur for the barrel, a spine along the top, a ribcage under it holding
+    // the green soul it fires, a skull for a stock with burning sockets, and a forearm for a grip.
+    // Drawn, it pulls itself together out of loose bones; a shot rattles every piece down the spine.
+    function skeletonGun() {
+      const bone = new THREE.MeshStandardMaterial({ map: kit.texture(boneMap(), true), roughness: 0.72, metalness: 0.02, emissive: 0x0e0a04, envMap: L.env, envMapIntensity: 0.25 });
+      const aged = new THREE.MeshStandardMaterial({ map: kit.texture(boneMap(), true), color: 0xb8a684, roughness: 0.8, metalness: 0.02, envMap: L.env, envMapIntensity: 0.2 });
+      const hollow = new THREE.MeshBasicMaterial({ color: 0x0a0806 });
+      const soulMat = new THREE.MeshBasicMaterial({ color: 0x8aff6a, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+      const haloMat = new THREE.MeshBasicMaterial({ color: 0x3cff5a, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false });
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x9cff7a });
+      // Every piece hangs on its own group with a home spot, so it can fly in on the draw and rattle on a shot.
+      const parts = [];
+      const piece = (x, y, z, order, parent) => {
+        const q = group(x, y, z, parent);
+        const a = Math.random() * TAU;
+        parts.push({ q, x, y, z, order, sx: Math.cos(a) * 0.18, sy: -0.12 - Math.random() * 0.16, sz: Math.sin(a) * 0.16, spin: (Math.random() - 0.5) * 9, j: Math.random() * TAU });
+        return q;
+      };
+      // A long bone: a shaft that swells at both ends into two knuckles.
+      const longBone = (len, r, m, parent) => {
+        tube(r, len, m, len / 2, 0, 0, r * 0.82, 10, parent);
+        for (const e of [0, len]) for (const s of [-1, 1]) put(new THREE.SphereGeometry(r * 1.25, 10, 8), m, e, s * r * 0.55, 0, 0, 0, 0, parent);
+      };
+
+      // Barrel: a femur, its head turned up where it meets the hip.
+      const femur = piece(0.06, 0.055, 0, 1);
+      longBone(0.31, 0.02, bone, femur);
+      put(new THREE.SphereGeometry(0.027, 14, 10), bone, -0.012, 0.018, 0, 0, 0, 0, femur);
+      // The muzzle: the knee end, bored out, a green glow down inside it.
+      put(new THREE.CylinderGeometry(0.014, 0.014, 0.01, 12), hollow, 0.322, 0, 0, 0, 0, Math.PI / 2, femur);
+      const bore = put(new THREE.SphereGeometry(0.011, 10, 8), soulMat, 0.316, 0, 0, 0, 0, 0, femur);
+      // A front sight: one canine tooth.
+      put(new THREE.ConeGeometry(0.006, 0.026, 6), bone, 0.29, 0.03, 0, 0, 0, 0, femur);
+
+      // Spine: vertebrae along the top, each with a fin; they ripple front to back on a shot.
+      const verts = [];
+      for (let i = 0; i < 8; i++) {
+        const v = piece(-0.09 + i * 0.034, 0.1, 0, 2 + i * 0.3);
+        put(new THREE.CylinderGeometry(0.014, 0.015, 0.022, 10), i % 2 ? bone : aged, 0, 0, 0, 0, 0, Math.PI / 2, v);
+        put(new THREE.ConeGeometry(0.007, 0.03, 4), bone, -0.006, 0.02, 0, 0, 0, 0.5, v);
+        for (const s of [-1, 1]) put(new THREE.ConeGeometry(0.005, 0.022, 4), aged, 0, 0.004, s * 0.017, s * 1.3, 0, 0, v);
+        verts.push(v);
+      }
+
+      // Ribcage: four pairs of ribs under the barrel around the soul.
+      const cage = piece(0.12, -0.005, 0, 3.5);
+      put(new THREE.BoxGeometry(0.15, 0.014, 0.016), aged, 0, 0.03, 0, 0, 0, 0, cage);
+      const ribs = [];
+      for (let i = 0; i < 4; i++) {
+        for (const s of [-1, 1]) {
+          const hinge = group(-0.05 + i * 0.034, 0.03, s * 0.006, cage);
+          const r = 0.046 - Math.abs(i - 1.5) * 0.006;
+          // Half a hoop, from the top bar round side s to the bottom (see the rotations: z first, then y).
+          put(new THREE.TorusGeometry(r, 0.0045, 6, 16, Math.PI * 0.92), bone, 0, -r, 0, 0, s * Math.PI / 2, Math.PI / 2, hinge);
+          ribs.push({ hinge, s, i });
+        }
+      }
+      const soul = put(new THREE.SphereGeometry(0.03, 18, 14), soulMat, 0.0, -0.012, 0, 0, 0, 0, cage);
+      const halo = put(new THREE.SphereGeometry(0.05, 16, 12), haloMat, 0.0, -0.012, 0, 0, 0, 0, cage);
+      // Wisps that circle the soul.
+      const wisps = [];
+      for (let i = 0; i < 5; i++) wisps.push(put(new THREE.SphereGeometry(0.005, 6, 5), soulMat, 0, -0.025, 0, 0, 0, 0, cage));
+
+      // Grip: radius and ulna, slanted back, with a fist of finger bones at the bottom.
+      const grip = piece(-0.02, 0.02, 0, 0);
+      for (const s of [-1, 1]) {
+        const arm = group(0, 0, s * 0.012, grip);
+        arm.rotation.z = -Math.PI / 2 - 0.25;
+        longBone(0.12, 0.011, s > 0 ? bone : aged, arm);
+      }
+      for (let i = 0; i < 4; i++) put(new THREE.SphereGeometry(0.009, 8, 6), aged, -0.04 + i * 0.008, -0.125 + i * 0.006, -0.016 + i * 0.011, 0, 0, 0, grip);
+      // Trigger guard: a curled finger. The trigger: its last joint.
+      const guard = piece(0.03, 0.0, 0, 0.5);
+      for (let i = 0; i < 5; i++) {
+        const a = Math.PI + (i / 4) * Math.PI;
+        tube(0.004, 0.016, aged, Math.cos(a) * 0.026, Math.sin(a) * 0.022, 0, undefined, 6, guard).rotation.z = a;
+        put(new THREE.SphereGeometry(0.0055, 6, 5), bone, Math.cos(a) * 0.026, Math.sin(a) * 0.022, 0, 0, 0, 0, guard);
+      }
+      const trig = group(-0.005, 0.005, 0, guard);
+      tube(0.0045, 0.024, bone, 0.0, -0.012, 0, undefined, 6, trig).rotation.z = 0.3 - Math.PI;
+      trig.rotation.z = 0.25;
+
+      // Stock: a skull looking back over the shooter's shoulder, jaw hinged, sockets lit.
+      const skull = piece(-0.15, 0.07, 0, 4.5);
+      const cran = put(new THREE.SphereGeometry(0.05, 20, 16), bone, 0, 0.012, 0, 0, 0, 0, skull);
+      cran.scale.set(1.05, 0.95, 0.9);
+      const face = put(new THREE.SphereGeometry(0.034, 14, 10), bone, -0.034, -0.012, 0, 0, 0, 0, skull);
+      face.scale.set(0.8, 0.9, 1.1);
+      const eyes = [];
+      for (const s of [-1, 1]) {
+        put(new THREE.SphereGeometry(0.014, 10, 8), hollow, -0.056, 0.0, s * 0.018, 0, 0, 0, skull).scale.set(0.6, 1, 1);
+        eyes.push(put(new THREE.SphereGeometry(0.0055, 8, 6), eyeMat, -0.062, 0.0, s * 0.018, 0, 0, 0, skull));
+      }
+      put(new THREE.ConeGeometry(0.007, 0.014, 3), hollow, -0.064, -0.018, 0, 0, 0, Math.PI, skull);
+      for (let i = 0; i < 6; i++) put(new THREE.BoxGeometry(0.005, 0.009, 0.006), bone, -0.058 + Math.abs(i - 2.5) * 0.002, -0.033, -0.015 + i * 0.006, 0, 0, 0, skull);
+      const jaw = group(-0.01, -0.03, 0, skull);
+      const mandible = put(new THREE.TorusGeometry(0.03, 0.007, 6, 14, Math.PI), bone, -0.03, 0, 0, Math.PI / 2, 0, 0, jaw);
+      mandible.scale.set(1, 0.8, 1);
+      for (let i = 0; i < 6; i++) put(new THREE.BoxGeometry(0.005, 0.008, 0.006), aged, -0.058 + Math.abs(i - 2.5) * 0.002, 0.006, -0.015 + i * 0.006, 0, 0, 0, jaw);
+
+      const mk = spring(15, 0.3), kick = spring(20, 0.4);
+      let lastShot = null, chatter = 0, t = 0, flash = 0, lastDraw = null;
+      g.userData.muzzle = 0.4;
+      g.userData.height = 0.055;
+      g.userData.sight = 0.13;
+      g.userData.tick = (dt, st) => {
+        t += dt;
+        const since = st.shotAt === undefined ? 9 : (st.time || 0) - st.shotAt;
+        if (lastShot !== null && st.shotAt > lastShot) { mk.v += 10; kick.v += 8; chatter = 1; flash = 1; }
+        if (st.shotAt !== undefined && (lastShot === null || st.shotAt > lastShot)) lastShot = st.shotAt;
+        stepSpring(mk, dt); stepSpring(kick, dt);
+        chatter = Math.max(0, chatter - dt * 1.6);
+        flash = Math.max(0, flash - dt * 5);
+        const ammo = st.ammo === undefined ? 1 : st.ammo;
+        const draw = st.draw === undefined ? 9 : st.draw;
+        if (lastDraw !== null && draw < lastDraw) mk.v += 3;
+        lastDraw = draw;
+        // Drawn: the loose bones fly in and click into place, grip first, skull last.
+        for (const p of parts) {
+          const k = draw < 0.9 ? backOut(seg(draw, 0.04 + p.order * 0.045, 0.24 + p.order * 0.05)) : 1;
+          const off = 1 - k;
+          // A shot shakes every piece a little, each to its own beat.
+          const rattle = chatter * 0.004 * Math.sin(t * 70 + p.j);
+          p.q.position.set(p.x + p.sx * off + rattle, p.y + p.sy * off + rattle * 0.6, p.z + p.sz * off);
+          p.q.rotation.x = p.spin * off;
+        }
+        // The spine ripples from the muzzle back to the skull.
+        verts.forEach((v, i) => {
+          const wave = Math.max(0, Math.sin(since * 26 - (7 - i) * 0.7)) * Math.exp(-since * 6);
+          v.rotation.z = -wave * 0.5 + Math.sin(t * 2 + i * 0.6) * 0.03 * (st.move || 0);
+          v.position.y += wave * 0.012;
+        });
+        // Ribs breathe at rest, flare as the soul leaves, clench after.
+        const breathe = Math.sin(t * 2.2) * 0.06;
+        const out = since < 0.08 ? since / 0.08 : since < 0.5 ? 1 - (since - 0.08) / 0.42 : 0;
+        for (const r of ribs) r.hinge.rotation.x = -r.s * (breathe + out * 0.55 - Math.max(0, mk.x) * 0.05 + Math.sin(t * 9 + r.i) * 0.03 * chatter);
+        // The soul: its size is the ammo; spent on a shot, it swells back from a spark.
+        const regrow = Math.min(1, since / 0.7);
+        const sz = ammo > 0 ? (0.35 + ammo * 0.65) * (0.25 + 0.75 * ease(regrow)) : 0.08;
+        const pulse = 1 + Math.sin(t * 7) * 0.08 + Math.sin(t * 17.3) * 0.04;
+        soul.scale.setScalar(sz * pulse + flash * 0.6);
+        halo.scale.setScalar((sz * pulse + flash) * 1.1);
+        haloMat.opacity = 0.18 + flash * 0.5 + Math.sin(t * 3) * 0.05;
+        wisps.forEach((w, i) => {
+          const a = t * (2.5 + i * 0.4) + i * 1.3, r = 0.03 + Math.sin(t * 1.7 + i) * 0.008;
+          w.position.set(Math.cos(a) * r, -0.012 + Math.sin(a * 1.3) * 0.02, Math.sin(a) * r);
+          w.visible = ammo > 0;
+        });
+        bore.scale.setScalar(0.6 + flash * 2.2 + Math.sin(t * 11) * 0.1);
+        // The jaw chatters after a shot and grins wide while the gun puts itself together.
+        const grin = draw < 0.9 ? Math.sin(seg(draw, 0.2, 0.85) * Math.PI) * 0.6 : 0;
+        jaw.rotation.z = -(Math.abs(Math.sin(t * 38)) * 0.45 * chatter + grin + 0.04 + Math.sin(t * 1.3) * 0.02);
+        // Sockets: flare on a shot, dim when the gun is empty, flicker the rest of the time.
+        const glow = ammo > 0 ? 0.75 + Math.sin(t * 23) * 0.08 + Math.sin(t * 5.1) * 0.1 + flash : 0.2;
+        eyeMat.color.setRGB(0.6 * glow, glow, 0.48 * glow);
+        for (const e of eyes) e.scale.setScalar(0.8 + flash * 0.9);
+        skull.rotation.z = kick.x * 0.12 + Math.sin(t * 50) * 0.04 * chatter;
+        skull.rotation.y = Math.sin(t * 0.7) * 0.08;
+        femur.position.x += -kick.x * 0.01;
+        trig.rotation.z = 0.25 + (since < 0.1 ? 0.4 : 0);
+      };
+      g.userData.tick(0, {});
+      return g;
+    }
 
     // ===== Stay Connected =====
     // Two compact pistols, side by side, skinned in the picture. Each carries a glass eye tank on its
@@ -9746,8 +9975,38 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       b.rotation.y = -Math.PI / 2;
       g.add(b);
       g.userData.tumble = b;
-    } else if (type === 'boogie') {
-      const b = build(kit, 'boogie');
+    } else if (type === 'bone') {
+      // A howling green skull, jaw wide, trailing a tail of ghost fire.
+      const glow = new THREE.MeshBasicMaterial({ color: 0xcaffb0 });
+      const dark = new THREE.MeshBasicMaterial({ color: 0x0c2a10 });
+      const fire = new THREE.MeshBasicMaterial({ color: 0x4cff5a, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
+      const head = new THREE.Group();
+      g.add(head);
+      const cran = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 12), glow);
+      cran.scale.set(0.9, 0.95, 1.05);
+      head.add(cran);
+      // Facing +z (lookAt points +z along the flight).
+      for (const s of [-1, 1]) {
+        const e = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), dark);
+        e.position.set(s * 0.028, 0.012, 0.058);
+        head.add(e);
+      }
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.01, 0.02, 3), dark);
+      nose.position.set(0, -0.016, 0.07); nose.rotation.x = Math.PI;
+      head.add(nose);
+      const jaw = new THREE.Group();
+      jaw.position.set(0, -0.04, 0.0);
+      const mand = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.02, 0.08), glow);
+      mand.position.set(0, -0.012, 0.03);
+      jaw.add(mand);
+      head.add(jaw);
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.42, 12, 1, true), fire);
+      tail.rotation.x = -Math.PI / 2;
+      tail.position.z = -0.24;
+      g.add(tail);
+      const core = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 10), fire);
+      g.add(core);
+      g.userData.skull = { head, jaw, tail, core };
       b.scale.setScalar(1.25);
       g.add(b);
       g.userData.tumble = b;
@@ -9756,7 +10015,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     return g;
   }
 
-  Object.assign(RH, { loot: { build, projectile, stayPattern, wolf, wolfBadge, eyeMap } });
+  Object.assign(RH, { loot: { build, projectile, stayPattern, wolf, wolfBadge, eyeMap, boneMap } });
 })(globalThis.RH = globalThis.RH || {});
 </script>
 <script>
@@ -9771,9 +10030,9 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     { main: '#3fd6c8', coat: '#23807c', dark: '#12494a' },
   ];
 
-  const LABEL = { knol: 'KNOL-POWERBLAST', smg: 'SMG', shotgun: 'SHOTGUN', rifle: 'RIFLE', launcher: 'LAUNCHER', ray: 'RAY GUN', medkit: 'MEDKIT', pistol: 'SIDEARM', stay: 'STAY CONNECTED', bottle: 'FLES-BENG', boogie: 'BOOGET BOMB', yeet: 'YARASKYEET' };
+  const LABEL = { knol: 'KNOL-POWERBLAST', smg: 'SMG', shotgun: 'SHOTGUN', rifle: 'RIFLE', launcher: 'LAUNCHER', ray: 'RAY GUN', medkit: 'MEDKIT', pistol: 'SIDEARM', stay: 'STAY CONNECTED', bottle: 'FLES-BENG', boogie: 'BOOGET BOMB', yeet: 'YARASKYEET', bone: 'SKELETON GUN' };
   // Pickup colours: the rare ones stand out.
-  const ITEM_COLOR = { ray: '#c6ff4f', knol: '#ff4a3c', stay: '#ffde3a', yeet: '#5fd8ff', bottle: '#f4f4ff', boogie: '#ff3ad8' };
+  const ITEM_COLOR = { ray: '#c6ff4f', knol: '#ff4a3c', stay: '#ffde3a', yeet: '#5fd8ff', bottle: '#f4f4ff', boogie: '#ff3ad8', bone: '#9cff7a' };
 
   // ---------- painted textures ----------
   // Small tiles painted once and shared. They wrap, so UVs can be in metres.
@@ -10161,7 +10420,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   // Weapons point along +x with the grip at the origin.
   function weapon(kit, type) {
     if (type === 'knol') return RH.knol.build(kit);
-    if (type === 'stay' || type === 'bottle' || type === 'boogie' || type === 'yeet') return RH.loot.build(kit, type);
+    if (type === 'stay' || type === 'bottle' || type === 'boogie' || type === 'yeet' || type === 'bone') return RH.loot.build(kit, type);
     const { THREE } = kit;
     const L = look(kit);
     const T = 0.12; // texture tile in metres
@@ -10536,7 +10795,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   function pickup(kit, item) {
     const { THREE } = kit;
     const root = new THREE.Group();
-    const ray = item === 'ray' || item === 'stay' || item === 'yeet';
+    const ray = item === 'ray' || item === 'stay' || item === 'yeet' || item === 'bone';
     const hue = ITEM_COLOR[item];
     const ringMat = new THREE.MeshBasicMaterial({ map: kit.texture(item === 'knol' ? RH.knol.badge() : item === 'yeet' ? RH.loot.wolfBadge() : RH.art.pad(ray, hue)), transparent: true, depthWrite: false, opacity: 0.9 });
     const ring = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), ringMat);
@@ -12831,7 +13090,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     }
 
     lootPool(type) {
-      const pools = this.loot || (this.loot = { stay: [], bottle: [], boogie: [], yeet: [] });
+      const pools = this.loot || (this.loot = { stay: [], bottle: [], boogie: [], yeet: [], bone: [] });
       return pools[type];
     }
 
@@ -12862,6 +13121,15 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
             continue;
           }
           if (e.weapon === 'bottle') continue;
+          if (e.weapon === 'bone') {
+            // A green breath out of the bored-out knee, and a few loose teeth of light.
+            const dir = { x: Math.cos(e.a) * Math.cos(e.q), y: Math.sin(e.q), z: Math.sin(e.a) * Math.cos(e.q) };
+            this.light(m.x, m.y, m.z, 0x50ff60, 34, 0.22);
+            this.sprite(m.x, m.y, m.z, 0x7aff6a, 0.45, 1.0, 0.16, 1, false, p);
+            for (let i = 0; i < 10; i++) this.glows.add(m.x, m.y, m.z, dir.x * rnd(1, 4) + rnd(-0.8, 0.8), dir.y * rnd(1, 4) + rnd(-0.3, 0.9), dir.z * rnd(1, 4) + rnd(-0.8, 0.8), { color: i % 3 ? 0x58ff60 : 0xe8ffd8, size: rnd(0.03, 0.06) * dim, end: 0.005, life: rnd(0.2, 0.45), drag: 3 });
+            for (let i = 0; i < 2; i++) this.smoke.add(m.x, m.y, m.z, dir.x * rnd(0.3, 0.9), rnd(0.1, 0.4), dir.z * rnd(0.3, 0.9), { color: 0x3a8a40, size: 0.08, end: 0.5, life: rnd(0.7, 1.1), alpha: 0.25, drag: 2.5, gravity: -0.3, soft: true });
+            continue;
+          }
           if (e.weapon === 'yeet') { this.light(m.x, m.y, m.z, 0x40b8ff, 40, 0.3); this.sprite(m.x, m.y, m.z, 0x60c8ff, 0.5, 1.2, 0.18, 1, false, p); continue; }
           if (e.weapon === 'ray') { this.light(m.x, m.y, m.z, 0xc0ff50, 30, 0.25); this.sprite(m.x, m.y, m.z, 0xd0ff70, 0.6, 1.1, 0.16, 1, false, p); continue; }
           const big = e.weapon === 'shotgun' || e.weapon === 'launcher', rifle = e.weapon === 'rifle';
@@ -12946,6 +13214,17 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
           // A ring of neon pops round whoever is caught.
           const p = game.players[e.id];
           if (p) for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU; this.glows.add(p.x * M + Math.cos(a) * 0.3, (p.z + 10) * M, p.y * M + Math.sin(a) * 0.3, Math.cos(a) * 1.6, rnd(0.6, 2), Math.sin(a) * 1.6, { color: DISCO[i % DISCO.length], size: 0.1, end: 0.01, life: 0.7, drag: 1.5 }); }
+        } else if (e.type === 'bone') {
+          // Stripped to the bone: a shell of green light bursts off the body.
+          const p = game.players[e.id];
+          if (p) {
+            const cx = p.x * M, cz = p.y * M, base = (p.z || 0) * M;
+            for (let i = 0; i < 46; i++) {
+              const a = Math.random() * TAU, h = Math.random() * 1.75;
+              this.glows.add(cx + Math.cos(a) * 0.25, base + h, cz + Math.sin(a) * 0.25, Math.cos(a) * rnd(1, 3), rnd(0.2, 1.6), Math.sin(a) * rnd(1, 3), { color: i % 4 ? 0x4cff5a : 0xffffff, size: rnd(0.05, 0.11), end: 0.01, life: rnd(0.35, 0.7), drag: 2 });
+            }
+            this.wave(cx, base + 0.9, cz, 1.6, 0.25, null, 0x6aff6a);
+          }
         } else if (e.type === 'stun') {
           // A ring of gold stars round the head.
           this.burst(this.glows, x, y, z, 26, 2.6, { color: 0xffde3a, size: 0.08, end: 0.01, life: 0.55, drag: 2 });
@@ -13153,7 +13432,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     update(game, dt) {
       const M = RH.M;
       let used = 0, rocket = 0, ball = 0;
-      const lootUsed = { stay: 0, bottle: 0, boogie: 0, yeet: 0 };
+      const lootUsed = { stay: 0, bottle: 0, boogie: 0, yeet: 0, bone: 0 };
       this.time = (this.time || 0) + dt;
       if (this.kit && RH.loot) { this.stepRushes(dt); this.stepMarkers(game, dt); this.stepDiscos(game, dt); }
       for (const p of game.players) {
@@ -13189,7 +13468,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
           for (let i = 0; i < 4; i++) this.glows.add(x - ux * i * 0.28, y - uy * i * 0.28, z - uz * i * 0.28, rnd(-1, 1), rnd(-1, 1), rnd(-1, 1), { color: i % 2 ? 0xff2010 : 0xff6a40, size: 0.22, end: 0.02, life: 0.3 });
           continue;
         }
-        if (b.type === 'stay' || b.type === 'bottle' || b.type === 'boogie' || b.type === 'yeet') {
+        if (b.type === 'stay' || b.type === 'bottle' || b.type === 'boogie' || b.type === 'yeet' || b.type === 'bone') {
           // Loot projectiles: eyeballs, bottles and wolf bolts, each from its own small pool.
           const pool = this.lootPool(b.type), n = lootUsed[b.type]++;
           const g = pool[n] || (pool[n] = this.lootMesh(b.type));
@@ -13205,7 +13484,17 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
             g.userData.live.userData.tick(dt, { time: game.time });
             if (Math.random() < dt * 40) this.glows.add(x, y, z, rnd(-0.4, 0.4), rnd(-0.2, 0.4), rnd(-0.4, 0.4), { color: DISCO[Math.floor(Math.random() * DISCO.length)], size: 0.07, end: 0.01, life: 0.35 });
           }
-          if (b.type === 'yeet') {
+          if (g.userData.skull) {
+            // The skull howls along: jaw snapping, ghost fire flickering behind, a green wake.
+            const k = g.userData.skull, age = game.time - b.born;
+            k.jaw.rotation.x = 0.25 + Math.abs(Math.sin(age * 24)) * 0.55;
+            k.head.rotation.z = Math.sin(age * 9) * 0.25;
+            k.tail.scale.set(0.8 + Math.random() * 0.4, 1 + Math.random() * 0.5, 0.8 + Math.random() * 0.4);
+            k.core.scale.setScalar(0.85 + Math.random() * 0.3);
+            g.scale.setScalar(Math.min(1, 0.4 + travelled / 2.5));
+            this.light(x, y, z, 0x48ff58, 22, 0.08);
+            for (let i = 0; i < 2; i++) this.glows.add(x - ux * i * 0.25, y - uy * i * 0.25, z - uz * i * 0.25, rnd(-0.4, 0.4), rnd(0, 0.6), rnd(-0.4, 0.4), { color: i ? 0x30e848 : 0xb8ffb0, size: 0.12, end: 0.01, life: 0.35 });
+          } else if (b.type === 'yeet') {
             this.light(x, y, z, 0x40b8ff, 24, 0.08);
             for (let i = 0; i < 2; i++) this.glows.add(x - ux * i * 0.3, y - uy * i * 0.3, z - uz * i * 0.3, rnd(-0.5, 0.5), rnd(-0.5, 0.5), rnd(-0.5, 0.5), { color: i ? 0x2a70ff : 0x8ae8ff, size: 0.16, end: 0.02, life: 0.3 });
           } else if (b.type === 'stay' && Math.random() < dt * 30) {
@@ -13768,6 +14057,495 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
 })(globalThis.RH = globalThis.RH || {});
 </script>
 <script>
+// The Skeleton Gun's victims, drawn. A hit hides the fighter and puts a skeleton in its place,
+// posed bone for bone from the fighter's own joints. It stands a moment and rattles, falls into
+// a heap of loose bones, lies there with its eyes burning, and then the heap pulls itself back
+// together from the feet up, bones spiralling into place, the skull hopping on last. Then the
+// flesh comes back in a green flash. A Skeleton Gun kill falls into the heap and stays there.
+(function (RH) {
+  'use strict';
+
+  const TAU = Math.PI * 2;
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const seg = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+  const ease = (k) => k * k * (3 - 2 * k);
+  const backOut = (k) => { const c = 1.7; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+
+  // Timeline, in seconds from the hit (the rise is timed back from the end of p.bone).
+  const HIDE = 0.05;      // flesh gone
+  const FALL = 0.42;      // the standing skeleton gives way
+  const RISE = 0.68;      // the heap starts to stand this long before the end
+  const BACK = 0.06;      // the flesh is back this long before the end
+
+  // The pieces. long: a bone from joint a to joint b (or out of a along a frame axis for hands);
+  // frame: a shaped piece on a joint, turned by one of the skeleton's frames.
+  // order: when it rejoins the body on the rise (feet first, skull last).
+  const PIECES = [
+    { n: 'footL', kind: 'long', a: 'ankleL', b: 'toeL', len: 8, r: 0.9, shape: 'foot', order: 0 },
+    { n: 'footR', kind: 'long', a: 'ankleR', b: 'toeR', len: 8, r: 0.9, shape: 'foot', order: 0.3 },
+    { n: 'shinL', kind: 'long', a: 'kneeL', b: 'ankleL', len: 16, r: 1.0, order: 1 },
+    { n: 'shinR', kind: 'long', a: 'kneeR', b: 'ankleR', len: 16, r: 1.0, order: 1.3 },
+    { n: 'thighL', kind: 'long', a: 'hipL', b: 'kneeL', len: 18, r: 1.25, order: 2 },
+    { n: 'thighR', kind: 'long', a: 'hipR', b: 'kneeR', len: 18, r: 1.25, order: 2.3 },
+    { n: 'pelvis', kind: 'frame', a: 'pelvis', f: 'pelvisF', shape: 'pelvis', order: 3.2 },
+    { n: 'lumbar', kind: 'long', a: 'pelvis', b: 'chest', len: 12, r: 1.3, shape: 'spine', order: 4 },
+    { n: 'ribs', kind: 'frame', a: 'chest', f: 'torsoF', shape: 'ribs', order: 5 },
+    { n: 'neck', kind: 'long', a: 'chest', b: 'neck', len: 9, r: 1.0, shape: 'spine', order: 5.6 },
+    { n: 'clavL', kind: 'long', a: 'clavL', b: 'shoulderL', len: 7, r: 0.6, order: 6 },
+    { n: 'clavR', kind: 'long', a: 'clavR', b: 'shoulderR', len: 7, r: 0.6, order: 6.2 },
+    { n: 'armL', kind: 'long', a: 'shoulderL', b: 'elbowL', len: 12.4, r: 0.95, order: 6.6 },
+    { n: 'armR', kind: 'long', a: 'shoulderR', b: 'elbowR', len: 12.4, r: 0.95, order: 6.8 },
+    { n: 'foreL', kind: 'long', a: 'elbowL', b: 'wristL', len: 10.8, r: 0.75, shape: 'pair', order: 7.2 },
+    { n: 'foreR', kind: 'long', a: 'elbowR', b: 'wristR', len: 10.8, r: 0.75, shape: 'pair', order: 7.4 },
+    { n: 'handL', kind: 'long', a: 'wristL', f: 'handLF', len: 5.5, r: 0.5, shape: 'hand', order: 7.8 },
+    { n: 'handR', kind: 'long', a: 'wristR', f: 'handRF', len: 5.5, r: 0.5, shape: 'hand', order: 8 },
+    { n: 'skull', kind: 'frame', a: 'head', f: 'headF', shape: 'skull', order: 9.4 },
+  ];
+  // Where each piece comes to rest above the floor (sim units), so the heap does not sink in.
+  const REST_UP = { skull: 4.6, ribs: 3.2, pelvis: 2.6 };
+
+  class BoneView {
+    constructor(THREE, scene, kit, fx) {
+      this.THREE = THREE;
+      this.scene = scene;
+      this.kit = kit;
+      this.fx = fx;
+      this.geos = null;
+      this.figs = [null, null];
+      // Scratch.
+      this.v0 = new THREE.Vector3(); this.v1 = new THREE.Vector3(); this.v2 = new THREE.Vector3();
+      this.q0 = new THREE.Quaternion(); this.q1 = new THREE.Quaternion();
+      this.m4 = new THREE.Matrix4();
+      this.UP = new THREE.Vector3(0, 1, 0);
+      this.tA = new THREE.Vector3(); this.tB = new THREE.Vector3(); this.tC = new THREE.Vector3();
+      this.tp = new THREE.Vector3();
+      this.eul = new THREE.Euler();
+    }
+
+    // ---------- geometry, shared by both figures ----------
+
+    shapes() {
+      if (this.geos) return this.geos;
+      const THREE = this.THREE, M = RH.M;
+      const out = {};
+      // Several primitives baked into one geometry each, so a piece is a single mesh.
+      const bake = (list) => {
+        const gs = list.map(([geo, x, y, z, rx, ry, rz, sx, sy, sz]) => {
+          const g = geo.index ? geo.toNonIndexed() : geo;
+          const m = new THREE.Matrix4().compose(new THREE.Vector3(x || 0, y || 0, z || 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx || 0, ry || 0, rz || 0)), new THREE.Vector3(sx || 1, sy || 1, sz || 1));
+          g.applyMatrix4(m);
+          return g;
+        });
+        return merge(THREE, gs);
+      };
+      // A long bone of nominal length L (sim units) centred on the origin along +y, with
+      // a knuckle at each end. r is its thickness.
+      const long = (L, r) => {
+        const l = L * M, rr = r * M;
+        return bake([
+          [new THREE.CylinderGeometry(rr * 0.8, rr * 0.8, l * 0.86, 8)],
+          [new THREE.SphereGeometry(rr * 1.35, 8, 6), -rr * 0.6, l / 2 - rr * 0.6, 0],
+          [new THREE.SphereGeometry(rr * 1.35, 8, 6), rr * 0.6, l / 2 - rr * 0.6, 0],
+          [new THREE.SphereGeometry(rr * 1.4, 8, 6), -rr * 0.5, -l / 2 + rr * 0.6, 0],
+          [new THREE.SphereGeometry(rr * 1.4, 8, 6), rr * 0.5, -l / 2 + rr * 0.6, 0],
+        ]);
+      };
+      // A column of vertebrae with spiky backs.
+      const spine = (L, r) => {
+        const l = L * M, rr = r * M, n = Math.max(3, Math.round(L / 2.2)), list = [];
+        for (let i = 0; i < n; i++) {
+          const y = -l / 2 + (i + 0.5) * (l / n);
+          list.push([new THREE.CylinderGeometry(rr * 1.1, rr * 1.2, (l / n) * 0.62, 8), 0, y, 0]);
+          list.push([new THREE.ConeGeometry(rr * 0.5, rr * 2.4, 4), -rr * 1.6, y, 0, 0, 0, Math.PI / 2 + 0.35]);
+          for (const s of [-1, 1]) list.push([new THREE.ConeGeometry(rr * 0.35, rr * 2, 4), 0, y, s * rr * 1.3, s * Math.PI / 2]);
+        }
+        return bake(list);
+      };
+      // Forearm: radius and ulna side by side.
+      const pair = (L, r) => {
+        const l = L * M, rr = r * M;
+        return bake([
+          [new THREE.CylinderGeometry(rr * 0.6, rr * 0.75, l * 0.9, 7), 0, 0, -rr * 0.8],
+          [new THREE.CylinderGeometry(rr * 0.7, rr * 0.55, l * 0.9, 7), 0, 0, rr * 0.8],
+          [new THREE.SphereGeometry(rr * 1.4, 8, 6), 0, l / 2 - rr * 0.4, 0],
+          [new THREE.SphereGeometry(rr * 1.2, 8, 6), 0, -l / 2 + rr * 0.4, 0],
+        ]);
+      };
+      // Hand and foot: a fan of thin bones out of a knot of small ones.
+      const fan = (L, r, spread, knuckles) => {
+        const l = L * M, rr = r * M, list = [[new THREE.SphereGeometry(rr * 1.8, 8, 6), 0, -l / 2 + rr, 0, 0, 0, 0, 1, 0.8, 1.2]];
+        for (let i = 0; i < 5; i++) {
+          const a = (i - 2) * spread, len = l * (i === 0 ? 0.6 : 0.9 - Math.abs(i - 2.5) * 0.05);
+          list.push([new THREE.CylinderGeometry(rr * 0.42, rr * 0.55, len, 5), Math.sin(a) * len * 0.5, -l / 2 + len * 0.5 + rr, Math.sin(a) * len * 0.5 * 0.4, 0, 0, -a]);
+          for (let k = 1; k <= knuckles; k++) list.push([new THREE.SphereGeometry(rr * 0.6, 6, 4), Math.sin(a) * len * (k / knuckles), -l / 2 + len * (k / knuckles) + rr, Math.sin(a) * len * 0.4 * (k / knuckles)]);
+        }
+        // Built knot-down; the piece runs from its tip (-y) to its joint (+y), so turn it over.
+        const g = bake(list);
+        g.rotateZ(Math.PI);
+        return g;
+      };
+      // Ribcage, built round the chest joint: x forward, y up, z to the right.
+      const ribs = () => {
+        const list = [];
+        const gap = 0.55;
+        for (let i = 0; i < 6; i++) {
+          const y = (3.6 - i * 2.2) * M, w = (7.2 + Math.sin((i / 5) * Math.PI) * 1.6) * M, d = (4.6 + Math.sin((i / 5) * Math.PI) * 0.8) * M;
+          const g = new THREE.TorusGeometry(1, 0.075, 5, 22, TAU - gap);
+          g.rotateX(Math.PI / 2);
+          g.rotateY(Math.PI - gap / 2);
+          list.push([g, -0.6 * M, y, 0, 0, 0, -0.22, d, 1, w]);
+        }
+        // Sternum and the spine behind it.
+        list.push([new THREE.BoxGeometry(0.9 * M, 9 * M, 1.4 * M), 3.9 * M, -0.8 * M, 0, 0, 0, -0.12]);
+        for (let i = 0; i < 7; i++) list.push([new THREE.CylinderGeometry(1.2 * M, 1.3 * M, 1.3 * M, 8), -5 * M, (4.2 - i * 2) * M, 0]);
+        // Shoulder blades.
+        for (const s of [-1, 1]) list.push([new THREE.SphereGeometry(3 * M, 8, 6), -4.6 * M, 3 * M, s * 4.6 * M, 0, s * 0.4, 0, 0.25, 1, 0.8]);
+        return bake(list);
+      };
+      // Pelvis: two flared wings, the sacrum, and the ring.
+      const pelvis = () => {
+        const list = [];
+        for (const s of [-1, 1]) {
+          list.push([new THREE.SphereGeometry(4.2 * M, 10, 8), -0.6 * M, 1.4 * M, s * 4 * M, 0, s * 0.5, s * 0.3, 0.5, 0.85, 0.32]);
+          list.push([new THREE.SphereGeometry(1.5 * M, 8, 6), 0, -1.8 * M, s * 4.4 * M]);
+        }
+        const ring = new THREE.TorusGeometry(3.6 * M, 0.7 * M, 6, 18);
+        list.push([ring, 0.8 * M, -1.5 * M, 0, Math.PI / 2 - 0.4, 0, 0, 1, 1, 1.15]);
+        list.push([new THREE.ConeGeometry(2 * M, 5 * M, 6), -2.6 * M, -0.5 * M, 0, 0, 0, Math.PI]);
+        return bake(list);
+      };
+      // Skull: the cranium, cheekbones and teeth. The jaw is its own mesh so it can chatter.
+      // The sockets and nose are dark inlays; the eyes inside them glow.
+      const skull = () => bake([
+        [new THREE.SphereGeometry(5.6 * M, 18, 14), -1.2 * M, 1.6 * M, 0, 0, 0, 0, 1.05, 1.0, 0.92],
+        [new THREE.SphereGeometry(3.2 * M, 12, 10), 3 * M, -2.2 * M, 0, 0, 0, 0, 0.9, 0.95, 1.15],
+        [new THREE.SphereGeometry(1.4 * M, 8, 6), 3.4 * M, -1.6 * M, -3.2 * M],
+        [new THREE.SphereGeometry(1.4 * M, 8, 6), 3.4 * M, -1.6 * M, 3.2 * M],
+        ...[-1.5, -0.5, 0.5, 1.5].map((z) => [new THREE.BoxGeometry(0.9 * M, 1.3 * M, 0.85 * M), 5.4 * M - Math.abs(z) * 0.25 * M, -3.6 * M, z * 0.95 * M]),
+      ]);
+      const jaw = () => bake([
+        [new THREE.TorusGeometry(3.2 * M, 0.85 * M, 6, 14, Math.PI), 2 * M, 0, 0, Math.PI / 2, 0, -Math.PI / 2, 1.05, 1, 1],
+        [new THREE.BoxGeometry(2 * M, 1.2 * M, 3.4 * M), 4.4 * M, 0, 0],
+        ...[-1.5, -0.5, 0.5, 1.5].map((z) => [new THREE.BoxGeometry(0.8 * M, 1.1 * M, 0.8 * M), 4.9 * M - Math.abs(z) * 0.25 * M, 1 * M, z * 0.95 * M]),
+      ]);
+      const holes = () => bake([
+        [new THREE.SphereGeometry(1.55 * M, 10, 8), 4.4 * M, 0.2 * M, -1.9 * M, 0, 0, 0, 0.55, 1, 1],
+        [new THREE.SphereGeometry(1.55 * M, 10, 8), 4.4 * M, 0.2 * M, 1.9 * M, 0, 0, 0, 0.55, 1, 1],
+        [new THREE.ConeGeometry(0.75 * M, 1.6 * M, 3), 5.5 * M, -1.5 * M, 0, 0, 0, Math.PI, 0.5, 1, 1],
+      ]);
+      for (const p of PIECES) {
+        if (p.kind !== 'long') continue;
+        out[p.n] = p.shape === 'spine' ? spine(p.len, p.r) : p.shape === 'pair' ? pair(p.len, p.r)
+          : p.shape === 'foot' ? fan(p.len, p.r * 1.3, 0.12, 2) : p.shape === 'hand' ? fan(p.len, p.r * 1.2, 0.22, 3) : long(p.len, p.r);
+      }
+      out.ribs = ribs(); out.pelvis = pelvis(); out.skull = skull(); out.jaw = jaw(); out.holes = holes();
+      out.eye = new THREE.SphereGeometry(0.75 * M, 8, 6);
+      return (this.geos = out);
+    }
+
+    // ---------- one figure per fighter ----------
+
+    figure(id) {
+      if (this.figs[id]) return this.figs[id];
+      const THREE = this.THREE, G = this.shapes(), M = RH.M;
+      const root = new THREE.Group();
+      root.visible = false;
+      this.scene.add(root);
+      const tex = this.kit.texture(RH.loot.boneMap(), true);
+      const bone = new THREE.MeshStandardMaterial({ map: tex, color: 0xf2ead6, roughness: 0.7, metalness: 0.02, emissive: 0x2aff48, emissiveIntensity: 0 });
+      const dark = new THREE.MeshBasicMaterial({ color: 0x050403 });
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x9cff6a });
+      const pieces = PIECES.map((def) => {
+        const o = new THREE.Group();
+        const mesh = new THREE.Mesh(G[def.n], bone);
+        o.add(mesh);
+        root.add(o);
+        return { def, o, mesh, pos: new THREE.Vector3(), q: new THREE.Quaternion(), vel: new THREE.Vector3(), spin: new THREE.Vector3(), from: new THREE.Vector3(), fromQ: new THREE.Quaternion(), rest: new THREE.Quaternion(), len: 1, down: false, delay: 0 };
+      });
+      const sk = pieces.find((p) => p.def.n === 'skull');
+      sk.o.add(new THREE.Mesh(G.holes, dark));
+      const jaw = new THREE.Group();
+      jaw.position.set(-0.6 * M, -3.2 * M, 0);
+      const jm = new THREE.Mesh(G.jaw, bone);
+      jm.position.set(0.6 * M, -0.8 * M, 0);
+      jaw.add(jm);
+      sk.o.add(jaw);
+      const eyes = [-1, 1].map((s) => { const e = new THREE.Mesh(G.eye, eyeMat); e.position.set(4.75 * M, 0.2 * M, s * 1.9 * M); sk.o.add(e); return e; });
+      const fig = { root, pieces, bone, eyeMat, jaw, eyes, on: false, t: 0, L: 1.75, die: false, phase: 'off', cx: 0, cy: 0, floor: 0, flashed: false, landed: 0, frozen: null };
+      this.figs[id] = fig;
+      return fig;
+    }
+
+    // A Skeleton Gun hit (die: the hit killed). rec: the fighter's joints this moment.
+    start(id, rec, L, die, dx, dy) {
+      const fig = this.figure(id);
+      fig.on = true; fig.t = 0; fig.L = L || 1.75; fig.die = !!die; fig.phase = 'stand';
+      fig.flashed = false; fig.back = false; fig.landed = 0;
+      fig.dx = dx || 0; fig.dy = dy || 0;
+      // A killed fighter's body goes to the ragdoll, so the standing skeleton keeps this pose.
+      fig.frozen = die ? copyRec(rec) : null;
+      for (const p of fig.pieces) { p.down = false; p.o.visible = true; }
+      fig.root.visible = true;
+      fig.sink = 0;
+    }
+
+    // Whether the fighter's own body should be hidden this frame.
+    hides(id) {
+      const f = this.figs[id];
+      return !!(f && f.on && f.t >= HIDE && !f.back);
+    }
+
+    // Per eye: your own skeleton shows only while the camera is out of your head.
+    show(id, yes) {
+      const f = this.figs[id];
+      if (f) f.root.visible = f.on && !f.back && yes;
+    }
+
+    clear() {
+      for (const f of this.figs) if (f) { f.on = false; f.root.visible = false; }
+    }
+
+    update(game, fighters, dt) {
+      for (let id = 0; id < 2; id++) {
+        const f = this.figs[id];
+        if (!f || !f.on) continue;
+        const p = game.players[id];
+        // Kept in step with the sim's clock where there is one (the host's word, online).
+        if (!f.die && p.boneLen > 0 && p.bone > 0) f.t = Math.max(f.t, p.boneLen - p.bone);
+        else f.t += dt;
+        if (!f.die && (!p.alive || (p.bone <= 0 && f.t > HIDE + 0.2 && f.t < f.L - 0.25))) { this.end(f); continue; }
+        if (f.die && p.alive && f.t > 0.5) { this.end(f); continue; }
+        this.step(f, p, fighters[id], game, dt);
+      }
+    }
+
+    end(f) {
+      f.on = false; f.root.visible = false; f.phase = 'off';
+    }
+
+    // Pose of piece P from the joints in rec into pos/q (three.js space); returns the length scale.
+    target(P, rec, pos, q) {
+      const M = RH.M, d = P.def, v = this.tA, m = this.m4;
+      if (d.kind === 'long') {
+        const a = rec[d.a];
+        let bx, by, bz;
+        if (d.b) { const b = rec[d.b]; bx = b[0]; by = b[1]; bz = b[2]; }
+        else { const F = rec[d.f][1]; bx = a[0] + F[0] * d.len; by = a[1] + F[1] * d.len; bz = a[2] + F[2] * d.len; }
+        pos.set((a[0] + bx) * 0.5 * M, (a[2] + bz) * 0.5 * M, (a[1] + by) * 0.5 * M);
+        // The bone runs from b (bottom, -y) to a (top, +y): long bones point up the body.
+        v.set(a[0] - bx, a[2] - bz, a[1] - by);
+        const l = v.length() || 1;
+        q.setFromUnitVectors(this.UP, v.multiplyScalar(1 / l));
+        return clamp(l / d.len, 0.6, 1.5);
+      }
+      const j = rec[d.a], F = rec[d.f];
+      pos.set(j[0] * M, j[2] * M, j[1] * M);
+      m.makeBasis(v.set(F[0][0], F[0][2], F[0][1]), this.tB.set(F[2][0], F[2][2], F[2][1]), this.tC.set(F[1][0], F[1][2], F[1][1]));
+      q.setFromRotationMatrix(m);
+      return 1;
+    }
+
+    step(f, p, fighter, game, dt) {
+      const THREE = this.THREE, M = RH.M, t = f.t, L = f.L;
+      const rec = f.frozen || fighter.rec;
+      const floorU = Math.max(0, game.floorBelow(p.x, p.y));
+      const floor = floorU * M;
+      const riseAt = L - RISE;
+      const time = game.time;
+      // The flash as the flesh goes: the bones glow green and fade to ivory.
+      const glow = t < 0.35 ? 1 - t / 0.35 : 0;
+      if (!f.flashed) {
+        f.flashed = true;
+        const c = rec.chest;
+        this.fx.light(c[0] * M, c[2] * M, c[1] * M, 0x5cff6a, 40, 0.35);
+        for (let i = 0; i < 40; i++) {
+          const j = rec[RH.skeleton.JOINTS[i % 20]];
+          this.fx.glows.add(j[0] * M, j[2] * M, j[1] * M, (Math.random() - 0.5) * 3, Math.random() * 2, (Math.random() - 0.5) * 3, { color: i % 3 ? 0x6aff58 : 0xe8ffd8, size: 0.09, end: 0.01, life: 0.5 });
+        }
+      }
+
+      if (t < FALL) {
+        // Standing: on the fighter's joints, every bone shivering on its own beat.
+        f.phase = 'stand';
+        const shake = (1 - t / FALL) * 0.6 + 0.4;
+        for (const P of f.pieces) {
+          const s = this.target(P, rec, P.pos, P.q);
+          const j = (P.def.order + 1) * 1.7;
+          P.pos.x += Math.sin(time * 61 + j) * 0.006 * shake;
+          P.pos.y += Math.abs(Math.sin(time * 47 + j * 1.3)) * 0.006 * shake;
+          P.pos.z += Math.cos(time * 57 + j) * 0.006 * shake;
+          this.place(P, s);
+        }
+        // Knees start to go just before it drops.
+        const sag = seg(t, FALL - 0.12, FALL);
+        for (const P of f.pieces) P.o.position.y -= sag * sag * 0.08 * (P.def.order + 1) / 10;
+      } else if (t < riseAt || f.die) {
+        // Collapse: let go of everything at once and let it fall into a heap.
+        if (f.phase !== 'fall') {
+          f.phase = 'fall';
+          const c = rec.pelvis;
+          f.cx = c[0] * M; f.cy = c[1] * M;
+          for (const P of f.pieces) {
+            P.pos.copy(P.o.position); P.q.copy(P.o.quaternion);
+            P.len = P.o.scale.y;
+            // Mostly straight down, a little outward from the middle, and a push along the shot.
+            const ox = P.pos.x - f.cx, oz = P.pos.z - f.cy;
+            P.vel.set(ox * 2.2 + (Math.random() - 0.5) * 0.9 + f.dx * 0.6, Math.random() * 0.6, oz * 2.2 + (Math.random() - 0.5) * 0.9 + f.dy * 0.6);
+            P.spin.set((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 10);
+            P.down = false; P.bounces = 0;
+            // The skull lags a hair, so it drops on top of the heap.
+            P.delay = P.def.n === 'skull' ? 0.07 : P.def.n === 'ribs' ? 0.03 : 0;
+            // How it lies once settled: its own heading, tipped flat.
+            const yaw = Math.atan2(-(2 * (P.q.x * P.q.z + P.q.w * P.q.y)), 1 - 2 * (P.q.y * P.q.y + P.q.z * P.q.z)) || 0;
+            const e = new THREE.Euler();
+            if (P.def.kind === 'long') e.set(Math.PI / 2 + (Math.random() - 0.5) * 0.3, Math.random() * TAU, 0, 'YXZ');
+            else if (P.def.n === 'skull') e.set((Math.random() - 0.5) * 0.5, yaw + (Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 0.7 + 0.3, 'YXZ');
+            else e.set(0, yaw, P.def.n === 'ribs' ? Math.PI / 2 - 0.2 : 0.4, 'YXZ');
+            P.rest.setFromEuler(e);
+          }
+          f.landed = 0;
+        }
+        const g = 9.8 * 1.5;
+        for (const P of f.pieces) {
+          if (P.delay > 0) { P.delay -= dt; continue; }
+          // A dead heap slowly sinks into the floor after a while.
+          const restY = floor + ((REST_UP[P.def.n] || P.def.r * 1.3 || 1) * M) - (f.die ? Math.max(0, t - 2.6) * 0.05 : 0);
+          if (!P.down) {
+            P.vel.y -= g * dt;
+            P.pos.addScaledVector(P.vel, dt);
+            this.q0.setFromEuler(this.eul.set(P.spin.x * dt, P.spin.y * dt, P.spin.z * dt, 'XYZ'));
+            P.q.multiply(this.q0);
+            if (P.pos.y <= restY) {
+              P.pos.y = restY;
+              P.bounces++;
+              if (Math.abs(P.vel.y) > 0.9 && P.bounces < 3) {
+                // A bounce and a clack.
+                P.vel.y *= -0.28; P.vel.x *= 0.55; P.vel.z *= 0.55; P.spin.multiplyScalar(0.5);
+                if (Math.random() < 0.5) this.fx.glows.add(P.pos.x, P.pos.y, P.pos.z, 0, 0.3, 0, { color: 0xd8ffc8, size: 0.05, end: 0.005, life: 0.2 });
+              } else { P.down = true; f.landed++; }
+              if ((P.def.n === 'skull' || P.def.n === 'ribs') && P.bounces === 1) {
+                for (let i = 0; i < 5; i++) this.fx.smoke.add(P.pos.x, P.pos.y, P.pos.z, (Math.random() - 0.5) * 0.8, Math.random() * 0.3, (Math.random() - 0.5) * 0.8, { color: 0x9a9080, size: 0.12, end: 0.45, life: 0.8, alpha: 0.3, drag: 2 });
+              }
+            }
+          } else {
+            // Rolling to rest: slide to a stop and lie flat.
+            P.vel.multiplyScalar(Math.exp(-dt * 7));
+            P.pos.x += P.vel.x * dt; P.pos.z += P.vel.z * dt;
+            P.pos.y = restY;
+            P.q.slerp(P.rest, 1 - Math.exp(-dt * 12));
+          }
+          this.place(P, P.len);
+        }
+        // In the heap, before it stands: the bones twitch, and twitch harder as the time comes.
+        if (!f.die && t > FALL + 0.45) {
+          const urge = seg(t, FALL + 0.45, riseAt);
+          for (const P of f.pieces) {
+            if (!P.down) continue;
+            const j = P.def.order * 2.3;
+            if (Math.sin(time * 13 + j) > 0.75 - urge * 0.6) P.o.position.y += Math.abs(Math.sin(time * 40 + j)) * 0.012 * urge;
+          }
+        }
+      } else {
+        // The rise: each bone in turn lifts off the heap, spirals in round the body and clicks
+        // into its place, the feet first and the skull last with a little hop.
+        if (f.phase !== 'rise') {
+          f.phase = 'rise';
+          for (const P of f.pieces) { P.from.copy(P.o.position); P.fromQ.copy(P.o.quaternion); }
+          const c = rec.pelvis;
+          f.cx = c[0] * M; f.cy = c[1] * M;
+          this.fx.light(f.cx, floor + 0.3, f.cy, 0x48ff60, 30, 0.6);
+        }
+        const tr = t - riseAt;
+        for (const P of f.pieces) {
+          const tp = this.tp;
+          const s = this.target(P, rec, tp, this.q1);
+          const start = P.def.order * 0.034, k = seg(tr, start, start + 0.27);
+          const e = P.def.n === 'skull' ? backOut(k) : ease(k);
+          // Spiral: the offset from the body's middle turns round the vertical as it rises.
+          const turn = (1 - ease(k)) * 2.2;
+          const fx = P.from.x - f.cx, fz = P.from.z - f.cy;
+          const c = Math.cos(turn), sn = Math.sin(turn);
+          const sx = f.cx + fx * c - fz * sn, sz = f.cy + fx * sn + fz * c;
+          P.o.position.set(sx + (tp.x - sx) * e, P.from.y + (tp.y - P.from.y) * e + Math.sin(Math.PI * k) * (P.def.n === 'skull' ? 0.35 : 0.12), sz + (tp.z - sz) * e);
+          P.o.quaternion.copy(P.fromQ).slerp(this.q1, Math.min(1, e));
+          P.o.scale.set(1, P.len + (s - P.len) * k, 1);
+          // A spark where each bone clicks home.
+          if (k >= 1 && !P.home) {
+            P.home = true;
+            this.fx.glows.add(tp.x, tp.y, tp.z, 0, 0.2, 0, { color: 0x9cff7a, size: 0.07, end: 0.01, life: 0.25 });
+          }
+          if (k < 1) P.home = false;
+          // Streaks of green behind bones in flight.
+          if (k > 0 && k < 1 && Math.random() < dt * 25) this.fx.glows.add(P.o.position.x, P.o.position.y, P.o.position.z, 0, 0.1, 0, { color: 0x48ff60, size: 0.05, end: 0.005, life: 0.3 });
+        }
+        // The flesh comes back: a ring of light climbs the body and the skeleton is gone.
+        if (t >= L - BACK && !f.back) {
+          f.back = true;
+          f.root.visible = false;
+          const c = rec.chest;
+          this.fx.light(c[0] * M, c[2] * M, c[1] * M, 0x9cff7a, 46, 0.3);
+          for (let i = 0; i < 28; i++) {
+            const a = (i / 28) * TAU, h = (i % 7) / 7;
+            this.fx.glows.add(f.cx + Math.cos(a) * 0.35, floor + h * 1.7, f.cy + Math.sin(a) * 0.35, -Math.cos(a) * 0.6, 1.2, -Math.sin(a) * 0.6, { color: i % 2 ? 0x9cff7a : 0xffffff, size: 0.08, end: 0.01, life: 0.45 });
+          }
+        }
+        if (t >= L) this.end(f);
+      }
+
+      // The skull: jaw chatters standing and rising, hangs open in the heap; the eyes burn.
+      const jawOpen = f.phase === 'stand' ? 0.15 + Math.abs(Math.sin(time * 34)) * 0.4
+        : f.phase === 'rise' ? 0.1 + Math.abs(Math.sin(time * 26)) * 0.5
+          : f.die ? 0.5 : 0.35 + Math.sin(time * 3) * 0.05;
+      f.jaw.rotation.z = -jawOpen;
+      const burn = f.die && f.phase === 'fall' ? Math.max(0, 1 - Math.max(0, t - 0.9) * 0.5) : f.phase === 'rise' ? 1.3 : 0.8 + Math.sin(time * 19) * 0.15;
+      f.eyeMat.color.setRGB(0.55 * burn, burn, 0.4 * burn);
+      for (const e of f.eyes) e.scale.setScalar(0.6 + burn * 0.5);
+      f.bone.emissiveIntensity = glow * 1.6 + (f.phase === 'rise' ? 0.25 : 0);
+    }
+
+    place(P, s) {
+      P.o.position.copy(P.pos);
+      P.o.quaternion.copy(P.q);
+      P.o.scale.set(1, s, 1);
+    }
+  }
+
+  function copyRec(rec) {
+    const o = {};
+    for (const k in rec) {
+      const v = rec[k];
+      if (Array.isArray(v) && Array.isArray(v[0])) o[k] = v.map((a) => a.slice());
+      else if (v && v.length === 3 && typeof v[0] === 'number') o[k] = Array.from(v);
+    }
+    return o;
+  }
+
+  // Merges non-indexed geometries (position, normal, uv) into one, for builds without the
+  // three.js addon.
+  function merge(THREE, gs) {
+    let n = 0;
+    for (const g of gs) n += g.attributes.position.count;
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2);
+    let o = 0;
+    for (const g of gs) {
+      const c = g.attributes.position.count;
+      pos.set(g.attributes.position.array, o * 3);
+      if (g.attributes.normal) nor.set(g.attributes.normal.array, o * 3);
+      if (g.attributes.uv) uv.set(g.attributes.uv.array, o * 2);
+      o += c;
+    }
+    const out = new THREE.BufferGeometry();
+    out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    out.computeBoundingSphere();
+    return out;
+  }
+
+  RH.BoneView = BoneView;
+})(globalThis.RH = globalThis.RH || {});
+</script>
+<script>
 // Cameras, the guns in your own hands, split screen and the fly-round behind the menu.
 (function (RH) {
   'use strict';
@@ -13811,6 +14589,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     bottle:   { w: 12, back: -0.06, up: 0.05, side: 0.0, pitch: -0.3, yaw: 0.0, roll: 0.05, camP: 0.002, camY: 0, camR: 0 },
     boogie:   { w: 11, back: -0.05, up: 0.06, side: 0.0, pitch: -0.25, yaw: 0.0, roll: -0.08, camP: 0.002, camY: 0, camR: 0 },
     yeet:     { w: 14, back: 0.07, up: 0.016, side: 0.004, pitch: 0.18, yaw: 0.02, roll: 0.06, camP: 0.016, camY: 0.003, camR: 0.01 },
+    bone:     { w: 17, back: 0.06, up: 0.016, side: 0.006, pitch: 0.2, yaw: 0.03, roll: 0.09, camP: 0.012, camY: 0.003, camR: 0.008 },
     knol:     { w: 10, back: 0.13, up: 0.04, side: 0.01, pitch: 0.32, yaw: 0.05, roll: 0.1, camP: 0.035, camY: 0.006, camR: 0.02 },
   };
   // Magazine reloads: how far the gun rolls and tips to show the well, and where the free hand goes.
@@ -13824,7 +14603,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
   const ADS = {
     pistol: { z: -0.5, near: 0 }, smg: { z: -0.56, near: 0.38 }, shotgun: { z: -0.54, near: 0.31 }, rifle: { z: -0.54, near: 0.3 },
     launcher: { z: -0.64, near: 0.56 }, ray: { z: -0.6, near: 0 }, knol: { z: -0.56, near: 0 },
-    stay: { z: -0.5, near: 0 }, bottle: { z: -0.48, near: 0 }, boogie: { z: -0.48, near: 0 }, yeet: { z: -0.6, near: 0 },
+    stay: { z: -0.5, near: 0 }, bottle: { z: -0.48, near: 0 }, boogie: { z: -0.48, near: 0 }, yeet: { z: -0.6, near: 0 }, bone: { z: -0.56, near: 0 },
   };
   // Reload/animation channels: gun x y z, pitch yaw roll, free hand x y z, trigger hand x y z.
   const CH = 12;
@@ -13909,6 +14688,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       });
       this.fx = new RH.Effects(THREE, this.scene, this.world.kit);
       // The roundhouse's moving hazards (src/haunt.js); the beach has none.
+      // Skeleton Gun victims (src/bones.js).
+      this.boneView = RH.BoneView ? new RH.BoneView(THREE, this.scene, this.world.kit, this.fx) : null;
       this.haunt = RH.HazardView && (arena.theme || 'roundhouse') === 'roundhouse' && arena.turntable ? new RH.HazardView(THREE, this.scene, this.world.kit, arena, this.world, this.fx) : null;
       this.pickups.clear();
     }
@@ -14003,7 +14784,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       const group = new THREE.Group();
       const gun = RH.models.weapon(kit, type);
       // Guns are drawn smaller in hand so they do not fill the view.
-      const size = { pistol: 0.86, smg: 0.74, shotgun: 0.74, rifle: 0.7, launcher: 0.68, ray: 0.66, knol: 0.58, stay: 0.86, bottle: 0.9, boogie: 0.9, yeet: 0.64 }[type] || 0.74;
+      const size = { pistol: 0.86, smg: 0.74, shotgun: 0.74, rifle: 0.7, launcher: 0.68, ray: 0.66, knol: 0.58, stay: 0.86, bottle: 0.9, boogie: 0.9, yeet: 0.64, bone: 0.72 }[type] || 0.74;
       gun.scale.setScalar(size);
       group.add(gun);
       const up = new THREE.Vector3(0, 1, 0);
@@ -14030,6 +14811,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       into = support;
       if (type === 'knol') arm(0.25 * size, -0.12 * size, -0.012, -0.75, -0.55, -0.8);
       else if (type === 'pistol' || type === 'ray' || type === 'yeet' || type === 'bottle' || type === 'boogie' || type === 'stay') arm(-0.01 * size, -0.09 * size, -0.032, -0.75, -0.52, -0.82);
+      else if (type === 'bone') arm(0.12 * size, -0.07 * size, -0.014, -0.75, -0.55, -0.8);
       else arm((type === 'launcher' ? 0.24 : 0.28) * size, -0.035 * size, -0.012, -0.75, -0.55, -0.8);
       group.rotation.y = Math.PI / 2;
       group.userData.muzzle = gun.userData.muzzle * size;
@@ -14070,6 +14852,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
 
     reset() {
       this.fx.clear();
+      if (this.boneView) this.boneView.clear();
       for (const p of this.pickups.values()) this.scene.remove(p.root);
       this.pickups.clear();
       for (const f of this.fighters) f.revive();
@@ -14186,6 +14969,11 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         const k = 1 - since / 0.32, side = p.hand ? 1 : -1;
         o[5] += side * 0.06 * k * k; o[4] += side * 0.025 * k; o[0] += side * 0.005 * k * k;
       }
+      // Skeleton Gun: the shot rattles through the bones and into the hands, a shudder that dies away.
+      if (vt === 'bone' && fired && since < 0.5) {
+        const k = 1 - since / 0.5;
+        o[5] += Math.sin(since * 62) * 0.025 * k; o[4] += Math.sin(since * 47 + 1) * 0.01 * k; o[3] += 0.05 * k * k;
+      }
       if (vt === 'stay' && reloading) {
         const tip = hump(rt, 0.02, 0.92);
         o[3] += 0.42 * tip; o[1] += 0.035 * tip; o[2] += 0.02 * tip;
@@ -14287,6 +15075,11 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
           const reach = hump(dk, 0.2, 0.75), yank = seg(dk, 0.45, 0.6) * (1 - seg(dk, 0.6, 0.95));
           o[6] += 0.07 * reach + 0.08 * yank; o[7] += 0.09 * reach + 0.06 * yank; o[8] -= 0.03 * reach;
           if (passed(eye.drawK === undefined ? 1 : eye.drawK, dk, 0.5)) { shove(eye.kr, -0.05); shove(eye.ky, 0.006); }
+        }
+        else if (vt === 'bone') {
+          // Held low and level while the bones fly in and click together, then brought up with a rattle.
+          o[1] -= 0.08 * off; o[3] -= 0.22 * off; o[4] += 0.3 * off; o[5] += Math.sin(dk * 38) * 0.035 * off;
+          if (passed(eye.drawK === undefined ? 1 : eye.drawK, dk, 0.7)) { shove(eye.kr, 0.045); shove(eye.ky, -0.005); }
         }
         else if (vt === 'yeet') { o[1] -= 0.06 * off; o[5] += 0.35 * off; o[3] -= 0.3 * off; }
         else if (vt === 'ray') { o[5] += 1.4 * off; }
@@ -14433,7 +15226,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
 
       const power = vt === 'knol';
       const firing = !game.over && p.alive && p.shotType === vt && game.time - p.shotAt < (power ? 0.16 : 0.055);
-      eye.flash.visible = firing && vt !== 'ray' && vt !== 'bottle' && vt !== 'boogie' && vt !== 'yeet';
+      eye.flash.visible = firing && vt !== 'ray' && vt !== 'bottle' && vt !== 'boogie' && vt !== 'yeet' && vt !== 'bone';
       if (eye.flash.visible && dt > 0) {
         const size = (power ? 0.7 : vt === 'shotgun' || vt === 'launcher' ? 0.34 : 0.2) * (0.8 + Math.random() * 0.4) * (1 - a * 0.5);
         eye.flash.material.color.setHex(power ? 0xff3818 : 0xffc068);
@@ -14442,7 +15235,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         eye.flash.material.rotation = Math.random() * Math.PI * 2;
       }
       eye.flashLight.intensity = firing ? (power ? 5 : 2.2) : p.charge > 0 ? 1.4 : 0;
-      eye.flashLight.color.setHex(vt === 'ray' ? 0xb0ff40 : vt === 'yeet' ? 0x40b0ff : power ? 0xff3818 : 0xffb050);
+      eye.flashLight.color.setHex(vt === 'ray' ? 0xb0ff40 : vt === 'bone' ? 0x58ff60 : vt === 'yeet' ? 0x40b0ff : power ? 0xff3818 : 0xffb050);
       eye.charge.visible = !game.over && p.alive && p.charge > 0 && vt === type;
       if (eye.charge.visible) {
         const size = 0.06 + (p.charge / w.charge) * (power ? 0.34 : 0.2) + Math.random() * 0.03;
@@ -14479,21 +15272,28 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
           eye.roll * (1 - a) + eye.cr.x + 0.0022 * amp * sway + reel * Math.sin(t * 1.7) * 0.07 + tumble + dRoll);
         // Made to dance: the camera pulls out in front so you watch yourself, circles slowly to
         // the beat, and comes back in just before the dance ends. Walls push it closer.
-        eye.danceCam = follow(eye.danceCam || 0, p.dance > 0.45 ? 1 : 0, p.dance > 0.45 ? 4.5 : 9, dt);
+        // Down to the bone (the Skeleton Gun): the same camera pulls out lower and closer, to watch
+        // the heap you fell into pull itself back up.
+        const boned = p.bone > 0.12;
+        const outWant = p.dance > 0.45 || boned;
+        eye.danceCam = follow(eye.danceCam || 0, outWant ? 1 : 0, boned ? 7 : outWant ? 4.5 : 9, dt);
         if (eye.danceCam > 0.002) {
           const THREE = this.THREE;
           const tv = eye.tv || (eye.tv = { q0: new THREE.Quaternion(), q1: new THREE.Quaternion(), pos: new THREE.Vector3(), at: new THREE.Vector3() });
           const k = smoother(eye.danceCam);
           tv.q0.copy(cam.quaternion);
-          const dt0 = Math.max(0, (p.danceLen || 0) - p.dance);
-          const ang = p.aim + Math.PI * 0.82 + dt0 * 0.42 + Math.sin(dt0 * Math.PI * 2.05 * 0.5) * 0.05;
-          const want = 115, hgt = 26;
+          const bt = Math.max(0, (p.boneLen || 0) - (p.bone || 0));
+          const dt0 = p.bone > 0 ? bt : Math.max(0, (p.danceLen || 0) - p.dance);
+          const ang = p.bone > 0 ? p.aim + Math.PI * 0.75 + bt * 0.35 : p.aim + Math.PI * 0.82 + dt0 * 0.42 + Math.sin(dt0 * Math.PI * 2.05 * 0.5) * 0.05;
+          const want = p.bone > 0 ? 100 : 115, hgt = p.bone > 0 ? 34 : 26;
           const ex = p.x, ey = p.y, ez = p.z + 52;
           const cx = ex + Math.cos(ang) * want, cy = ey + Math.sin(ang) * want, cz = ez + hgt;
           const hit = game.raycast3 ? game.raycast3(ex, ey, ez, cx, cy, cz) : null;
           const reach = hit ? Math.max(0.25, hit.t - 0.12) : 1;
           tv.pos.set((ex + (cx - ex) * reach) * M, (ez + (cz - ez) * reach) * M, (ey + (cy - ey) * reach) * M);
-          tv.at.set(p.x * M, (p.z + 44) * M, p.y * M);
+          // Boned, the eye follows the bones: down to the heap, then up with the body.
+          const lookZ = p.bone > 0 ? 44 - 30 * Math.min(1, Math.max(0, bt - 0.35) * 3) * Math.min(1, Math.max(0, p.bone - 0.1) * 2.2) : 44;
+          tv.at.set(p.x * M, (p.z + lookZ) * M, p.y * M);
           cam.position.lerp(tv.pos, k);
           cam.lookAt(tv.at);
           tv.q1.copy(cam.quaternion);
@@ -14515,6 +15315,9 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     }
 
     // ?dev&hitbox only: wireframe hitboxes over the fighters (RH.HitboxDebug in fx.js).
+    boneHides(id) { return !!(this.boneView && this.boneView.hides(id)); }
+    boneShow(id, yes) { if (this.boneView) this.boneView.show(id, yes); }
+
     drawHitboxes(game) {
       if (this.hbDebug === undefined) this.hbDebug = RH.HitboxDebug && RH.HitboxDebug.wanted() ? new RH.HitboxDebug(this.THREE) : null;
       if (this.hbDebug) this.hbDebug.update(game, this.scene);
@@ -14546,6 +15349,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       if (this.haunt && this.haunt.update(game, dt)) renderer.shadowMap.needsUpdate = true;
       this.fx.consume(game);
       for (const e of game.events) {
+        if (e.type === 'bone' && this.boneView) this.boneView.start(e.id, this.fighters[e.id].rec, e.t, false, e.dx, e.dy);
+        if (e.type === 'death' && e.weapon === 'bone' && this.boneView) this.boneView.start(e.id, this.fighters[e.id].rec, 1.75, true, e.dx, e.dy);
         if (e.type === 'death') this.fighters[e.id].die(e.dx, e.dy);
         else if (e.type === 'hit' && this.fighters[e.id].hit) this.fighters[e.id].hit(e.dx, e.dy, e.dmg, e.head);
       }
@@ -14554,6 +15359,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         const p = game.players[i];
         f.pose(p, dt, game.floorBelow(p.x, p.y), game);
       });
+      if (this.boneView) this.boneView.update(game, this.fighters, dt);
       this.drawHitboxes(game);
       this.syncPickups(game, dt);
 
@@ -14564,7 +15370,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         cam.updateProjectionMatrix();
         cam.position.set(f.x * M, f.z * M, f.y * M);
         cam.rotation.set(f.pitch || 0, -(f.yaw || 0) - Math.PI / 2, 0);
-        for (const fi of this.fighters) fi.root.visible = true;
+        for (let i = 0; i < 2; i++) { this.fighters[i].root.visible = !this.boneHides(i); this.boneShow(i, true); }
         renderer.setViewport(0, 0, this.w, this.h);
         renderer.setScissor(0, 0, this.w, this.h);
         this.pointScale(cam, this.h);
@@ -14579,7 +15385,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         cam.position.set(Math.cos(a) * 25, 15 + Math.sin(a * 0.7) * 3, Math.sin(a) * 17);
         cam.lookAt(0, 0, 0);
         cam.updateProjectionMatrix();
-        for (const f of this.fighters) f.root.visible = true;
+        for (let i = 0; i < 2; i++) { this.fighters[i].root.visible = !this.boneHides(i); this.boneShow(i, true); }
         renderer.setViewport(0, 0, this.w, this.h);
         renderer.setScissor(0, 0, this.w, this.h);
         this.pointScale(cam, this.h);
@@ -14607,8 +15413,11 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         eye.vmCam.updateProjectionMatrix();
         // Your own body is drawn only while the dance camera has pulled out to show it.
         const outside = alive && (eye.danceCam || 0) > 0.06;
-        this.fighters[id].root.visible = outside;
-        this.fighters[1 - id].root.visible = true;
+        this.fighters[id].root.visible = outside && !this.boneHides(id);
+        this.fighters[1 - id].root.visible = !this.boneHides(1 - id);
+        // Your own skeleton only from outside; a dead heap always.
+        this.boneShow(id, outside || !alive);
+        this.boneShow(1 - id, true);
         const y = this.h - r.y - r.h;
         renderer.setViewport(r.x, y, r.w, r.h);
         renderer.setScissor(r.x, y, r.w, r.h);
@@ -14726,7 +15535,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
   }
 
   // How much each shot opens the crosshair, in pixels.
-  const KICK_PX = { pistol: 5, smg: 2.6, shotgun: 12, rifle: 10, launcher: 12, ray: 9, knol: 14, stay: 6, bottle: 2, boogie: 2, yeet: 10 };
+  const KICK_PX = { pistol: 5, smg: 2.6, shotgun: 12, rifle: 10, launcher: 12, ray: 9, knol: 14, stay: 6, bottle: 2, boogie: 2, yeet: 10, bone: 8 };
 
   // The plan keeps the arena's shape; a wider or taller map is fitted inside the same box.
   const planScale = (arena) => Math.min(MAP_W / arena.w, MAP_H / arena.h);
@@ -14810,6 +15619,11 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         const danceTag = el('', node);
         danceTag.style.cssText = "position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);font:900 46px/1 'Arial Black',Impact,sans-serif;letter-spacing:.08em;color:#fff;opacity:0;pointer-events:none;z-index:6;text-shadow:0 0 12px #ff2bd6,0 0 26px #29f0ff,3px 3px 0 #000";
         danceTag.textContent = 'DANCE!';
+        // Skeleton Gun: a green x-ray wash with scan lines, and a rattling caption.
+        const xray = el('', node);
+        xray.style.cssText = 'position:absolute;inset:0;opacity:0;pointer-events:none;z-index:4;mix-blend-mode:screen';
+        const boneTag = el('', node);
+        boneTag.style.cssText = "position:absolute;left:50%;top:26%;transform:translate(-50%,-50%);font:900 42px/1 'Arial Black',Impact,sans-serif;letter-spacing:.12em;color:#d8ffc8;opacity:0;pointer-events:none;z-index:6;text-align:center;text-shadow:0 0 10px #3cff5a,0 0 26px #1a8a2a,3px 3px 0 #000";
         const cross = el('cross', node);
         for (let i = 0; i < 4; i++) el('', cross, 'i');
         el('', cross, 'b');
@@ -14846,7 +15660,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
           return { d, name, fill, key: '' };
         });
         return {
-          id: info.id, name: info.name, swapKey: info.swapKey, switchKey: info.switchKey, scope, reserve, chip, node, vig, blind, stun, disco, danceTag, heat, pips, cross, mark, arcs: [], arcRoot: arcs, nums, numbers: [], map, g: map.getContext('2d'), banner, bannerTop, bannerSub, prompt, hpn, bar, dash, count, gun, hurt: 0, markT: 0, bannerT: 0, toast: '', toastT: 0,
+          id: info.id, name: info.name, swapKey: info.swapKey, switchKey: info.switchKey, scope, reserve, chip, node, vig, blind, stun, disco, danceTag, xray, boneTag, heat, pips, cross, mark, arcs: [], arcRoot: arcs, nums, numbers: [], map, g: map.getContext('2d'), banner, bannerTop, bannerSub, prompt, hpn, bar, dash, count, gun, hurt: 0, markT: 0, bannerT: 0, toast: '', toastT: 0,
           ammo, reloadBar, feed, slotEls, lastSwitch: -9, lines: [], markDur: 0.2, markKind: '', gap: 8, kick: 0, hot: 0, state: {},
         };
       });
@@ -15014,6 +15828,22 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
           pane.cross.style.opacity = 0;
         } else if (pane.wasDancing) { pane.disco.style.opacity = 0; pane.danceTag.style.opacity = 0; pane.cross.style.opacity = ''; }
         pane.wasDancing = dancing;
+        const boned = me.alive && me.bone > 0;
+        if (boned) {
+          const L = me.boneLen || 1.75, t = L - me.bone, rising = me.bone < 0.68;
+          const fade = Math.min(1, t * 8, me.bone * 6);
+          const flash = Math.max(0, 1 - t * 3);
+          pane.xray.style.background = `repeating-linear-gradient(0deg, rgba(60,255,90,.10) 0 2px, transparent 2px 5px), radial-gradient(ellipse at 50% 60%, transparent 35%, rgba(40,255,80,${(0.35 + flash * 0.4).toFixed(2)}) 100%)`;
+          pane.xray.style.backgroundPosition = `0 ${((game.time * 60) % 5).toFixed(1)}px, 0 0`;
+          pane.xray.style.opacity = fade.toFixed(2);
+          const html = rising ? 'PULL YOURSELF<br>TOGETHER' : 'SKELETONIZED';
+          if (pane.boneHtml !== html) { pane.boneHtml = html; pane.boneTag.innerHTML = html; }
+          const rattle = rising ? 3 : 6 * (1 - t / L) + 1.5;
+          pane.boneTag.style.opacity = fade.toFixed(2);
+          pane.boneTag.style.transform = `translate(calc(-50% + ${((Math.random() - 0.5) * rattle).toFixed(1)}px), calc(-50% + ${((Math.random() - 0.5) * rattle).toFixed(1)}px)) scale(${(1 + flash * 0.25).toFixed(3)})`;
+          pane.cross.style.opacity = 0;
+        } else if (pane.wasBoned) { pane.xray.style.opacity = 0; pane.boneTag.style.opacity = 0; if (!dancing) pane.cross.style.opacity = ''; }
+        pane.wasBoned = boned;
         text(pane.gun, w.name);
         text(pane.reserve, power || (me.weapon && !w.mag) ? '' : me.weapon ? '/ ' + (me.weapon.ammo - me.weapon.mag) : '/ ∞');
         // Slots: name, a fill bar (ammo, or the Knol's recharge) and which one is up.
@@ -15147,7 +15977,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       for (const p of game.pickups) {
         if (!p.active || p.gone) continue;
         g.fillStyle = p.item === 'knol' ? '#ff2a1c' : p.item === 'medkit' ? '#ff5a48' : RH.ITEM_COLOR[p.item] || '#ffd27a';
-        const s = p.item === 'ray' || p.item === 'knol' || p.item === 'stay' || p.item === 'yeet' ? 8 : 5;
+        const s = p.item === 'ray' || p.item === 'knol' || p.item === 'stay' || p.item === 'yeet' || p.item === 'bone' ? 8 : 5;
         g.fillRect(p.x * k - s / 2, p.y * k - s / 2, s, s);
       }
       // Firing gives your position away.
@@ -15392,8 +16222,16 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       else if (weapon === 'bottle') { this.hiss(0.18 * v, 0.22, 900, 'bandpass', null, 1.2); }
       // An underarm bowl: a swish and the ball's lights chirping as it goes.
       else if (weapon === 'boogie') { this.hiss(0.16 * v, 0.25, 700, 'bandpass', null, 1); this.tone(0.06 * v, 0.06, 1600, 2400, 'square', null, 0.05); this.tone(0.05 * v, 0.06, 2400, 3200, 'square', null, 0.12); }
+      // A ghost's wail that falls away, over the clack of bone on bone.
+      else if (weapon === 'bone') { this.tone(0.2 * v, 0.5, 820, 210, 'sawtooth', null, 0, 0.03); this.tone(0.14 * v, 0.45, 1230, 330, 'triangle', null, 0.02, 0.03); this.hiss(0.2 * v, 0.03, 2400, 'bandpass', null, 9); this.hiss(0.16 * v, 0.03, 1900, 'bandpass', null, 9, 0.05); this.tone(0.16 * v, 0.12, 160, 60, 'sine'); }
       // A howl that rises.
       else if (weapon === 'yeet') { this.tone(0.28 * v, 0.55, 380, 980, 'sawtooth', null, 0, 0.05); this.tone(0.18 * v, 0.5, 760, 1900, 'triangle', null, 0.03); this.hiss(0.22 * v, 0.3, 3000, 'bandpass', null, 1); }
+    }
+
+    // One dry bone knocking another: a short hollow click.
+    bonk(v, pan, at, pitch) {
+      this.tone(0.12 * v, 0.035, pitch, pitch * 0.8, 'triangle', pan, at);
+      this.hiss(0.1 * v, 0.02, pitch * 1.4, 'bandpass', pan, 10, at);
     }
 
     // A round that passes close by snaps past the ear.
@@ -15474,6 +16312,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
           else if (ev.weapon === 'stay') { this.tone(0.07 * v, 0.03, 1500, 1400, 'square', pan, 0.12); this.tone(0.07 * v, 0.03, 1700, 1600, 'square', pan, 0.22); }
           else if (ev.weapon === 'boogie') { this.tone(0.1 * v, 0.03, 900, 300, 'square', pan, 0.2); this.tone(0.06 * v, 0.05, 1200, 1250, 'square', pan, 0.32); this.tone(0.06 * v, 0.05, 1600, 1650, 'square', pan, 0.38); this.tone(0.06 * v, 0.08, 2000, 2050, 'square', pan, 0.44); }
           else if (ev.weapon === 'yeet') { this.tone(0.12 * v, 0.35, 95, 70, 'sawtooth', pan, 0.1, 0.2); }
+          else if (ev.weapon === 'bone') { for (let i = 0; i < 6; i++) this.bonk(v * 0.5, pan, 0.06 + i * 0.05, 1500 + i * 180); this.tone(0.06 * v, 0.3, 300, 600, 'triangle', pan, 0.36); }
           else if (ev.weapon === 'knol') { this.tone(0.1 * v, 0.3, 60, 180, 'sawtooth', pan, 0.05); }
         }
         else if (ev.type === 'explosion') {
@@ -15560,13 +16399,31 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
           this.wet = 0.5;
           this.tone(0.32 * v, 0.9, 420, 640, 'sawtooth', pan, 0.02, 0.08); this.tone(0.2 * v, 1.0, 840, 1280, 'triangle', pan, 0.04, 0.08);
           if (ev.hit) this.tone(0.2 * v, 0.5, 300, 1800, 'square', pan, 0.05);
+        } else if (ev.type === 'bone') {
+          // Down to the bone: the flesh goes with a whoosh, the skeleton rattles, the heap clatters
+          // down (the skull last), twitches, then climbs back up on a rising rattle and a chime.
+          this.wet = 0.35;
+          const L = ev.t || 1.75, rise = L - 0.68;
+          this.hiss(0.4 * v, 0.3, 3200, 'highpass', pan); this.tone(0.16 * v, 0.6, 330, 330, 'triangle', pan, 0, 0.05); this.tone(0.12 * v, 0.6, 392, 392, 'triangle', pan, 0, 0.05); this.tone(0.1 * v, 0.6, 466, 466, 'triangle', pan, 0, 0.05);
+          for (let i = 0; i < 9; i++) this.bonk(v * 0.45, pan, 0.05 + i * 0.04 + Math.random() * 0.02, 1700 + Math.random() * 900);
+          for (let i = 0; i < 16; i++) this.bonk(v * (0.9 - i * 0.04), pan, 0.5 + i * 0.03 + Math.random() * 0.04, 900 + Math.random() * 1400);
+          this.tone(0.26 * v, 0.18, 150, 60, 'sine', pan, 0.55); this.tone(0.3 * v, 0.25, 420, 380, 'triangle', pan, 0.64); this.tone(0.2 * v, 0.2, 140, 70, 'sine', pan, 0.64);
+          for (let i = 0; i < 4; i++) this.bonk(v * 0.25, pan, rise - 0.3 + i * 0.07, 1200 + i * 200);
+          for (let i = 0; i < 14; i++) this.bonk(v * 0.55, pan, rise + i * 0.04, 900 + i * 120);
+          this.tone(0.14 * v, 0.5, 200, 900, 'sawtooth', pan, rise, 0.25);
+          this.hiss(0.3 * v, 0.25, 2600, 'highpass', pan, 0, L - 0.08);
+          this.tone(0.12 * v, 0.4, 1320, 1320, 'sine', pan, L - 0.06); this.tone(0.1 * v, 0.45, 1760, 1760, 'sine', pan, L - 0.02);
         } else if (ev.type === 'stun') {
           this.tone(0.14 * v, 0.18, 900, 300, 'square', pan); this.tone(0.1 * v, 0.2, 1400, 1300, 'triangle', pan, 0.05);
         } else if (ev.type === 'yeet') {
           this.wet = 0.35;
           this.tone(0.3 * base, 0.6, 300, 1600, 'sawtooth', pan, 0, 0.04); this.hiss(0.3 * base, 0.5, 2200, 'bandpass', pan, 1);
         } else if (ev.type === 'hit') this.hit(ev, ear, base, pan);
-        else if (ev.type === 'death') this.death(ev, ear, base, pan);
+        else if (ev.type === 'death') {
+          this.death(ev, ear, base, pan);
+          // A Skeleton Gun kill: the bones fall and stay down.
+          if (ev.weapon === 'bone') for (let i = 0; i < 16; i++) this.bonk(v * (0.9 - i * 0.04), pan, 0.4 + i * 0.03 + Math.random() * 0.04, 900 + Math.random() * 1400);
+        }
         else if (ev.type === 'impact') {
           this.wet = 0.05;
           if (ev.kind === 'barrel') { this.tone(0.07 * v, 0.12, 1250, 1180, 'triangle', pan); this.hiss(0.06 * v, 0.03, 3600, 'bandpass', pan, 4); }
@@ -15790,7 +16647,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
   // ---------- state on the wire ----------
   const P_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'aim', 'pitch', 'hp', 'alive', 'respawn', 'score', 'cool', 'charge', 'dashT', 'dashCd', 'dashX', 'dashY', 'invuln', 'ground',
     'ads', 'bloom', 'punchP', 'punchY', 'shots', 'reload', 'pistolMag', 'blaster', 'blastCool', 'blastTotal', 'walk', 'stride', 'recoil', 'flash', 'lastHit', 'shotAt', 'shotType',
-    'lastHitHead', 'fireBuf', 'jumpBuf', 'coyote', 'fireHeld', 'jumpHeld', 'dashHeld', 'swapHeld', 'reloadHeld', 'cycleHeld', 'rewarded', 'stun', 'blind', 'dance', 'danceLen', 'danceMove', 'hand',
+    'lastHitHead', 'fireBuf', 'jumpBuf', 'coyote', 'fireHeld', 'jumpHeld', 'dashHeld', 'swapHeld', 'reloadHeld', 'cycleHeld', 'rewarded', 'stun', 'blind', 'dance', 'danceLen', 'danceMove', 'bone', 'boneLen', 'hand',
     'active', 'switchAt', 'slot1Held', 'slot2Held', 'slow', 'linkT', 'linkBy', 'linkHits', 'flyT', 'fx0', 'fy0', 'fx1', 'fy1'];
   // Movement fields replayed by the guest's prediction.
   const MOVE_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'aim', 'pitch', 'walk', 'stride', 'ground', 'dashT', 'dashCd', 'dashX', 'dashY', 'dashHeld', 'jumpBuf', 'jumpHeld', 'coyote', 'ads', 'flyT'];

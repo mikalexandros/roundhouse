@@ -41,6 +41,7 @@
     bottle:   { w: 12, back: -0.06, up: 0.05, side: 0.0, pitch: -0.3, yaw: 0.0, roll: 0.05, camP: 0.002, camY: 0, camR: 0 },
     boogie:   { w: 11, back: -0.05, up: 0.06, side: 0.0, pitch: -0.25, yaw: 0.0, roll: -0.08, camP: 0.002, camY: 0, camR: 0 },
     yeet:     { w: 14, back: 0.07, up: 0.016, side: 0.004, pitch: 0.18, yaw: 0.02, roll: 0.06, camP: 0.016, camY: 0.003, camR: 0.01 },
+    bone:     { w: 17, back: 0.06, up: 0.016, side: 0.006, pitch: 0.2, yaw: 0.03, roll: 0.09, camP: 0.012, camY: 0.003, camR: 0.008 },
     knol:     { w: 10, back: 0.13, up: 0.04, side: 0.01, pitch: 0.32, yaw: 0.05, roll: 0.1, camP: 0.035, camY: 0.006, camR: 0.02 },
   };
   // Magazine reloads: how far the gun rolls and tips to show the well, and where the free hand goes.
@@ -54,7 +55,7 @@
   const ADS = {
     pistol: { z: -0.5, near: 0 }, smg: { z: -0.56, near: 0.38 }, shotgun: { z: -0.54, near: 0.31 }, rifle: { z: -0.54, near: 0.3 },
     launcher: { z: -0.64, near: 0.56 }, ray: { z: -0.6, near: 0 }, knol: { z: -0.56, near: 0 },
-    stay: { z: -0.5, near: 0 }, bottle: { z: -0.48, near: 0 }, boogie: { z: -0.48, near: 0 }, yeet: { z: -0.6, near: 0 },
+    stay: { z: -0.5, near: 0 }, bottle: { z: -0.48, near: 0 }, boogie: { z: -0.48, near: 0 }, yeet: { z: -0.6, near: 0 }, bone: { z: -0.56, near: 0 },
   };
   // Reload/animation channels: gun x y z, pitch yaw roll, free hand x y z, trigger hand x y z.
   const CH = 12;
@@ -139,6 +140,8 @@
       });
       this.fx = new RH.Effects(THREE, this.scene, this.world.kit);
       // The roundhouse's moving hazards (src/haunt.js); the beach has none.
+      // Skeleton Gun victims (src/bones.js).
+      this.boneView = RH.BoneView ? new RH.BoneView(THREE, this.scene, this.world.kit, this.fx) : null;
       this.haunt = RH.HazardView && (arena.theme || 'roundhouse') === 'roundhouse' && arena.turntable ? new RH.HazardView(THREE, this.scene, this.world.kit, arena, this.world, this.fx) : null;
       this.pickups.clear();
     }
@@ -233,7 +236,7 @@
       const group = new THREE.Group();
       const gun = RH.models.weapon(kit, type);
       // Guns are drawn smaller in hand so they do not fill the view.
-      const size = { pistol: 0.86, smg: 0.74, shotgun: 0.74, rifle: 0.7, launcher: 0.68, ray: 0.66, knol: 0.58, stay: 0.86, bottle: 0.9, boogie: 0.9, yeet: 0.64 }[type] || 0.74;
+      const size = { pistol: 0.86, smg: 0.74, shotgun: 0.74, rifle: 0.7, launcher: 0.68, ray: 0.66, knol: 0.58, stay: 0.86, bottle: 0.9, boogie: 0.9, yeet: 0.64, bone: 0.72 }[type] || 0.74;
       gun.scale.setScalar(size);
       group.add(gun);
       const up = new THREE.Vector3(0, 1, 0);
@@ -260,6 +263,7 @@
       into = support;
       if (type === 'knol') arm(0.25 * size, -0.12 * size, -0.012, -0.75, -0.55, -0.8);
       else if (type === 'pistol' || type === 'ray' || type === 'yeet' || type === 'bottle' || type === 'boogie' || type === 'stay') arm(-0.01 * size, -0.09 * size, -0.032, -0.75, -0.52, -0.82);
+      else if (type === 'bone') arm(0.12 * size, -0.07 * size, -0.014, -0.75, -0.55, -0.8);
       else arm((type === 'launcher' ? 0.24 : 0.28) * size, -0.035 * size, -0.012, -0.75, -0.55, -0.8);
       group.rotation.y = Math.PI / 2;
       group.userData.muzzle = gun.userData.muzzle * size;
@@ -300,6 +304,7 @@
 
     reset() {
       this.fx.clear();
+      if (this.boneView) this.boneView.clear();
       for (const p of this.pickups.values()) this.scene.remove(p.root);
       this.pickups.clear();
       for (const f of this.fighters) f.revive();
@@ -416,6 +421,11 @@
         const k = 1 - since / 0.32, side = p.hand ? 1 : -1;
         o[5] += side * 0.06 * k * k; o[4] += side * 0.025 * k; o[0] += side * 0.005 * k * k;
       }
+      // Skeleton Gun: the shot rattles through the bones and into the hands, a shudder that dies away.
+      if (vt === 'bone' && fired && since < 0.5) {
+        const k = 1 - since / 0.5;
+        o[5] += Math.sin(since * 62) * 0.025 * k; o[4] += Math.sin(since * 47 + 1) * 0.01 * k; o[3] += 0.05 * k * k;
+      }
       if (vt === 'stay' && reloading) {
         const tip = hump(rt, 0.02, 0.92);
         o[3] += 0.42 * tip; o[1] += 0.035 * tip; o[2] += 0.02 * tip;
@@ -517,6 +527,11 @@
           const reach = hump(dk, 0.2, 0.75), yank = seg(dk, 0.45, 0.6) * (1 - seg(dk, 0.6, 0.95));
           o[6] += 0.07 * reach + 0.08 * yank; o[7] += 0.09 * reach + 0.06 * yank; o[8] -= 0.03 * reach;
           if (passed(eye.drawK === undefined ? 1 : eye.drawK, dk, 0.5)) { shove(eye.kr, -0.05); shove(eye.ky, 0.006); }
+        }
+        else if (vt === 'bone') {
+          // Held low and level while the bones fly in and click together, then brought up with a rattle.
+          o[1] -= 0.08 * off; o[3] -= 0.22 * off; o[4] += 0.3 * off; o[5] += Math.sin(dk * 38) * 0.035 * off;
+          if (passed(eye.drawK === undefined ? 1 : eye.drawK, dk, 0.7)) { shove(eye.kr, 0.045); shove(eye.ky, -0.005); }
         }
         else if (vt === 'yeet') { o[1] -= 0.06 * off; o[5] += 0.35 * off; o[3] -= 0.3 * off; }
         else if (vt === 'ray') { o[5] += 1.4 * off; }
@@ -663,7 +678,7 @@
 
       const power = vt === 'knol';
       const firing = !game.over && p.alive && p.shotType === vt && game.time - p.shotAt < (power ? 0.16 : 0.055);
-      eye.flash.visible = firing && vt !== 'ray' && vt !== 'bottle' && vt !== 'boogie' && vt !== 'yeet';
+      eye.flash.visible = firing && vt !== 'ray' && vt !== 'bottle' && vt !== 'boogie' && vt !== 'yeet' && vt !== 'bone';
       if (eye.flash.visible && dt > 0) {
         const size = (power ? 0.7 : vt === 'shotgun' || vt === 'launcher' ? 0.34 : 0.2) * (0.8 + Math.random() * 0.4) * (1 - a * 0.5);
         eye.flash.material.color.setHex(power ? 0xff3818 : 0xffc068);
@@ -672,7 +687,7 @@
         eye.flash.material.rotation = Math.random() * Math.PI * 2;
       }
       eye.flashLight.intensity = firing ? (power ? 5 : 2.2) : p.charge > 0 ? 1.4 : 0;
-      eye.flashLight.color.setHex(vt === 'ray' ? 0xb0ff40 : vt === 'yeet' ? 0x40b0ff : power ? 0xff3818 : 0xffb050);
+      eye.flashLight.color.setHex(vt === 'ray' ? 0xb0ff40 : vt === 'bone' ? 0x58ff60 : vt === 'yeet' ? 0x40b0ff : power ? 0xff3818 : 0xffb050);
       eye.charge.visible = !game.over && p.alive && p.charge > 0 && vt === type;
       if (eye.charge.visible) {
         const size = 0.06 + (p.charge / w.charge) * (power ? 0.34 : 0.2) + Math.random() * 0.03;
@@ -709,21 +724,28 @@
           eye.roll * (1 - a) + eye.cr.x + 0.0022 * amp * sway + reel * Math.sin(t * 1.7) * 0.07 + tumble + dRoll);
         // Made to dance: the camera pulls out in front so you watch yourself, circles slowly to
         // the beat, and comes back in just before the dance ends. Walls push it closer.
-        eye.danceCam = follow(eye.danceCam || 0, p.dance > 0.45 ? 1 : 0, p.dance > 0.45 ? 4.5 : 9, dt);
+        // Down to the bone (the Skeleton Gun): the same camera pulls out lower and closer, to watch
+        // the heap you fell into pull itself back up.
+        const boned = p.bone > 0.12;
+        const outWant = p.dance > 0.45 || boned;
+        eye.danceCam = follow(eye.danceCam || 0, outWant ? 1 : 0, boned ? 7 : outWant ? 4.5 : 9, dt);
         if (eye.danceCam > 0.002) {
           const THREE = this.THREE;
           const tv = eye.tv || (eye.tv = { q0: new THREE.Quaternion(), q1: new THREE.Quaternion(), pos: new THREE.Vector3(), at: new THREE.Vector3() });
           const k = smoother(eye.danceCam);
           tv.q0.copy(cam.quaternion);
-          const dt0 = Math.max(0, (p.danceLen || 0) - p.dance);
-          const ang = p.aim + Math.PI * 0.82 + dt0 * 0.42 + Math.sin(dt0 * Math.PI * 2.05 * 0.5) * 0.05;
-          const want = 115, hgt = 26;
+          const bt = Math.max(0, (p.boneLen || 0) - (p.bone || 0));
+          const dt0 = p.bone > 0 ? bt : Math.max(0, (p.danceLen || 0) - p.dance);
+          const ang = p.bone > 0 ? p.aim + Math.PI * 0.75 + bt * 0.35 : p.aim + Math.PI * 0.82 + dt0 * 0.42 + Math.sin(dt0 * Math.PI * 2.05 * 0.5) * 0.05;
+          const want = p.bone > 0 ? 100 : 115, hgt = p.bone > 0 ? 34 : 26;
           const ex = p.x, ey = p.y, ez = p.z + 52;
           const cx = ex + Math.cos(ang) * want, cy = ey + Math.sin(ang) * want, cz = ez + hgt;
           const hit = game.raycast3 ? game.raycast3(ex, ey, ez, cx, cy, cz) : null;
           const reach = hit ? Math.max(0.25, hit.t - 0.12) : 1;
           tv.pos.set((ex + (cx - ex) * reach) * M, (ez + (cz - ez) * reach) * M, (ey + (cy - ey) * reach) * M);
-          tv.at.set(p.x * M, (p.z + 44) * M, p.y * M);
+          // Boned, the eye follows the bones: down to the heap, then up with the body.
+          const lookZ = p.bone > 0 ? 44 - 30 * Math.min(1, Math.max(0, bt - 0.35) * 3) * Math.min(1, Math.max(0, p.bone - 0.1) * 2.2) : 44;
+          tv.at.set(p.x * M, (p.z + lookZ) * M, p.y * M);
           cam.position.lerp(tv.pos, k);
           cam.lookAt(tv.at);
           tv.q1.copy(cam.quaternion);
@@ -745,6 +767,9 @@
     }
 
     // ?dev&hitbox only: wireframe hitboxes over the fighters (RH.HitboxDebug in fx.js).
+    boneHides(id) { return !!(this.boneView && this.boneView.hides(id)); }
+    boneShow(id, yes) { if (this.boneView) this.boneView.show(id, yes); }
+
     drawHitboxes(game) {
       if (this.hbDebug === undefined) this.hbDebug = RH.HitboxDebug && RH.HitboxDebug.wanted() ? new RH.HitboxDebug(this.THREE) : null;
       if (this.hbDebug) this.hbDebug.update(game, this.scene);
@@ -776,6 +801,8 @@
       if (this.haunt && this.haunt.update(game, dt)) renderer.shadowMap.needsUpdate = true;
       this.fx.consume(game);
       for (const e of game.events) {
+        if (e.type === 'bone' && this.boneView) this.boneView.start(e.id, this.fighters[e.id].rec, e.t, false, e.dx, e.dy);
+        if (e.type === 'death' && e.weapon === 'bone' && this.boneView) this.boneView.start(e.id, this.fighters[e.id].rec, 1.75, true, e.dx, e.dy);
         if (e.type === 'death') this.fighters[e.id].die(e.dx, e.dy);
         else if (e.type === 'hit' && this.fighters[e.id].hit) this.fighters[e.id].hit(e.dx, e.dy, e.dmg, e.head);
       }
@@ -784,6 +811,7 @@
         const p = game.players[i];
         f.pose(p, dt, game.floorBelow(p.x, p.y), game);
       });
+      if (this.boneView) this.boneView.update(game, this.fighters, dt);
       this.drawHitboxes(game);
       this.syncPickups(game, dt);
 
@@ -794,7 +822,7 @@
         cam.updateProjectionMatrix();
         cam.position.set(f.x * M, f.z * M, f.y * M);
         cam.rotation.set(f.pitch || 0, -(f.yaw || 0) - Math.PI / 2, 0);
-        for (const fi of this.fighters) fi.root.visible = true;
+        for (let i = 0; i < 2; i++) { this.fighters[i].root.visible = !this.boneHides(i); this.boneShow(i, true); }
         renderer.setViewport(0, 0, this.w, this.h);
         renderer.setScissor(0, 0, this.w, this.h);
         this.pointScale(cam, this.h);
@@ -809,7 +837,7 @@
         cam.position.set(Math.cos(a) * 25, 15 + Math.sin(a * 0.7) * 3, Math.sin(a) * 17);
         cam.lookAt(0, 0, 0);
         cam.updateProjectionMatrix();
-        for (const f of this.fighters) f.root.visible = true;
+        for (let i = 0; i < 2; i++) { this.fighters[i].root.visible = !this.boneHides(i); this.boneShow(i, true); }
         renderer.setViewport(0, 0, this.w, this.h);
         renderer.setScissor(0, 0, this.w, this.h);
         this.pointScale(cam, this.h);
@@ -837,8 +865,11 @@
         eye.vmCam.updateProjectionMatrix();
         // Your own body is drawn only while the dance camera has pulled out to show it.
         const outside = alive && (eye.danceCam || 0) > 0.06;
-        this.fighters[id].root.visible = outside;
-        this.fighters[1 - id].root.visible = true;
+        this.fighters[id].root.visible = outside && !this.boneHides(id);
+        this.fighters[1 - id].root.visible = !this.boneHides(1 - id);
+        // Your own skeleton only from outside; a dead heap always.
+        this.boneShow(id, outside || !alive);
+        this.boneShow(1 - id, true);
         const y = this.h - r.y - r.h;
         renderer.setViewport(r.x, y, r.w, r.h);
         renderer.setScissor(r.x, y, r.w, r.h);
