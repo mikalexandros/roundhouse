@@ -120,6 +120,10 @@ Walk up to a machine and press **E** to get in; **E** again gets out (in the air
 
 Machines that are destroyed burn out and come back on their spot after a while.
 
+### The Leader
+
+The bronze dictator in the middle of the base is not just scenery. For the first 40 seconds he stays on his plinth, only his head turning to follow whoever is leading. Then he tears free, steps down and hunts the players across the map: every footfall crushes and shoves, he stomps on red warning rings, backhands anyone in reach, lifts jets and tanks and hurls them, snatches low-flying jets out of the sky (the pilot ejects), lobs bombs, roars a shockwave and sweeps a burning beam from his eyes. He gets angrier over the match. A kill by the Leader counts as an own goal, as with the roundhouse.
+
 ## Host it on GitHub Pages
 
 1. Push this folder to a GitHub repository.
