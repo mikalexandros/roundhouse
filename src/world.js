@@ -383,6 +383,7 @@
     constructor(THREE, arena) {
       // Each theme has its own world; a constructor may hand back a different object.
       if (arena.layout.theme === 'beach' && RH.BeachWorld) return new RH.BeachWorld(THREE, arena);
+      if (arena.layout.theme === 'base' && RH.BaseWorld) return new RH.BaseWorld(THREE, arena);
       this.THREE = THREE;
       this.arena = arena;
       const kit = (this.kit = makeKit(THREE));

@@ -174,7 +174,7 @@
 
   // Which floor patch a point is on, for the right kind of dust.
   function floorKind(arena, x, y) {
-    let kind = arena.theme === 'beach' ? 'sand' : 'ground';
+    let kind = arena.theme === 'beach' ? 'sand' : arena.theme === 'base' ? 'berm' : 'ground';
     if (!RH.eachCopy || !arena.layout) return kind;
     RH.eachCopy(arena.layout, arena.layout.floors || [], (f) => {
       const a = -((f.a || 0) * Math.PI) / 180, dx = x - f.x, dy = y - f.y;
@@ -197,6 +197,11 @@
     log: DARKWOOD, fence: WOOD, low: WOOD, planks: WOOD, house: WOOD, veranda: WOOD, boathouse: WOOD,
     loco: METAL, machine: METAL, tank: [0x4a3a30, 0x3a2418, 'metal'], post: METAL, barrel: [0x4a3a30, 0x5a1a10, 'metal'],
     tower: METAL, car: METAL, rail: METAL,
+    // Army base.
+    shelter: [0x8a8478, 0x6a655c, 'stone'], roof: [0x8a8478, 0x6a655c, 'stone'], blast: [0x8a8478, 0x6a655c, 'stone'], ctower: [0x8a8478, 0x6a655c, 'stone'],
+    hq: [0x8a7a64, 0x6a5a48, 'stone'], barracks: [0x8a7a64, 0x6a5a48, 'stone'], bunker: [0x8a8478, 0x6a655c, 'stone'], jersey: [0x8a8478, 0x6a655c, 'stone'],
+    hall: METAL, container: METAL, container2: METAL, truck: METAL, fueltank: METAL, wtower: METAL, mast: METAL, radome: METAL, generator: METAL, vehicle: METAL,
+    berm: [0xb09a72, 0x8a7656, 'sand'], hesco: [0xb09a72, 0x8a7656, 'sand'], gravel: [0x8a8274, 0x6a6458, 'stone'], asphalt: [0x3a3836, 0x2a2826, 'stone'], runway: [0x3a3836, 0x2a2826, 'stone'],
     sandbag: [0xa08e68, 0xb8a47a, 'sand'], dune: [0xcbb68c, 0xd8c49a, 'sand'], ridge: [0xcbb68c, 0xd8c49a, 'sand'],
     sand: [0xcbb68c, 0xd8c49a, 'sand'], ground: [0x4a443c, 0x2c2824, 'ground'],
   };
@@ -1210,6 +1215,8 @@
   }
 
   RH.Effects = Effects;
+  RH.fxParticles = particles;
+  RH.fxStreaks = streaks;
 
   // ?dev&hitbox: wireframe of every hitbox capsule (game.hitboxes), drawn through walls.
   // Head red, torso yellow, limbs cyan. Inert unless the page was opened with both flags.

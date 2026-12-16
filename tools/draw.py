@@ -41,10 +41,11 @@ if heat:
         x0, y0 = pt(-W / 2 + i * cell, -H / 2 + j * cell)
         d.rectangle([x0, y0, x0 + cell * S, y0 + cell * S], fill=(int(255 * t), int(120 * (1 - t) + 40), int(220 * (1 - t)), 170))
 
-R = data["turntable"]["radius"]
-d.ellipse([pt(-R, -R), pt(R, R)], outline=(230, 200, 120), width=3, fill=(16, 14, 13))
-dw = data["turntable"]["deckWidth"]
-d.rectangle([pt(-R - 20, -dw / 2), pt(R + 20, dw / 2)], fill=(120, 96, 66))
+if data.get("turntable"):
+    R = data["turntable"]["radius"]
+    d.ellipse([pt(-R, -R), pt(R, R)], outline=(230, 200, 120), width=3, fill=(16, 14, 13))
+    dw = data["turntable"]["deckWidth"]
+    d.rectangle([pt(-R - 20, -dw / 2), pt(R + 20, dw / 2)], fill=(120, 96, 66))
 
 colors = {
     "brick": (168, 82, 60), "boxcar": (132, 60, 48), "loco": (70, 76, 82), "coal": (24, 24, 26), "tank": (112, 120, 108),
@@ -58,6 +59,13 @@ for o in data["obstacles"]:
     else:
         d.ellipse([pt(o["x"] - o["r"], o["y"] - o["r"]), pt(o["x"] + o["r"], o["y"] + o["r"])], fill=c, outline=(240, 232, 210))
 
+VEH = {"tank": (300, 150), "jet": (560, 360), "tel": (440, 120), "drone": (40, 40)}
+for v in data.get("vehicles") or []:
+    L, Wd = VEH.get(v["kind"], (100, 100))
+    c, s_ = math.cos(v["a"]), math.sin(v["a"])
+    d.polygon([pt(v["x"] + px * c - py * s_, v["y"] + px * s_ + py * c) for px, py in ((-L / 2, -Wd / 2), (L / 2, -Wd / 2), (L / 2, Wd / 2), (-L / 2, Wd / 2))], outline=(255, 80, 200), width=3)
+    x, y = pt(v["x"], v["y"])
+    d.text((x - 10, y - 5), v["kind"], fill=(255, 140, 220))
 for l in data["lamps"]:
     x, y = pt(l["x"], l["y"])
     d.ellipse([x - 4, y - 4, x + 4, y + 4], fill=(255, 190, 80))

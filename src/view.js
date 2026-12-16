@@ -142,6 +142,9 @@
       // The roundhouse's moving hazards (src/haunt.js); the beach has none.
       // Skeleton Gun victims (src/bones.js).
       this.boneView = RH.BoneView ? new RH.BoneView(THREE, this.scene, this.world.kit, this.fx) : null;
+      // Tanks, jets, drones and launchers (src/vehview.js), on maps that have them.
+      this.veh = RH.VehView && arena.vehicles && arena.vehicles.length ? new RH.VehView(THREE, this.scene, this.world.kit, this.fx, arena, this.world) : null;
+      this.far = this.veh ? this.veh.far : 400;
       this.haunt = RH.HazardView && (arena.theme || 'roundhouse') === 'roundhouse' && arena.turntable ? new RH.HazardView(THREE, this.scene, this.world.kit, arena, this.world, this.fx) : null;
       this.pickups.clear();
     }
@@ -779,6 +782,7 @@
       const s = (heightPx * this.renderer.getPixelRatio()) / (2 * Math.tan((camera.fov * RAD) / 2));
       this.fx.glows.material.uniforms.scale.value = s;
       this.fx.smoke.material.uniforms.scale.value = s;
+      if (this.veh) this.veh.pointScale(s);
     }
 
     // ids: which players get a view. None means the attract fly-round.
@@ -807,6 +811,7 @@
         else if (e.type === 'hit' && this.fighters[e.id].hit) this.fighters[e.id].hit(e.dx, e.dy, e.dmg, e.head);
       }
       this.fx.update(game, dt);
+      if (this.veh) { this.veh.update(game, dt); renderer.shadowMap.needsUpdate = true; }
       this.fighters.forEach((f, i) => {
         const p = game.players[i];
         f.pose(p, dt, game.floorBelow(p.x, p.y), game);
@@ -822,6 +827,7 @@
         cam.updateProjectionMatrix();
         cam.position.set(f.x * M, f.z * M, f.y * M);
         cam.rotation.set(f.pitch || 0, -(f.yaw || 0) - Math.PI / 2, 0);
+        cam.far = this.far;
         for (let i = 0; i < 2; i++) { this.fighters[i].root.visible = !this.boneHides(i); this.boneShow(i, true); }
         renderer.setViewport(0, 0, this.w, this.h);
         renderer.setScissor(0, 0, this.w, this.h);
@@ -834,7 +840,9 @@
         this.orbitAngle += dt * 0.055;
         const cam = this.orbit, a = this.orbitAngle;
         cam.aspect = this.w / this.h;
-        cam.position.set(Math.cos(a) * 25, 15 + Math.sin(a * 0.7) * 3, Math.sin(a) * 17);
+        const big = this.arena.w / 2400;
+        cam.far = this.far;
+        cam.position.set(Math.cos(a) * 25 * big, (15 + Math.sin(a * 0.7) * 3) * (big > 1 ? big * 1.2 : 1), Math.sin(a) * 17 * big);
         cam.lookAt(0, 0, 0);
         cam.updateProjectionMatrix();
         for (let i = 0; i < 2; i++) { this.fighters[i].root.visible = !this.boneHides(i); this.boneShow(i, true); }
@@ -861,12 +869,18 @@
         // Aiming narrows the view (eased with the sights; the rifle's real zoom waits for the scope).
         const alive = game.players[id].alive;
         cam.fov = (2 * Math.atan(Math.tan((RH.clamp(fit, 54, 76) * RAD) / 2) * (alive ? eye.zoom : 1))) / RAD + eye.fov;
+        cam.far = this.far;
         cam.updateProjectionMatrix();
         eye.vmCam.updateProjectionMatrix();
-        // Your own body is drawn only while the dance camera has pulled out to show it.
-        const outside = alive && (eye.danceCam || 0) > 0.06;
-        this.fighters[id].root.visible = outside && !this.boneHides(id);
-        this.fighters[1 - id].root.visible = !this.boneHides(1 - id);
+        // In a machine the machine's camera takes over (src/vehview.js).
+        const driving = !!(this.veh && this.veh.camera(cam, game, id, dt, eye));
+        if (this.veh) this.veh.prepare(game, id);
+        // Your own body is drawn only while the dance camera has pulled out to show it, or
+        // while you stand flying a drone; nobody inside a tank, jet or launcher is drawn.
+        const outside = alive && ((eye.danceCam || 0) > 0.06 || driving);
+        const inside = (i) => this.veh && this.veh.hidesBody(game, i);
+        this.fighters[id].root.visible = outside && !this.boneHides(id) && !inside(id);
+        this.fighters[1 - id].root.visible = !this.boneHides(1 - id) && !inside(1 - id);
         // Your own skeleton only from outside; a dead heap always.
         this.boneShow(id, outside || !alive);
         this.boneShow(1 - id, true);
@@ -876,7 +890,7 @@
         this.pointScale(cam, r.h);
         renderer.clear();
         renderer.render(this.scene, cam);
-        if (!alive) continue;
+        if (!alive || driving) continue;
         if (!eye.scoped && !outside) {
           renderer.clearDepth();
           renderer.render(eye.vm, eye.vmCam);

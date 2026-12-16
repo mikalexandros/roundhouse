@@ -20,13 +20,13 @@ const solid = arena.statics.concat(arena.crates, arena.barrels);
 
 function walkGrid(angle) {
   const deck = RH.deckObstacles(arena, angle);
-  const obs = solid.concat(deck).filter((o) => o.move);
+  const obs = solid.concat(deck).filter((o) => o.move && !(o.base >= 74));
   const grid = new Uint8Array(nx * ny);
   for (let j = 0; j < ny; j++) {
     for (let i = 0; i < nx; i++) {
       const x = -arena.w / 2 + (i + 0.5) * C, y = -arena.h / 2 + (j + 0.5) * C;
       let ok = Math.abs(x) <= arena.w / 2 - R && Math.abs(y) <= arena.h / 2 - R;
-      if (ok && RH.hypot(x, y) < tt.radius + 6 && !RH.onDeck(tt, x, y, angle, 10)) ok = false;
+      if (ok && tt && RH.hypot(x, y) < tt.radius + 6 && !RH.onDeck(tt, x, y, angle, 10)) ok = false;
       if (ok) for (const o of obs) if (RH.circleTouches(x, y, R, o)) { ok = false; break; }
       grid[j * nx + i] = ok ? 1 : 0;
     }
@@ -105,7 +105,7 @@ for (const g of gapList.slice(0, 16)) problems.push(g);
 if (gapList.length > 16) problems.push(`...and ${gapList.length - 16} more narrow gaps`);
 for (const o of fixed) {
   const near = o.circle ? RH.hypot(o.x, o.y) - o.r : RH.pointInPts(0, 0, o.pts) ? 0 : RH.closestOnPts(0, 0, o.pts)[2];
-  if (near < tt.radius + 6) problems.push(`${o.kind} at (${Math.round(o.x)},${Math.round(o.y)}) overlaps the pit`);
+  if (tt && near < tt.radius + 6) problems.push(`${o.kind} at (${Math.round(o.x)},${Math.round(o.y)}) overlaps the pit`);
   if (o.bbox[0] < -arena.w / 2 - 1 || o.bbox[2] > arena.w / 2 + 1 || o.bbox[1] < -arena.h / 2 - 1 || o.bbox[3] > arena.h / 2 + 1) problems.push(`${o.kind} at (${Math.round(o.x)},${Math.round(o.y)}) leaves the arena`);
 }
 
@@ -138,12 +138,12 @@ console.log(problems.length ? 'PROBLEMS:\n - ' + problems.join('\n - ') : 'no pr
 const draw = {
   w: arena.w, h: arena.h, turntable: tt,
   obstacles: arena.statics.filter((o) => !o.bound).concat(arena.crates, arena.barrels, RH.deckObstacles(arena, 0)).map((o) => ({ kind: o.kind, pts: o.pts, x: o.x, y: o.y, r: o.r })),
-  pickups: arena.pickups, spawns: arena.spawns, lamps: arena.lamps,
+  pickups: arena.pickups, spawns: arena.spawns, lamps: arena.lamps, vehicles: arena.vehicles,
   tracks: arena.tracks, floors: arena.floors,
   heat: null,
 };
 const tmp = out + '.draw.json';
 fs.writeFileSync(tmp, JSON.stringify(draw));
-execFileSync('python', [path.join(__dirname, 'draw.py'), tmp, out], { stdio: 'inherit' });
+execFileSync('python3', [path.join(__dirname, 'draw.py'), tmp, out], { stdio: 'inherit' });
 fs.unlinkSync(tmp);
 console.log('drawing:', out);

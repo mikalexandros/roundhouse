@@ -248,7 +248,10 @@
         fireHeld: false, fireBuf: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null, stun: 0, blind: 0, hand: 0, dance: 0, danceLen: 0, danceMove: 0, bone: 0, boneLen: 0,
         slots: [null, null], active: 0, switchAt: -9, slot1Held: false, slot2Held: false,
         slow: 0, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fx1: 0, fy1: 0, lag: 0,
+        veh: -1, chute: 0, chuteT: 0, seatT: 0,
       }));
+      // Machines to drive and fly (the army base; src/vehicles.js).
+      if (this.vehInit) this.vehInit();
       this.spawn(this.players[0], 0);
       this.spawn(this.players[1], 1);
     }
@@ -375,6 +378,7 @@
       p.blaster = false; p.blastCool = 0; p.blastTotal = 8;
       p.fireBuf = 0; p.jumpBuf = 0; p.coyote = 0; p.stun = 0; p.blind = 0; p.dance = 0; p.bone = 0;
       p.fireHeld = !!p.input.fire; p.jumpHeld = !!p.input.jump;
+      p.veh = -1; p.chute = 0;
       p.aim = this.outlook(p.x, p.y); p.pitch = 0;
       p.input.aim = p.aim; p.input.pitch = 0;
       this.emit('spawn', { x: p.x, y: p.y, z: 0, id: p.id });
@@ -389,6 +393,7 @@
       this.separatePlayers();
       this.record();
       this.stepProjectiles(dt);
+      if (this.stepVehicles) this.stepVehicles(dt);
       this.stepClouds(dt);
       this.stepDiscos(dt);
       for (let i = this.pending.length - 1; i >= 0; i--) {
@@ -459,6 +464,16 @@
       p.bone = Math.max(0, p.bone - dt);
       p.slow = Math.max(0, p.slow - dt);
       if (p.linkT > 0) { p.linkT = Math.max(0, p.linkT - dt); if (p.linkT <= 0) { p.linkBy = -1; p.linkHits = 0; } }
+      // Driving or flying something: the machine does the moving (src/vehicles.js).
+      if (p.veh >= 0 && this.stepRider) {
+        this.stepRider(p, dt);
+        p.fireHeld = !!inp.fire; p.jumpHeld = !!inp.jump; p.dashHeld = inp.dash; p.reloadHeld = inp.reload;
+        p.cycleHeld = inp.cycle; p.slot1Held = inp.slot1; p.slot2Held = inp.slot2;
+        return;
+      }
+      // E next to a free machine climbs in.
+      if (this.vehTryEnter && this.vehTryEnter(p)) { p.swapHeld = inp.swap; return; }
+      if (p.chute && this.stepChute) this.stepChute(p, dt);
       // Thrown by a Yaraskyeet: only the eyes move until the landing.
       if (p.flyT > 0) {
         p.aim = inp.aim; p.pitch = RH.clamp(inp.pitch || 0, -1.3, 1.3);
@@ -488,6 +503,7 @@
     // so look and move answer at once. Nothing is fired, picked up or announced.
     predictMove(p, dt) {
       if (!p.alive || this.over) return;
+      if (p.veh >= 0) { p.aim = p.input.aim; p.pitch = RH.clamp(p.input.pitch || 0, -1.5, 1.5); return []; }
       const inp = p.input, ev = this.events.length, nz = this.noises.length;
       p.aim = inp.aim;
       p.pitch = RH.clamp(inp.pitch || 0, -1.3, 1.3);
@@ -668,6 +684,7 @@
             if (o.move && !o.dead && o.height > p.z + 6 && !(o.base >= p.z + BODY) && RH.pushOut(p, R, o)) hit = true;
           }
         }
+        if (this.vehPush && this.vehPush(p)) hit = true;
         if (RH.pitPush(this.arena.turntable, p, this.turntable.angle)) hit = true;
         p.x = RH.clamp(p.x, -hw, hw);
         p.y = RH.clamp(p.y, -hh, hh);
@@ -678,6 +695,7 @@
     separatePlayers() {
       const [a, b] = this.players;
       if (!a.alive || !b.alive || Math.abs(a.z - b.z) > BODY) return;
+      if (this.shielded && (this.shielded(a) || this.shielded(b))) return;
       const dx = b.x - a.x, dy = b.y - a.y, d = RH.hypot(dx, dy), m = RH.PLAYER_R * 2;
       if (d >= m || d < 1e-6) return;
       const k = (m - d) / 2 / d;
@@ -873,7 +891,7 @@
     // Segment against a player's body: {t, x, y, z, part, kind, head} or null.
     // inflate is the projectile's radius. Dead players are not solid.
     bodyHit(t, x1, y1, z1, x2, y2, z2, inflate) {
-      if (!t.alive) return null;
+      if (!t.alive || (t.veh >= 0 && this.shielded && this.shielded(t))) return null;
       inflate = inflate || 0;
       // Broad phase: the upright cylinder every part fits inside.
       const r = HIT_REACH + inflate;
@@ -905,6 +923,10 @@
         }
         end = h.t;
         break;
+      }
+      if (this.vehicleRay) {
+        const vh = this.vehicleRay(x1, y1, z1, x1 + (ex - x1) * end, y1 + (ey - y1) * end, z1 + (ez - z1) * end, -1, 4);
+        if (vh) { end *= vh.t; this.hitVehicleWith(vh.v, w.dmg, p.id, 'ray'); }
       }
       const t = this.players[1 - p.id];
       if (t.alive) {
@@ -938,9 +960,15 @@
           const h = this.bodyHit(b.lag ? this.ghost(t, b.lag) : t, b.x, b.y, b.z, x2, y2, z2, WEAPONS[b.type].rocket ? 9 : 2.5);
           if (h && (!hit || h.t < hit.t)) hit = { t: h.t, player: t, z: h.z, body: h };
         }
+        // Machines are hit too (the army base).
+        if (this.vehicleRay) {
+          const vh = this.vehicleRay(b.x, b.y, b.z, x2, y2, z2, -1, WEAPONS[b.type].rocket ? 9 : 2.5);
+          if (vh && (!hit || vh.t < hit.t)) hit = { t: vh.t, veh: vh.v };
+        }
         if (!hit) {
           b.x = x2; b.y = y2; b.z = z2;
-          if (b.life <= 0 || Math.abs(b.x) > this.arena.w / 2 + 40 || Math.abs(b.y) > this.arena.h / 2 + 40 || b.z > 900) {
+          const ab = this.airBox, bw = ab ? ab.hw : this.arena.w / 2 + 40, bh = ab ? ab.hh : this.arena.h / 2 + 40, top = ab ? ab.top : 900;
+          if (b.life <= 0 || Math.abs(b.x) > bw || Math.abs(b.y) > bh || b.z > top) {
             list.splice(i, 1);
             if (WEAPONS[b.type].rocket) this.explode(b.x, b.y, b.z, WEAPONS[b.type].radius, WEAPONS[b.type].splash, b.owner, b.type);
             else if (WEAPONS[b.type].throw && b.life <= 0) this.burst(b.type, b.x, b.y, b.z, b.owner);
@@ -976,12 +1004,17 @@
           if (done && b.type === 'knol') this.reward(b.owner);
           if (done && hit.player.alive && w.link) this.connect(hit.player, b.owner, w, hx, hy, hz);
           if (done && hit.player.alive && w.bone) this.skeletonize(hit.player, b.owner, w, ux, uy);
+        } else if (hit.veh) {
+          this.hitVehicleWith(hit.veh, b.dmg * fall, b.owner, b.type);
+          this.emit('vhit', { x: hx, y: hy, z: hz, vid: hit.veh.id, weapon: b.type, id: b.owner });
         } else if (hit.o && hit.o.hp !== undefined) this.damageProp(hit.o, b.dmg * fall, b.owner);
         if (WEAPONS[b.type].rocket) {
           const w = WEAPONS[b.type];
+          this._skipVeh = hit.veh || null;
           this.explode(hx - ux * 5, hy - uy * 5, hz - uz * 5, w.radius, w.splash, b.owner, b.type);
+          this._skipVeh = null;
         } else if (!hit.player) {
-          this.emit('impact', { x: hx, y: hy, z: hz, nx: hit.nx, ny: hit.ny, up: !hit.o || hit.top, kind: hit.o ? hit.o.kind : 'floor', deck: !!(hit.o && hit.o.deck) });
+          this.emit('impact', { x: hx, y: hy, z: hz, nx: hit.nx || 0, ny: hit.ny || 0, up: hit.veh ? false : !hit.o || hit.top, kind: hit.veh ? 'vehicle' : hit.o ? hit.o.kind : 'floor', deck: !!(hit.o && hit.o.deck) });
         }
       }
     }
@@ -991,7 +1024,7 @@
       this.emit('explosion', { x, y, z, radius, power });
       this.noise(x, y, owner, 2000);
       for (const p of [this.players[1 - owner] || this.players[0], this.players[owner] || this.players[1]]) {
-        if (!p.alive) continue;
+        if (!p.alive || (this.shielded && this.shielded(p))) continue;
         const dx = p.x - x, dy = p.y - y;
         const flat = RH.hypot(dx, dy) || 1;
         // Distance to the nearest part of the body, not to its middle.
@@ -1007,6 +1040,13 @@
       for (const o of this.crates.concat(this.barrels)) {
         if (o.dead) continue;
         if (RH.hypot(o.x - x, o.y - y) - 20 <= radius) this.damageProp(o, 100, owner);
+      }
+      // Machines in the blast (the one a rocket struck has already taken its hit).
+      if (this.vehicles) for (const v of this.vehicles) {
+        if (!v.alive || v === this._skipVeh) continue;
+        const d = Math.max(0, Math.sqrt((v.x - x) ** 2 + (v.y - y) ** 2 + (v.z + 50 - z) ** 2) - (v.kind === 'drone' ? 20 : 100));
+        if (d > radius) continue;
+        this.hitVehicleWith(v, damage * (1 - 0.65 * d / radius), owner, source || 'blast');
       }
     }
 
@@ -1058,7 +1098,7 @@
       let end = wall ? wall.t * w.range : w.range;
       const t = this.players[1 - p.id];
       let caught = false;
-      if (t.alive && t.flyT <= 0) {
+      if (t.alive && t.flyT <= 0 && !(this.shielded && this.shielded(t))) {
         // In the cone if any of head, chest or hips is: near the line, wider the further it reaches.
         for (const part of [[0, 66], [0, 50], [0, 34]]) {
           const tx = t.x - x1, ty = t.y - y1, tz = t.z + part[1] - z1;
@@ -1132,7 +1172,7 @@
       this.noise(x, y, owner, 1500);
       (this.discos || (this.discos = [])).push({ x, y, z: bz, t: w.disco, owner });
       for (const p of this.players) {
-        if (!p.alive || p.id === owner || p.flyT > 0) continue;
+        if (!p.alive || p.id === owner || p.flyT > 0 || (this.shielded && this.shielded(p))) continue;
         const ex = p.x, ey = p.y, ez = p.z + EYE * 0.6;
         const d = Math.sqrt((ex - x) * (ex - x) + (ey - y) * (ey - y) + (ez - bz) * (ez - bz));
         if (d > w.danceR) continue;
@@ -1161,7 +1201,7 @@
         if (c.t <= 0) { this.discos.splice(i, 1); continue; }
         if (w.disco - c.t > 1.2) continue;
         for (const p of this.players) {
-          if (!p.alive || p.id === c.owner || p.dance > 0 || p.flyT > 0) continue;
+          if (!p.alive || p.id === c.owner || p.dance > 0 || p.flyT > 0 || (this.shielded && this.shielded(p))) continue;
           if (RH.hypot(p.x - c.x, p.y - c.y) > w.danceR * 0.75) continue;
           if (!this.clear3(c.x, c.y, c.z, p.x, p.y, p.z + EYE * 0.6)) continue;
           this.startDance(p, w.dance + this.rand() * (w.danceMax - w.dance) * 0.5, c.owner);
@@ -1177,7 +1217,7 @@
       this.noise(x, y, owner, 1500);
       (this.clouds || (this.clouds = [])).push({ x, y, z: Math.max(30, z), t: w.cloud, owner });
       for (const p of this.players) {
-        if (!p.alive) continue;
+        if (!p.alive || (this.shielded && this.shielded(p))) continue;
         const ex = p.x, ey = p.y, ez = p.z + EYE;
         const d = Math.sqrt((ex - x) * (ex - x) + (ey - y) * (ey - y) + (ez - z) * (ez - z));
         if (d > w.flash) continue;
@@ -1202,7 +1242,7 @@
         c.t -= dt;
         if (c.t <= 0) { this.clouds.splice(i, 1); continue; }
         for (const p of this.players) {
-          if (!p.alive || RH.hypot(p.x - c.x, p.y - c.y) > w.cloudR) continue;
+          if (!p.alive || RH.hypot(p.x - c.x, p.y - c.y) > w.cloudR || (this.shielded && this.shielded(p))) continue;
           if (p.blind < 1.1) { if (p.blind <= 0) this.emit('blind', { x: p.x, y: p.y, z: p.z, id: p.id, t: 1.1, from: c.owner }); p.blind = 1.1; }
         }
       }
@@ -1233,8 +1273,19 @@
       if (by) by.dealt = { t: this.time, head: !!head, dmg, kill: p.hp <= 0, weapon };
       const at = hit && hit.x !== undefined ? hit : null;
       this.emit('hit', { x: at ? at.x : p.x, y: at ? at.y : p.y, z: at ? at.z : p.z + (head ? 66 : 42), dx, dy, id: p.id, dmg, from, weapon, head: !!head, part: hit ? hit.part : null });
+      // A drone pilot who is hit drops the tablet: the link is lost and the drone flies home.
+      if (p.veh >= 0 && this.vehicles && this.vehicles[p.veh] && this.vehicles[p.veh].kind === 'drone' && p.hp > 0) {
+        this.exitVehicle(p, true);
+        this.emit('vlost', { x: p.x, y: p.y, z: p.z, id: p.id });
+      }
       if (p.hp > 0) return true;
       p.hp = 0;
+      if (p.veh >= 0 && this.vehicles) {
+        const v = this.vehicles[p.veh];
+        if (v) { v.driver = -1; if (v.kind === 'drone' && v.alive) v.auto = 'home'; if (v.kind === 'tel') v.mode = 0; }
+        p.veh = -1;
+      }
+      p.chute = 0;
       p.alive = false;
       p.charge = 0; p.reload = 0; p.ads = 0;
       p.respawn = RESPAWN_TIME;
