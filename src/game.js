@@ -411,7 +411,6 @@
       for (const e of game.predictMove(p, dt) || []) if (OWN.has(e.type)) guest.events.push(e);
       for (const b of game.projectiles) { b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; }
       if (game.vehAdvance) game.vehAdvance(dt);
-      if (game.leaderAdvance) game.leaderAdvance(dt);
       if (!game.over) game.time += dt;
     }
 
