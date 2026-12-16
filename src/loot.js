@@ -305,110 +305,174 @@
     return yaraskyeet();
 
     // ===== Skeleton Gun =====
-    // A gun that is a body: a femur for the barrel, a spine along the top, a ribcage under it holding
-    // the green soul it fires, a skull for a stock with burning sockets, and a forearm for a grip.
-    // Drawn, it pulls itself together out of loose bones; a shot rattles every piece down the spine.
+    // A gun-shaped skeleton, mostly air: you can see through every part of it. The barrel is a
+    // tube of vertebra rings held by three thin bones, crowned with teeth at the muzzle. The receiver
+    // is a ribcage on a spine with the green soul floating inside it. The grip is a ladder of finger
+    // bones, the stock an open truss with the ammo glowing in the gaps, and a small skull watches
+    // over the top as the rear sight. Drawn, the loose bones fly in and click together; a shot sends
+    // a pulse of green down the rings and the teeth snap open.
     function skeletonGun() {
-      const bone = new THREE.MeshStandardMaterial({ map: kit.texture(boneMap(), true), roughness: 0.72, metalness: 0.02, emissive: 0x0e0a04, envMap: L.env, envMapIntensity: 0.25 });
-      const aged = new THREE.MeshStandardMaterial({ map: kit.texture(boneMap(), true), color: 0xb8a684, roughness: 0.8, metalness: 0.02, envMap: L.env, envMapIntensity: 0.2 });
-      const hollow = new THREE.MeshBasicMaterial({ color: 0x0a0806 });
-      const soulMat = new THREE.MeshBasicMaterial({ color: 0x8aff6a, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
-      const haloMat = new THREE.MeshBasicMaterial({ color: 0x3cff5a, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false });
+      const bone = new THREE.MeshStandardMaterial({ map: kit.texture(boneMap(), true), roughness: 0.68, metalness: 0.02, emissive: 0x0e0a04, envMap: L.env, envMapIntensity: 0.25 });
+      const aged = new THREE.MeshStandardMaterial({ map: kit.texture(boneMap(), true), color: 0xbca886, roughness: 0.8, metalness: 0.02, envMap: L.env, envMapIntensity: 0.2 });
+      const hollow = new THREE.MeshBasicMaterial({ color: 0x070504 });
+      const glowOf = (o) => new THREE.MeshBasicMaterial({ color: 0x7aff68, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false });
+      const soulMat = glowOf(0.9), haloMat = glowOf(0.22), coreMat = glowOf(0.35);
       const eyeMat = new THREE.MeshBasicMaterial({ color: 0x9cff7a });
-      // Every piece hangs on its own group with a home spot, so it can fly in on the draw and rattle on a shot.
+      const Y = new THREE.Vector3(0, 1, 0);
+      // Every piece hangs on its own group with a home spot, so it can fly in on the draw.
       const parts = [];
       const piece = (x, y, z, order, parent) => {
         const q = group(x, y, z, parent);
         const a = Math.random() * TAU;
-        parts.push({ q, x, y, z, order, sx: Math.cos(a) * 0.18, sy: -0.12 - Math.random() * 0.16, sz: Math.sin(a) * 0.16, spin: (Math.random() - 0.5) * 9, j: Math.random() * TAU });
+        parts.push({ q, x, y, z, order, sx: Math.cos(a) * 0.2, sy: -0.1 - Math.random() * 0.18, sz: Math.sin(a) * 0.18, spin: (Math.random() - 0.5) * 9, j: Math.random() * TAU });
         return q;
       };
-      // A long bone: a shaft that swells at both ends into two knuckles.
-      const longBone = (len, r, m, parent) => {
-        tube(r, len, m, len / 2, 0, 0, r * 0.82, 10, parent);
-        for (const e of [0, len]) for (const s of [-1, 1]) put(new THREE.SphereGeometry(r * 1.25, 10, 8), m, e, s * r * 0.55, 0, 0, 0, 0, parent);
+      // A thin bone between two points, with a knuckle at each end.
+      const knob = new THREE.SphereGeometry(1, 8, 6);
+      const strut = (a, b, r, m, parent, ends) => {
+        const v = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+        const l = v.length();
+        const mesh = put(new THREE.CylinderGeometry(r * 0.7, r * 0.8, l, 7), m, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, 0, 0, 0, parent);
+        mesh.quaternion.setFromUnitVectors(Y, v.normalize());
+        if (ends !== false) for (const e of [a, b]) put(knob, m, e[0], e[1], e[2], 0, 0, 0, parent).scale.setScalar(r * 1.35);
+        return mesh;
       };
 
-      // Barrel: a femur, its head turned up where it meets the hip.
-      const femur = piece(0.06, 0.055, 0, 1);
-      longBone(0.31, 0.02, bone, femur);
-      put(new THREE.SphereGeometry(0.027, 14, 10), bone, -0.012, 0.018, 0, 0, 0, 0, femur);
-      // The muzzle: the knee end, bored out, a green glow down inside it.
-      put(new THREE.CylinderGeometry(0.014, 0.014, 0.01, 12), hollow, 0.322, 0, 0, 0, 0, Math.PI / 2, femur);
-      const bore = put(new THREE.SphereGeometry(0.011, 10, 8), soulMat, 0.316, 0, 0, 0, 0, 0, femur);
-      // A front sight: one canine tooth.
-      put(new THREE.ConeGeometry(0.006, 0.026, 6), bone, 0.29, 0.03, 0, 0, 0, 0, femur);
-
-      // Spine: vertebrae along the top, each with a fin; they ripple front to back on a shot.
-      const verts = [];
+      // ---- barrel: a hollow tube of vertebra rings ----
+      const barrel = piece(0.13, 0.06, 0, 3);
+      const BR = 0.022, BLEN = 0.3, rings = [];
+      const ringGeo = new THREE.TorusGeometry(BR, 0.0042, 6, 20, TAU * 0.84);
+      const ringGlowGeo = new THREE.TorusGeometry(BR, 0.0075, 6, 20, TAU * 0.84);
       for (let i = 0; i < 8; i++) {
-        const v = piece(-0.09 + i * 0.034, 0.1, 0, 2 + i * 0.3);
-        put(new THREE.CylinderGeometry(0.014, 0.015, 0.022, 10), i % 2 ? bone : aged, 0, 0, 0, 0, 0, Math.PI / 2, v);
-        put(new THREE.ConeGeometry(0.007, 0.03, 4), bone, -0.006, 0.02, 0, 0, 0, 0.5, v);
-        for (const s of [-1, 1]) put(new THREE.ConeGeometry(0.005, 0.022, 4), aged, 0, 0.004, s * 0.017, s * 1.3, 0, 0, v);
-        verts.push(v);
+        const x = (i / 7) * BLEN;
+        const rg = group(x, 0, 0, barrel);
+        rg.rotation.y = Math.PI / 2;
+        const spinner = group(0, 0, 0, rg);
+        put(ringGeo, i % 2 ? aged : bone, 0, 0, 0, 0, 0, 0, spinner);
+        // Each ring has little processes sticking out, like a vertebra seen end on.
+        for (let k = 0; k < 3; k++) {
+          const a = (k / 3) * TAU + (i % 2 ? 0.5 : 0);
+          put(new THREE.ConeGeometry(0.0035, 0.012, 4), aged, Math.cos(a) * (BR + 0.007), Math.sin(a) * (BR + 0.007), 0, 0, 0, a - Math.PI / 2, spinner);
+        }
+        const gm = glowOf(0);
+        put(ringGlowGeo, gm, 0, 0, 0, 0, 0, 0, spinner);
+        rings.push({ spinner, gm, i });
+      }
+      // Three long thin bones hold the rings apart; you look straight through between them.
+      for (let k = 0; k < 3; k++) {
+        const a = Math.PI / 2 + (k / 3) * TAU, cy = Math.cos(a) * BR, cz = Math.sin(a) * BR;
+        strut([0, cy, cz], [BLEN, cy, cz], 0.0042, bone, barrel, false);
+        for (let i = 0; i <= 7; i += 7) put(knob, bone, (i / 7) * BLEN, cy, cz, 0, 0, 0, barrel).scale.setScalar(0.0065);
+      }
+      // Down the middle, a faint thread of green; a shot runs along it as a bright bead.
+      const core = put(new THREE.CylinderGeometry(0.0035, 0.0035, BLEN, 6), coreMat, BLEN / 2, 0, 0, 0, 0, Math.PI / 2, barrel);
+      const bead = put(new THREE.SphereGeometry(0.012, 10, 8), soulMat, 0, 0, 0, 0, 0, 0, barrel);
+      // Front sight: one tall spine on the last ring.
+      put(new THREE.ConeGeometry(0.0045, 0.045, 5), bone, BLEN - 0.01, BR + 0.022, 0, 0, 0, 0, barrel);
+      // Muzzle crown: a ring of teeth that snap open on a shot.
+      const teeth = [];
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * TAU;
+        const h = group(BLEN + 0.004, Math.cos(a) * BR, Math.sin(a) * BR, barrel);
+        h.rotation.x = a;
+        const tooth = put(new THREE.ConeGeometry(0.0055, 0.022, 5), k % 2 ? aged : bone, 0.011, 0, 0, 0, 0, -Math.PI / 2, h);
+        tooth.scale.z = 0.7;
+        teeth.push(h);
       }
 
-      // Ribcage: four pairs of ribs under the barrel around the soul.
-      const cage = piece(0.12, -0.005, 0, 3.5);
-      put(new THREE.BoxGeometry(0.15, 0.014, 0.016), aged, 0, 0.03, 0, 0, 0, 0, cage);
+      // ---- receiver: a ribcage on a spine, the soul inside ----
+      const cage = piece(0.02, 0.05, 0, 1.5);
+      strut([-0.085, -0.036, 0], [0.11, -0.03, 0], 0.0062, aged, cage);
+      // The keel's breastbone notches.
+      for (let i = 0; i < 5; i++) put(knob, bone, -0.06 + i * 0.04, -0.034 + i * 0.0015, 0, 0, 0, 0, cage).scale.set(0.009, 0.006, 0.009);
       const ribs = [];
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 5; i++) {
         for (const s of [-1, 1]) {
-          const hinge = group(-0.05 + i * 0.034, 0.03, s * 0.006, cage);
-          const r = 0.046 - Math.abs(i - 1.5) * 0.006;
-          // Half a hoop, from the top bar round side s to the bottom (see the rotations: z first, then y).
-          put(new THREE.TorusGeometry(r, 0.0045, 6, 16, Math.PI * 0.92), bone, 0, -r, 0, 0, s * Math.PI / 2, Math.PI / 2, hinge);
+          const hinge = group(-0.07 + i * 0.04, 0.046, s * 0.004, cage);
+          const r = 0.04 - Math.abs(i - 2) * 0.002;
+          // Half a hoop from the spine round side s down to the keel (z turn first, then y).
+          put(new THREE.TorusGeometry(r, 0.0036, 6, 16, Math.PI * 0.94), i % 2 ? aged : bone, 0, -r, 0, 0, s * Math.PI / 2, Math.PI / 2, hinge);
           ribs.push({ hinge, s, i });
         }
       }
-      const soul = put(new THREE.SphereGeometry(0.03, 18, 14), soulMat, 0.0, -0.012, 0, 0, 0, 0, cage);
-      const halo = put(new THREE.SphereGeometry(0.05, 16, 12), haloMat, 0.0, -0.012, 0, 0, 0, 0, cage);
-      // Wisps that circle the soul.
+      const soul = put(new THREE.SphereGeometry(0.02, 18, 14), soulMat, 0.015, 0.006, 0, 0, 0, 0, cage);
+      const halo = put(new THREE.SphereGeometry(0.036, 16, 12), haloMat, 0.015, 0.006, 0, 0, 0, 0, cage);
       const wisps = [];
-      for (let i = 0; i < 5; i++) wisps.push(put(new THREE.SphereGeometry(0.005, 6, 5), soulMat, 0, -0.025, 0, 0, 0, 0, cage));
+      for (let i = 0; i < 6; i++) wisps.push(put(new THREE.SphereGeometry(0.0042, 6, 5), soulMat, 0.015, 0.006, 0, 0, 0, 0, cage));
+      // Spine along the top: separate vertebrae that ripple on a shot.
+      const verts = [];
+      for (let i = 0; i < 8; i++) {
+        const v = piece(-0.075 + i * 0.027, 0.103, 0, 2 + i * 0.25);
+        put(new THREE.CylinderGeometry(0.0095, 0.0105, 0.016, 10), i % 2 ? bone : aged, 0, 0, 0, 0, 0, Math.PI / 2, v);
+        put(new THREE.ConeGeometry(0.0045, 0.02, 4), bone, -0.004, 0.014, 0, 0, 0, 0.55, v);
+        for (const s of [-1, 1]) put(new THREE.ConeGeometry(0.0035, 0.016, 4), aged, 0, 0.002, s * 0.012, s * 1.3, 0, 0, v);
+        verts.push(v);
+      }
 
-      // Grip: radius and ulna, slanted back, with a fist of finger bones at the bottom.
-      const grip = piece(-0.02, 0.02, 0, 0);
-      for (const s of [-1, 1]) {
-        const arm = group(0, 0, s * 0.012, grip);
-        arm.rotation.z = -Math.PI / 2 - 0.25;
-        longBone(0.12, 0.011, s > 0 ? bone : aged, arm);
+      // ---- grip: two bones laddered with finger bones, open between ----
+      const grip = piece(-0.02, 0.01, 0, 0);
+      const gF = [[0.014, 0, 0], [-0.016, -0.118, 0]], gB = [[-0.026, 0.004, 0], [-0.058, -0.112, 0]];
+      strut(gF[0], gF[1], 0.0075, bone, grip);
+      strut(gB[0], gB[1], 0.0085, aged, grip);
+      for (let i = 1; i <= 4; i++) {
+        const k = i / 5, f = [gF[0][0] + (gF[1][0] - gF[0][0]) * k, gF[0][1] + (gF[1][1] - gF[0][1]) * k, 0];
+        const b = [gB[0][0] + (gB[1][0] - gB[0][0]) * k, gB[0][1] + (gB[1][1] - gB[0][1]) * k, 0];
+        strut(f, b, 0.0038, i % 2 ? aged : bone, grip);
       }
-      for (let i = 0; i < 4; i++) put(new THREE.SphereGeometry(0.009, 8, 6), aged, -0.04 + i * 0.008, -0.125 + i * 0.006, -0.016 + i * 0.011, 0, 0, 0, grip);
-      // Trigger guard: a curled finger. The trigger: its last joint.
-      const guard = piece(0.03, 0.0, 0, 0.5);
-      for (let i = 0; i < 5; i++) {
-        const a = Math.PI + (i / 4) * Math.PI;
-        tube(0.004, 0.016, aged, Math.cos(a) * 0.026, Math.sin(a) * 0.022, 0, undefined, 6, guard).rotation.z = a;
-        put(new THREE.SphereGeometry(0.0055, 6, 5), bone, Math.cos(a) * 0.026, Math.sin(a) * 0.022, 0, 0, 0, 0, guard);
+      // Pommel: a knot of wrist bones.
+      for (let i = 0; i < 5; i++) put(knob, i % 2 ? aged : bone, -0.036 + (i - 2) * 0.009, -0.124 + Math.abs(i - 2) * 0.003, (i % 2 ? 1 : -1) * 0.004, 0, 0, 0, grip).scale.setScalar(0.0085);
+
+      // ---- trigger guard: a curled finger; the trigger its last joint ----
+      const guard = piece(0.036, 0.004, 0, 0.5);
+      for (let i = 0; i < 4; i++) {
+        const a0 = Math.PI + (i / 4) * Math.PI, a1 = Math.PI + ((i + 1) / 4) * Math.PI;
+        strut([Math.cos(a0) * 0.026, Math.sin(a0) * 0.022, 0], [Math.cos(a1) * 0.026, Math.sin(a1) * 0.022, 0], 0.0036, i % 2 ? bone : aged, guard);
       }
-      const trig = group(-0.005, 0.005, 0, guard);
-      tube(0.0045, 0.024, bone, 0.0, -0.012, 0, undefined, 6, trig).rotation.z = 0.3 - Math.PI;
+      const trig = group(-0.006, 0.004, 0, guard);
+      strut([0, 0, 0], [0.004, -0.02, 0], 0.0036, bone, trig);
       trig.rotation.z = 0.25;
 
-      // Stock: a skull looking back over the shooter's shoulder, jaw hinged, sockets lit.
-      const skull = piece(-0.15, 0.07, 0, 4.5);
-      const cran = put(new THREE.SphereGeometry(0.05, 20, 16), bone, 0, 0.012, 0, 0, 0, 0, skull);
-      cran.scale.set(1.05, 0.95, 0.9);
-      const face = put(new THREE.SphereGeometry(0.034, 14, 10), bone, -0.034, -0.012, 0, 0, 0, 0, skull);
-      face.scale.set(0.8, 0.9, 1.1);
+      // ---- stock: an open truss of long bones ending in an oval of bone ----
+      const stock = piece(-0.08, 0.05, 0, 3.6);
+      const top = [[0, 0.05, 0], [-0.22, 0.032, 0]], bot = [[-0.012, -0.03, 0], [-0.22, -0.058, 0]];
+      strut(top[0], top[1], 0.0065, bone, stock);
+      strut(bot[0], bot[1], 0.0065, bone, stock);
+      const at = (seg2, k) => [seg2[0][0] + (seg2[1][0] - seg2[0][0]) * k, seg2[0][1] + (seg2[1][1] - seg2[0][1]) * k, 0];
+      for (let i = 0; i < 4; i++) strut(at(top, i / 4 + (i % 2 ? 0.25 : 0)), at(bot, i / 4 + (i % 2 ? 0 : 0.25)), 0.0038, aged, stock);
+      const butt = group(-0.226, -0.012, 0, stock);
+      butt.rotation.y = Math.PI / 2;
+      put(new THREE.TorusGeometry(0.044, 0.0065, 6, 22), bone, 0, 0, 0, 0, 0, 0, butt).scale.set(0.62, 1.15, 1);
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * TAU;
+        put(knob, aged, Math.cos(a) * 0.027, Math.sin(a) * 0.05, 0, 0, 0, 0, butt).scale.setScalar(0.0055);
+      }
+      // The ammo: six little souls held in the gaps of the truss, one per shot left.
+      const shells = [];
+      for (let i = 0; i < 6; i++) {
+        const m = new THREE.MeshBasicMaterial({ color: 0x7aff68 });
+        const s = put(new THREE.SphereGeometry(0.0065, 10, 8), m, -0.03 - i * 0.032, 0.006 - i * 0.003, 0, 0, 0, 0, stock);
+        shells.push({ s, m, y: s.position.y });
+      }
+
+      // ---- rear sight: a small skull on the spine, watching ahead ----
+      const skull = piece(-0.1, 0.104, 0, 5);
+      const cran = put(new THREE.SphereGeometry(0.022, 18, 14), bone, -0.004, 0.006, 0, 0, 0, 0, skull);
+      cran.scale.set(1.08, 0.95, 0.9);
+      put(new THREE.SphereGeometry(0.014, 12, 10), bone, 0.013, -0.008, 0, 0, 0, 0, skull).scale.set(0.85, 0.9, 1.1);
       const eyes = [];
       for (const s of [-1, 1]) {
-        put(new THREE.SphereGeometry(0.014, 10, 8), hollow, -0.056, 0.0, s * 0.018, 0, 0, 0, skull).scale.set(0.6, 1, 1);
-        eyes.push(put(new THREE.SphereGeometry(0.0055, 8, 6), eyeMat, -0.062, 0.0, s * 0.018, 0, 0, 0, skull));
+        put(new THREE.SphereGeometry(0.0062, 10, 8), hollow, 0.017, 0.002, s * 0.0085, 0, 0, 0, skull).scale.set(0.55, 1, 1);
+        eyes.push(put(new THREE.SphereGeometry(0.0026, 8, 6), eyeMat, 0.02, 0.002, s * 0.0085, 0, 0, 0, skull));
       }
-      put(new THREE.ConeGeometry(0.007, 0.014, 3), hollow, -0.064, -0.018, 0, 0, 0, Math.PI, skull);
-      for (let i = 0; i < 6; i++) put(new THREE.BoxGeometry(0.005, 0.009, 0.006), bone, -0.058 + Math.abs(i - 2.5) * 0.002, -0.033, -0.015 + i * 0.006, 0, 0, 0, skull);
-      const jaw = group(-0.01, -0.03, 0, skull);
-      const mandible = put(new THREE.TorusGeometry(0.03, 0.007, 6, 14, Math.PI), bone, -0.03, 0, 0, Math.PI / 2, 0, 0, jaw);
-      mandible.scale.set(1, 0.8, 1);
-      for (let i = 0; i < 6; i++) put(new THREE.BoxGeometry(0.005, 0.008, 0.006), aged, -0.058 + Math.abs(i - 2.5) * 0.002, 0.006, -0.015 + i * 0.006, 0, 0, 0, jaw);
+      put(new THREE.ConeGeometry(0.003, 0.006, 3), hollow, 0.024, -0.007, 0, 0, 0, Math.PI, skull);
+      const jaw = group(0.0, -0.014, 0, skull);
+      put(new THREE.TorusGeometry(0.012, 0.003, 6, 12, Math.PI), bone, 0.004, 0, 0, Math.PI / 2, 0, -Math.PI / 2, jaw);
+      for (let i = 0; i < 4; i++) put(new THREE.BoxGeometry(0.0022, 0.0035, 0.0025), aged, 0.015, 0.002, -0.0045 + i * 0.003, 0, 0, 0, jaw);
 
       const mk = spring(15, 0.3), kick = spring(20, 0.4);
       let lastShot = null, chatter = 0, t = 0, flash = 0, lastDraw = null;
-      g.userData.muzzle = 0.4;
-      g.userData.height = 0.055;
+      g.userData.muzzle = 0.45;
+      g.userData.height = 0.06;
       g.userData.sight = 0.13;
       g.userData.tick = (dt, st) => {
         t += dt;
@@ -426,44 +490,66 @@
         for (const p of parts) {
           const k = draw < 0.9 ? backOut(seg(draw, 0.04 + p.order * 0.045, 0.24 + p.order * 0.05)) : 1;
           const off = 1 - k;
-          // A shot shakes every piece a little, each to its own beat.
-          const rattle = chatter * 0.004 * Math.sin(t * 70 + p.j);
+          const rattle = chatter * 0.0035 * Math.sin(t * 70 + p.j);
           p.q.position.set(p.x + p.sx * off + rattle, p.y + p.sy * off + rattle * 0.6, p.z + p.sz * off);
           p.q.rotation.x = p.spin * off;
         }
+        // Barrel: the rings turn slowly, odd against even; a shot runs a green pulse along them.
+        const run = since / 0.16;
+        rings.forEach((r) => {
+          r.spinner.rotation.z = t * (r.i % 2 ? 0.7 : -0.7) + r.i * 0.8 + Math.sin(t * 50 + r.i) * 0.08 * chatter;
+          const d = run * 8 - r.i;
+          r.gm.opacity = Math.max(0, 1 - Math.abs(d) * 0.7) * (since < 0.4 ? 1 : 0) + (ammo > 0 ? 0.04 + Math.sin(t * 3 + r.i * 0.7) * 0.03 : 0);
+        });
+        bead.visible = since < 0.16;
+        bead.position.x = Math.min(1, run) * BLEN;
+        bead.scale.setScalar(1 + flash);
+        coreMat.opacity = ammo > 0 ? 0.25 + Math.sin(t * 9) * 0.08 + flash * 0.6 : 0.05;
+        core.scale.set(1 + flash * 1.5, 1, 1 + flash * 1.5);
+        // Teeth: snap open on the shot, close in a chatter, breathe a little at rest.
+        const open = Math.max(flash * 0.9, Math.sin(t * 2) * 0.06 + 0.06) + Math.abs(Math.sin(t * 40)) * 0.25 * chatter;
+        for (const h of teeth) h.rotation.z = open;
         // The spine ripples from the muzzle back to the skull.
         verts.forEach((v, i) => {
           const wave = Math.max(0, Math.sin(since * 26 - (7 - i) * 0.7)) * Math.exp(-since * 6);
           v.rotation.z = -wave * 0.5 + Math.sin(t * 2 + i * 0.6) * 0.03 * (st.move || 0);
-          v.position.y += wave * 0.012;
+          v.position.y += wave * 0.01;
         });
         // Ribs breathe at rest, flare as the soul leaves, clench after.
-        const breathe = Math.sin(t * 2.2) * 0.06;
+        const breathe = Math.sin(t * 2.2) * 0.05;
         const out = since < 0.08 ? since / 0.08 : since < 0.5 ? 1 - (since - 0.08) / 0.42 : 0;
-        for (const r of ribs) r.hinge.rotation.x = -r.s * (breathe + out * 0.55 - Math.max(0, mk.x) * 0.05 + Math.sin(t * 9 + r.i) * 0.03 * chatter);
+        for (const r of ribs) r.hinge.rotation.x = -r.s * (breathe + out * 0.5 + Math.sin(t * 9 + r.i) * 0.03 * chatter);
         // The soul: its size is the ammo; spent on a shot, it swells back from a spark.
         const regrow = Math.min(1, since / 0.7);
-        const sz = ammo > 0 ? (0.35 + ammo * 0.65) * (0.25 + 0.75 * ease(regrow)) : 0.08;
+        const sz = ammo > 0 ? (0.4 + ammo * 0.6) * (0.25 + 0.75 * ease(regrow)) : 0.1;
         const pulse = 1 + Math.sin(t * 7) * 0.08 + Math.sin(t * 17.3) * 0.04;
-        soul.scale.setScalar(sz * pulse + flash * 0.6);
+        soul.scale.setScalar(sz * pulse + flash * 0.5);
+        soul.position.y = 0.006 + Math.sin(t * 1.9) * 0.004;
+        halo.position.y = soul.position.y;
         halo.scale.setScalar((sz * pulse + flash) * 1.1);
-        haloMat.opacity = 0.18 + flash * 0.5 + Math.sin(t * 3) * 0.05;
+        haloMat.opacity = 0.16 + flash * 0.5 + Math.sin(t * 3) * 0.05;
         wisps.forEach((w, i) => {
-          const a = t * (2.5 + i * 0.4) + i * 1.3, r = 0.03 + Math.sin(t * 1.7 + i) * 0.008;
-          w.position.set(Math.cos(a) * r, -0.012 + Math.sin(a * 1.3) * 0.02, Math.sin(a) * r);
+          const a = t * (2.4 + i * 0.35) + i * 1.1, r = 0.024 + Math.sin(t * 1.7 + i) * 0.006;
+          w.position.set(0.015 + Math.cos(a) * r, soul.position.y + Math.sin(a * 1.3) * 0.016, Math.sin(a) * r);
           w.visible = ammo > 0;
         });
-        bore.scale.setScalar(0.6 + flash * 2.2 + Math.sin(t * 11) * 0.1);
-        // The jaw chatters after a shot and grins wide while the gun puts itself together.
-        const grin = draw < 0.9 ? Math.sin(seg(draw, 0.2, 0.85) * Math.PI) * 0.6 : 0;
-        jaw.rotation.z = -(Math.abs(Math.sin(t * 38)) * 0.45 * chatter + grin + 0.04 + Math.sin(t * 1.3) * 0.02);
-        // Sockets: flare on a shot, dim when the gun is empty, flicker the rest of the time.
+        // Ammo souls in the stock: lit for each shot left, the next one kindling as the soul regrows.
+        const n = Math.round(ammo * 6);
+        shells.forEach((sh, i) => {
+          const lit = i < n ? (i === n - 1 && regrow < 1 ? 0.3 + 0.7 * regrow : 1) : 0.08;
+          sh.m.color.setRGB(0.48 * lit, lit, 0.4 * lit);
+          sh.s.scale.setScalar(i < n ? 0.85 + Math.sin(t * 4 + i) * 0.15 : 0.6);
+          sh.s.position.y = sh.y + Math.sin(t * 2.6 + i * 0.9) * 0.002;
+        });
+        // The skull: jaw chatters after a shot and grins while the gun puts itself together.
+        const grin = draw < 0.9 ? Math.sin(seg(draw, 0.3, 0.85) * Math.PI) * 0.6 : 0;
+        jaw.rotation.z = -(Math.abs(Math.sin(t * 38)) * 0.5 * chatter + grin + 0.05 + Math.sin(t * 1.3) * 0.03);
         const glow = ammo > 0 ? 0.75 + Math.sin(t * 23) * 0.08 + Math.sin(t * 5.1) * 0.1 + flash : 0.2;
         eyeMat.color.setRGB(0.6 * glow, glow, 0.48 * glow);
         for (const e of eyes) e.scale.setScalar(0.8 + flash * 0.9);
-        skull.rotation.z = kick.x * 0.12 + Math.sin(t * 50) * 0.04 * chatter;
-        skull.rotation.y = Math.sin(t * 0.7) * 0.08;
-        femur.position.x += -kick.x * 0.01;
+        skull.rotation.z = kick.x * 0.1 + Math.sin(t * 50) * 0.04 * chatter;
+        skull.rotation.y = Math.sin(t * 0.7) * 0.12;
+        barrel.position.x += -kick.x * 0.01;
         trig.rotation.z = 0.25 + (since < 0.1 ? 0.4 : 0);
       };
       g.userData.tick(0, {});

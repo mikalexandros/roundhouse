@@ -40,10 +40,13 @@ The middle of the map leans towards the strong stuff. Medkits and the Knol stay 
   A dancer puts the weapon away and runs through two or three routines on the beat (disco point, running man,
   robot, arm wave, hype jumps), cross-fading between them. The dancer's camera pulls out in front so they watch
   themselves dance, then swings back just before it ends. The hitboxes follow the dance.
-- **Skeleton Gun** (rare, green): a gun made of a body. A femur barrel, a spine of vertebrae along the top, a ribcage
-  under it holding a green soul (its size shows the ammo left), a forearm grip with a curled-finger trigger guard and
-  a skull for a stock with burning eye sockets. Drawn, the loose bones fly in and click together; each shot ripples
-  down the spine, flares the ribs and sets the jaw chattering. It fires a howling green ghost skull (24 damage, six shots).
+- **Skeleton Gun** (rare, green): a gun-shaped skeleton, almost all air, so you see through every part of it. The barrel
+  is a tube of slowly turning vertebra rings held apart by three thin bones, crowned with a ring of teeth. The receiver
+  is a ribcage on a spine with a green soul floating inside (its size shows the ammo left). The grip is a ladder of
+  finger bones, the stock an open truss of long bones with six little souls glowing in its gaps (one per shot left),
+  and a small skull with burning eyes sits on the spine as the rear sight. Drawn, the loose bones fly in and click
+  together; each shot runs a green pulse down the rings, snaps the teeth open, ripples the spine, flares the ribs and
+  sets the skull's jaw chattering. It fires a howling green ghost skull (24 damage, six shots).
   A hit that does not kill strips the target to the bone for about 1.75 s: the skeleton rattles on its feet, falls into a
   heap of loose bones, twitches, then pulls itself back together from the feet up, bones spiralling into place and the
   skull hopping on last, and the flesh comes back in a green flash. While they are bones they can do nothing, and nothing
