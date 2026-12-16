@@ -11,9 +11,16 @@ const outFile = process.argv.slice(2).filter((a) => !a.endsWith('.json'))[0] || 
 const MAPS = ['roundhouse', 'beach'];
 const layouts = {};
 for (const m of MAPS) layouts[m] = JSON.parse(read(`layouts/${m}.json`));
-const files = ['geom', 'skeleton', 'arena', 'sim', 'nav', 'bot', 'art', 'world', 'beach', 'knol', 'models', 'body', 'fx', 'view', 'hud', 'audio', 'net', 'game'];
+// Pictures painted onto the loot. Stay Connected's skin is optional: assets/stay.jpg, .jpeg, .png or .webp.
+const dataUrl = (f) => {
+  const ext = path.extname(f).slice(1).toLowerCase();
+  const mime = ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : 'image/' + ext;
+  return `data:${mime};base64,${fs.readFileSync(path.join(root, f)).toString('base64')}`;
+};
+const stayFile = ['jpg', 'jpeg', 'png', 'webp'].map((e) => `assets/stay.${e}`).find((f) => fs.existsSync(path.join(root, f)));
+const files = ['geom', 'skeleton', 'arena', 'sim', 'nav', 'bot', 'art', 'world', 'beach', 'knol', 'loot', 'models', 'body', 'fx', 'view', 'hud', 'audio', 'net', 'game'];
 const code = files.map((f) => read(`src/${f}.js`));
-const data = `(globalThis.RH = globalThis.RH || {}).LAYOUTS = ${JSON.stringify(layouts).replace(/</g, '\\u003c')};\nglobalThis.RH.LAYOUT = globalThis.RH.LAYOUTS.roundhouse;\nglobalThis.RH.LOGO_URL = 'data:image/png;base64,${fs.readFileSync(path.join(root, 'assets/kp.png')).toString('base64')}';`;
+const data = `(globalThis.RH = globalThis.RH || {}).LAYOUTS = ${JSON.stringify(layouts).replace(/</g, '\\u003c')};\nglobalThis.RH.LAYOUT = globalThis.RH.LAYOUTS.roundhouse;\nglobalThis.RH.LOGO_URL = 'data:image/png;base64,${fs.readFileSync(path.join(root, 'assets/kp.png')).toString('base64')}';\nglobalThis.RH.WOLF_URL = '${dataUrl('assets/wolf.png')}';\nglobalThis.RH.STAY_URL = '${stayFile ? dataUrl(stayFile) : ''}';`;
 const scripts = [data, ...code].map((s) => `<script>\n${s}</script>`).join('\n');
 const html = read('src/page.html').replace('<!--SCRIPTS-->', () => scripts);
 // Parsing each script here catches syntax errors before the page is published.

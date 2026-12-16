@@ -205,6 +205,7 @@
     constructor(THREE, scene, kit) {
       this.THREE = THREE;
       this.scene = scene;
+      this.kit = kit;
       const soft = kit.texture(RH.art.puff(false)), hard = kit.texture(RH.art.puff(true));
       this.soft = soft;
       this.flashTex = kit.texture(RH.art.flash());
@@ -445,6 +446,20 @@
       }
     }
 
+    lootPool(type) {
+      const pools = this.loot || (this.loot = { stay: [], bottle: [], yeet: [] });
+      return pools[type];
+    }
+
+    // At most a dozen of each in flight; more than that are not drawn.
+    lootMesh(type) {
+      if (!this.kit || !RH.loot || this.lootPool(type).length >= 12) return null;
+      const g = RH.loot.projectile(this.kit, type);
+      g.visible = false;
+      this.scene.add(g);
+      return g;
+    }
+
     consume(game) {
       const M = RH.M;
       for (const e of game.events) {
@@ -462,6 +477,8 @@
             for (let i = 0; i < 10 * dim; i++) this.smoke.add(m.x, m.y, m.z, dir.x * rnd(0.5, 3) + rnd(-0.6, 0.6), rnd(-0.2, 0.9), dir.z * rnd(0.5, 3) + rnd(-0.6, 0.6), { color: 0x6a5a56, size: 0.25, end: 1.1, life: rnd(0.9, 1.4), alpha: 0.4, drag: 2.5, gravity: -0.2, soft: true });
             continue;
           }
+          if (e.weapon === 'bottle') continue;
+          if (e.weapon === 'yeet') { this.light(m.x, m.y, m.z, 0x40b8ff, 40, 0.3); this.sprite(m.x, m.y, m.z, 0x60c8ff, 0.5, 1.2, 0.18, 1, false, p); continue; }
           if (e.weapon === 'ray') { this.light(m.x, m.y, m.z, 0xc0ff50, 30, 0.25); this.sprite(m.x, m.y, m.z, 0xd0ff70, 0.6, 1.1, 0.16, 1, false, p); continue; }
           const big = e.weapon === 'shotgun' || e.weapon === 'launcher', rifle = e.weapon === 'rifle';
           const dir = { x: Math.cos(e.a) * Math.cos(e.q), y: Math.sin(e.q), z: Math.sin(e.a) * Math.cos(e.q) };
@@ -479,7 +496,7 @@
           // A wisp that hangs a moment, rises and drifts off; long strings of fire leave more.
           const wisps = big ? 3 : p.shots > 6 ? 2 : 1;
           if (p.ads < 0.5 || big) for (let i = 0; i < wisps; i++) this.smoke.add(m.x, m.y, m.z, fx * rnd(0.4, 1.2), rnd(0.1, 0.35), fz * rnd(0.4, 1.2), { color: 0x8a867e, size: 0.08, end: big ? 0.8 : 0.42, life: rnd(0.8, 1.4), alpha: 0.26, drag: 2.5, gravity: -0.25, soft: true });
-          if (e.weapon !== 'launcher') this.eject(p, m, e.weapon, game);
+          if (e.weapon !== 'launcher' && e.weapon !== 'stay') this.eject(p, m, e.weapon, game);
           if (rifle) {
             // The round leaves a faint line through the air.
             const range = 3200, c = Math.cos(e.q), ex = e.x + Math.cos(e.a) * c * range, ey = e.y + Math.sin(e.a) * c * range, ez = e.z + Math.sin(e.q) * range;
@@ -494,6 +511,29 @@
         } else if (e.type === 'impact') {
           this.impact(game, e, x, y, z);
         } else if (e.type === 'explosion') this.explosion(x, y, z, e.radius * M, e.power);
+        else if (e.type === 'flashbang') {
+          // A white burst and glass: no fire.
+          this.light(x, y + 0.3, z, 0xffffff, 320, 0.5);
+          this.sprite(x, y, z, 0xffffff, 1.2, 7, 0.35, 1);
+          this.sprite(x, y, z, 0xfff4d0, 2.5, 5, 0.6, 0.6);
+          this.burst(this.glows, x, y, z, 40, 6, { color: 0xffffff, size: 0.08, end: 0.01, life: 0.5, drag: 2 });
+          for (let i = 0; i < 22; i++) {
+            const a = Math.random() * TAU, v = rnd(1.5, 4.5);
+            this.sparks.add(x, y, z, Math.cos(a) * v, rnd(0.5, 3.5), Math.sin(a) * v, { color: 0x7ad08a, life: rnd(0.3, 0.8), len: 0.025 });
+          }
+          for (let i = 0; i < 14; i++) this.smoke.add(x + rnd(-0.4, 0.4), y + rnd(-0.1, 0.4), z + rnd(-0.4, 0.4), rnd(-1.2, 1.2), rnd(0.2, 1), rnd(-1.2, 1.2), { color: 0xe8e6e0, size: 0.6, end: 2.6, life: rnd(1.5, 2.6), alpha: 0.55, drag: 1.6, gravity: -0.2, soft: true });
+        } else if (e.type === 'stun') {
+          this.burst(this.glows, x, y, z, 14, 2, { color: 0xffde3a, size: 0.06, end: 0.01, life: 0.4, drag: 2 });
+        } else if (e.type === 'yeet') {
+          // A blue column where they stood, and another where they land.
+          for (const [px, pz] of [[x, z], [(e.x2 || 0) * M, (e.y2 || 0) * M]]) {
+            this.light(px, 1, pz, 0x40b8ff, 140, 0.5);
+            for (let i = 0; i < 50; i++) {
+              const a = (i / 50) * TAU * 3;
+              this.glows.add(px + Math.cos(a) * 0.45, (i / 50) * 2.4, pz + Math.sin(a) * 0.45, Math.cos(a) * 0.6, 1.4, Math.sin(a) * 0.6, { color: i % 2 ? 0x5fd8ff : 0xffffff, size: 0.12, end: 0.02, life: 0.8 });
+            }
+          }
+        }
         else if (e.type === 'knolready') {
           const m = this.muzzle(game.players[e.id]);
           this.burst(this.glows, m.x, m.y, m.z, 16, 1.4, { color: 0xff6040, size: 0.05, life: 0.4, drag: 2 });
@@ -657,6 +697,7 @@
     update(game, dt) {
       const M = RH.M;
       let used = 0, rocket = 0, ball = 0;
+      const lootUsed = { stay: 0, bottle: 0, yeet: 0 };
       for (const p of game.players) {
         // Energy drawn into the muzzle while the blast winds up.
         if (!p.alive || p.charge <= 0 || game.weaponOf(p) !== 'knol') continue;
@@ -688,6 +729,23 @@
           g.scale.setScalar(Math.min(1, 0.35 + travelled / 3) * (1 + Math.random() * 0.12));
           this.light(x, y, z, 0xff2a10, 36, 0.09);
           for (let i = 0; i < 4; i++) this.glows.add(x - ux * i * 0.28, y - uy * i * 0.28, z - uz * i * 0.28, rnd(-1, 1), rnd(-1, 1), rnd(-1, 1), { color: i % 2 ? 0xff2010 : 0xff6a40, size: 0.22, end: 0.02, life: 0.3 });
+          continue;
+        }
+        if (b.type === 'stay' || b.type === 'bottle' || b.type === 'yeet') {
+          // Loot projectiles: eyeballs, bottles and wolf bolts, each from its own small pool.
+          const pool = this.lootPool(b.type), n = lootUsed[b.type]++;
+          const g = pool[n] || (pool[n] = this.lootMesh(b.type));
+          if (!g) continue;
+          g.visible = true;
+          g.position.set(x, y, z);
+          g.lookAt(x + ux, y + uy, z + uz);
+          if (g.userData.tumble) g.userData.tumble.rotation.z = (game.time - b.born) * 14;
+          if (b.type === 'yeet') {
+            this.light(x, y, z, 0x40b8ff, 24, 0.08);
+            for (let i = 0; i < 2; i++) this.glows.add(x - ux * i * 0.3, y - uy * i * 0.3, z - uz * i * 0.3, rnd(-0.5, 0.5), rnd(-0.5, 0.5), rnd(-0.5, 0.5), { color: i ? 0x2a70ff : 0x8ae8ff, size: 0.16, end: 0.02, life: 0.3 });
+          } else if (b.type === 'stay' && Math.random() < dt * 30) {
+            this.glows.add(x, y, z, 0, 0, 0, { color: 0xfff6e8, size: 0.05, end: 0.01, life: 0.12 });
+          }
           continue;
         }
         if (b.type === 'launcher') {
@@ -725,6 +783,7 @@
       for (let i = used; i < this.tracers.length; i++) this.tracers[i].visible = false;
       for (let i = rocket; i < this.rockets.length; i++) this.rockets[i].visible = false;
       for (let i = ball; i < this.orbs.length; i++) this.orbs[i].visible = false;
+      if (this.loot) for (const t in this.loot) for (let i = lootUsed[t] || 0; i < this.loot[t].length; i++) if (this.loot[t][i]) this.loot[t][i].visible = false;
       for (const w of this.waves) {
         if (!w.m.visible) continue;
         w.t += dt;

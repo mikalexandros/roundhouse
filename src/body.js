@@ -1339,7 +1339,10 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     function alive(p, dt, floor) {
       model.equip(RH.heldType(p));
       const held = guns[model.type];
-      if (held.userData.animate) held.userData.animate(dt, 1 - p.blastCool / p.blastTotal, p.charge / RH.WEAPONS.knol.charge);
+      if (held.userData.animate) {
+        if (model.type === 'yeet') held.userData.animate(dt, 1 - Math.min(1, Math.max(0, p.cool) / RH.WEAPONS.yeet.rate), 0, p.weapon ? p.weapon.ammo / RH.WEAPONS.yeet.ammo : 0);
+        else held.userData.animate(dt, 1 - p.blastCool / p.blastTotal, p.charge / RH.WEAPONS.knol.charge);
+      }
       root.position.set(p.x * M, p.z * M, p.y * M);
       RH.skeleton.drivers(p, raw);
       const ease = (rate) => 1 - Math.exp(-rate * dt);

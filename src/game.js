@@ -762,12 +762,17 @@
     const hot = window.claude && window.claude.hot;
     const go = (data) => {
       const run = () => {
-        // The mark is painted onto the Knol-powerblast, so load it first.
-        const img = new Image();
-        const next = () => start(data || {});
-        img.onload = () => { RH.LOGO = img; next(); };
-        img.onerror = next;
-        img.src = RH.LOGO_URL;
+        // The marks are painted onto the Knol-powerblast and the loot, so load them first.
+        const pics = [['LOGO', RH.LOGO_URL], ['WOLF', RH.WOLF_URL], ['STAY', RH.STAY_URL]].filter((e) => e[1]);
+        let left = pics.length;
+        const next = () => { if (--left <= 0) start(data || {}); };
+        if (!left) { left = 1; next(); }
+        for (const [key, url] of pics) {
+          const img = new Image();
+          img.onload = () => { RH[key] = img; next(); };
+          img.onerror = next;
+          img.src = url;
+        }
       };
       // Wait briefly for the stencil face so the painted signs use it.
       if (document.fonts && document.fonts.load) {

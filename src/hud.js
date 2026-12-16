@@ -60,7 +60,7 @@
   }
 
   // How much each shot opens the crosshair, in pixels.
-  const KICK_PX = { pistol: 5, smg: 3.2, shotgun: 12, rifle: 10, launcher: 12, ray: 9, knol: 14 };
+  const KICK_PX = { pistol: 5, smg: 2.6, shotgun: 12, rifle: 10, launcher: 12, ray: 9, knol: 14, stay: 6, bottle: 2, yeet: 10 };
 
   // The plan keeps the arena's shape; a wider or taller map is fitted inside the same box.
   const planScale = (arena) => Math.min(MAP_W / arena.w, MAP_H / arena.h);
@@ -127,6 +127,12 @@
         const scope = el('scope', node);
         el('', scope, 'i');
         const vig = el('vig', node);
+        // Fles-Beng: the whole view goes white, then fades back.
+        const blind = el('', node);
+        blind.style.cssText = 'position:absolute;inset:0;background:radial-gradient(circle at 50% 50%, #ffffff 0%, #fffdf4 55%, #f4efe0 100%);opacity:0;pointer-events:none;z-index:5';
+        // Stay Connected: a dizzy tint for the split second you are stunned.
+        const stun = el('', node);
+        stun.style.cssText = 'position:absolute;inset:0;box-shadow:inset 0 0 120px 30px rgba(255,214,40,.55);opacity:0;pointer-events:none;z-index:4';
         const cross = el('cross', node);
         for (let i = 0; i < 4; i++) el('', cross, 'i');
         el('', cross, 'b');
@@ -154,7 +160,7 @@
         const chip = el('chip', node);
         const feed = el('feed', node);
         return {
-          id: info.id, name: info.name, swapKey: info.swapKey, switchKey: info.switchKey, scope, reserve, chip, node, vig, cross, mark, arcs: [], arcRoot: arcs, nums, numbers: [], map, g: map.getContext('2d'), banner, bannerTop, bannerSub, prompt, hpn, bar, dash, count, gun, hurt: 0, markT: 0, bannerT: 0, toast: '', toastT: 0,
+          id: info.id, name: info.name, swapKey: info.swapKey, switchKey: info.switchKey, scope, reserve, chip, node, vig, blind, stun, cross, mark, arcs: [], arcRoot: arcs, nums, numbers: [], map, g: map.getContext('2d'), banner, bannerTop, bannerSub, prompt, hpn, bar, dash, count, gun, hurt: 0, markT: 0, bannerT: 0, toast: '', toastT: 0,
           ammo, reloadBar, feed, lines: [], markDur: 0.2, markKind: '', gap: 8, kick: 0, hot: 0, state: {},
         };
       });
@@ -278,9 +284,14 @@
         pane.dash.style.width = Math.round((1 - me.dashCd / RH.DASH_COOLDOWN) * 100) + '%';
         const power = type === 'knol';
         const wait = me.blastCool > 0 ? Math.ceil(me.blastCool) + 's' : 'Ready';
-        text(pane.count, power ? wait : me.weapon ? me.weapon.mag : me.pistolMag);
+        // The Yaraskyeet's long wait between its two shots shows as a countdown.
+        const yeetWait = type === 'yeet' && me.cool > 0.05 ? Math.ceil(me.cool) + 's' : '';
+        text(pane.count, power ? wait : yeetWait || (me.weapon ? me.weapon.mag : me.pistolMag));
+        // Blinded: white that holds, then fades over the last second and a half.
+        pane.blind.style.opacity = me.alive && me.blind > 0 ? Math.min(1, me.blind / 1.5).toFixed(3) : 0;
+        pane.stun.style.opacity = me.alive && me.stun > 0 ? Math.min(1, me.stun / 0.2).toFixed(2) : 0;
         text(pane.gun, w.name);
-        text(pane.reserve, power ? '' : me.weapon ? '/ ' + (me.weapon.ammo - me.weapon.mag) : '/ ∞');
+        text(pane.reserve, power || (me.weapon && !w.mag) ? '' : me.weapon ? '/ ' + (me.weapon.ammo - me.weapon.mag) : '/ ∞');
         const chip = me.alive && me.blaster && !power;
         text(pane.chip, chip ? `${pane.switchKey}  Knol-powerblast  ${wait}` : '');
         pane.chip.style.opacity = chip ? 1 : 0;
@@ -397,8 +408,8 @@
       }
       for (const p of game.pickups) {
         if (!p.active || p.gone) continue;
-        g.fillStyle = p.item === 'knol' ? '#ff2a1c' : p.item === 'ray' ? '#c6ff4f' : p.item === 'medkit' ? '#ff5a48' : '#ffd27a';
-        const s = p.item === 'ray' || p.item === 'knol' ? 8 : 5;
+        g.fillStyle = p.item === 'knol' ? '#ff2a1c' : p.item === 'medkit' ? '#ff5a48' : RH.ITEM_COLOR[p.item] || '#ffd27a';
+        const s = p.item === 'ray' || p.item === 'knol' || p.item === 'stay' || p.item === 'yeet' ? 8 : 5;
         g.fillRect(p.x * k - s / 2, p.y * k - s / 2, s, s);
       }
       // Firing gives your position away.

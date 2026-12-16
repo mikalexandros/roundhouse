@@ -9,14 +9,32 @@
     // Shotgun: one-pump kill up close. Rifle: one headshot or two body shots at any range.
     // Launcher: splash for corners and groups. Ray: strong but slow, short of ammo and loud.
     pistol:   { name: 'Sidearm',  dmg: 15, rate: 0.24,  speed: 4600, pellets: 1, ammo: Infinity, life: 0.7,  kick: 1.0, value: 1.0, ideal: 340, hip: 0.014, aim: 0.003,  move: 0.03,  bloom: 0.011, punch: 0.02,  drift: 0.006, zoom: 0.8,  adsTime: 0.11, adsMove: 0.8,  mag: 12, reload: 1.1, head: 1.8 },
-    smg:      { name: 'SMG',      dmg: 9,  rate: 0.085, speed: 4600, pellets: 1, ammo: 90, life: 0.34, kick: 0.6, value: 2.9, ideal: 270, hip: 0.036, aim: 0.012,  move: 0.022, bloom: 0.004, punch: 0.0105, drift: 0.0075, zoom: 0.72, adsTime: 0.13, adsMove: 0.75, mag: 30, reload: 1.5 },
+    smg:      { name: 'SMG',      dmg: 10.5, rate: 0.085, speed: 4600, pellets: 1, ammo: 90, life: 0.36, kick: 0.6, value: 3.1, ideal: 290, hip: 0.025, aim: 0.0065, move: 0.016, bloom: 0.0025, punch: 0.009, drift: 0.006, zoom: 0.72, adsTime: 0.13, adsMove: 0.75, mag: 30, reload: 1.5 },
     shotgun:  { name: 'Shotgun',  dmg: 12, rate: 0.85,  speed: 3600, pellets: 8, ammo: 18, life: 0.22, kick: 2.6, value: 2.8, ideal: 150, hip: 0.082, aim: 0.06,   move: 0.012, bloom: 0,     punch: 0.075, drift: 0.012, zoom: 0.85, adsTime: 0.17, adsMove: 0.75, mag: 6,  reload: 2.0 },
     rifle:    { name: 'Rifle',    dmg: 58, rate: 0.85,  speed: 9000, pellets: 1, ammo: 15, life: 0.34, kick: 2.4, value: 3.6, ideal: 650, hip: 0.07,  aim: 0.0006, move: 0.08,  bloom: 0.02,  punch: 0.085, drift: 0.01,  zoom: 0.3,  adsTime: 0.24, adsMove: 0.45, mag: 5,  reload: 2.1, head: 1.9 },
     launcher: { name: 'Launcher', dmg: 35, rate: 1.0,   speed: 1350, pellets: 1, ammo: 6,  life: 2.6,  kick: 3.0, value: 4.0, ideal: 420, rocket: true, splash: 80, radius: 140, hip: 0.01, aim: 0.002, move: 0.015, bloom: 0, punch: 0.06, drift: 0.01, zoom: 0.75, adsTime: 0.2, adsMove: 0.65, mag: 1, reload: 1.3 },
-    ray:      { name: 'Ray gun',  dmg: 60, rate: 1.1,   speed: 0,    pellets: 1, ammo: 5,  life: 0,    kick: 2.8, value: 4.3, ideal: 520, beam: true, charge: 0.4, range: 2600, hip: 0.006, aim: 0, move: 0.012, bloom: 0, punch: 0.055, drift: 0.008, zoom: 0.65, adsTime: 0.2, adsMove: 0.65 },
+    ray:      { name: 'Ray gun',  dmg: 85, rate: 0.85,  speed: 0,    pellets: 1, ammo: 7,  life: 0,    kick: 2.8, value: 4.7, ideal: 520, beam: true, charge: 0.4, range: 2600, hip: 0.006, aim: 0, move: 0.012, bloom: 0, punch: 0.055, drift: 0.008, zoom: 0.65, adsTime: 0.2, adsMove: 0.65 },
+    // Stay Connected: two pistols fired in turn, throwing eyeballs that stun for a split second. Rare.
+    stay:     { name: 'Stay Connected', dmg: 17, rate: 0.17, speed: 2700, pellets: 1, ammo: 40, life: 0.9, kick: 1.1, value: 4.4, ideal: 380, gravity: 160, stun: 0.35, ball: 4, hip: 0.012, aim: 0.004, move: 0.02, bloom: 0.006, punch: 0.018, drift: 0.006, zoom: 0.8, adsTime: 0.12, adsMove: 0.8, mag: 20, reload: 1.7, head: 1.6 },
+    // Fles-Beng: a thrown bottle that bursts into a blinding flash. No fire, no damage; it blinds the thrower too if too close.
+    bottle:   { name: 'Fles-Beng', dmg: 0, rate: 0.9, speed: 1250, pellets: 1, ammo: 3, life: 3, kick: 0.6, value: 2.4, ideal: 480, throw: true, gravity: 700, ball: 5, flash: 300, blind: 3.2, hip: 0, aim: 0, move: 0, bloom: 0, punch: 0.01, drift: 0, zoom: 0.9, adsTime: 0.15, adsMove: 0.85 },
+    // Yaraskyeet: a wolf bolt that throws whoever it hits to the far side of the map. Two shots, long wait between. Rare.
+    yeet:     { name: 'Yaraskyeet', dmg: 15, rate: 5, speed: 3400, pellets: 1, ammo: 2, life: 1.2, kick: 2.2, value: 3.9, ideal: 600, yeet: true, ball: 7, hip: 0.006, aim: 0.001, move: 0.012, bloom: 0, punch: 0.05, drift: 0.008, zoom: 0.7, adsTime: 0.18, adsMove: 0.7 },
     knol:     { name: 'Knol-powerblast', dmg: 100, rate: 8, hitRate: 5, speed: 2300, pellets: 1, ammo: Infinity, life: 1.8, kick: 4.6, value: 5, ideal: 420, rocket: true, charge: 0.45, splash: 80, radius: 175, hip: 0.006, aim: 0, move: 0.01, bloom: 0, punch: 0.17, drift: 0.02, zoom: 0.7, adsTime: 0.2, adsMove: 0.65 },
   };
-  const RESPAWN = { smg: 9, shotgun: 11, rifle: 14, launcher: 22, ray: 30, medkit: 16, knol: 20 };
+  const RESPAWN = { smg: 9, shotgun: 11, rifle: 14, launcher: 22, ray: 30, medkit: 16, knol: 20, stay: 32, bottle: 14, yeet: 40 };
+  // Weapon spots roll what they hold each time they fill again. Weights: the rare ones are rare.
+  const LOOT = [['smg', 24], ['shotgun', 20], ['rifle', 15], ['launcher', 10], ['bottle', 12], ['ray', 7], ['stay', 4], ['yeet', 3]];
+  // The middle spot leans towards the strong stuff.
+  const LOOT_CENTER = [['ray', 50], ['launcher', 18], ['stay', 18], ['yeet', 14]];
+  const rollLoot = (rand, table) => {
+    let total = 0;
+    for (const e of table) total += e[1];
+    let r = rand() * total;
+    for (const e of table) { r -= e[1]; if (r < 0) return e[0]; }
+    return table[0][0];
+  };
+  const BLIND_MAX = 3.2;
   const heldType = (p) => (p.slot === 'blast' && p.blaster ? 'knol' : p.weapon ? p.weapon.type : 'pistol');
 
   const SPEED = 285;
@@ -194,10 +212,15 @@
       this.crates = arena.crates.map((c) => Object.assign({}, c));
       this.barrels = arena.barrels.map((c) => Object.assign({}, c));
       this.worldVersion = 0;
-      this.pickups = arena.pickups.map((p, i) => ({
-        id: i, x: p.x, y: p.y, item: p.item, center: !!p.center,
-        active: !p.center && p.item !== 'knol', timer: p.center ? 9 : p.item === 'knol' ? 6 : 0, dropped: false, ammo: null,
-      }));
+      this.pickups = arena.pickups.map((p, i) => {
+        // Weapon spots are loot spots: what lies there is rolled, now and at every refill.
+        const loot = p.center ? LOOT_CENTER : p.item !== 'knol' && p.item !== 'medkit' && WEAPONS[p.item] ? LOOT : null;
+        const item = loot ? rollLoot(this.rand, loot) : p.item;
+        // Some spots start empty and fill at a random moment, so no two matches open the same.
+        const late = loot && !p.center && this.rand() < 0.3;
+        const timer = p.center ? 9 : p.item === 'knol' ? 6 : late ? 3 + this.rand() * 12 : 0;
+        return { id: i, x: p.x, y: p.y, item, loot, center: !!p.center, active: timer <= 0, timer, wait: timer, dropped: false, ammo: null };
+      });
       this.nextPickupId = this.pickups.length;
       // A map without a table keeps an idle one that never turns, so readers need no checks.
       this.turntable = { angle: 0, from: 0, to: 0, state: 'idle', t: arena.turntable ? arena.turntable.period : Infinity, turns: 0 };
@@ -206,7 +229,7 @@
         id, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, aim: 0, pitch: 0, hp: 100, alive: false, respawn: 0, score: 0,
         weapon: null, cool: 0, charge: 0, dashT: 0, dashCd: 0, dashX: 0, dashY: 0, invuln: 0, ground: true,
         swapHeld: false, dashHeld: false, jumpHeld: false, reloadHeld: false, cycleHeld: false, ads: 0, bloom: 0, punchP: 0, punchY: 0, shots: 0, reload: 0, pistolMag: 12, blaster: false, slot: 'gun', blastCool: 0, blastTotal: 8, rewarded: false, walk: 0, stride: 0, recoil: 0, flash: 0, lastHit: -9, shotAt: -9, input: blankInput(),
-        fireHeld: false, fireBuf: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null,
+        fireHeld: false, fireBuf: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null, stun: 0, blind: 0, yeetAt: -9, hand: 0,
       }));
       this.spawn(this.players[0], 0);
       this.spawn(this.players[1], 1);
@@ -329,7 +352,7 @@
       p.dashT = 0; p.dashCd = 0; p.invuln = 1.4; p.flash = 0; p.recoil = 0;
       p.ads = 0; p.bloom = 0; p.punchP = 0; p.punchY = 0; p.shots = 0; p.reload = 0; p.pistolMag = WEAPONS.pistol.mag;
       p.blaster = false; p.slot = 'gun'; p.blastCool = 0; p.blastTotal = 8;
-      p.fireBuf = 0; p.jumpBuf = 0; p.coyote = 0;
+      p.fireBuf = 0; p.jumpBuf = 0; p.coyote = 0; p.stun = 0; p.blind = 0;
       p.fireHeld = !!p.input.fire; p.jumpHeld = !!p.input.jump;
       p.aim = this.outlook(p.x, p.y); p.pitch = 0;
       p.input.aim = p.aim; p.input.pitch = 0;
@@ -402,6 +425,8 @@
         return;
       }
       p.invuln = Math.max(0, p.invuln - dt);
+      p.stun = Math.max(0, p.stun - dt);
+      p.blind = Math.max(0, p.blind - dt);
       // The trigger keeps the part of a tick it overshot, so fire rates are exact at any frame rate.
       if (inp.fire && !p.fireHeld) p.fireBuf = FIRE_BUFFER;
       else p.fireBuf = Math.max(0, p.fireBuf - dt);
@@ -427,6 +452,7 @@
       p.aim = inp.aim;
       p.pitch = RH.clamp(inp.pitch || 0, -1.3, 1.3);
       p.dashCd = Math.max(0, p.dashCd - dt);
+      p.stun = Math.max(0, p.stun - dt);
       const want = inp.ads && p.dashT <= 0 && p.reload <= 0;
       p.ads = RH.clamp(p.ads + ((want ? 1 : -1) * dt) / WEAPONS[heldType(p)].adsTime, 0, 1);
       this.move(p, dt);
@@ -437,11 +463,13 @@
     // Dash, jump, running, collision, falling and the stride.
     move(p, dt) {
       const inp = p.input;
-      let mx = inp.mx, my = inp.my;
+      // Stunned: the legs stop answering for a moment.
+      const stunned = p.stun > 0;
+      let mx = stunned ? 0 : inp.mx, my = stunned ? 0 : inp.my;
       const ml = RH.hypot(mx, my);
       if (ml > 1) { mx /= ml; my /= ml; }
 
-      if (inp.dash && !p.dashHeld && p.dashCd <= 0) {
+      if (inp.dash && !p.dashHeld && p.dashCd <= 0 && !stunned) {
         const dx = ml > 0.1 ? mx : Math.cos(p.aim);
         const dy = ml > 0.1 ? my : Math.sin(p.aim);
         const l = RH.hypot(dx, dy) || 1;
@@ -456,7 +484,7 @@
       else p.jumpBuf = Math.max(0, p.jumpBuf - dt);
       p.jumpHeld = !!inp.jump;
       p.coyote = p.ground ? COYOTE : Math.max(0, p.coyote - dt);
-      if (p.jumpBuf > 0 && (p.ground || (p.coyote > 0 && p.vz <= 0))) {
+      if (p.jumpBuf > 0 && !stunned && (p.ground || (p.coyote > 0 && p.vz <= 0))) {
         p.vz = JUMP; p.ground = false; p.jumpBuf = 0; p.coyote = 0;
         this.emit('jump', { x: p.x, y: p.y, z: p.z, id: p.id });
         this.noise(p.x, p.y, p.id, 420);
@@ -540,6 +568,7 @@
       const KICK = {
         pistol: [1, 1.15, 0.7, 2, 0.9, 0.5], smg: [1.25, 0.3, 1.5, 7, 0.42, 0.25], shotgun: [1, 1, 0.5, 1, 1.4, 1.6],
         rifle: [1, 1, 0.4, 1, 1.4, 1.6], launcher: [1, 1, 0.4, 1, 1.4, 1.6], ray: [1, 1, 0.4, 1, 1.4, 1.6], knol: [1, 1, 0.6, 1, 1.4, 1.6],
+        stay: [1, 0.8, 0.9, 2, 1.6, 0.8], bottle: [0.5, 0.5, 0.2, 1, 1, 0.5], yeet: [1, 1, 0.5, 1, 1.4, 1.2],
       };
       const k = KICK[type] || KICK.pistol, n = p.shots;
       const steady = (1 - 0.35 * p.ads) * (p.ground ? 1 : 1.25);
@@ -610,6 +639,7 @@
 
     stepWeapon(p, dt) {
       const type = this.weaponOf(p), w = WEAPONS[type];
+      if (p.stun > 0) { p.charge = 0; return; }
       const want = p.input.fire || p.fireBuf > 0;
       // A fresh pull on a gun that cannot answer gives a dry click.
       if (p.fireBuf === FIRE_BUFFER && p.charge <= 0 && (p.reload > 0 || (type === 'knol' && p.blastCool > 0 && p.cool <= 0))) {
@@ -642,6 +672,17 @@
       p.shotAt = this.time;
       p.shotType = type;
       const eye = p.z + EYE;
+      // Two guns fire in turn, one from each hand.
+      // Each barrel is turned in a touch so both meet the sight line at the gun's best range.
+      let sx = p.x, sy = p.y, conv = 0;
+      if (type === 'stay') {
+        p.hand = p.hand ? 0 : 1;
+        const side = p.hand ? 4 : -4;
+        sx += -Math.sin(p.aim) * side; sy += Math.cos(p.aim) * side;
+        conv = -side / w.ideal;
+      }
+      // A bottle is lobbed: it leaves a little above the sights.
+      const lift = w.throw ? 0.14 : 0;
       for (let i = 0; i < w.pellets; i++) {
         let da = (this.rand() - 0.5) * 2 * spread, dp = (this.rand() - 0.5) * 2 * spread;
         if (w.pellets > 1 && i > 0) {
@@ -649,17 +690,17 @@
           da = Math.cos(ring) * spread * 0.8 + da * 0.35;
           dp = Math.sin(ring) * spread * 0.8 + dp * 0.35;
         }
-        const a = p.aim + p.punchY + da, q = p.pitch + p.punchP + dp;
+        const a = p.aim + p.punchY + da + conv, q = Math.min(1.4, p.pitch + p.punchP + dp + lift);
         const sp = w.speed * (w.pellets > 1 ? 0.92 + this.rand() * 0.16 : 1);
         const ch = Math.cos(q) * sp;
         this.projectiles.push({
-          x: p.x, y: p.y, z: eye, ox: p.x, oy: p.y, oz: eye,
+          x: sx, y: sy, z: eye, ox: sx, oy: sy, oz: eye,
           vx: Math.cos(a) * ch, vy: Math.sin(a) * ch, vz: Math.sin(q) * sp,
           owner: p.id, type, dmg: w.dmg, life: w.life, max: w.life, born: this.time,
         });
       }
-      this.emit('shot', { x: p.x, y: p.y, z: eye, a: p.aim + p.punchY, q: p.pitch + p.punchP, id: p.id, weapon: type });
-      this.noise(p.x, p.y, p.id, 1700);
+      this.emit('shot', { x: p.x, y: p.y, z: eye, a: p.aim + p.punchY, q: p.pitch + p.punchP, id: p.id, weapon: type, hand: p.hand });
+      this.noise(p.x, p.y, p.id, w.throw ? 500 : 1700);
       this.punch(p, type, w);
       this.spend(p);
     }
@@ -790,6 +831,8 @@
       for (let i = list.length - 1; i >= 0; i--) {
         const b = list[i];
         const step = Math.min(dt, b.life);
+        const grav = WEAPONS[b.type].gravity;
+        if (grav) b.vz -= grav * step;
         const x2 = b.x + b.vx * step, y2 = b.y + b.vy * step, z2 = b.z + b.vz * step;
         b.life -= dt;
         let hit = this.raycast3(b.x, b.y, b.z, x2, y2, z2);
@@ -804,6 +847,7 @@
           if (b.life <= 0 || Math.abs(b.x) > this.arena.w / 2 + 40 || Math.abs(b.y) > this.arena.h / 2 + 40 || b.z > 900) {
             list.splice(i, 1);
             if (WEAPONS[b.type].rocket) this.explode(b.x, b.y, b.z, WEAPONS[b.type].radius, WEAPONS[b.type].splash, b.owner, b.type);
+            else if (WEAPONS[b.type].throw && b.life <= 0) this.flashBang(b.x, b.y, b.z, b.owner);
           }
           continue;
         }
@@ -812,12 +856,22 @@
         const sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz) || 1, ux = b.vx / sp, uy = b.vy / sp, uz = b.vz / sp;
         // Shotgun and SMG lose punch at the end of their reach.
         const fall = b.type === 'shotgun' || b.type === 'smg' ? RH.clamp(0.45 + (b.life / b.max) * 1.1, 0.45, 1) : 1;
+        if (WEAPONS[b.type].throw) {
+          // The bottle shatters on whatever it meets: a flash, no fire, no damage.
+          this.flashBang(hx - ux * 6, hy - uy * 6, Math.max(4, hz - uz * 6), b.owner);
+          continue;
+        }
         if (hit.player) {
           // Rockets do the same damage wherever they land; bullets care which part they hit.
           const w = WEAPONS[b.type], h = hit.body;
           const head = !w.rocket && h.head;
           const done = this.hurt(hit.player, b.dmg * fall * (w.rocket ? 1 : partMult(h.kind, w.head || 1.5)), b.owner, ux, uy, b.type, head, h);
           if (done && b.type === 'knol') this.reward(b.owner);
+          if (done && hit.player.alive && w.stun) {
+            hit.player.stun = Math.max(hit.player.stun, w.stun);
+            this.emit('stun', { x: hx, y: hy, z: hz, id: hit.player.id, from: b.owner });
+          }
+          if (done && hit.player.alive && w.yeet) this.yeet(hit.player, b.owner);
         } else if (hit.o && hit.o.hp !== undefined) this.damageProp(hit.o, b.dmg * fall, b.owner);
         if (WEAPONS[b.type].rocket) {
           const w = WEAPONS[b.type];
@@ -850,6 +904,49 @@
         if (o.dead) continue;
         if (RH.hypot(o.x - x, o.y - y) - 20 <= radius) this.damageProp(o, 100, owner);
       }
+    }
+
+    // Fles-Beng: everyone who can see the burst goes white, the thrower too. Closer and
+    // facing it is worse. No damage.
+    flashBang(x, y, z, owner) {
+      const w = WEAPONS.bottle;
+      this.emit('flashbang', { x, y, z, id: owner });
+      this.noise(x, y, owner, 1500);
+      for (const p of this.players) {
+        if (!p.alive) continue;
+        const ex = p.x, ey = p.y, ez = p.z + EYE;
+        const d = Math.sqrt((ex - x) * (ex - x) + (ey - y) * (ey - y) + (ez - z) * (ez - z));
+        if (d > w.flash) continue;
+        if (d > 50 && !this.clear3(x, y, z, ex, ey, ez)) continue;
+        // Looking towards it: full flash. Facing away still catches some of it.
+        const fx = (x - ex) / (d || 1), fy = (y - ey) / (d || 1);
+        const facing = Math.cos(p.aim) * fx + Math.sin(p.aim) * fy;
+        const k = (1 - 0.65 * (d / w.flash)) * (0.5 + 0.5 * Math.max(0, facing));
+        const t = Math.min(BLIND_MAX, w.blind * k);
+        if (t < 0.25) continue;
+        p.blind = Math.max(p.blind, t);
+        this.emit('blind', { x: p.x, y: p.y, z: p.z, id: p.id, t, from: owner });
+      }
+    }
+
+    // Yaraskyeet: the one hit is thrown to the far side of the map.
+    yeet(t, owner) {
+      const spots = this.arena.spawns;
+      if (!spots.length) return;
+      const x0 = t.x, y0 = t.y, z0 = t.z;
+      // The far side: the spots across the middle from where they stood, the farthest first.
+      let best = null, bv = -Infinity;
+      for (const s of spots) {
+        const v = RH.hypot(s.x - x0, s.y - y0) + this.rand() * 120;
+        if (v > bv) { bv = v; best = s; }
+      }
+      t.x = best.x; t.y = best.y; t.z = 0;
+      t.vx = t.vy = t.vz = 0; t.ground = true; t.dashT = 0;
+      t.charge = 0; t.yeetAt = this.time;
+      t.stun = Math.max(t.stun, 0.3);
+      this.collide(t);
+      this.emit('yeet', { x: x0, y: y0, z: z0, x2: t.x, y2: t.y, id: t.id, from: owner });
+      this.noise(x0, y0, owner, 1800);
     }
 
     damageProp(o, dmg, owner) {
@@ -950,7 +1047,8 @@
     take(k, p) {
       k.active = false;
       if (k.dropped) k.gone = true;
-      else k.timer = RESPAWN[k.item];
+      // Refills come at uneven times.
+      else k.timer = k.wait = RESPAWN[k.item] * (0.6 + this.rand() * 0.8);
       this.emit('pickup', { x: k.x, y: k.y, z: 20, item: k.item, id: p.id });
       this.noise(p.x, p.y, p.id, 480);
     }
@@ -963,7 +1061,12 @@
           if (k.gone || k.ttl <= 0) this.pickups.splice(i, 1);
         } else if (!k.active) {
           k.timer -= dt;
-          if (k.timer <= 0) { k.active = true; this.emit('restock', { x: k.x, y: k.y, z: 20, item: k.item }); }
+          if (k.timer <= 0) {
+            k.active = true;
+            // A loot spot rolls a fresh item each time it fills.
+            if (k.loot) k.item = rollLoot(this.rand, k.loot);
+            this.emit('restock', { x: k.x, y: k.y, z: 20, item: k.item });
+          }
         }
       }
       for (const list of [this.crates, this.barrels]) {
@@ -980,5 +1083,5 @@
     }
   }
 
-  Object.assign(RH, { Game, WEAPONS, heldType, RESPAWN, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, PIT_DEPTH, LIMB_MULT, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
+  Object.assign(RH, { Game, WEAPONS, heldType, RESPAWN, LOOT, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, PIT_DEPTH, LIMB_MULT, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
 })(globalThis.RH = globalThis.RH || {});

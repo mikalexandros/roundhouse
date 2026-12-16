@@ -137,7 +137,8 @@
 
       const skill = this.skill;
       const seen = this.sense(me, foe, dt);
-      const see = this.visible;
+      // Blinded by a Fles-Beng: it cannot see, so it fights from memory.
+      const see = this.visible && !(me.blind > 0.5);
       this.lock = see ? this.lock + dt : Math.max(0, this.lock - dt * 3);
 
       this.thinkTimer -= dt;
@@ -654,8 +655,10 @@
       // Fire when the crosshair is on the body: torso half-width across, chest height up and down.
       const tol = Math.atan((this.headAim && !w.rocket ? 7 : 12) / Math.max(30, d)) + spread * 0.6;
       const tolUp = Math.atan((this.headAim && !w.rocket ? 8 : 22) / Math.max(30, d)) + spread * 0.6;
-      const range = { pistol: 1100, smg: 700, shotgun: 400, rifle: 2600, launcher: 1100, ray: 3000, knol: 900 }[type];
+      const range = { pistol: 1100, smg: 800, shotgun: 400, rifle: 2600, launcher: 1100, ray: 3000, knol: 900, stay: 900, bottle: 650, yeet: 1600 }[type] || 900;
       let ok = off[0] < tol && off[1] < tolUp && d < range;
+      // A bottle thrown too close blinds the thrower too.
+      if (type === 'bottle' && d < 320) ok = false;
       if (w.rocket && ok) {
         const c = Math.cos(inp.aim), s = Math.sin(inp.aim);
         const hit = game.raycast(me.x, me.y, me.x + c * 220, me.y + s * 220);
@@ -677,7 +680,7 @@
 
     barrelShot(me, seen) {
       const type = this.game.weaponOf(me);
-      if (type === 'shotgun' || type === 'launcher' || type === 'knol') return null;
+      if (type === 'shotgun' || type === 'launcher' || type === 'knol' || type === 'bottle' || type === 'yeet') return null;
       for (const b of this.game.barrels) {
         if (b.dead || RH.hypot(b.x - seen.x, b.y - seen.y) > 105) continue;
         const d = RH.hypot(b.x - me.x, b.y - me.y);

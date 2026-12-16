@@ -9,7 +9,9 @@
     { main: '#3fd6c8', coat: '#23807c', dark: '#12494a' },
   ];
 
-  const LABEL = { knol: 'KNOL-POWERBLAST', smg: 'SMG', shotgun: 'SHOTGUN', rifle: 'RIFLE', launcher: 'LAUNCHER', ray: 'RAY GUN', medkit: 'MEDKIT', pistol: 'SIDEARM' };
+  const LABEL = { knol: 'KNOL-POWERBLAST', smg: 'SMG', shotgun: 'SHOTGUN', rifle: 'RIFLE', launcher: 'LAUNCHER', ray: 'RAY GUN', medkit: 'MEDKIT', pistol: 'SIDEARM', stay: 'STAY CONNECTED', bottle: 'FLES-BENG', yeet: 'YARASKYEET' };
+  // Pickup colours: the rare ones stand out.
+  const ITEM_COLOR = { ray: '#c6ff4f', knol: '#ff4a3c', stay: '#ffde3a', yeet: '#5fd8ff', bottle: '#f4f4ff' };
 
   // ---------- painted textures ----------
   // Small tiles painted once and shared. They wrap, so UVs can be in metres.
@@ -397,6 +399,7 @@
   // Weapons point along +x with the grip at the origin.
   function weapon(kit, type) {
     if (type === 'knol') return RH.knol.build(kit);
+    if (type === 'stay' || type === 'bottle' || type === 'yeet') return RH.loot.build(kit, type);
     const { THREE } = kit;
     const L = look(kit);
     const T = 0.12; // texture tile in metres
@@ -771,13 +774,14 @@
   function pickup(kit, item) {
     const { THREE } = kit;
     const root = new THREE.Group();
-    const ray = item === 'ray';
-    const ringMat = new THREE.MeshBasicMaterial({ map: kit.texture(item === 'knol' ? RH.knol.badge() : RH.art.pad(ray)), transparent: true, depthWrite: false, opacity: 0.9 });
+    const ray = item === 'ray' || item === 'stay' || item === 'yeet';
+    const hue = ITEM_COLOR[item];
+    const ringMat = new THREE.MeshBasicMaterial({ map: kit.texture(item === 'knol' ? RH.knol.badge() : item === 'yeet' ? RH.loot.wolfBadge() : RH.art.pad(ray, hue)), transparent: true, depthWrite: false, opacity: 0.9 });
     const ring = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), ringMat);
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.05;
     root.add(ring);
-    const fill = new THREE.Mesh(new THREE.CircleGeometry(0.5, 28), new THREE.MeshBasicMaterial({ color: ray ? 0xc6ff4f : 0xe8dfc4, transparent: true, opacity: 0.22, depthWrite: false }));
+    const fill = new THREE.Mesh(new THREE.CircleGeometry(0.5, 28), new THREE.MeshBasicMaterial({ color: hue ? new THREE.Color(hue).getHex() : 0xe8dfc4, transparent: true, opacity: 0.22, depthWrite: false }));
     fill.rotation.x = -Math.PI / 2;
     fill.position.y = 0.045;
     root.add(fill);
@@ -785,23 +789,23 @@
     const model = item === 'medkit' ? medkit(kit) : weapon(kit, item);
     const power = item === 'knol';
     if (item !== 'medkit') {
-      model.scale.setScalar(power ? 1.6 : 1.45);
+      model.scale.setScalar(power ? 1.6 : item === 'bottle' ? 1.9 : 1.45);
       model.position.x = -model.userData.muzzle * 0.45;
     }
     spin.add(model);
     spin.position.y = 0.72;
     root.add(spin);
     // A soft warm haze rather than a neon halo.
-    const glowMat = new THREE.SpriteMaterial({ map: kit.texture(RH.art.puff(false)), color: ray ? 0xa8e040 : item === 'knol' ? 0xff2018 : item === 'medkit' ? 0xff6a50 : 0xffc066, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending });
+    const glowMat = new THREE.SpriteMaterial({ map: kit.texture(RH.art.puff(false)), color: hue && item !== 'bottle' ? new THREE.Color(hue).getHex() : item === 'medkit' ? 0xff6a50 : 0xffc066, transparent: true, opacity: ray ? 0.5 : 0.32, depthWrite: false, blending: THREE.AdditiveBlending });
     const halo = new THREE.Sprite(glowMat);
     halo.position.y = 0.7;
     halo.scale.set(1.2, 1.2, 1);
     root.add(halo);
-    const tag = label(kit, LABEL[item], ray ? '#c6ff4f' : item === 'knol' ? '#ff4a3c' : '#f1e8cc');
+    const tag = label(kit, LABEL[item], hue || '#f1e8cc');
     tag.position.y = 1.28;
     root.add(tag);
     return { root, ring, ringMat, fill, spin, halo, tag };
   }
 
-  Object.assign(RH, { TEAM, LABEL, models: { weapon, fighter, pickup, label, look, profile, scaleUV, armLook } });
+  Object.assign(RH, { TEAM, LABEL, ITEM_COLOR, models: { weapon, fighter, pickup, label, look, profile, scaleUV, armLook } });
 })(globalThis.RH = globalThis.RH || {});
