@@ -40,13 +40,20 @@ The middle of the map leans towards the strong stuff. Medkits and the Knol stay 
   A dancer puts the weapon away and runs through two or three routines on the beat (disco point, running man,
   robot, arm wave, hype jumps), cross-fading between them. The dancer's camera pulls out in front so they watch
   themselves dance, then swings back just before it ends. The hitboxes follow the dance.
-- **Skeleton Gun** (rare, green): a gun-shaped skeleton, almost all air, so you see through every part of it. The barrel
-  is a tube of slowly turning vertebra rings held apart by three thin bones, crowned with a ring of teeth. The receiver
-  is a ribcage on a spine with a green soul floating inside (its size shows the ammo left). The grip is a ladder of
-  finger bones, the stock an open truss of long bones with six little souls glowing in its gaps (one per shot left),
-  and a small skull with burning eyes sits on the spine as the rear sight. Drawn, the loose bones fly in and click
-  together; each shot runs a green pulse down the rings, snaps the teeth open, ripples the spine, flares the ribs and
-  sets the skull's jaw chattering. It fires a howling green ghost skull (26 damage, six shots).
+- **Skeleton Gun** (rare, green): a gun-shaped skeleton, open all through so you see between the bones, every bone
+  shaped like a real one (waisted shafts with knobbly ends, rimmed vertebrae, curved tapering ribs, a carved skull).
+  The barrel is vertebra rings on three slender bones with a crown of teeth and a fang sight; the receiver a spine over
+  curved ribs and a breastbone with the green soul floating inside (its size shows the ammo left); the grip two forearm
+  bones with a hand's four fingers wrapped round the front, the index finger curling into the trigger guard; the stock
+  an open truss ending in a ring of bone, six little souls glowing in its gaps (one per shot left); and a carved skull
+  with burning eyes and a working jaw sits on the spine as the rear sight. A dozen loose bones drift in orbit round it.
+  Drawn, the bones fly in and click together while the skull grins and the soul lights. A shot squeezes the soul (the
+  ribs clench, then flare), runs a green pulse down the rings, bites the teeth open, ripples the spine, squeezes the
+  fingers, sets the jaw chattering and blasts the loose bones out to swirl back; chips of bone spiral out of the muzzle.
+  The soul grows back as its wisps spiral in. Left alone, it fidgets: the skull turns to look at you and clacks its jaw,
+  the ribs and fingers drum, the loose bones whip round in a ring, or the vertebrae roll one by one. Empty, the eyes go
+  dark, the jaw hangs and the loose bones sink.
+  It fires a howling green ghost skull (26 damage, six shots).
   A hit that does not kill strips the target to the bone for about 1.75 s: the skeleton rattles on its feet, falls into a
   heap of loose bones, twitches, then pulls itself back together from the feet up, bones spiralling into place and the
   skull hopping on last, and the flesh comes back in a green flash. While they are bones they can do nothing, and nothing

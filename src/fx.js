@@ -358,7 +358,63 @@
       w.m.scale.setScalar(0.1);
     }
 
+    // Bone chips: little real bones (from the bone kit) thrown by the Skeleton Gun, swirling
+    // round the line they were thrown along, then tumbling down and shrinking away.
+    boneChips(x, y, z, dx, dy, dz, n, speed, swirl) {
+      if (!this.kit || !RH.loot || !RH.loot.boneKit) return;
+      const THREE = this.THREE;
+      if (!this.chips) {
+        const K = RH.loot.boneKit(THREE);
+        const mat = new THREE.MeshStandardMaterial({ map: this.kit.texture(RH.loot.boneMap(), true), color: 0xf0e8d4, roughness: 0.6, emissive: 0x1c4a16, emissiveIntensity: 0.5 });
+        const geos = [K.longBone(0.05, 0.005), K.longBone(0.034, 0.004), K.tooth(0.024, true), K.tooth(0.02), K.vertebra(0.008)];
+        this.chips = [];
+        for (let i = 0; i < 48; i++) {
+          const m = new THREE.Mesh(geos[i % geos.length], mat);
+          m.visible = false;
+          this.scene.add(m);
+          this.chips.push({ m, t: 0, life: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), d: new THREE.Vector3(), a: 0, r: 0, w: 0, spin: new THREE.Vector3() });
+        }
+        this.chipAt = 0;
+      }
+      const l = Math.hypot(dx, dy, dz) || 1;
+      for (let i = 0; i < n; i++) {
+        const c = this.chips[this.chipAt++ % this.chips.length];
+        c.t = 0; c.life = 0.55 + Math.random() * 0.5;
+        c.p.set(x, y, z);
+        c.d.set(dx / l, dy / l, dz / l);
+        const sp = speed * (0.6 + Math.random() * 0.6);
+        c.v.set(c.d.x * sp + (Math.random() - 0.5) * 1.5, c.d.y * sp + Math.random() * 1.2, c.d.z * sp + (Math.random() - 0.5) * 1.5);
+        c.a = Math.random() * TAU; c.r = 0; c.w = (swirl || 14) * (Math.random() < 0.5 ? -1 : 1);
+        c.spin.set((Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30);
+        c.m.visible = true;
+        c.m.scale.setScalar(1);
+      }
+    }
+
+    stepChips(dt) {
+      if (!this.chips) return;
+      const THREE = this.THREE, u = this.chipU || (this.chipU = new THREE.Vector3()), w = this.chipW || (this.chipW = new THREE.Vector3());
+      for (const c of this.chips) {
+        if (!c.m.visible) continue;
+        c.t += dt;
+        if (c.t >= c.life) { c.m.visible = false; continue; }
+        c.v.y -= 7 * dt;
+        c.v.multiplyScalar(Math.exp(-dt * 2.2));
+        c.p.addScaledVector(c.v, dt);
+        // The swirl: an offset that turns round the throw line and widens, then dies away.
+        c.a += c.w * dt;
+        c.r = Math.min(0.18, c.r + dt * 0.5) * (1 - c.t / c.life);
+        u.set(-c.d.z, 0, c.d.x).normalize();
+        if (u.lengthSq() < 0.01) u.set(1, 0, 0);
+        w.crossVectors(c.d, u);
+        c.m.position.copy(c.p).addScaledVector(u, Math.cos(c.a) * c.r).addScaledVector(w, Math.sin(c.a) * c.r);
+        c.m.rotation.x += c.spin.x * dt; c.m.rotation.y += c.spin.y * dt; c.m.rotation.z += c.spin.z * dt;
+        c.m.scale.setScalar(Math.min(1, (c.life - c.t) * 4));
+      }
+    }
+
     clear() {
+      if (this.chips) for (const c of this.chips) c.m.visible = false;
       for (const w of this.waves) w.m.visible = false;
       this.glows.clear();
       this.smoke.clear();
@@ -661,6 +717,8 @@
             this.sprite(m.x, m.y, m.z, 0x7aff6a, 0.45, 1.0, 0.16, 1, false, p);
             for (let i = 0; i < 10; i++) this.glows.add(m.x, m.y, m.z, dir.x * rnd(1, 4) + rnd(-0.8, 0.8), dir.y * rnd(1, 4) + rnd(-0.3, 0.9), dir.z * rnd(1, 4) + rnd(-0.8, 0.8), { color: i % 3 ? 0x58ff60 : 0xe8ffd8, size: rnd(0.03, 0.06) * dim, end: 0.005, life: rnd(0.2, 0.45), drag: 3 });
             for (let i = 0; i < 2; i++) this.smoke.add(m.x, m.y, m.z, dir.x * rnd(0.3, 0.9), rnd(0.1, 0.4), dir.z * rnd(0.3, 0.9), { color: 0x3a8a40, size: 0.08, end: 0.5, life: rnd(0.7, 1.1), alpha: 0.25, drag: 2.5, gravity: -0.3, soft: true });
+            // Chips of bone spin out of the muzzle round the line of the shot.
+            this.boneChips(m.x + dir.x * 0.2, m.y + dir.y * 0.2, m.z + dir.z * 0.2, dir.x, dir.y, dir.z, 3, 5, 16);
             continue;
           }
           if (e.weapon === 'yeet') { this.light(m.x, m.y, m.z, 0x40b8ff, 40, 0.3); this.sprite(m.x, m.y, m.z, 0x60c8ff, 0.5, 1.2, 0.18, 1, false, p); continue; }
@@ -757,6 +815,7 @@
               this.glows.add(cx + Math.cos(a) * 0.25, base + h, cz + Math.sin(a) * 0.25, Math.cos(a) * rnd(1, 3), rnd(0.2, 1.6), Math.sin(a) * rnd(1, 3), { color: i % 4 ? 0x4cff5a : 0xffffff, size: rnd(0.05, 0.11), end: 0.01, life: rnd(0.35, 0.7), drag: 2 });
             }
             this.wave(cx, base + 0.9, cz, 1.6, 0.25, null, 0x6aff6a);
+            this.boneChips(cx, base + 1.1, cz, e.dx || 0, 0.6, e.dy || 0, 14, 2.5, 10);
           }
         } else if (e.type === 'stun') {
           // A ring of gold stars round the head.
@@ -967,7 +1026,7 @@
       let used = 0, rocket = 0, ball = 0;
       const lootUsed = { stay: 0, bottle: 0, boogie: 0, yeet: 0, bone: 0 };
       this.time = (this.time || 0) + dt;
-      if (this.kit && RH.loot) { this.stepRushes(dt); this.stepMarkers(game, dt); this.stepDiscos(game, dt); }
+      if (this.kit && RH.loot) { this.stepRushes(dt); this.stepMarkers(game, dt); this.stepDiscos(game, dt); this.stepChips(dt); }
       for (const p of game.players) {
         // Energy drawn into the muzzle while the blast winds up.
         if (!p.alive || p.charge <= 0 || game.weaponOf(p) !== 'knol') continue;
@@ -1020,10 +1079,17 @@
           if (g.userData.skull) {
             // The skull howls along: jaw snapping, ghost fire flickering behind, a green wake.
             const k = g.userData.skull, age = game.time - b.born;
-            k.jaw.rotation.x = 0.25 + Math.abs(Math.sin(age * 24)) * 0.55;
-            k.head.rotation.z = Math.sin(age * 9) * 0.25;
+            k.jaw.rotation.z = -(0.3 + Math.abs(Math.sin(age * 24)) * 0.6);
+            k.head.rotation.x = Math.sin(age * 9) * 0.25;
             k.tail.scale.set(0.8 + Math.random() * 0.4, 1 + Math.random() * 0.5, 0.8 + Math.random() * 0.4);
+            k.tail2.scale.set(0.7 + Math.random() * 0.5, 1 + Math.random() * 0.6, 0.7 + Math.random() * 0.5);
             k.core.scale.setScalar(0.85 + Math.random() * 0.3);
+            // The bones spiral round it and trail back along the flight.
+            for (const q of k.bits) {
+              const a = q.a + age * 11;
+              q.m.position.set(Math.cos(a) * q.r, Math.sin(a) * q.r, q.z + Math.sin(age * 7 + q.a) * 0.03);
+              q.m.rotation.set(age * q.s.x, age * q.s.y, age * q.s.z);
+            }
             g.scale.setScalar(Math.min(1, 0.4 + travelled / 2.5));
             this.light(x, y, z, 0x48ff58, 22, 0.08);
             for (let i = 0; i < 2; i++) this.glows.add(x - ux * i * 0.25, y - uy * i * 0.25, z - uz * i * 0.25, rnd(-0.4, 0.4), rnd(0, 0.6), rnd(-0.4, 0.4), { color: i ? 0x30e848 : 0xb8ffb0, size: 0.12, end: 0.01, life: 0.35 });

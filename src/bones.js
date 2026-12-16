@@ -43,7 +43,7 @@
     { n: 'skull', kind: 'frame', a: 'head', f: 'headF', shape: 'skull', order: 9.4 },
   ];
   // Where each piece comes to rest above the floor (sim units), so the heap does not sink in.
-  const REST_UP = { skull: 4.6, ribs: 3.2, pelvis: 2.6 };
+  const REST_UP = { skull: 3.8, ribs: 3.2, pelvis: 2.6 };
 
   class BoneView {
     constructor(THREE, scene, kit, fx) {
@@ -79,38 +79,20 @@
         });
         return merge(THREE, gs);
       };
-      // A long bone of nominal length L (sim units) centred on the origin along +y, with
-      // a knuckle at each end. r is its thickness.
-      const long = (L, r) => {
-        const l = L * M, rr = r * M;
-        return bake([
-          [new THREE.CylinderGeometry(rr * 0.8, rr * 0.8, l * 0.86, 8)],
-          [new THREE.SphereGeometry(rr * 1.35, 8, 6), -rr * 0.6, l / 2 - rr * 0.6, 0],
-          [new THREE.SphereGeometry(rr * 1.35, 8, 6), rr * 0.6, l / 2 - rr * 0.6, 0],
-          [new THREE.SphereGeometry(rr * 1.4, 8, 6), -rr * 0.5, -l / 2 + rr * 0.6, 0],
-          [new THREE.SphereGeometry(rr * 1.4, 8, 6), rr * 0.5, -l / 2 + rr * 0.6, 0],
-        ]);
-      };
-      // A column of vertebrae with spiky backs.
+      // Real bone shapes from the shared kit (src/loot.js): waisted shafts with knobbly ends,
+      // rimmed vertebrae with their spines, curved tapering ribs and the carved skull.
+      const K = RH.loot.boneKit(THREE);
+      const long = (L, r) => K.longBone(L * M, r * M * 1.05);
+      // A column of vertebrae, spines raking backwards (-x).
       const spine = (L, r) => {
-        const l = L * M, rr = r * M, n = Math.max(3, Math.round(L / 2.2)), list = [];
-        for (let i = 0; i < n; i++) {
-          const y = -l / 2 + (i + 0.5) * (l / n);
-          list.push([new THREE.CylinderGeometry(rr * 1.1, rr * 1.2, (l / n) * 0.62, 8), 0, y, 0]);
-          list.push([new THREE.ConeGeometry(rr * 0.5, rr * 2.4, 4), -rr * 1.6, y, 0, 0, 0, Math.PI / 2 + 0.35]);
-          for (const s of [-1, 1]) list.push([new THREE.ConeGeometry(rr * 0.35, rr * 2, 4), 0, y, s * rr * 1.3, s * Math.PI / 2]);
-        }
-        return bake(list);
+        const l = L * M, rr = r * M, n = Math.max(3, Math.round(L / 2.4)), v = K.vertebra(rr * 0.95), list = [];
+        for (let i = 0; i < n; i++) list.push([v, 0, -l / 2 + (i + 0.5) * (l / n), 0, 0, 0, Math.PI / 2]);
+        return K.bake(list);
       };
       // Forearm: radius and ulna side by side.
       const pair = (L, r) => {
         const l = L * M, rr = r * M;
-        return bake([
-          [new THREE.CylinderGeometry(rr * 0.6, rr * 0.75, l * 0.9, 7), 0, 0, -rr * 0.8],
-          [new THREE.CylinderGeometry(rr * 0.7, rr * 0.55, l * 0.9, 7), 0, 0, rr * 0.8],
-          [new THREE.SphereGeometry(rr * 1.4, 8, 6), 0, l / 2 - rr * 0.4, 0],
-          [new THREE.SphereGeometry(rr * 1.2, 8, 6), 0, -l / 2 + rr * 0.4, 0],
-        ]);
+        return K.bake([[K.longBone(l, rr * 0.85), 0, 0, -rr * 0.8], [K.longBone(l * 0.96, rr * 0.72), 0, 0.01 * l, rr * 0.85]]);
       };
       // Hand and foot: a fan of thin bones out of a knot of small ones.
       const fan = (L, r, spread, knuckles) => {
@@ -125,23 +107,27 @@
         g.rotateZ(Math.PI);
         return g;
       };
-      // Ribcage, built round the chest joint: x forward, y up, z to the right.
+      // Ribcage, built round the chest joint: x forward, y up, z to the right. Each rib leaves the
+      // spine at the back, sweeps out round the side and down to the breastbone, thinning as it goes.
       const ribs = () => {
         const list = [];
-        const gap = 0.55;
         for (let i = 0; i < 6; i++) {
-          const y = (3.6 - i * 2.2) * M, w = (7.2 + Math.sin((i / 5) * Math.PI) * 1.6) * M, d = (4.6 + Math.sin((i / 5) * Math.PI) * 0.8) * M;
-          const g = new THREE.TorusGeometry(1, 0.075, 5, 22, TAU - gap);
-          g.rotateX(Math.PI / 2);
-          g.rotateY(Math.PI - gap / 2);
-          list.push([g, -0.6 * M, y, 0, 0, 0, -0.22, d, 1, w]);
+          const y = (3.8 - i * 2.05), w = 6.4 + Math.sin(((i + 0.5) / 6) * Math.PI) * 2.2, f = i > 3 ? 0.6 : 1;
+          for (const s of [-1, 1]) {
+            const pts = [[-4.6, y, s * 1.2], [-4.0, y - 0.2, s * (w * 0.62)], [-1.2, y - 0.9, s * w], [2.2, y - 2.0, s * (w * 0.78)], [3.7 * f + 0.2, y - 2.8, s * (1.2 + (1 - f) * 2.6)]]
+              .map(([x, yy, z]) => [x * M, yy * M, z * M]);
+            list.push([K.taper(pts, [0.62 * M, 0.36 * M], 30, 7)]);
+          }
         }
-        // Sternum and the spine behind it.
-        list.push([new THREE.BoxGeometry(0.9 * M, 9 * M, 1.4 * M), 3.9 * M, -0.8 * M, 0, 0, 0, -0.12]);
-        for (let i = 0; i < 7; i++) list.push([new THREE.CylinderGeometry(1.2 * M, 1.3 * M, 1.3 * M, 8), -5 * M, (4.2 - i * 2) * M, 0]);
-        // Shoulder blades.
-        for (const s of [-1, 1]) list.push([new THREE.SphereGeometry(3 * M, 8, 6), -4.6 * M, 3 * M, s * 4.6 * M, 0, s * 0.4, 0, 0.25, 1, 0.8]);
-        return bake(list);
+        // Breastbone, the spine behind, the collar of the first rib and the shoulder blades.
+        list.push([K.longBone(9 * M, 0.9 * M, { flat: 0.45 }), 3.9 * M, -0.6 * M, 0, 0, 0, -0.14]);
+        const v = K.vertebra(1.25 * M);
+        for (let i = 0; i < 7; i++) list.push([v, -5 * M, (4.4 - i * 2) * M, 0, 0, 0, Math.PI / 2]);
+        for (const s of [-1, 1]) {
+          const blade = [[-5.2, 4.2, s * 2.6], [-5.6, 3.6, s * 5.6], [-5.0, -1.2, s * 4.6], [-5.2, 4.2, s * 2.6]].map(([x, y, z]) => [x * M, y * M, z * M]);
+          list.push([K.taper(blade, [0.7 * M, 0.5 * M], 24, 6)]);
+        }
+        return K.bake(list);
       };
       // Pelvis: two flared wings, the sacrum, and the ring.
       const pelvis = () => {
@@ -155,25 +141,13 @@
         list.push([new THREE.ConeGeometry(2 * M, 5 * M, 6), -2.6 * M, -0.5 * M, 0, 0, 0, Math.PI]);
         return bake(list);
       };
-      // Skull: the cranium, cheekbones and teeth. The jaw is its own mesh so it can chatter.
-      // The sockets and nose are dark inlays; the eyes inside them glow.
-      const skull = () => bake([
-        [new THREE.SphereGeometry(5.6 * M, 18, 14), -1.2 * M, 1.6 * M, 0, 0, 0, 0, 1.05, 1.0, 0.92],
-        [new THREE.SphereGeometry(3.2 * M, 12, 10), 3 * M, -2.2 * M, 0, 0, 0, 0, 0.9, 0.95, 1.15],
-        [new THREE.SphereGeometry(1.4 * M, 8, 6), 3.4 * M, -1.6 * M, -3.2 * M],
-        [new THREE.SphereGeometry(1.4 * M, 8, 6), 3.4 * M, -1.6 * M, 3.2 * M],
-        ...[-1.5, -0.5, 0.5, 1.5].map((z) => [new THREE.BoxGeometry(0.9 * M, 1.3 * M, 0.85 * M), 5.4 * M - Math.abs(z) * 0.25 * M, -3.6 * M, z * 0.95 * M]),
-      ]);
-      const jaw = () => bake([
-        [new THREE.TorusGeometry(3.2 * M, 0.85 * M, 6, 14, Math.PI), 2 * M, 0, 0, Math.PI / 2, 0, -Math.PI / 2, 1.05, 1, 1],
-        [new THREE.BoxGeometry(2 * M, 1.2 * M, 3.4 * M), 4.4 * M, 0, 0],
-        ...[-1.5, -0.5, 0.5, 1.5].map((z) => [new THREE.BoxGeometry(0.8 * M, 1.1 * M, 0.8 * M), 4.9 * M - Math.abs(z) * 0.25 * M, 1 * M, z * 0.95 * M]),
-      ]);
-      const holes = () => bake([
-        [new THREE.SphereGeometry(1.55 * M, 10, 8), 4.4 * M, 0.2 * M, -1.9 * M, 0, 0, 0, 0.55, 1, 1],
-        [new THREE.SphereGeometry(1.55 * M, 10, 8), 4.4 * M, 0.2 * M, 1.9 * M, 0, 0, 0, 0.55, 1, 1],
-        [new THREE.ConeGeometry(0.75 * M, 1.6 * M, 3), 5.5 * M, -1.5 * M, 0, 0, 0, Math.PI, 0.5, 1, 1],
-      ]);
+      // Skull: the carved skull from the kit, sized to the head. The jaw is its own mesh so it
+      // can chatter; the sockets and nose are dark inlays.
+      const SK = K.skull(), S = 5.2 * M;
+      const sized = (geo) => { const g = geo.clone(); g.scale(S, S, S); return g; };
+      out.skPivot = SK.pivot.map((v) => v * S);
+      out.skEyes = SK.eyes.map((e) => e.map((v) => v * S));
+      const skull = () => sized(SK.head), jaw = () => sized(SK.jaw), holes = () => sized(SK.holes);
       for (const p of PIECES) {
         if (p.kind !== 'long') continue;
         out[p.n] = p.shape === 'spine' ? spine(p.len, p.r) : p.shape === 'pair' ? pair(p.len, p.r)
@@ -206,12 +180,11 @@
       const sk = pieces.find((p) => p.def.n === 'skull');
       sk.o.add(new THREE.Mesh(G.holes, dark));
       const jaw = new THREE.Group();
-      jaw.position.set(-0.6 * M, -3.2 * M, 0);
+      jaw.position.set(G.skPivot[0], G.skPivot[1], 0);
       const jm = new THREE.Mesh(G.jaw, bone);
-      jm.position.set(0.6 * M, -0.8 * M, 0);
       jaw.add(jm);
       sk.o.add(jaw);
-      const eyes = [-1, 1].map((s) => { const e = new THREE.Mesh(G.eye, eyeMat); e.position.set(4.75 * M, 0.2 * M, s * 1.9 * M); sk.o.add(e); return e; });
+      const eyes = [-1, 1].map((s) => { const e = new THREE.Mesh(G.eye, eyeMat); const p = G.skEyes[s > 0 ? 0 : 1]; e.position.set(p[0], p[1], p[2]); sk.o.add(e); return e; });
       const fig = { root, pieces, bone, eyeMat, jaw, eyes, on: false, t: 0, L: 1.75, die: false, phase: 'off', cx: 0, cy: 0, floor: 0, flashed: false, landed: 0, frozen: null };
       this.figs[id] = fig;
       return fig;
