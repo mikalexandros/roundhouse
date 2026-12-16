@@ -109,9 +109,11 @@
       pane.vs.blink += dt;
       pane.vs.warnT = Math.max(0, pane.vs.warnT - dt);
       pane.vs.jolt = Math.max(0, (pane.vs.jolt || 0) - dt * 2);
-      const ctx = { g, W, H: Hh, game, v, me, pane, view, cam: view.eyes[pane.id].camera, dt, s: pane.vs, scale: Math.min(1.25, Math.max(0.7, Math.min(W, Hh) / 720)) };
+      // Read-outs sit in the middle 2:1 of the picture; full-screen effects still cover every pixel.
+      const ix = RH.hudInset(W, Hh);
+      const ctx = { g, W: W - 2 * ix, FW: W, inset: ix, H: Hh, game, v, me, pane, view, cam: view.eyes[pane.id].camera, dt, s: pane.vs, scale: Math.min(1.25, Math.max(0.7, Math.min(W - 2 * ix, Hh) / 720)) };
       const fn = DRAW[v.kind];
-      if (fn) fn(ctx);
+      if (fn) { g.save(); g.translate(ix, 0); fn(ctx); g.restore(); }
       // Damage: the picture judders and the frame flashes red on hits.
       if (pane.vs.jolt > 0.02) {
         g.fillStyle = `rgba(255,40,20,${(pane.vs.jolt * 0.25).toFixed(3)})`;
@@ -186,7 +188,7 @@
   function project(c, x, y, z) {
     const M = RH.M, p = V3(c).set(x * M, z * M, y * M).project(c.cam);
     if (p.z > 1 || p.z < -1) return null;
-    return { x: (p.x * 0.5 + 0.5) * c.W, y: (-p.y * 0.5 + 0.5) * c.H };
+    return { x: (p.x * 0.5 + 0.5) * c.FW - c.inset, y: (-p.y * 0.5 + 0.5) * c.H };
   }
   // Screen position of a direction from the camera (sim axes), or null.
   function projectDir(c, dx, dy, dz) {
@@ -194,7 +196,7 @@
     p.x += dx * 1000; p.y += dz * 1000; p.z += dy * 1000;
     p.project(c.cam);
     if (p.z > 1) return null;
-    return { x: (p.x * 0.5 + 0.5) * c.W, y: (-p.y * 0.5 + 0.5) * c.H };
+    return { x: (p.x * 0.5 + 0.5) * c.FW - c.inset, y: (-p.y * 0.5 + 0.5) * c.H };
   }
   function font(c, px, weight) { c.g.font = `${weight || 700} ${Math.round(px * c.scale)}px ui-monospace, Menlo, Consolas, monospace`; }
   function label(c, s, x, y, color, align, px) {
@@ -476,7 +478,7 @@
 
   // Tank: third person shows where the gun points; the sight shows the gunner's reticle.
   DRAW.tank = function (c) {
-    const { g, W, H, v, game, me } = c;
+    const { g, W, FW, inset, H, v, game, me } = c;
     const k = RH.VEH.tank;
     const cx = W / 2, cy = H / 2;
     const sight = me.input.ads;
@@ -492,7 +494,7 @@
       const r = Math.min(W, H) * 0.46;
       g.save();
       g.fillStyle = 'rgba(0,0,0,.92)';
-      g.beginPath(); g.rect(0, 0, W, H); g.arc(cx, cy, r, 0, TAU, true); g.fill('evenodd');
+      g.beginPath(); g.rect(-inset, 0, FW, H); g.arc(cx, cy, r, 0, TAU, true); g.fill('evenodd');
       const grd = g.createRadialGradient(cx, cy, r * 0.8, cx, cy, r);
       grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(1, 'rgba(0,0,0,.7)');
       g.fillStyle = grd; g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.fill();
@@ -590,30 +592,30 @@
 
   // Drone: a grainy feed with telemetry round the edges.
   DRAW.drone = function (c) {
-    const { g, W, H, v, game, me, s } = c;
+    const { g, W, FW, inset, H, v, game, me, s } = c;
     const k = RH.VEH.drone;
     const cx = W / 2, cy = H / 2;
     const sig = v.signal === undefined ? 1 : v.signal;
     g.save();
     // Feed grain and scan lines; worse as the signal fades.
     g.fillStyle = 'rgba(10,20,14,.10)';
-    g.fillRect(0, 0, W, H);
+    g.fillRect(-inset, 0, FW, H);
     const noise = 0.03 + (1 - sig) * 0.5;
     for (let i = 0; i < 160 * noise * 6; i++) {
       g.fillStyle = Math.random() < 0.5 ? `rgba(255,255,255,${(Math.random() * noise).toFixed(3)})` : `rgba(0,0,0,${(Math.random() * noise).toFixed(3)})`;
-      g.fillRect(Math.random() * W, Math.random() * H, 1 + Math.random() * 3 * (1 - sig) * 20, 1 + Math.random() * 2);
+      g.fillRect(Math.random() * FW - inset, Math.random() * H, 1 + Math.random() * 3 * (1 - sig) * 20, 1 + Math.random() * 2);
     }
     if (sig < 0.6) {
       // Tearing: whole bands slip sideways.
       for (let i = 0; i < 3; i++) {
         const y = Math.random() * H, h = 4 + Math.random() * 20;
         g.fillStyle = `rgba(200,220,210,${((0.6 - sig) * 0.3).toFixed(3)})`;
-        g.fillRect(0, y, W, h);
+        g.fillRect(-inset, y, FW, h);
       }
     }
     g.globalAlpha = 0.12;
     g.fillStyle = '#000';
-    for (let y = 0; y < H; y += 3) g.fillRect(0, y, W, 1);
+    for (let y = 0; y < H; y += 3) g.fillRect(-inset, y, FW, 1);
     g.globalAlpha = 1;
     // Corner brackets.
     const col = 'rgba(230,240,232,.9)';
@@ -664,7 +666,7 @@
 
   // Launcher: driving status, then the strike map with range and bearing.
   DRAW.tel = function (c) {
-    const { g, W, H, v, game, me, s } = c;
+    const { g, W, FW, inset, H, v, game, me, s } = c;
     const k = RH.VEH.tel;
     const cx = W / 2, cy = H / 2;
     const missile = (game.ord || []).find((o) => o.type === 'icbm' && o.id === v.missile);
@@ -673,11 +675,11 @@
       g.save();
       // Thermal-ish tint and a coordinate grid over the strike view.
       g.fillStyle = 'rgba(0,30,10,.18)';
-      g.fillRect(0, 0, W, H);
+      g.fillRect(-inset, 0, FW, H);
       g.strokeStyle = 'rgba(120,255,150,.18)'; g.lineWidth = 1;
       const step = 60 * c.scale;
-      for (let x = (cx % step); x < W; x += step) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
-      for (let y = (cy % step); y < H; y += step) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+      for (let x = (cx % step) - Math.ceil(inset / step) * step; x < W + inset; x += step) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
+      for (let y = (cy % step); y < H; y += step) { g.beginPath(); g.moveTo(-inset, y); g.lineTo(W + inset, y); g.stroke(); }
       const p = project(c, v.tx, v.ty, 0);
       if (p && !missile) {
         g.strokeStyle = GREEN; g.lineWidth = 2;

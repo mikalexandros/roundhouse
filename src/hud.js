@@ -28,8 +28,8 @@
 .pane .mark.kill i:nth-child(4) { transform: rotate(315deg) translateX(-14px); }
 .pane .cross i { transition: background-color .12s; }
 .pane .cross.hot i { background: #fff; }
-.pane .feed { position: absolute; top: 146px; left: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
-.pane.p1 .feed { left: auto; right: 12px; align-items: flex-end; }
+.pane .feed { zoom: var(--hs, 1); position: absolute; top: 146px; left: calc(12px + var(--ix, 0px)); display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.pane.p1 .feed { left: auto; right: calc(12px + var(--ix, 0px)); align-items: flex-end; }
 .pane.narrow .feed, .pane.short .feed { top: 108px; }
 .pane .feed div { white-space: nowrap; background: var(--iron); border-left: 3px solid var(--team); padding: 5px 9px; font: 600 14px/1 var(--ui); letter-spacing: .05em; color: #d8d0c0; text-transform: uppercase; }
 .pane.p1 .feed div { border-left: 0; border-right: 3px solid var(--team); }
@@ -48,7 +48,7 @@
 .pane .ammo .rl i { display: block; height: 100%; width: 0; background: var(--enamel); }
 .pane .ammo.reloading .rl { opacity: 1; }
 .pane .ammo.reloading .n { color: #8a8070; }
-.pane .slots { position: absolute; right: 12px; bottom: 116px; display: flex; gap: 6px; pointer-events: none; }
+.pane .slots { zoom: var(--hs, 1); position: absolute; right: calc(12px + var(--ix, 0px)); bottom: 116px; display: flex; gap: 6px; pointer-events: none; }
 .pane.narrow .slots { bottom: 98px; }
 .pane .slots div { position: relative; min-width: 86px; padding: 4px 9px 5px 22px; background: var(--iron); border-bottom: 2px solid transparent; color: #8d8578; font: 700 14px/1 var(--ui); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; transform: translateY(0) scale(.94); transform-origin: 50% 100%; transition: transform .16s cubic-bezier(.3,1.6,.5,1), color .12s, border-color .12s, opacity .12s; opacity: .72; }
 .pane .slots div b { position: absolute; left: 7px; top: 5px; font: 800 13px/1 var(--display); color: #6a6258; }
@@ -59,7 +59,7 @@
 .pane .slots div.flash { animation: slotflash .35s ease-out; }
 @keyframes slotflash { 0% { background-color: rgba(255,240,200,.5); } 100% { background-color: transparent; } }
 .pane .chip { display: none; }
-.pane .heat { position: absolute; right: 12px; bottom: 152px; display: none; align-items: center; gap: 6px; pointer-events: none; font: 700 12px/1 var(--ui); color: #b9ad98; text-transform: uppercase; letter-spacing: .14em; }
+.pane .heat { zoom: var(--hs, 1); position: absolute; right: calc(12px + var(--ix, 0px)); bottom: 152px; display: none; align-items: center; gap: 6px; pointer-events: none; font: 700 12px/1 var(--ui); color: #b9ad98; text-transform: uppercase; letter-spacing: .14em; }
 .pane.narrow .heat { bottom: 132px; }
 .pane .heat.on { display: flex; }
 .pane .heat span { display: flex; gap: 3px; }
@@ -217,6 +217,11 @@
         const r = rects[i];
         if (!r) return;
         Object.assign(p.node.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
+        // Ultra-wide: keep the read-outs in the middle 2:1 of the pane; tall panes get slightly larger ones.
+        const ix = RH.hudInset(r.w, r.h), hs = RH.clamp(r.h / 1080, 1, 1.2);
+        p.node.style.setProperty('--ix', ix + 'px');
+        p.node.style.setProperty('--hs', hs.toFixed(3));
+        p.node.classList.toggle('wide', ix > 0);
         p.node.classList.toggle('narrow', r.w < 620);
         p.node.classList.toggle('short', r.h < 420);
         p.w = r.w;

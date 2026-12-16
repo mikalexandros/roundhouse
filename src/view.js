@@ -926,7 +926,9 @@
         cam.aspect = eye.vmCam.aspect = aspect;
         // Aiming narrows the view (eased with the sights; the rifle's real zoom waits for the scope).
         const alive = game.players[id].alive;
-        cam.fov = (2 * Math.atan(Math.tan((RH.clamp(fit, 54, 76) * RAD) / 2) * (alive ? eye.zoom : 1))) / RAD + eye.fov;
+        // 16:9 and narrower keep a 100 degree sideways view; wider screens grow it a little (RH.wideFov).
+        const base = aspect > RH.WIDE_BASE + 0.01 ? RH.wideFov((2 * Math.atan(Math.tan(50 * RAD) / RH.WIDE_BASE)) / RAD, aspect) : RH.clamp(fit, 54, 76);
+        cam.fov = (2 * Math.atan(Math.tan((base * RAD) / 2) * (alive ? eye.zoom : 1))) / RAD + eye.fov;
         cam.far = this.far;
         cam.updateProjectionMatrix();
         eye.vmCam.updateProjectionMatrix();
