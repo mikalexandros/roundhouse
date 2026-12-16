@@ -19,14 +19,11 @@
     if (img && img.width) {
       g.fillStyle = '#101014';
       g.fillRect(0, 0, n, n);
-      // The picture over and over, a square crop from the middle-top (where a face usually is).
-      // assets/stay.jpg is already a 2 x 2 sheet of the two photos, so it is laid 2 x 2 here, which
-      // makes a 4 x 4 checker of faces; a single photo can be laid 4 x 4 by setting RH.STAY_GRID.
-      const k = RH.STAY_GRID || 2;
+      // A 4 x 4 grid of the picture, each a square crop from the middle-top (where a face usually is).
       const s = Math.min(img.width, img.height), sx = (img.width - s) / 2, sy = Math.max(0, (img.height - s) * 0.2);
-      const cell = n / k;
-      for (let y = 0; y < k; y++) for (let x = 0; x < k; x++) {
-        g.drawImage(img, sx, sy, s, s, x * cell, y * cell, cell, cell);
+      const cell = n / 4;
+      for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+        g.drawImage(img, sx, sy, s, s, x * cell + 1, y * cell + 1, cell - 2, cell - 2);
       }
       return stayCanvas;
     }
