@@ -715,7 +715,7 @@
         this.burstTimer = 0.25 + this.rand() * 0.5;
       }
       inp.fire = (ok && this.firing) || me.charge > 0;
-      // De Meeuw: draw a breath worth the distance (and a bit of luck), and let go with the sights on them.
+      // Karel: draw a breath worth the distance (and a bit of luck), and let go with the sights on them.
       if (type === 'meeuw') {
         if (me.charge > 0) {
           if (!this.kaahWant) this.kaahWant = RH.clamp(0.6 + d / 500 + this.rand() * 3, 0.6, 9);

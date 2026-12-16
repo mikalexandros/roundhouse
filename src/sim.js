@@ -32,10 +32,10 @@
     // for a moment: the skeleton rattles, falls into a heap of bones, and the heap pulls itself back up.
     // While they are bones they can do nothing, and nothing can hurt them. Rare.
     bone:     { name: 'Skeleton Gun', dmg: 26, rate: 0.95, speed: 3000, pellets: 1, ammo: 6, life: 1.0, kick: 1.8, value: 4.3, ideal: 460, bone: 1.75, hip: 0.012, aim: 0.0025, move: 0.02, bloom: 0, punch: 0.05, drift: 0.008, zoom: 0.75, adsTime: 0.16, adsMove: 0.75, head: 1.6, draw: 0.55 },
-    // De Meeuw: a seagull with its beak wide open. Hold the trigger and it draws breath: every half second
+    // Karel: a seagull with its beak wide open. Hold the trigger and it draws breath: every half second
     // adds an A to the cry, up to fifteen seconds. Let go and the cry flies out as letters, KAAAAH!!, and the
     // more A's the harder (and bigger) it hits. A miss lies on the floor flapping for a while. Rare.
-    meeuw:    { name: 'De Meeuw', dmg: 18, rate: 0.55, speed: 2500, pellets: 1, ammo: 6, life: 2.4, kick: 1.6, value: 4.1, ideal: 520, hold: 15, gravity: 150, hip: 0.01, aim: 0.002, move: 0.02, bloom: 0, punch: 0.05, drift: 0.008, zoom: 0.78, adsTime: 0.16, adsMove: 0.6, head: 1.4, draw: 0.55 },
+    meeuw:    { name: 'Karel', dmg: 18, rate: 0.55, speed: 2500, pellets: 1, ammo: 6, life: 2.4, kick: 1.6, value: 4.1, ideal: 520, hold: 15, gravity: 150, hip: 0.01, aim: 0.002, move: 0.02, bloom: 0, punch: 0.05, drift: 0.008, zoom: 0.78, adsTime: 0.16, adsMove: 0.6, head: 1.4, draw: 0.55 },
     knol:     { name: 'Knol-powerblast', dmg: 100, rate: 8, hitRate: 5, speed: 2300, pellets: 1, ammo: Infinity, life: 1.8, kick: 4.6, value: 5, ideal: 420, rocket: true, charge: 0.45, splash: 80, radius: 175, hip: 0.006, aim: 0, move: 0.01, bloom: 0, punch: 0.17, drift: 0.02, zoom: 0.7, adsTime: 0.2, adsMove: 0.65 },
   };
   const RESPAWN = { smg: 9, shotgun: 11, rifle: 14, launcher: 22, ray: 30, medkit: 16, knol: 20, stay: 30, bottle: 14, yeet: 34, boogie: 18, bone: 28, meeuw: 28 };
@@ -54,7 +54,7 @@
   // Two slots: each holds a weapon or nothing (nothing = the sidearm). p.weapon is the slot in hand.
   const heldType = (p) => (p.weapon ? p.weapon.type : 'pistol');
   const hasType = (p, type) => !!(p.slots && p.slots.some((w) => w && w.type === type));
-  // De Meeuw: how many A's a held breath is worth (one more every half second, 30 at most) and what they do.
+  // Karel: how many A's a held breath is worth (one more every half second, 30 at most) and what they do.
   const kaahN = (held) => RH.clamp(1 + Math.floor(held * 2), 1, 30);
   const kaahDmg = (n) => 12 + 6 * n;
   const FLIGHT = 1.45; // seconds a Yaraskyeet throw lasts
@@ -721,7 +721,7 @@
         this.emit('dry', { x: p.x, y: p.y, z: p.z, id: p.id, weapon: type });
       }
       if (w.hold) {
-        // De Meeuw: held, it draws breath (p.charge counts the seconds); let go, or run out of breath, and it cries.
+        // Karel: held, it draws breath (p.charge counts the seconds); let go, or run out of breath, and it cries.
         if (p.charge > 0) {
           const n0 = kaahN(p.charge);
           p.charge = Math.min(w.hold, p.charge + dt);

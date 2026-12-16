@@ -9,7 +9,7 @@
     { main: '#3fd6c8', coat: '#23807c', dark: '#12494a' },
   ];
 
-  const LABEL = { knol: 'KNOL-POWERBLAST', smg: 'SMG', shotgun: 'SHOTGUN', rifle: 'RIFLE', launcher: 'LAUNCHER', ray: 'RAY GUN', medkit: 'MEDKIT', pistol: 'SIDEARM', stay: 'STAY CONNECTED', bottle: 'FLES-BENG', boogie: 'BOOGET BOMB', yeet: 'YARASKYEET', bone: 'SKELETON GUN', meeuw: 'DE MEEUW' };
+  const LABEL = { knol: 'KNOL-POWERBLAST', smg: 'SMG', shotgun: 'SHOTGUN', rifle: 'RIFLE', launcher: 'LAUNCHER', ray: 'RAY GUN', medkit: 'MEDKIT', pistol: 'SIDEARM', stay: 'STAY CONNECTED', bottle: 'FLES-BENG', boogie: 'BOOGET BOMB', yeet: 'YARASKYEET', bone: 'SKELETON GUN', meeuw: 'KAREL' };
   // Pickup colours: the rare ones stand out.
   const ITEM_COLOR = { ray: '#c6ff4f', knol: '#ff4a3c', stay: '#ffde3a', yeet: '#5fd8ff', bottle: '#f4f4ff', boogie: '#ff3ad8', bone: '#9cff7a', meeuw: '#ffc22e' };
 

@@ -1,9 +1,10 @@
-// De Meeuw: a cartoon seagull you hold by its legs. Hold the trigger and it draws breath: the neck
-// stretches, the chest puffs, the beak creeps open and trembles, the eye goes small and mad, and a
-// speech bubble over its head fills with A's. Let go and it screams the word out of its beak as
-// flying letters, KAAAAH!!. A word that hits bursts apart; a word that misses drops to the floor
-// and lies there flapping like a stranded bird until it fades.
-// The weapon itself (damage, the hold, the projectile) lives in src/sim.js.
+// Karel: a cartoon seagull you hold by its legs. Hold the trigger and it draws breath: the chest
+// puffs, the neck stretches, the beak creeps open and trembles, the eye goes small and mad, and fat
+// 3D letters start pushing out of its beak, one more A every half second. Let go and it screams the
+// word out as a flying row of chunky cartoon letters, KAAAAH!!. A word that hits bursts apart; a
+// word that misses drops to the floor and lies there flapping like a stranded bird until it fades.
+// Everything is cel-shaded with ink outlines, like the drawing it comes from.
+// The weapon itself (damage, the hold, the projectile) lives in src/sim.js (type 'meeuw').
 (function (RH) {
   'use strict';
   const TAU = Math.PI * 2;
@@ -19,311 +20,321 @@
   const HOLD = 15;
   const countA = (held) => clamp(1 + Math.floor(held * 2), 1, 30);
   const word = (n) => 'K' + 'A'.repeat(n) + 'H!!';
-  const YELLOW = 0xf6b21b, ORANGE = 0xe88a10;
-  const FONT = "900 italic 104px Impact, 'Arial Black', 'Helvetica Neue', Arial, sans-serif";
 
-  const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-
-  // ---- letters: one cell each for K, A, H, ! and a feather ----
-  const GLYPHS = ['K', 'A', 'H', '!', 'feather'];
-  let atlasCanvas = null;
-  function atlas() {
-    if (atlasCanvas) return atlasCanvas;
-    const C = 128, c = canvas(C * GLYPHS.length, C), g = c.getContext('2d');
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-    GLYPHS.forEach((ch, i) => {
-      const x = i * C + C / 2, y = C / 2 + 4;
-      if (ch === 'feather') {
-        // A small white gull feather with a grey tip and a quill.
-        g.save(); g.translate(x, y); g.rotate(-0.6);
-        g.fillStyle = '#ffffff'; g.strokeStyle = '#1a1a1a'; g.lineWidth = 5;
-        g.beginPath(); g.moveTo(0, -52); g.quadraticCurveTo(26, -12, 8, 44); g.lineTo(-8, 44); g.quadraticCurveTo(-24, -10, 0, -52); g.fill(); g.stroke();
-        g.fillStyle = '#9aa0a6'; g.beginPath(); g.moveTo(0, -52); g.quadraticCurveTo(14, -36, 12, -24); g.lineTo(-12, -24); g.quadraticCurveTo(-13, -38, 0, -52); g.fill();
-        g.strokeStyle = '#555'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -46); g.lineTo(0, 56); g.stroke();
-        g.restore();
-        return;
-      }
-      g.font = FONT;
-      // Comic lettering: a fat black outline with a drop shadow, white inside; the H!! in gull yellow.
-      g.lineWidth = 22; g.strokeStyle = '#111'; g.strokeText(ch, x + 5, y + 6);
-      g.strokeText(ch, x, y);
-      g.fillStyle = ch === 'A' || ch === 'K' ? '#ffffff' : '#ffd24a';
-      g.fillText(ch, x, y);
-      g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.25)'; g.strokeText(ch, x, y);
-    });
-    atlasCanvas = c;
-    return c;
+  // ---- cel shading and ink ----
+  const cache = new WeakMap();
+  function shared(THREE) {
+    let s = cache.get(THREE);
+    if (s) return s;
+    // Three hard steps of light, like a cartoon.
+    const ramp = new THREE.DataTexture(new Uint8Array([90, 90, 90, 255, 175, 175, 175, 255, 255, 255, 255, 255]), 3, 1, THREE.RGBAFormat);
+    ramp.minFilter = ramp.magFilter = THREE.NearestFilter;
+    ramp.needsUpdate = true;
+    const toon = (color, glow) => new THREE.MeshToonMaterial({ color, gradientMap: ramp, emissive: new THREE.Color(color).multiplyScalar(glow === undefined ? 0.28 : glow) });
+    // Ink: the back faces pushed out along their normals, flat black (or white round the black body).
+    const ink = (color, width) => {
+      const m = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide });
+      m.onBeforeCompile = (sh) => {
+        sh.uniforms.inkW = { value: width };
+        sh.vertexShader = 'uniform float inkW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed += normalize(normal) * inkW;');
+      };
+      m.customProgramCacheKey = () => 'ink' + width;
+      return m;
+    };
+    s = { ramp, toon, ink, glyphs: glyphGeos(THREE) };
+    cache.set(THREE, s);
+    return s;
   }
-  // One plane per glyph, its UVs on that glyph's cell, base on y = 0 and the hinge for flapping at the bottom.
+
+  // ---- 3D comic letters: K, A, H and ! as fat bevelled slabs, leaning forward ----
+  // Unit height; base on y = 0 (the hinge they flap on), centred across and through.
+  const GLYPH = {
+    K: { w: 0.86, outer: [[0, 0], [0.27, 0], [0.27, 0.34], [0.36, 0.44], [0.57, 0], [0.88, 0], [0.55, 0.62], [0.85, 1], [0.55, 1], [0.27, 0.66], [0.27, 1], [0, 1]] },
+    A: { w: 0.9, outer: [[0, 0], [0.28, 0], [0.33, 0.2], [0.57, 0.2], [0.62, 0], [0.9, 0], [0.6, 1], [0.3, 1]], hole: [[0.39, 0.4], [0.51, 0.4], [0.45, 0.68]] },
+    H: { w: 0.8, outer: [[0, 0], [0.27, 0], [0.27, 0.37], [0.53, 0.37], [0.53, 0], [0.8, 0], [0.8, 1], [0.53, 1], [0.53, 0.63], [0.27, 0.63], [0.27, 1], [0, 1]] },
+    '!': { w: 0.32, outer: [[0.03, 0.31], [0.27, 0.31], [0.32, 1], [0, 1]], dot: [[0.04, 0], [0.27, 0], [0.27, 0.22], [0.04, 0.22]] },
+  };
+  const SLANT = 0.17, DEPTH = 0.3;
   function glyphGeos(THREE) {
-    return GLYPHS.map((ch, i) => {
-      const geo = new THREE.PlaneGeometry(ch === '!' ? 0.5 : ch === 'feather' ? 0.55 : 0.86, 1);
-      const uv = geo.attributes.uv, n = GLYPHS.length, w = ch === '!' ? 0.25 : ch === 'feather' ? 0.28 : 0.43;
-      for (let k = 0; k < uv.count; k++) uv.setXY(k, (i + 0.5 + (uv.getX(k) - 0.5) * w * 2) / n, uv.getY(k));
-      geo.translate(0, 0.5, 0);
-      return geo;
-    });
-  }
-
-  // The speech bubble over the bird's head: white, black outline, a tail down to the beak.
-  function drawBubble(c, text, shake) {
-    const g = c.getContext('2d'), W = c.width, H = c.height;
-    g.clearRect(0, 0, W, H);
-    const bx = 14, by = 10, bw = W - 28, bh = H * 0.7;
-    g.lineJoin = 'round';
-    g.fillStyle = '#ffffff'; g.strokeStyle = '#111'; g.lineWidth = 9;
-    g.beginPath(); g.ellipse(W / 2, by + bh / 2, bw / 2, bh / 2, 0, 0, TAU); g.fill(); g.stroke();
-    g.beginPath(); g.moveTo(W * 0.3, by + bh - 14); g.lineTo(W * 0.2, H - 6); g.lineTo(W * 0.42, by + bh - 10); g.closePath(); g.fill(); g.stroke();
-    g.fillStyle = '#ffffff'; g.fillRect(W * 0.3, by + bh - 22, W * 0.12, 14);
-    // The letters, each a little crooked, squeezed to fit.
-    const n = text.length;
-    let size = Math.min(bh * 0.62, (bw * 0.86) / (n * 0.62));
-    g.font = FONT.replace('104px', Math.round(size) + 'px');
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    const step = Math.min(size * 0.64, (bw * 0.82) / n), x0 = W / 2 - (step * (n - 1)) / 2;
-    for (let i = 0; i < n; i++) {
-      g.save();
-      g.translate(x0 + i * step + (Math.random() - 0.5) * shake * 6, by + bh / 2 + 4 + (Math.random() - 0.5) * shake * 8);
-      g.rotate((((i * 7919) % 13) / 13 - 0.5) * 0.3);
-      g.fillStyle = '#111';
-      g.fillText(text[i], 0, 0);
-      g.restore();
+    const out = {};
+    for (const ch of Object.keys(GLYPH)) {
+      const G = GLYPH[ch], sl = (p) => new THREE.Vector2(p[0] + p[1] * SLANT - G.w / 2, p[1]);
+      const shapes = [];
+      const sh = new THREE.Shape(G.outer.map(sl));
+      if (G.hole) sh.holes.push(new THREE.Path(G.hole.map(sl)));
+      shapes.push(sh);
+      if (G.dot) shapes.push(new THREE.Shape(G.dot.map(sl)));
+      const geo = new THREE.ExtrudeGeometry(shapes, { depth: DEPTH, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.055, bevelSegments: 3, curveSegments: 4 });
+      geo.translate(0, 0.055, -DEPTH / 2);
+      geo.computeVertexNormals();
+      out[ch] = geo;
     }
+    return out;
+  }
+  // Letter paint: K and A sunny yellow on burnt orange sides, the H!! hot red on deep red.
+  function letterMats(THREE, S) {
+    return {
+      A: [S.toon(0xffd63a, 0.32), S.toon(0xe0661a, 0.18)],
+      H: [S.toon(0xff4f2e, 0.3), S.toon(0x9a1e0c, 0.18)],
+      ink: S.ink(0x111111, 0.045),
+    };
+  }
+  // A row of letters: returns the group and the letters, each in its own pivot at its base.
+  function wordMesh(THREE, S, mats, n, h) {
+    const gr = new THREE.Group(), letters = [];
+    const chars = word(n);
+    const widths = [...chars].map((c) => GLYPH[c].w * h + 0.1 * h);
+    let x = -widths.reduce((a, b) => a + b, 0) / 2;
+    [...chars].forEach((ch, i) => {
+      const pivot = new THREE.Group();
+      const m = new THREE.Mesh(S.glyphs[ch], ch === 'H' || ch === '!' ? mats.H : mats.A);
+      const o = new THREE.Mesh(S.glyphs[ch], mats.ink);
+      m.add(o);
+      m.scale.setScalar(h);
+      pivot.add(m);
+      pivot.position.x = x + widths[i] / 2;
+      x += widths[i];
+      gr.add(pivot);
+      letters.push({ pivot, m, ch, i, x: pivot.position.x });
+    });
+    return { group: gr, letters, h, n };
   }
 
   // ---- the gull ----
   function build(kit) {
     const { THREE } = kit;
-    const L = RH.models.look(kit);
+    const S = shared(THREE);
     const g = new THREE.Group();
-    const mat = (color, rough, emissive) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0, emissive: emissive || 0, envMap: L.env, envMapIntensity: 0.25 });
-    const white = mat(0xffffff, 0.5, 0x4a4a48), black = mat(0x16161a, 0.5), yellow = mat(YELLOW, 0.42, 0x2a1600), orange = mat(ORANGE, 0.5, 0x1a0a00);
-    const mouth = mat(0x7a1a22, 0.6), grey = mat(0x8a9096, 0.6);
-    const inkBlack = new THREE.MeshBasicMaterial({ color: 0x0a0a0a, side: THREE.BackSide });
-    const inkWhite = new THREE.MeshBasicMaterial({ color: 0xf4f4f4, side: THREE.BackSide });
-    const shell = [];
-    // Every part gets a cartoon outline: the same shape a touch bigger, drawn from the inside.
-    const put = (geo, m, x, y, z, parent, ink, grow) => {
+    const white = S.toon(0xffffff, 0.34), black = S.toon(0x1b1b20, 0.06), yellow = S.toon(0xffbf1a, 0.3), orange = S.toon(0xf08a12, 0.25);
+    const mouthM = S.toon(0x8a1c24, 0.15), tongueM = S.toon(0xd8556a, 0.2), red = S.toon(0xe0281c, 0.25);
+    const inkB = S.ink(0x0c0c0c, 0.0042), inkW = S.ink(0xf2f2f2, 0.0032), inkThin = S.ink(0x0c0c0c, 0.0026);
+    const put = (geo, m, x, y, z, parent, ink) => {
       const mesh = new THREE.Mesh(geo, m);
-      // Shapes are centred so their outline grows evenly all round; put them back where they were drawn.
-      const c = geo.userData.c;
-      mesh.position.set(x + (c ? c.x : 0), y + (c ? c.y : 0), z);
+      mesh.position.set(x, y, z);
       (parent || g).add(mesh);
-      if (ink !== false) {
-        const o = new THREE.Mesh(geo, ink || inkBlack);
-        o.scale.setScalar(1 + (grow || 0.09));
-        mesh.add(o);
-        shell.push(o);
-      }
+      if (ink !== false) mesh.add(new THREE.Mesh(geo, ink || inkB));
       return mesh;
     };
     const group = (x, y, z, parent) => { const q = new THREE.Group(); q.position.set(x, y, z); (parent || g).add(q); return q; };
-    const extrude = (pts, depth, bevel) => {
-      const sh = new THREE.Shape();
-      sh.moveTo(pts[0][0], pts[0][1]);
-      for (let i = 1; i < pts.length; i++) sh.lineTo(pts[i][0], pts[i][1]);
-      sh.closePath();
-      const geo = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 8 });
-      geo.translate(0, 0, -depth / 2);
-      geo.computeBoundingBox();
-      const c = geo.boundingBox.getCenter(new THREE.Vector3());
-      geo.translate(-c.x, -c.y, 0);
-      geo.userData.c = c;
-      return geo;
-    };
-    const smoothPts = (pts, steps) => {
+    const curve = (pts, steps) => {
       // Catmull-Rom round a closed loop, so the cartoon shapes have no corners.
       const out = [], n = pts.length;
       for (let i = 0; i < n; i++) {
         const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
         for (let s = 0; s < steps; s++) {
           const t = s / steps, t2 = t * t, t3 = t2 * t;
-          out.push([0, 1].map((k) => 0.5 * (2 * p1[k] + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3)));
+          out.push(new THREE.Vector2(...[0, 1].map((k) => 0.5 * (2 * p1[k] + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3))));
         }
       }
       return out;
     };
+    // A puffy slab from a side profile, thinner toward the back (taper) so it reads as a rounded form.
+    const slab = (pts, depth, bevel, taper, steps) => {
+      const geo = new THREE.ExtrudeGeometry(new THREE.Shape(curve(pts, steps || 4)), { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * 0.8, bevelSegments: 4, curveSegments: 6 });
+      geo.translate(0, 0, -depth / 2);
+      if (taper) {
+        geo.computeBoundingBox();
+        const b = geo.boundingBox, pos = geo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const u = (pos.getX(i) - b.min.x) / (b.max.x - b.min.x);
+          pos.setZ(i, pos.getZ(i) * (1 - taper.k * (taper.dir > 0 ? u : 1 - u)));
+        }
+      }
+      geo.computeVertexNormals();
+      return geo;
+    };
 
-    // Body: a black egg, chest up front, the back sloping down to the tail. It breathes and puffs.
-    const body = group(-0.03, 0.065, 0);
-    const torso = put(new THREE.SphereGeometry(1, 28, 18), black, 0, 0, 0, body, inkWhite, 0.035);
-    torso.scale.set(0.165, 0.074, 0.068);
-    torso.rotation.z = -0.1;
-    const chest = put(new THREE.SphereGeometry(1, 20, 14), black, 0.1, 0.012, 0, body, inkWhite, 0.04);
-    chest.scale.set(0.07, 0.068, 0.062);
-    // Tail: black and pointed with a notched end, tipped up a little; it flicks.
-    const tail = group(-0.15, 0.0, 0, body);
-    put(extrude(smoothPts([[0, 0.028], [-0.07, 0.012], [-0.15, -0.01], [-0.135, -0.022], [-0.145, -0.036], [-0.07, -0.03], [0, -0.03]], 3), 0.03, 0.006), black, 0, 0, 0, tail, inkWhite, 0.05);
-    // Wings: big white shields along each side, folded, the black flight feathers sticking out behind.
+    // Body: a fat black teardrop, chest high in front, the back running down to the tail.
+    const body = group(-0.03, 0.07, 0);
+    body.rotation.z = -0.12;
+    const bodyGeo = new THREE.LatheGeometry([[0, -0.235], [0.018, -0.215], [0.04, -0.16], [0.06, -0.08], [0.074, 0.0], [0.078, 0.06], [0.07, 0.11], [0.052, 0.145], [0.026, 0.165], [0, 0.17]].map((p) => new THREE.Vector2(p[0], p[1])), 28);
+    bodyGeo.rotateZ(-Math.PI / 2);
+    const torso = put(bodyGeo, black, 0, 0, 0, body, inkW);
+    torso.scale.set(1, 1, 0.86);
+    // Tail: black feathers fanning back and down past the wings, outlined in white.
+    const tail = group(-0.2, -0.005, 0, body);
+    put(slab([[0.02, 0.02], [-0.06, 0.012], [-0.13, -0.018], [-0.125, -0.03], [-0.1, -0.026], [-0.105, -0.042], [-0.05, -0.034], [0.02, -0.02]], 0.03, 0.007, { k: 0.5, dir: -1 }, 3), black, 0, 0, 0, tail, inkW);
+    // Wings: big white shields, rounded at the shoulder and running to a point, black flight feathers behind.
     const wings = [];
     for (const s of [-1, 1]) {
-      const pivot = group(0.08, 0.04, s * 0.06, body);
-      const wingShape = smoothPts([[0.02, 0.0], [-0.04, 0.035], [-0.15, 0.03], [-0.26, -0.005], [-0.17, -0.03], [-0.06, -0.05], [0.015, -0.04]], 4);
-      const wing = put(extrude(wingShape, 0.01, 0.006), white, 0, 0, 0, pivot, inkBlack, 0.04);
-      const prim = put(extrude(smoothPts([[-0.2, 0.012], [-0.3, -0.015], [-0.33, -0.03], [-0.22, -0.03], [-0.17, -0.01]], 3), 0.008, 0.004), black, 0, 0, -s * 0.004, pivot, inkWhite, 0.06);
-      // A few feather lines drawn on the white.
+      const pivot = group(0.075, 0.03, s * 0.058, body);
+      pivot.rotation.y = s * 0.08;
+      const wing = put(slab([[0.025, 0.012], [0.0, 0.04], [-0.06, 0.05], [-0.16, 0.034], [-0.25, 0.0], [-0.29, -0.03], [-0.2, -0.032], [-0.08, -0.046], [0.01, -0.03]], 0.008, 0.009, { k: 0.4, dir: -1 }, 4), white, 0, 0, 0, pivot);
+      const prim = group(-0.23, -0.012, -s * 0.006, pivot);
       for (let i = 0; i < 3; i++) {
-        const line = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.0025, 0.002), inkBlack.clone());
-        line.material.side = THREE.FrontSide;
-        line.position.set(-0.12 - i * 0.035, -0.012 + i * 0.006, s * 0.009);
-        line.rotation.z = 0.35;
-        pivot.add(line);
+        const f = put(slab([[0.03, 0.006], [-0.05, 0.002], [-0.1, -0.01], [-0.04, -0.012], [0.03, -0.006]], 0.004, 0.003, null, 3), black, 0, -i * 0.007, -s * i * 0.003, prim, inkW);
+        f.rotation.z = -0.12 - i * 0.12;
       }
-      wings.push({ pivot, s, wing, prim });
+      // Feather lines inked on the white.
+      for (let i = 0; i < 3; i++) {
+        const line = put(new THREE.CapsuleGeometry(0.0016, 0.035 - i * 0.006, 2, 6), black, -0.15 - i * 0.03, -0.01 + i * 0.005, s * 0.0135, pivot, false);
+        line.rotation.z = Math.PI / 2 + 0.35;
+      }
+      wings.push({ pivot, s, wing });
     }
-    // Neck: long and white, leaning forward out of the chest, with a jagged edge where the white meets the black.
-    const neck = group(0.1, 0.085, 0, body);
-    neck.rotation.z = -0.32;
-    const NECK = 0.165;
-    const neckTube = put(new THREE.CylinderGeometry(0.03, 0.036, NECK, 20, 1), white, 0, NECK / 2, 0, neck, inkBlack, 0.12);
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * TAU;
-      const spike = put(new THREE.ConeGeometry(0.012, 0.03 + (i % 3) * 0.008, 5), white, Math.cos(a) * 0.035, -0.002, Math.sin(a) * 0.035, neck, false);
-      spike.rotation.set(Math.sin(a) * 0.4, 0, Math.PI - Math.cos(a) * 0.4);
+
+    // Neck: long and white, curving up out of the chest, with a jagged collar where the white meets the black.
+    const neck = group(0.105, 0.05, 0, body);
+    neck.rotation.z = 0.12;
+    const neckCurve = new THREE.CatmullRomCurve3([new THREE.Vector3(-0.012, -0.01, 0), new THREE.Vector3(0.0, 0.06, 0), new THREE.Vector3(0.022, 0.13, 0), new THREE.Vector3(0.036, 0.19, 0)]);
+    const neckGeo = new THREE.TubeGeometry(neckCurve, 24, 1, 16, false);
+    // Thicker at the base, a touch thinner under the head.
+    {
+      const pos = neckGeo.attributes.position, P = neckCurve.getSpacedPoints(24), tmp = new THREE.Vector3();
+      for (let i = 0; i < pos.count; i++) {
+        const seg = Math.floor(i / 17), c = P[Math.min(24, seg)], u = seg / 24;
+        tmp.set(pos.getX(i), pos.getY(i), pos.getZ(i)).sub(c).multiplyScalar(0.038 - 0.008 * u).add(c);
+        pos.setXYZ(i, tmp.x, tmp.y, tmp.z);
+      }
+      neckGeo.computeVertexNormals();
     }
-    // Head: the round top of the neck, one wonky eye each side, and the beak.
-    const head = group(0, NECK, 0, neck);
-    head.rotation.z = 0.32;
-    const skull = put(new THREE.SphereGeometry(0.036, 22, 16), white, 0.004, 0.006, 0, head, inkBlack, 0.12);
-    skull.scale.set(1.05, 1.18, 0.95);
+    put(neckGeo, white, 0, 0, 0, neck);
+    // The collar: white points biting down into the black, like the drawing's zigzag.
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * TAU, len = 0.026 + ((i * 5) % 3) * 0.009;
+      const spike = put(new THREE.ConeGeometry(0.011, len, 4), white, -0.012 + Math.cos(a) * 0.038, -0.008, Math.sin(a) * 0.034, neck, inkThin);
+      spike.rotation.set(Math.sin(a) * 0.55, 0, Math.PI - Math.cos(a) * 0.55);
+      spike.scale.set(1, 1, 0.45);
+    }
+    // Head: the round top of the neck, the eye high up near the front, and the beak.
+    const head = group(0.036, 0.19, 0, neck);
+    const skull = put(new THREE.SphereGeometry(0.036, 24, 18), white, 0.002, 0.012, 0, head);
+    skull.scale.set(1.12, 1.15, 0.92);
     const eyes = [];
     for (const s of [-1, 1]) {
-      const eye = group(0.014, 0.016, s * 0.029, head);
-      const sclera = put(new THREE.SphereGeometry(0.0105, 14, 10), white, 0, 0, 0, eye, inkBlack, 0.35);
-      sclera.scale.set(1, 1, 0.6);
-      const pupil = put(new THREE.SphereGeometry(0.0042, 10, 8), black, 0.003, 0, s * 0.006, eye, false);
+      // The drawing's eye: a white dot ringed in ink with a black pupil, a bit startled.
+      const eye = group(0.014, 0.026, s * 0.03, head);
+      eye.rotation.y = s > 0 ? 0.35 : Math.PI - 0.35;
+      const sclera = put(new THREE.SphereGeometry(0.0095, 16, 12), white, 0, 0, 0, eye, S.ink(0x0c0c0c, 0.0024));
+      sclera.scale.set(1, 1, 0.45);
+      const pupil = put(new THREE.SphereGeometry(0.0036, 10, 8), black, 0.002, 0, 0.0038, eye, false);
+      pupil.scale.set(1, 1, 0.5);
       eyes.push({ eye, pupil, s, sclera });
     }
-    // Beak: an open yellow beak, the top with a hooked tip, the bottom hinged; a red mouth inside.
-    const upper = group(0.028, -0.002, 0, head);
-    put(extrude(smoothPts([[0, 0.02], [0.05, 0.016], [0.11, 0.008], [0.14, -0.002], [0.142, -0.016], [0.128, -0.012], [0.11, -0.004], [0.05, -0.004], [0, -0.008]], 3), 0.024, 0.007), yellow, 0, 0, 0, upper, inkBlack, 0.06);
-    put(new THREE.SphereGeometry(0.004, 8, 6), orange, 0.04, 0.01, 0.014, upper, false);
-    put(new THREE.SphereGeometry(0.004, 8, 6), orange, 0.04, 0.01, -0.014, upper, false);
-    const lower = group(0.026, -0.012, 0, head);
-    put(extrude(smoothPts([[0, 0.002], [0.06, 0.0], [0.115, -0.004], [0.12, -0.012], [0.07, -0.016], [0, -0.016]], 3), 0.02, 0.006), yellow, 0, 0, 0, lower, inkBlack, 0.06);
-    // The red spot on the lower beak, as on a real gull.
-    put(new THREE.SphereGeometry(0.006, 8, 6), mat(0xd0221a, 0.5), 0.1, -0.009, 0, lower, false).scale.set(1.2, 1, 2.2);
-    const gape = put(new THREE.PlaneGeometry(0.1, 0.012), mouth, 0.05, -0.006, 0, head, false);
-    gape.rotation.y = 0; gape.material.side = THREE.DoubleSide;
-    const tongue = put(new THREE.SphereGeometry(0.01, 10, 8), mat(0xc84a5a, 0.6), 0.035, -0.012, 0, head, false);
-    tongue.scale.set(2.4, 0.6, 1);
-    // Legs: the grip. Two thin yellow legs with knobbly knees, webbed feet with black claws at the bottom.
-    const legs = group(0.0, 0.02, 0);
+    // Beak: thick at the head, tapering to a hooked tip; the bottom hinged and dropped open; red mouth inside.
+    const upper = group(0.03, 0.006, 0, head);
+    put(slab([[0, 0.022], [0.04, 0.019], [0.09, 0.011], [0.128, 0.0], [0.142, -0.012], [0.138, -0.026], [0.124, -0.02], [0.112, -0.008], [0.06, -0.004], [0, -0.01]], 0.024, 0.009, { k: 0.62, dir: 1 }, 4), yellow, 0, 0, 0, upper);
+    // An orange line along the beak's edge, and the nostril.
+    const edge = put(new THREE.CapsuleGeometry(0.0022, 0.09, 2, 6), orange, 0.06, -0.004, 0, upper, false);
+    edge.rotation.z = Math.PI / 2 + 0.08; edge.scale.z = 9;
+    put(new THREE.SphereGeometry(0.0035, 8, 6), orange, 0.035, 0.012, 0, upper, false).scale.set(2, 0.7, 5.2);
+    const lower = group(0.03, -0.006, 0, head);
+    put(slab([[0, 0.004], [0.05, 0.002], [0.1, -0.004], [0.112, -0.012], [0.07, -0.018], [0, -0.016]], 0.02, 0.008, { k: 0.55, dir: 1 }, 4), yellow, 0, 0, 0, lower);
+    put(new THREE.SphereGeometry(0.0055, 10, 8), red, 0.092, -0.012, 0, lower, false).scale.set(1.3, 0.9, 2.6);
+    const mouth = put(new THREE.SphereGeometry(0.022, 14, 10), mouthM, 0.045, -0.004, 0, head, false);
+    mouth.scale.set(1.9, 0.5, 0.65);
+    const tongue = put(new THREE.SphereGeometry(0.01, 10, 8), tongueM, 0.05, -0.008, 0, head, false);
+    tongue.scale.set(2.6, 0.5, 1.1);
+    // Legs: the grip. Two yellow legs with knobbly knees, big webbed feet with black claws.
+    const legs = group(0.0, 0.03, 0);
     const legParts = [];
     for (const s of [-1, 1]) {
-      const leg = group(0, 0, s * 0.016, legs);
+      const leg = group(0, 0, s * 0.017, legs);
       leg.rotation.z = -0.22;
-      put(new THREE.CylinderGeometry(0.0095, 0.0095, 0.075, 10), yellow, 0, -0.035, 0, leg, inkBlack, 0.25);
-      put(new THREE.SphereGeometry(0.013, 10, 8), yellow, 0, -0.072, 0, leg, inkBlack, 0.2);
-      const shin = group(0, -0.072, 0, leg);
-      put(new THREE.CylinderGeometry(0.009, 0.009, 0.07, 10), yellow, 0, -0.035, 0, shin, inkBlack, 0.25);
-      const foot = group(0, -0.072, 0, shin);
+      put(new THREE.CylinderGeometry(0.0095, 0.0105, 0.08, 12), yellow, 0, -0.038, 0, leg);
+      put(new THREE.SphereGeometry(0.0135, 12, 10), yellow, 0, -0.078, 0, leg);
+      const shin = group(0, -0.078, 0, leg);
+      put(new THREE.CylinderGeometry(0.0088, 0.0095, 0.072, 12), yellow, 0, -0.036, 0, shin);
+      const foot = group(0, -0.074, 0, shin);
       foot.rotation.z = 0.22;
-      const web = put(extrude([[0, 0.002], [0.055, 0.0], [0.06, -0.006], [0.046, -0.004], [0.04, -0.008], [0.028, -0.004], [0.018, -0.008], [0, -0.006]], 0.024, 0.003), yellow, 0, 0, 0, foot, inkBlack, 0.07);
-      web.rotation.x = 0;
-      for (let i = 0; i < 3; i++) put(new THREE.ConeGeometry(0.003, 0.01, 5), black, 0.058, -0.004, (i - 1) * 0.01, foot, false).rotation.z = -Math.PI / 2;
+      const web = new THREE.Shape(curve([[-0.012, 0.004], [0.03, 0.006], [0.07, 0.012], [0.072, -0.0], [0.06, -0.003], [0.068, -0.014], [0.05, -0.012], [0.054, -0.026], [0.03, -0.014], [-0.012, -0.008]], 3));
+      const webGeo = new THREE.ExtrudeGeometry(web, { depth: 0.006, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.003, bevelSegments: 2 });
+      webGeo.rotateX(Math.PI / 2); webGeo.computeVertexNormals();
+      put(webGeo, orange, 0, 0, s * 0.006, foot);
+      for (let i = 0; i < 3; i++) put(new THREE.ConeGeometry(0.0032, 0.011, 6), black, 0.072, 0.0, (i - 1) * 0.013, foot, false).rotation.z = -Math.PI / 2;
       legParts.push({ leg, shin, foot, s });
     }
-    // Trigger: a curled black tail feather under the belly, just ahead of the legs.
-    const trig = group(0.035, 0.005, 0);
-    put(new THREE.TorusGeometry(0.012, 0.0035, 6, 12, Math.PI * 1.2), black, 0, -0.012, 0, trig, false).rotation.z = Math.PI * 0.9;
 
-    // The speech bubble: a sprite, so it always faces whoever looks.
-    const bubbleCanvas = canvas(512, 256);
-    const bubbleTex = new THREE.CanvasTexture(bubbleCanvas);
-    if (THREE.SRGBColorSpace) bubbleTex.colorSpace = THREE.SRGBColorSpace;
-    const bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: bubbleTex, transparent: true, depthWrite: false }));
-    bubble.renderOrder = 20;
-    bubble.position.set(0.14, 0.42, 0);
-    bubble.visible = false;
-    g.add(bubble);
-
-    g.traverse((o) => { if (o.isMesh && o.material.side !== THREE.BackSide) { o.castShadow = true; } });
+    // The cry forming: fat little letters pushing out of the beak while it draws breath.
+    const mats = letterMats(THREE, S);
+    const forming = group(0.11, -0.004, 0, head);
+    let formed = null;
+    g.traverse((o) => { if (o.isMesh && o.material.side !== THREE.BackSide) o.castShadow = true; });
 
     const kick = spring(16, 0.32), flap = spring(10, 0.25), nod = spring(13, 0.4);
-    let lastShot = null, lastDraw = null, t = 0, scream = 0, glance = 0, glanceT = 2, look = 0, lookTo = 0, blink = 0, blinkT = 3;
-    let shownN = -1, bubblePop = 0, lastN = 0, quiver = 0;
-    g.userData.muzzle = 0.33;
-    g.userData.height = 0.255;
-    g.userData.sight = 0.31;
+    let lastShot = null, lastDraw = null, t = 0, scream = 0, look = 0, lookTo = 0, glanceT = 2, blink = 0, blinkT = 3, lastN = 0, quiver = 0;
+    g.userData.muzzle = 0.34;
+    g.userData.height = 0.27;
+    g.userData.sight = 0.33;
     g.userData.tick = (dt, st) => {
       t += dt;
       const held = st.hold || 0, k = held / HOLD, n = held > 0 ? countA(held) : 0;
       const since = st.shotAt === undefined ? 9 : (st.time || 0) - st.shotAt;
-      if (lastShot !== null && st.shotAt > lastShot) { kick.v += 9; flap.v += 14; scream = 1; bubblePop = 1; }
+      if (lastShot !== null && st.shotAt > lastShot) { kick.v += 9; flap.v += 14; scream = 1; }
       if (st.shotAt !== undefined && (lastShot === null || st.shotAt > lastShot)) lastShot = st.shotAt;
       const draw = st.draw === undefined ? 9 : st.draw;
       if (lastDraw !== null && draw < lastDraw) { nod.v -= 10; flap.v += 8; }
       lastDraw = draw;
       if (n > lastN && n > 1) quiver = 1;
-      lastN = n;
       stepSpring(kick, dt); stepSpring(flap, dt); stepSpring(nod, dt);
       scream = Math.max(0, scream - dt * (since < 0.6 ? 1.2 : 2.5));
       quiver = Math.max(0, quiver - dt * 6);
-      // Idle: glances about, blinks, now and then a little beak clack.
+      // Idle: glances about, blinks, now and then a little nod.
       glanceT -= dt;
       if (glanceT <= 0) { glanceT = rnd(1.2, 3.5); lookTo = rnd(-0.5, 0.5); if (Math.random() < 0.3) nod.v += rnd(-6, 6); }
       look += (lookTo - look) * Math.min(1, dt * 10);
       blinkT -= dt;
       if (blinkT <= 0) { blinkT = rnd(2, 5); blink = 1; }
       blink = Math.max(0, blink - dt * 8);
-      glance = held > 0 ? 0 : look;
+      const glance = held > 0 ? 0 : look;
       // The breath: the chest swells, the neck stretches and leans back, the head lifts.
       const swell = ease(Math.min(1, held / 2.5)) * 0.5 + k * 0.6;
-      const tremble = held > 0 ? (0.004 + k * k * 0.03) : 0;
+      const tremble = held > 0 ? 0.0015 + k * k * 0.012 : 0;
       const shake = () => (Math.random() - 0.5) * 2 * tremble;
       const breathe = Math.sin(t * 2.2) * 0.02;
-      torso.scale.set(0.165 * (1 + swell * 0.12), 0.074 * (1 + swell * 0.3 + breathe), 0.068 * (1 + swell * 0.3 + breathe));
-      chest.scale.set(0.07 * (1 + swell * 0.3), 0.068 * (1 + swell * 0.4), 0.062 * (1 + swell * 0.4));
-      body.position.set(-0.03 + shake(), 0.065 + shake(), shake());
+      torso.scale.set(1 + swell * 0.06, 1 + swell * 0.22 + breathe, 0.86 * (1 + swell * 0.22 + breathe));
+      body.position.set(-0.03 + shake(), 0.07 + shake(), shake());
       const pop = draw < 0.6 ? backOut(clamp(draw / 0.5, 0, 1)) : 1;
-      neck.scale.set(1, (0.55 + 0.45 * pop) * (1 + swell * 0.25 + scream * 0.2), 1);
-      neck.rotation.z = -0.32 + swell * 0.28 - kick.x * 0.09 - scream * 0.25 + nod.x * 0.02 + shake() * 3;
-      neck.rotation.x = Math.sin(t * 0.7) * 0.03;
-      head.rotation.set(shake() * 4, glance, 0.32 - swell * 0.35 + scream * 0.3 + nod.x * 0.05 + kick.x * 0.04);
+      neck.scale.set(1, (0.6 + 0.4 * pop) * (1 + swell * 0.16 + scream * 0.14), 1);
+      neck.rotation.z = 0.12 + swell * 0.22 - kick.x * 0.08 - scream * 0.22 + nod.x * 0.02 + shake() * 6;
+      head.rotation.set(shake() * 8, glance, -swell * 0.3 + scream * 0.28 + nod.x * 0.05 + kick.x * 0.04);
       // The beak creeps open with the breath, chatters as each A comes, and gapes on the scream.
-      const open = Math.max(0.12 + swell * 0.3 + quiver * 0.12 + Math.sin(t * 40) * tremble * 6, scream * 1.1, since < 0.05 ? 1 : 0);
-      upper.rotation.z = open * 0.32;
-      lower.rotation.z = -open * 0.6;
-      gape.scale.y = 1 + open * 5;
-      tongue.position.y = -0.012 - open * 0.012;
-      // Eyes: pupils wander when idle, shrink and judder with the breath, go huge on the scream.
+      const open = Math.max(0.15 + swell * 0.32 + quiver * 0.14 + Math.sin(t * 40) * tremble * 14, scream * 1.1, since < 0.05 ? 1 : 0);
+      upper.rotation.z = open * 0.26;
+      lower.rotation.z = -open * 0.62;
+      mouth.scale.y = 0.5 + open * 1.4;
+      tongue.position.y = -0.008 - open * 0.012;
+      // Eyes: pupils wander when idle, shrink and judder with the breath, blow wide on the scream.
       for (const e of eyes) {
-        e.pupil.position.set(0.003 + shake() * 0.5, glance * 0.004 * e.s + shake() * 0.5, e.s * 0.006);
-        e.pupil.scale.setScalar(Math.max(0.35, 1 - k * 0.65 + scream * 0.8));
-        e.sclera.scale.set(1, Math.max(0.1, 1 - blink * 1.8) * (1 + swell * 0.25 + scream * 0.3), 0.6);
+        e.pupil.position.set(0.002 + glance * 0.002 + shake(), shake(), 0.0038);
+        e.pupil.scale.set(1, 1, 0.5).multiplyScalar(Math.max(0.4, 1 - k * 0.6 + scream * 0.7));
+        e.sclera.scale.set(1, Math.max(0.08, 1 - blink * 1.8) * (1 + swell * 0.2 + scream * 0.3), 0.45);
       }
-      // Wings: fold tight on the breath, burst open on the scream and settle; the tail flicks.
+      // Wings: tight on the breath, burst open on the scream and settle; the tail flicks.
       for (const w of wings) {
-        const out = Math.max(0, flap.x) * 0.06 + scream * 0.5 + Math.sin(t * 50) * tremble * 3;
-        w.pivot.rotation.x = -w.s * (out - swell * 0.04);
-        w.pivot.rotation.y = w.s * scream * 0.25;
+        const out = Math.max(0, flap.x) * 0.05 + scream * 0.5 + Math.sin(t * 50) * tremble * 6;
+        w.pivot.rotation.x = -w.s * (out - swell * 0.03);
+        w.pivot.rotation.y = w.s * (0.08 + scream * 0.25);
         w.pivot.rotation.z = scream * 0.3 + flap.x * 0.02;
       }
-      tail.rotation.z = Math.sin(t * 1.6) * 0.05 + kick.x * 0.08 + swell * 0.15 + Math.sin(t * 30) * tremble * 4;
+      tail.rotation.z = Math.sin(t * 1.6) * 0.05 + kick.x * 0.08 + swell * 0.12 + Math.sin(t * 30) * tremble * 8;
       g.position.x = -kick.x * 0.012;
-      trig.rotation.z = held > 0 ? -0.45 : 0;
-      for (const l of legParts) l.shin.rotation.z = -0.05 * swell + Math.sin(t * 60) * tremble;
-      // The bubble: shows the cry as it grows, then bursts when it is screamed.
-      bubblePop = Math.max(0, bubblePop - dt * 4);
-      const showing = held > 0 || bubblePop > 0;
-      bubble.visible = showing;
-      if (held > 0 && n !== shownN) { shownN = n; drawBubble(bubbleCanvas, word(n), 0); bubbleTex.needsUpdate = true; }
-      if (held > 0 && k > 0.6 && Math.random() < dt * 20) { drawBubble(bubbleCanvas, word(n), (k - 0.6) * 2.5); bubbleTex.needsUpdate = true; }
-      if (held <= 0 && !bubblePop) shownN = -1;
-      if (showing) {
-        const len = word(Math.max(1, shownN)).length;
-        const w = 0.16 + len * 0.012, s = held > 0 ? 1 + quiver * 0.12 : 1 + (1 - bubblePop) * 0.8;
-        bubble.scale.set(w * s, w * 0.5 * s, 1);
-        bubble.material.opacity = held > 0 ? 1 : bubblePop;
-        bubble.position.set(0.14 + shake(), 0.4 + w * 0.12 + shake(), 0);
-        bubble.material.rotation = held > 0 ? shake() * 4 : 0;
+      for (const l of legParts) l.shin.rotation.z = -0.04 * swell + Math.sin(t * 60) * tremble * 2;
+      // The forming word: rebuilt each time an A is added, letters wobbling, pushed out of the beak.
+      if (held > 0 && n !== lastN) {
+        if (formed) forming.remove(formed.group);
+        formed = wordMesh(THREE, S, mats, n, 0.016);
+        formed.group.position.x = 0;
+        forming.add(formed.group);
+      }
+      lastN = n;
+      if (held <= 0 && formed) { forming.remove(formed.group); formed = null; }
+      if (formed) {
+        // Laid along the beak, turned so the one holding it reads it, and swelling as the breath grows.
+        const len = formed.letters.length;
+        formed.group.position.set(len * 0.0084 * (1 + k * 0.4), 0.05 + open * 0.01, 0);
+        formed.group.rotation.set(0, -Math.PI / 2 + 0.4, 0.15);
+        formed.group.scale.setScalar(1 + k * 0.4 + quiver * 0.25);
+        for (const L of formed.letters) {
+          L.pivot.position.y = Math.sin(t * 14 - L.i * 0.8) * 0.004 + shake();
+          L.pivot.rotation.z = Math.sin(t * 22 + L.i * 1.7) * 0.15 * (0.4 + k);
+        }
       }
     };
     g.userData.tick(0, {});
-    // Turned a little so the one holding it sees its face in profile: the eye, the beak, the bubble.
+    // Turned a little so the one holding it sees its face in profile: the eye, the beak, the letters.
     const holder = new THREE.Group();
-    g.rotation.y = 0.38;
+    g.rotation.y = 0.42;
     holder.add(g);
     holder.userData = g.userData;
     return holder;
@@ -334,45 +345,27 @@
     constructor(fx) {
       const THREE = (this.THREE = fx.THREE);
       this.fx = fx; this.scene = fx.scene;
-      this.geos = glyphGeos(THREE);
-      const tex = fx.kit.texture(atlas());
-      this.mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.35, side: THREE.FrontSide, depthWrite: true });
-      this.matBoth = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide, depthWrite: true });
+      this.S = shared(THREE);
+      this.mats = letterMats(THREE, this.S);
       this.flying = new Map(); // projectile -> word
       this.loose = [];         // dropped or burst words
       this.feathers = [];
-      this.tmp = new THREE.Vector3();
+      const fs = new THREE.Shape(); fs.moveTo(0, 0.5); fs.quadraticCurveTo(0.24, 0.1, 0.06, -0.5); fs.lineTo(-0.06, -0.5); fs.quadraticCurveTo(-0.22, 0.1, 0, 0.5);
+      this.featherGeo = new THREE.ExtrudeGeometry(fs, { depth: 0.02, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2 });
+      this.featherMat = this.S.toon(0xffffff, 0.35);
+      this.featherInk = this.S.ink(0x111111, 0.03);
     }
 
-    // A word: K, n A's, H, !, ! as planes in a row, centred, along local x; front faces local +z.
-    makeWord(n, h, both) {
-      const THREE = this.THREE, gr = new THREE.Group(), letters = [];
-      const chars = word(n), step = h * 0.6, x0 = -((chars.length - 1) * step) / 2;
-      for (let i = 0; i < chars.length; i++) {
-        const gi = GLYPHS.indexOf(chars[i]);
-        const m = new THREE.Mesh(this.geos[gi], both ? this.matBoth : this.mat);
-        m.scale.setScalar(h);
-        m.position.x = x0 + i * step - (chars[i] === '!' ? step * 0.25 * (i - chars.length + 3) : 0);
-        gr.add(m);
-        letters.push({ m, ch: chars[i], i, x: m.position.x });
-      }
-      return { group: gr, letters, h, n };
+    // Each word that lingers gets its own paint, so it can fade out by itself.
+    fadeMats() {
+      const m = this.mats, c = (x) => { const y = x.clone(); y.transparent = true; return y; };
+      const ink = m.ink.clone(); ink.onBeforeCompile = m.ink.onBeforeCompile; ink.customProgramCacheKey = m.ink.customProgramCacheKey; ink.transparent = true;
+      return { A: m.A.map(c), H: m.H.map(c), ink };
     }
 
-    flight(b) {
-      const THREE = this.THREE, h = 0.32 + b.n * 0.022;
-      const root = new THREE.Group();
-      // Two copies back to back: whoever is behind it or in front of it reads it the right way round.
-      const front = this.makeWord(b.n, h, false), back = this.makeWord(b.n, h, false);
-      back.group.rotation.y = Math.PI;
-      root.add(front.group, back.group);
-      this.scene.add(root);
-      return { root, words: [front, back], h, n: b.n };
-    }
-
-    dispose(root) {
+    dispose(root, mats) {
       this.scene.remove(root);
-      root.traverse((o) => { if (o.material && o.material !== this.mat && o.material !== this.matBoth) o.material.dispose(); });
+      if (mats) for (const x of [...mats.A, ...mats.H, mats.ink]) x.dispose();
     }
 
     floorAt(game, x, y, z) {
@@ -382,48 +375,41 @@
 
     // A missed word comes down and lies flapping; a hit one bursts.
     drop(game, e, burst) {
-      const THREE = this.THREE, M = RH.M, h = 0.32 + e.n * 0.022;
-      const w = this.makeWord(e.n, h, true);
+      const THREE = this.THREE, M = RH.M, h = 0.34 + e.n * 0.022;
+      const mats = this.fadeMats();
+      const w = wordMesh(THREE, this.S, mats, e.n, h);
       const root = new THREE.Group();
-      root.add(w.group);
       this.scene.add(root);
       const fdir = { x: Math.cos(e.a), y: Math.sin(e.a) };
       // The word lies across the line of flight, readable for the one who screamed it.
       const side = { x: -fdir.y, y: fdir.x };
-      const x0 = e.x - (e.nx || 0) * -8, y0 = e.y - (e.ny || 0) * -8;
+      const x0 = e.x + (e.nx || 0) * 8, y0 = e.y + (e.ny || 0) * 8;
       const parts = w.letters.map((L) => {
-        root.remove(w.group);
-        const m = L.m;
-        const px = x0 + (side.x * L.x) / M, py = y0 + (side.y * L.x) / M;
         const p = {
-          m, ch: L.ch, x: px, y: py, z: e.z + rnd(-6, 6),
+          ch: L.ch, x: x0 + (side.x * L.x) / M, y: y0 + (side.y * L.x) / M, z: e.z + rnd(-6, 6),
           vx: (burst ? rnd(-1, 1) * 420 + fdir.x * 200 : rnd(-60, 60) - fdir.x * 40) + (e.nx || 0) * 120,
           vy: (burst ? rnd(-1, 1) * 420 + fdir.y * 200 : rnd(-60, 60) - fdir.y * 40) + (e.ny || 0) * 120,
           vz: burst ? rnd(150, 420) : rnd(20, 120),
-          spin: new THREE.Vector3(rnd(-12, 12), rnd(-12, 12), rnd(-12, 12)), rot: new THREE.Euler(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)),
-          ground: null, ph: rnd(0, TAU), rate: rnd(9, 15), hop: 0,
+          spin: new THREE.Vector3(rnd(-12, 12), rnd(-12, 12), rnd(-12, 12)), rot: new THREE.Euler(-e.a - Math.PI / 2 + rnd(-0.3, 0.3), 0, 0),
+          ground: null, ph: rnd(0, TAU), rate: rnd(9, 15), hop: 0, holder: L.pivot,
         };
+        p.rot.set(rnd(-0.4, 0.4), -e.a - Math.PI / 2 + rnd(-0.3, 0.3), rnd(-0.4, 0.4), 'YXZ');
         p.floor = this.floorAt(game, p.x, p.y, Math.max(p.z, 0));
-        const holder = new THREE.Group();
-        holder.add(m);
-        m.position.set(0, 0, 0);
-        root.add(holder);
-        p.holder = holder;
+        root.add(L.pivot);
+        L.pivot.position.set(0, 0, 0);
         return p;
       });
-      // Each word gets its own material so it can fade out on its own.
-      const mat = this.matBoth.clone();
-      for (const p of parts) p.m.material = mat;
-      this.loose.push({ root, parts, t: 0, life: burst ? 1.1 : rnd(6.5, 8), burst, mat, yaw: -e.a - Math.PI / 2, h });
-      while (this.loose.length > 14) { const o = this.loose.shift(); this.dispose(o.root); }
+      this.loose.push({ root, parts, t: 0, life: burst ? 1.1 : rnd(6.5, 8), burst, mats, yaw: -e.a - Math.PI / 2, h });
+      while (this.loose.length > 14) { const o = this.loose.shift(); this.dispose(o.root, o.mats); }
     }
 
     feather(x, y, z, n) {
       if (this.feathers.length > 60) return;
       const THREE = this.THREE;
       for (let i = 0; i < n; i++) {
-        const m = new THREE.Mesh(this.geos[4], this.matBoth);
-        m.scale.setScalar(rnd(0.05, 0.09));
+        const m = new THREE.Mesh(this.featherGeo, this.featherMat);
+        m.add(new THREE.Mesh(this.featherGeo, this.featherInk));
+        m.scale.setScalar(rnd(0.07, 0.11));
         m.position.set(x, y, z);
         this.scene.add(m);
         this.feathers.push({ m, vx: rnd(-1, 1), vy: rnd(0.4, 1.6), vz: rnd(-1, 1), t: 0, life: rnd(2, 3.2), ph: rnd(0, TAU), spin: rnd(-6, 6) });
@@ -431,7 +417,7 @@
     }
 
     update(game, dt) {
-      const M = RH.M, fx = this.fx;
+      const M = RH.M, fx = this.fx, THREE = this.THREE;
       for (const e of game.events) {
         if (e.type === 'kaahdrop') this.drop(game, e, false);
         else if (e.type === 'kaahhit') {
@@ -445,14 +431,18 @@
           this.feather(m.x, m.y + 0.1, m.z, 1 + Math.floor(e.n / 8));
         }
       }
-      // Words in flight: they grow out of the beak, wave like a shout, and the A's tremble.
+      // Words in flight: they grow out of the beak, rock to show their depth, wave like a shout, and the A's tremble.
       const live = new Set();
       for (const b of game.projectiles) {
         if (b.type !== 'meeuw') continue;
         live.add(b);
         let f = this.flying.get(b);
         if (!f) {
-          f = this.flight(b);
+          const h = 0.34 + b.n * 0.022;
+          f = wordMesh(THREE, this.S, this.mats, b.n, h);
+          f.root = new THREE.Group();
+          f.root.add(f.group);
+          this.scene.add(f.root);
           const p = game.players[b.owner], m = fx.muzzle(p);
           f.off = [m.x - b.ox * M, m.y - b.oz * M, m.z - b.oy * M];
           this.flying.set(b, f);
@@ -460,42 +450,40 @@
         const age = game.time - b.born, travelled = Math.hypot(b.x - b.ox, b.y - b.oy, b.z - b.oz) * M;
         const fade = Math.max(0, 1 - travelled / 5);
         f.root.position.set(b.x * M + f.off[0] * fade, b.z * M + f.off[1] * fade, b.y * M + f.off[2] * fade);
-        // Face back along the flight, standing up, with a little tilt into the climb or the fall.
+        // Front to the one who screamed it, standing up, rocking from side to side so the depth shows.
         const yaw = Math.atan2(b.vy, b.vx), pitch = Math.atan2(b.vz, Math.hypot(b.vx, b.vy));
-        f.root.rotation.set(0, -yaw - Math.PI / 2, 0, 'YXZ');
+        f.root.rotation.set(0, -yaw - Math.PI / 2 + Math.sin(age * 4) * 0.45, 0, 'YXZ');
         f.root.rotateX(pitch * 0.5);
-        f.root.rotateZ(Math.sin(age * 5) * 0.08);
-        const grow = Math.min(1, 0.12 + age * 4);
-        f.root.scale.setScalar(grow);
-        for (const w of f.words) for (const L of w.letters) {
+        f.root.rotateZ(Math.sin(age * 5) * 0.1);
+        f.root.scale.setScalar(Math.min(1, 0.12 + age * 4));
+        f.group.position.y = -f.h * 0.5;
+        for (const L of f.letters) {
           const wave = Math.sin(age * 16 - L.i * 0.7);
-          L.m.position.y = wave * f.h * 0.12;
-          L.m.rotation.z = (L.ch === 'A' ? Math.sin(age * 31 + L.i * 2.1) * 0.18 : wave * 0.06);
-          L.m.scale.setScalar(f.h * (L.ch === 'A' ? 1 + Math.sin(age * 22 + L.i) * 0.08 : 1.06));
+          L.pivot.position.y = wave * f.h * 0.14;
+          L.pivot.rotation.set(Math.sin(age * 9 + L.i) * 0.15, Math.sin(age * 7 + L.i * 1.3) * 0.25, L.ch === 'A' ? Math.sin(age * 31 + L.i * 2.1) * 0.2 : wave * 0.08);
+          L.pivot.scale.setScalar(L.ch === 'A' ? 1 + Math.sin(age * 22 + L.i) * 0.1 : 1.08);
         }
         if (Math.random() < dt * 20) fx.smoke.add(f.root.position.x, f.root.position.y, f.root.position.z, rnd(-0.2, 0.2), rnd(-0.1, 0.2), rnd(-0.2, 0.2), { color: 0xffffff, size: 0.12 + f.n * 0.01, end: 0.4 + f.n * 0.02, life: 0.5, alpha: 0.25, drag: 2, soft: true });
       }
-      for (const [b, f] of this.flying) if (!live.has(b)) { this.dispose(f.root); this.flying.delete(b); }
+      for (const [b, f] of this.flying) if (!live.has(b)) { this.scene.remove(f.root); this.flying.delete(b); }
 
-      // Dropped words: fall, land, then flap on the floor like stranded birds, slower and slower, and fade.
+      // Dropped words: fall, land face up, then flap on the floor like stranded birds, slower and slower, and fade.
       for (let wi = this.loose.length - 1; wi >= 0; wi--) {
         const o = this.loose[wi];
         o.t += dt;
         const left = o.life - o.t;
-        if (left <= 0) { this.dispose(o.root); this.loose.splice(wi, 1); continue; }
-        o.mat.opacity = Math.min(1, left / (o.burst ? 0.6 : 1.5));
-        o.mat.alphaTest = o.mat.opacity < 1 ? 0.02 : 0.35;
+        if (left <= 0) { this.dispose(o.root, o.mats); this.loose.splice(wi, 1); continue; }
+        const op = Math.min(1, left / (o.burst ? 0.6 : 1.5));
+        for (const x of [...o.mats.A, ...o.mats.H, o.mats.ink]) x.opacity = op;
         for (const p of o.parts) {
           const hd = p.holder;
           if (!p.ground) {
             p.vz -= 900 * dt;
             p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-            p.rot.x += p.spin.x * dt; p.rot.y += p.spin.y * dt; p.rot.z += p.spin.z * dt;
+            p.rot.x += p.spin.x * dt * (o.burst ? 1 : 0.4); p.rot.z += p.spin.z * dt * (o.burst ? 1 : 0.4);
             if (!o.burst && p.z <= p.floor + 1) {
               p.z = p.floor + 1;
-              // Lands face up, across the flight line, the way it was screamed.
               p.ground = { t: 0, yaw: o.yaw + rnd(-0.35, 0.35) };
-              p.vx = p.vy = 0;
             }
             hd.position.set(p.x * M, p.z * M, p.y * M);
             hd.rotation.copy(p.rot);
@@ -503,16 +491,15 @@
           }
           const gt = (p.ground.t += dt);
           // Flapping: the letter lifts off the floor from its bottom edge and slaps back down, with hops.
-          const life = Math.max(0, 1 - gt / (o.life * 0.85));
-          const strength = life * life;
+          const strength = Math.pow(Math.max(0, 1 - gt / (o.life * 0.85)), 2);
           const beat = Math.sin(gt * p.rate + p.ph);
-          const lift = Math.max(0, beat) * (0.25 + 0.85 * strength) * (Math.random() < 0.02 ? 1.6 : 1);
+          const lift = Math.max(0, beat) * (0.25 + 0.85 * strength);
           if (beat > 0.95 && strength > 0.2 && Math.random() < 0.1) p.hop = 0.12 * strength;
           p.hop = Math.max(0, p.hop - dt * 0.5);
-          const hop = Math.sin(Math.min(1, p.hop / 0.12) * Math.PI) * 0.06 * strength;
-          // Little shuffles across the floor while it still has strength.
+          const hop = Math.sin(Math.min(1, p.hop / 0.12) * Math.PI) * 0.08 * strength;
           p.x += Math.sin(gt * 3 + p.ph) * 6 * strength * dt; p.y += Math.cos(gt * 2.3 + p.ph) * 6 * strength * dt;
-          hd.position.set(p.x * M, p.floor * M + 0.02 + hop, p.y * M);
+          // Lying on its back, its thickness on the floor.
+          hd.position.set(p.x * M, p.floor * M + o.h * DEPTH * 0.5 + 0.04 + hop, p.y * M);
           hd.rotation.set(0, p.ground.yaw, 0, 'YXZ');
           hd.rotateX(-Math.PI / 2 + lift);
           hd.rotateZ(Math.sin(gt * p.rate * 0.5 + p.ph) * 0.12 * strength);
@@ -532,7 +519,7 @@
     }
   }
 
-  RH.meeuw = { build, countA, word, atlas };
+  RH.meeuw = { build, countA, word };
   RH.MeeuwFx = MeeuwFx;
 
   // ---- sound: the breath, a peep for each new A, and the cry itself, one squawk per A ----
@@ -577,7 +564,8 @@
     };
   }
 
-  // ---- HUD: the cry building up under the crosshair, and a bar up to fifteen seconds ----
+
+  // ---- HUD: a slim breath bar under the crosshair, up to fifteen seconds, with the A count ----
   if (RH.Hud) {
     const H = RH.Hud.prototype, orig = H.update;
     H.update = function (game, view, dt) {
@@ -588,26 +576,25 @@
         if (!pane.kaah && !on) continue;
         if (!pane.kaah) {
           const box = document.createElement('div');
-          box.style.cssText = 'position:absolute;left:50%;top:64%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;z-index:6;opacity:0;transition:opacity .15s';
-          const txt = document.createElement('div');
-          txt.style.cssText = "font:900 italic 34px/1 Impact,'Arial Black',sans-serif;color:#fff;letter-spacing:.02em;-webkit-text-stroke:2px #111;text-shadow:3px 3px 0 #111;white-space:nowrap";
+          box.style.cssText = 'position:absolute;left:50%;top:62%;transform:translate(-50%,-50%);pointer-events:none;z-index:6;opacity:0;transition:opacity .15s;display:flex;align-items:center;gap:8px';
           const bar = document.createElement('div');
-          bar.style.cssText = 'margin:8px auto 0;width:220px;height:7px;border:2px solid #111;background:rgba(255,255,255,.35);border-radius:5px;overflow:hidden';
+          bar.style.cssText = 'width:180px;height:8px;border:2px solid #111;background:rgba(255,255,255,.3);border-radius:6px;overflow:hidden;box-shadow:2px 2px 0 #111';
           const fill = document.createElement('div');
-          fill.style.cssText = 'height:100%;width:0;background:linear-gradient(90deg,#ffd24a,#f6b21b,#ff5a2a)';
+          fill.style.cssText = 'height:100%;width:0;background:linear-gradient(90deg,#ffd63a,#f6a21b,#ff4f2e)';
           bar.appendChild(fill);
-          box.append(txt, bar);
+          const count = document.createElement('div');
+          count.style.cssText = "font:900 italic 18px/1 Impact,'Arial Black',sans-serif;color:#ffd63a;-webkit-text-stroke:1px #111;text-shadow:2px 2px 0 #111;min-width:40px";
+          box.append(bar, count);
           pane.node.appendChild(box);
-          pane.kaah = { box, txt, fill, n: -1 };
+          pane.kaah = { box, fill, count, n: -1 };
         }
         const K = pane.kaah;
         K.box.style.opacity = on ? 1 : 0;
         if (!on) continue;
         const n = countA(me.charge), k = me.charge / HOLD;
-        if (n !== K.n) { K.n = n; K.txt.textContent = word(n); }
-        const shake = k * k * 6;
-        K.txt.style.transform = `translate(${((Math.random() - 0.5) * shake).toFixed(1)}px,${((Math.random() - 0.5) * shake).toFixed(1)}px) scale(${(0.8 + k * 0.5).toFixed(3)})`;
-        K.txt.style.color = k > 0.85 ? '#ffd24a' : '#fff';
+        if (n !== K.n) { K.n = n; K.count.textContent = n + '×A'; }
+        const shake = k * k * 4;
+        K.box.style.transform = `translate(calc(-50% + ${((Math.random() - 0.5) * shake).toFixed(1)}px),calc(-50% + ${((Math.random() - 0.5) * shake).toFixed(1)}px))`;
         K.fill.style.width = (k * 100).toFixed(1) + '%';
       }
     };
