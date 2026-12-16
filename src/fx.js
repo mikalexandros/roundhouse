@@ -714,7 +714,7 @@
             for (let i = 0; i < 10 * dim; i++) this.smoke.add(m.x, m.y, m.z, dir.x * rnd(0.5, 3) + rnd(-0.6, 0.6), rnd(-0.2, 0.9), dir.z * rnd(0.5, 3) + rnd(-0.6, 0.6), { color: 0x6a5a56, size: 0.25, end: 1.1, life: rnd(0.9, 1.4), alpha: 0.4, drag: 2.5, gravity: -0.2, soft: true });
             continue;
           }
-          if (e.weapon === 'bottle') continue;
+          if (e.weapon === 'bottle' || e.weapon === 'meeuw') continue;
           if (e.weapon === 'bone') {
             // A green breath out of the bored-out knee, and a few loose teeth of light.
             const dir = { x: Math.cos(e.a) * Math.cos(e.q), y: Math.sin(e.q), z: Math.sin(e.a) * Math.cos(e.q) };
@@ -1041,7 +1041,9 @@
           this.glows.add(m.x + ox, m.y + oy, m.z + oz, -ox * 5, -oy * 5, -oz * 5, { color: 0xff4a28, size: 0.05, end: 0.02, life: 0.19 });
         }
       }
+      if (this.kit && RH.MeeuwFx) (this.meeuw || (this.meeuw = new RH.MeeuwFx(this))).update(game, dt);
       for (const b of game.projectiles) {
+        if (b.type === 'meeuw') continue;
         const sp = Math.hypot(b.vx, b.vy, b.vz) || 1;
         const ux = b.vx / sp, uy = b.vz / sp, uz = b.vy / sp;
         const travelled = Math.hypot(b.x - b.ox, b.y - b.oy, b.z - b.oz) * M;

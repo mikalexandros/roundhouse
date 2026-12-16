@@ -81,7 +81,7 @@
   }
 
   // How much each shot opens the crosshair, in pixels.
-  const KICK_PX = { pistol: 5, smg: 2.6, shotgun: 12, rifle: 10, launcher: 12, ray: 9, knol: 14, stay: 6, bottle: 2, boogie: 2, yeet: 10, bone: 8 };
+  const KICK_PX = { pistol: 5, smg: 2.6, shotgun: 12, rifle: 10, launcher: 12, ray: 9, knol: 14, stay: 6, bottle: 2, boogie: 2, yeet: 10, bone: 8, meeuw: 7 };
 
   // The plan keeps the arena's shape; a wider or taller map is fitted inside the same box.
   const planScale = (arena) => Math.min(MAP_W / arena.w, MAP_H / arena.h);
@@ -523,7 +523,7 @@
       for (const p of game.pickups) {
         if (!p.active || p.gone) continue;
         g.fillStyle = p.item === 'knol' ? '#ff2a1c' : p.item === 'medkit' ? '#ff5a48' : RH.ITEM_COLOR[p.item] || '#ffd27a';
-        const s = p.item === 'ray' || p.item === 'knol' || p.item === 'stay' || p.item === 'yeet' || p.item === 'bone' ? 8 : 5;
+        const s = p.item === 'ray' || p.item === 'knol' || p.item === 'stay' || p.item === 'yeet' || p.item === 'bone' || p.item === 'meeuw' ? 8 : 5;
         g.fillRect(p.x * k - s / 2, p.y * k - s / 2, s, s);
       }
       // Firing gives your position away.
