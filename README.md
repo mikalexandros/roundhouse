@@ -41,8 +41,8 @@ The middle of the map leans towards the strong stuff. Medkits and the Knol stay 
   robot, arm wave, hype jumps), cross-fading between them. The dancer's camera pulls out in front so they watch
   themselves dance, then swings back just before it ends. The hitboxes follow the dance.
 
-Stay Connected is skinned with a picture repeated over and over: put it in `assets/stay.jpg` (or `.png`, `.webp`)
-and rebuild. Without one it shows a stand-in pattern of eyeballs.
+Stay Connected is skinned with the two photos in `assets/stay.jpg` (a 2 x 2 sheet), repeated over and over as a
+checker of faces. Without that file it shows a stand-in pattern of eyeballs.
 
 Online play uses WebRTC (browser to browser) through [PeerJS](https://peerjs.com) and its free public
 server to introduce the two browsers. Nothing runs on a server of our own. Some strict networks
