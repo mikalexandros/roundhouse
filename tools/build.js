@@ -8,7 +8,7 @@ const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 // The old form "build.js <layout.json> <out.html>" still works: a .json argument is ignored.
 const outFile = process.argv.slice(2).filter((a) => !a.endsWith('.json'))[0] || 'roundhouse.html';
 // Every map that ships; layouts/<name>.json each.
-const MAPS = ['roundhouse', 'beach'];
+const MAPS = ['roundhouse', 'beach', 'base'];
 const layouts = {};
 for (const m of MAPS) layouts[m] = JSON.parse(read(`layouts/${m}.json`));
 // Pictures painted onto the loot. Stay Connected's skin is optional: assets/stay.jpg, .jpeg, .png or .webp.
@@ -18,7 +18,7 @@ const dataUrl = (f) => {
   return `data:${mime};base64,${fs.readFileSync(path.join(root, f)).toString('base64')}`;
 };
 const stayFile = ['jpg', 'jpeg', 'png', 'webp'].map((e) => `assets/stay.${e}`).find((f) => fs.existsSync(path.join(root, f)));
-const files = ['geom', 'skeleton', 'arena', 'sim', 'hazards', 'nav', 'bot', 'art', 'world', 'beach', 'knol', 'loot', 'models', 'body', 'fx', 'haunt', 'bones', 'view', 'hud', 'audio', 'net', 'game'];
+const files = ['geom', 'skeleton', 'arena', 'sim', 'hazards', 'vehicles', 'nav', 'bot', 'vehbot', 'art', 'world', 'beach', 'basemap', 'knol', 'loot', 'models', 'vehmodels', 'body', 'fx', 'haunt', 'bones', 'view', 'vehview', 'hud', 'vehhud', 'audio', 'vehaudio', 'net', 'game'];
 const code = files.map((f) => read(`src/${f}.js`));
 const data = `(globalThis.RH = globalThis.RH || {}).LAYOUTS = ${JSON.stringify(layouts).replace(/</g, '\\u003c')};\nglobalThis.RH.LAYOUT = globalThis.RH.LAYOUTS.roundhouse;\nglobalThis.RH.LOGO_URL = 'data:image/png;base64,${fs.readFileSync(path.join(root, 'assets/kp.png')).toString('base64')}';\nglobalThis.RH.WOLF_URL = '${dataUrl('assets/wolf.png')}';\nglobalThis.RH.STAY_URL = '${stayFile ? dataUrl(stayFile) : ''}';`;
 const scripts = [data, ...code].map((s) => `<script>\n${s}</script>`).join('\n');

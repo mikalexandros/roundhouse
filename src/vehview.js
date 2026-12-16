@@ -1,0 +1,1010 @@
+// Machines on screen: tanks, jets, drones and missile launchers from src/vehicles.js, the
+// ordnance they throw, the smoke, dust, contrails and fire they make, and the cameras a
+// player sees through while driving or flying one.
+//
+// Models come from src/vehmodels.js (RH.vehModels[kind](kit, team) -> { root, anchors,
+// update(state, dt) }, metres, forward +X, up +Y). A plain stand-in is used if that is missing.
+// Sim units: 40 = 1 m, sim (x, y) on the ground, z up; three = (x * M, z * M, y * M).
+(function (RH) {
+  const TAU = Math.PI * 2;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  const follow = (cur, want, rate, dt) => cur + (want - cur) * (1 - Math.exp(-rate * dt));
+  const wrapFollow = (cur, want, rate, dt) => cur + RH.wrapAngle(want - cur) * (1 - Math.exp(-rate * dt));
+
+  // Camera distances (metres) and fields of view.
+  const CAM = {
+    tank: { back: 10.5, up: 3.6, fov: 68, sightFov: 11 },
+    tel: { back: 15, up: 5.2, fov: 66 },
+    jet: { back: 19, up: 4.2, fov: 72 },
+    drone: { fov: 74, zoomFov: 22 },
+  };
+
+  class VehView {
+    constructor(THREE, scene, kit, fx, arena, world) {
+      this.THREE = THREE;
+      this.scene = scene;
+      this.kit = kit;
+      this.fx = fx;
+      this.arena = arena;
+      this.world = world;
+      this.models = new Map();
+      this.ords = new Map();
+      this.cams = [0, 1].map(() => ({ on: false, x: 0, y: 0, z: 0, aim: 0, pitch: 0, roll: 0, fov: 70, shake: 0, kind: '', mode: 0, sight: 0, missile: 0 }));
+      this.time = 0;
+      const M = RH.M;
+      // Own particle pools: the base's machines make far more smoke than a gunfight.
+      const soft = kit.texture(RH.art.puff(false));
+      this.glows = RH.fxParticles(THREE, 2600, true, soft);
+      this.smoke = RH.fxParticles(THREE, 4200, false, kit.texture(RH.art.smoke()), scene.userData.smokeLight || 1);
+      this.sparks = RH.fxStreaks(THREE, 600);
+      scene.add(this.smoke.points, this.glows.points, this.sparks.lines);
+
+      // Tracers for shells and bullets: a stretched additive box per round in flight.
+      const box = new THREE.BoxGeometry(1, 1, 1);
+      this.tracerGeo = box;
+      this.tracerPool = [];
+      for (let i = 0; i < 160; i++) {
+        const m = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: 0xffc060, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+        m.visible = false;
+        m.frustumCulled = false;
+        scene.add(m);
+        this.tracerPool.push(m);
+      }
+
+      // Parachutes for ejected pilots.
+      this.chutes = [0, 1].map((id) => this.makeChute(id));
+
+      // Ground markers: where a launcher is aiming (seen only by its driver) and where a
+      // missile is coming down (seen by everyone: the base's warning radar paints it).
+      this.reticle = this.makeRing(0x40ff70, 0.9);
+      this.reticle.visible = false;
+      this.impactRings = [this.makeRing(0xff2a18, 0.8), this.makeRing(0xff2a18, 0.8)];
+      for (const r of this.impactRings) r.visible = false;
+
+      // A smoke screen: clouds kept alive from game.vsmokes.
+      this.smokeEmit = 0;
+      // Mushroom clouds still rising.
+      this.mushrooms = [];
+      this.fires = [];
+      this.far = world.far || Math.max(600, (arena.air ? Math.max(arena.air.w, arena.air.h) : arena.w * 3) * M * 1.1);
+      this.tmpV = new THREE.Vector3();
+      this.tmpQ = new THREE.Quaternion();
+      this.tmpM = new THREE.Matrix4();
+    }
+
+    // ---- Small builders -------------------------------------------------------------------------
+    makeRing(color, opacity) {
+      const THREE = this.THREE;
+      const g = new THREE.Group();
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 72), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.AdditiveBlending }));
+      ring.rotation.x = -Math.PI / 2;
+      g.add(ring);
+      const inner = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.5, 48), ring.material);
+      inner.rotation.x = -Math.PI / 2;
+      g.add(inner);
+      // Cross hairs.
+      for (let i = 0; i < 4; i++) {
+        const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.025), ring.material);
+        bar.rotation.x = -Math.PI / 2;
+        bar.rotation.z = (i * Math.PI) / 2;
+        const a = (i * Math.PI) / 2;
+        bar.position.set(Math.cos(a) * 0.72, 0, Math.sin(a) * 0.72);
+        bar.rotation.set(-Math.PI / 2, 0, -a);
+        g.add(bar);
+      }
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 72), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.12, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
+      disc.rotation.x = -Math.PI / 2;
+      g.add(disc);
+      g.userData.ring = ring; g.userData.disc = disc;
+      g.renderOrder = 5;
+      this.scene.add(g);
+      return g;
+    }
+
+    makeChute(id) {
+      const THREE = this.THREE;
+      const g = new THREE.Group();
+      // A ribbed canopy: a squashed half-dome of alternating panels, with lines to the harness.
+      const team = id ? 0x3a78d8 : 0xd84a3a;
+      const panels = 16;
+      for (let i = 0; i < panels; i++) {
+        const geo = new THREE.SphereGeometry(3.6, 3, 8, (i / panels) * TAU, TAU / panels, 0, Math.PI * 0.42);
+        const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: i % 2 ? team : 0xe8e2d4, roughness: 0.9, side: THREE.DoubleSide }));
+        m.scale.y = 0.6;
+        m.castShadow = true;
+        g.add(m);
+      }
+      const pts = [];
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * TAU;
+        pts.push(new THREE.Vector3(Math.cos(a) * 3.2, 0.9, Math.sin(a) * 3.2), new THREE.Vector3(0, -5.2, 0));
+      }
+      const lines = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x2a2a2a }));
+      g.add(lines);
+      g.visible = false;
+      g.userData.open = 0;
+      this.scene.add(g);
+      return g;
+    }
+
+    // A crude stand-in if vehmodels.js is missing.
+    standIn(kind, team) {
+      const THREE = this.THREE;
+      const g = new THREE.Group();
+      const S = { tank: [7.6, 2.4, 3.6], jet: [15, 2.2, 3], drone: [0.9, 0.3, 0.9], tel: [12, 3, 3] }[kind] || [2, 2, 2];
+      const m = new THREE.Mesh(new THREE.BoxGeometry(S[0], S[1], S[2]), new THREE.MeshStandardMaterial({ color: team ? 0x4a5a40 : 0x5a5040, roughness: 0.8 }));
+      m.position.y = S[1] / 2;
+      m.castShadow = true;
+      g.add(m);
+      if (kind === 'jet') {
+        const w = new THREE.Mesh(new THREE.BoxGeometry(4, 0.2, 11), m.material);
+        w.position.y = 1.2;
+        g.add(w);
+      }
+      return { root: g, anchors: {}, update() {} };
+    }
+
+    // World position (three, metres) of a model anchor, or of a local offset if missing.
+    anchor(entry, name, fallback) {
+      const a = entry.model.anchors && entry.model.anchors[name];
+      const v = new this.THREE.Vector3();
+      if (a && a.isObject3D) return a.getWorldPosition(v);
+      if (a && a.isVector3) return v.copy(a).applyMatrix4(entry.model.root.matrixWorld);
+      if (fallback) return v.set(fallback[0], fallback[1], fallback[2]).applyMatrix4(entry.model.root.matrixWorld);
+      return v.copy(entry.model.root.position);
+    }
+
+    // ---- Machines -----------------------------------------------------------------------------
+    entry(v) {
+      let e = this.models.get(v.id);
+      if (e && e.kind === v.kind) return e;
+      const team = v.side === undefined ? 0 : v.side;
+      const make = RH.vehModels && RH.vehModels[v.kind];
+      let model;
+      try { model = make ? make(this.kit, team) : this.standIn(v.kind, team); } catch (err) { console.error(err); model = this.standIn(v.kind, team); }
+      model.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      this.scene.add(model.root);
+      e = {
+        kind: v.kind, model, version: v.version,
+        x: v.x, y: v.y, z: v.z, yaw: v.yaw, pitch: 0, roll: 0, pv: 0, rv: 0, tur: 0, gun: 0, recoil: 0,
+        trackL: 0, trackR: 0, wheel: 0, rotor: 0, flapT: 0, gear: 1, canopy: 0, hatch: 0, smoothE: 0, burn: 0,
+        lastSpeed: 0, emitT: 0, dustT: 0, pylonsFired: 0, fwdLag: 0, dead: false, deadT: 0, smokeT: 0,
+      };
+      this.models.set(v.id, e);
+      return e;
+    }
+
+    // Called once per frame before rendering any view.
+    update(game, dt) {
+      const M = RH.M;
+      this.time += dt;
+      const t = this.time;
+      if (!game.vehicles) return;
+      for (const ev of game.events) this.event(game, ev);
+
+      for (const v of game.vehicles) {
+        const e = this.entry(v);
+        if (e.version !== v.version) {
+          // A fresh machine on its pad: snap there, clear the wreck look.
+          e.version = v.version; e.x = v.x; e.y = v.y; e.z = v.z; e.yaw = v.yaw; e.dead = false; e.deadT = 0; e.pv = e.rv = e.pitch = e.roll = 0;
+        }
+        // Smooth what arrives in jumps over the wire; snap if it is far.
+        const jump = Math.hypot(v.x - e.x, v.y - e.y, v.z - e.z);
+        const k = jump > 600 || !game.guest ? 1 : 1 - Math.exp(-dt * 18);
+        e.x += (v.x - e.x) * k; e.y += (v.y - e.y) * k; e.z += (v.z - e.z) * k;
+        e.yaw = jump > 600 || !game.guest ? v.yaw : wrapFollow(e.yaw, v.yaw, 18, dt);
+        if (!v.alive && !e.dead) { e.dead = true; e.deadT = 0; }
+        if (e.dead) e.deadT += dt;
+        const fn = this['pose_' + v.kind];
+        if (fn) fn.call(this, e, v, game, dt, t);
+        e.model.root.updateMatrixWorld(true);
+        this.emitFor(e, v, game, dt, t);
+      }
+      this.updateOrdnance(game, dt);
+      this.updateSmokeScreens(game, dt);
+      this.updateMushrooms(dt);
+      this.updateChutes(game, dt);
+      this.updateRings(game, dt);
+      this.glows.update(dt);
+      this.smoke.update(dt);
+      this.sparks.update(dt);
+    }
+
+    place(e, z) {
+      const M = RH.M;
+      e.model.root.position.set(e.x * M, (z === undefined ? e.z : z) * M, e.y * M);
+    }
+
+    // Ground machines: yaw from the sim; nose dip and squat from acceleration and braking, lean
+    // in turns, all on springs so a stop rocks the hull forward and back.
+    springBody(e, v, dt, mass) {
+      const speed = v.speed || 0;
+      const acc = (speed - e.lastSpeed) / Math.max(dt, 1e-3);
+      e.lastSpeed = speed;
+      const wantP = RH.clamp(acc / 2600, -0.06, 0.06) * mass;
+      const wantR = RH.clamp(-(v.turnRate || 0) * speed / 4000, -0.05, 0.05) * mass;
+      // Damped springs: stiff enough to settle in under a second.
+      const kS = 60, kD = 9;
+      e.pv += ((wantP - e.pitch) * kS - e.pv * kD) * dt; e.pitch += e.pv * dt;
+      e.rv += ((wantR - e.roll) * kS - e.rv * kD) * dt; e.roll += e.rv * dt;
+      // Firing kicks the hull back.
+      if (e.kick) { e.pv += e.kick * Math.cos(e.tur || 0); e.rv -= e.kick * Math.sin(e.tur || 0); e.kick = 0; }
+      // Rough ground: a little rumble with speed.
+      const rumble = Math.min(1, Math.abs(speed) / 500) * 0.006;
+      return { p: e.pitch + Math.sin(this.time * 23 + e.x * 0.01) * rumble, r: e.roll + Math.sin(this.time * 17.3) * rumble };
+    }
+
+    orient(e, yaw, pitch, roll) {
+      // Model: forward +X, up +Y, right +Z. Sim yaw a turns +X toward +Z (sim +y).
+      const r = e.model.root;
+      r.rotation.order = 'YZX';
+      r.rotation.set(roll, -yaw, pitch);
+    }
+
+    pose_tank(e, v, game, dt) {
+      const b = e.dead ? { p: 0, r: 0 } : this.springBody(e, v, dt, 1);
+      this.place(e);
+      this.orient(e, e.yaw, b.p, b.r);
+      e.tur = wrapFollow(e.tur, v.tur || 0, 30, dt);
+      e.gun = follow(e.gun, v.gun || 0, 30, dt);
+      e.recoil = Math.max(0, e.recoil - dt * 2.2);
+      // Tracks run with the ground; the sim keeps the distance each side has rolled.
+      e.trackL = v.trackL || 0; e.trackR = v.trackR || 0;
+      e.hatch = follow(e.hatch, v.driver >= 0 ? 0 : 1, 3, dt);
+      e.model.update({
+        turret: e.tur, gun: e.gun, recoil: e.recoil, trackL: e.trackL * RH.M, trackR: e.trackR * RH.M, speed: (v.speed || 0) * RH.M, accel: (v.accel || 0) * RH.M,
+        dmg: 1 - v.hp / v.maxHp, dead: e.dead, hatch: e.hatch, time: this.time, smoke: v.smokeCd > 20,
+      }, dt);
+    }
+
+    pose_tel(e, v, game, dt) {
+      const b = e.dead ? { p: 0, r: 0 } : this.springBody(e, v, dt, 0.7);
+      this.place(e);
+      this.orient(e, e.yaw, b.p, b.r);
+      e.wheel += (v.speed || 0) * RH.M * dt / 0.55;
+      e.steer = follow(e.steer || 0, RH.clamp((v.turnRate || 0) * 1.4, -0.5, 0.5), 6, dt);
+      e.erect = follow(e.erect || 0, v.erect || 0, 8, dt);
+      e.rig = follow(e.rig || 0, v.rig || 0, 4, dt);
+      e.model.update({ erect: e.erect, outriggers: e.rig, loaded: !!v.loaded && v.missile < 0 || !!v.loaded, wheel: e.wheel, steer: e.steer, dmg: 1 - v.hp / v.maxHp, dead: e.dead, time: this.time, lights: v.mode ? 1 : 0 }, dt);
+    }
+
+    pose_drone(e, v, game, dt) {
+      this.place(e);
+      // Tilts into its motion like a real quad: pitch toward travel, roll into strafes.
+      const c = Math.cos(e.yaw), s = Math.sin(e.yaw);
+      const fwd = (v.vx * c + v.vy * s) / 560, side = (-v.vx * s + v.vy * c) / 560;
+      const tumble = v.alive ? 0 : e.deadT * 4;
+      e.pitch = follow(e.pitch, v.alive ? -RH.clamp(fwd, -1, 1) * 0.35 : tumble, 6, dt);
+      e.roll = follow(e.roll, v.alive ? RH.clamp(side, -1, 1) * 0.35 : tumble * 0.6, 6, dt);
+      this.orient(e, e.yaw, e.pitch, e.roll);
+      e.rotor = (e.rotor + (v.rotor || 0) * dt * 90) % TAU;
+      const gim = RH.wrapAngle((v.cam || 0) - e.yaw);
+      e.model.update({ rotor: e.rotor, spin: v.rotor || 0, gimbal: v.camP || 0, gimbalYaw: gim, grenades: v.grenades, time: this.time, dead: e.dead, docked: v.docked, light: v.driver >= 0 ? 1 : 0 }, dt);
+    }
+
+    pose_jet(e, v, game, dt) {
+      const THREE = this.THREE;
+      this.place(e);
+      // The sim keeps the jet's own frame: f nose, u canopy; right = f x u in three's axes.
+      const f = v.f || [Math.cos(v.yaw), Math.sin(v.yaw), 0], u = v.u || [0, 0, 1];
+      const F = new THREE.Vector3(f[0], f[2], f[1]).normalize();
+      let U = new THREE.Vector3(u[0], u[2], u[1]);
+      U.addScaledVector(F, -U.dot(F)).normalize();
+      if (!Number.isFinite(U.x) || U.lengthSq() < 0.5) U.set(0, 1, 0);
+      const R = new THREE.Vector3().crossVectors(F, U).normalize();
+      this.tmpM.makeBasis(F, U, R);
+      const q = this.tmpQ.setFromRotationMatrix(this.tmpM);
+      if (!e.q) e.q = q.clone();
+      // On a guest the frame arrives 20 times a second: slerp toward it.
+      e.q.slerp(q, game.guest ? 1 - Math.exp(-dt * 20) : 1);
+      e.model.root.quaternion.copy(e.q);
+      e.gear = follow(e.gear, v.gear || 0, 6, dt);
+      e.wheel += (v.ground ? v.speed : 0) * RH.M * dt / 0.4;
+      const air = !v.ground;
+      e.flapT = follow(e.flapT, air ? (v.speed < 1600 && v.gear > 0.2 ? 0.5 : 0) : (v.throttle > 0.5 ? 0.35 : 0.15), 3, dt);
+      e.canopy = follow(e.canopy, v.driver < 0 && v.ground && v.speed < 40 ? 1 : 0, 2.2, dt);
+      e.ail = follow(e.ail || 0, v.ail || 0, 14, dt);
+      e.elev = follow(e.elev || 0, v.elev || 0, 14, dt);
+      e.rud = follow(e.rud || 0, v.rud || 0, 14, dt);
+      e.throttle = follow(e.throttle || 0, v.throttle || 0, 4, dt);
+      e.burnerV = follow(e.burnerV || 0, v.burner || 0, 6, dt);
+      e.brake = follow(e.brake || 0, v.ground && v.throttle < 0.05 && v.speed > 200 ? 1 : 0, 4, dt);
+      e.model.update({
+        gear: e.gear, aileron: e.ail, elevator: e.elev, rudder: e.rud, flaps: e.flapT, airbrake: e.brake, throttle: e.throttle, burner: e.burnerV,
+        canopy: e.canopy, wheel: e.wheel, missiles: v.missiles, bombs: v.bombs, time: this.time, dmg: 1 - v.hp / v.maxHp, dead: e.dead, pilot: v.driver >= 0,
+      }, dt);
+    }
+
+    // ---- Exhaust, dust, vapour, fire ------------------------------------------------------------
+    emitFor(e, v, game, dt, t) {
+      const M = RH.M, root = e.model.root;
+      const hpK = v.hp / v.maxHp;
+      // Damage: thin grey smoke under half, black smoke and flames when nearly gone, a pyre when dead.
+      if (v.alive && hpK < 0.55 && Math.random() < dt * (hpK < 0.2 ? 40 : 14)) {
+        const p = root.position;
+        const up = v.kind === 'drone' ? 0.1 : v.kind === 'jet' ? 0.6 : 2.2;
+        const dark = hpK < 0.25;
+        this.smoke.add(p.x + rnd(-0.6, 0.6), p.y + up, p.z + rnd(-0.6, 0.6), rnd(-0.3, 0.3) - v.vx * M * 0.2, rnd(1.2, 2.4), rnd(-0.3, 0.3) - v.vy * M * 0.2,
+          { color: dark ? pick([0x141210, 0x1e1a16]) : pick([0x5a5650, 0x6a665e]), size: 0.8, end: dark ? 5 : 3.2, life: rnd(2, 3.6), alpha: dark ? 0.75 : 0.45, drag: 0.5, gravity: -0.3, soft: true });
+        if (hpK < 0.2) this.glows.add(p.x + rnd(-0.5, 0.5), p.y + up, p.z + rnd(-0.5, 0.5), rnd(-0.3, 0.3), rnd(1, 2.5), rnd(-0.3, 0.3), { color: pick([0xff7020, 0xff9a30, 0xff5010]), size: rnd(0.6, 1.1), end: 0.1, life: rnd(0.3, 0.6), drag: 1 });
+      }
+      if (!v.alive) {
+        // The wreck burns: a column of black smoke, flames licking at the base, sparks now and then.
+        const p = root.position;
+        const fade = RH.clamp(1 - e.deadT / 26, 0.15, 1);
+        if (Math.random() < dt * 30 * fade) this.smoke.add(p.x + rnd(-1, 1), p.y + 1.5, p.z + rnd(-1, 1), rnd(-0.4, 0.4) + 0.4, rnd(2, 3.5), rnd(-0.4, 0.4), { color: pick([0x0e0c0a, 0x1a1612, 0x24201a]), size: 1.4, end: rnd(7, 10), life: rnd(4, 7), alpha: 0.8 * fade, drag: 0.35, gravity: -0.35, soft: true });
+        if (Math.random() < dt * 34 * fade) this.glows.add(p.x + rnd(-1.4, 1.4), p.y + rnd(0.4, 1.6), p.z + rnd(-1.4, 1.4), rnd(-0.3, 0.3), rnd(1.5, 3), rnd(-0.3, 0.3), { color: pick([0xff6a18, 0xff9030, 0xffb040, 0xff4a10]), size: rnd(0.9, 1.8), end: 0.2, life: rnd(0.35, 0.7), drag: 0.8 });
+        if (Math.random() < dt * 3 * fade) this.sparks.add(p.x, p.y + 1, p.z, rnd(-3, 3), rnd(3, 7), rnd(-3, 3), { color: 0xff8030, life: rnd(0.6, 1.2), len: 0.03 });
+        if (Math.random() < dt * 4 * fade) this.fx.light(p.x, p.y + 1.6, p.z, 0xff7020, 40 * fade, 0.35);
+        return;
+      }
+      const fn = this['emit_' + v.kind];
+      if (fn) fn.call(this, e, v, game, dt, t);
+    }
+
+    emit_tank(e, v, game, dt) {
+      const M = RH.M;
+      const speed = Math.abs(v.speed || 0), throttle = RH.clamp(Math.abs(v.accel || 0) / 600 + speed / 700, 0, 1);
+      // Diesel exhaust: a puff each stroke, black when the throttle opens.
+      e.emitT -= dt;
+      if (e.emitT <= 0) {
+        e.emitT = 0.09 - throttle * 0.04;
+        for (const side of ['exhaustL', 'exhaustR']) {
+          const p = this.anchor(e, side, [-3.6, 1.6, side === 'exhaustL' ? -1.2 : 1.2]);
+          const back = -1, c = Math.cos(e.yaw), s = Math.sin(e.yaw);
+          this.smoke.add(p.x, p.y, p.z, c * back * 0.8 + rnd(-0.2, 0.2), 0.6 + rnd(0, 0.4), s * back * 0.8 + rnd(-0.2, 0.2),
+            { color: throttle > 0.6 ? 0x1a1816 : 0x3a3834, size: 0.25, end: 1.6 + throttle, life: rnd(0.8, 1.4), alpha: 0.18 + throttle * 0.35, drag: 1.4, gravity: -0.4, soft: true });
+          if (throttle > 0.4) this.glows.add(p.x, p.y, p.z, 0, 0.2, 0, { color: 0x8a6040, size: 0.05, end: 0.01, life: 0.08, alpha: 0.5 });
+        }
+      }
+      // Dust kicked up by the tracks, thrown back and up, heavier in turns.
+      e.dustT -= dt * (speed / 260 + Math.abs(v.turnRate || 0) * 1.5);
+      if (e.dustT <= 0) {
+        e.dustT = 0.05;
+        const c = Math.cos(e.yaw), s = Math.sin(e.yaw);
+        for (const side of [-1, 1]) {
+          const lx = -3.2, lz = side * 1.6;
+          const p = e.model.root.position;
+          const x = p.x + c * lx - s * lz, z = p.z + s * lx + c * lz;
+          this.smoke.add(x + rnd(-0.3, 0.3), 0.3, z + rnd(-0.3, 0.3), -c * speed * M * 0.12 + rnd(-0.5, 0.5), rnd(0.6, 1.4), -s * speed * M * 0.12 + rnd(-0.5, 0.5),
+            { color: pick([0x8a7a62, 0x9a8a70, 0x7a6c58]), size: 0.6, end: rnd(2.8, 4), life: rnd(1.4, 2.4), alpha: 0.35, drag: 1.6, gravity: -0.05, soft: true });
+        }
+      }
+    }
+
+    emit_tel(e, v, game, dt) {
+      const speed = Math.abs(v.speed || 0);
+      e.emitT -= dt;
+      if (e.emitT <= 0) {
+        e.emitT = 0.12;
+        const p = this.anchor(e, 'cab', [4.8, 3.4, -1.3]);
+        this.smoke.add(p.x, p.y + 0.8, p.z, rnd(-0.2, 0.2), 1.2, rnd(-0.2, 0.2), { color: speed > 100 ? 0x24221e : 0x4a4640, size: 0.2, end: 1.4, life: 1.1, alpha: 0.3, drag: 1, gravity: -0.4, soft: true });
+      }
+      if (speed > 60 && Math.random() < dt * speed / 25) {
+        const p = e.model.root.position, c = Math.cos(e.yaw), s = Math.sin(e.yaw);
+        const lx = rnd(-5, 4), side = Math.random() < 0.5 ? -1.5 : 1.5;
+        this.smoke.add(p.x + c * lx - s * side, 0.3, p.z + s * lx + c * side, rnd(-0.4, 0.4), rnd(0.5, 1), rnd(-0.4, 0.4), { color: 0x8a7a62, size: 0.6, end: 3, life: 1.8, alpha: 0.3, drag: 1.5, soft: true });
+      }
+      // A missile ready on the rail breathes off cold oxidiser vapour.
+      if (v.loaded && (v.erect || 0) > 0.9 && Math.random() < dt * 8) {
+        const p = this.anchor(e, 'missileBase', [-4, 3, 0]);
+        this.smoke.add(p.x + rnd(-0.4, 0.4), p.y + rnd(0, 6), p.z + rnd(-0.4, 0.4), rnd(-0.2, 0.2), -0.4, rnd(-0.2, 0.2), { color: 0xd8dce0, size: 0.4, end: 1.6, life: 1.4, alpha: 0.3, drag: 1, gravity: 0.6, soft: true });
+      }
+    }
+
+    emit_drone(e, v, game, dt) {
+      // Rotor wash: dust rings under it when low and spinning.
+      const h = v.z * RH.M;
+      if ((v.rotor || 0) > 0.3 && h < 6 && Math.random() < dt * 40 * (1 - h / 6)) {
+        const p = e.model.root.position, a = rnd(0, TAU), r = rnd(0.3, 1.2);
+        this.smoke.add(p.x + Math.cos(a) * r, 0.1, p.z + Math.sin(a) * r, Math.cos(a) * 3, 0.15, Math.sin(a) * 3, { color: 0x9a8a72, size: 0.25, end: 1.4, life: 0.8, alpha: 0.25, drag: 2.5, soft: true });
+      }
+      // The nav lights blink.
+      if (v.driver >= 0 && Math.floor(this.time * 1.5) !== Math.floor((this.time - dt) * 1.5)) {
+        const p = e.model.root.position;
+        this.glows.add(p.x, p.y - 0.05, p.z, 0, 0, 0, { color: v.side ? 0x40a0ff : 0xff4030, size: 0.12, end: 0.04, life: 0.12 });
+      }
+    }
+
+    emit_jet(e, v, game, dt) {
+      const M = RH.M;
+      const nozzle = this.anchor(e, 'nozzle', [-7.4, 1.1, 0]);
+      const f = v.f || [1, 0, 0];
+      const F = { x: f[0], y: f[2], z: f[1] };
+      const vel = { x: v.vx * M, y: v.vz * M, z: v.vy * M };
+      const thr = v.throttle || 0, burner = v.burner || 0;
+      // Heat shimmer and a faint grey trail; afterburner: shock diamonds glow and an orange core.
+      if (Math.random() < dt * (20 + thr * 40)) {
+        this.smoke.add(nozzle.x - F.x * 1.2, nozzle.y - F.y * 1.2, nozzle.z - F.z * 1.2, vel.x * 0.2 - F.x * 4, vel.y * 0.2 - F.y * 4, vel.z * 0.2 - F.z * 4,
+          { color: 0x6a6660, size: 0.4, end: 2.4 + thr * 2, life: rnd(0.6, 1.2), alpha: 0.06 + thr * 0.1, drag: 1.5, soft: true });
+      }
+      if (burner > 0.1) {
+        for (let i = 0; i < 3; i++) {
+          const d = 0.8 + i * 1.3;
+          this.glows.add(nozzle.x - F.x * d, nozzle.y - F.y * d, nozzle.z - F.z * d, vel.x * 0.9, vel.y * 0.9, vel.z * 0.9, { color: i ? 0xff7a30 : 0xffd8a0, size: (1.2 - i * 0.25) * burner, end: 0.2, life: 0.06, alpha: 0.9 * burner });
+        }
+        if (Math.random() < dt * 4) this.fx.light(nozzle.x - F.x * 2, nozzle.y - F.y * 2, nozzle.z - F.z * 2, 0xff8a40, 60 * burner, 0.15);
+      }
+      // Vapour off the wingtips in hard pulls, and a condensation cone near the speed of sound.
+      const g = v.g || 1;
+      if (!v.ground && g > 4.5) {
+        const k = RH.clamp((g - 4.5) / 4, 0, 1);
+        for (const tip of ['tipL', 'tipR']) {
+          if (Math.random() > dt * 60 * k) continue;
+          const p = this.anchor(e, tip, [-2.5, 1.2, tip === 'tipL' ? -4.8 : 4.8]);
+          this.smoke.add(p.x, p.y, p.z, vel.x * 0.05, vel.y * 0.05, vel.z * 0.05, { color: 0xf0f4f8, size: 0.12, end: 0.5, life: 0.7 + k * 0.5, alpha: 0.55 * k, drag: 0.6, soft: true });
+        }
+        if (g > 6.5 && Math.random() < dt * 30 * k) {
+          // Vapour over the wing in the pull.
+          const p = e.model.root.position;
+          const U = v.u ? { x: v.u[0], y: v.u[2], z: v.u[1] } : { x: 0, y: 1, z: 0 };
+          this.smoke.add(p.x + U.x * 1.2 + rnd(-1, 1), p.y + U.y * 1.2, p.z + U.z * 1.2 + rnd(-1, 1), vel.x * 0.6, vel.y * 0.6, vel.z * 0.6, { color: 0xf4f6f8, size: 1.2, end: 2.4, life: 0.25, alpha: 0.35 * k, drag: 2, soft: true });
+        }
+      }
+      const speed = Math.hypot(v.vx, v.vy, v.vz);
+      if (!v.ground && speed > 2600 && Math.random() < dt * 30) {
+        const p = e.model.root.position;
+        this.smoke.add(p.x + F.x * 2, p.y + F.y * 2, p.z + F.z * 2, vel.x * 0.85, vel.y * 0.85, vel.z * 0.85, { color: 0xf8fafc, size: 2.4, end: 3.6, life: 0.2, alpha: 0.18, drag: 1, soft: true });
+      }
+      // Low over the ground: the jet blast whips up dust.
+      const h = v.z * M;
+      if (thr > 0.3 && h < 12 && Math.random() < dt * 40 * thr * (1 - h / 12)) {
+        const x = nozzle.x - F.x * 4, z = nozzle.z - F.z * 4;
+        this.smoke.add(x + rnd(-1, 1), 0.2, z + rnd(-1, 1), -F.x * 8 + rnd(-2, 2), rnd(0.4, 1.2), -F.z * 8 + rnd(-2, 2), { color: 0x8a7e6c, size: 0.8, end: 4, life: rnd(1, 1.8), alpha: 0.3, drag: 1.6, soft: true });
+      }
+      // Touchdown: a puff of tyre smoke.
+      if (e.touch) {
+        e.touch = 0;
+        const p = e.model.root.position;
+        for (let i = 0; i < 12; i++) this.smoke.add(p.x + rnd(-1.5, 1.5), 0.2, p.z + rnd(-1.5, 1.5), vel.x * 0.3 + rnd(-1, 1), rnd(0.3, 1), vel.z * 0.3 + rnd(-1, 1), { color: 0xd8d4cc, size: 0.5, end: 2.2, life: rnd(1, 1.8), alpha: 0.45, drag: 1.5, soft: true });
+      }
+    }
+
+    // ---- Events ---------------------------------------------------------------------------------
+    event(game, ev) {
+      const M = RH.M;
+      const X = (ev.x || 0) * M, Y = (ev.z || 0) * M, Z = (ev.y || 0) * M;
+      switch (ev.type) {
+        case 'vfire': this.muzzle(game, ev, X, Y, Z); break;
+        case 'vboom': {
+          const r = (ev.r || 200) * M;
+          this.blast(X, Y, Z, r, ev.weapon);
+          break;
+        }
+        case 'vdestroy': this.destroyed(game, ev, X, Y, Z); break;
+        case 'vcrash': this.blast(X, Math.max(0.3, Y), Z, 7, 'crash'); break;
+        case 'vintercept': this.blast(X, Y, Z, 9, 'intercept'); break;
+        case 'icbmhit': this.mushroom(X, Z, (ev.r || 660) * M); break;
+        case 'icbm': this.launchCloud(game, ev); break;
+        case 'vimpact': this.impact(ev, X, Y, Z); break;
+        case 'vhit': {
+          // Metal struck: sparks off the armour.
+          const n = ev.weapon === 'shell' || ev.weapon === 'aam' ? 0 : 10;
+          for (let i = 0; i < n; i++) this.sparks.add(X, Y, Z, rnd(-4, 4), rnd(0, 5), rnd(-4, 4), { color: 0xffc070, life: rnd(0.15, 0.4), len: 0.02 });
+          if (n) this.glows.add(X, Y, Z, 0, 0, 0, { color: 0xfff0c0, size: 0.35, end: 0.05, life: 0.06 });
+          break;
+        }
+        case 'vland': { const e = this.models.get(ev.vid); if (e) e.touch = 1; break; }
+        case 'vsmoke': this.smokeLaunch(game, ev); break;
+        case 'eject': {
+          // Canopy away and the seat's rocket: a flash, a smoke streak straight up.
+          for (let i = 0; i < 20; i++) this.smoke.add(X + rnd(-0.3, 0.3), Y - i * 0.4, Z + rnd(-0.3, 0.3), rnd(-0.4, 0.4), rnd(0, 1), rnd(-0.4, 0.4), { color: 0xcac6be, size: 0.4, end: 2, life: rnd(1.5, 3), alpha: 0.5, drag: 1, soft: true });
+          this.glows.add(X, Y, Z, 0, -2, 0, { color: 0xffc070, size: 2.2, end: 0.3, life: 0.25 });
+          this.fx.light(X, Y, Z, 0xffa040, 80, 0.3);
+          break;
+        }
+        case 'vdrop': break;
+        case 'vbump': {
+          for (let i = 0; i < 8; i++) this.smoke.add(X + rnd(-1, 1), 0.3, Z + rnd(-1, 1), rnd(-1.5, 1.5), rnd(0.3, 1.2), rnd(-1.5, 1.5), { color: 0x8a7a62, size: 0.5, end: 2.4, life: 1.4, alpha: 0.35, drag: 1.8, soft: true });
+          break;
+        }
+        case 'vspawn': break;
+        case 'vwreckland': this.blast(X, 0.5, Z, 5, 'crash'); break;
+        default: break;
+      }
+    }
+
+    muzzle(game, ev, X, Y, Z) {
+      const dx = ev.dx || 0, dy = ev.dz || 0, dz = ev.dy || 0;
+      const e = this.models.get(ev.vid);
+      switch (ev.weapon) {
+        case 'shell': {
+          // The main gun: a white-hot flash, a fireball shoved out the bore, a dust ring blown off
+          // the ground, the muzzle brake's side jets, and a long lingering grey cloud.
+          this.fx.light(X, Y, Z, 0xffb060, 260, 0.18, true);
+          this.fx.sprite(X + dx * 1.5, Y + dy * 1.5, Z + dz * 1.5, 0xfff0d0, 1.5, 6.5, 0.12, 1, true);
+          this.fx.sprite(X + dx * 3, Y + dy * 3, Z + dz * 3, 0xff8a30, 2, 7, 0.22, 0.85);
+          for (let i = 0; i < 22; i++) {
+            const k = rnd(0.5, 1);
+            this.glows.add(X, Y, Z, dx * 30 * k + rnd(-2, 2), dy * 30 * k + rnd(-2, 2), dz * 30 * k + rnd(-2, 2), { color: pick([0xffd080, 0xff9a40]), size: rnd(0.5, 1.2), end: 0.1, life: rnd(0.08, 0.18), drag: 6 });
+          }
+          // Side blasts out of the muzzle brake.
+          const sx = -dz, sz = dx;
+          for (const side of [-1, 1]) for (let i = 0; i < 6; i++) this.glows.add(X, Y, Z, sx * side * rnd(12, 20), rnd(-1, 1), sz * side * rnd(12, 20), { color: 0xffb060, size: 0.6, end: 0.1, life: 0.1, drag: 8 });
+          for (let i = 0; i < 26; i++) {
+            const k = rnd(0.1, 1);
+            this.smoke.add(X + dx * k * 4, Y + dy * k * 4, Z + dz * k * 4, dx * rnd(4, 12) + rnd(-1, 1), dy * rnd(4, 12) + rnd(0, 1.2), dz * rnd(4, 12) + rnd(-1, 1),
+              { color: pick([0x8a8478, 0xa29c90, 0x6e6a62]), size: 0.9, end: rnd(4, 6), life: rnd(2, 4), alpha: 0.5, drag: 1.6, gravity: -0.12, soft: true });
+          }
+          // The blast throws dust off the ground under the barrel.
+          for (let i = 0; i < 26; i++) {
+            const a = rnd(0, TAU);
+            this.smoke.add(X + dx * 2, 0.2, Z + dz * 2, Math.cos(a) * rnd(4, 9) + dx * 4, rnd(0.2, 0.8), Math.sin(a) * rnd(4, 9) + dz * 4, { color: 0x9a8a70, size: 0.7, end: 3.6, life: rnd(1.2, 2.2), alpha: 0.35, drag: 2.2, soft: true });
+          }
+          this.fx.quakes.push({ x: X, z: Z, k: 0.9 });
+          if (e) { e.recoil = 1; e.kick = 0.9; }
+          break;
+        }
+        case 'mg':
+        case 'dgun': {
+          const s = ev.weapon === 'mg' ? 1 : 0.5;
+          this.fx.sprite(X + dx * 0.3, Y + dy * 0.3, Z + dz * 0.3, 0xffe0a0, 0.25 * s, 0.7 * s, 0.04, 1, true);
+          if (Math.random() < 0.5) this.fx.light(X, Y, Z, 0xffb050, 18 * s, 0.05, true);
+          this.smoke.add(X, Y, Z, dx * 2, dy * 2 + 0.3, dz * 2, { color: 0x9a948a, size: 0.12 * s, end: 0.7 * s, life: 0.6, alpha: 0.25, drag: 2, soft: true });
+          break;
+        }
+        case 'cannon': {
+          // Jet cannon: a buzz of flashes from the gun port, and a haze trailing off the nose.
+          this.fx.sprite(X + dx * 0.5, Y + dy * 0.5, Z + dz * 0.5, 0xfff0c0, 0.5, 1.6, 0.04, 1, true);
+          if (Math.random() < 0.6) this.fx.light(X, Y, Z, 0xffc060, 40, 0.05, true);
+          if (Math.random() < 0.5) this.smoke.add(X, Y, Z, dx * 5, dy * 5, dz * 5, { color: 0xa8a49c, size: 0.25, end: 1.6, life: 0.6, alpha: 0.25, drag: 3, soft: true });
+          break;
+        }
+        case 'aam': {
+          this.fx.light(X, Y, Z, 0xffc080, 90, 0.2);
+          for (let i = 0; i < 14; i++) this.smoke.add(X + rnd(-0.4, 0.4), Y + rnd(-0.4, 0.4), Z + rnd(-0.4, 0.4), rnd(-1, 1), rnd(-1, 1), rnd(-1, 1), { color: 0xe8e4dc, size: 0.6, end: 2.6, life: rnd(1.2, 2.2), alpha: 0.5, drag: 1.4, soft: true });
+          break;
+        }
+        case 'bomb': break;
+        default: break;
+      }
+    }
+
+    impact(ev, X, Y, Z) {
+      const up = ev.up ? 1 : 0;
+      const nx = ev.nx || 0, nz = ev.ny || 0;
+      const ny = up;
+      if (ev.weapon === 'cannon' || ev.weapon === 'mg' || ev.weapon === 'dgun') {
+        // Cannon shells kick up a fountain of dirt; on metal they spark.
+        const big = ev.weapon === 'cannon' ? 1 : 0.5;
+        if (ev.veh || ev.kind === 'metal') {
+          for (let i = 0; i < 8; i++) this.sparks.add(X, Y, Z, nx * 3 + rnd(-3, 3), ny * 3 + rnd(0, 3), nz * 3 + rnd(-3, 3), { color: 0xffc070, life: rnd(0.15, 0.35), len: 0.02 });
+        } else {
+          for (let i = 0; i < 6 * big; i++) this.smoke.add(X + rnd(-0.2, 0.2), Y, Z + rnd(-0.2, 0.2), nx * 2 + rnd(-1, 1), ny * rnd(3, 7) + rnd(0, 1), nz * 2 + rnd(-1, 1), { color: pick([0x6a5a48, 0x7a6a54, 0x4a4036]), size: 0.25 * big, end: 1.6 * big, life: rnd(0.6, 1.4), alpha: 0.6, drag: 1.5, gravity: 4, soft: true });
+          this.glows.add(X, Y, Z, 0, 0, 0, { color: 0xffd8a0, size: 0.4 * big, end: 0.05, life: 0.05 });
+        }
+        if (Math.random() < 0.3 && up) this.fx.decal(X, Math.max(0, Y), Z, 0, 1, 0, 0.35 * big, true);
+      }
+    }
+
+    blast(X, Y, Z, r, weapon) {
+      // The game's own explosion, sized up, plus more fire and a heavier cloud for big warheads.
+      const fxR = Math.min(r * 0.32, 4.5);
+      this.fx.explosion(X, Math.max(0.2, Y), Z, fxR, false);
+      const big = RH.clamp(r / 6, 0.4, 2.5);
+      for (let i = 0; i < 30 * big; i++) {
+        const a = rnd(0, TAU), u = rnd(-0.2, 1), q = Math.sqrt(1 - u * u), s = r * rnd(0.4, 1.4);
+        this.glows.add(X, Y, Z, Math.cos(a) * q * s, u * s, Math.sin(a) * q * s, { color: pick([0xff6a18, 0xff9a30, 0xffc050]), size: rnd(1.2, 2.4) * big, end: 0.3, life: rnd(0.3, 0.6), drag: 4 });
+      }
+      for (let i = 0; i < 26 * big; i++) {
+        const a = rnd(0, TAU), s = r * rnd(0.2, 0.9);
+        this.smoke.add(X + rnd(-1, 1), Math.max(0.3, Y) + rnd(0, 1), Z + rnd(-1, 1), Math.cos(a) * s * 0.6, rnd(1, 4) * big, Math.sin(a) * s * 0.6,
+          { color: pick([0x1a1714, 0x2a2420, 0x3a332c, 0x524a40]), size: 1.5 * big, end: rnd(6, 9) * big, life: rnd(3, 6), alpha: 0.75, drag: 1.1, gravity: -0.25, soft: true });
+      }
+      for (let i = 0; i < 40 * big; i++) {
+        const a = rnd(0, TAU), u = rnd(0, 1), q = Math.sqrt(1 - u * u), s = r * rnd(1.5, 4);
+        this.sparks.add(X, Y + 0.2, Z, Math.cos(a) * q * s, u * s, Math.sin(a) * q * s, { color: 0xff9030, life: rnd(0.5, 1.4), len: 0.04 });
+      }
+      // Ground-level dust skirt.
+      if (Y < 3) for (let i = 0; i < 20 * big; i++) {
+        const a = rnd(0, TAU), s = r * rnd(1.2, 2.2);
+        this.smoke.add(X, 0.3, Z, Math.cos(a) * s, rnd(0.2, 0.8), Math.sin(a) * s, { color: 0x8a7a62, size: 1, end: 4 * big, life: rnd(1.5, 3), alpha: 0.4, drag: 2.2, soft: true });
+      }
+      this.fx.light(X, Y + 1, Z, 0xff8a30, 200 * big, 0.5);
+      this.fx.wave(X, Math.max(0.15, Y), Z, r * 1.3, 0.45, null, 0xffa060);
+      if (Y < 3) this.fx.decal(X, 0, Z, 0, 1, 0, r * 0.9, true);
+      this.fx.quakes.push({ x: X, z: Z, k: 1.4 * big });
+    }
+
+    destroyed(game, ev, X, Y, Z) {
+      const kind = ev.kind;
+      const r = kind === 'drone' ? 3 : kind === 'jet' ? 10 : kind === 'tel' ? 12 : 9;
+      this.blast(X, Math.max(0.6, Y + (kind === 'drone' ? 0 : 1.5)), Z, r, 'destroy');
+      // A tank's ammunition cooks off: a jet of flame straight up out of the turret ring.
+      if (kind === 'tank') {
+        for (let i = 0; i < 60; i++) this.glows.add(X + rnd(-0.6, 0.6), Y + 2.2, Z + rnd(-0.6, 0.6), rnd(-1.5, 1.5), rnd(14, 32), rnd(-1.5, 1.5), { color: pick([0xffd080, 0xff9a30, 0xff6018]), size: rnd(1.2, 2.2), end: 0.4, life: rnd(0.4, 0.9), drag: 1.8, gravity: 6 });
+        this.fx.light(X, Y + 6, Z, 0xffa040, 320, 1.2);
+      }
+      // Bits flung off, trailing smoke.
+      for (let i = 0; i < 14; i++) {
+        const a = rnd(0, TAU), s = rnd(6, 16);
+        this.fx.debris.add(X, Y + 1.5, Z, Math.cos(a) * s, rnd(6, 16), Math.sin(a) * s, { life: rnd(2.5, 4), floor: 0, r: 0.12, spin: 10, scale: rnd(2, 5), trail: 1 });
+      }
+    }
+
+    // A tactical missile arriving: flash, fireball, a rolling ground ring, a stem and cap of smoke.
+    mushroom(X, Z, r) {
+      this.fx.light(X, 6, Z, 0xfff0d0, 900, 1.6);
+      this.fx.sprite(X, 3, Z, 0xffffff, r * 0.6, r * 3.2, 0.35, 1);
+      this.fx.sprite(X, 5, Z, 0xff7a20, r, r * 2.6, 1.2, 0.9);
+      this.fx.wave(X, 0.3, Z, r * 2.6, 1.1, null, 0xffc080);
+      this.fx.wave(X, 2, Z, r * 1.6, 0.8, null, 0xff6020);
+      this.fx.decal(X, 0, Z, 0, 1, 0, r * 1.7, true);
+      this.fx.quakes.push({ x: X, z: Z, k: 4 });
+      this.blast(X, 1, Z, r * 0.6, 'icbm');
+      this.mushrooms.push({ x: X, z: Z, r, t: 0 });
+    }
+
+    updateMushrooms(dt) {
+      for (let i = this.mushrooms.length - 1; i >= 0; i--) {
+        const m = this.mushrooms[i];
+        m.t += dt;
+        const k = m.t / 9;
+        if (k >= 1) { this.mushrooms.splice(i, 1); continue; }
+        const capY = 4 + Math.min(1, m.t / 4) * m.r * 2.2;
+        // Fire in the stem early, then smoke; the cap rolls outward as it climbs.
+        const n = Math.floor(dt * (k < 0.4 ? 140 : 60));
+        for (let j = 0; j < n; j++) {
+          const stem = Math.random() < 0.45;
+          if (stem) {
+            const y = rnd(0, capY), w = m.r * 0.18 * (1 + y / capY * 0.4);
+            const a = rnd(0, TAU);
+            this.smoke.add(m.x + Math.cos(a) * w, y, m.z + Math.sin(a) * w, 0, rnd(4, 8), 0, { color: k < 0.25 ? pick([0x5a3020, 0x3a2418]) : pick([0x3a3430, 0x4a423a]), size: m.r * 0.18, end: m.r * 0.35, life: rnd(1.5, 2.5), alpha: 0.7, drag: 0.6, soft: true });
+          } else {
+            const a = rnd(0, TAU), w = rnd(0.2, 1) * m.r * 0.7 * (0.5 + Math.min(1, m.t / 5));
+            this.smoke.add(m.x + Math.cos(a) * w, capY + rnd(-1, 1) * m.r * 0.15, m.z + Math.sin(a) * w, Math.cos(a) * rnd(1, 3), rnd(0.5, 2), Math.sin(a) * rnd(1, 3),
+              { color: k < 0.2 ? pick([0xff7020, 0xd04a18]) : pick([0x4a423a, 0x5a5048, 0x3a332e]), size: m.r * 0.3, end: m.r * 0.7, life: rnd(3, 6), alpha: 0.8, drag: 0.5, gravity: -0.1, soft: true });
+          }
+          if (k < 0.3 && Math.random() < 0.3) this.glows.add(m.x + rnd(-1, 1) * m.r * 0.3, rnd(0, capY), m.z + rnd(-1, 1) * m.r * 0.3, 0, rnd(4, 9), 0, { color: pick([0xff8a30, 0xffc060]), size: m.r * 0.15, end: 0.3, life: 0.6, drag: 1 });
+        }
+        // The ground ring of dust rolling out.
+        if (m.t < 2.5) for (let j = 0; j < dt * 120; j++) {
+          const a = rnd(0, TAU), w = m.r * (0.6 + m.t * 0.8);
+          this.smoke.add(m.x + Math.cos(a) * w, 0.6, m.z + Math.sin(a) * w, Math.cos(a) * 6, rnd(0.5, 1.5), Math.sin(a) * 6, { color: 0x8a7a62, size: 2, end: 6, life: rnd(2, 4), alpha: 0.5, drag: 1.2, soft: true });
+        }
+      }
+    }
+
+    launchCloud(game, ev) {
+      const M = RH.M, X = ev.x * M, Z = ev.y * M;
+      // Ignition: a ground-hugging billow out of the flame trench, white and huge.
+      for (let i = 0; i < 90; i++) {
+        const a = rnd(0, TAU), s = rnd(4, 14);
+        this.smoke.add(X + rnd(-1, 1), rnd(0.3, 2), Z + rnd(-1, 1), Math.cos(a) * s, rnd(0.5, 3), Math.sin(a) * s, { color: pick([0xe8e4dc, 0xd4d0c8, 0xc0bab0]), size: 2, end: rnd(8, 12), life: rnd(4, 8), alpha: 0.7, drag: 0.9, gravity: -0.1, soft: true });
+      }
+      this.fx.light(X, 4, Z, 0xffc080, 500, 1.5);
+      this.fx.quakes.push({ x: X, z: Z, k: 2 });
+    }
+
+    smokeLaunch(game, ev) {
+      // Grenades arc out from the turret dischargers and burst into a wall of white.
+      const M = RH.M;
+      for (let i = 0; i < 8; i++) {
+        const a = (ev.a || 0) + (i - 3.5) * 0.18;
+        this.sparks.add(ev.x * M, 2.6, ev.y * M, Math.cos(a) * 9, 5, Math.sin(a) * 9, { color: 0xffd090, life: 0.6, len: 0.05, gravity: 9 });
+      }
+    }
+
+    updateSmokeScreens(game, dt) {
+      const M = RH.M;
+      for (const c of game.vsmokes || []) {
+        if (c.t <= 0) continue;
+        const r = c.r * M;
+        const n = dt * 26 * Math.min(1, c.t / 3);
+        for (let j = 0; j < n; j++) {
+          const a = rnd(0, TAU), w = rnd(0, r);
+          this.smoke.add(c.x * M + Math.cos(a) * w, rnd(0.3, r * 0.8), c.y * M + Math.sin(a) * w, rnd(-0.3, 0.3), rnd(0.05, 0.4), rnd(-0.3, 0.3),
+            { color: pick([0xe4e2dc, 0xd8d6d0, 0xccc8c0]), size: r * 0.5, end: r * 0.9, life: rnd(3, 5), alpha: 0.85, drag: 0.5, gravity: -0.02, soft: true });
+        }
+      }
+    }
+
+    // ---- Ordnance -------------------------------------------------------------------------------
+    updateOrdnance(game, dt) {
+      const M = RH.M, seen = new Set();
+      let tracer = 0;
+      for (const o of game.ord || []) {
+        seen.add(o.id);
+        const X = o.x * M, Y = o.z * M, Z = o.y * M;
+        const sp = Math.hypot(o.vx, o.vy, o.vz) || 1;
+        const dx = o.vx / sp, dy = o.vz / sp, dz = o.vy / sp;
+        if (o.type === 'shell' || o.type === 'mg' || o.type === 'cannon' || o.type === 'dgun') {
+          if (tracer >= this.tracerPool.length) continue;
+          const m = this.tracerPool[tracer++];
+          // The streak trails the round by a frame or two of travel, clipped near the muzzle.
+          const travelled = Math.hypot(o.x - o.ox, o.y - o.oy, o.z - o.oz) * M;
+          const len = Math.min(travelled, o.type === 'shell' ? 9 : o.type === 'cannon' ? 14 : 5);
+          if (len < 0.05) { m.visible = false; continue; }
+          m.position.set(X - dx * len / 2, Y - dy * len / 2, Z - dz * len / 2);
+          m.lookAt(X, Y, Z);
+          const w = o.type === 'shell' ? 0.14 : o.type === 'cannon' ? 0.07 : 0.045;
+          m.scale.set(w, w, len);
+          m.material.color.setHex(o.type === 'shell' ? 0xffd090 : o.type === 'cannon' ? 0xffb060 : 0xff9040);
+          m.material.opacity = o.type === 'mg' || o.type === 'dgun' ? (o.id % 3 === 0 ? 1 : 0.25) : 1;
+          m.visible = true;
+          if (o.type === 'shell' && Math.random() < dt * 60) this.smoke.add(X, Y, Z, 0, 0.1, 0, { color: 0xb0aaa0, size: 0.2, end: 0.6, life: 0.5, alpha: 0.18, drag: 1, soft: true });
+          continue;
+        }
+        let rec = this.ords.get(o.id);
+        if (!rec) {
+          rec = this.makeOrd(o);
+          this.ords.set(o.id, rec);
+        }
+        if (!rec) continue;
+        const root = rec.model.root;
+        root.position.set(X, Y, Z);
+        // Point the body along its flight (+X forward in model space).
+        const F = this.tmpV.set(dx, dy, dz);
+        if (o.type === 'bomb' || o.type === 'aam' || o.type === 'icbm') {
+          this.tmpQ.setFromUnitVectors(new this.THREE.Vector3(1, 0, 0), F);
+          if (o.type === 'icbm' && sp < 1) this.tmpQ.setFromUnitVectors(new this.THREE.Vector3(1, 0, 0), new this.THREE.Vector3(0, 1, 0));
+          root.quaternion.slerp(this.tmpQ, rec.fresh ? 1 : 1 - Math.exp(-dt * 25));
+          if (o.type === 'aam') root.rotateX(this.time * 6);
+        }
+        rec.fresh = false;
+        rec.model.update({ burn: o.type === 'aam' ? (game.time - o.born < 2.4 ? 1 : 0) : o.type === 'icbm' ? 1 : 0, time: this.time, phase: o.phase }, dt);
+        const nozzle = rec.model.anchors && rec.model.anchors.nozzle ? this.anchor(rec, 'nozzle') : new this.THREE.Vector3(X - dx, Y - dy, Z - dz);
+        if (o.type === 'aam' && game.time - o.born < 2.4) {
+          // A rocket motor: white-hot flame and a thick white trail that hangs and drifts.
+          const n = Math.ceil(dt * 120);
+          for (let i = 0; i < n; i++) {
+            const k = i / n;
+            this.smoke.add(nozzle.x - o.vx * M * dt * k, nozzle.y - o.vz * M * dt * k, nozzle.z - o.vy * M * dt * k, rnd(-0.2, 0.2), rnd(0, 0.3), rnd(-0.2, 0.2), { color: pick([0xf2f0ea, 0xe0ddd6]), size: 0.5, end: rnd(2.5, 3.5), life: rnd(3, 5), alpha: 0.55, drag: 0.4, soft: true });
+          }
+          this.glows.add(nozzle.x, nozzle.y, nozzle.z, 0, 0, 0, { color: 0xfff0d0, size: 1.4, end: 0.4, life: 0.04 });
+        }
+        if (o.type === 'flare') {
+          // Magnesium: blinding white, a dense white smoke wake, sparks dripping off.
+          this.glows.add(X, Y, Z, 0, 0, 0, { color: 0xfff8e0, size: rnd(2, 3.2), end: 1, life: 0.05 });
+          if (Math.random() < dt * 50) this.smoke.add(X, Y, Z, rnd(-0.2, 0.2), rnd(-0.1, 0.3), rnd(-0.2, 0.2), { color: 0xf4f2ee, size: 0.6, end: 2.6, life: rnd(2.5, 4), alpha: 0.6, drag: 0.6, soft: true });
+          if (Math.random() < dt * 20) this.sparks.add(X, Y, Z, rnd(-2, 2), rnd(-3, 0), rnd(-2, 2), { color: 0xffe0a0, life: 0.5, len: 0.05 });
+          if (Math.random() < dt * 8) this.fx.light(X, Y, Z, 0xfff0d0, 60, 0.15);
+        }
+        if (o.type === 'icbm') {
+          // A booster: a dazzling plume, a pillar of smoke rising from the pad and a contrail
+          // across the sky; the trail is the warning everyone on the base sees.
+          const fire = o.phase === 'boost' ? 1.6 : 1;
+          this.glows.add(nozzle.x, nozzle.y, nozzle.z, -dx * 6, -dy * 6, -dz * 6, { color: 0xfff4d8, size: 4 * fire, end: 1.2, life: 0.06 });
+          this.glows.add(nozzle.x - dx * 3, nozzle.y - dy * 3, nozzle.z - dz * 3, -dx * 10, -dy * 10, -dz * 10, { color: 0xff9040, size: 3 * fire, end: 0.6, life: 0.12 });
+          const n = Math.ceil(dt * 160);
+          for (let i = 0; i < n; i++) {
+            const k = i / n;
+            this.smoke.add(nozzle.x - o.vx * M * dt * k + rnd(-0.6, 0.6), nozzle.y - o.vz * M * dt * k, nozzle.z - o.vy * M * dt * k + rnd(-0.6, 0.6), rnd(-0.4, 0.4), rnd(-0.2, 0.4), rnd(-0.4, 0.4),
+              { color: pick([0xf0ede6, 0xe2ded6, 0xd4d0c8]), size: 1.4, end: rnd(6, 9), life: rnd(8, 14), alpha: 0.6, drag: 0.25, soft: true });
+          }
+          if (Math.random() < dt * 10) this.fx.light(nozzle.x, nozzle.y, nozzle.z, 0xffb060, 300, 0.2);
+          // On the pad: the exhaust boils out sideways from the trench.
+          if (Y < 25) for (let i = 0; i < dt * 60; i++) {
+            const a = rnd(0, TAU);
+            this.smoke.add(X, 0.5, Z, Math.cos(a) * rnd(8, 18), rnd(0.2, 2), Math.sin(a) * rnd(8, 18), { color: 0xe0dcd4, size: 2, end: 9, life: rnd(4, 7), alpha: 0.6, drag: 1, soft: true });
+          }
+        }
+      }
+      for (let i = tracer; i < this.tracerPool.length; i++) this.tracerPool[i].visible = false;
+      for (const [id, rec] of this.ords) if (!seen.has(id)) { this.scene.remove(rec.model.root); this.ords.delete(id); }
+    }
+
+    makeOrd(o) {
+      const kind = o.type === 'icbm' ? 'missile' : o.type;
+      const make = RH.vehModels && RH.vehModels[kind];
+      let model;
+      try { model = make ? make(this.kit, 0) : null; } catch (err) { model = null; }
+      if (!model) {
+        const THREE = this.THREE;
+        const s = { aam: [3, 0.18], bomb: [3.2, 0.35], missile: [12, 0.8], grenade: [0.25, 0.08], flare: [0.15, 0.15] }[kind] || [0.4, 0.1];
+        const g = new THREE.Group();
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(s[1], s[1], s[0], 10), new THREE.MeshStandardMaterial({ color: 0xd8d8d0, roughness: 0.6 }));
+        m.rotation.z = Math.PI / 2;
+        g.add(m);
+        model = { root: g, anchors: {}, update() {} };
+      }
+      this.scene.add(model.root);
+      return { model, fresh: true };
+    }
+
+    // ---- Parachutes, rings ---------------------------------------------------------------------
+    updateChutes(game, dt) {
+      const M = RH.M;
+      for (let i = 0; i < 2; i++) {
+        const p = game.players[i], c = this.chutes[i];
+        const want = p && p.alive && p.chute ? 1 : 0;
+        c.userData.open = follow(c.userData.open, want, want ? 3 : 6, dt);
+        c.visible = c.userData.open > 0.03;
+        if (!c.visible) continue;
+        const o = c.userData.open;
+        c.position.set(p.x * M, (p.z + 74) * M + 5.2 * o, p.y * M);
+        c.scale.set(0.3 + o * 0.7, o, 0.3 + o * 0.7);
+        // Sways under the drift.
+        c.rotation.set(Math.sin(this.time * 1.3 + i) * 0.08 + RH.clamp(p.vy / 600, -0.25, 0.25), 0, Math.cos(this.time * 1.1) * 0.08 - RH.clamp(p.vx / 600, -0.25, 0.25));
+      }
+    }
+
+    updateRings(game, dt) {
+      const M = RH.M;
+      let n = 0;
+      for (const o of game.ord || []) {
+        if (o.type !== 'icbm' || n >= this.impactRings.length) continue;
+        const ring = this.impactRings[n++];
+        const r = RH.ORD && RH.ORD.icbm ? RH.ORD.icbm.r * M : 16;
+        ring.visible = true;
+        ring.position.set(o.tx * M, 0.08, o.ty * M);
+        const left = Math.max(0, (o.T || 10) - (o.t || 0));
+        // Pulses faster as it closes.
+        const pulse = 0.5 + 0.5 * Math.sin(this.time * (4 + 14 / Math.max(0.6, left)));
+        ring.scale.set(r, 1, r);
+        ring.userData.ring.material.opacity = 0.5 + pulse * 0.5;
+        ring.userData.disc.material.opacity = 0.08 + pulse * 0.12;
+        ring.rotation.y = this.time * 0.6;
+      }
+      for (let i = n; i < this.impactRings.length; i++) this.impactRings[i].visible = false;
+    }
+
+    // ---- Per view -------------------------------------------------------------------------------
+    // Before drawing the view of player id: the launcher's own aim ring is only for its driver.
+    prepare(game, id) {
+      const M = RH.M, p = game.players[id];
+      const v = p && p.veh >= 0 ? game.vehicles[p.veh] : null;
+      if (v && v.kind === 'tel' && v.mode) {
+        this.reticle.visible = true;
+        const r = RH.ORD && RH.ORD.icbm ? RH.ORD.icbm.r * M : 16;
+        this.reticle.position.set(v.tx * M, 0.1, v.ty * M);
+        this.reticle.scale.set(r, 1, r);
+        this.reticle.rotation.y = -this.time * 0.4;
+        const inRange = true;
+        this.reticle.userData.ring.material.color.setHex(v.loaded ? 0x40ff70 : 0xffb030);
+      } else this.reticle.visible = false;
+      // Hide the cockpit glass/pilot of your own jet? The chase cam shows the whole jet, so no.
+    }
+
+    // Sets cam for a player in a machine. Returns false when the player is on foot.
+    camera(cam, game, id, dt, eye) {
+      const THREE = this.THREE, M = RH.M;
+      const p = game.players[id];
+      const s = this.cams[id];
+      const v = p && p.alive && p.veh >= 0 ? game.vehicles[p.veh] : null;
+      if (!v) { if (s.on) { cam.near = 0.05; cam.updateProjectionMatrix(); } s.on = false; return false; }
+      const e = this.models.get(v.id);
+      if (!e) return false;
+      const first = !s.on || s.vid !== v.id;
+      s.on = true; s.vid = v.id;
+      cam.far = this.far;
+      cam.near = 0.1;
+      const aim = p.input.aim, pitch = p.input.pitch || 0;
+      if (first) { s.aim = aim; s.pitch = pitch; s.roll = 0; s.fov = cam.fov; s.sight = 0; s.mode = 0; }
+      // Shake from nearby blasts and the machine's own gun.
+      const shake = this.fx.shakeAt(e.model.root.position.x, e.model.root.position.z);
+      const sh = (k) => (Math.random() - 0.5) * k * shake;
+      const dirTo = (a, q) => new THREE.Vector3(Math.cos(a) * Math.cos(q), Math.sin(q), Math.sin(a) * Math.cos(q));
+      const root = e.model.root.position;
+      let pos, look, up = new THREE.Vector3(0, 1, 0), fov = 70;
+
+      if (v.kind === 'tank') {
+        s.sight = follow(s.sight, p.input.ads ? 1 : 0, 9, dt);
+        const d = dirTo(aim, pitch);
+        if (s.sight > 0.5) {
+          // Gunner's sight: on the gun's own line; the reticle in the HUD shows the ballistic drop.
+          pos = this.anchor(e, 'sight', [0.6, 2.7, 0.7]).addScaledVector(d, 1.1); // clear of the sight's own housing
+          look = pos.clone().addScaledVector(d, 100);
+          fov = CAM.tank.sightFov + (1 - s.sight) * 40;
+        } else {
+          // Over the turret, looking where the mouse says; the turret chases that.
+          const pivot = new THREE.Vector3(root.x, root.y + 2.6, root.z);
+          const back = CAM.tank.back, upm = CAM.tank.up;
+          pos = pivot.clone().addScaledVector(d, -back);
+          pos.y += upm - Math.sin(pitch) * 2;
+          pos.y = Math.max(pos.y, 0.8);
+          pos = this.pullIn(game, pivot, pos);
+          look = pos.clone().addScaledVector(d, 100);
+          fov = CAM.tank.fov;
+        }
+      } else if (v.kind === 'tel') {
+        if (v.mode) {
+          // Targeting: the strike camera hangs over the aim point, looking down at the reticle.
+          const missile = (game.ord || []).find((o) => o.type === 'icbm' && o.id === v.missile);
+          if (missile) {
+            // Ride the missile down: just behind and above it.
+            const mp = new THREE.Vector3(missile.x * M, missile.z * M, missile.y * M);
+            const sp = Math.hypot(missile.vx, missile.vy, missile.vz) || 1;
+            const md = new THREE.Vector3(missile.vx / sp, missile.vz / sp, missile.vy / sp);
+            pos = mp.clone().addScaledVector(md, -22);
+            pos.y += 6;
+            look = mp.clone().addScaledVector(md, 30);
+            fov = 60;
+          } else {
+            const tx = v.tx * M, tz = v.ty * M;
+            const toT = new THREE.Vector3(tx - root.x, 0, tz - root.z);
+            const dist = toT.length() || 1;
+            toT.multiplyScalar(1 / dist);
+            pos = new THREE.Vector3(tx - toT.x * 36, 115, tz - toT.z * 36);
+            look = new THREE.Vector3(tx, 0, tz);
+            fov = 50;
+          }
+        } else {
+          const d = dirTo(aim, Math.min(pitch, 0.3));
+          const pivot = new THREE.Vector3(root.x, root.y + 3.4, root.z);
+          pos = pivot.clone().addScaledVector(d, -CAM.tel.back);
+          pos.y += CAM.tel.up;
+          pos.y = Math.max(pos.y, 1);
+          pos = this.pullIn(game, pivot, pos);
+          look = pivot.clone().addScaledVector(d, 40);
+          fov = CAM.tel.fov;
+        }
+      } else if (v.kind === 'drone') {
+        // FPV through the gimbal camera; the zoom is a narrower lens, with a little rotor buzz.
+        s.sight = follow(s.sight, p.input.ads ? 1 : 0, 8, dt);
+        pos = this.anchor(e, 'camera', [0.25, -0.12, 0]);
+        const d = dirTo(v.cam === undefined ? aim : aim, Math.min(pitch, 0.5));
+        look = pos.clone().addScaledVector(d, 50);
+        const buzz = (v.rotor || 0) * 0.004;
+        look.x += (Math.random() - 0.5) * buzz * 50; look.y += (Math.random() - 0.5) * buzz * 50;
+        fov = CAM.drone.fov + (CAM.drone.zoomFov - CAM.drone.fov) * s.sight;
+      } else if (v.kind === 'jet') {
+        // Chase camera behind the mouse-aim direction: the jet flies toward the centre of the
+        // screen and the camera rolls a little with it.
+        const d = dirTo(aim, RH.clamp(pitch, -1.5, 1.5));
+        const speed = Math.hypot(v.vx, v.vy, v.vz);
+        s.aim = wrapFollow(s.aim, aim, 30, dt);
+        s.pitch = follow(s.pitch, pitch, 30, dt);
+        const sd = dirTo(s.aim, s.pitch);
+        const back = CAM.jet.back + Math.min(6, speed / 900);
+        const center = root.clone();
+        // Look-at point a little ahead of the jet so the jet sits low in the frame.
+        pos = center.clone().addScaledVector(sd, -back);
+        const camUp = new THREE.Vector3(0, 1, 0);
+        // Keep camera up perpendicular to view; avoid flipping near the vertical.
+        const right = new THREE.Vector3().crossVectors(sd, camUp);
+        if (right.lengthSq() < 1e-4) right.set(1, 0, 0);
+        right.normalize();
+        const cu = new THREE.Vector3().crossVectors(right, sd).normalize();
+        pos.addScaledVector(cu, CAM.jet.up);
+        if (v.ground) pos.y = Math.max(pos.y, 1.6);
+        else pos.y = Math.max(pos.y, 0.6);
+        look = pos.clone().addScaledVector(d, 200);
+        // Roll a quarter of the jet's bank into the camera.
+        const U = v.u ? new THREE.Vector3(v.u[0], v.u[2], v.u[1]) : new THREE.Vector3(0, 1, 0);
+        const bank = Math.atan2(U.dot(right), U.dot(cu));
+        s.roll = follow(s.roll, RH.clamp(bank, -1.6, 1.6) * 0.22, 6, dt);
+        up = cu.clone().applyAxisAngle(sd, -s.roll);
+        // Faster = wider; afterburner pushes it wider still; high g pulls in a touch.
+        fov = CAM.jet.fov + Math.min(10, speed / 400) + (v.burner || 0) * 4;
+        const g = v.g || 1;
+        pos.x += sh(0.5) + (Math.random() - 0.5) * Math.max(0, g - 6) * 0.015;
+        pos.y += sh(0.5) + (Math.random() - 0.5) * Math.max(0, g - 6) * 0.015;
+      }
+      if (!pos) return false;
+      pos.x += sh(0.25); pos.y += sh(0.25); pos.z += sh(0.25);
+      s.fov = first ? fov : follow(s.fov, fov, 10, dt);
+      cam.position.copy(pos);
+      cam.up.copy(up);
+      cam.lookAt(look);
+      cam.fov = s.fov;
+      cam.updateProjectionMatrix();
+      s.kind = v.kind;
+      return true;
+    }
+
+    // Keep a third-person camera out of walls: walk it back toward the pivot until clear.
+    pullIn(game, pivot, pos) {
+      const M = RH.M;
+      if (!game.raycast3) return pos;
+      const h = game.raycast3(pivot.x / M, pivot.z / M, pivot.y / M, pos.x / M, pos.z / M, pos.y / M);
+      if (!h) return pos;
+      const t = Math.max(0.1, h.t - 0.06);
+      return pivot.clone().lerp(pos, t);
+    }
+
+    // Who to hide in a view: bodies inside tanks, jets and launchers are never drawn.
+    hidesBody(game, i) {
+      const p = game.players[i];
+      return !!(p && p.veh >= 0 && game.shielded && game.shielded(p));
+    }
+
+    pointScale(s) {
+      this.glows.material.uniforms.scale.value = s;
+      this.smoke.material.uniforms.scale.value = s;
+    }
+  }
+
+  RH.VehView = VehView;
+})(globalThis.RH = globalThis.RH || {});

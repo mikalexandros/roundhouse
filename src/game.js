@@ -61,6 +61,7 @@
       mode = next;
       seed = (seed + 7919) >>> 0;
       game = new RH.Game(arena, { seed, toWin: mode === 'attract' ? 99 : 7 });
+      game.guest = mode === 'guest';
       if (mode === 'attract') bots = [new RH.Bot(game, nav, 0, 'hard', seed + 1), new RH.Bot(game, nav, 1, 'hard', seed + 2)];
       else bots = mode === '1p' ? [null, new RH.Bot(game, nav, 1, difficulty, seed + 3)] : [null, null];
       names = mode === '1p' ? ['You', 'Bot'] : mode === 'host' ? ['You', 'Guest'] : mode === 'guest' ? ['Host', 'You'] : ['Player 1', 'Player 2'];
@@ -247,7 +248,10 @@
       const pad = padFor(id);
       let fwd = 0, side = 0, turn = 0, tilt = 0, fire = false, dash = false, jump = false, swap = false, ads = false, reload = false, cycle = false, slot1 = false, slot2 = false;
       // Turning slows as the sights zoom in.
-      const fine = 1 + (RH.WEAPONS[game.weaponOf(p)].zoom - 1) * p.ads;
+      // In a machine (src/vehicles.js) the look speed is the machine's; jets may look straight up.
+      const inVeh = p.veh >= 0 && game.vehLookScale;
+      const fine = inVeh ? game.vehLookScale(p) : 1 + (RH.WEAPONS[game.weaponOf(p)].zoom - 1) * p.ads;
+      const pmax = inVeh ? 1.5 : 1.25;
       const keyboard2 = mode === '2p' && id === 1;
       if (id === 0 || online()) {
         fwd = axis(['KeyS'], ['KeyW']);
@@ -269,7 +273,7 @@
         // Same scale both ways, so a circle drawn with the mouse is a circle on screen.
         const [mdx, mdy] = takeMouse();
         inp.aim = RH.wrapAngle(inp.aim + mdx * MOUSE_RAD * look * fine);
-        inp.pitch = RH.clamp(inp.pitch - mdy * MOUSE_RAD * look * fine, -1.25, 1.25);
+        inp.pitch = RH.clamp(inp.pitch - mdy * MOUSE_RAD * look * fine, -pmax, pmax);
       } else if (keyboard2) {
         fwd = axis(['ArrowDown'], ['ArrowUp']);
         turn = axis(['ArrowLeft'], ['ArrowRight']);
@@ -294,7 +298,7 @@
         if (rx || ry) {
           stickAim = true;
           inp.aim = RH.wrapAngle(inp.aim + rx * Math.abs(rx) * 3.4 * look * fine * dt);
-          inp.pitch = RH.clamp(inp.pitch - ry * Math.abs(ry) * 2.3 * look * fine * dt, -1.25, 1.25);
+          inp.pitch = RH.clamp(inp.pitch - ry * Math.abs(ry) * 2.3 * look * fine * dt, -pmax, pmax);
         }
         fire = fire || b(7) || b(5);
         jump = jump || b(0);
@@ -306,13 +310,13 @@
       }
 
       if (turn) inp.aim = RH.wrapAngle(inp.aim + turn * 2.9 * fine * dt);
-      if (tilt) inp.pitch = RH.clamp(inp.pitch + tilt * 1.6 * dt, -1.25, 1.25);
+      if (tilt) inp.pitch = RH.clamp(inp.pitch + tilt * 1.6 * dt, -pmax, pmax);
 
       // Sticks and keys get help holding the sights on a target.
       const stick = !!pad && onPad[online() ? 0 : id];
       const keys2 = keyboard2 && !stick;
       const helped = stick || keyboard2;
-      if (helped && p.alive) {
+      if (helped && p.alive && !inVeh) {
         const t = target(id);
         const off = t ? Math.abs(RH.wrapAngle(t.yaw - inp.aim)) : 9;
         const cone = keys2 ? 0.42 : 0.16;
@@ -406,6 +410,7 @@
       link.send(Object.assign({ t: 'in', h }, r));
       for (const e of game.predictMove(p, dt) || []) if (OWN.has(e.type)) guest.events.push(e);
       for (const b of game.projectiles) { b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; }
+      if (game.vehAdvance) game.vehAdvance(dt);
       if (!game.over) game.time += dt;
     }
 
@@ -438,7 +443,7 @@
       }
       guest.was = p.alive;
       Object.assign(inp, live);
-      if (p.alive) { p.aim = inp.aim; p.pitch = RH.clamp(inp.pitch, -1.3, 1.3); }
+      if (p.alive) { p.aim = inp.aim; p.pitch = RH.clamp(inp.pitch, -1.5, 1.5); }
     }
 
     // The other fighter is drawn 100 ms in the past, between two snapshots.

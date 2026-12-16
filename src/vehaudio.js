@@ -1,0 +1,322 @@
+// Sounds of the army base's machines (src/vehicles.js): engine loops for every tank, jet,
+// drone and launcher, their guns, missiles and blasts, and the cockpit's lock and warning tones.
+// Extends RH.Sound (src/audio.js); everything here is synthesised like the rest of the game.
+(function (RH) {
+  'use strict';
+  if (!RH.Sound) return;
+  const S = RH.Sound.prototype;
+
+  // Loudness over distance for big sounds: they carry right across the base.
+  function placeFar(snd, src, ear, reach) {
+    const dx = src.x - ear.x, dy = src.y - ear.y, d = Math.sqrt(dx * dx + dy * dy);
+    const rel = RH.wrapAngle(Math.atan2(dy, dx) - ear.aim);
+    const gain = 1 / (1 + Math.pow(d / reach, 1.25));
+    const mf = d > reach * 0.5 ? Math.max(500, 20000 / (1 + d / (reach * 0.6))) : 0;
+    // Sound is slow: far blasts arrive late (340 m/s).
+    return { pan: Math.sin(rel) * 0.85 * Math.min(1, d / 120), gain, mf: mf > 15000 ? 0 : mf, delay: Math.min(1.6, d / 40 / 340) };
+  }
+
+  // A looping engine voice: tone oscillators plus filtered noise, all on one gain and pan.
+  S.vehVoice = function (kind) {
+    const c = this.ctx;
+    const vol = c.createGain(); vol.gain.value = 0;
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 800;
+    lp.connect(vol);
+    let pan = null;
+    if (c.createStereoPanner) { pan = c.createStereoPanner(); vol.connect(pan); pan.connect(this.out); } else vol.connect(this.out);
+    const noise = c.createBufferSource(); noise.buffer = this.noise; noise.loop = true;
+    const nf = c.createBiquadFilter(); nf.type = 'bandpass'; nf.Q.value = 0.9;
+    const ng = c.createGain(); ng.gain.value = 0.4;
+    noise.connect(nf); nf.connect(ng); ng.connect(lp);
+    const oscs = [];
+    const osc = (type, gain) => { const o = c.createOscillator(); o.type = type; const g = c.createGain(); g.gain.value = gain; o.connect(g); g.connect(lp); o.start(); oscs.push({ o, g }); return o; };
+    const voice = { kind, vol, lp, pan, nf, ng, oscs, noise };
+    if (kind === 'tank' || kind === 'tel') {
+      // Diesel: a low sawtooth chopped by the firing strokes, and the tracks' clatter.
+      voice.a = osc('sawtooth', 0.5); voice.b = osc('square', 0.25);
+      const chop = c.createOscillator(); chop.type = 'square';
+      const depth = c.createGain(); depth.gain.value = 0.3;
+      chop.connect(depth); depth.connect(lp.frequency);
+      chop.start(); voice.chop = chop;
+      if (kind === 'tank') {
+        // Track links slapping the sprockets: a band of noise beaten by a fast square.
+        const tn = c.createBufferSource(); tn.buffer = this.noise; tn.loop = true;
+        const tf = c.createBiquadFilter(); tf.type = 'bandpass'; tf.frequency.value = 1800; tf.Q.value = 2;
+        const tg = c.createGain(); tg.gain.value = 0;
+        const tb = c.createOscillator(); tb.type = 'square';
+        const td = c.createGain(); td.gain.value = 0;
+        tb.connect(td); td.connect(tg.gain);
+        tn.connect(tf); tf.connect(tg); tg.connect(vol);
+        tn.start(); tb.start();
+        Object.assign(voice, { tn, tg, tb, td });
+      }
+    } else if (kind === 'jet') {
+      // Turbine whine, the core's roar and the afterburner's rumble.
+      voice.a = osc('sawtooth', 0.08); voice.b = osc('sine', 0.12);
+      const rn = c.createBufferSource(); rn.buffer = this.noise; rn.loop = true;
+      const rf = c.createBiquadFilter(); rf.type = 'lowpass'; rf.frequency.value = 260;
+      const rg = c.createGain(); rg.gain.value = 0;
+      rn.connect(rf); rf.connect(rg); rg.connect(vol);
+      rn.start();
+      Object.assign(voice, { rn, rf, rg });
+    } else if (kind === 'drone') {
+      // Four props: a buzzing saw and its beat.
+      voice.a = osc('sawtooth', 0.35); voice.b = osc('sawtooth', 0.3);
+    }
+    noise.start();
+    return voice;
+  };
+
+  S.vehStopVoice = function (voice) {
+    try {
+      for (const { o } of voice.oscs) o.stop();
+      voice.noise.stop();
+      if (voice.chop) voice.chop.stop();
+      if (voice.tn) { voice.tn.stop(); voice.tb.stop(); }
+      if (voice.rn) voice.rn.stop();
+      voice.vol.disconnect();
+    } catch (e) { /* already stopped */ }
+  };
+
+  const origEngines = S.engines;
+  S.engines = function (game, ids, width, running) {
+    origEngines.call(this, game, ids, width, running);
+    if (!this.ctx || !game || !game.vehicles) return;
+    const t = this.ctx.currentTime;
+    const ear = ids.length === 1 ? game.players[ids[0]] : null;
+    this.vehVoices = this.vehVoices || new Map();
+    const live = new Set();
+    for (const v of game.vehicles) {
+      // Which machines are running: driven ones, a drone in the air, a jet spooling down.
+      const k = v.kind;
+      const running2 = this.on && running && ids.length > 0 && v.alive && (v.driver >= 0 || (k === 'drone' && (v.rotor || 0) > 0.05) || (k === 'jet' && (v.throttle || 0) > 0.02));
+      let voice = this.vehVoices.get(v.id);
+      if (!running2) {
+        if (voice) { voice.vol.gain.setTargetAtTime(0, t, 0.25); voice.idle = (voice.idle || 0) + 1; if (voice.idle > 120) { this.vehStopVoice(voice); this.vehVoices.delete(v.id); } }
+        continue;
+      }
+      if (!voice || voice.kind !== k) { if (voice) this.vehStopVoice(voice); voice = this.vehVoice(k); this.vehVoices.set(v.id, voice); }
+      voice.idle = 0;
+      live.add(v.id);
+      const inside = ear && ear.veh === v.id;
+      let pan = RH.clamp(v.x / (width / 2) * 0.7, -0.8, 0.8), far = 1, mf = 0;
+      if (ear && !inside) {
+        const reach = k === 'jet' ? 5000 : k === 'drone' ? 900 : 2200;
+        const src = { x: v.x, y: v.y };
+        const s = placeFar(this, src, ear, reach);
+        pan = s.pan; far = s.gain; mf = s.mf;
+        // Height: a jet overhead is still loud.
+        if (k === 'jet') far *= 1 / (1 + Math.max(0, v.z - 400) / 4000);
+      } else if (ear) pan = 0;
+      if (k === 'tank' || k === 'tel') {
+        const sp = Math.abs(v.speed || 0), load = RH.clamp(sp / (k === 'tank' ? 500 : 330) + Math.abs(v.accel || 0) / 900, 0, 1.2);
+        const f = (k === 'tank' ? 38 : 46) + load * 34;
+        voice.a.frequency.setTargetAtTime(f, t, 0.12);
+        voice.b.frequency.setTargetAtTime(f * 0.5, t, 0.12);
+        voice.chop.frequency.setTargetAtTime(f / 2.2, t, 0.12);
+        voice.nf.frequency.setTargetAtTime(220 + load * 500, t, 0.12);
+        voice.lp.frequency.setTargetAtTime(Math.min(mf || 20000, 300 + load * 900), t, 0.1);
+        if (voice.tn) {
+          voice.tb.frequency.setTargetAtTime(4 + sp / 18, t, 0.1);
+          voice.td.gain.setTargetAtTime(Math.min(0.25, sp / 1200), t, 0.1);
+          voice.tg.gain.setTargetAtTime(Math.min(0.12, sp / 2600), t, 0.1);
+        }
+        voice.vol.gain.setTargetAtTime((inside ? 0.16 : 0.2 * far) * (0.6 + load * 0.5), t, 0.08);
+      } else if (k === 'jet') {
+        const thr = v.throttle || 0, ab = v.burner || 0;
+        const spool = 0.25 + thr * 0.75;
+        voice.a.frequency.setTargetAtTime(900 + spool * 2600, t, 0.4);
+        voice.b.frequency.setTargetAtTime(110 + spool * 160, t, 0.4);
+        voice.nf.frequency.setTargetAtTime(500 + spool * 1800, t, 0.3);
+        voice.ng.gain.setTargetAtTime(0.25 + thr * 0.5, t, 0.3);
+        voice.rg.gain.setTargetAtTime(ab * 0.9 + thr * 0.25, t, 0.2);
+        voice.lp.frequency.setTargetAtTime(Math.min(mf || 20000, inside ? 1800 : 6000), t, 0.2);
+        // From outside, ahead of a fast jet is quieter than behind (it outruns its noise).
+        let ahead = 1;
+        if (ear && !inside) {
+          const dx = ear.x - v.x, dy = ear.y - v.y, d = Math.hypot(dx, dy) || 1;
+          const f = v.f || [1, 0, 0];
+          ahead = 1 - 0.5 * RH.clamp((dx * f[0] + dy * f[1]) / d, 0, 1) * RH.clamp(v.speed / 4000, 0, 1);
+        }
+        voice.vol.gain.setTargetAtTime((inside ? 0.11 : 0.3 * far * ahead) * (0.5 + thr * 0.4 + ab * 0.4), t, 0.15);
+      } else if (k === 'drone') {
+        const sp = Math.hypot(v.vx, v.vy), rot = v.rotor || 0;
+        const f = 150 + sp / 6 + Math.max(0, v.vz) / 4;
+        voice.a.frequency.setTargetAtTime(f * rot, t, 0.08);
+        voice.b.frequency.setTargetAtTime(f * rot * 1.02 + 3, t, 0.08);
+        voice.nf.frequency.setTargetAtTime(1600, t, 0.2);
+        voice.lp.frequency.setTargetAtTime(Math.min(mf || 20000, 3000), t, 0.1);
+        // The pilot hears it from where they stand, faintly, plus a little through the tablet.
+        voice.vol.gain.setTargetAtTime(rot * (inside ? 0.05 : 0.09 * far), t, 0.08);
+      }
+      if (voice.pan) voice.pan.pan.setTargetAtTime(pan, t, 0.1);
+    }
+
+    // Cockpit tones for the one listening player in a jet: seeker growl, lock tone, missile warning.
+    const me = ear && ear.alive && ear.veh >= 0 ? game.vehicles[ear.veh] : null;
+    const jet = me && me.kind === 'jet' && me.alive ? me : null;
+    let incoming = false;
+    if (jet) for (const o of game.ord || []) if (o.type === 'aam' && o.target && o.target.kind === 'veh' && o.target.ref === jet.id) incoming = true;
+    const tone = this.vehTone || (this.vehTone = this.vehToneVoice());
+    if (tone) {
+      const seek = jet && jet.missiles > 0 && !jet.ground ? (jet.lock >= 0 ? RH.clamp(jet.lockT / 1.1, 0, 1) : 0.0) : -1;
+      if (seek >= 1) { tone.o.frequency.setTargetAtTime(1600, t, 0.01); tone.g.gain.setTargetAtTime(this.on ? 0.05 : 0, t, 0.02); tone.am.gain.setTargetAtTime(0, t, 0.02); }
+      else if (seek > 0) { tone.o.frequency.setTargetAtTime(800 + seek * 400, t, 0.05); tone.g.gain.setTargetAtTime(this.on ? 0.035 : 0, t, 0.05); tone.lfo.frequency.setTargetAtTime(6 + seek * 10, t, 0.05); tone.am.gain.setTargetAtTime(0.035, t, 0.05); }
+      else tone.g.gain.setTargetAtTime(0, t, 0.03);
+      const warn = this.vehWarn || (this.vehWarn = this.vehToneVoice());
+      if (incoming && this.on) { warn.o.frequency.setTargetAtTime(1100, t, 0.01); warn.lfo.frequency.setTargetAtTime(9, t, 0.02); warn.am.gain.setTargetAtTime(0.06, t, 0.02); warn.g.gain.setTargetAtTime(0.06, t, 0.02); }
+      else warn.g.gain.setTargetAtTime(0, t, 0.02), warn.am.gain.setTargetAtTime(0, t, 0.02);
+    }
+  };
+
+  S.vehToneVoice = function () {
+    const c = this.ctx;
+    if (!c) return null;
+    const o = c.createOscillator(); o.type = 'square'; o.frequency.value = 900;
+    const g = c.createGain(); g.gain.value = 0;
+    const lfo = c.createOscillator(); lfo.type = 'square'; lfo.frequency.value = 8;
+    const am = c.createGain(); am.gain.value = 0;
+    lfo.connect(am); am.connect(g.gain);
+    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2400;
+    o.connect(f); f.connect(g); g.connect(this.out);
+    o.start(); lfo.start();
+    return { o, g, lfo, am };
+  };
+
+  const origConsume = S.consume;
+  S.consume = function (events, width, quiet, ids, game) {
+    origConsume.call(this, events, width, quiet, ids, game);
+    if (!this.ctx || !this.on || !game || !game.vehicles) return;
+    const base = quiet ? 0.18 : 1;
+    const ear = game && ids && ids.length === 1 ? game.players[ids[0]] : null;
+    for (const ev of events) {
+      if (!VSND[ev.type]) continue;
+      const own = !!ear && ev.id === ear.id;
+      let v = base, delay = 0;
+      this.mf = 0; this.wet = 0.06;
+      const reach = BIG.has(ev.type) || ev.weapon === 'shell' ? 4200 : 1200;
+      if (ear && !own && ev.x !== undefined) {
+        const s = placeFar(this, ev, ear, reach);
+        this.pan = s.pan; this.mf = s.mf; v *= s.gain; delay = BIG.has(ev.type) ? s.delay : 0;
+      } else this.pan = ear ? 0 : RH.clamp((ev.x || 0) / (width / 2) * 0.7, -0.8, 0.8);
+      VSND[ev.type].call(this, ev, v, this.pan, delay, own, game);
+    }
+  };
+
+  const BIG = new Set(['vboom', 'vdestroy', 'icbmhit', 'icbm', 'vcrash']);
+  const VSND = {
+    vfire(ev, v, pan, delay, own) {
+      switch (ev.weapon) {
+        case 'shell':
+          // 120 mm: a hard crack, a chest-thump, and the base answering back.
+          this.wet = 0.4;
+          this.hiss(0.9 * v, 0.08, 5000, 'lowpass', pan, 0, delay);
+          this.tone(0.9 * v, 0.5, 90, 28, 'sine', pan, delay);
+          this.tone(0.5 * v, 0.25, 220, 50, 'triangle', pan, delay);
+          this.hiss(0.55 * v, 1.4, 500, 'lowpass', pan, 0, delay + 0.03);
+          this.hiss(0.18 * v, 2.2, 260, 'lowpass', pan, 0, delay + 0.25);
+          if (own) { this.hiss(0.2, 0.25, 3000, 'bandpass', 0, 3, 0.9); this.tone(0.12, 0.05, 900, 600, 'square', 0, 1.0); }
+          break;
+        case 'mg':
+          this.wet = 0.12;
+          this.hiss(0.32 * v, 0.05, 2600, 'lowpass', pan);
+          this.tone(0.22 * v, 0.05, 160, 60, 'square', pan);
+          break;
+        case 'cannon':
+          // A rotary cannon's rounds blur into a saw-tooth buzz.
+          this.wet = 0.05;
+          this.hiss(0.25 * v, 0.04, 2200, 'lowpass', pan);
+          this.tone(0.2 * v, 0.04, 95, 70, 'sawtooth', pan);
+          break;
+        case 'dgun':
+          this.hiss(0.14 * v, 0.03, 4000, 'highpass', pan);
+          this.tone(0.08 * v, 0.03, 420, 200, 'square', pan);
+          break;
+        case 'aam':
+          // Rail release, then the motor's roar sliding away.
+          this.hiss(0.3 * v, 0.12, 1800, 'bandpass', pan, 1.2);
+          this.hiss(0.45 * v, 1.6, 900, 'lowpass', pan, 0, 0.05);
+          this.tone(0.12 * v, 1.4, 260, 90, 'sawtooth', pan, 0.05);
+          break;
+        case 'bomb':
+          this.tone(0.2 * v, 0.08, 300, 120, 'square', pan);
+          this.hiss(0.1 * v, 0.2, 2000, 'bandpass', pan, 2);
+          break;
+        default: break;
+      }
+    },
+    vboom(ev, v, pan, delay) {
+      const r = ev.r || 200, big = RH.clamp(r / 250, 0.6, 2);
+      this.wet = 0.35;
+      this.hiss(0.95 * v, 0.12 * big, 3500, 'lowpass', pan, 0, delay);
+      this.tone(0.95 * v, 0.9 * big, 70, 22, 'sine', pan, delay);
+      this.hiss(0.7 * v, 1.6 * big, 600, 'lowpass', pan, 0, delay + 0.02);
+      this.hiss(0.25 * v, 2.6 * big, 220, 'lowpass', pan, 0, delay + 0.3);
+      // Debris pattering down.
+      for (let i = 0; i < 6; i++) this.hiss(0.05 * v, 0.05, 2500 + Math.random() * 2000, 'bandpass', pan, 3, delay + 0.5 + Math.random() * 1.2);
+    },
+    vdestroy(ev, v, pan, delay) {
+      this.wet = 0.4;
+      this.tone(0.8 * v, 1.6, 55, 18, 'sine', pan, delay + 0.05);
+      this.hiss(0.6 * v, 2.6, 400, 'lowpass', pan, 0, delay + 0.08);
+      if (ev.kind === 'tank') for (let i = 0; i < 8; i++) this.hiss(0.18 * v, 0.12, 1800, 'bandpass', pan, 1.5, delay + 0.4 + i * 0.13 + Math.random() * 0.1);
+    },
+    vcrash(ev, v, pan, delay) { VSND.vboom.call(this, { r: 300 }, v, pan, delay); },
+    vintercept(ev, v, pan) { VSND.vboom.call(this, { r: 250 }, v * 0.8, pan, 0); },
+    icbm(ev, v, pan, delay) {
+      // Ignition: a rising thunder that holds for seconds.
+      this.wet = 0.5;
+      this.hiss(0.9 * v, 4.5, 700, 'lowpass', pan, 0, delay);
+      this.hiss(0.5 * v, 5.5, 180, 'lowpass', pan, 0, delay + 0.2);
+      this.tone(0.5 * v, 4.5, 40, 30, 'sawtooth', pan, delay, 0.6);
+    },
+    icbmwarn(ev, v, pan, delay, own, game) {
+      // The base's siren: everyone hears it, full volume, not placed.
+      for (let i = 0; i < 3; i++) this.tone(0.14 * (this.on ? 1 : 0), 0.7, 520, 900, 'sawtooth', 0, i * 0.8, 0.3);
+    },
+    icbmhit(ev, v, pan, delay) {
+      this.wet = 0.6;
+      const vv = Math.max(v, 0.35);
+      this.hiss(1 * vv, 0.3, 4000, 'lowpass', pan, 0, delay);
+      this.tone(1 * vv, 2.8, 50, 14, 'sine', pan, delay);
+      this.hiss(0.85 * vv, 4.5, 500, 'lowpass', pan, 0, delay + 0.05);
+      this.hiss(0.4 * vv, 7, 140, 'lowpass', pan, 0, delay + 0.6);
+    },
+    vimpact(ev, v, pan) {
+      if (Math.random() < 0.5) this.hiss(0.12 * v, 0.06, ev.veh ? 3200 : 1200, 'bandpass', pan, 2);
+    },
+    vhit(ev, v, pan) {
+      // Steel ringing.
+      this.tone(0.18 * v, 0.25, 1300 + Math.random() * 400, 900, 'triangle', pan);
+      this.hiss(0.15 * v, 0.05, 4200, 'bandpass', pan, 3);
+    },
+    vdamage(ev, v, pan, delay, own) {
+      if (own) { this.tone(0.25, 0.3, 140, 60, 'square', 0); this.hiss(0.25, 0.2, 1500, 'bandpass', 0, 1.5); }
+    },
+    venter(ev, v, pan) {
+      this.hiss(0.15 * v, 0.08, 1800, 'bandpass', pan, 2);
+      this.tone(0.12 * v, 0.12, 180, 120, 'square', pan, 0.08);
+      if (ev.kind === 'tank' || ev.kind === 'tel') this.tone(0.2 * v, 0.9, 30, 55, 'sawtooth', pan, 0.25, 0.3);
+      if (ev.kind === 'jet') this.tone(0.1 * v, 1.6, 300, 1800, 'sine', pan, 0.2, 0.6);
+    },
+    vexit(ev, v, pan) { this.hiss(0.15 * v, 0.08, 1800, 'bandpass', pan, 2); },
+    eject(ev, v, pan) {
+      this.hiss(0.6 * v, 0.1, 3000, 'lowpass', pan);
+      this.hiss(0.4 * v, 0.9, 1200, 'lowpass', pan, 0, 0.05);
+    },
+    chuteland(ev, v, pan) { this.hiss(0.15 * v, 0.2, 600, 'lowpass', pan); },
+    vsmoke(ev, v, pan) { for (let i = 0; i < 6; i++) this.tone(0.14 * v, 0.07, 200, 90, 'square', pan, i * 0.06); this.hiss(0.2 * v, 1.4, 1600, 'bandpass', pan, 0.8, 0.5); },
+    voverheat(ev, v, pan) { this.hiss(0.2 * v, 0.8, 5000, 'highpass', pan); },
+    vreload(ev, v, pan, delay, own) { if (own) { this.tone(0.15, 0.06, 500, 380, 'square', 0); this.hiss(0.2, 0.1, 1400, 'bandpass', 0, 2, 0.08); } },
+    vmode(ev, v, pan, delay, own) { if (own) this.tone(0.12, 0.1, ev.mode ? 700 : 500, ev.mode ? 1000 : 350, 'sine', 0); },
+    vtakeoff(ev, v, pan) { this.hiss(0.1 * v, 0.3, 300, 'lowpass', pan); },
+    vland(ev, v, pan) { this.hiss(0.35 * v, 0.35, 1800, 'bandpass', pan, 1.2); this.tone(0.15 * v, 0.2, 90, 50, 'sine', pan); },
+    vbump(ev, v, pan) { this.tone(0.35 * v, 0.3, 80, 35, 'sine', pan); this.hiss(0.3 * v, 0.2, 900, 'lowpass', pan); },
+    vflare(ev, v, pan) { for (let i = 0; i < 4; i++) this.hiss(0.18 * v, 0.12, 2400, 'bandpass', pan, 1.5, i * 0.1); },
+    vdrop(ev, v, pan) { this.tone(0.1 * v, 0.06, 900, 500, 'square', pan); },
+    vbattery(ev, v, pan, delay, own) { if (own) for (let i = 0; i < 3; i++) this.tone(0.12, 0.12, 700, 700, 'square', 0, i * 0.18); },
+    vwarn(ev, v, pan, delay, own) { /* the continuous warning tone is in engines() */ },
+    vspawn() {},
+    vlost(ev, v, pan, delay, own) { if (own) this.hiss(0.3, 0.6, 3000, 'highpass', 0); },
+  };
+})(globalThis.RH = globalThis.RH || {});

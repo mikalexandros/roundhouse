@@ -138,6 +138,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--signal); ou
 .pick button[aria-pressed="true"] { background: var(--grain), var(--ink); color: var(--enamel); }
 .pick input { flex: 1; accent-color: var(--signal); }
 table { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 15px; }
+table.veh { font-size: 13px; } table.veh td { text-align: left; }
 th, td { text-align: left; padding: 2px 0; border-bottom: 1px solid rgba(33, 28, 22, .3); vertical-align: top; }
 thead th { text-transform: uppercase; border-bottom: 3px solid var(--ink); }
 tbody th { font-weight: 500; width: 18%; }
@@ -181,6 +182,7 @@ thead th:nth-child(3) { color: #14605b; }
       <span>Map</span>
       <button type="button" data-map="roundhouse">Roundhouse</button>
       <button type="button" data-map="beach">Beach house</button>
+      <button type="button" data-map="base">Army base</button>
     </div>
     <div class="pick" role="group" aria-label="Bot difficulty">
       <span>Bot</span>
@@ -208,6 +210,15 @@ thead th:nth-child(3) { color: #14605b; }
         <tr><th>Dash</th><td>Left Shift</td><td>/</td></tr>
         <tr><th>Pad</th><td colspan="2">LT aim, RT fire, A jump, B dash, X take or reload, Y switch</td></tr>
         <tr><th>Pause</th><td colspan="2">Esc or P · M mutes</td></tr>
+      </tbody>
+    </table>
+    <table class="veh">
+      <thead><tr><th>Army base</th><th colspan="2">E climbs in or out of a machine</th></tr></thead>
+      <tbody>
+        <tr><th>Tank</th><td colspan="2">W S drive, A D turn, mouse turns the turret · click fires · right click gunner sight · Q cannon or machine gun · Shift smoke</td></tr>
+        <tr><th>Jet</th><td colspan="2">W S throttle (hold W at full for afterburner) · fly with the mouse, A D roll · click cannon · right click missile (hold on target to lock) · Space bomb · Shift flares · E in the air ejects</td></tr>
+        <tr><th>Drone</th><td colspan="2">W A S D fly, Space up, Shift down · click gun · right click zoom · Q drop grenade · R dive and detonate</td></tr>
+        <tr><th>Launcher</th><td colspan="2">Drive like a truck · right click sets up and opens targeting · mouse aims, up and down sets range · click launches</td></tr>
       </tbody>
     </table>
     <div class="row small"><button type="button" id="snd">Sound on</button><button type="button" id="full">Full screen</button></div>

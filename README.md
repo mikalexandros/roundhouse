@@ -1,6 +1,7 @@
 # Roundhouse
 
-A first-person arena shooter in a railway roundhouse yard at night (and a beach house). First to 7 kills wins.
+A first-person arena shooter in a railway roundhouse yard at night (and a beach house, and an army base full of
+tanks, jets, drones and missile launchers). First to 7 kills wins.
 It is one web page: open `index.html` in a browser.
 
 ## How to play
@@ -94,6 +95,30 @@ the other player scores.
 - **Full steam (about 4 min):** the turntable turns twice as far and waits less and less between turns.
 
 Bots step out of slate shadows and steam rings and dodge handcars, but not perfectly.
+
+## Army base
+
+A desert air base, 300 x 190 m inside the fence with over a kilometre of sky around it. Each side has a jet in a
+hardened shelter at the end of its runway, two tanks (one in the tank park, one dug in forward), a camera drone with a
+gun and grenades, and a ballistic-missile launcher in a walled compound, plus a control tower, fuel farm, maintenance
+hall, container yard, motor pool, barracks, radar and ammunition bunkers. In the middle, on a granite plinth, stands a
+55 m bronze statue of the Leader, an invented dictator. His head and shoulders slowly turn to watch whoever is winning.
+
+Walk up to a machine and press **E** to get in; **E** again gets out (in the air it ejects you under a parachute).
+
+- **Tank**: W/S throttle, A/D turn the hull, the mouse aims the turret. Click fires the 120 mm gun (shells drop over
+  range; the gunner's sight on right click has range marks), Q switches to the coaxial machine gun, Shift fires smoke.
+- **Jet**: hold W for full throttle down the runway (holding it in the air lights the afterburner), S to slow.
+  Point with the mouse and the jet flies there; A/D roll. Click fires the cannon (follow the lead pipper),
+  right click fires a missile once the seeker has locked on (hold the target in the circle), Space drops a bomb on the
+  CCIP mark, Shift fires flares against missiles. Stay inside the area and above the ground.
+- **Drone**: WASD fly, Space up, Shift down, mouse looks. Click fires the gun, right click zooms, Q drops a grenade,
+  R turns it into a kamikaze. Your body stays behind, so hide it first. The battery runs down.
+- **Missile launcher**: drive it like a truck, right click sets it up for firing (jacks down, missile up).
+  Mouse left/right sets the bearing and up/down the range of the strike reticle; click launches. Keep steering the reticle
+  while the missile flies; everyone sees a warning ring where it will land.
+
+Machines that are destroyed burn out and come back on their spot after a while.
 
 ## Host it on GitHub Pages
 

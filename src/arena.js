@@ -59,6 +59,28 @@
     cabinet:  { move: true, height: 76 },  // fridge, wardrobe, bookcase
     pierdeck: { move: true, height: 112, base: 100 }, // the pier deck: walk and shoot under it
     tower:    { move: true, height: 170, base: 110 }, // lifeguard hut on its legs
+    // Army base.
+    shelter:  { move: true, height: 300 },  // hardened aircraft shelter wall
+    roof:     { move: true, height: 320, base: 262 }, // concrete arch or hall roof: everything fits under it
+    blast:    { move: true, height: 160 },  // concrete T-wall
+    ctower:   { move: true, height: 520 },  // air traffic control tower
+    hq:       { move: true, height: 150 },  // small block building
+    barracks: { move: true, height: 150 },  // long single-storey barracks block
+    fueltank: { move: true, height: 200 },  // round fuel tank
+    berm:     { move: true, height: 80 },   // earth bank
+    hall:     { move: true, height: 236 },  // maintenance hall wall
+    container:{ move: true, height: 104 },  // shipping container
+    container2:{ move: true, height: 208 }, // two containers stacked
+    hesco:    { move: true, height: 88 },   // wire-mesh blast barrier full of sand
+    truck:    { move: true, height: 120 },  // parked army truck
+    jersey:   { move: true, height: 32 },   // concrete road barrier
+    wtower:   { move: true, height: 360 },  // guard tower
+    mast:     { move: true, height: 600 },  // antenna or flag mast (round)
+    radome:   { move: true, height: 260 },  // radar dome on its drum (round)
+    bunker:   { move: true, height: 110 },  // earth-covered ammunition bunker
+    generator:{ move: true, height: 60 },
+    plinth:   { move: true, height: 520 },  // the statue's stepped pedestal
+    statue:   { move: true, height: 2120, base: 520 }, // the Leader himself: only aircraft and shells reach him
   };
 
   const DEG = Math.PI / 180;
@@ -154,6 +176,9 @@
     both(half.spawns, (it, x, y, a, side) => spawns.push({ x, y, side }));
     both(half.pickups, (it, x, y, a, side) => pickups.push({ x, y, item: it.item, side }));
     both(half.decor, (it, x, y, a, side) => decor.push(Object.assign({}, it, { x, y, a, side, flip: mirror && side === 1 })));
+    // Machines that can be driven or flown (the army base): where each waits and which side it is on.
+    const vehicles = [];
+    both(half.vehicles, (it, x, y, a, side) => vehicles.push({ kind: it.kind, x, y, a: RH.wrapAngle(a), side }));
 
     // The Knol-powerblast; in the roundhouse it waits on the line north and south of the table.
     const knol = layout.knol || (theme === 'roundhouse' ? [{ x: 20, y: -340 }] : []);
@@ -182,7 +207,9 @@
       name: layout.name || 'Roundhouse', title: layout.title || layout.name || 'Roundhouse', theme,
       symmetry: mirror ? 'mirror' : 'rotate', w, h, turntable: tt, layout,
       statics: bounds.concat(statics), crates, barrels, lamps, spawns, pickups, decor, deckCover,
-      tracks: layout.tracks || [], floors: layout.floors || [],
+      tracks: layout.tracks || [], floors: layout.floors || [], vehicles,
+      // Where things in the air may go (jets, drones, missiles); the fence otherwise.
+      air: layout.air ? { w: layout.air.w, h: layout.air.h, ceiling: layout.air.ceiling } : null,
     };
   }
 
