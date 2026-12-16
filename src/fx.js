@@ -322,7 +322,7 @@
       // Shockwaves thrown out by the blast.
       this.waves = [];
       const band = new THREE.TorusGeometry(1, 0.045, 8, 64);
-      for (let i = 0; i < 5; i++) {
+      for (let i = 0; i < 9; i++) {
         const m = new THREE.Mesh(band, additive(0xff3018, 0));
         m.visible = false;
         scene.add(m);
@@ -345,8 +345,9 @@
       this.quakes = [];
     }
 
-    wave(x, y, z, r, life, face) {
+    wave(x, y, z, r, life, face, color) {
       const w = this.waves.find((q) => !q.m.visible) || this.waves[0];
+      w.m.material.color.setHex(color || 0xff3018);
       w.m.position.set(x, y, z);
       if (face) w.m.lookAt(x + face.x, y + face.y, z + face.z);
       else w.m.rotation.set(Math.PI / 2, 0, 0);
@@ -446,6 +447,88 @@
       }
     }
 
+    // The wolf's head rushing down the howl, growing and fading.
+    wolfRush(a, b) {
+      if (!this.kit || !RH.loot) return;
+      const list = this.rushes || (this.rushes = []);
+      let r = list.find((q) => !q.s.visible);
+      if (!r) {
+        if (list.length >= 3) r = list[0];
+        else {
+          const s = new this.THREE.Sprite(new this.THREE.SpriteMaterial({ map: this.kit.texture(RH.loot.wolf()), transparent: true, depthWrite: false, blending: this.THREE.AdditiveBlending, color: 0x9ae8ff }));
+          this.scene.add(s);
+          r = { s };
+          list.push(r);
+        }
+      }
+      r.a = a.clone(); r.b = b.clone(); r.t = 0; r.s.visible = true;
+    }
+
+    stepRushes(dt) {
+      for (const r of this.rushes || []) {
+        if (!r.s.visible) continue;
+        r.t += dt;
+        const k = r.t / 0.32;
+        if (k >= 1) { r.s.visible = false; continue; }
+        r.s.position.lerpVectors(r.a, r.b, Math.min(1, k * 1.4));
+        const sz = 0.5 + k * 1.6;
+        r.s.scale.set(sz * 0.73, sz, 1);
+        r.s.material.opacity = 1 - k;
+      }
+    }
+
+    // Who is connected: an eye over their head that shows through walls, and a gold thread to
+    // the shooter. Thrown players leave a blue streak.
+    stepMarkers(game, dt) {
+      const THREE = this.THREE, M = RH.M;
+      if (!this.marks) {
+        this.marks = game.players.map(() => {
+          const eye = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.kit.texture(RH.loot.eyeMap()), transparent: true, depthTest: false, depthWrite: false }));
+          eye.scale.set(0.34, 0.17, 1);
+          eye.renderOrder = 10;
+          eye.visible = false;
+          // Not shown in the marked player's own view.
+          eye.onBeforeRender = (r, sc, cam) => {
+            const o = eye.userData.p;
+            eye.material.opacity = o && Math.abs(cam.position.x - o.x * RH.M) < 0.6 && Math.abs(cam.position.z - o.y * RH.M) < 0.6 ? 0 : eye.userData.op || 1;
+          };
+          this.scene.add(eye);
+          const thread = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 5, 1, true), this.additive(0xffde3a, 0.5));
+          thread.visible = false;
+          thread.frustumCulled = false;
+          this.scene.add(thread);
+          return { eye, thread };
+        });
+      }
+      const up = new THREE.Vector3(0, 1, 0), tmp = this.tmpV || (this.tmpV = new THREE.Vector3()), tmp2 = this.tmpV2 || (this.tmpV2 = new THREE.Vector3());
+      game.players.forEach((p, i) => {
+        const m = this.marks[i];
+        const on = p.alive && p.linkT > 0 && p.linkBy >= 0;
+        m.eye.visible = on;
+        m.thread.visible = on && game.players[p.linkBy] && game.players[p.linkBy].alive;
+        if (on) {
+          const pulse = 1 + Math.sin(this.time * 9) * 0.08;
+          m.eye.position.set(p.x * M, (p.z + 92) * M + Math.sin(this.time * 3) * 0.03, p.y * M);
+          m.eye.scale.set(0.34 * pulse, 0.17 * pulse, 1);
+          m.eye.userData.p = p;
+          m.eye.userData.op = Math.min(1, p.linkT * 2);
+        }
+        if (m.thread.visible) {
+          const o = game.players[p.linkBy];
+          tmp.set(o.x * M, (o.z + 50) * M, o.y * M);
+          tmp2.set(p.x * M, (p.z + 50) * M, p.y * M);
+          const len = tmp.distanceTo(tmp2);
+          m.thread.position.copy(tmp).add(tmp2).multiplyScalar(0.5);
+          m.thread.quaternion.setFromUnitVectors(up, tmp2.sub(tmp).normalize());
+          m.thread.scale.set(0.006, len, 0.006);
+          m.thread.material.opacity = 0.25 + 0.2 * Math.sin(this.time * 12 - len);
+        }
+        if (p.alive && p.flyT > 0) {
+          for (let k = 0; k < 3; k++) this.glows.add(p.x * M + rnd(-0.2, 0.2), (p.z + 40) * M + rnd(-0.4, 0.4), p.y * M + rnd(-0.2, 0.2), 0, 0, 0, { color: k ? 0x5fd8ff : 0xffffff, size: 0.14, end: 0.02, life: 0.5 });
+        }
+      });
+    }
+
     lootPool(type) {
       const pools = this.loot || (this.loot = { stay: [], bottle: [], yeet: [] });
       return pools[type];
@@ -516,14 +599,46 @@
           this.light(x, y + 0.3, z, 0xffffff, 320, 0.5);
           this.sprite(x, y, z, 0xffffff, 1.2, 7, 0.35, 1);
           this.sprite(x, y, z, 0xfff4d0, 2.5, 5, 0.6, 0.6);
-          this.burst(this.glows, x, y, z, 40, 6, { color: 0xffffff, size: 0.08, end: 0.01, life: 0.5, drag: 2 });
+          this.burst(this.glows, x, y, z, 60, 7, { color: 0xffffff, size: 0.09, end: 0.01, life: 0.6, drag: 2 });
+          this.wave(x, y, z, 3.5, 0.3, null, 0xffffff);
+          // The glare that hangs there a moment.
+          for (let i = 0; i < 18; i++) this.glows.add(x + rnd(-1.2, 1.2), y + rnd(-0.3, 1.2), z + rnd(-1.2, 1.2), rnd(-0.2, 0.2), rnd(0, 0.3), rnd(-0.2, 0.2), { color: 0xfffbe8, size: 0.35, end: 0.1, life: rnd(1.6, 2.6), alpha: 0.5 });
           for (let i = 0; i < 22; i++) {
             const a = Math.random() * TAU, v = rnd(1.5, 4.5);
             this.sparks.add(x, y, z, Math.cos(a) * v, rnd(0.5, 3.5), Math.sin(a) * v, { color: 0x7ad08a, life: rnd(0.3, 0.8), len: 0.025 });
           }
           for (let i = 0; i < 14; i++) this.smoke.add(x + rnd(-0.4, 0.4), y + rnd(-0.1, 0.4), z + rnd(-0.4, 0.4), rnd(-1.2, 1.2), rnd(0.2, 1), rnd(-1.2, 1.2), { color: 0xe8e6e0, size: 0.6, end: 2.6, life: rnd(1.5, 2.6), alpha: 0.55, drag: 1.6, gravity: -0.2, soft: true });
         } else if (e.type === 'stun') {
-          this.burst(this.glows, x, y, z, 14, 2, { color: 0xffde3a, size: 0.06, end: 0.01, life: 0.4, drag: 2 });
+          // A ring of gold stars round the head.
+          this.burst(this.glows, x, y, z, 26, 2.6, { color: 0xffde3a, size: 0.08, end: 0.01, life: 0.55, drag: 2 });
+          const p = game.players[e.id];
+          if (p) for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; this.glows.add(p.x * M + Math.cos(a) * 0.25, (p.z + 76) * M, p.y * M + Math.sin(a) * 0.25, -Math.sin(a) * 1.2, 0.1, Math.cos(a) * 1.2, { color: 0xfff2a0, size: 0.07, end: 0.02, life: 0.7 }); }
+        } else if (e.type === 'link') {
+          this.burst(this.glows, x, y, z, 10 + 6 * (e.n || 1), 1.8, { color: 0xffde3a, size: 0.05, end: 0.01, life: 0.35, drag: 2 });
+          this.burst(this.smoke, x, y, z, 5, 1.4, { color: 0xb02820, size: 0.05, end: 0.02, life: 0.35, gravity: 6, alpha: 0.8 });
+        } else if (e.type === 'clink') {
+          this.burst(this.glows, x, y, z, 8, 2, { color: 0xd8ffe0, size: 0.03, end: 0.005, life: 0.2, drag: 3 });
+        } else if (e.type === 'howl') {
+          // The howl: a blue bolt with rings rolling down it and the wolf's head rushing out.
+          const a = this.muzzle(game.players[e.id]);
+          const b = new this.THREE.Vector3(e.x2 * M, e.z2 * M, e.y2 * M);
+          const dir = this.beam(a, b, [0xf0fbff, 0x5fd8ff, 0x1a5aff, 0x8ae8ff, 0xc8f2ff, 0x5fd8ff, 0x40b8ff]);
+          if (dir) {
+            const len = a.distanceTo(b);
+            for (let i = 0; i < 4; i++) {
+              const d = Math.min(len, 0.6 + i * len / 4);
+              this.wave(a.x + dir.x * d, a.y + dir.y * d, a.z + dir.z * d, 0.6 + i * 0.35, 0.35 + i * 0.08, dir, 0x5fd8ff);
+            }
+            this.wolfRush(a, b);
+          }
+          this.light(a.x, a.y, a.z, 0x40b8ff, 90, 0.35);
+          if (e.hit) this.sprite(b.x, b.y, b.z, 0xffffff, 0.8, 2.6, 0.3);
+        } else if (e.type === 'yeetland') {
+          this.wave(x, 0.08, z, 3.2, 0.5, null, 0x5fd8ff);
+          this.wave(x, 0.12, z, 1.8, 0.35, null, 0xffffff);
+          for (let i = 0; i < 20; i++) this.smoke.add(x + rnd(-0.3, 0.3), 0.1, z + rnd(-0.3, 0.3), rnd(-3, 3), rnd(0.2, 1), rnd(-3, 3), { color: 0x6c645a, size: 0.3, end: 1.2, life: 1, alpha: 0.4, drag: 2, soft: true });
+          this.burst(this.glows, x, 0.3, z, 30, 4, { color: 0x8ae8ff, size: 0.08, end: 0.01, life: 0.6, gravity: 6, floor: true });
+          this.quakes.push({ x, z, k: 0.8 });
         } else if (e.type === 'yeet') {
           // A blue column where they stood, and another where they land.
           for (const [px, pz] of [[x, z], [(e.x2 || 0) * M, (e.y2 || 0) * M]]) {
@@ -652,15 +767,17 @@
       this.quakes.push({ x, z, k: 1 });
     }
 
-    beam(a, b) {
+    // pal: [core, mid, outer, sparks] colours; the ray gun's lime by default.
+    beam(a, b, pal) {
       const THREE = this.THREE;
+      const P = pal || [0xf4ffe0, 0xb6ff38, 0x4fd018, 0xb6ff38, 0xd4ff80, 0xc6ff4f, 0xa0ff40];
       const dir = new THREE.Vector3().subVectors(b, a), len = dir.length();
       if (len < 0.05) return;
       dir.multiplyScalar(1 / len);
       const group = new THREE.Group();
       group.position.copy(a).addScaledVector(dir, len / 2);
       group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-      const layers = [[0xf4ffe0, 0.018, 1], [0xb6ff38, 0.055, 0.75], [0x4fd018, 0.15, 0.28]].map(([color, radius, alpha]) => {
+      const layers = [[P[0], 0.018, 1], [P[1], 0.055, 0.75], [P[2], 0.15, 0.28]].map(([color, radius, alpha]) => {
         const m = new THREE.Mesh(this.beamGeo, this.additive(color, alpha));
         m.scale.set(radius, len, radius);
         m.frustumCulled = false;
@@ -674,11 +791,12 @@
       for (let i = 0; i < n; i++) {
         const d = (i / n) * len, ang = d * 5.2;
         const ox = u.x * Math.cos(ang) + v.x * Math.sin(ang), oy = u.y * Math.cos(ang) + v.y * Math.sin(ang), oz = u.z * Math.cos(ang) + v.z * Math.sin(ang);
-        this.glows.add(a.x + dir.x * d + ox * 0.1, a.y + dir.y * d + oy * 0.1, a.z + dir.z * d + oz * 0.1, ox * 0.35, oy * 0.35, oz * 0.35, { color: 0xb6ff38, size: 0.055, end: 0.01, life: rnd(0.3, 0.7), alpha: 0.9 });
+        this.glows.add(a.x + dir.x * d + ox * 0.1, a.y + dir.y * d + oy * 0.1, a.z + dir.z * d + oz * 0.1, ox * 0.35, oy * 0.35, oz * 0.35, { color: P[3], size: 0.055, end: 0.01, life: rnd(0.3, 0.7), alpha: 0.9 });
       }
-      this.sprite(b.x, b.y, b.z, 0xd4ff80, 0.5, 1.6, 0.3);
-      this.burst(this.glows, b.x, b.y, b.z, 24, 4, { color: 0xc6ff4f, size: 0.07, life: 0.4, gravity: 7 });
-      this.light(b.x - dir.x * 0.3, b.y + 0.2, b.z - dir.z * 0.3, 0xa0ff40, 60, 0.3);
+      this.sprite(b.x, b.y, b.z, P[4], 0.5, 1.6, 0.3);
+      this.burst(this.glows, b.x, b.y, b.z, 24, 4, { color: P[5], size: 0.07, life: 0.4, gravity: 7 });
+      this.light(b.x - dir.x * 0.3, b.y + 0.2, b.z - dir.z * 0.3, P[6], 60, 0.3);
+      return dir;
     }
 
     tracer(i, ax, ay, az, bx, by, bz, width, color, alpha) {
@@ -698,6 +816,8 @@
       const M = RH.M;
       let used = 0, rocket = 0, ball = 0;
       const lootUsed = { stay: 0, bottle: 0, yeet: 0 };
+      this.time = (this.time || 0) + dt;
+      if (this.kit && RH.loot) { this.stepRushes(dt); this.stepMarkers(game, dt); }
       for (const p of game.players) {
         // Energy drawn into the muzzle while the blast winds up.
         if (!p.alive || p.charge <= 0 || game.weaponOf(p) !== 'knol') continue;
@@ -740,6 +860,7 @@
           g.position.set(x, y, z);
           g.lookAt(x + ux, y + uy, z + uz);
           if (g.userData.tumble) g.userData.tumble.rotation.z = (game.time - b.born) * 14;
+          if (g.userData.spin) g.rotateZ((game.time - b.born) * 18);
           if (b.type === 'yeet') {
             this.light(x, y, z, 0x40b8ff, 24, 0.08);
             for (let i = 0; i < 2; i++) this.glows.add(x - ux * i * 0.3, y - uy * i * 0.3, z - uz * i * 0.3, rnd(-0.5, 0.5), rnd(-0.5, 0.5), rnd(-0.5, 0.5), { color: i ? 0x2a70ff : 0x8ae8ff, size: 0.16, end: 0.02, life: 0.3 });

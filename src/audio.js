@@ -260,7 +260,8 @@
           this.shot(ev.weapon, own ? v * 0.9 : v, own);
           if (ear && ev.id !== ear.id && ear.alive) this.whiz(ev, ear, base);
         } else if (ev.type === 'charge') {
-          if (ev.weapon === 'knol') { this.tone(0.26 * v, 0.45, 60, 420, 'sawtooth', pan, 0, 0.2); this.tone(0.14 * v, 0.45, 300, 1800, 'triangle', pan, 0, 0.3); }
+          if (ev.weapon === 'yeet') { this.tone(0.2 * v, 0.34, 120, 380, 'sawtooth', pan, 0, 0.3); this.hiss(0.12 * v, 0.3, 1400, 'bandpass', pan, 2); }
+          else if (ev.weapon === 'knol') { this.tone(0.26 * v, 0.45, 60, 420, 'sawtooth', pan, 0, 0.2); this.tone(0.14 * v, 0.45, 300, 1800, 'triangle', pan, 0, 0.3); }
           else this.tone(0.16 * v, 0.34, 220, 1300, 'triangle', pan);
         } else if (ev.type === 'reload') {
           const w = RH.WEAPONS[ev.weapon];
@@ -276,7 +277,14 @@
           this.tone(0.07 * v, 0.018, 1900, 1100, 'square', pan);
         } else if (ev.type === 'knolready') { this.hiss(0.24 * v, 0.25, 4500, 'highpass', pan); this.tone(0.16 * v, 0.14, 520, 540, 'square', pan, 0.05); this.tone(0.16 * v, 0.22, 780, 800, 'square', pan, 0.17); }
         else if (ev.type === 'knolhit') { this.tone(0.18 * v, 0.09, 1300, 1320, 'triangle', pan, 0.03); this.tone(0.18 * v, 0.16, 1950, 1970, 'triangle', pan, 0.12); }
-        else if (ev.type === 'switch') { this.hiss(0.15 * v, 0.05, 1800, 'bandpass', pan, 7); this.hiss(0.15 * v, 0.05, 2600, 'bandpass', pan, 7, 0.09); }
+        else if (ev.type === 'switch') {
+          // Each gun announces itself as it comes out.
+          this.hiss(0.15 * v, 0.05, 1800, 'bandpass', pan, 7); this.hiss(0.15 * v, 0.05, 2600, 'bandpass', pan, 7, 0.09);
+          if (ev.weapon === 'bottle') { this.tone(0.08 * v, 0.12, 2300, 2250, 'triangle', pan, 0.18); this.tone(0.12 * v, 0.06, 520, 180, 'sine', pan, 0.35); }
+          else if (ev.weapon === 'stay') { this.tone(0.07 * v, 0.03, 1500, 1400, 'square', pan, 0.12); this.tone(0.07 * v, 0.03, 1700, 1600, 'square', pan, 0.22); }
+          else if (ev.weapon === 'yeet') { this.tone(0.12 * v, 0.35, 95, 70, 'sawtooth', pan, 0.1, 0.2); }
+          else if (ev.weapon === 'knol') { this.tone(0.1 * v, 0.3, 60, 180, 'sawtooth', pan, 0.05); }
+        }
         else if (ev.type === 'explosion') {
           this.wet = 0.4;
           this.hiss(0.95 * v, 0.8, 620, 'lowpass', pan); this.tone(0.7 * v, 0.6, 110, 24, 'sine', pan); this.hiss(0.25 * v, 0.3, 2800, 'lowpass', pan);
@@ -291,6 +299,19 @@
           // Ears ring while the eyes are gone.
           this.mf = 0;
           this.tone(0.07 * base, Math.min(3, ev.t), 3900, 3850, 'sine', 0);
+        } else if (ev.type === 'link') {
+          // A rising beep per connected hit: one, two, three.
+          const n = ev.n || 1;
+          this.tone(0.12 * v, 0.07, 900 + n * 300, 920 + n * 300, 'square', pan);
+        } else if (ev.type === 'clink') {
+          this.tone(0.1 * v, 0.15, 2600, 2500, 'triangle', pan); this.tone(0.06 * v, 0.2, 3900, 3800, 'sine', pan, 0.01);
+        } else if (ev.type === 'yeetland') {
+          this.wet = 0.3;
+          this.tone(0.5 * v, 0.4, 90, 30, 'sine', pan); this.hiss(0.4 * v, 0.35, 700, 'lowpass', pan);
+        } else if (ev.type === 'howl') {
+          this.wet = 0.5;
+          this.tone(0.32 * v, 0.9, 420, 640, 'sawtooth', pan, 0.02, 0.08); this.tone(0.2 * v, 1.0, 840, 1280, 'triangle', pan, 0.04, 0.08);
+          if (ev.hit) this.tone(0.2 * v, 0.5, 300, 1800, 'square', pan, 0.05);
         } else if (ev.type === 'stun') {
           this.tone(0.14 * v, 0.18, 900, 300, 'square', pan); this.tone(0.1 * v, 0.2, 1400, 1300, 'triangle', pan, 0.05);
         } else if (ev.type === 'yeet') {

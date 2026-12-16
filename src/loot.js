@@ -141,6 +141,21 @@
   }
 
   // ---------- models ----------
+  // Every model gets userData.tick(dt, st), called each frame by whoever draws it (first person,
+  // third person, the pickup on the floor). st: { time, shotAt, hand, charge 0-1, ready 0-1,
+  // ammo 0-1, reload -1 or 0-1, draw (seconds since it came out), link 0-3, move 0-1 }.
+  // Missing fields mean "at rest", so a pickup can pass {}.
+
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const seg = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+  const ease = (k) => k * k * (3 - 2 * k);
+  const backOut = (k) => { const c = 1.9; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+  // A damped spring that is kicked and settles: x is the offset, v its speed.
+  const spring = (w, z) => ({ x: 0, v: 0, w, z });
+  const stepSpring = (s, dt) => {
+    const n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n;
+    for (let i = 0; i < n; i++) { s.v += (-s.w * s.w * s.x - 2 * s.z * s.w * s.v) * h; s.x += s.v * h; }
+  };
 
   function build(kit, type) {
     const { THREE } = kit;
@@ -156,150 +171,387 @@
     };
     const box = (w, h, d, m, x, y, z, rz, parent) => put(kit.box(w, h, d, T), m, x, y, z, 0, 0, rz || 0, parent);
     const tube = (r, len, m, x, y, z, r2, seg, parent) => put(kit.cyl(r2 === undefined ? r : r2, r, len, seg || 16, T), m, x, y, z, 0, 0, -Math.PI / 2, parent);
+    const group = (x, y, z, parent) => { const q = new THREE.Group(); q.position.set(x, y, z); (parent || g).add(q); return q; };
     const chrome = L.metal('#c4c8cc', 0.16, 0.92), iron = L.metal('#2a2a2e', 0.55, 0.6), rubber = L.grip('#19181a', 0.88);
-    const eyeMat = new THREE.MeshStandardMaterial({ map: kit.texture(eyeMap()), roughness: 0.25, metalness: 0, emissive: 0x1a1816 });
+    const eyeTex = kit.texture(eyeMap());
 
-    if (type === 'stay') {
-      // Two pistols bolted side by side, both skinned in the picture, an eyeball loaded in each muzzle.
+    if (type === 'stay') return stayConnected();
+    if (type === 'bottle') return flesBeng();
+    return yaraskyeet();
+
+    // ===== Stay Connected =====
+    // Two compact pistols, side by side, skinned in the picture. Each carries a glass eye tank on its
+    // back with a live eyeball that glances about; the muzzles are irises that snap shut on a shot.
+    // A curly cord joins the grips and an antenna shows the connection, one bar per landed hit.
+    function stayConnected() {
       const tex = kit.texture(stayPattern(), true);
-      tex.repeat.set(1, 1);
-      const skin = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.42, metalness: 0.15, emissive: 0x0c0c0c });
-      // UVs in metres over a 0.12 m tile, so the picture repeats along the slide.
-      const slideGeo = kit.box(0.25, 0.05, 0.032, 0.1);
-      const frameGeo = kit.box(0.2, 0.026, 0.03, 0.1);
-      for (const s of [-1, 1]) {
-        const z = s * 0.024;
-        put(slideGeo, skin, 0.08, 0.08, z);
-        put(frameGeo, skin, 0.06, 0.044, z);
-        tube(0.0105, 0.016, chrome, 0.208, 0.078, z);
-        // The eyeball sitting in the muzzle, looking out.
-        put(new THREE.SphereGeometry(0.016, 18, 12), eyeMat, 0.222, 0.078, z, 0, -Math.PI / 2, 0);
-        box(0.01, 0.012, 0.005, chrome, 0.18, 0.11, z);
-        box(0.014, 0.01, 0.016, chrome, -0.03, 0.109, z);
-        // Grips, one for each hand's worth, joined.
-        box(0.05, 0.12, 0.028, rubber, -0.012, -0.012, z, -0.22);
-        box(0.052, 0.012, 0.03, chrome, -0.026, -0.072, z, -0.22);
+      const skin = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4, metalness: 0.12, emissive: 0x0a0a0a, envMap: L.env, envMapIntensity: 0.35 });
+      const black = L.metal('#17171b', 0.35, 0.7), gold = L.metal('#d8a83c', 0.26, 0.92);
+      // Slide: the picture on both flanks, dark steel elsewhere. Box faces: +x -x +y -y +z -z.
+      const slideMats = [black, black, black, black, skin, skin];
+      const guns = [];
+      for (const side of [1, -1]) {
+        const z = side * 0.043;
+        const gun = group(0, 0, z);
+        const slide = group(0, 0, 0, gun);
+        put(kit.box(0.235, 0.044, 0.032, 0.09), slideMats, 0.088, 0.084, 0, 0, 0, 0, slide);
+        // Cuts along the slide and a chrome rib with sights.
+        for (let i = 0; i < 6; i++) for (const s of [-1, 1]) box(0.003, 0.03, 0.002, black, -0.012 + i * 0.006, 0.084, s * 0.0165, 0, slide);
+        box(0.21, 0.006, 0.012, chrome, 0.09, 0.109, 0, 0, slide);
+        box(0.008, 0.012, 0.005, chrome, 0.19, 0.116, 0, 0, slide);
+        box(0.012, 0.008, 0.016, chrome, -0.018, 0.114, 0, 0, slide);
+        // Frame, rail and trigger guard.
+        put(kit.box(0.19, 0.026, 0.03, T), black, 0.062, 0.05, 0, 0, 0, 0, gun);
+        box(0.06, 0.008, 0.026, chrome, 0.12, 0.035, 0, 0, gun);
+        put(new THREE.TorusGeometry(0.022, 0.0035, 6, 14, Math.PI), chrome, 0.034, 0.034, 0, 0, 0, Math.PI, gun);
+        const trig = box(0.005, 0.02, 0.006, chrome, 0.03, 0.03, 0, 0.25, gun);
+        // Grip, with the picture in the side panels.
+        put(kit.box(0.05, 0.12, 0.03, 0.09), [rubber, rubber, rubber, rubber, skin, skin], -0.012, -0.012, 0, 0, 0, -0.22, gun);
+        box(0.054, 0.012, 0.032, gold, -0.026, -0.072, 0, -0.22, gun);
+        // Barrel and iris muzzle.
+        tube(0.0115, 0.03, chrome, 0.218, 0.08, 0, undefined, 14, gun);
+        const irisRoot = group(0.234, 0.08, 0, gun);
+        put(new THREE.TorusGeometry(0.0118, 0.0025, 6, 18), gold, 0, 0, 0, 0, Math.PI / 2, 0, irisRoot);
+        const blades = [];
+        for (let i = 0; i < 6; i++) {
+          const b = put(new THREE.CircleGeometry(0.0075, 3, 0, Math.PI / 2.4), black, 0, 0, 0.0002, 0, Math.PI / 2, (i / 6) * TAU, irisRoot);
+          blades.push(b);
+        }
+        const pupil = put(new THREE.CircleGeometry(0.006, 14), new THREE.MeshBasicMaterial({ color: 0x0a0a0a }), 0.0004, 0, 0, 0, Math.PI / 2, 0, irisRoot);
+        // Eye tank: glass dome over a live eyeball, its own glow.
+        const tank = group(0.0, 0.122, 0, gun);
+        const glass = new THREE.MeshStandardMaterial({ color: 0xd8f0ff, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.28, envMap: L.env, envMapIntensity: 1.4, depthWrite: false });
+        const fluidMat = new THREE.MeshBasicMaterial({ color: 0x3aa0ff, transparent: true, opacity: 0.22, depthWrite: false });
+        put(new THREE.SphereGeometry(0.021, 18, 12, 0, TAU, 0, Math.PI * 0.62), glass, 0, 0, 0, 0, 0, 0, tank);
+        put(new THREE.SphereGeometry(0.019, 14, 10), fluidMat, 0, 0, 0, 0, 0, 0, tank);
+        put(kit.cyl(0.023, 0.024, 0.008, 18, T), gold, 0, -0.012, 0, 0, 0, 0, tank);
+        const lid = group(-0.02, 0.016, 0, tank);
+        put(new THREE.SphereGeometry(0.0222, 14, 6, 0, TAU, 0, 0.5), gold, 0.02, -0.016, 0, 0, 0, 0, lid);
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.0135, 18, 12), new THREE.MeshStandardMaterial({ map: eyeTex, roughness: 0.2, emissive: 0x262420 }));
+        // The iris (u = 0.5 of the map) already faces +x on a sphere.
+        const eyeHolder = group(0, 0, 0, tank);
+        eyeHolder.add(eye);
+        guns.push({ gun, slide, blades, pupil, tank, lid, eyeHolder, eye, fluidMat, trig, side,
+          kick: spring(26, 0.42), slideK: spring(60, 0.7), iris: 0, look: [0, 0], to: [0, 0], next: Math.random() * 1.5 });
       }
-      // Bridge plates holding the pair together, gold.
-      const gold = L.metal('#d8a83c', 0.28, 0.9);
-      for (const x of [-0.02, 0.12]) box(0.026, 0.06, 0.07, gold, x, 0.066, 0);
-      box(0.24, 0.006, 0.066, gold, 0.08, 0.108, 0);
-      put(new THREE.TorusGeometry(0.024, 0.004, 6, 14, Math.PI), chrome, 0.034, 0.03, 0, 0, 0, Math.PI);
-      g.userData.muzzle = 0.23;
-      g.userData.height = 0.078;
+      // The curly cord between the grips.
+      const coil = [];
+      for (let i = 0; i <= 160; i++) {
+        const t = i / 160, a = t * TAU * 16, sag = Math.sin(Math.PI * t);
+        const zc = 0.043 - t * 0.086;
+        coil.push(new THREE.Vector3(-0.04 - sag * 0.018 + Math.cos(a) * 0.006, -0.07 - sag * 0.05 + Math.sin(a) * 0.006, zc));
+      }
+      put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(coil), 320, 0.0019, 5), L.plain(0xffde3a, 0.5, 0), 0, 0, 0);
+      // Gold clamp joining the guns under the barrels, and the antenna with its signal bars.
+      box(0.03, 0.02, 0.116, gold, 0.15, 0.04, 0);
+      put(kit.cyl(0.002, 0.003, 0.07, 6, T), chrome, -0.035, 0.14, -0.043, 0, 0, -0.35);
+      put(new THREE.SphereGeometry(0.0045, 8, 6), L.plain(0xff3a2a, 0.4, 0), -0.047, 0.173, -0.043);
+      const bars = [];
+      for (let i = 0; i < 3; i++) {
+        const m = new THREE.MeshBasicMaterial({ color: 0x2a2410 });
+        box(0.005, 0.006 + i * 0.005, 0.004, m, -0.03 + i * 0.008, 0.112 + i * 0.0025, -0.062, 0);
+        bars.push(m);
+      }
+      let lastShot = null, lastDraw = null, t = 0;
+      g.userData.muzzle = 0.24;
+      g.userData.height = 0.08;
       g.userData.sight = 0.118;
+      g.userData.tick = (dt, st) => {
+        t += dt;
+        const shotAt = st.shotAt === undefined ? null : st.shotAt;
+        // Only a shot newer than the last one seen counts, so coming back to this gun never fakes a kick.
+        if (lastShot !== null && shotAt !== null && shotAt > lastShot) {
+          // The hand that fired: kick, slide, iris and a startled eye.
+          const q = guns[st.hand ? 0 : 1];
+          q.kick.v += 9; q.slideK.v -= 2.6; q.iris = 1;
+          q.look = [(Math.random() - 0.5) * 1.2, 0.5];
+        }
+        if (shotAt !== null && (lastShot === null || shotAt > lastShot)) lastShot = shotAt;
+        // Drawn: both guns spin once round the trigger finger, one after the other.
+        const draw = st.draw === undefined ? 9 : st.draw;
+        if (lastDraw !== null && draw < lastDraw) for (const q of guns) q.iris = 0.6;
+        lastDraw = draw;
+        const reload = st.reload === undefined ? -1 : st.reload;
+        guns.forEach((q, i) => {
+          stepSpring(q.kick, dt); stepSpring(q.slideK, dt);
+          const spin = draw < 0.6 ? -TAU * (1 - Math.pow(1 - ease(seg(draw, 0.04 + i * 0.08, 0.38 + i * 0.08)), 2)) : 0;
+          // Reload: tip back, lid flips, the old eye drops out, a fresh one pops in.
+          const tip = reload >= 0 ? Math.sin(Math.PI * seg(reload, 0.02, 0.9)) : 0;
+          q.gun.rotation.z = q.kick.x * 0.05 + spin + tip * (0.75 + i * 0.12);
+          q.gun.position.x = -q.kick.x * 0.004;
+          q.gun.position.y = q.kick.x * 0.0015 + tip * 0.02;
+          q.slide.position.x = Math.max(-0.035, q.slideK.x * 0.012);
+          q.lid.rotation.z = reload >= 0 ? 2.2 * (seg(reload, 0.08, 0.22) - seg(reload, 0.78, 0.9)) : 0;
+          const out = reload >= 0 && reload > 0.2 && reload < 0.55;
+          const drop = reload >= 0 ? seg(reload, 0.22, 0.45) : 0;
+          q.eyeHolder.position.y = out ? drop * 0.05 : reload >= 0.55 && reload < 0.8 ? (1 - seg(reload, 0.55, 0.72)) * 0.04 : 0;
+          q.eye.scale.setScalar(out ? 1 - drop * 0.6 : 1);
+          q.trig.rotation.z = 0.25 - Math.min(1, q.kick.x * 0.6) * 0.3;
+          // Iris: snaps shut on the shot, opens again.
+          q.iris = Math.max(0, q.iris - dt * 7);
+          const shut = q.iris;
+          q.blades.forEach((b, k) => { b.position.set(0.0003, Math.cos((k / 6) * TAU) * 0.004 * (1 - shut), Math.sin((k / 6) * TAU) * 0.004 * (1 - shut)); b.scale.setScalar(0.6 + shut * 0.6); });
+          q.pupil.scale.setScalar(1 - shut * 0.7);
+          // The eye glances about, a little restless; it looks at the target once connected.
+          q.next -= dt;
+          if (q.next <= 0) { q.next = 0.5 + Math.random() * 1.6; q.to = [(Math.random() - 0.5) * 1.1, (Math.random() - 0.5) * 0.7]; }
+          const link = st.link || 0;
+          const want = link > 0 ? [0, -0.05] : q.to;
+          q.look[0] += (want[0] - q.look[0]) * Math.min(1, dt * 18);
+          q.look[1] += (want[1] - q.look[1]) * Math.min(1, dt * 18);
+          q.eyeHolder.rotation.set(0, q.look[0], q.look[1]);
+          const low = st.ammo !== undefined && st.ammo < 0.25;
+          q.fluidMat.color.setHex(link > 0 ? 0xffde3a : low ? 0xff3a2a : 0x3aa0ff);
+          q.fluidMat.opacity = 0.18 + 0.1 * Math.sin(t * 5 + i * 2) + (link > 0 ? 0.15 : 0);
+        });
+        const link = st.link || 0;
+        bars.forEach((m, i) => m.color.setHex(i < link ? 0xffde3a : 0x2a2410));
+      };
+      g.userData.tick(0, {});
       return g;
     }
 
-    if (type === 'bottle') {
-      // A green glass bottle with a cloth rag in the neck (no fire in this one) and a label.
-      const glass = new THREE.MeshStandardMaterial({ color: 0x2f7a3a, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.72, envMap: L.env, envMapIntensity: 1.2 });
-      const liquid = new THREE.MeshBasicMaterial({ color: 0xf8f6d8 });
-      const pts = [[0.0, -0.1], [0.036, -0.1], [0.04, -0.094], [0.04, 0.04], [0.032, 0.07], [0.014, 0.094], [0.013, 0.14], [0.016, 0.146], [0.0, 0.146]].map((p) => new THREE.Vector2(p[0], p[1]));
-      const body = put(new THREE.LatheGeometry(pts, 20), glass, 0, 0, 0);
-      // Lying along the throw, neck forward.
-      body.rotation.z = -Math.PI / 2;
-      body.position.set(0.04, 0.03, 0);
-      // Glowing white powder inside: the flash waiting.
-      const core = put(new THREE.CylinderGeometry(0.03, 0.03, 0.11, 14), liquid, -0.0, 0.03, 0, 0, 0, -Math.PI / 2);
-      core.scale.set(1, 1, 1);
-      const label = new THREE.MeshStandardMaterial({ map: kit.texture(bottleLabel()), roughness: 0.7, side: THREE.DoubleSide });
-      put(new THREE.CylinderGeometry(0.0408, 0.0408, 0.07, 24, 1, true), label, 0.02, 0.03, 0, 0, 0, -Math.PI / 2);
-      const rag = L.cloth('#cfc2a0');
-      put(new THREE.CylinderGeometry(0.012, 0.016, 0.05, 8), rag, 0.2, 0.03, 0, 0, 0, -Math.PI / 2);
-      put(new THREE.SphereGeometry(0.018, 8, 6), rag, 0.23, 0.036, 0.004);
-      g.userData.muzzle = 0.24;
+    // ===== Fles-Beng =====
+    // A swing-top bottle (a beugelfles) full of glowing white powder: ceramic stopper on a wire bail,
+    // a foil collar, a label. The thumb flips the stopper open when it comes out; then it is thrown.
+    function flesBeng() {
+      const glass = new THREE.MeshStandardMaterial({ color: 0x2f8a44, roughness: 0.06, metalness: 0.1, transparent: true, opacity: 0.6, envMap: L.env, envMapIntensity: 1.5, depthWrite: false, side: THREE.DoubleSide });
+      const glowMat = new THREE.MeshBasicMaterial({ color: 0xf6f6dc, transparent: true, opacity: 0.85 });
+      const bottle = group(0.02, 0.03, 0);
+      // Neck forward (+x): the lathe is built along +y and turned.
+      const inner = group(0, 0, 0, bottle);
+      inner.rotation.z = -Math.PI / 2;
+      const outline = [[0.0, -0.105], [0.034, -0.105], [0.039, -0.098], [0.04, -0.09], [0.04, 0.035], [0.037, 0.055], [0.027, 0.075], [0.017, 0.092], [0.0145, 0.108], [0.0145, 0.128], [0.017, 0.131], [0.017, 0.139], [0.0, 0.139]];
+      put(new THREE.LatheGeometry(outline.map((p) => new THREE.Vector2(p[0], p[1])), 24), glass, 0, 0, 0, 0, 0, 0, inner);
+      // The powder: a shorter glowing core that sloshes.
+      const fill = group(0, -0.02, 0, inner);
+      const powder = put(new THREE.CylinderGeometry(0.034, 0.035, 0.13, 18), glowMat, 0, 0, 0, 0, 0, 0, fill);
+      const bubbles = [];
+      for (let i = 0; i < 7; i++) {
+        const b = put(new THREE.SphereGeometry(0.003 + (i % 3) * 0.0012, 6, 5), new THREE.MeshBasicMaterial({ color: 0xffffff }), 0, 0, 0, 0, 0, 0, inner);
+        bubbles.push({ b, a: Math.random() * TAU, r: 0.012 + Math.random() * 0.018, y: Math.random(), v: 0.25 + Math.random() * 0.35 });
+      }
+      // Label with the name, and gold foil round the neck.
+      const label = new THREE.MeshStandardMaterial({ map: kit.texture(bottleLabel()), roughness: 0.7 });
+      put(new THREE.CylinderGeometry(0.0408, 0.0408, 0.075, 28, 1, true), label, 0, -0.03, 0, 0, Math.PI / 2, 0, inner);
+      put(new THREE.CylinderGeometry(0.0175, 0.028, 0.028, 18, 1, true), L.metal('#d9b24a', 0.25, 0.95), 0, 0.083, 0, 0, 0, 0, inner);
+      // Swing-top: the stopper hinges on the wire at the lip.
+      const hinge = group(0, 0.131, 0.0, inner);
+      const cap = group(0, 0, 0, hinge);
+      const ceramic = L.plain(0xf4f0e6, 0.35, 0), seal = L.plain(0xc8281e, 0.6, 0), wire = L.metal('#b9bcc0', 0.3, 0.9);
+      put(kit.cyl(0.0125, 0.015, 0.016, 16, T), ceramic, 0, 0.016, 0, 0, 0, 0, cap);
+      put(new THREE.SphereGeometry(0.0125, 14, 8, 0, TAU, 0, Math.PI / 2), ceramic, 0, 0.024, 0, 0, 0, 0, cap);
+      put(kit.cyl(0.0165, 0.0165, 0.004, 16, T), seal, 0, 0.007, 0, 0, 0, 0, cap);
+      for (const s of [-1, 1]) {
+        put(new THREE.TorusGeometry(0.018, 0.0012, 4, 12, Math.PI * 0.8), wire, 0, 0.012, s * 0.016, 0, s > 0 ? 0 : Math.PI, Math.PI * 0.6, cap);
+        put(kit.cyl(0.0012, 0.0012, 0.04, 4, T), wire, 0, 0.112, s * 0.0165, 0.1 * s, 0, 0, inner);
+      }
+      const lever = group(0, 0.094, 0, inner);
+      put(new THREE.TorusGeometry(0.019, 0.0015, 4, 14, Math.PI), wire, 0, 0, 0, Math.PI / 2, 0, 0, lever);
+      let lastShot = null, lastDraw = null, slosh = 0, sloshV = 0, prevMove = 0, flick = 1;
+      g.userData.muzzle = 0.18;
       g.userData.height = 0.03;
       g.userData.sight = 0.09;
+      g.userData.tick = (dt, st) => {
+        const now = st.time || 0, since = st.shotAt === undefined ? 9 : now - st.shotAt;
+        // A thrown bottle is gone from the hand; the next one comes up closed and is flipped open.
+        const gone = since >= 0 && since < 0.42;
+        bottle.visible = !gone;
+        const draw = st.draw === undefined ? 9 : st.draw;
+        if (lastShot !== null && st.shotAt > lastShot) flick = 0;
+        if (lastDraw !== null && draw < lastDraw) flick = 0;
+        if (st.shotAt !== undefined && (lastShot === null || st.shotAt > lastShot)) lastShot = st.shotAt;
+        lastDraw = draw;
+        if (!gone) flick = Math.min(1, flick + dt * 2.6);
+        const open = ease(seg(flick, 0.45, 0.85));
+        hinge.rotation.z = open * 2.5;
+        lever.rotation.z = open * 0.9;
+        // A pop of light when the stopper comes off.
+        powder.scale.y = 1 + Math.sin(Math.PI * seg(flick, 0.75, 1)) * 0.06;
+        // The powder sloshes against changes of pace.
+        const move = st.move || 0;
+        sloshV += ((move - prevMove) * -9 - slosh * 60) * dt - sloshV * 6 * dt;
+        prevMove = move;
+        slosh += sloshV * dt;
+        fill.rotation.x = clamp(slosh, -0.3, 0.3);
+        fill.position.x = clamp(slosh, -0.3, 0.3) * 0.01;
+        glowMat.opacity = 0.75 + 0.15 * Math.sin(now * 6) + open * 0.1;
+        for (const q of bubbles) {
+          q.y = (q.y + dt * q.v * (1 + open)) % 1;
+          q.a += dt * 2;
+          q.b.position.set(Math.cos(q.a) * q.r, -0.08 + q.y * 0.13, Math.sin(q.a) * q.r);
+        }
+      };
+      g.userData.tick(0, {});
       return g;
     }
 
-    // Yaraskyeet: a navy and ice-blue cannon shaped from the wolf mark, the head on its flanks.
-    const navy = L.paint('#13305a', '#3a3f48', 0.36, 0x02060e), ice = L.paint('#4cc4ec', '#55606a', 0.34, 0x06202c), pale = L.paint('#b9cbe6', '#55606a', 0.38, 0x0c1218);
-    const blue = kit.glow(0x5fd8ff);
-    tube(0.052, 0.36, navy, 0.2, 0.06, 0, 0.044, 20);
-    // Ears: two swept fins on top, like the logo's.
-    for (const s of [-1, 1]) {
-      const sh = new THREE.Shape();
-      sh.moveTo(0, 0); sh.lineTo(0.09, 0); sh.lineTo(-0.02, 0.11); sh.closePath();
-      const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.012, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 1 });
-      const fin = put(geo, s > 0 ? ice : pale, 0.02, 0.1, s * 0.03 - 0.006, s * 0.25, 0, 0);
-      fin.userData.fin = true;
+    // ===== Yaraskyeet =====
+    // A cannon that ends in the wolf from the logo: angular navy and ice-blue head, glowing eyes,
+    // ears that fold back as it winds up, jaws that open on a core of blue light, and a mane that
+    // bristles when it howls. Three cells on top, one per howl.
+    function yaraskyeet() {
+      const navy = L.paint('#13305a', '#3a3f48', 0.36, 0x02060e), deep = L.paint('#0c1d38', '#33373e', 0.4, 0x01030a);
+      const ice = L.paint('#4cc4ec', '#55606a', 0.34, 0x06202c), pale = L.paint('#c4d4ec', '#55606a', 0.38, 0x0c1218), snow = L.paint('#f2f6fc', '#606870', 0.4, 0x101418);
+      // Body: a tapered barrel and receiver.
+      tube(0.05, 0.3, navy, 0.17, 0.06, 0, 0.044, 8);
+      box(0.2, 0.074, 0.074, navy, -0.005, 0.045, 0);
+      box(0.18, 0.012, 0.078, ice, -0.005, 0.085, 0);
+      box(0.05, 0.13, 0.046, rubber, -0.035, -0.04, 0, -0.22);
+      box(0.054, 0.014, 0.05, ice, -0.05, -0.104, 0, -0.22);
+      put(new THREE.TorusGeometry(0.026, 0.004, 6, 14, Math.PI), chrome, 0.028, 0.0, 0, 0, 0, Math.PI);
+      const trig = box(0.006, 0.024, 0.007, chrome, 0.024, -0.004, 0, 0.3);
+      box(0.012, 0.016, 0.006, iron, -0.085, 0.1, 0);
+      // Cells: lit while there is a howl in them.
+      const cells = [];
+      for (let i = 0; i < 3; i++) {
+        const m = new THREE.MeshBasicMaterial({ color: 0x5fd8ff });
+        tube(0.012, 0.05, m, 0.06 + i * 0.065, 0.105, 0, undefined, 10);
+        tube(0.015, 0.008, chrome, 0.033 + i * 0.065, 0.105, 0, undefined, 10);
+        tube(0.015, 0.008, chrome, 0.087 + i * 0.065, 0.105, 0, undefined, 10);
+        cells.push(m);
+      }
+      // Wolf medallions on the receiver.
+      const face = new THREE.MeshBasicMaterial({ map: kit.texture(wolfBadge()), transparent: true, alphaTest: 0.4 });
+      for (const s of [-1, 1]) {
+        const holder = group(-0.01, 0.045, s * 0.038);
+        holder.rotation.y = s > 0 ? 0 : Math.PI;
+        put(new THREE.CylinderGeometry(0.045, 0.045, 0.006, 28), chrome, 0, 0, -0.002, Math.PI / 2, 0, 0, holder);
+        put(new THREE.CircleGeometry(0.041, 32), face, 0, 0, 0.0015, 0, 0, 0, holder);
+      }
+      // The head.
+      const head = group(0.33, 0.06, 0);
+      const angular = (r1, r2, h, m, x, y, z, parent) => { const mesh = put(new THREE.CylinderGeometry(r2, r1, h, 4), m, x, y, z, 0, 0, -Math.PI / 2, parent); mesh.rotation.x = Math.PI / 4; return mesh; };
+      // Skull and cheeks.
+      const skull = put(new THREE.IcosahedronGeometry(0.07, 0), navy, 0, 0.004, 0, 0, 0, 0, head);
+      skull.scale.set(1.05, 0.85, 0.95);
+      for (const s of [-1, 1]) {
+        const cheek = put(new THREE.IcosahedronGeometry(0.034, 0), pale, 0.04, -0.018, s * 0.04, 0, 0, 0, head);
+        cheek.scale.set(1.3, 0.8, 0.7);
+      }
+      const brow = put(new THREE.IcosahedronGeometry(0.04, 0), snow, 0.04, 0.03, 0, 0, 0, 0, head);
+      brow.scale.set(1.5, 0.45, 1.05);
+      // Eyes under an angry brow line.
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x5fd8ff });
+      const eyes = [];
+      for (const s of [-1, 1]) {
+        eyes.push(put(new THREE.SphereGeometry(0.0095, 10, 8), eyeMat, 0.06, 0.016, s * 0.028, 0, 0, 0, head));
+        box(0.03, 0.008, 0.014, deep, 0.062, 0.03, s * 0.028, s * 0.0, head).rotation.x = s * 0.45;
+      }
+      // Jaws pivot just behind the cheeks.
+      const upper = group(0.05, 0.0, 0, head);
+      angular(0.04, 0.018, 0.12, snow, 0.06, 0.006, 0, upper).scale.set(1, 1, 0.75);
+      put(new THREE.SphereGeometry(0.014, 10, 8), deep, 0.122, 0.012, 0, 0, 0, 0, upper);
+      const lower = group(0.05, -0.012, 0, head);
+      angular(0.03, 0.014, 0.1, pale, 0.05, -0.008, 0, lower).scale.set(1, 0.7, 0.7);
+      for (let i = 0; i < 4; i++) {
+        for (const s of [-1, 1]) {
+          put(new THREE.ConeGeometry(0.004, 0.016, 5), snow, 0.03 + i * 0.022, -0.012, s * (0.018 - i * 0.003), Math.PI, 0, 0, upper);
+          put(new THREE.ConeGeometry(0.0035, 0.012, 5), snow, 0.03 + i * 0.02, 0.003, s * (0.014 - i * 0.002), 0, 0, 0, lower);
+        }
+      }
+      // The core of light inside the mouth.
+      const coreMat = new THREE.MeshBasicMaterial({ color: 0x9ae8ff, transparent: true, opacity: 0.95 });
+      const core = put(new THREE.SphereGeometry(0.03, 16, 12), coreMat, 0.08, -0.004, 0, 0, 0, 0, head);
+      // Ears: navy with a pale inside, hinged at the base.
+      const ears = [];
+      for (const s of [-1, 1]) {
+        const ear = group(-0.012, 0.05, s * 0.032, head);
+        const shape = new THREE.Shape();
+        shape.moveTo(-0.025, 0); shape.lineTo(0.022, 0); shape.lineTo(-0.012, 0.075); shape.closePath();
+        const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 1 });
+        geo.translate(0, 0, -0.004);
+        put(geo, navy, 0, 0, 0, 0, 0, 0, ear);
+        const inside = new THREE.Shape();
+        inside.moveTo(-0.014, 0.008); inside.lineTo(0.01, 0.008); inside.lineTo(-0.008, 0.052); inside.closePath();
+        put(new THREE.ShapeGeometry(inside), ice, 0, 0, s * 0.0062, 0, s > 0 ? 0 : Math.PI, 0, ear);
+        ear.rotation.x = -s * 0.22;
+        ears.push({ ear, s, twitch: 0 });
+      }
+      // Mane: tufts round the back of the head.
+      const mane = group(-0.04, 0.0, 0, head);
+      const tufts = [];
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * TAU;
+        const tuft = group(0, Math.cos(a) * 0.055, Math.sin(a) * 0.06, mane);
+        tuft.rotation.x = -a;
+        const c = put(new THREE.ConeGeometry(0.014, 0.06, 4), i % 2 ? pale : ice, -0.018, 0.022, 0, 0, 0, 0.95, tuft);
+        tufts.push({ tuft, c, a });
+      }
+      const mk = spring(14, 0.35), kick = spring(18, 0.45);
+      let lastShot = null, jaw = 0, prevReady = 1, t = 0, lastDraw = null;
+      g.userData.muzzle = 0.5;
+      g.userData.height = 0.06;
+      g.userData.sight = 0.13;
+      g.userData.tick = (dt, st) => {
+        t += dt;
+        const charge = st.charge || 0, ready = st.ready === undefined ? 1 : st.ready;
+        const since = st.shotAt === undefined ? 9 : (st.time || 0) - st.shotAt;
+        if (lastShot !== null && st.shotAt > lastShot) { mk.v += 9; kick.v += 7; jaw = 1; }
+        if (st.shotAt !== undefined && (lastShot === null || st.shotAt > lastShot)) lastShot = st.shotAt;
+        stepSpring(mk, dt); stepSpring(kick, dt);
+        // Jaws: part as it winds up, gape on the howl, close slowly after.
+        jaw = Math.max(0, jaw - dt * 2.4);
+        const open = Math.max(charge * 0.45, ease(jaw) * 0.75, since < 0.06 ? 0.75 : 0);
+        upper.rotation.z = open * 0.55;
+        lower.rotation.z = -open * 0.7;
+        // Core: grows with the wind-up, flares on the howl, gone while it recharges.
+        const flare = since >= 0 && since < 0.18 ? 1 - since / 0.18 : 0;
+        core.scale.setScalar(Math.max(0.05, charge * 1.2 + flare * 1.6 + (ready >= 1 ? 0.25 + Math.sin(t * 6) * 0.06 : ready * 0.2)));
+        coreMat.color.setHex(flare > 0 ? 0xffffff : 0x9ae8ff);
+        // Ears go flat as it winds up, spring up after, and one flicks when it is ready again.
+        if (prevReady < 1 && ready >= 1) ears[Math.random() < 0.5 ? 0 : 1].twitch = 1;
+        prevReady = ready;
+        const draw = st.draw === undefined ? 9 : st.draw;
+        const perk = draw < 0.7 ? backOut(seg(draw, 0.15, 0.6)) : 1;
+        if (lastDraw !== null && draw < lastDraw) mk.v += 4;
+        lastDraw = draw;
+        for (const e of ears) {
+          e.twitch = Math.max(0, e.twitch - dt * 4);
+          e.ear.rotation.z = -charge * 1.1 - mk.x * 0.12 + Math.sin(e.twitch * Math.PI * 3) * 0.3 * e.twitch - (1 - perk) * 1.3;
+        }
+        // Mane bristles on the howl and with the wind-up.
+        const bristle = Math.max(0, mk.x * 0.5) + charge * 0.35;
+        for (const q of tufts) { q.c.rotation.z = 0.95 + bristle * 0.6; q.c.scale.setScalar(1 + bristle * 0.3); q.tuft.rotation.y = Math.sin(t * 3 + q.a * 2) * 0.05; }
+        // Head nods back with the kick; eyes burn with the charge and dim while it recharges.
+        head.position.x = 0.33 - kick.x * 0.012;
+        head.rotation.z = kick.x * 0.08 + Math.sin(t * 40) * 0.01 * charge;
+        const glow = ready < 1 ? 0.25 + ready * 0.5 : 0.85 + charge * 0.15;
+        eyeMat.color.setRGB(0.37 * glow + charge * 0.5, 0.85 * glow + charge * 0.15, glow);
+        for (const e of eyes) e.scale.setScalar(1 + charge * 0.4 + flare * 0.6);
+        trig.rotation.z = 0.3 - Math.min(1, charge * 2) * 0.3;
+        const n = st.ammo === undefined ? 3 : Math.round(st.ammo * 3);
+        cells.forEach((m, i) => {
+          // The next cell fills up as the wait runs down.
+          const filling = i === n - 1 && ready < 1;
+          const k = i < n ? (filling ? ready : 1) : 0;
+          m.color.setRGB(0.06 + 0.31 * k, 0.1 + 0.75 * k, 0.14 + 0.86 * k);
+        });
+      };
+      g.userData.tick(0, {});
+      return g;
     }
-    // Muzzle: a snout that flares into an ice ring and a glowing eye-blue core.
-    put(kit.cyl(0.075, 0.046, 0.1, 22, T, true), L.both(ice), 0.42, 0.06, 0, 0, 0, -Math.PI / 2);
-    put(new THREE.TorusGeometry(0.075, 0.009, 8, 26), pale, 0.47, 0.06, 0, 0, Math.PI / 2, 0);
-    const coreMat = new THREE.MeshBasicMaterial({ color: 0x5fd8ff });
-    const core = put(new THREE.SphereGeometry(0.036, 16, 12), coreMat, 0.44, 0.06, 0);
-    // Fur-like teeth around the snout.
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * TAU;
-      put(new THREE.ConeGeometry(0.01, 0.05, 6), pale, 0.495, 0.06 + Math.sin(a) * 0.066, Math.cos(a) * 0.066, 0, 0, -Math.PI / 2);
-    }
-    // Two cells, one per shot, along the top: lit while loaded.
-    const cells = [];
-    for (let i = 0; i < 2; i++) {
-      const m = new THREE.MeshBasicMaterial({ color: 0x5fd8ff });
-      tube(0.016, 0.07, m, 0.1 + i * 0.09, 0.118, 0);
-      tube(0.019, 0.01, chrome, 0.065 + i * 0.09, 0.118, 0);
-      tube(0.019, 0.01, chrome, 0.135 + i * 0.09, 0.118, 0);
-      cells.push(m);
-    }
-    // Body and grip.
-    box(0.2, 0.07, 0.07, navy, 0.0, 0.04, 0);
-    box(0.05, 0.13, 0.044, rubber, -0.03, -0.04, 0, -0.22);
-    box(0.054, 0.014, 0.05, ice, -0.044, -0.104, 0, -0.22);
-    put(new THREE.TorusGeometry(0.026, 0.004, 6, 14, Math.PI), chrome, 0.03, 0.0, 0, 0, 0, Math.PI);
-    box(0.012, 0.016, 0.006, iron, -0.08, 0.135, 0);
-    box(0.01, 0.014, 0.004, iron, 0.3, 0.12, 0);
-    // The wolf medallion on each side.
-    const face = new THREE.MeshBasicMaterial({ map: kit.texture(wolfBadge()), transparent: true, alphaTest: 0.4 });
-    for (const s of [-1, 1]) {
-      const holder = new THREE.Group();
-      holder.position.set(0.0, 0.045, s * 0.037);
-      holder.rotation.y = s > 0 ? 0 : Math.PI;
-      g.add(holder);
-      put(new THREE.CylinderGeometry(0.052, 0.052, 0.008, 28), chrome, 0, 0, -0.003, Math.PI / 2, 0, 0, holder);
-      put(new THREE.CircleGeometry(0.047, 32), face, 0, 0, 0.0015, 0, 0, 0, holder);
-    }
-    let pulse = 0;
-    g.userData.muzzle = 0.5;
-    g.userData.height = 0.06;
-    g.userData.sight = 0.14;
-    // loaded: shots left (0 to 2) as a fraction, ready: 0 just fired to 1 ready.
-    g.userData.animate = (dt, ready, windup, loaded) => {
-      pulse += dt * (ready < 1 ? 2 : 5);
-      core.scale.setScalar(ready < 1 ? 0.3 + ready * 0.5 : 1 + Math.sin(pulse) * 0.12);
-      coreMat.color.setHex(ready < 1 ? 0x1a4a66 : 0x5fd8ff);
-      const n = loaded === undefined ? 2 : Math.round(loaded * 2);
-      cells.forEach((m, i) => m.color.setHex(i < n ? 0x5fd8ff : 0x0e1a24));
-    };
-    g.userData.animate(0, 1, 0, 1);
-    return g;
   }
 
-  // Projectiles drawn by fx: an eyeball, a tumbling bottle, the wolf bolt.
+  // Projectiles drawn by fx: an eyeball trailing its nerve, and a tumbling bottle.
   function projectile(kit, type) {
     const { THREE } = kit;
     const g = new THREE.Group();
     if (type === 'stay') {
-      const m = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 12), new THREE.MeshBasicMaterial({ map: kit.texture(eyeMap()) }));
-      // Faces forward along +z (lookAt); the iris is at u = 0.5, which faces -x on a sphere.
-      m.rotation.y = Math.PI / 2;
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.07, 18, 12), new THREE.MeshBasicMaterial({ map: kit.texture(eyeMap()) }));
+      // lookAt points +z along the flight; the iris (u = 0.5) faces -x on a sphere, so turn it forward.
+      m.rotation.y = -Math.PI / 2;
       g.add(m);
+      const nerve = [];
+      for (let i = 0; i <= 10; i++) nerve.push(new THREE.Vector3(Math.sin(i * 0.9) * 0.02, Math.cos(i * 0.7) * 0.015, -0.06 - i * 0.035));
+      g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(nerve), 20, 0.012, 5), new THREE.MeshBasicMaterial({ color: 0xc8302a })));
+      g.userData.spin = m;
     } else if (type === 'bottle') {
       const b = build(kit, 'bottle');
       b.scale.setScalar(1.3);
       b.rotation.y = -Math.PI / 2;
       g.add(b);
       g.userData.tumble = b;
-    } else {
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: kit.texture(wolf()), transparent: true, depthWrite: false }));
-      s.scale.set(0.5, 0.68, 1);
-      g.add(s);
-      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: kit.texture(RH.art.puff(false)), color: 0x40b8ff, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
-      glow.scale.set(1.1, 1.1, 1);
-      g.add(glow);
     }
     return g;
   }

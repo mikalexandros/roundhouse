@@ -214,8 +214,11 @@
 
     decide(me, foe, seen, see) {
       const game = this.game, skill = this.skill;
+      // Two slots: how strong the best one is, and what the weakest (or an empty one) is worth.
+      const carried = me.slots.filter((w) => w && w.type !== 'knol');
+      const powers = me.slots.map((w) => (w && w.type !== 'knol' ? this.power(w.type, w.ammo) : 1));
+      const mine = Math.max(...powers), weakest = Math.min(...powers);
       const myType = me.weapon && me.weapon.type;
-      const mine = this.power(myType, me.weapon ? me.weapon.ammo : 0);
       const theirs = seen.weapon ? RH.WEAPONS[seen.weapon].value : 1;
       const options = [];
 
@@ -228,12 +231,13 @@
         if (k.item === 'medkit') {
           gain = ((100 - me.hp) / 100) * 6 - 0.6;
         } else if (k.item === 'knol') {
-          gain = me.blaster ? 0 : 3.2;
+          gain = RH.hasType(me, 'knol') ? 0 : 3.2;
         } else {
           const w = RH.WEAPONS[k.item];
           const ammo = k.ammo == null ? w.ammo : k.ammo;
-          if (myType === k.item) gain = ((w.ammo - me.weapon.ammo) / w.ammo) * 1.4 - 0.5;
-          else gain = this.power(k.item, ammo) - mine - 0.25;
+          const have = carried.find((c) => c.type === k.item);
+          if (have) gain = ((w.ammo - have.ammo) / w.ammo) * 1.4 - 0.5;
+          else gain = this.power(k.item, ammo) - weakest - 0.25 + (this.power(k.item, ammo) > mine ? 0.3 : 0);
           if (k.item === 'ray' && gain > 0) gain += 0.4;
           if (gain > 0) gain += (this.killedBy[k.item] || 0) * 0.15;
         }
@@ -629,7 +633,7 @@
       // Lead the target: where will it be when the shot arrives?
       const d0 = RH.hypot(seen.x - me.x, seen.y - me.y);
       const windup = w.charge ? Math.max(0, w.charge - me.charge) : 0;
-      const flight = windup + (w.beam ? 0 : d0 / w.speed);
+      const flight = windup + (w.beam || w.howl || !w.speed ? 0 : d0 / w.speed);
       // Aim at the real body: the chest (or the head, for a sharpshooter's life) of the
       // posed skeleton, carried over to where the bot believes the enemy is.
       const chest = game.aimOffset(foe, 'chest'), skull = game.aimOffset(foe, 'head');
@@ -712,11 +716,14 @@
 
     useSwap(me) {
       let want = false;
+      // Only when both slots are full does taking something cost the gun in hand.
+      const full = me.slots[0] && me.slots[1];
       for (const k of this.game.pickups) {
-        if (!k.active || k.gone || k.item === 'medkit' || k.item === 'knol' || !me.weapon || me.weapon.type === k.item) continue;
+        if (!full || !k.active || k.gone || k.item === 'medkit' || !me.weapon || me.weapon.type === 'knol' || RH.hasType(me, k.item)) continue;
         if (RH.hypot(k.x - me.x, k.y - me.y) > RH.PICK_R) continue;
-        const ammo = k.ammo == null ? RH.WEAPONS[k.item].ammo : k.ammo;
-        if (this.power(k.item, ammo) > this.power(me.weapon.type, me.weapon.ammo) + 0.25) want = true;
+        const ammo = k.item === 'knol' ? 1 : k.ammo == null ? RH.WEAPONS[k.item].ammo : k.ammo;
+        const gain = k.item === 'knol' ? 5 : this.power(k.item, ammo);
+        if (gain > this.power(me.weapon.type, me.weapon.ammo) + 0.25) want = true;
       }
       this.swapPulse = want && !this.swapPulse;
       me.input.swap = this.swapPulse;
@@ -726,10 +733,19 @@
     handle(me, seen, see) {
       const inp = me.input;
       let cycle = false;
-      if (me.blaster && me.charge <= 0) {
+      if (me.charge <= 0 && me.reload <= 0 && this.game.time - me.switchAt > 0.6) {
+        // Hold whichever slot is best right now: the Knol when charged and not face to face.
         const close = see && RH.hypot(seen.x - me.x, seen.y - me.y) < 170;
-        const want = me.blastCool <= 0.6 && !close ? 'blast' : 'gun';
-        cycle = me.slot !== want;
+        const d = seen.alive ? RH.hypot(seen.x - me.x, seen.y - me.y) : 600;
+        const worth = (w) => {
+          if (!w) return 1;
+          if (w.type === 'knol') return me.blastCool <= 0.6 && !close ? 6 : 0.5;
+          if (w.type === 'bottle') return d > 320 && d < 650 && see ? 2.2 : 0.8;
+          if (w.type === 'yeet' && me.cool > 0.3 && me.active === me.slots.indexOf(w)) return 0.9;
+          return this.power(w.type, w.ammo);
+        };
+        const here = worth(me.slots[me.active]), there = worth(me.slots[1 - me.active]);
+        cycle = there > here + 0.3;
       }
       this.cyclePulse = cycle && !this.cyclePulse;
       inp.cycle = this.cyclePulse;

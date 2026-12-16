@@ -41,6 +41,8 @@
     const keys = new Set(), tapped = new Set();
     const mouse = { down: false, tapped: false, ads: false, dx: 0, dy: 0, rx: 0, ry: 0, raw: false, drag: false };
     let padStartHeld = false, wasLocked = false, lostLock = -1000, shownAt = 0, lastWheel = 0, menuPad = '';
+    // Queued wheel switches; each is fed to the sim as one press with a release step after it.
+    let wheelAcc = 0, wheelQ = 0, wheelOn = false;
     // What each player last touched: aim help is for sticks and keys, not the mouse.
     const onPad = [false, false];
 
@@ -78,7 +80,7 @@
       $('pause').hidden = next !== 'pause';
       $('over').hidden = next !== 'over';
       $('hud').hidden = next === 'menu' || next === 'net';
-      keys.clear(); tapped.clear();
+      keys.clear(); tapped.clear(); wheelQ = 0; wheelAcc = 0;
       mouse.down = mouse.tapped = mouse.drag = mouse.ads = false;
       mouse.dx = mouse.dy = mouse.rx = mouse.ry = 0; mouse.raw = false;
       if (next !== 'play' && document.pointerLockElement) document.exitPointerLock();
@@ -191,11 +193,14 @@
       if (e.button === 2) mouse.ads = true;
     });
     window.addEventListener('wheel', (e) => {
-      if (screen !== 'play' || Math.abs(e.deltaY) <= 4) return;
-      // One swipe is one switch.
+      if (screen !== 'play') return;
+      // Every wheel notch is one switch, queued so none is lost however fast it spins.
+      // A trackpad's stream of small deltas adds up to notches instead of flooding.
       const now = performance.now();
-      if (now - lastWheel > 200) tapped.add('KeyQ');
+      if (now - lastWheel > 250) wheelAcc = 0;
       lastWheel = now;
+      wheelAcc += e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+      while (Math.abs(wheelAcc) >= 50) { wheelQ = Math.min(4, wheelQ + 1); wheelAcc -= Math.sign(wheelAcc) * 50; }
     }, { passive: true });
     window.addEventListener('mouseup', (e) => { if (e.button === 2) mouse.ads = false; if (e.button === 0) mouse.down = false; mouse.drag = e.buttons > 0 && mouse.drag; });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -238,7 +243,7 @@
     function humanInput(id, dt) {
       const p = game.players[id], inp = p.input;
       const pad = padFor(id);
-      let fwd = 0, side = 0, turn = 0, tilt = 0, fire = false, dash = false, jump = false, swap = false, ads = false, reload = false, cycle = false;
+      let fwd = 0, side = 0, turn = 0, tilt = 0, fire = false, dash = false, jump = false, swap = false, ads = false, reload = false, cycle = false, slot1 = false, slot2 = false;
       // Turning slows as the sights zoom in.
       const fine = 1 + (RH.WEAPONS[game.weaponOf(p)].zoom - 1) * p.ads;
       const keyboard2 = mode === '2p' && id === 1;
@@ -252,6 +257,9 @@
         ads = mouse.ads;
         reload = held('KeyR');
         cycle = held('KeyQ');
+        slot1 = held('Digit1', 'Numpad1');
+        slot2 = held('Digit2', 'Numpad2');
+        if (wheelQ > 0 && !wheelOn && !cycle) { cycle = true; wheelQ--; wheelOn = true; } else wheelOn = false;
         if (mode === '1p' || online()) {
           fwd = fwd || axis(['ArrowDown'], ['ArrowUp']);
           turn = axis(['ArrowLeft'], ['ArrowRight']);
@@ -317,7 +325,7 @@
       inp.mx = c * fwd - s * side;
       inp.my = s * fwd + c * side;
       inp.fire = fire; inp.dash = dash; inp.jump = jump; inp.swap = swap;
-      inp.ads = ads; inp.reload = reload; inp.cycle = cycle;
+      inp.ads = ads; inp.reload = reload; inp.cycle = cycle; inp.slot1 = slot1; inp.slot2 = slot2;
     }
 
     // ---------- score line ----------
@@ -355,7 +363,7 @@
     // ---------- online ----------
     // Host: the guest's newest controls, fed to player 1 one report per sim step.
     // Guest: its own inputs kept until the host confirms them, snapshots for the other fighter.
-    const EDGES = 0b1111101; // fire, dash, jump, swap, reload, cycle: a press must never be lost
+    const EDGES = 0b111111101; // fire, dash, jump, swap, reload, cycle, slot 1, slot 2: a press must never be lost
     const OWN = new Set(['jump', 'land', 'step', 'dash']);
     const INTERP = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'walk'];
     const remote = { q: [], last: 0, heard: 0, ack: 0 };
@@ -367,7 +375,7 @@
       guest.err = [0, 0, 0]; guest.was = false;
       outbox = []; sendT = 0;
     }
-    const quietInput = (inp) => Object.assign(inp, { mx: 0, my: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false });
+    const quietInput = (inp) => Object.assign(inp, { mx: 0, my: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false, slot1: false, slot2: false });
 
     function hostRemoteInput() {
       const inp = game.players[1].input;
@@ -716,7 +724,7 @@
 
     // ?dev: handles for screenshots and checks from the console. Inert without it.
     if (params.has('dev')) {
-      const quiet = (p) => Object.assign(p.input, { mx: 0, my: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false });
+      const quiet = (p) => Object.assign(p.input, { mx: 0, my: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false, slot1: false, slot2: false });
       window.RHdev = {
         game: () => game, view: () => view, bots: () => bots, map: setMap,
         net: () => ({ mode, screen, link, code: link && link.code, open: !!(link && link.open), guest, remote }),

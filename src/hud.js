@@ -48,6 +48,17 @@
 .pane .ammo .rl i { display: block; height: 100%; width: 0; background: var(--enamel); }
 .pane .ammo.reloading .rl { opacity: 1; }
 .pane .ammo.reloading .n { color: #8a8070; }
+.pane .slots { position: absolute; right: 12px; bottom: 116px; display: flex; gap: 6px; pointer-events: none; }
+.pane.narrow .slots { bottom: 98px; }
+.pane .slots div { position: relative; min-width: 86px; padding: 4px 9px 5px 22px; background: var(--grain), var(--iron); border: 2px solid #3a332d; color: #8d8270; font: 400 13px/1 var(--display); text-transform: uppercase; white-space: nowrap; transform: translateY(0) scale(.94); transform-origin: 50% 100%; transition: transform .16s cubic-bezier(.3,1.6,.5,1), color .12s, border-color .12s, opacity .12s; opacity: .72; }
+.pane .slots div b { position: absolute; left: 6px; top: 4px; font: 400 12px/1 var(--display); color: #6a6052; }
+.pane .slots div i { display: block; height: 2px; margin-top: 4px; background: #0b0a09; }
+.pane .slots div i u { display: block; height: 100%; background: currentColor; }
+.pane .slots div.on { color: #f6f0da; border-color: var(--team); opacity: 1; transform: translateY(-4px) scale(1); }
+.pane .slots div.on b { color: var(--team); }
+.pane .slots div.flash { animation: slotflash .35s ease-out; }
+@keyframes slotflash { 0% { background-color: rgba(255,240,200,.5); } 100% { background-color: transparent; } }
+.pane .chip { display: none; }
 `;
   let styled = false;
   function addStyle() {
@@ -159,9 +170,18 @@
         const reloadBar = el('', el('rl', ammo, 'span'), 'i');
         const chip = el('chip', node);
         const feed = el('feed', node);
+        // The two weapon slots: what each holds, which is in hand, how full it is.
+        const slots = el('slots', node);
+        const slotEls = [0, 1].map((i) => {
+          const d = el('', slots);
+          el('', d, 'b').textContent = String(i + 1);
+          const name = el('', d, 'span');
+          const fill = el('', el('', d, 'i'), 'u');
+          return { d, name, fill, key: '' };
+        });
         return {
           id: info.id, name: info.name, swapKey: info.swapKey, switchKey: info.switchKey, scope, reserve, chip, node, vig, blind, stun, cross, mark, arcs: [], arcRoot: arcs, nums, numbers: [], map, g: map.getContext('2d'), banner, bannerTop, bannerSub, prompt, hpn, bar, dash, count, gun, hurt: 0, markT: 0, bannerT: 0, toast: '', toastT: 0,
-          ammo, reloadBar, feed, lines: [], markDur: 0.2, markKind: '', gap: 8, kick: 0, hot: 0, state: {},
+          ammo, reloadBar, feed, slotEls, lastSwitch: -9, lines: [], markDur: 0.2, markKind: '', gap: 8, kick: 0, hot: 0, state: {},
         };
       });
     }
@@ -237,8 +257,9 @@
             if (e.id === pane.id) this.banner(pane, e.self ? 'Own goal' : 'Down', e.self ? 'Point to ' + names[e.by] : `${names[e.by]} · ${weapon}`, 2.4);
             else if (e.by === pane.id) this.banner(pane, e.self ? 'Free point' : 'Kill', e.head ? 'Headshot' : weapon, 1.4);
           } else if (e.type === 'pickup' && e.id === pane.id) {
-            pane.toast = e.item === 'knol' ? `${RH.LABEL.knol}  ·  ${pane.switchKey} to switch` : RH.LABEL[e.item];
-            pane.toastT = e.item === 'knol' ? 2.6 : 1.1;
+            const mine = game.players[pane.id], inHand = mine.weapon && mine.weapon.type === e.item;
+            pane.toast = e.item === 'medkit' || inHand ? RH.LABEL[e.item] : `${RH.LABEL[e.item]}  ·  ${pane.switchKey} / wheel to switch`;
+            pane.toastT = inHand ? 1.1 : 2.2;
           } else if (e.type === 'knolhit' && e.id === pane.id) {
             pane.toast = 'Blast landed  ·  recharge 5s';
             pane.toastT = 1.6;
@@ -292,9 +313,22 @@
         pane.stun.style.opacity = me.alive && me.stun > 0 ? Math.min(1, me.stun / 0.2).toFixed(2) : 0;
         text(pane.gun, w.name);
         text(pane.reserve, power || (me.weapon && !w.mag) ? '' : me.weapon ? '/ ' + (me.weapon.ammo - me.weapon.mag) : '/ ∞');
-        const chip = me.alive && me.blaster && !power;
-        text(pane.chip, chip ? `${pane.switchKey}  Knol-powerblast  ${wait}` : '');
-        pane.chip.style.opacity = chip ? 1 : 0;
+        // Slots: name, a fill bar (ammo, or the Knol's recharge) and which one is up.
+        pane.slotEls.forEach((s, i) => {
+          const wp = me.slots && me.slots[i];
+          const t = wp ? wp.type : 'pistol';
+          const name = t === 'knol' ? 'Knol' : RH.WEAPONS[t].name;
+          text(s.name, name);
+          const full = t === 'knol' ? 1 - me.blastCool / me.blastTotal : wp ? wp.ammo / RH.WEAPONS[t].ammo : 1;
+          s.fill.style.width = (RH.clamp(full, 0, 1) * 100).toFixed(0) + '%';
+          s.d.style.color = me.active === i ? '' : RH.ITEM_COLOR[t] ? RH.ITEM_COLOR[t] + 'aa' : '';
+          s.d.classList.toggle('on', me.active === i);
+        });
+        if (me.switchAt !== pane.lastSwitch) {
+          pane.lastSwitch = me.switchAt;
+          const s = pane.slotEls[me.active];
+          if (s) { s.d.classList.remove('flash'); void s.d.offsetWidth; s.d.classList.add('flash'); }
+        }
         pane.node.classList.toggle('dead', !me.alive);
 
         pane.hurt = Math.max(0, pane.hurt - dt * 1.5);
@@ -378,11 +412,12 @@
         pane.toastT = Math.max(0, pane.toastT - dt);
         let prompt = pane.toastT > 0 ? pane.toast : '';
         if (!prompt && reloading) prompt = 'Reloading';
-        if (me.alive && me.weapon) {
+        // Both slots full: E trades the gun in hand.
+        if (me.alive && me.slots && me.slots[0] && me.slots[1]) {
           for (const k of game.pickups) {
-            if (!k.active || k.gone || k.item === 'medkit' || k.item === 'knol' || k.item === me.weapon.type) continue;
+            if (!k.active || k.gone || k.item === 'medkit' || RH.hasType(me, k.item)) continue;
             if (RH.hypot(k.x - me.x, k.y - me.y) > RH.PICK_R) continue;
-            prompt = `${pane.swapKey}  Take ${RH.LABEL[k.item]}`;
+            prompt = `${pane.swapKey}  Take ${RH.LABEL[k.item]}  ·  drops ${RH.LABEL[me.weapon.type] || ''}`;
           }
         }
         if (!prompt && this.arena.turntable && game.turntable.state !== 'idle' && RH.hypot(me.x, me.y) < this.arena.turntable.radius + 70) prompt = 'Table turning';
