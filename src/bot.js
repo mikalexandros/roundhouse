@@ -5,9 +5,9 @@
 
   const DEG = Math.PI / 180;
   const SKILLS = {
-    easy:   { react: 0.48, err: 0.150, settle: 0.9, turn: 3.2, lead: 0.2, dodge: 0.10, think: 0.45, fov: 95,  memory: 3,  hearing: 0.6, head: 0,    hop: 0,   hunt: 24, aim: 0,   comp: 0,   timers: false, tricks: false, peek: false, flank: 0,   burst: 0.5 },
-    normal: { react: 0.30, err: 0.075, settle: 1.8, turn: 6.0, lead: 0.7, dodge: 0.45, think: 0.24, fov: 125, memory: 6,  hearing: 1.0, head: 0.12, hop: 0.35, hunt: 11, aim: 0.7, comp: 0.5, timers: false, tricks: true,  peek: true,  flank: 0.7, burst: 0.82 },
-    hard:   { react: 0.18, err: 0.032, settle: 3.6, turn: 11,  lead: 1.0, dodge: 0.85, think: 0.12, fov: 160, memory: 10, hearing: 1.25, head: 0.34, hop: 1,  hunt: 6, aim: 1,   comp: 0.9, timers: true,  tricks: true,  peek: true,  flank: 1.4, burst: 1 },
+    easy:   { react: 0.62, err: 0.21, floor: 0.6, settle: 0.4, turn: 2.4, lead: 0.05, dodge: 0.10, think: 0.45, fov: 95,  memory: 3,  hearing: 0.6, head: 0,    hop: 0,   hunt: 24, aim: 0,   comp: 0,   timers: false, tricks: false, peek: false, flank: 0,   burst: 0.38 },
+    normal: { react: 0.36, err: 0.1, floor: 0.4, settle: 1.2, turn: 5.0, lead: 0.55, dodge: 0.45, think: 0.24, fov: 125, memory: 6,  hearing: 1.0, head: 0.12, hop: 0.35, hunt: 11, aim: 0.7, comp: 0.5, timers: false, tricks: true,  peek: true,  flank: 0.7, burst: 0.72 },
+    hard:   { react: 0.2, err: 0.04, floor: 0.3, settle: 3.0, turn: 11,  lead: 1.0, dodge: 0.85, think: 0.12, fov: 160, memory: 10, hearing: 1.25, head: 0.34, hop: 1,  hunt: 6, aim: 1,   comp: 0.9, timers: true,  tricks: true,  peek: true,  flank: 1.4, burst: 1 },
   };
 
   class Bot {
@@ -677,7 +677,9 @@
 
       const d = RH.hypot(tx - me.x, ty - me.y) || 1;
       const lateral = Math.abs(seen.vx * -(ty - me.y) + seen.vy * (tx - me.x)) / d;
-      const wobble = skill.err * (0.3 + 0.7 * Math.exp(-this.lock * skill.settle)) * (1 + lateral / 420);
+      // The error never shrinks below floor of itself: an easy bot keeps missing some even at rest.
+      const fl = skill.floor === undefined ? 0.3 : skill.floor;
+      const wobble = skill.err * (fl + (1 - fl) * Math.exp(-this.lock * skill.settle)) * (1 + lateral / 420);
       // Sights up at range, and pull back down against the kick.
       inp.ads = d > (type === 'rifle' ? 200 : 260) && me.reload <= 0 && skill.aim > 0.5 && (skill.aim >= 1 || d > 330 || type === 'rifle');
       const yaw = Math.atan2(ty - me.y, tx - me.x) + this.errNow * wobble - me.punchY * skill.comp;

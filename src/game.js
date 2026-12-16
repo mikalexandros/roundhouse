@@ -169,14 +169,16 @@
       if (screen !== 'play' || !(document.pointerLockElement === canvas || mouse.drag)) return;
       // A browser glitch can report a jump of thousands; ordinary flicks stay well inside this.
       const x = RH.clamp(e.movementX || 0, -600, 600), y = RH.clamp(e.movementY || 0, -600, 600);
-      if (raw) { mouse.rx += x; mouse.ry += y; mouse.raw = true; } else { mouse.dx += x; mouse.dy += y; }
+      // Once raw updates have been seen they are the only source: the batched moves carry the same
+      // motion again, and taking them in a frame with no raw update (the tail of a flick) doubled it.
+      if (raw) { mouse.rx += x; mouse.ry += y; mouse.raw = true; mouse.rawSeen = true; } else if (!mouse.rawSeen) { mouse.dx += x; mouse.dy += y; }
       if (x || y) onPad[0] = false;
     };
     window.addEventListener('mousemove', (e) => moveFrom(e, false));
     if ('onpointerrawupdate' in window) window.addEventListener('pointerrawupdate', (e) => { if (e.pointerType === 'mouse') moveFrom(e, true); });
     // Motion gathered since the last frame, from whichever source had it.
     const takeMouse = () => {
-      const x = mouse.raw ? mouse.rx : mouse.dx, y = mouse.raw ? mouse.ry : mouse.dy;
+      const x = mouse.raw || mouse.rawSeen ? mouse.rx : mouse.dx, y = mouse.raw || mouse.rawSeen ? mouse.ry : mouse.dy;
       mouse.dx = mouse.dy = mouse.rx = mouse.ry = 0;
       mouse.raw = false;
       return [x, y];
@@ -367,12 +369,12 @@
     const OWN = new Set(['jump', 'land', 'step', 'dash']);
     const INTERP = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'walk'];
     const remote = { q: [], last: 0, heard: 0, ack: 0 };
-    const guest = { hist: [], seq: 0, snaps: [], events: [], latest: null, err: [0, 0, 0], was: false };
+    const guest = { hist: [], seq: 0, snaps: [], events: [], latest: null, err: [0, 0, 0], was: false, view: null };
     let outbox = [], sendT = 0;
     function resetNet() {
       remote.q.length = 0; remote.last = 0; remote.heard = 0; remote.ack = 0;
       guest.hist.length = 0; guest.snaps.length = 0; guest.events.length = 0; guest.latest = null;
-      guest.err = [0, 0, 0]; guest.was = false;
+      guest.err = [0, 0, 0]; guest.was = false; guest.view = null;
       outbox = []; sendT = 0;
     }
     const quietInput = (inp) => Object.assign(inp, { mx: 0, my: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false, slot1: false, slot2: false });
@@ -385,6 +387,8 @@
       while (remote.q.length > 2) edge |= remote.q.shift().b;
       const m = remote.q.shift();
       inp.aim = m.a; inp.pitch = m.p; inp.mx = m.mx; inp.my = m.my;
+      // How late the guest sees this fighter (its delay plus the trip here): its shots are judged there.
+      game.players[1].lag = typeof m.vt === 'number' ? RH.clamp(game.time - m.vt, 0, 0.35) : 0;
       RH.unpackButtons(m.b | (edge & EDGES), inp);
       remote.ack = m.s;
     }
@@ -392,7 +396,7 @@
     function guestStep(dt) {
       const p = game.players[1], inp = p.input;
       if (screen === 'play') humanInput(1, dt); else quietInput(inp);
-      const r = { s: ++guest.seq, dt, a: inp.aim, p: inp.pitch, mx: inp.mx, my: inp.my, b: RH.packButtons(inp) };
+      const r = { s: ++guest.seq, dt, a: inp.aim, p: inp.pitch, mx: inp.mx, my: inp.my, b: RH.packButtons(inp), vt: guest.view };
       guest.hist.push(r);
       if (guest.hist.length > 300) guest.hist.shift();
       // The fast channel can drop a report, so each one also carries the buttons of the three
@@ -413,7 +417,7 @@
       RH.netApply(game, s);
       const f = game.players[0], o = {};
       for (const k of INTERP) o[k] = f[k];
-      o.aim = f.aim; o.pitch = f.pitch; o.stride = f.stride; o.alive = f.alive;
+      o.aim = f.aim; o.pitch = f.pitch; o.stride = f.stride; o.alive = f.alive; o.time = s.time;
       guest.snaps.push({ at: performance.now(), o });
       if (guest.snaps.length > 40) guest.snaps.shift();
       while (guest.hist.length && guest.hist[0].s <= s.ack) guest.hist.shift();
@@ -447,6 +451,8 @@
       const a = list[i], b = list[i + 1];
       const k = RH.clamp((at - a.at) / Math.max(1, b.at - a.at), 0, 1);
       const A = a.o, B = b.o;
+      // The host's clock at the moment drawn: sent with every input so the host can rewind to it.
+      if (typeof A.time === 'number' && typeof B.time === 'number') guest.view = A.time + (B.time - A.time) * k;
       if (!A.alive || !B.alive || RH.hypot(B.x - A.x, B.y - A.y) > 200) return;
       for (const key of INTERP) f[key] = A[key] + (B[key] - A[key]) * k;
       f.aim = RH.wrapAngle(A.aim + RH.wrapAngle(B.aim - A.aim) * k);

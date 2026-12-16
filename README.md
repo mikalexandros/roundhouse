@@ -36,7 +36,7 @@ The middle of the map leans towards the strong stuff. Medkits and the Knol stay 
   of it. Pull the ring and bowl it underarm: it glances off one wall, then pops up to head height and hangs there
   spinning for about 4.5 s, throwing neon over the floor to a disco beat. Every opponent in reach that it can see
   (or who walks under it in its first second) has to dance for 5 to 7 s: no shooting, no sights, no dash or jump,
-  only a slow shuffle. It never catches the thrower. Two per pickup.
+  only a slow shuffle. It never catches the thrower. One per pickup.
   A dancer puts the weapon away and runs through two or three routines on the beat (disco point, running man,
   robot, arm wave, hype jumps), cross-fading between them. The dancer's camera pulls out in front so they watch
   themselves dance, then swings back just before it ends. The hitboxes follow the dance.
