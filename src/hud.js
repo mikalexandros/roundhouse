@@ -281,7 +281,7 @@
               pane.mark.classList.remove('head');
               pane.mark.classList.add('kill');
             }
-            if (e.id === pane.id) this.banner(pane, hazard ? 'The roundhouse' : e.self ? 'Own goal' : 'Down', hazard ? `${weapon} · point to ${names[e.by]}` : e.self ? 'Point to ' + names[e.by] : `${names[e.by]} · ${weapon}`, 2.4);
+            if (e.id === pane.id) this.banner(pane, hazard ? (RH.LEADER_NAMES && RH.LEADER_NAMES[e.weapon] ? 'The Leader' : 'The roundhouse') : e.self ? 'Own goal' : 'Down', hazard ? `${weapon} · point to ${names[e.by]}` : e.self ? 'Point to ' + names[e.by] : `${names[e.by]} · ${weapon}`, 2.4);
             else if (e.by === pane.id) this.banner(pane, e.self ? 'Free point' : 'Kill', e.head ? 'Headshot' : weapon, 1.4);
           } else if (e.type === 'stir') {
             const STIR = [

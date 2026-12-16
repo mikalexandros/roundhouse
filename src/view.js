@@ -145,6 +145,8 @@
       // Tanks, jets, drones and launchers (src/vehview.js), on maps that have them.
       this.veh = RH.VehView && arena.vehicles && arena.vehicles.length ? new RH.VehView(THREE, this.scene, this.world.kit, this.fx, arena, this.world) : null;
       this.far = this.veh ? this.veh.far : 400;
+      // The Leader on the army base (src/leaderview.js) animates the statue the world built.
+      this.leader = RH.LeaderView && this.world.leaderRig ? new RH.LeaderView(THREE, this.scene, this.world.kit, this.fx, arena, this.world) : null;
       this.haunt = RH.HazardView && (arena.theme || 'roundhouse') === 'roundhouse' && arena.turntable ? new RH.HazardView(THREE, this.scene, this.world.kit, arena, this.world, this.fx) : null;
       this.pickups.clear();
     }
@@ -783,6 +785,7 @@
       this.fx.glows.material.uniforms.scale.value = s;
       this.fx.smoke.material.uniforms.scale.value = s;
       if (this.veh) this.veh.pointScale(s);
+      if (this.leader) this.leader.pointScale(s);
     }
 
     // ids: which players get a view. None means the attract fly-round.
@@ -812,6 +815,7 @@
       }
       this.fx.update(game, dt);
       if (this.veh) { this.veh.update(game, dt); renderer.shadowMap.needsUpdate = true; }
+      if (this.leader) this.leader.update(game, dt);
       this.fighters.forEach((f, i) => {
         const p = game.players[i];
         f.pose(p, dt, game.floorBelow(p.x, p.y), game);
