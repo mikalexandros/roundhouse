@@ -46,7 +46,7 @@ The middle of the map leans towards the strong stuff. Medkits and the Knol stay 
   finger bones, the stock an open truss of long bones with six little souls glowing in its gaps (one per shot left),
   and a small skull with burning eyes sits on the spine as the rear sight. Drawn, the loose bones fly in and click
   together; each shot runs a green pulse down the rings, snaps the teeth open, ripples the spine, flares the ribs and
-  sets the skull's jaw chattering. It fires a howling green ghost skull (24 damage, six shots).
+  sets the skull's jaw chattering. It fires a howling green ghost skull (26 damage, six shots).
   A hit that does not kill strips the target to the bone for about 1.75 s: the skeleton rattles on its feet, falls into a
   heap of loose bones, twitches, then pulls itself back together from the feet up, bones spiralling into place and the
   skull hopping on last, and the flesh comes back in a green flash. While they are bones they can do nothing, and nothing
