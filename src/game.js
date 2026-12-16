@@ -47,7 +47,7 @@
     const onPad = [false, false];
 
     // Online: 'host' runs the match as player 0, 'guest' is player 1 and draws the host's reports.
-    let link = null;
+    let link = null, remoteName = '';
     const online = () => mode === 'host' || mode === 'guest';
     const viewIds = () => (mode === '2p' ? [0, 1] : mode === '1p' || mode === 'host' ? [0] : mode === 'guest' ? [1] : []);
 
@@ -64,7 +64,7 @@
       game.guest = mode === 'guest';
       if (mode === 'attract') bots = [new RH.Bot(game, nav, 0, 'hard', seed + 1), new RH.Bot(game, nav, 1, 'hard', seed + 2)];
       else bots = mode === '1p' ? [null, new RH.Bot(game, nav, 1, difficulty, seed + 3)] : [null, null];
-      names = mode === '1p' ? ['You', 'Bot'] : mode === 'host' ? ['You', 'Guest'] : mode === 'guest' ? ['Host', 'You'] : ['Player 1', 'Player 2'];
+      names = mode === '1p' ? ['You', 'Bot'] : mode === 'host' ? ['You', remoteName || 'Guest'] : mode === 'guest' ? [remoteName || 'Host', 'You'] : ['Player 1', 'Player 2'];
       resetNet();
       view.reset();
       hud.setup(viewIds().map((id) => ({ id, name: names[id], swapKey: id === 0 || online() ? 'E' : "'", switchKey: id === 0 || online() ? 'Q' : ']' })));
@@ -86,6 +86,8 @@
       mouse.dx = mouse.dy = mouse.rx = mouse.ry = 0; mouse.raw = false;
       if (next !== 'play' && document.pointerLockElement) document.exitPointerLock();
       $('net').hidden = next !== 'net';
+      closeSheets();
+      view.showcase = next === 'menu' || next === 'net';
       // Online the match cannot stop: the pause card is only a way out.
       $('pausetitle').textContent = online() ? 'Still playing' : 'Paused';
       if (next === 'pause') $('resume').focus();
@@ -123,6 +125,7 @@
     function resume() { show('play'); lock(); }
     function toMenu(why) {
       if (link) { const l = link; link = null; l.close(); }
+      endHosting();
       $('notice').textContent = typeof why === 'string' ? why : '';
       $('notice').hidden = typeof why !== 'string' || !why;
       newGame('attract');
@@ -133,7 +136,9 @@
     // ---------- input ----------
     const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyF', 'KeyQ', 'KeyR', 'Semicolon', 'BracketRight', 'Space', 'ShiftLeft', 'ShiftRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'NumpadEnter', 'Comma', 'Period', 'Slash', 'Quote', 'PageUp', 'PageDown', 'Tab']);
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'KeyM' && !e.repeat) toggleSound();
+      const typing = !!(e.target && e.target.tagName === 'INPUT' && e.target.type !== 'range');
+      if (e.code === 'KeyM' && !e.repeat && !typing) toggleSound();
+      if ((screen === 'menu' || screen === 'net') && menuKey(e, typing)) return;
       if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) {
         if (screen === 'play') show('pause');
         else if (screen === 'pause' && performance.now() - lostLock > 300) resume();
@@ -477,10 +482,12 @@
           remote.last = m.s; remote.heard = performance.now(); remote.q.push(m);
         }
         else if (m.t === 'rematch' && mode === 'host' && game.over) startHosted();
+        else if (m.t === 'hello') { remoteName = cleanName(m.name); if (mode === 'host' && remoteName) names[1] = remoteName; }
       } else {
         if (m.t === 'start') {
           setMap(m.map, true);
           sound.wake();
+          remoteName = cleanName(m.name);
           newGame('guest');
           show('play');
           lock();
@@ -495,7 +502,7 @@
     function startHosted() {
       sound.wake();
       newGame('host');
-      link.send({ t: 'start', map: mapName }, true);
+      link.send({ t: 'start', map: mapName, name: myName }, true);
       show('play');
       lock();
     }
@@ -593,6 +600,7 @@
       hud.update(game, view, running ? real : 0);
       if (mode === 'guest') { const p = game.players[1]; p.x -= ex; p.y -= ey; p.z -= ez; }
       scoreboard();
+      if (screen === 'menu') onAir();
       game.events = [];
 
     }
@@ -619,7 +627,8 @@
       arena = d.arena; nav = d.nav;
       view.setArena(arena);
       hud.setArena(arena);
-      if (!quiet) newGame(screen === 'menu' || online() ? 'attract' : mode);
+      if (!quiet) newGame(screen === 'menu' || screen === 'net' || online() ? 'attract' : mode);
+      if (hosting) publish();
     }
     for (const b of document.querySelectorAll('[data-map]')) b.addEventListener('click', () => setMap(b.dataset.map));
     choose('map', mapName);
@@ -647,6 +656,49 @@
     setLook(look);
     $('snd').textContent = sound.on ? 'Sound on' : 'Sound off';
     $('snd').addEventListener('click', toggleSound);
+
+    // Settings and controls: sheets over the start screen.
+    function closeSheets() { $('settings').hidden = true; $('controls').hidden = true; }
+    function openSheet(id) {
+      closeSheets();
+      $(id).hidden = false;
+      const x = $(id).querySelector('[data-close]');
+      if (x) x.focus();
+    }
+    $('setbtn').addEventListener('click', () => openSheet('settings'));
+    $('ctlbtn').addEventListener('click', () => openSheet('controls'));
+    for (const id of ['settings', 'controls']) {
+      $(id).addEventListener('click', (e) => { if (e.target === $(id) || e.target.closest('[data-close]')) { closeSheets(); $(id === 'settings' ? 'setbtn' : 'ctlbtn').focus(); } });
+    }
+    const sheetOpen = () => !$('settings').hidden || !$('controls').hidden;
+    // Keys on the start screen and in the lobby. True when the key was used here.
+    function menuKey(e, typing) {
+      if (e.code === 'Escape') {
+        if (sheetOpen()) closeSheets();
+        else if (screen === 'net') toMenu();
+        return true;
+      }
+      if (typing || e.repeat || e.metaKey || e.ctrlKey || e.altKey || screen !== 'menu' || sheetOpen()) return false;
+      if (e.code === 'KeyC') { openSheet('controls'); return true; }
+      if (e.code === 'KeyS') { openSheet('settings'); return true; }
+      if (e.code === 'ArrowDown' || e.code === 'ArrowUp') {
+        const modes = Array.from(document.querySelectorAll('.mode'));
+        const i = modes.indexOf(document.activeElement);
+        modes[(i + (e.code === 'ArrowDown' ? 1 : i < 0 ? 0 : -1) + modes.length) % modes.length].focus();
+        e.preventDefault();
+        return true;
+      }
+      return false;
+    }
+    // The match playing behind the menu: its score, the fighter the camera rides with lit.
+    let airShown = '';
+    function onAir() {
+      const a = game.players[0].score, b = game.players[1].score, on = view.show ? view.show.id : -1;
+      const key = `${a}|${b}|${on}`;
+      if (key === airShown) return;
+      airShown = key;
+      $('airscore').innerHTML = `<u style="background:var(--p1);opacity:${on === 1 ? 0.5 : 1}">${a}</u> <u style="background:var(--p2);opacity:${on === 0 ? 0.5 : 1}">${b}</u>`;
+    }
     $('full').addEventListener('click', () => {
       try {
         const done = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
@@ -668,56 +720,168 @@
     $('quit').addEventListener('click', () => toMenu());
 
     // ---------- online menu ----------
+    // The lobby lists every open room live; a click joins. A code still works too.
+    const MAP_LABEL = { roundhouse: 'Roundhouse', beach: 'Beach house', base: 'Army base' };
+    const NAMES = ['Stoker', 'Shunter', 'Brakeman', 'Fireman', 'Signal', 'Switchman', 'Linesman', 'Driver', 'Guard', 'Ganger'];
+    function cleanName(v) { return String(v || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16); }
+    let myName = cleanName(store.get('name', '')) || `${NAMES[Math.floor(Math.random() * NAMES.length)]} ${10 + Math.floor(Math.random() * 90)}`;
+    $('pname').value = myName;
+    $('pname').addEventListener('input', () => {
+      myName = cleanName($('pname').value) || 'Someone';
+      store.set('name', myName);
+      publish();
+    });
+    $('pname').addEventListener('keydown', (e) => { if (e.code === 'Enter' || e.code === 'NumpadEnter') $('pname').blur(); });
+
+    // hosting: the room this browser has open and listed, or null.
+    let hosting = null;
+    const lobby = RH.Lobby ? new RH.Lobby() : null;
+    function publish() {
+      if (!lobby) return;
+      lobby.set(hosting ? { name: myName, code: hosting.code, map: mapName, open: true, at: hosting.at } : { name: myName });
+    }
+    function endHosting() {
+      if (!hosting) return;
+      hosting = null;
+      publish();
+      $('hosting').hidden = true;
+      $('netactions').hidden = false;
+    }
+
     const netMsg = (t) => { $('netmsg').textContent = t; };
+    const busy = () => !!link;
+    function refreshButtons() {
+      const b = busy();
+      $('quick').disabled = $('host').disabled = $('join').disabled = b;
+      for (const r of document.querySelectorAll('#rooms .room')) r.disabled = b;
+    }
+    const waited = (at) => {
+      const t = Math.max(0, Math.floor((Date.now() - at) / 1000));
+      return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+    };
+    function renderLobby() {
+      const st = lobby ? lobby.state : 'down';
+      const rooms = lobby && st === 'live' ? lobby.rooms : [];
+      // Start screen: the count of open rooms on the Online line.
+      const sub = $('onlinesub');
+      sub.textContent = rooms.length ? `${rooms.length} open room${rooms.length === 1 ? '' : 's'} · join one` : 'Find a room or host one';
+      sub.classList.toggle('live', rooms.length > 0);
+      let badge = $('online').querySelector('.count');
+      if (rooms.length && !badge) { badge = document.createElement('span'); badge.className = 'count'; $('online').appendChild(badge); }
+      if (badge) { if (rooms.length) badge.textContent = `${rooms.length} open`; else badge.remove(); }
+      // Lobby
+      const tag = $('lobbystate');
+      tag.className = 'status ' + (st === 'live' ? 'live' : st === 'down' ? 'down' : '');
+      tag.lastElementChild.textContent = st === 'live' ? `${lobby.people} online` : st === 'down' ? 'Room list offline' : 'Connecting';
+      $('roomcount').textContent = st === 'live' ? `${rooms.length} open` : '';
+      const list = $('rooms');
+      list.textContent = '';
+      if (!rooms.length) {
+        const li = document.createElement('li');
+        li.className = 'empty';
+        if (st === 'live') li.innerHTML = hosting ? 'Yours is the only open room. It shows up here for anyone who comes looking.' : 'No open rooms right now. <b>Host one</b> and it shows up here for everyone.';
+        else if (st === 'down') li.textContent = 'The room list could not be reached. You can still host and share the link, or join with a code.';
+        else li.textContent = 'Looking for rooms…';
+        list.appendChild(li);
+      }
+      for (const r of rooms) {
+        const li = document.createElement('li');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'room';
+        const name = document.createElement('b'); name.textContent = r.name;
+        const map = document.createElement('span'); map.textContent = MAP_LABEL[r.map] || r.map;
+        const time = document.createElement('time'); time.dataset.at = r.at; time.textContent = waited(r.at);
+        const go = document.createElement('em'); go.textContent = 'Join →';
+        btn.append(name, map, time, go);
+        btn.addEventListener('click', () => joinRoom(r.code, r.name));
+        li.appendChild(btn);
+        list.appendChild(li);
+      }
+      refreshButtons();
+    }
+    setInterval(() => {
+      if (screen !== 'net') return;
+      for (const t of document.querySelectorAll('#rooms time')) t.textContent = waited(Number(t.dataset.at));
+    }, 1000);
+    if (lobby) {
+      lobby.on.change = renderLobby;
+      publish();
+      lobby.connect();
+    }
+    renderLobby();
+
     function openOnline() {
       if (link) { const l = link; link = null; l.close(); }
+      endHosting();
       $('notice').hidden = true;
-      $('hosting').hidden = true;
-      $('host').disabled = $('join').disabled = false;
       netMsg('');
       show('net');
-      $('host').focus();
+      if (lobby && lobby.state === 'down') lobby._reconnect();
+      renderLobby();
+      $('quick').focus();
     }
     function newLink(role) {
       if (link) { const l = link; link = null; l.close(); }
       const l = link = new RH.NetLink();
       l.role = role;
+      remoteName = '';
       l.on.message = (m) => { if (link === l) onMessage(m); };
       l.on.close = (why) => {
         if (link !== l) return;
         link = null;
-        if (screen === 'net' && !online()) { netMsg(why); $('host').disabled = $('join').disabled = false; $('hosting').hidden = true; } else toMenu(why);
+        endHosting();
+        if (screen === 'net' && !online()) { netMsg(why); refreshButtons(); } else toMenu(why);
       };
+      refreshButtons();
       return l;
     }
-    $('online').addEventListener('click', openOnline);
-    $('netback').addEventListener('click', () => toMenu());
-    $('host').addEventListener('click', () => {
+    function hostRoom(why) {
       sound.wake();
       const l = newLink('host');
-      $('host').disabled = $('join').disabled = true;
-      netMsg('Opening a room…');
-      l.on.ready = () => { netMsg('Friend joined.'); startHosted(); };
+      netMsg(why || 'Opening a room…');
+      l.on.ready = () => {
+        endHosting();
+        l.send({ t: 'hello', name: myName }, true);
+        netMsg('Challenger found.');
+        startHosted();
+      };
       l.host((code) => {
         if (link !== l) return;
-        const url = location.origin + location.pathname + '?join=' + code;
+        hosting = { code, at: Date.now() };
+        publish();
         $('room').textContent = code;
-        $('invite').value = url;
+        $('invite').value = location.origin + location.pathname + '?join=' + code;
+        $('netactions').hidden = true;
         $('hosting').hidden = false;
-        netMsg('Waiting for a friend to join. Send them the code or the link.');
+        if (!why) netMsg('');
+        renderLobby();
       }).catch((e) => l.close(e.message));
-    });
-    function joinRoom(code) {
+    }
+    function joinRoom(code, name) {
       code = String(code || '').toUpperCase().replace(/[^A-Z]/g, '');
       if (code.length !== 5) { netMsg('A room code is 5 letters.'); return; }
       sound.wake();
       const l = newLink('guest');
-      $('host').disabled = $('join').disabled = true;
-      $('hosting').hidden = true;
-      netMsg('Joining ' + code + '…');
-      l.on.ready = () => netMsg('Connected. Waiting for the host…');
+      netMsg(`Joining ${name || code}…`);
+      l.on.ready = () => { l.send({ t: 'hello', name: myName }, true); netMsg('Connected. Starting…'); };
       l.join(code).catch((e) => l.close(e.message));
     }
+    $('online').addEventListener('click', openOnline);
+    $('netback').addEventListener('click', () => toMenu());
+    $('host').addEventListener('click', () => hostRoom());
+    $('quick').addEventListener('click', () => {
+      const r = lobby && lobby.state === 'live' && lobby.rooms[0];
+      if (r) joinRoom(r.code, r.name);
+      else hostRoom('No open rooms yet, so you are hosting one. The next player to look will find it.');
+    });
+    $('cancelhost').addEventListener('click', () => {
+      if (link) { const l = link; link = null; l.close(); }
+      endHosting();
+      netMsg('');
+      renderLobby();
+      $('host').focus();
+    });
     $('join').addEventListener('click', () => joinRoom($('code').value));
     $('code').addEventListener('keydown', (e) => { if (e.code === 'Enter' || e.code === 'NumpadEnter') joinRoom($('code').value); });
     $('copy').addEventListener('click', () => {
@@ -767,7 +931,7 @@
       show('menu');
       // An invite link (?join=CODE) goes straight to the room.
       const invited = (params.get('join') || '').toUpperCase().replace(/[^A-Z]/g, '');
-      if (invited) { openOnline(); $('code').value = invited; joinRoom(invited); }
+      if (invited) { openOnline(); $('code').value = invited; $('code').closest('details').open = true; joinRoom(invited); }
     }
     requestAnimationFrame(frame);
   }
