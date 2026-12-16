@@ -61,6 +61,10 @@ The middle of the map leans towards the strong stuff. Medkits and the Knol stay 
   and stays down.
 
 Stay Connected is skinned with the photo in `assets/stay.jpg`, repeated over and over in a 4 x 4 grid.
+Each of its two pistols has a big round eye bulging out of both sides of the slide, in a gold rim with lids that
+blink (now and then a wink). They glance about, pop wide and snap forward when that pistol fires, stare ahead with
+a gold glow while you are connected to someone, droop when the ammo runs low, squeeze shut during a reload, and
+pop open when the guns are drawn.
 Without that file it shows a stand-in pattern of eyeballs.
 
 Online play uses WebRTC (browser to browser) through [PeerJS](https://peerjs.com) and its free public

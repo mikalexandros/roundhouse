@@ -823,6 +823,15 @@
       // Slide: the picture on both flanks, dark steel elsewhere. Box faces: +x -x +y -y +z -z.
       const slideMats = [black, black, black, black, skin, skin];
       const guns = [];
+      // Shared by the flank eyes: the eyeball, its lids (caps over the top and bottom that roll
+      // shut), and the thin gold lash line on each lid's edge.
+      const flankBall = new THREE.SphereGeometry(0.0185, 28, 20);
+      const flankEyeMat = new THREE.MeshStandardMaterial({ map: eyeTex, roughness: 0.12, metalness: 0, emissive: 0x2a2622, envMap: L.env, envMapIntensity: 0.6 });
+      const lidUp = new THREE.SphereGeometry(0.0194, 26, 10, 0, TAU, 0, 0.95);
+      const lidLo = new THREE.SphereGeometry(0.0194, 26, 10, 0, TAU, Math.PI - 0.95, 0.95);
+      const lidEdge = new THREE.TorusGeometry(0.0194 * Math.sin(0.95), 0.0011, 5, 28);
+      lidEdge.rotateX(Math.PI / 2);
+      lidEdge.translate(0, 0.0194 * Math.cos(0.95), 0);
       for (const side of [1, -1]) {
         const z = side * 0.043;
         const gun = group(0, 0, z);
@@ -833,6 +842,25 @@
         box(0.21, 0.006, 0.012, chrome, 0.09, 0.109, 0, 0, slide);
         box(0.008, 0.012, 0.005, chrome, 0.19, 0.116, 0, 0, slide);
         box(0.012, 0.008, 0.016, chrome, -0.018, 0.114, 0, 0, slide);
+        // Two big round eyes, one bulging out of each flank of the slide in a gold rim, with lids
+        // that blink. They ride the slide, glance about, pop wide on a shot and stare when connected.
+        const flankEyes = [];
+        for (const s of [1, -1]) {
+          const root = group(0.13, 0.084, s * 0.016, slide);
+          put(new THREE.TorusGeometry(0.0198, 0.0029, 8, 30), gold, 0, 0, 0.0008 * s, 0, 0, 0, root);
+          const glowMat = new THREE.MeshBasicMaterial({ color: 0xffde3a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+          put(new THREE.TorusGeometry(0.0205, 0.0055, 6, 30), glowMat, 0, 0, 0.001 * s, 0, 0, 0, root);
+          const holder = group(0, 0, 0, root);
+          const ball = new THREE.Mesh(flankBall, flankEyeMat);
+          holder.add(ball);
+          holder.rotation.y = -s * Math.PI / 2;
+          const up = put(lidUp, black, 0, 0, 0, 0, 0, 0, root);
+          const lo = put(lidLo, black, 0, 0, 0, 0, 0, 0, root);
+          // A gold lash line along each lid's edge.
+          put(lidEdge, gold, 0, 0, 0, 0, 0, 0, up);
+          put(lidEdge, gold, 0, 0, 0, Math.PI, 0, 0, lo);
+          flankEyes.push({ s, holder, ball, up, lo, glowMat });
+        }
         // Frame, rail and trigger guard.
         put(kit.box(0.19, 0.026, 0.03, T), black, 0.062, 0.05, 0, 0, 0, 0, gun);
         box(0.06, 0.008, 0.026, chrome, 0.12, 0.035, 0, 0, gun);
@@ -864,7 +892,8 @@
         // The iris (u = 0.5 of the map) already faces +x on a sphere.
         const eyeHolder = group(0, 0, 0, tank);
         eyeHolder.add(eye);
-        guns.push({ gun, slide, blades, pupil, tank, lid, eyeHolder, eye, fluidMat, trig, side,
+        guns.push({ gun, slide, blades, pupil, tank, lid, eyeHolder, eye, fluidMat, trig, side, flankEyes,
+          wide: spring(22, 0.35), blinkT: 0, nextBlink: 1 + Math.random() * 3, blinkAfter: 0, wink: 0, gl: [0.3, 0], glTo: [0.3, 0], nextGl: Math.random(),
           kick: spring(26, 0.42), slideK: spring(60, 0.7), iris: 0, look: [0, 0], to: [0, 0], next: Math.random() * 1.5 });
       }
       // The curly cord between the grips.
@@ -898,6 +927,8 @@
           const q = guns[st.hand ? 0 : 1];
           q.kick.v += 9; q.slideK.v -= 2.6; q.iris = 1;
           q.look = [(Math.random() - 0.5) * 1.2, 0.5];
+          // Its flank eyes pop wide and snap forward, then blink hard.
+          q.wide.v += 7; q.gl = [1, 0.15]; q.blinkAfter = 0.2;
         }
         if (shotAt !== null && (lastShot === null || shotAt > lastShot)) lastShot = shotAt;
         // Drawn: both guns spin once round the trigger finger, one after the other.
@@ -933,6 +964,32 @@
           q.look[0] += (want[0] - q.look[0]) * Math.min(1, dt * 18);
           q.look[1] += (want[1] - q.look[1]) * Math.min(1, dt * 18);
           q.eyeHolder.rotation.set(0, q.look[0], q.look[1]);
+          // Flank eyes. Lids: relaxed a touch over the top, blinking now and then (sometimes only
+          // one eye: a wink), heavy when the ammo runs low, squeezed shut while it reloads, shut at
+          // the start of the draw and then popping open wide.
+          stepSpring(q.wide, dt);
+          if (q.blinkAfter > 0 && (q.blinkAfter -= dt) <= 0) { q.blinkT = 0.15; q.wink = 0; }
+          if ((q.nextBlink -= dt) <= 0) { q.nextBlink = 1.6 + Math.random() * 3.6; q.blinkT = 0.15; q.wink = Math.random() < 0.15 ? (Math.random() < 0.5 ? 1 : -1) : 0; }
+          q.blinkT = Math.max(0, q.blinkT - dt);
+          const blink = q.blinkT > 0 ? Math.sin(Math.PI * (1 - q.blinkT / 0.15)) : 0;
+          const tired = st.ammo !== undefined && st.ammo < 0.25 ? 0.28 : 0;
+          const drawShut = draw < 0.6 ? 1 - backOut(seg(draw, 0.22 + i * 0.06, 0.5 + i * 0.06)) : 0;
+          if (draw < 0.6 && lastDraw !== null && draw > 0.44 + i * 0.06 && draw - dt <= 0.44 + i * 0.06) q.wide.v += 5;
+          // Glances: a new spot every so often, quick to get there; straight ahead when connected.
+          if ((q.nextGl -= dt) <= 0) { q.nextGl = 0.35 + Math.random() * 1.4; q.glTo = [-0.5 + Math.random() * 1.5, (Math.random() - 0.5) * 0.9]; }
+          const glWant = link > 0 ? [1, -0.05 + Math.sin(t * 9) * 0.03] : q.glTo;
+          q.gl[0] += (glWant[0] - q.gl[0]) * Math.min(1, dt * 16);
+          q.gl[1] += (glWant[1] - q.gl[1]) * Math.min(1, dt * 16);
+          for (const e of q.flankEyes) {
+            const b = q.wink && q.wink !== e.s ? 0 : blink;
+            const close = RH.clamp(0.1 + tired + b * 0.75 + tip * 0.7 + drawShut * 0.75 - q.wide.x * 0.09, -0.25, 0.8);
+            e.up.rotation.x = e.s * (close + tired * 0.3);
+            e.lo.rotation.x = -e.s * close * 0.85;
+            e.holder.rotation.y = -e.s * Math.PI / 2 + e.s * q.gl[0] * 0.7;
+            e.holder.rotation.z = q.gl[1] * 0.5;
+            e.ball.scale.setScalar(1 + Math.max(0, q.wide.x) * 0.045 + (link > 0 ? Math.sin(t * 8) * 0.03 : 0));
+            e.glowMat.opacity = link > 0 ? 0.35 + Math.sin(t * 6 + i) * 0.15 : Math.max(0, q.wide.x) * 0.12;
+          }
           const low = st.ammo !== undefined && st.ammo < 0.25;
           q.fluidMat.color.setHex(link > 0 ? 0xffde3a : low ? 0xff3a2a : 0x3aa0ff);
           q.fluidMat.opacity = 0.18 + 0.1 * Math.sin(t * 5 + i * 2) + (link > 0 ? 0.15 : 0);
