@@ -202,5 +202,25 @@
     return best <= 1 ? best : -1;
   }
 
-  Object.assign(RH, { TAU, clamp, lerp, hypot, wrapAngle, rng, rectPts, bboxOf, pointInPts, closestOnPts, circleTouches, pushOut, segHit, pointSegDist2, segCapsule });
+  // ---- Wide screens ----
+  // Field of view is kept as a vertical angle. Held fixed it fisheyes an ultra-wide screen (the sides stretch and
+  // everything shrinks); grown to a fixed sideways angle it crops the top and bottom. So past 16:9 the sideways
+  // angle grows slowly (about +11 degrees at 21:9, +21 at 32:9) and the vertical angle shrinks only a little.
+  const WIDE_BASE = 16 / 9;
+  function wideFov(vfov, aspect) {
+    if (!(aspect > WIDE_BASE + 0.01)) return vfov;
+    const half = (d) => Math.tan((d * Math.PI) / 360);
+    const hNom = (2 * Math.atan(half(vfov) * WIDE_BASE) * 180) / Math.PI;
+    const grow = 26 * (1 - Math.exp(-(aspect - WIDE_BASE) / 1.1));
+    const h = Math.min(hNom + Math.min(24, grow), 128);
+    const wide = (2 * Math.atan(half(h) / aspect) * 180) / Math.PI;
+    // Scopes and zoomed sights (narrow angles) keep their true magnification.
+    return vfov + (wide - vfov) * clamp((vfov - 30) / 20, 0, 1);
+  }
+  // Overlay (HUD) room kept clear at each side of a pane: the read-outs sit in the middle 2:1 of the picture,
+  // not out in the far corners of a 21:9 or 32:9 screen.
+  const HUD_ASPECT = 2;
+  const hudInset = (w, h) => Math.max(0, Math.round((w - Math.min(w, h * HUD_ASPECT)) / 2));
+
+  Object.assign(RH, { wideFov, hudInset, WIDE_BASE, TAU, clamp, lerp, hypot, wrapAngle, rng, rectPts, bboxOf, pointInPts, closestOnPts, circleTouches, pushOut, segHit, pointSegDist2, segCapsule });
 })(globalThis.RH = globalThis.RH || {});

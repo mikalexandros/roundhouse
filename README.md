@@ -18,6 +18,10 @@ It is one web page: open `index.html` in a browser.
 The start screen rides behind one of the two bots fighting in the yard. **C** opens the controls, **S** the settings
 (split screen layout, look speed).
 
+Ultra-wide screens (21:9, 32:9) are handled automatically: the sideways field of view grows only a little past 16:9
+(so nothing stretches or shrinks), and the health, ammo, map and kill feed stay in the middle 2:1 of the picture instead of the
+far corners. Tall screens get slightly larger read-outs.
+
 Controls: WASD move, mouse look, click or F fire, right click aim, R reload, E take a gun, Q / mouse wheel / 1 / 2 switch weapon slot,
 Space jump, Left Shift dash, Esc menu, M mute. Gamepads work too.
 

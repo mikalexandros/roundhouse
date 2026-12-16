@@ -63,7 +63,7 @@ body { color: var(--paper); font: 500 15px/1.25 var(--body); user-select: none; 
 .scope::before { left: 0; right: 0; top: 50%; height: 1.5px; margin-top: -.75px; }
 .scope::after { top: 0; bottom: 0; left: 50%; width: 1.5px; margin-left: -.75px; }
 .scope i { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #ff2a1c; z-index: 1; }
-.chip { position: absolute; right: 12px; bottom: 116px; white-space: pre; opacity: 0; background: var(--signal); color: #fff; font: 700 15px/1 var(--ui); letter-spacing: .06em; text-transform: uppercase; padding: 6px 10px; }
+.chip { position: absolute; right: calc(12px + var(--ix, 0px)); bottom: 116px; white-space: pre; opacity: 0; background: var(--signal); color: #fff; font: 700 15px/1 var(--ui); letter-spacing: .06em; text-transform: uppercase; padding: 6px 10px; }
 .ammo em { display: block; font: 600 13px/1.1 var(--ui); font-style: normal; color: var(--dim); letter-spacing: .04em; }
 .narrow .chip { bottom: 98px; font-size: 14px; }
 
@@ -81,8 +81,8 @@ body { color: var(--paper); font: 500 15px/1.25 var(--body); user-select: none; 
 .nums b { position: absolute; left: 0; top: 0; font: 800 21px/1 var(--display); color: #fff6e6; text-shadow: 0 2px 0 rgba(0, 0, 0, .8), 0 0 6px rgba(0, 0, 0, .6); }
 .nums b.head { color: var(--amber); font-size: 34px; }
 
-.map { position: absolute; top: 12px; left: 12px; width: 198px; height: 124px; border-top: 3px solid var(--team); box-shadow: 0 8px 24px rgba(0, 0, 0, .35); }
-.p1 .map { left: auto; right: 12px; }
+.map { position: absolute; top: 12px; left: calc(12px + var(--ix, 0px)); width: 198px; height: 124px; border-top: 3px solid var(--team); box-shadow: 0 8px 24px rgba(0, 0, 0, .35); }
+.p1 .map { left: auto; right: calc(12px + var(--ix, 0px)); }
 
 .banner { position: absolute; left: 0; right: 0; top: 24%; text-align: center; opacity: 0; text-shadow: 0 3px 0 #000, 0 0 14px #000; }
 .banner b { display: block; font: 900 64px/.95 var(--display); text-transform: uppercase; color: var(--paper); letter-spacing: .01em; }
@@ -94,7 +94,7 @@ body { color: var(--paper); font: 500 15px/1.25 var(--body); user-select: none; 
 .hp, .ammo { position: absolute; bottom: 12px; background: var(--iron); padding: 8px 14px 10px; }
 .hp { border-left: 4px solid var(--team); }
 .ammo { border-right: 4px solid var(--team); }
-.hp { left: 12px; width: 232px; display: grid; grid-template-columns: 1fr auto; align-items: end; column-gap: 8px; }
+.hp { left: calc(12px + var(--ix, 0px)); width: 232px; display: grid; grid-template-columns: 1fr auto; align-items: end; column-gap: 8px; }
 .hp .who { font: 700 14px/1.1 var(--ui); letter-spacing: .12em; text-transform: uppercase; color: var(--team); }
 .hp .n { font: 900 34px/.85 var(--display); }
 .track { grid-column: 1 / -1; height: 6px; margin-top: 8px; background: rgba(255, 255, 255, .08); overflow: hidden; }
@@ -102,10 +102,12 @@ body { color: var(--paper); font: 500 15px/1.25 var(--body); user-select: none; 
 .low .track:not(.thin) i { background: #ff2d1f; }
 .track.thin { height: 2px; margin-top: 4px; }
 .track.thin i { background: var(--dim); }
-.ammo { right: 12px; min-width: 132px; text-align: right; }
+.ammo { right: calc(12px + var(--ix, 0px)); min-width: 132px; text-align: right; }
 .ammo .n { display: block; font: 900 42px/.9 var(--display); }
 .ammo span { display: block; margin-top: 2px; font: 700 14px/1.1 var(--ui); letter-spacing: .08em; text-transform: uppercase; }
 
+/* Tall panes (1440p and up) get slightly larger read-outs; --hs is set per pane by hud.layout. */
+.map, .hp, .ammo, .chip { zoom: var(--hs, 1); }
 .narrow .map { width: 140px; height: 87px; }
 .narrow .hp { width: 168px; padding: 4px 8px 6px; }
 .narrow .hp .n { font-size: 28px; }

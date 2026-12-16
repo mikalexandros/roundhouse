@@ -871,7 +871,7 @@
       cam.far = this.far;
       cam.near = 0.1;
       const aim = p.input.aim, pitch = p.input.pitch || 0;
-      if (first) { s.aim = aim; s.pitch = pitch; s.roll = 0; s.fov = cam.fov; s.sight = 0; s.mode = 0; }
+      if (first) { s.aim = aim; s.pitch = pitch; s.roll = 0; s.fov = 70; s.sight = 0; s.mode = 0; }
       // Shake from nearby blasts and the machine's own gun.
       const shake = this.fx.shakeAt(e.model.root.position.x, e.model.root.position.z);
       const sh = (k) => (Math.random() - 0.5) * k * shake;
@@ -978,7 +978,7 @@
       cam.position.copy(pos);
       cam.up.copy(up);
       cam.lookAt(look);
-      cam.fov = s.fov;
+      cam.fov = RH.wideFov(s.fov, cam.aspect);
       cam.updateProjectionMatrix();
       s.kind = v.kind;
       return true;
