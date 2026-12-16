@@ -5777,6 +5777,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   P.leaderStart = function (act, tx, ty, tz) {
     const L = this.leader;
     L.act = act; L.t = 0; L.T = DUR[act] || 2; L.tx = tx; L.ty = ty; L.tz = tz || 0; L.did = 0; L.n++;
+    if (L.beam) { L.beam = null; this.emit('lbeamoff', { x: L.x, y: L.y, z: 0 }); }
     L.cool[act] = this.time + (COOL[act] || 4) * (1.2 - 0.5 * L.heat);
     this.emit('lact', { x: L.x, y: L.y, z: 0, act, tx, ty, T: L.T, n: L.n });
   };
