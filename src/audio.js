@@ -263,7 +263,7 @@
         let v = base;
         this.mf = 0; this.wet = 0.08;
         const own = !!ear && ev.id === ear.id && OWN.has(ev.type);
-        if (ear && !own && ev.x !== undefined && ev.type !== 'hit' && ev.type !== 'death' && !/^tt/.test(ev.type)) {
+        if (ear && !own && ev.x !== undefined && ev.type !== 'hit' && ev.type !== 'death' && ev.type !== 'stir' && ev.type !== 'tremor' && !/^tt/.test(ev.type)) {
           const s = this.place(ev, ear, game, OCCLUDE.has(ev.type));
           this.pan = s.pan; this.mf = s.mf; v *= s.gain;
         } else this.pan = ear ? 0 : RH.clamp((ev.x || 0) / (width / 2) * 0.7, -0.8, 0.8);
@@ -312,6 +312,51 @@
           for (let i = 0; i < 5; i++) this.tone(0.08 * v, 0.12, 2400 + i * 700, 2000 + i * 600, 'triangle', pan, i * 0.012);
           this.hiss(0.4 * v, 0.12, 5200, 'highpass', pan);
           this.hiss(0.7 * v, 0.35, 1800, 'bandpass', pan, 0.8, 0.02);
+        // ---- the waking roundhouse (src/hazards.js) ----
+        } else if (ev.type === 'stir') {
+          // A shunting horn far off and the iron of the building groaning.
+          this.wet = 0.6;
+          this.tone(0.22 * v, 2.4, 110, 104, 'sawtooth', 0, 0, 0.4); this.tone(0.16 * v, 2.4, 138, 131, 'sawtooth', 0, 0, 0.4);
+          this.tone(0.2 * v, 1.8, 90, 55, 'triangle', 0, 0.6, 0.6); this.hiss(0.3 * v, 2, 160, 'lowpass', 0, 0, 0.2);
+        } else if (ev.type === 'tremor') {
+          this.wet = 0.5;
+          const k = ev.k || 0.5;
+          this.hiss(0.35 * v * k, ev.t || 1.2, 130, 'lowpass', 0); this.tone(0.3 * v * k, ev.t || 1.2, 42, 30, 'sine', 0, 0, 0.3);
+          for (let i = 0; i < 4; i++) this.tone(0.04 * v * k, 0.08, 900 + i * 230, 700 + i * 200, 'triangle', 0, 0.2 + i * 0.27);
+        } else if (ev.type === 'slatewarn') {
+          this.tone(0.07 * v, ev.t || 1.1, 2200, 700, 'sine', pan, 0, 0.6);
+        } else if (ev.type === 'slate') {
+          this.wet = 0.3;
+          this.hiss(0.5 * v, 0.25, 4200, 'highpass', pan); this.tone(0.35 * v, 0.2, 140, 50, 'sine', pan);
+          for (let i = 0; i < 6; i++) this.tone(0.06 * v, 0.12, 2600 + i * 450, 2300 + i * 400, 'triangle', pan, 0.02 + i * 0.03);
+        } else if (ev.type === 'ventwarn') {
+          this.hiss(0.16 * v, 1.0, 2600, 'bandpass', pan, 3); this.tone(0.05 * v, 1, 700, 1500, 'sine', pan, 0, 0.8);
+        } else if (ev.type === 'vent') {
+          this.wet = 0.35;
+          this.hiss(0.7 * v, ev.t || 1.6, 2400, 'lowpass', pan); this.hiss(0.3 * v, (ev.t || 1.6) * 0.8, 6000, 'highpass', pan); this.tone(0.12 * v, 0.6, 90, 60, 'sine', pan);
+        } else if (ev.type === 'cartwarn') {
+          // The handcar's bell, ringing on its own.
+          for (let i = 0; i < 5; i++) { this.tone(0.16 * v, 0.35, 1260, 1250, 'triangle', pan, i * 0.28); this.tone(0.06 * v, 0.3, 3150, 3120, 'sine', pan, i * 0.28); }
+          this.tone(0.12 * v, 0.1, 160, 90, 'square', pan, 1.35);
+        } else if (ev.type === 'cartgo') {
+          // Wheels over rail joints, faster and faster.
+          let at = 0;
+          for (let i = 0; i < 18; i++) { this.tone(0.1 * v, 0.05, 240, 120, 'square', pan, at); this.hiss(0.06 * v, 0.04, 3200, 'bandpass', pan, 2, at + 0.02); at += Math.max(0.07, 0.24 - i * 0.012); }
+          this.hiss(0.1 * v, 2.2, 600, 'lowpass', pan);
+        } else if (ev.type === 'cartcrash') {
+          this.wet = 0.4;
+          this.hiss(0.9 * v, 0.5, 2200, 'lowpass', pan); this.tone(0.5 * v, 0.4, 130, 35, 'sine', pan); this.hiss(0.3 * v, 0.2, 6000, 'highpass', pan);
+          for (let i = 0; i < 5; i++) this.tone(0.07 * v, 0.4, 700 + i * 380, 640 + i * 350, 'triangle', pan, 0.03 + i * 0.05);
+        } else if (ev.type === 'carthit' || ev.type === 'hookhit') {
+          this.tone(0.3 * v, 0.7, 520, 500, 'triangle', pan); this.tone(0.16 * v, 0.6, 1290, 1260, 'triangle', pan, 0.005); this.tone(0.4 * v, 0.15, 150, 60, 'sine', pan);
+        } else if (ev.type === 'creak') {
+          this.tone(0.07 * v * (ev.k || 0.5), 0.6, 170, 128, 'sawtooth', pan, 0, 0.25);
+        } else if (ev.type === 'hop') {
+          this.tone(0.1 * v, 0.25, 300, 460, 'triangle', pan, 0, 0.08); this.hiss(0.06 * v, 0.15, 900, 'bandpass', pan, 2);
+        } else if (ev.type === 'thud') {
+          this.tone(0.35 * v, 0.2, 120, 50, 'sine', pan); this.hiss(0.25 * v, 0.15, 500, 'lowpass', pan);
+        } else if (ev.type === 'bonk') {
+          this.tone(0.25 * v, 0.35, 330, 300, 'triangle', pan); this.tone(0.2 * v, 0.12, 140, 70, 'sine', pan);
         } else if (ev.type === 'boogie') {
           // The pop, a glitter of bells, then a disco beat for as long as the ball hangs there:
           // four on the floor, open hats on the off-beat, claps on two and four, an octave bass.

@@ -138,6 +138,8 @@
         return f;
       });
       this.fx = new RH.Effects(THREE, this.scene, this.world.kit);
+      // The roundhouse's moving hazards (src/haunt.js); the beach has none.
+      this.haunt = RH.HazardView && (arena.theme || 'roundhouse') === 'roundhouse' && arena.turntable ? new RH.HazardView(THREE, this.scene, this.world.kit, arena, this.world, this.fx) : null;
       this.pickups.clear();
     }
 
@@ -771,6 +773,7 @@
         }
       }
       if (this.world.sync(game, this.time)) renderer.shadowMap.needsUpdate = true;
+      if (this.haunt && this.haunt.update(game, dt)) renderer.shadowMap.needsUpdate = true;
       this.fx.consume(game);
       for (const e of game.events) {
         if (e.type === 'death') this.fighters[e.id].die(e.dx, e.dy);

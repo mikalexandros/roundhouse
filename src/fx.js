@@ -701,6 +701,37 @@
             this.sparks.add(x, y, z, Math.cos(a) * v, rnd(0.5, 3.5), Math.sin(a) * v, { color: 0x7ad08a, life: rnd(0.3, 0.8), len: 0.025 });
           }
           for (let i = 0; i < 14; i++) this.smoke.add(x + rnd(-0.4, 0.4), y + rnd(-0.1, 0.4), z + rnd(-0.4, 0.4), rnd(-1.2, 1.2), rnd(0.2, 1), rnd(-1.2, 1.2), { color: 0xe8e6e0, size: 0.6, end: 2.6, life: rnd(1.5, 2.6), alpha: 0.55, drag: 1.6, gravity: -0.2, soft: true });
+        } else if (e.type === 'slate') {
+          // A roof slate shatters: shards, a puff of dust and a crack left on the floor.
+          this.burst(this.smoke, x, 0.15, z, 10, 2.2, { color: 0x7a7266, size: 0.3, end: 1.1, life: 1.2, alpha: 0.45, drag: 2.2, gravity: -0.3, soft: true });
+          for (let i = 0; i < 16; i++) { const a = Math.random() * TAU, v = rnd(1.5, 4); this.debris.add(x, 0.12, z, Math.cos(a) * v, rnd(1, 3.5), Math.sin(a) * v, { life: 2.2, floor: 0, r: 0.035, spin: 18, scale: 1.2 }); }
+          this.wave(x, 0.06, z, 1.9, 0.35, null, 0xb0a090);
+          this.decal(x, 0.012, z, 0, 1, 0, 0.9, true, 0x14110e, 0.55);
+          this.quakes.push({ x, z, k: 0.35 });
+        } else if (e.type === 'cartcrash') {
+          // The handcar piles into a bumper or a wall: sparks, splinters, a shock.
+          this.light(x, 0.8, z, 0xffb060, 120, 0.3);
+          for (let i = 0; i < 40; i++) { const a = Math.random() * TAU, v = rnd(2, 7); this.sparks.add(x, 0.4, z, Math.cos(a) * v - (e.ux || 0) * 2, rnd(1, 5), Math.sin(a) * v - (e.uy || 0) * 2, { color: 0xffc070, life: rnd(0.3, 0.9), len: 0.05 }); }
+          for (let i = 0; i < 14; i++) { const a = Math.random() * TAU, v = rnd(1.5, 5); this.debris.add(x, 0.4, z, Math.cos(a) * v, rnd(1.5, 4.5), Math.sin(a) * v, { life: 3, floor: 0, r: 0.05, spin: 14, scale: 1.6 }); }
+          this.burst(this.smoke, x, 0.4, z, 12, 2.6, { color: 0x6a6056, size: 0.4, end: 1.6, life: 1.4, alpha: 0.45, drag: 2, gravity: -0.3, soft: true });
+          this.wave(x, 0.1, z, 2.6, 0.4, null, 0xffb060);
+          this.quakes.push({ x, z, k: 0.6 });
+        } else if (e.type === 'carthit' || e.type === 'hookhit') {
+          this.burst(this.sparks, x, y, z, 24, 5, { color: 0xffd080, life: 0.5, len: 0.04 });
+          this.sprite(x, y, z, 0xffe0a0, 0.4, 1.4, 0.2, 0.9);
+          this.quakes.push({ x, z, k: 0.45 });
+        } else if (e.type === 'thud' || e.type === 'bonk') {
+          // A crate lands (or a barrel butts someone): a ring of dust.
+          for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; this.smoke.add(x + Math.cos(a) * 0.5, 0.08, z + Math.sin(a) * 0.5, Math.cos(a) * 1.6, 0.15, Math.sin(a) * 1.6, { color: 0x7a6e5e, size: 0.2, end: 0.7, life: 0.7, alpha: 0.4, drag: 3, soft: true }); }
+          if (e.type === 'thud') this.quakes.push({ x, z, k: 0.25 });
+        } else if (e.type === 'vent') {
+          this.wave(x, 0.1, z, (e.r || 90) * M * 1.1, 0.4, null, 0xffffff);
+          this.light(x, 1.2, z, 0xfff4e8, 40, 0.5);
+        } else if (e.type === 'cartwarn') {
+          this.light(x, 0.8, z, 0xfff0b0, 50, 1.2);
+        } else if (e.type === 'stir' || e.type === 'tremor') {
+          // A heavy groan through the building: the floor jumps a little everywhere.
+          for (const p of game.players) if (p.alive) this.quakes.push({ x: p.x * M, z: p.y * M, k: e.type === 'stir' ? 0.6 : 0.25 + 0.3 * (e.k || 0) });
         } else if (e.type === 'boogie') {
           this.discoBall(x, y, z, e.t || 3.8, (e.r || 175) * M);
         } else if (e.type === 'dance') {
@@ -1077,7 +1108,8 @@
     shakeAt(x, z) {
       let s = 0;
       for (const q of this.quakes) s = Math.max(s, q.k * Math.max(0, 1 - Math.hypot(q.x - x, q.z - z) / 14));
-      return s;
+      // The waking roundhouse shakes everywhere at once (set by src/haunt.js).
+      return Math.max(s, this.tremor || 0);
     }
   }
 

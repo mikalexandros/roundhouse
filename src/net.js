@@ -151,7 +151,8 @@
     const props = game.crates.concat(game.barrels).map((o) => (o.dead ? 1 : 0));
     const tt = game.turntable;
     return { t: 'st', ack, time: r3(game.time), over: game.over, winner: game.winner, players, shots, items, props,
-      tt: [r3(tt.angle), r3(tt.from), r3(tt.to), tt.state, Number.isFinite(tt.t) ? r3(tt.t) : -1, tt.turns] };
+      tt: [r3(tt.angle), r3(tt.from), r3(tt.to), tt.state, Number.isFinite(tt.t) ? r3(tt.t) : -1, tt.turns],
+      hz: game.hazardsPack ? game.hazardsPack() : null };
   }
 
   // Writes a snapshot into the guest's copy of the match. Player `skip` keeps its own
@@ -178,6 +179,7 @@
     const tt = game.turntable, [angle, from, to, state, t, turns] = s.tt;
     if (tt.angle !== angle) game.deck = RH.deckObstacles(game.arena, angle);
     Object.assign(tt, { angle, from, to, state, turns, t: t < 0 ? Infinity : t });
+    if (s.hz && game.hazardsUnpack) game.hazardsUnpack(s.hz);
   }
 
   // Guest controls: buttons packed into one number.

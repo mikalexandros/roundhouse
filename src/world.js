@@ -1024,9 +1024,11 @@
     sync(game, time) {
       if (this.deck) this.deck.rotation.y = -game.turntable.angle;
       let changed = false;
-      for (const [list, prefix] of [[game.crates, 'c'], [game.barrels, 'b']]) {
-        for (const o of list) {
-          const mesh = this.props.get(prefix + Math.round(o.x) + ',' + Math.round(o.y));
+      // Props are found by where they first stood (the waking roundhouse moves them about).
+      for (const [list, prefix, src] of [[game.crates, 'c', this.arena.crates], [game.barrels, 'b', this.arena.barrels]]) {
+        for (let i = 0; i < list.length; i++) {
+          const o = list[i], s = src[i] || o;
+          const mesh = this.props.get(prefix + Math.round(s.x) + ',' + Math.round(s.y));
           if (mesh && mesh.visible === o.dead) { mesh.visible = !o.dead; changed = true; }
         }
       }

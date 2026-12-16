@@ -48,6 +48,30 @@ Online play uses WebRTC (browser to browser) through [PeerJS](https://peerjs.com
 server to introduce the two browsers. Nothing runs on a server of our own. Some strict networks
 (certain office or school networks) can block the direct connection.
 
+## The roundhouse wakes up
+
+On the roundhouse map the building turns on both players the longer a match runs. A gauge of five pips
+(bottom right) fills as it wakes, and a banner announces each stage. Deaths to the building count as own goals:
+the other player scores.
+
+- **From about 35 s, tremors:** the building shudders, harder and more often. The view shakes, dust sifts from the
+  roof, props rattle and aim wobbles. **Roof slates** start falling near players: a shadow with a red ring grows
+  on the floor for a second, then a slate smashes there.
+- **Steam vents:** the machines in the sheds hiss, a red lamp blinks and an orange ring shows the reach, then they
+  blow a scalding cloud that hurts, pushes and half-blinds.
+- **Runaway handcars:** a lamp blinks and a bell rings at the end of a line, then an empty handcar comes down the
+  track, its pump handle working by itself, faster later in the match. It smashes crates in its way and throws
+  whoever it hits. Jump it or step off the rails.
+- **Crane hooks:** a gantry hook over the turntable rides the deck and sweeps across it, guarding the middle pickup.
+  Two more hang in the open yards and swing wider and wider while the swing slowly turns.
+- **Hungry crates:** crates grow red eyes and hop after whoever they can see, their lid opening like a mouth.
+  They land with a thud and shove you.
+- **Waddling barrels:** barrels rock from side to side towards the nearest player and butt them. Shoot them: they
+  still explode.
+- **Full steam (about 4 min):** the turntable turns twice as far and waits less and less between turns.
+
+Bots step out of slate shadows and steam rings and dodge handcars, but not perfectly.
+
 ## Host it on GitHub Pages
 
 1. Push this folder to a GitHub repository.

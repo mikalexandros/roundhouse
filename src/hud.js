@@ -59,6 +59,16 @@
 .pane .slots div.flash { animation: slotflash .35s ease-out; }
 @keyframes slotflash { 0% { background-color: rgba(255,240,200,.5); } 100% { background-color: transparent; } }
 .pane .chip { display: none; }
+.pane .heat { position: absolute; right: 12px; bottom: 152px; display: none; align-items: center; gap: 6px; pointer-events: none; font: 400 12px/1 var(--display); color: #b9a98a; text-transform: uppercase; letter-spacing: .06em; }
+.pane.narrow .heat { bottom: 132px; }
+.pane .heat.on { display: flex; }
+.pane .heat span { display: flex; gap: 3px; }
+.pane .heat span i { width: 10px; height: 10px; background: #1a1612; border: 1px solid #3a332d; transform: skewX(-12deg); }
+.pane .heat span i.lit { background: #ff8a2a; border-color: #ffb46a; box-shadow: 0 0 6px rgba(255,120,30,.7); }
+.pane .heat.max span i.lit { background: #ff2a1c; border-color: #ff7a5a; animation: heatpulse .5s ease-in-out infinite alternate; }
+.pane .heat.shake { animation: heatshake .12s linear infinite; }
+@keyframes heatpulse { from { opacity: .6; } to { opacity: 1; } }
+@keyframes heatshake { 0% { transform: translate(0,0); } 25% { transform: translate(-2px,1px); } 50% { transform: translate(1px,-1px); } 75% { transform: translate(2px,1px); } 100% { transform: translate(0,0); } }
 `;
   let styled = false;
   function addStyle() {
@@ -145,6 +155,11 @@
         const stun = el('', node);
         stun.style.cssText = 'position:absolute;inset:0;box-shadow:inset 0 0 120px 30px rgba(255,214,40,.55);opacity:0;pointer-events:none;z-index:4';
         // Booget bomb: coloured light washes round the edges on the beat, and the word bounces.
+        // The roundhouse's mood: five pips that fill as the building wakes up.
+        const heat = el('heat', node);
+        el('', heat, 'b').textContent = 'Roundhouse';
+        const pipBox = el('', heat, 'span');
+        const pips = [0, 1, 2, 3, 4].map(() => el('', pipBox, 'i'));
         const disco = el('', node);
         disco.style.cssText = 'position:absolute;inset:0;opacity:0;pointer-events:none;z-index:4;mix-blend-mode:screen';
         const danceTag = el('', node);
@@ -186,7 +201,7 @@
           return { d, name, fill, key: '' };
         });
         return {
-          id: info.id, name: info.name, swapKey: info.swapKey, switchKey: info.switchKey, scope, reserve, chip, node, vig, blind, stun, disco, danceTag, cross, mark, arcs: [], arcRoot: arcs, nums, numbers: [], map, g: map.getContext('2d'), banner, bannerTop, bannerSub, prompt, hpn, bar, dash, count, gun, hurt: 0, markT: 0, bannerT: 0, toast: '', toastT: 0,
+          id: info.id, name: info.name, swapKey: info.swapKey, switchKey: info.switchKey, scope, reserve, chip, node, vig, blind, stun, disco, danceTag, heat, pips, cross, mark, arcs: [], arcRoot: arcs, nums, numbers: [], map, g: map.getContext('2d'), banner, bannerTop, bannerSub, prompt, hpn, bar, dash, count, gun, hurt: 0, markT: 0, bannerT: 0, toast: '', toastT: 0,
           ammo, reloadBar, feed, slotEls, lastSwitch: -9, lines: [], markDur: 0.2, markKind: '', gap: 8, kick: 0, hot: 0, state: {},
         };
       });
@@ -252,7 +267,8 @@
               n.node.className = n.head ? 'head' : '';
             }
           } else if (e.type === 'death') {
-            const weapon = e.weapon === 'blast' ? 'Blast' : RH.WEAPONS[e.weapon].name;
+            const hazard = RH.HAZARD_NAMES && RH.HAZARD_NAMES[e.weapon];
+            const weapon = e.weapon === 'blast' ? 'Blast' : hazard || (RH.WEAPONS[e.weapon] ? RH.WEAPONS[e.weapon].name : String(e.weapon || ''));
             this.feedLine(pane, e, names, weapon);
             if (e.by === pane.id && !e.self) {
               pane.markKind = 'kill';
@@ -260,8 +276,16 @@
               pane.mark.classList.remove('head');
               pane.mark.classList.add('kill');
             }
-            if (e.id === pane.id) this.banner(pane, e.self ? 'Own goal' : 'Down', e.self ? 'Point to ' + names[e.by] : `${names[e.by]} · ${weapon}`, 2.4);
+            if (e.id === pane.id) this.banner(pane, hazard ? 'The roundhouse' : e.self ? 'Own goal' : 'Down', hazard ? `${weapon} · point to ${names[e.by]}` : e.self ? 'Point to ' + names[e.by] : `${names[e.by]} · ${weapon}`, 2.4);
             else if (e.by === pane.id) this.banner(pane, e.self ? 'Free point' : 'Kill', e.head ? 'Headshot' : weapon, 1.4);
+          } else if (e.type === 'stir') {
+            const STIR = [
+              ['The roundhouse stirs', 'Watch the roof'],
+              ['It is waking up', 'Steam in the sheds · handcars on the lines'],
+              ['It wants you dead', 'Hooks swinging · the crates are hungry'],
+              ['Full steam', 'Nothing in here is on your side'],
+            ][(e.stage || 1) - 1];
+            if (STIR) this.banner(pane, STIR[0], STIR[1], 3);
           } else if (e.type === 'pickup' && e.id === pane.id) {
             const mine = game.players[pane.id], inHand = mine.weapon && mine.weapon.type === e.item;
             pane.toast = e.item === 'medkit' || inHand ? RH.LABEL[e.item] : `${RH.LABEL[e.item]}  ·  ${pane.switchKey} / wheel to switch`;
@@ -317,6 +341,15 @@
         // Blinded: white that holds, then fades over the last second and a half.
         pane.blind.style.opacity = me.alive && me.blind > 0 ? Math.min(1, me.blind / 1.5).toFixed(3) : 0;
         pane.stun.style.opacity = me.alive && me.stun > 0 ? Math.min(1, me.stun / 0.2).toFixed(2) : 0;
+        // The roundhouse gauge: shown once the building has started to stir.
+        const hz = game.hz, heatK = hz ? hz.heat : 0;
+        if (hz && heatK > 0) {
+          const lit = Math.min(5, Math.ceil(heatK * 5 - 0.0001));
+          if (pane.heatLit !== lit) { pane.heatLit = lit; pane.pips.forEach((p, i) => p.classList.toggle('lit', i < lit)); }
+          pane.heat.classList.add('on');
+          pane.heat.classList.toggle('max', heatK >= 1);
+          pane.heat.classList.toggle('shake', hz.tremor > 0);
+        } else if (pane.heat.classList.contains('on')) pane.heat.classList.remove('on');
         const dancing = me.alive && me.dance > 0;
         if (dancing) {
           const NE = ['255,43,214', '41,240,255', '157,255,46', '255,232,58', '138,75,255'];

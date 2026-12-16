@@ -266,7 +266,7 @@
       const still = speed < 0.2 && p.ground;
       const base = (w.hip + (w.aim - w.hip) * p.ads) * (still && p.shots === 0 ? 0.55 : still ? 0.85 : 1);
       // Dazzled by a Fles-Beng: shots reel about.
-      const reel = p.blind > 0 ? Math.min(0.09, p.blind * 0.03) : 0;
+      const reel = (p.blind > 0 ? Math.min(0.09, p.blind * 0.03) : 0) + (this.hz && this.hz.tremor > 0 ? this.hz.tremorK * 0.018 : 0);
       return base + w.move * Math.pow(speed, 1.3) * (1 - p.ads * 0.45) + (p.ground ? 0 : 0.05) + p.bloom * (1 - p.ads * 0.35) + reel;
     }
 
@@ -392,6 +392,7 @@
         if (q.t <= 0) { this.pending.splice(i, 1); this.explode(q.x, q.y, q.z, q.radius, q.damage, q.owner); }
       }
       this.stepWorld(dt);
+      if (this.stepHazards) this.stepHazards(dt);
     }
 
     stepTurntable(dt) {
@@ -403,7 +404,9 @@
         this.emit('ttwarn', { x: 0, y: 0, z: 0 });
       } else if (tt.state === 'warn' && tt.t <= 0) {
         tt.state = 'turn'; tt.t = TURN_TIME;
-        tt.from = tt.angle; tt.to = tt.angle + def.step * Math.PI / 180;
+        // Late in a match the table goes wild: it turns twice as far (see hazards.js).
+        const wild = this.hz && this.hz.heat >= (RH.HAZARD_NEED ? RH.HAZARD_NEED.frenzy : 2) ? 2 : 1;
+        tt.from = tt.angle; tt.to = tt.angle + def.step * wild * Math.PI / 180;
         this.emit('ttstart', { x: 0, y: 0, z: 0 });
       } else if (tt.state === 'turn') {
         const k = RH.clamp(1 - tt.t / TURN_TIME, 0, 1);
@@ -413,7 +416,8 @@
         tt.angle = next;
         this.deck = RH.deckObstacles(this.arena, tt.angle);
         if (tt.t <= 0) {
-          tt.state = 'idle'; tt.t = def.period; tt.turns++;
+          // ...and waits less and less between turns.
+          tt.state = 'idle'; tt.t = def.period * (this.hz ? 1 - 0.55 * this.hz.heat : 1); tt.turns++;
           tt.angle = tt.to % Math.PI;
           this.deck = RH.deckObstacles(this.arena, tt.angle);
           this.emit('ttstop', { x: 0, y: 0, z: 0 });

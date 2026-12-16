@@ -1496,7 +1496,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       const still = speed < 0.2 && p.ground;
       const base = (w.hip + (w.aim - w.hip) * p.ads) * (still && p.shots === 0 ? 0.55 : still ? 0.85 : 1);
       // Dazzled by a Fles-Beng: shots reel about.
-      const reel = p.blind > 0 ? Math.min(0.09, p.blind * 0.03) : 0;
+      const reel = (p.blind > 0 ? Math.min(0.09, p.blind * 0.03) : 0) + (this.hz && this.hz.tremor > 0 ? this.hz.tremorK * 0.018 : 0);
       return base + w.move * Math.pow(speed, 1.3) * (1 - p.ads * 0.45) + (p.ground ? 0 : 0.05) + p.bloom * (1 - p.ads * 0.35) + reel;
     }
 
@@ -1622,6 +1622,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         if (q.t <= 0) { this.pending.splice(i, 1); this.explode(q.x, q.y, q.z, q.radius, q.damage, q.owner); }
       }
       this.stepWorld(dt);
+      if (this.stepHazards) this.stepHazards(dt);
     }
 
     stepTurntable(dt) {
@@ -1633,7 +1634,9 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         this.emit('ttwarn', { x: 0, y: 0, z: 0 });
       } else if (tt.state === 'warn' && tt.t <= 0) {
         tt.state = 'turn'; tt.t = TURN_TIME;
-        tt.from = tt.angle; tt.to = tt.angle + def.step * Math.PI / 180;
+        // Late in a match the table goes wild: it turns twice as far (see hazards.js).
+        const wild = this.hz && this.hz.heat >= (RH.HAZARD_NEED ? RH.HAZARD_NEED.frenzy : 2) ? 2 : 1;
+        tt.from = tt.angle; tt.to = tt.angle + def.step * wild * Math.PI / 180;
         this.emit('ttstart', { x: 0, y: 0, z: 0 });
       } else if (tt.state === 'turn') {
         const k = RH.clamp(1 - tt.t / TURN_TIME, 0, 1);
@@ -1643,7 +1646,8 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         tt.angle = next;
         this.deck = RH.deckObstacles(this.arena, tt.angle);
         if (tt.t <= 0) {
-          tt.state = 'idle'; tt.t = def.period; tt.turns++;
+          // ...and waits less and less between turns.
+          tt.state = 'idle'; tt.t = def.period * (this.hz ? 1 - 0.55 * this.hz.heat : 1); tt.turns++;
           tt.angle = tt.to % Math.PI;
           this.deck = RH.deckObstacles(this.arena, tt.angle);
           this.emit('ttstop', { x: 0, y: 0, z: 0 });
@@ -2528,6 +2532,455 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
 })(globalThis.RH = globalThis.RH || {});
 </script>
 <script>
+// The roundhouse wakes up. The longer a match runs, the more the building turns on the players:
+// first it trembles and sheds roof slates, then the machines vent scalding steam and runaway
+// handcars come down the lines, then the crane hooks start to swing, the crates start hopping
+// after you, the barrels waddle towards you, and the turntable turns faster and further.
+// Host-side only (the guest draws the state it is sent). No DOM: runs headless.
+(function (RH) {
+  'use strict';
+
+  const START = 35;  // seconds before the first stirring
+  const FULL = 250;  // seconds until it is at full steam
+  const heatAt = (t) => RH.clamp((t - START) / (FULL - START), 0, 1);
+  // Heat at which each stage is announced, and what each hazard needs before it joins in.
+  const STAGES = [0.0001, 0.3, 0.62, 1];
+  const NEED = { tremor: 0, slate: 0.06, vent: 0.14, cart: 0.22, hook: 0.36, crate: 0.5, barrel: 0.72, frenzy: 0.8 };
+  // What a hazard is called when it kills (the kill feed and banners).
+  const NAMES = { slate: 'Falling slate', vent: 'Steam vent', cart: 'Runaway handcar', hook: 'Crane hook', crate: 'Hungry crate', barrel: 'Waddling barrel' };
+
+  const HOOK_G = 392; // gravity in units/s^2 (9.8 m/s^2)
+  const CART_HALF = 30, CART_WIDE = 22, CART_HIGH = 38;
+  const SLATE_R = 40, SLATE_WARN = 1.15;
+  const HOP_TIME = 0.42;
+
+  const Game = RH.Game;
+  if (!Game) return;
+  const P = Game.prototype;
+
+  // Only the roundhouse theme haunts; other maps (the beach) keep still.
+  P.hazardsOn = function () { return (this.arena.theme || 'roundhouse') === 'roundhouse' && !!this.arena.turntable; };
+
+  // Fixed layout of the hazards, worked out from the map alone (no dice), so the guest can
+  // build the same thing and only needs the moving parts sent.
+  P.hazardsInit = function () {
+    const a = this.arena, rot = a.symmetry !== 'mirror';
+    const twin = (x, y) => (rot ? [-x, -y] : [-x, y]);
+    const statics = a.statics;
+    const clearAt = (x, y, r) => {
+      for (const o of statics) if (RH.circleTouches(x, y, r, o)) return false;
+      return true;
+    };
+    const ttR = a.turntable.radius;
+    const hz = {
+      heat: 0, stage: 0,
+      tremor: 0, tremorK: 0, nextTremor: 6,
+      slates: [], nextSlate: 3,
+      carts: [], nextCart: 4, runs: [],
+      hooks: [], vents: [], nextVent: 3,
+      nextHop: 2,
+    };
+    // Handcar runs: each track, both ways, as far as it is clear of buildings and wagons.
+    const tracks = [];
+    for (const t of a.tracks || []) {
+      tracks.push([t.x1, t.y1, t.x2, t.y2]);
+      const p1 = twin(t.x1, t.y1), p2 = twin(t.x2, t.y2);
+      tracks.push([p1[0], p1[1], p2[0], p2[1]]);
+    }
+    const hw = a.w / 2 - 10, hh = a.h / 2 - 10;
+    for (const [x1, y1, x2, y2] of tracks) {
+      const len = RH.hypot(x2 - x1, y2 - y1);
+      if (len < 260) continue;
+      for (const [sx, sy, ex, ey] of [[x1, y1, x2, y2], [x2, y2, x1, y1]]) {
+        // Start a little in from the end (and inside the walls), run until the first solid.
+        const ux = (ex - sx) / len, uy = (ey - sy) / len;
+        let ox = sx, oy = sy, s0 = 0;
+        while (s0 < len && (Math.abs(ox) > hw || Math.abs(oy) > hh || RH.hypot(ox, oy) < ttR + 20 || !clearAt(ox, oy, CART_WIDE))) { s0 += 10; ox = sx + ux * s0; oy = sy + uy * s0; }
+        if (s0 >= len - 200) continue;
+        let free = len - s0;
+        for (const o of statics) {
+          if (o.bound) continue;
+          // Step along until the cart would touch this solid.
+          for (let s = 0; s < free; s += 12) {
+            if (RH.circleTouches(ox + ux * s, oy + uy * s, CART_WIDE, o)) { free = Math.max(0, s - CART_HALF); break; }
+          }
+        }
+        if (RH.hypot(ox + ux * free, oy + uy * free) < ttR + 20) free = Math.max(0, free - 60);
+        if (free >= 240) hz.runs.push({ x: ox, y: oy, ux, uy, len: free });
+      }
+    }
+    // Crane hooks: one on a gantry over the turntable (it rides with the deck and sweeps across
+    // it), and one in the most open floor of each half.
+    hz.hooks.push({ ax: 0, ay: 0, L: 210, deck: true, maxAmp: 0.92, phi: 0, amp: 0, psi: 0, low: 0, hitT: [0, 0] });
+    let best = null;
+    for (let r = 150; r >= 80 && !best; r -= 20) {
+      let bd = Infinity;
+      for (let x = -a.w / 2 + 160; x < -ttR - 120; x += 30) {
+        for (let y = -a.h / 2 + 140; y < a.h / 2 - 140; y += 30) {
+          if (!clearAt(x, y, r)) continue;
+          if (a.spawns.some((s) => RH.hypot(s.x - x, s.y - y) < 170)) continue;
+          // Prefer the open ground nearest the middle of the half, where the fighting is.
+          const d = RH.hypot(x + a.w * 0.24, y * 1.6);
+          if (d < bd) { bd = d; best = { x, y, r }; }
+        }
+      }
+    }
+    if (best) {
+      const L = 200, amp = Math.min(1.05, Math.asin(RH.clamp((best.r + 10) / L, 0.2, 0.95)));
+      hz.hooks.push({ ax: best.x, ay: best.y, L, maxAmp: amp, phi: 0, amp: 0, psi: 0.6, low: 0, hitT: [0, 0], span: best.r + 24 });
+      const tw = twin(best.x, best.y);
+      hz.hooks.push({ ax: tw[0], ay: tw[1], L, maxAmp: amp, phi: Math.PI, amp: 0, psi: 0.6 + Math.PI, low: 0, hitT: [0, 0], span: best.r + 24 });
+    }
+    // Steam vents: every machine in the sheds.
+    for (const o of statics) {
+      if (o.kind !== 'machine') continue;
+      const r = (o.circle ? o.r : Math.max(o.w, o.h) / 2) + 48;
+      hz.vents.push({ x: o.x, y: o.y, r, state: 0, t: 0, tick: 0 });
+    }
+    this.hz = hz;
+    return hz;
+  };
+
+  // Where a hook's weight is now: {x, y, z, v} (v: signed swing speed).
+  function hookBob(h, deckAngle) {
+    const th = h.amp * Math.sin(h.phi);
+    const psi = h.deck ? deckAngle + Math.PI / 2 : h.psi;
+    const off = h.L * Math.sin(th);
+    // Wound up out of reach until the building wakes; then lowered to chest height.
+    const top = 46 + h.L + (1 - (h.low || 0)) * 170;
+    return {
+      x: h.ax + Math.cos(psi) * off, y: h.ay + Math.sin(psi) * off, z: top - h.L * Math.cos(th),
+      v: h.L * h.amp * Math.sqrt(HOOK_G / h.L) * Math.cos(h.phi), psi, top, th,
+    };
+  }
+
+  // A body thrown by the building: damage (credited as an own goal, so the opponent scores),
+  // a shove and a hop.
+  P.hazardHit = function (p, dmg, kind, dx, dy, push, lift) {
+    const l = RH.hypot(dx, dy) || 1;
+    dx /= l; dy /= l;
+    if (!this.hurt(p, dmg, p.id, dx, dy, kind, false)) return false;
+    if (p.alive) {
+      p.vx += dx * push; p.vy += dy * push;
+      if (lift) { p.vz = Math.max(p.vz, lift); p.ground = false; }
+    }
+    return true;
+  };
+
+  P.stepHazards = function (dt) {
+    if (!this.hazardsOn()) return;
+    const hz = this.hz || this.hazardsInit();
+    const heat = (hz.heat = heatAt(this.time));
+    while (hz.stage < STAGES.length && heat >= STAGES[hz.stage]) {
+      hz.stage++;
+      this.emit('stir', { x: 0, y: 0, z: 0, stage: hz.stage });
+    }
+    if (heat <= 0) return;
+    const alive = this.players.filter((p) => p.alive);
+    const rand = this.rand;
+
+    // ---- tremors: the whole building shudders, harder and more often ----
+    hz.nextTremor -= dt;
+    if (hz.nextTremor <= 0) {
+      hz.tremorK = 0.3 + 0.7 * heat;
+      hz.tremor = 0.9 + 0.9 * heat;
+      hz.nextTremor = 15 - 9 * heat + rand() * 4;
+      this.emit('tremor', { x: 0, y: 0, z: 0, k: hz.tremorK, t: hz.tremor });
+    }
+    hz.tremor = Math.max(0, hz.tremor - dt);
+
+    // ---- roof slates: a shadow grows on the floor, then a slate smashes there ----
+    if (heat >= NEED.slate) {
+      hz.nextSlate -= dt;
+      if (hz.nextSlate <= 0 && alive.length) {
+        hz.nextSlate = 6.5 - 5 * heat + rand() * 1.6;
+        const who = alive[Math.floor(rand() * alive.length)];
+        const n = heat > 0.7 && rand() < 0.45 ? 3 : heat > 0.4 && rand() < 0.3 ? 2 : 1;
+        for (let i = 0; i < n; i++) {
+          const a = rand() * Math.PI * 2, d = 30 + rand() * (190 - 110 * heat);
+          const x = RH.clamp(who.x + who.vx * 0.6 + Math.cos(a) * d, -this.arena.w / 2 + 30, this.arena.w / 2 - 30);
+          const y = RH.clamp(who.y + who.vy * 0.6 + Math.sin(a) * d, -this.arena.h / 2 + 30, this.arena.h / 2 - 30);
+          if (RH.hypot(x, y) < this.arena.turntable.radius + 10) continue;
+          const t = SLATE_WARN + i * 0.22;
+          hz.slates.push({ x, y, t, T: t, spin: rand() * 6 });
+          this.emit('slatewarn', { x, y, z: 0, t });
+        }
+      }
+    }
+    for (let i = hz.slates.length - 1; i >= 0; i--) {
+      const s = hz.slates[i];
+      s.t -= dt;
+      if (s.t > 0) continue;
+      hz.slates.splice(i, 1);
+      let hit = false;
+      for (const p of alive) {
+        const d = RH.hypot(p.x - s.x, p.y - s.y);
+        if (d > SLATE_R + RH.PLAYER_R * 0.5 || p.z > 100) continue;
+        hit = true;
+        this.hazardHit(p, 24, 'slate', p.x - s.x || 1, p.y - s.y, 260, 120);
+        p.stun = Math.max(p.stun, 0.25);
+      }
+      this.emit('slate', { x: s.x, y: s.y, z: 0, hit });
+    }
+
+    // ---- steam vents: a machine hisses a warning, then blows a scalding cloud round itself ----
+    if (heat >= NEED.vent && hz.vents.length) {
+      hz.nextVent -= dt;
+      if (hz.nextVent <= 0) {
+        hz.nextVent = 6 - 4 * heat + rand() * 2;
+        const n = heat > 0.7 ? 2 : 1;
+        for (let k = 0; k < n; k++) {
+          // Mostly a vent near someone; sometimes any.
+          const idle = hz.vents.filter((v) => v.state === 0);
+          if (!idle.length) break;
+          let pick = idle[Math.floor(rand() * idle.length)];
+          if (alive.length && rand() < 0.7) {
+            let bd = Infinity;
+            for (const v of idle) for (const p of alive) { const d = RH.hypot(v.x - p.x, v.y - p.y) + rand() * 120; if (d < bd) { bd = d; pick = v; } }
+          }
+          pick.state = 1; pick.t = 1.0;
+          this.emit('ventwarn', { x: pick.x, y: pick.y, z: 40, r: pick.r });
+        }
+      }
+    }
+    for (const v of hz.vents) {
+      if (v.state === 0) continue;
+      v.t -= dt;
+      if (v.state === 1 && v.t <= 0) {
+        v.state = 2; v.t = 1.4 + 0.6 * heat; v.tick = 0;
+        this.emit('vent', { x: v.x, y: v.y, z: 40, r: v.r, t: v.t });
+      } else if (v.state === 2) {
+        v.tick -= dt;
+        if (v.tick <= 0) {
+          v.tick = 0.3;
+          for (const p of alive) {
+            const dx = p.x - v.x, dy = p.y - v.y, d = RH.hypot(dx, dy);
+            if (d > v.r + RH.PLAYER_R || p.z > 130) continue;
+            this.hazardHit(p, 7, 'vent', dx || 1, dy, 230, 0);
+            p.blind = Math.max(p.blind, 0.45);
+          }
+        }
+        if (v.t <= 0) { v.state = 0; v.t = 0; }
+      }
+    }
+
+    // ---- runaway handcars: a bell and a lamp at the end of a line, then it comes ----
+    if (heat >= NEED.cart && hz.runs.length) {
+      hz.nextCart -= dt;
+      if (hz.nextCart <= 0 && hz.carts.length < (heat > 0.65 ? 2 : 1)) {
+        hz.nextCart = 12 - 7 * heat + rand() * 3;
+        // Lines that pass near someone are likelier.
+        const near = hz.runs.filter((r) => alive.some((p) => {
+          const rx = p.x - r.x, ry = p.y - r.y, along = rx * r.ux + ry * r.uy;
+          return along > 80 && along < r.len && Math.abs(rx * r.uy - ry * r.ux) < 260;
+        }));
+        const pool = near.length && rand() < 0.75 ? near : hz.runs;
+        const run = pool[Math.floor(rand() * pool.length)];
+        if (!hz.carts.some((c) => c.run === hz.runs.indexOf(run))) {
+          const c = { run: hz.runs.indexOf(run), s: 0, v: 0, state: 1, t: 1.4, x: run.x, y: run.y, ux: run.ux, uy: run.uy, hit: 0, vmax: 380 + 440 * heat };
+          hz.carts.push(c);
+          this.emit('cartwarn', { x: c.x, y: c.y, z: 20, ux: c.ux, uy: c.uy });
+        }
+      }
+    }
+    for (let i = hz.carts.length - 1; i >= 0; i--) {
+      const c = hz.carts[i], run = hz.runs[c.run];
+      if (c.state === 1) {
+        c.t -= dt;
+        if (c.t <= 0) { c.state = 2; this.emit('cartgo', { x: c.x, y: c.y, z: 20, ux: c.ux, uy: c.uy }); }
+        continue;
+      }
+      c.v = Math.min(c.vmax, c.v + 900 * dt);
+      const step = c.v * dt;
+      // Anything breakable on the line in front is smashed; anything else stops it dead.
+      let crash = c.s + step >= run.len;
+      const ahead = this.raycast3(c.x, c.y, 20, c.x + c.ux * (step + CART_HALF), c.y + c.uy * (step + CART_HALF), 20);
+      if (ahead && ahead.o) {
+        if (ahead.o.kind === 'crate' && !ahead.o.dead) this.damageProp(ahead.o, 999, 0);
+        else crash = true;
+      }
+      c.s = Math.min(run.len, c.s + step);
+      c.x = run.x + run.ux * c.s; c.y = run.y + run.uy * c.s;
+      for (const p of alive) {
+        if (c.hit & (1 << p.id) || p.z > CART_HIGH - 4) continue;
+        const rx = p.x - c.x, ry = p.y - c.y, along = RH.clamp(rx * c.ux + ry * c.uy, -CART_HALF, CART_HALF);
+        const ox = rx - c.ux * along, oy = ry - c.uy * along, d = RH.hypot(ox, oy);
+        if (d > CART_WIDE + RH.PLAYER_R) continue;
+        c.hit |= 1 << p.id;
+        // Thrown forward and to the side it was standing on.
+        const side = d > 1 ? 1 / d : 0;
+        const sp = c.v / c.vmax;
+        this.hazardHit(p, Math.round(18 + 22 * sp), 'cart', c.ux * 1.2 + ox * side, c.uy * 1.2 + oy * side, 500 + 500 * sp, 260 + 140 * sp);
+        this.emit('carthit', { x: p.x, y: p.y, z: 30, id: p.id });
+      }
+      if (crash) {
+        hz.carts.splice(i, 1);
+        this.emit('cartcrash', { x: c.x + c.ux * CART_HALF, y: c.y + c.uy * CART_HALF, z: 20, ux: c.ux, uy: c.uy, v: c.v });
+      }
+    }
+
+    // ---- crane hooks: they sway, then swing wider and wider; the deck hook rides the table ----
+    for (const h of hz.hooks) {
+      const want = heat < 0.15 ? 0 : heat < NEED.hook ? 0.05 : 0.05 + (h.maxAmp - 0.05) * RH.clamp((heat - NEED.hook) / 0.4, 0, 1);
+      h.amp += (want - h.amp) * Math.min(1, dt * 0.4);
+      h.low = Math.min(1, (h.low || 0) + (heat >= 0.15 ? dt * 0.25 : 0));
+      const before = Math.cos(h.phi);
+      h.phi += Math.sqrt(HOOK_G / h.L) * dt;
+      if (h.phi > Math.PI * 2) h.phi -= Math.PI * 2;
+      // The free hooks' swing turns slowly round, so no spot stays safe.
+      if (!h.deck) h.psi += dt * (0.12 + 0.25 * heat);
+      // A creak at each end of the swing.
+      if (h.amp > 0.2 && Math.sign(before) !== Math.sign(Math.cos(h.phi))) {
+        const b = hookBob(h, this.turntable.angle);
+        this.emit('creak', { x: b.x, y: b.y, z: b.z, k: h.amp });
+      }
+      h.hitT[0] = Math.max(0, h.hitT[0] - dt); h.hitT[1] = Math.max(0, h.hitT[1] - dt);
+      if (h.amp < 0.12 || h.low < 0.95) continue;
+      const b = hookBob(h, this.turntable.angle);
+      if (Math.abs(b.v) < 110) continue;
+      for (const p of alive) {
+        if (h.hitT[p.id] > 0) continue;
+        const dz = RH.clamp(b.z, p.z, p.z + RH.BODY) - b.z, dx = p.x - b.x, dy = p.y - b.y;
+        if (dx * dx + dy * dy + dz * dz > (26 + RH.PLAYER_R) * (26 + RH.PLAYER_R)) continue;
+        h.hitT[p.id] = 0.9;
+        const dir = Math.sign(b.v) || 1;
+        this.hazardHit(p, Math.round(16 + Math.abs(b.v) * 0.08), 'hook', Math.cos(b.psi) * dir, Math.sin(b.psi) * dir, 650 + Math.abs(b.v) * 1.2, 300);
+        this.emit('hookhit', { x: b.x, y: b.y, z: b.z, id: p.id });
+      }
+    }
+
+    // ---- crates: they hop after whoever they can see ----
+    if (heat >= NEED.crate && alive.length) {
+      hz.nextHop -= dt;
+      if (hz.nextHop <= 0) {
+        hz.nextHop = 2.4 - 1.6 * RH.clamp((heat - NEED.crate) / 0.5, 0, 1) + rand() * 0.8;
+        const pick = [];
+        for (const o of this.crates) {
+          if (o.dead || o.hopT > 0) continue;
+          for (const p of alive) {
+            const d = RH.hypot(p.x - o.x, p.y - o.y);
+            if (d < 560 && d > o.w * 0.7 + 10 && this.propSees(o, 70, p)) pick.push([o, p, d]);
+          }
+        }
+        if (pick.length) {
+          const [o, p, d] = pick[Math.floor(rand() * pick.length)];
+          const step = Math.min(52, d - o.w * 0.5);
+          const tx = o.x + ((p.x - o.x) / d) * step, ty = o.y + ((p.y - o.y) / d) * step;
+          if (this.hazardRoom(o, tx, ty, o.w * 0.62)) {
+            Object.assign(o, { hopT: HOP_TIME, hx0: o.x, hy0: o.y, hx1: tx, hy1: ty, ha0: o.a, ha1: o.a + (rand() - 0.5) * 0.9 });
+            this.emit('hop', { x: o.x, y: o.y, z: 0 });
+          }
+        }
+      }
+    }
+    for (const o of this.crates) {
+      if (!(o.hopT > 0)) continue;
+      if (o.dead) { o.hopT = 0; continue; }
+      o.hopT = Math.max(0, o.hopT - dt);
+      const k = 1 - o.hopT / HOP_TIME, e = k * k * (3 - 2 * k);
+      o.x = o.hx0 + (o.hx1 - o.hx0) * e; o.y = o.hy0 + (o.hy1 - o.hy0) * e; o.a = o.ha0 + (o.ha1 - o.ha0) * e;
+      o.pts = RH.rectPts(o.x, o.y, o.w, o.h, o.a); o.bbox = RH.bboxOf(o);
+      if (o.hopT <= 0) {
+        this.emit('thud', { x: o.x, y: o.y, z: 0 });
+        for (const p of alive) {
+          if (p.z > o.height || !RH.circleTouches(p.x, p.y, RH.PLAYER_R + 6, o)) continue;
+          this.hazardHit(p, 14, 'crate', p.x - o.x || 1, p.y - o.y, 420, 160);
+          this.collide(p);
+        }
+      }
+    }
+
+    // ---- barrels: they waddle towards the nearest player they can see ----
+    if (heat >= NEED.barrel && alive.length) {
+      const speed = 70 + 100 * RH.clamp((heat - NEED.barrel) / (1 - NEED.barrel), 0, 1);
+      for (const o of this.barrels) {
+        o.rest = Math.max(0, (o.rest || 0) - dt);
+        if (o.dead || o.rest > 0) continue;
+        let tgt = null, bd = 480;
+        for (const p of alive) { const d = RH.hypot(p.x - o.x, p.y - o.y); if (d < bd && this.propSees(o, 40, p)) { bd = d; tgt = p; } }
+        if (!tgt) { o.walk = 0; continue; }
+        o.wad = ((o.wad || 0) + dt * 7) % (Math.PI * 2);
+        o.walk = 1;
+        const ux = (tgt.x - o.x) / bd, uy = (tgt.y - o.y) / bd;
+        // A sideways sway with every step.
+        const sway = Math.sin(o.wad) * 0.5;
+        const nx = o.x + (ux - uy * sway) * speed * dt, ny = o.y + (uy + ux * sway) * speed * dt;
+        if (bd < o.r + RH.PLAYER_R + 3) {
+          this.hazardHit(tgt, 12, 'barrel', ux, uy, 380, 140);
+          o.rest = 2.6; o.walk = 0;
+          this.emit('bonk', { x: o.x, y: o.y, z: 30 });
+          continue;
+        }
+        if (this.hazardRoom(o, nx, ny, o.r)) { o.x = nx; o.y = ny; o.bbox = RH.bboxOf(o); }
+      }
+    }
+  };
+
+  // Can this prop see the player? (Looks past itself.)
+  P.propSees = function (o, z, p) {
+    const skip = this._propSkip || (this._propSkip = new Set());
+    skip.clear(); skip.add(o);
+    const h = this.raycast3(o.x, o.y, z, p.x, p.y, p.z + 45, skip);
+    return !h || h.t > 0.999;
+  };
+
+  // Can a moving prop stand at (x, y) with radius r? Not in a wall, another prop, the pit or out.
+  P.hazardRoom = function (self, x, y, r) {
+    const a = this.arena;
+    if (Math.abs(x) > a.w / 2 - r || Math.abs(y) > a.h / 2 - r) return false;
+    if (RH.hypot(x, y) < a.turntable.radius + r + 8) return false;
+    for (const list of [this.solids(), this.deck]) {
+      for (const o of list) {
+        if (o === self || o.dead || (o.base > 0)) continue;
+        if (RH.circleTouches(x, y, r, o)) return false;
+      }
+    }
+    return true;
+  };
+
+  // ---- on the wire: only the moving parts ----
+  const r2 = (v) => Math.round(v * 100) / 100;
+  P.hazardsPack = function () {
+    const hz = this.hz;
+    if (!hz) return null;
+    return [hz.stage, r2(hz.tremor), r2(hz.tremorK),
+      hz.slates.map((s) => [r2(s.x), r2(s.y), r2(s.t), r2(s.T), r2(s.spin)]),
+      hz.carts.map((c) => [c.run, r2(c.s), r2(c.v), c.state, r2(c.t)]),
+      hz.hooks.map((h) => [r2(h.phi), r2(h.amp * 1000) / 1000, r2(h.psi), r2(h.low || 0)]),
+      hz.vents.map((v) => [v.state, r2(v.t)]),
+      this.crates.map((o) => [r2(o.x), r2(o.y), r2(o.a || 0), r2(o.hopT || 0)]),
+      this.barrels.map((o) => [r2(o.x), r2(o.y), r2(o.wad || 0), o.walk ? 1 : 0])];
+  };
+  P.hazardsUnpack = function (s) {
+    if (!s || !this.hazardsOn()) return;
+    const hz = this.hz || this.hazardsInit();
+    hz.heat = heatAt(this.time);
+    [hz.stage, hz.tremor, hz.tremorK] = s;
+    hz.slates = s[3].map((a) => ({ x: a[0], y: a[1], t: a[2], T: a[3], spin: a[4] }));
+    hz.carts = s[4].map((a) => {
+      const run = hz.runs[a[0]] || hz.runs[0];
+      return { run: a[0], s: a[1], v: a[2], state: a[3], t: a[4], x: run.x + run.ux * a[1], y: run.y + run.uy * a[1], ux: run.ux, uy: run.uy };
+    });
+    s[5].forEach((a, i) => { const h = hz.hooks[i]; if (h) { h.phi = a[0]; h.amp = a[1]; h.psi = a[2]; h.low = a[3]; } });
+    s[6].forEach((a, i) => { const v = hz.vents[i]; if (v) { v.state = a[0]; v.t = a[1]; } });
+    s[7].forEach((a, i) => {
+      const o = this.crates[i];
+      if (!o) return;
+      if (o.x !== a[0] || o.y !== a[1] || o.a !== a[2]) { o.x = a[0]; o.y = a[1]; o.a = a[2]; o.pts = RH.rectPts(o.x, o.y, o.w, o.h, o.a); o.bbox = RH.bboxOf(o); }
+      o.hopT = a[3];
+    });
+    s[8].forEach((a, i) => {
+      const o = this.barrels[i];
+      if (!o) return;
+      if (o.x !== a[0] || o.y !== a[1]) { o.x = a[0]; o.y = a[1]; o.bbox = RH.bboxOf(o); }
+      o.wad = a[2]; o.walk = a[3];
+    });
+  };
+
+  Object.assign(RH, { hazardHeat: heatAt, hookBob, HAZARD_NAMES: NAMES, HAZARD_NEED: NEED, HAZARD_STAGES: STAGES, SLATE_R, CART_HALF, CART_WIDE, HOP_TIME });
+})(globalThis.RH = globalThis.RH || {});
+</script>
+<script>
 // Grid navigation: walkability per turntable position (if the map has one), A*, and path smoothing.
 (function (RH) {
   'use strict';
@@ -2905,6 +3358,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         if (this.unstick.t <= 0) this.unstick = null;
         else if (this.unstick.hop) inp.jump = true;
       }
+      this.dodgeHazards(me, move, inp);
       inp.mx = move[0];
       inp.my = move[1];
 
@@ -2914,6 +3368,34 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       this.shoot(me, foe, seen, see, move, dt);
       this.useSwap(me);
       this.handle(me, seen, see);
+    }
+
+    // The waking roundhouse: step out of slate shadows and steam rings, jump or sidestep a
+    // handcar coming down the line. Not perfect, so bots still get caught now and then.
+    dodgeHazards(me, move, inp) {
+      const hz = this.game.hz;
+      if (!hz || !(hz.heat > 0)) return;
+      let px = 0, py = 0;
+      const away = (x, y, r, k) => {
+        const dx = me.x - x, dy = me.y - y, d = RH.hypot(dx, dy);
+        if (d > r) return;
+        const w = k * (1 - d / r) + 0.4;
+        px += (d > 1 ? dx / d : 1) * w; py += (d > 1 ? dy / d : 0) * w;
+      };
+      for (const sl of hz.slates) away(sl.x, sl.y, RH.SLATE_R + 34, 1.6);
+      for (const v of hz.vents) if (v.state) away(v.x, v.y, v.r + 30, 1.4);
+      for (const c of hz.carts) {
+        const rx = me.x - c.x, ry = me.y - c.y, along = rx * c.ux + ry * c.uy, off = rx * c.uy - ry * c.ux;
+        if (along < -20 || along > (c.state === 2 ? 520 : 260) || Math.abs(off) > 70) continue;
+        const side = off >= 0 ? 1 : -1;
+        px += c.uy * side * 1.8; py += -c.ux * side * 1.8;
+        if (c.state === 2 && along < 120 && me.ground && this.rand() < 0.5) inp.jump = true;
+      }
+      if (px || py) {
+        const l = RH.hypot(px, py), k = Math.min(1, l);
+        move[0] = move[0] * (1 - k) + (px / l) * k;
+        move[1] = move[1] * (1 - k) + (py / l) * k;
+      }
     }
 
     watchScore() {
@@ -5380,9 +5862,11 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     sync(game, time) {
       if (this.deck) this.deck.rotation.y = -game.turntable.angle;
       let changed = false;
-      for (const [list, prefix] of [[game.crates, 'c'], [game.barrels, 'b']]) {
-        for (const o of list) {
-          const mesh = this.props.get(prefix + Math.round(o.x) + ',' + Math.round(o.y));
+      // Props are found by where they first stood (the waking roundhouse moves them about).
+      for (const [list, prefix, src] of [[game.crates, 'c', this.arena.crates], [game.barrels, 'b', this.arena.barrels]]) {
+        for (let i = 0; i < list.length; i++) {
+          const o = list[i], s = src[i] || o;
+          const mesh = this.props.get(prefix + Math.round(s.x) + ',' + Math.round(s.y));
           if (mesh && mesh.visible === o.dead) { mesh.visible = !o.dead; changed = true; }
         }
       }
@@ -12425,6 +12909,37 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
             this.sparks.add(x, y, z, Math.cos(a) * v, rnd(0.5, 3.5), Math.sin(a) * v, { color: 0x7ad08a, life: rnd(0.3, 0.8), len: 0.025 });
           }
           for (let i = 0; i < 14; i++) this.smoke.add(x + rnd(-0.4, 0.4), y + rnd(-0.1, 0.4), z + rnd(-0.4, 0.4), rnd(-1.2, 1.2), rnd(0.2, 1), rnd(-1.2, 1.2), { color: 0xe8e6e0, size: 0.6, end: 2.6, life: rnd(1.5, 2.6), alpha: 0.55, drag: 1.6, gravity: -0.2, soft: true });
+        } else if (e.type === 'slate') {
+          // A roof slate shatters: shards, a puff of dust and a crack left on the floor.
+          this.burst(this.smoke, x, 0.15, z, 10, 2.2, { color: 0x7a7266, size: 0.3, end: 1.1, life: 1.2, alpha: 0.45, drag: 2.2, gravity: -0.3, soft: true });
+          for (let i = 0; i < 16; i++) { const a = Math.random() * TAU, v = rnd(1.5, 4); this.debris.add(x, 0.12, z, Math.cos(a) * v, rnd(1, 3.5), Math.sin(a) * v, { life: 2.2, floor: 0, r: 0.035, spin: 18, scale: 1.2 }); }
+          this.wave(x, 0.06, z, 1.9, 0.35, null, 0xb0a090);
+          this.decal(x, 0.012, z, 0, 1, 0, 0.9, true, 0x14110e, 0.55);
+          this.quakes.push({ x, z, k: 0.35 });
+        } else if (e.type === 'cartcrash') {
+          // The handcar piles into a bumper or a wall: sparks, splinters, a shock.
+          this.light(x, 0.8, z, 0xffb060, 120, 0.3);
+          for (let i = 0; i < 40; i++) { const a = Math.random() * TAU, v = rnd(2, 7); this.sparks.add(x, 0.4, z, Math.cos(a) * v - (e.ux || 0) * 2, rnd(1, 5), Math.sin(a) * v - (e.uy || 0) * 2, { color: 0xffc070, life: rnd(0.3, 0.9), len: 0.05 }); }
+          for (let i = 0; i < 14; i++) { const a = Math.random() * TAU, v = rnd(1.5, 5); this.debris.add(x, 0.4, z, Math.cos(a) * v, rnd(1.5, 4.5), Math.sin(a) * v, { life: 3, floor: 0, r: 0.05, spin: 14, scale: 1.6 }); }
+          this.burst(this.smoke, x, 0.4, z, 12, 2.6, { color: 0x6a6056, size: 0.4, end: 1.6, life: 1.4, alpha: 0.45, drag: 2, gravity: -0.3, soft: true });
+          this.wave(x, 0.1, z, 2.6, 0.4, null, 0xffb060);
+          this.quakes.push({ x, z, k: 0.6 });
+        } else if (e.type === 'carthit' || e.type === 'hookhit') {
+          this.burst(this.sparks, x, y, z, 24, 5, { color: 0xffd080, life: 0.5, len: 0.04 });
+          this.sprite(x, y, z, 0xffe0a0, 0.4, 1.4, 0.2, 0.9);
+          this.quakes.push({ x, z, k: 0.45 });
+        } else if (e.type === 'thud' || e.type === 'bonk') {
+          // A crate lands (or a barrel butts someone): a ring of dust.
+          for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; this.smoke.add(x + Math.cos(a) * 0.5, 0.08, z + Math.sin(a) * 0.5, Math.cos(a) * 1.6, 0.15, Math.sin(a) * 1.6, { color: 0x7a6e5e, size: 0.2, end: 0.7, life: 0.7, alpha: 0.4, drag: 3, soft: true }); }
+          if (e.type === 'thud') this.quakes.push({ x, z, k: 0.25 });
+        } else if (e.type === 'vent') {
+          this.wave(x, 0.1, z, (e.r || 90) * M * 1.1, 0.4, null, 0xffffff);
+          this.light(x, 1.2, z, 0xfff4e8, 40, 0.5);
+        } else if (e.type === 'cartwarn') {
+          this.light(x, 0.8, z, 0xfff0b0, 50, 1.2);
+        } else if (e.type === 'stir' || e.type === 'tremor') {
+          // A heavy groan through the building: the floor jumps a little everywhere.
+          for (const p of game.players) if (p.alive) this.quakes.push({ x: p.x * M, z: p.y * M, k: e.type === 'stir' ? 0.6 : 0.25 + 0.3 * (e.k || 0) });
         } else if (e.type === 'boogie') {
           this.discoBall(x, y, z, e.t || 3.8, (e.r || 175) * M);
         } else if (e.type === 'dance') {
@@ -12801,7 +13316,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     shakeAt(x, z) {
       let s = 0;
       for (const q of this.quakes) s = Math.max(s, q.k * Math.max(0, 1 - Math.hypot(q.x - x, q.z - z) / 14));
-      return s;
+      // The waking roundhouse shakes everywhere at once (set by src/haunt.js).
+      return Math.max(s, this.tremor || 0);
     }
   }
 
@@ -12872,6 +13388,383 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     }
   }
   RH.HitboxDebug = HitboxDebug;
+})(globalThis.RH = globalThis.RH || {});
+</script>
+<script>
+// What the waking roundhouse looks like (src/hazards.js runs it): slate shadows and falling
+// slates, runaway handcars with a pump handle working itself, crane hooks on chains, steam
+// vents, crates that chomp and hop after you, barrels that waddle, tremors with dust from the
+// roof. Draws whatever state the match holds, so host and guest look the same.
+(function (RH) {
+  'use strict';
+  const TAU = Math.PI * 2;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+
+  class HazardView {
+    constructor(THREE, scene, kit, arena, world, fx) {
+      this.THREE = THREE; this.scene = scene; this.kit = kit; this.arena = arena; this.world = world; this.fx = fx;
+      this.M = RH.M;
+      this.root = new THREE.Group();
+      scene.add(this.root);
+      const { flat, glow, mat, box, cyl } = kit;
+      this.mats = {
+        iron: flat(0x2a2b2e, 0, 0.55, 0.6), rust: mat('metalRust'), wood: mat('plankBrown'), red: flat(0x8a2216, 0, 0.6),
+        chain: flat(0x55575a, 0, 0.4, 0.85), slate: flat(0x34383d, 0, 0.7, 0.1), brass: flat(0xb08a3a, 0, 0.35, 0.8),
+        lamp: glow(0xfff2c0), eye: glow(0xff3a1a), amber: glow(0xffa020),
+      };
+      this.soft = fx.soft;
+      this.slates = [];
+      this.carts = [];
+      this.hooks = null;
+      this.vents = null;
+      this.props = null;
+      this.time = 0;
+      this.box = box; this.cyl = cyl;
+    }
+
+    additive(color, opacity) {
+      return new this.THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: this.THREE.AdditiveBlending, depthWrite: false });
+    }
+
+    // ---------- pieces ----------
+    slateMesh() {
+      const THREE = this.THREE, g = new THREE.Group();
+      const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshBasicMaterial({ map: this.soft, color: 0x000000, transparent: true, opacity: 0, depthWrite: false }));
+      shadow.rotation.x = -Math.PI / 2;
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 40), this.additive(0xff4020, 0));
+      ring.rotation.x = -Math.PI / 2;
+      const slate = new THREE.Group();
+      const plate = new THREE.Mesh(this.box(0.9, 0.05, 0.6), this.mats.slate);
+      const chip = new THREE.Mesh(this.box(0.4, 0.05, 0.35), this.mats.slate);
+      chip.position.set(0.5, 0.02, 0.2); chip.rotation.y = 0.4;
+      slate.add(plate, chip);
+      g.add(shadow, ring, slate);
+      g.visible = false;
+      this.root.add(g);
+      return { g, shadow, ring, slate };
+    }
+
+    // A railway handcar with nobody on it: the pump handle works up and down by itself.
+    cartMesh() {
+      const THREE = this.THREE, M = this.M, m = this.mats, g = new THREE.Group();
+      const L = RH.CART_HALF * 2 * M, W = RH.CART_WIDE * 2 * M;
+      const deck = new THREE.Mesh(this.box(L, 0.08, W * 0.9, 1), m.wood);
+      deck.position.y = 0.42;
+      g.add(deck);
+      for (const z of [-W * 0.42, W * 0.42]) {
+        const beam = new THREE.Mesh(this.box(L * 1.02, 0.12, 0.08), m.iron);
+        beam.position.set(0, 0.34, z);
+        g.add(beam);
+      }
+      const wheels = [];
+      for (const x of [-L * 0.32, L * 0.32]) for (const z of [-W * 0.42, W * 0.42]) {
+        const w = new THREE.Group();
+        const disc = new THREE.Mesh(this.cyl(0.2, 0.2, 0.06, 14), m.iron);
+        disc.rotation.x = Math.PI / 2;
+        const spoke = new THREE.Mesh(this.box(0.36, 0.04, 0.07), m.rust);
+        w.add(disc, spoke);
+        w.position.set(x, 0.2, z);
+        g.add(w);
+        wheels.push(w);
+      }
+      // Pump: an A-frame with a seesaw handle.
+      for (const z of [-0.12, 0.12]) {
+        const leg = new THREE.Mesh(this.box(0.06, 0.62, 0.06), m.iron);
+        leg.position.set(0, 0.76, z); leg.rotation.x = z > 0 ? -0.18 : 0.18;
+        g.add(leg);
+      }
+      const pump = new THREE.Group();
+      pump.position.set(0, 1.08, 0);
+      const bar = new THREE.Mesh(this.box(1.3, 0.06, 0.06), m.iron);
+      pump.add(bar);
+      for (const x of [-0.65, 0.65]) {
+        const grip = new THREE.Mesh(this.cyl(0.03, 0.03, 0.7, 8), m.wood);
+        grip.rotation.x = Math.PI / 2; grip.position.x = x;
+        pump.add(grip);
+      }
+      g.add(pump);
+      // Headlamp and bell at the front (+x).
+      const lampBody = new THREE.Mesh(this.cyl(0.1, 0.12, 0.16, 12), m.iron);
+      lampBody.rotation.z = Math.PI / 2; lampBody.position.set(L / 2, 0.6, 0);
+      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.085, 14), m.lamp);
+      lens.rotation.y = Math.PI / 2; lens.position.set(L / 2 + 0.085, 0.6, 0);
+      const beam = new THREE.Mesh(new THREE.ConeGeometry(0.9, 4, 16, 1, true), this.additive(0xfff0b0, 0.12));
+      beam.rotation.z = Math.PI / 2; beam.position.set(L / 2 + 2.1, 0.55, 0);
+      const bell = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.14, 12), m.brass);
+      bell.position.set(L * 0.3, 0.78, 0.25);
+      g.add(lampBody, lens, beam, bell);
+      const glare = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.soft, color: 0xfff0b0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      glare.position.set(L / 2 + 0.12, 0.6, 0); glare.scale.set(0.8, 0.8, 1);
+      g.add(glare);
+      g.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+      g.visible = false;
+      this.root.add(g);
+      return { g, wheels, pump, lens, beam, glare, bell };
+    }
+
+    // A crane hook on a chain from a beam; the deck one hangs from a gantry that rides the table.
+    hookMesh(h) {
+      const THREE = this.THREE, M = this.M, m = this.mats;
+      const top = (46 + h.L + 170) * M;
+      const base = new THREE.Group();
+      base.position.set(h.ax * M, 0, h.ay * M);
+      this.root.add(base);
+      const gantry = new THREE.Group();
+      base.add(gantry);
+      // The deck gantry stands on the table; a yard gantry stands just outside the swing.
+      const span = h.deck ? 5.4 : (h.span || 120) * 2 * M;
+      const beam = new THREE.Mesh(this.box(span, 0.34, 0.26), m.rust);
+      beam.position.y = top + 0.2;
+      gantry.add(beam);
+      {
+        for (const x of [-span / 2, span / 2]) {
+          const leg = new THREE.Mesh(this.box(0.22, top + 0.2, 0.22), m.rust);
+          leg.position.set(x, (top + 0.2) / 2, 0);
+          gantry.add(leg);
+        }
+      }
+      const trolley = new THREE.Mesh(this.box(0.5, 0.26, 0.42), m.iron);
+      trolley.position.y = top - 0.08;
+      gantry.add(trolley);
+      // A rotating amber beacon that comes on when the hook is live.
+      const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 6), m.amber);
+      beacon.position.set(0, top + 0.45, 0);
+      const beaconGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.soft, color: 0xffa020, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+      beaconGlow.position.copy(beacon.position); beaconGlow.scale.set(1.2, 1.2, 1);
+      gantry.add(beacon, beaconGlow);
+      // Chain: a stack of links stretched along the swing.
+      const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1, 6, 1), m.chain);
+      chain.geometry.translate(0, -0.5, 0);
+      this.root.add(chain);
+      // The weight: a block with a curved hook and a red-and-white striped band.
+      const bob = new THREE.Group();
+      const block = new THREE.Mesh(this.box(0.42, 0.5, 0.32), m.iron);
+      block.position.y = 0.1;
+      const stripe = new THREE.Mesh(this.box(0.44, 0.12, 0.34), m.red);
+      stripe.position.y = 0.2;
+      const sheave = new THREE.Mesh(this.cyl(0.16, 0.16, 0.36, 14), m.rust);
+      sheave.rotation.x = Math.PI / 2; sheave.position.y = 0.36;
+      const shank = new THREE.Mesh(this.cyl(0.06, 0.06, 0.3, 8), m.iron);
+      shank.position.y = -0.28;
+      const curl = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.06, 8, 18, Math.PI * 1.45), m.iron);
+      curl.position.set(0.0, -0.58, 0); curl.rotation.z = Math.PI * 0.78;
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.16, 8), m.iron);
+      tip.position.set(0.2, -0.52, 0); tip.rotation.z = -0.3;
+      bob.add(block, stripe, sheave, shank, curl, tip);
+      bob.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+      this.root.add(bob);
+      return { base, gantry, chain, bob, beacon, beaconGlow, top };
+    }
+
+    // Steam vents: a warning ring on the floor and a red lamp on the machine.
+    ventMesh(v) {
+      const THREE = this.THREE, M = this.M;
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.94, 1, 56), this.additive(0xff6a20, 0));
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(v.x * M, 0.04, v.y * M);
+      ring.scale.setScalar(v.r * M);
+      const lamp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.soft, color: 0xff2a10, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+      lamp.position.set(v.x * M, 2.3, v.y * M);
+      lamp.scale.set(0.9, 0.9, 1);
+      this.root.add(ring, lamp);
+      return { ring, lamp };
+    }
+
+    // The crates and barrels already in the world: find their meshes and give them eyes.
+    adoptProps(game) {
+      const THREE = this.THREE, props = this.world.props;
+      if (!props) return [];
+      const out = [];
+      const addEyes = (g, y, fwd, gap) => {
+        const pivot = new THREE.Group();
+        pivot.position.y = y;
+        const eyes = [];
+        for (const s of [-1, 1]) {
+          const e = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), this.mats.eye);
+          e.scale.set(1, 0.45, 1);
+          e.position.set(fwd, 0, s * gap);
+          pivot.add(e);
+          eyes.push(e);
+        }
+        pivot.visible = false;
+        g.add(pivot);
+        return { pivot, eyes };
+      };
+      this.arena.crates.forEach((o, i) => {
+        const g = props.get('c' + Math.round(o.x) + ',' + Math.round(o.y));
+        if (!g) return;
+        const s = o.w * this.M, h = o.height * this.M;
+        const lid = g.children[1];
+        out.push(Object.assign({ kind: 'crate', i, g, lid, lidY: lid ? lid.position.y : 0, moved: false }, addEyes(g, h * 0.36, s / 2 + 0.01, s * 0.18)));
+      });
+      this.arena.barrels.forEach((o, i) => {
+        const g = props.get('b' + Math.round(o.x) + ',' + Math.round(o.y));
+        if (!g) return;
+        out.push(Object.assign({ kind: 'barrel', i, g, moved: false }, addEyes(g, o.height * this.M * 0.72, o.r * this.M + 0.005, 0.07)));
+      });
+      return out;
+    }
+
+    // ---------- every frame ----------
+    // Returns true when shadows need redrawing (a prop just woke and stopped casting).
+    update(game, dt) {
+      const hz = game.hz;
+      if (!hz) return false;
+      const THREE = this.THREE, M = this.M, fx = this.fx;
+      this.time += dt;
+      const t = this.time, heat = hz.heat || 0;
+      let shadows = false;
+
+      // Tremors: the view shakes, dust sifts down around the players, props rattle.
+      const trem = hz.tremor > 0 ? hz.tremorK * Math.min(1, hz.tremor) : 0;
+      fx.tremor = trem * 0.55;
+      if (trem > 0) {
+        for (const p of game.players) {
+          if (!p.alive || Math.random() > dt * 26 * trem) continue;
+          const x = p.x * M + rnd(-3, 3), z = p.y * M + rnd(-3, 3);
+          fx.smoke.add(x, rnd(4.5, 6), z, rnd(-0.1, 0.1), -rnd(0.4, 1.1), rnd(-0.1, 0.1), { color: 0x8a7c66, size: 0.25, end: 0.9, life: rnd(2, 3.2), alpha: 0.32, drag: 0.6, soft: true });
+          if (Math.random() < 0.3) fx.sparks.add(x, rnd(4, 5.5), z, 0, -rnd(1, 3), 0, { color: 0x6a5a48, life: rnd(1, 1.6), len: 0.02, gravity: 9.8 });
+        }
+      }
+
+      // Slates: shadow and red ring grow, the slate drops in the last moment.
+      let used = 0;
+      for (const s of hz.slates) {
+        const v = this.slates[used] || (this.slates[used] = this.slateMesh());
+        used++;
+        const k = 1 - s.t / s.T, R = RH.SLATE_R * M;
+        v.g.visible = true;
+        v.g.position.set(s.x * M, 0.035, s.y * M);
+        v.shadow.scale.setScalar(R * (0.3 + 0.9 * k));
+        v.shadow.material.opacity = 0.25 + 0.5 * k;
+        v.ring.scale.setScalar(R);
+        v.ring.material.opacity = (0.35 + 0.35 * Math.sin(t * 18)) * Math.min(1, k * 3);
+        const fall = clamp(s.t / 0.45, 0, 1);
+        v.slate.visible = s.t < 0.45;
+        v.slate.position.y = 0.1 + fall * fall * 9;
+        v.slate.rotation.set(s.spin + t * 6, s.spin * 2, Math.sin(t * 9 + s.spin) * 0.6);
+      }
+      for (let i = used; i < this.slates.length; i++) this.slates[i].g.visible = false;
+
+      // Handcars: the lamp blinks and the bell swings while it waits; then it runs.
+      used = 0;
+      for (const c of hz.carts) {
+        const v = this.carts[used] || (this.carts[used] = this.cartMesh());
+        used++;
+        v.g.visible = true;
+        v.g.position.set(c.x * M, 0, c.y * M);
+        v.g.rotation.y = -Math.atan2(c.uy, c.ux);
+        const go = c.state === 2, sp = go ? c.v / 800 : 0;
+        const blink = go ? 1 : Math.sin(t * 16) > 0 ? 1 : 0.2;
+        v.glare.material.opacity = blink;
+        v.glare.scale.setScalar(0.6 + 0.5 * blink + sp * 0.6);
+        v.beam.material.opacity = 0.05 + 0.12 * blink;
+        v.bell.rotation.x = go ? Math.sin(t * 20) * 0.5 : Math.sin(t * 26) * 0.7;
+        v.spin = (v.spin || 0) + (go ? c.v * M / 0.2 : 0) * dt;
+        for (const w of v.wheels) w.rotation.z = -v.spin;
+        v.pump.rotation.z = Math.sin((v.spin || 0) * 0.5) * 0.45;
+        // A little rattle at speed, and sparks off the rails.
+        v.g.position.y = go ? Math.abs(Math.sin(t * 60)) * 0.015 * sp : 0;
+        if (go && Math.random() < dt * 30 * sp) {
+          const back = -RH.CART_HALF * M * 0.6;
+          fx.sparks.add(c.x * M + c.ux * back, 0.08, c.y * M + c.uy * back, -c.ux * rnd(1, 3) + rnd(-1, 1), rnd(0.5, 2), -c.uy * rnd(1, 3) + rnd(-1, 1), { color: 0xffc060, life: rnd(0.2, 0.5), len: 0.04, gravity: 9.8 });
+        }
+      }
+      for (let i = used; i < this.carts.length; i++) this.carts[i].g.visible = false;
+
+      // Hooks: chain from the trolley to the weight, the gantry turns with the deck.
+      if (!this.hooks) this.hooks = hz.hooks.map((h) => this.hookMesh(h));
+      hz.hooks.forEach((h, i) => {
+        const v = this.hooks[i];
+        if (!v) return;
+        const b = RH.hookBob(h, game.turntable.angle);
+        if (h.deck) v.gantry.rotation.y = -game.turntable.angle;
+        // A tremor sets them all trembling a bit more.
+        const jig = trem * 0.04 * Math.sin(t * 23 + i);
+        const top = new THREE.Vector3(h.ax * M, v.top, h.ay * M);
+        const end = new THREE.Vector3(b.x * M + jig, b.z * M + 0.45, b.y * M);
+        const d = end.clone().sub(top), len = d.length();
+        v.chain.position.copy(top);
+        v.chain.scale.set(1, len, 1);
+        v.chain.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), d.normalize());
+        v.bob.position.set(end.x, end.y - 0.45, end.z);
+        v.bob.quaternion.copy(v.chain.quaternion);
+        v.bob.rotateY(Math.sin(t * 0.7 + i) * 0.4);
+        const live = h.amp > 0.12 && (h.low || 0) > 0.95;
+        v.beacon.rotation.y = t * 6;
+        v.beaconGlow.material.opacity = live ? (Math.sin(t * 9 + i) > 0 ? 0.9 : 0.15) : 0;
+        // Fast swings shed a streak of dust off the weight.
+        if (live && Math.abs(b.v) > 200 && Math.random() < dt * 20) fx.smoke.add(end.x, end.y - 0.4, end.z, 0, -0.2, 0, { color: 0x6a6258, size: 0.12, end: 0.4, life: 0.5, alpha: 0.25, soft: true });
+      });
+
+      // Vents: warning ring and lamp, then a scalding cloud.
+      if (!this.vents) this.vents = hz.vents.map((v) => this.ventMesh(v));
+      hz.vents.forEach((s, i) => {
+        const v = this.vents[i];
+        if (!v) return;
+        const warn = s.state === 1, blast = s.state === 2;
+        v.ring.material.opacity = warn ? 0.35 + 0.35 * Math.sin(t * 22) : blast ? 0.25 : 0;
+        v.lamp.material.opacity = warn ? (Math.sin(t * 22) > 0 ? 1 : 0.2) : blast ? 0.8 : 0;
+        const x = s.x * M, z = s.y * M, R = s.r * M;
+        if (warn && Math.random() < dt * 25) fx.smoke.add(x + rnd(-0.4, 0.4), rnd(0.6, 1.6), z + rnd(-0.4, 0.4), rnd(-0.3, 0.3), rnd(0.5, 1.2), rnd(-0.3, 0.3), { color: 0xe8ecef, size: 0.15, end: 0.5, life: 0.7, alpha: 0.5, soft: true });
+        if (blast) {
+          for (let k = 0; k < 6; k++) {
+            const a = Math.random() * TAU, sp = rnd(2, 5);
+            fx.smoke.add(x + Math.cos(a) * 0.4, rnd(0.3, 1.8), z + Math.sin(a) * 0.4, Math.cos(a) * sp * (R / 2.5), rnd(0.5, 3.5), Math.sin(a) * sp * (R / 2.5), { color: 0xf4f6f8, size: 0.5, end: 2.2, life: rnd(0.6, 1.1), alpha: 0.55, drag: 2.6, gravity: -1.2, soft: true });
+          }
+          if (Math.random() < dt * 20) fx.glows.add(x, rnd(0.5, 2), z, rnd(-2, 2), rnd(1, 3), rnd(-2, 2), { color: 0xffffff, size: 0.2, end: 0.05, life: 0.4 });
+        }
+      });
+
+      // Crates chomp and hop; barrels waddle. Both look at whoever they are after.
+      if (!this.props) this.props = this.adoptProps(game);
+      const awake = heat >= RH.HAZARD_NEED.crate, wad = heat >= RH.HAZARD_NEED.barrel;
+      for (const pr of this.props) {
+        const o = pr.kind === 'crate' ? game.crates[pr.i] : game.barrels[pr.i];
+        if (!o || o.dead) continue;
+        const ox = o.x * M, oz = o.y * M;
+        const movedNow = Math.abs(pr.g.position.x - ox) > 1e-4 || Math.abs(pr.g.position.z - oz) > 1e-4;
+        if (movedNow && !pr.moved) {
+          // Once a prop starts moving it stops casting a shadow, so shadows need not redraw every frame.
+          pr.moved = true;
+          pr.g.traverse((m) => { if (m.isMesh) m.castShadow = false; });
+          shadows = true;
+        }
+        pr.g.position.set(ox, 0, oz);
+        let target = null, bd = Infinity;
+        for (const p of game.players) { if (!p.alive) continue; const d = Math.hypot(p.x - o.x, p.y - o.y); if (d < bd) { bd = d; target = p; } }
+        const look = target && bd < 600;
+        if (pr.kind === 'crate') {
+          const hopK = o.hopT > 0 ? 1 - o.hopT / RH.HOP_TIME : 0;
+          const arc = Math.sin(Math.PI * hopK);
+          pr.g.position.y = arc * 0.45;
+          pr.g.rotation.set(trem * 0.03 * Math.sin(t * 31 + pr.i), -(o.a || 0), trem * 0.03 * Math.cos(t * 27 + pr.i) + arc * 0.1);
+          // The lid opens like a mouth mid-hop and snaps shut on landing.
+          if (pr.lid) { pr.lid.position.y = pr.lidY + arc * 0.16; pr.lid.rotation.z = arc * 0.5; }
+          pr.pivot.visible = awake;
+        } else {
+          const step = o.walk ? Math.sin(o.wad || 0) : 0;
+          pr.g.position.y = o.walk ? Math.abs(step) * 0.04 : 0;
+          pr.g.rotation.set(trem * 0.04 * Math.sin(t * 29 + pr.i), 0, step * 0.22 + trem * 0.04 * Math.cos(t * 33 + pr.i));
+          pr.pivot.visible = wad;
+        }
+        if (pr.pivot.visible && look) {
+          // Eyes turn to face their target (in the prop's own frame).
+          const yaw = Math.atan2(target.y - o.y, target.x - o.x);
+          let rel = -yaw - pr.g.rotation.y;
+          // A crate's eyes stay on a face: the face that is turned most towards the target.
+          if (pr.kind === 'crate') rel = Math.round(rel / (Math.PI / 2)) * (Math.PI / 2);
+          pr.pivot.rotation.y = rel;
+          const blinkK = (Math.sin(t * 0.9 + pr.i * 1.7) > 0.985) ? 0.1 : 0.45;
+          for (const e of pr.eyes) e.scale.y = blinkK;
+        }
+      }
+      return shadows;
+    }
+  }
+
+  RH.HazardView = HazardView;
 })(globalThis.RH = globalThis.RH || {});
 </script>
 <script>
@@ -13015,6 +13908,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         return f;
       });
       this.fx = new RH.Effects(THREE, this.scene, this.world.kit);
+      // The roundhouse's moving hazards (src/haunt.js); the beach has none.
+      this.haunt = RH.HazardView && (arena.theme || 'roundhouse') === 'roundhouse' && arena.turntable ? new RH.HazardView(THREE, this.scene, this.world.kit, arena, this.world, this.fx) : null;
       this.pickups.clear();
     }
 
@@ -13648,6 +14543,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         }
       }
       if (this.world.sync(game, this.time)) renderer.shadowMap.needsUpdate = true;
+      if (this.haunt && this.haunt.update(game, dt)) renderer.shadowMap.needsUpdate = true;
       this.fx.consume(game);
       for (const e of game.events) {
         if (e.type === 'death') this.fighters[e.id].die(e.dx, e.dy);
@@ -13808,6 +14704,16 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
 .pane .slots div.flash { animation: slotflash .35s ease-out; }
 @keyframes slotflash { 0% { background-color: rgba(255,240,200,.5); } 100% { background-color: transparent; } }
 .pane .chip { display: none; }
+.pane .heat { position: absolute; right: 12px; bottom: 152px; display: none; align-items: center; gap: 6px; pointer-events: none; font: 400 12px/1 var(--display); color: #b9a98a; text-transform: uppercase; letter-spacing: .06em; }
+.pane.narrow .heat { bottom: 132px; }
+.pane .heat.on { display: flex; }
+.pane .heat span { display: flex; gap: 3px; }
+.pane .heat span i { width: 10px; height: 10px; background: #1a1612; border: 1px solid #3a332d; transform: skewX(-12deg); }
+.pane .heat span i.lit { background: #ff8a2a; border-color: #ffb46a; box-shadow: 0 0 6px rgba(255,120,30,.7); }
+.pane .heat.max span i.lit { background: #ff2a1c; border-color: #ff7a5a; animation: heatpulse .5s ease-in-out infinite alternate; }
+.pane .heat.shake { animation: heatshake .12s linear infinite; }
+@keyframes heatpulse { from { opacity: .6; } to { opacity: 1; } }
+@keyframes heatshake { 0% { transform: translate(0,0); } 25% { transform: translate(-2px,1px); } 50% { transform: translate(1px,-1px); } 75% { transform: translate(2px,1px); } 100% { transform: translate(0,0); } }
 `;
   let styled = false;
   function addStyle() {
@@ -13894,6 +14800,11 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         const stun = el('', node);
         stun.style.cssText = 'position:absolute;inset:0;box-shadow:inset 0 0 120px 30px rgba(255,214,40,.55);opacity:0;pointer-events:none;z-index:4';
         // Booget bomb: coloured light washes round the edges on the beat, and the word bounces.
+        // The roundhouse's mood: five pips that fill as the building wakes up.
+        const heat = el('heat', node);
+        el('', heat, 'b').textContent = 'Roundhouse';
+        const pipBox = el('', heat, 'span');
+        const pips = [0, 1, 2, 3, 4].map(() => el('', pipBox, 'i'));
         const disco = el('', node);
         disco.style.cssText = 'position:absolute;inset:0;opacity:0;pointer-events:none;z-index:4;mix-blend-mode:screen';
         const danceTag = el('', node);
@@ -13935,7 +14846,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
           return { d, name, fill, key: '' };
         });
         return {
-          id: info.id, name: info.name, swapKey: info.swapKey, switchKey: info.switchKey, scope, reserve, chip, node, vig, blind, stun, disco, danceTag, cross, mark, arcs: [], arcRoot: arcs, nums, numbers: [], map, g: map.getContext('2d'), banner, bannerTop, bannerSub, prompt, hpn, bar, dash, count, gun, hurt: 0, markT: 0, bannerT: 0, toast: '', toastT: 0,
+          id: info.id, name: info.name, swapKey: info.swapKey, switchKey: info.switchKey, scope, reserve, chip, node, vig, blind, stun, disco, danceTag, heat, pips, cross, mark, arcs: [], arcRoot: arcs, nums, numbers: [], map, g: map.getContext('2d'), banner, bannerTop, bannerSub, prompt, hpn, bar, dash, count, gun, hurt: 0, markT: 0, bannerT: 0, toast: '', toastT: 0,
           ammo, reloadBar, feed, slotEls, lastSwitch: -9, lines: [], markDur: 0.2, markKind: '', gap: 8, kick: 0, hot: 0, state: {},
         };
       });
@@ -14001,7 +14912,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
               n.node.className = n.head ? 'head' : '';
             }
           } else if (e.type === 'death') {
-            const weapon = e.weapon === 'blast' ? 'Blast' : RH.WEAPONS[e.weapon].name;
+            const hazard = RH.HAZARD_NAMES && RH.HAZARD_NAMES[e.weapon];
+            const weapon = e.weapon === 'blast' ? 'Blast' : hazard || (RH.WEAPONS[e.weapon] ? RH.WEAPONS[e.weapon].name : String(e.weapon || ''));
             this.feedLine(pane, e, names, weapon);
             if (e.by === pane.id && !e.self) {
               pane.markKind = 'kill';
@@ -14009,8 +14921,16 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
               pane.mark.classList.remove('head');
               pane.mark.classList.add('kill');
             }
-            if (e.id === pane.id) this.banner(pane, e.self ? 'Own goal' : 'Down', e.self ? 'Point to ' + names[e.by] : `${names[e.by]} · ${weapon}`, 2.4);
+            if (e.id === pane.id) this.banner(pane, hazard ? 'The roundhouse' : e.self ? 'Own goal' : 'Down', hazard ? `${weapon} · point to ${names[e.by]}` : e.self ? 'Point to ' + names[e.by] : `${names[e.by]} · ${weapon}`, 2.4);
             else if (e.by === pane.id) this.banner(pane, e.self ? 'Free point' : 'Kill', e.head ? 'Headshot' : weapon, 1.4);
+          } else if (e.type === 'stir') {
+            const STIR = [
+              ['The roundhouse stirs', 'Watch the roof'],
+              ['It is waking up', 'Steam in the sheds · handcars on the lines'],
+              ['It wants you dead', 'Hooks swinging · the crates are hungry'],
+              ['Full steam', 'Nothing in here is on your side'],
+            ][(e.stage || 1) - 1];
+            if (STIR) this.banner(pane, STIR[0], STIR[1], 3);
           } else if (e.type === 'pickup' && e.id === pane.id) {
             const mine = game.players[pane.id], inHand = mine.weapon && mine.weapon.type === e.item;
             pane.toast = e.item === 'medkit' || inHand ? RH.LABEL[e.item] : `${RH.LABEL[e.item]}  ·  ${pane.switchKey} / wheel to switch`;
@@ -14066,6 +14986,15 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         // Blinded: white that holds, then fades over the last second and a half.
         pane.blind.style.opacity = me.alive && me.blind > 0 ? Math.min(1, me.blind / 1.5).toFixed(3) : 0;
         pane.stun.style.opacity = me.alive && me.stun > 0 ? Math.min(1, me.stun / 0.2).toFixed(2) : 0;
+        // The roundhouse gauge: shown once the building has started to stir.
+        const hz = game.hz, heatK = hz ? hz.heat : 0;
+        if (hz && heatK > 0) {
+          const lit = Math.min(5, Math.ceil(heatK * 5 - 0.0001));
+          if (pane.heatLit !== lit) { pane.heatLit = lit; pane.pips.forEach((p, i) => p.classList.toggle('lit', i < lit)); }
+          pane.heat.classList.add('on');
+          pane.heat.classList.toggle('max', heatK >= 1);
+          pane.heat.classList.toggle('shake', hz.tremor > 0);
+        } else if (pane.heat.classList.contains('on')) pane.heat.classList.remove('on');
         const dancing = me.alive && me.dance > 0;
         if (dancing) {
           const NE = ['255,43,214', '41,240,255', '157,255,46', '255,232,58', '138,75,255'];
@@ -14508,7 +15437,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         let v = base;
         this.mf = 0; this.wet = 0.08;
         const own = !!ear && ev.id === ear.id && OWN.has(ev.type);
-        if (ear && !own && ev.x !== undefined && ev.type !== 'hit' && ev.type !== 'death' && !/^tt/.test(ev.type)) {
+        if (ear && !own && ev.x !== undefined && ev.type !== 'hit' && ev.type !== 'death' && ev.type !== 'stir' && ev.type !== 'tremor' && !/^tt/.test(ev.type)) {
           const s = this.place(ev, ear, game, OCCLUDE.has(ev.type));
           this.pan = s.pan; this.mf = s.mf; v *= s.gain;
         } else this.pan = ear ? 0 : RH.clamp((ev.x || 0) / (width / 2) * 0.7, -0.8, 0.8);
@@ -14557,6 +15486,51 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
           for (let i = 0; i < 5; i++) this.tone(0.08 * v, 0.12, 2400 + i * 700, 2000 + i * 600, 'triangle', pan, i * 0.012);
           this.hiss(0.4 * v, 0.12, 5200, 'highpass', pan);
           this.hiss(0.7 * v, 0.35, 1800, 'bandpass', pan, 0.8, 0.02);
+        // ---- the waking roundhouse (src/hazards.js) ----
+        } else if (ev.type === 'stir') {
+          // A shunting horn far off and the iron of the building groaning.
+          this.wet = 0.6;
+          this.tone(0.22 * v, 2.4, 110, 104, 'sawtooth', 0, 0, 0.4); this.tone(0.16 * v, 2.4, 138, 131, 'sawtooth', 0, 0, 0.4);
+          this.tone(0.2 * v, 1.8, 90, 55, 'triangle', 0, 0.6, 0.6); this.hiss(0.3 * v, 2, 160, 'lowpass', 0, 0, 0.2);
+        } else if (ev.type === 'tremor') {
+          this.wet = 0.5;
+          const k = ev.k || 0.5;
+          this.hiss(0.35 * v * k, ev.t || 1.2, 130, 'lowpass', 0); this.tone(0.3 * v * k, ev.t || 1.2, 42, 30, 'sine', 0, 0, 0.3);
+          for (let i = 0; i < 4; i++) this.tone(0.04 * v * k, 0.08, 900 + i * 230, 700 + i * 200, 'triangle', 0, 0.2 + i * 0.27);
+        } else if (ev.type === 'slatewarn') {
+          this.tone(0.07 * v, ev.t || 1.1, 2200, 700, 'sine', pan, 0, 0.6);
+        } else if (ev.type === 'slate') {
+          this.wet = 0.3;
+          this.hiss(0.5 * v, 0.25, 4200, 'highpass', pan); this.tone(0.35 * v, 0.2, 140, 50, 'sine', pan);
+          for (let i = 0; i < 6; i++) this.tone(0.06 * v, 0.12, 2600 + i * 450, 2300 + i * 400, 'triangle', pan, 0.02 + i * 0.03);
+        } else if (ev.type === 'ventwarn') {
+          this.hiss(0.16 * v, 1.0, 2600, 'bandpass', pan, 3); this.tone(0.05 * v, 1, 700, 1500, 'sine', pan, 0, 0.8);
+        } else if (ev.type === 'vent') {
+          this.wet = 0.35;
+          this.hiss(0.7 * v, ev.t || 1.6, 2400, 'lowpass', pan); this.hiss(0.3 * v, (ev.t || 1.6) * 0.8, 6000, 'highpass', pan); this.tone(0.12 * v, 0.6, 90, 60, 'sine', pan);
+        } else if (ev.type === 'cartwarn') {
+          // The handcar's bell, ringing on its own.
+          for (let i = 0; i < 5; i++) { this.tone(0.16 * v, 0.35, 1260, 1250, 'triangle', pan, i * 0.28); this.tone(0.06 * v, 0.3, 3150, 3120, 'sine', pan, i * 0.28); }
+          this.tone(0.12 * v, 0.1, 160, 90, 'square', pan, 1.35);
+        } else if (ev.type === 'cartgo') {
+          // Wheels over rail joints, faster and faster.
+          let at = 0;
+          for (let i = 0; i < 18; i++) { this.tone(0.1 * v, 0.05, 240, 120, 'square', pan, at); this.hiss(0.06 * v, 0.04, 3200, 'bandpass', pan, 2, at + 0.02); at += Math.max(0.07, 0.24 - i * 0.012); }
+          this.hiss(0.1 * v, 2.2, 600, 'lowpass', pan);
+        } else if (ev.type === 'cartcrash') {
+          this.wet = 0.4;
+          this.hiss(0.9 * v, 0.5, 2200, 'lowpass', pan); this.tone(0.5 * v, 0.4, 130, 35, 'sine', pan); this.hiss(0.3 * v, 0.2, 6000, 'highpass', pan);
+          for (let i = 0; i < 5; i++) this.tone(0.07 * v, 0.4, 700 + i * 380, 640 + i * 350, 'triangle', pan, 0.03 + i * 0.05);
+        } else if (ev.type === 'carthit' || ev.type === 'hookhit') {
+          this.tone(0.3 * v, 0.7, 520, 500, 'triangle', pan); this.tone(0.16 * v, 0.6, 1290, 1260, 'triangle', pan, 0.005); this.tone(0.4 * v, 0.15, 150, 60, 'sine', pan);
+        } else if (ev.type === 'creak') {
+          this.tone(0.07 * v * (ev.k || 0.5), 0.6, 170, 128, 'sawtooth', pan, 0, 0.25);
+        } else if (ev.type === 'hop') {
+          this.tone(0.1 * v, 0.25, 300, 460, 'triangle', pan, 0, 0.08); this.hiss(0.06 * v, 0.15, 900, 'bandpass', pan, 2);
+        } else if (ev.type === 'thud') {
+          this.tone(0.35 * v, 0.2, 120, 50, 'sine', pan); this.hiss(0.25 * v, 0.15, 500, 'lowpass', pan);
+        } else if (ev.type === 'bonk') {
+          this.tone(0.25 * v, 0.35, 330, 300, 'triangle', pan); this.tone(0.2 * v, 0.12, 140, 70, 'sine', pan);
         } else if (ev.type === 'boogie') {
           // The pop, a glitter of bells, then a disco beat for as long as the ball hangs there:
           // four on the floor, open hats on the off-beat, claps on two and four, an octave bass.
@@ -14833,7 +15807,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     const props = game.crates.concat(game.barrels).map((o) => (o.dead ? 1 : 0));
     const tt = game.turntable;
     return { t: 'st', ack, time: r3(game.time), over: game.over, winner: game.winner, players, shots, items, props,
-      tt: [r3(tt.angle), r3(tt.from), r3(tt.to), tt.state, Number.isFinite(tt.t) ? r3(tt.t) : -1, tt.turns] };
+      tt: [r3(tt.angle), r3(tt.from), r3(tt.to), tt.state, Number.isFinite(tt.t) ? r3(tt.t) : -1, tt.turns],
+      hz: game.hazardsPack ? game.hazardsPack() : null };
   }
 
   // Writes a snapshot into the guest's copy of the match. Player `skip` keeps its own
@@ -14860,6 +15835,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     const tt = game.turntable, [angle, from, to, state, t, turns] = s.tt;
     if (tt.angle !== angle) game.deck = RH.deckObstacles(game.arena, angle);
     Object.assign(tt, { angle, from, to, state, turns, t: t < 0 ? Infinity : t });
+    if (s.hz && game.hazardsUnpack) game.hazardsUnpack(s.hz);
   }
 
   // Guest controls: buttons packed into one number.

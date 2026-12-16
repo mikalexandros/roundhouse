@@ -165,6 +165,7 @@
         if (this.unstick.t <= 0) this.unstick = null;
         else if (this.unstick.hop) inp.jump = true;
       }
+      this.dodgeHazards(me, move, inp);
       inp.mx = move[0];
       inp.my = move[1];
 
@@ -174,6 +175,34 @@
       this.shoot(me, foe, seen, see, move, dt);
       this.useSwap(me);
       this.handle(me, seen, see);
+    }
+
+    // The waking roundhouse: step out of slate shadows and steam rings, jump or sidestep a
+    // handcar coming down the line. Not perfect, so bots still get caught now and then.
+    dodgeHazards(me, move, inp) {
+      const hz = this.game.hz;
+      if (!hz || !(hz.heat > 0)) return;
+      let px = 0, py = 0;
+      const away = (x, y, r, k) => {
+        const dx = me.x - x, dy = me.y - y, d = RH.hypot(dx, dy);
+        if (d > r) return;
+        const w = k * (1 - d / r) + 0.4;
+        px += (d > 1 ? dx / d : 1) * w; py += (d > 1 ? dy / d : 0) * w;
+      };
+      for (const sl of hz.slates) away(sl.x, sl.y, RH.SLATE_R + 34, 1.6);
+      for (const v of hz.vents) if (v.state) away(v.x, v.y, v.r + 30, 1.4);
+      for (const c of hz.carts) {
+        const rx = me.x - c.x, ry = me.y - c.y, along = rx * c.ux + ry * c.uy, off = rx * c.uy - ry * c.ux;
+        if (along < -20 || along > (c.state === 2 ? 520 : 260) || Math.abs(off) > 70) continue;
+        const side = off >= 0 ? 1 : -1;
+        px += c.uy * side * 1.8; py += -c.ux * side * 1.8;
+        if (c.state === 2 && along < 120 && me.ground && this.rand() < 0.5) inp.jump = true;
+      }
+      if (px || py) {
+        const l = RH.hypot(px, py), k = Math.min(1, l);
+        move[0] = move[0] * (1 - k) + (px / l) * k;
+        move[1] = move[1] * (1 - k) + (py / l) * k;
+      }
     }
 
     watchScore() {
