@@ -31,39 +31,39 @@
 .pane .feed { position: absolute; top: 146px; left: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
 .pane.p1 .feed { left: auto; right: 12px; align-items: flex-end; }
 .pane.narrow .feed, .pane.short .feed { top: 108px; }
-.pane .feed div { white-space: nowrap; background: var(--grain), var(--iron); border-left: 3px solid var(--team); padding: 3px 8px 4px; font: 700 13px/1 var(--body); color: #d8ccb2; text-transform: uppercase; }
+.pane .feed div { white-space: nowrap; background: var(--iron); border-left: 3px solid var(--team); padding: 5px 9px; font: 600 14px/1 var(--ui); letter-spacing: .05em; color: #d8d0c0; text-transform: uppercase; }
 .pane.p1 .feed div { border-left: 0; border-right: 3px solid var(--team); }
-.pane .feed div.mine { background: var(--grain), rgba(60, 44, 30, .9); }
-.pane .feed b { font: 400 14px/1 var(--display); font-weight: 400; }
+.pane .feed div.mine { background: rgba(40, 30, 22, .9); }
+.pane .feed b { font: 800 16px/1 var(--display); }
 .pane .feed b.t0 { color: var(--p1); }
 .pane .feed b.t1 { color: var(--p2); }
-.pane .feed em { font-style: normal; color: #9e9380; padding: 0 6px; }
+.pane .feed em { font-style: normal; color: var(--dim); padding: 0 6px; }
 .pane .feed em.hs { color: #ffcf2e; padding: 0 4px 0 0; }
 .pane.narrow .feed div { font-size: 11px; padding: 2px 6px 3px; }
 .pane.narrow .feed b { font-size: 12px; }
 .pane .ammo .n { transition: color .15s; }
 .pane .ammo.lowammo .n { color: #ff4a2e; }
 .pane .ammo.empty .n { color: #ff2a1c; }
-.pane .ammo .rl { display: block; height: 3px; margin-top: 4px; background: #0b0a09; opacity: 0; box-shadow: inset 0 1px 2px #000; }
+.pane .ammo .rl { display: block; height: 3px; margin-top: 5px; background: rgba(255,255,255,.08); opacity: 0; }
 .pane .ammo .rl i { display: block; height: 100%; width: 0; background: var(--enamel); }
 .pane .ammo.reloading .rl { opacity: 1; }
 .pane .ammo.reloading .n { color: #8a8070; }
 .pane .slots { position: absolute; right: 12px; bottom: 116px; display: flex; gap: 6px; pointer-events: none; }
 .pane.narrow .slots { bottom: 98px; }
-.pane .slots div { position: relative; min-width: 86px; padding: 4px 9px 5px 22px; background: var(--grain), var(--iron); border: 2px solid #3a332d; color: #8d8270; font: 400 13px/1 var(--display); text-transform: uppercase; white-space: nowrap; transform: translateY(0) scale(.94); transform-origin: 50% 100%; transition: transform .16s cubic-bezier(.3,1.6,.5,1), color .12s, border-color .12s, opacity .12s; opacity: .72; }
-.pane .slots div b { position: absolute; left: 6px; top: 4px; font: 400 12px/1 var(--display); color: #6a6052; }
-.pane .slots div i { display: block; height: 2px; margin-top: 4px; background: #0b0a09; }
+.pane .slots div { position: relative; min-width: 86px; padding: 4px 9px 5px 22px; background: var(--iron); border-bottom: 2px solid transparent; color: #8d8578; font: 700 14px/1 var(--ui); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; transform: translateY(0) scale(.94); transform-origin: 50% 100%; transition: transform .16s cubic-bezier(.3,1.6,.5,1), color .12s, border-color .12s, opacity .12s; opacity: .72; }
+.pane .slots div b { position: absolute; left: 7px; top: 5px; font: 800 13px/1 var(--display); color: #6a6258; }
+.pane .slots div i { display: block; height: 2px; margin-top: 5px; background: rgba(255,255,255,.08); }
 .pane .slots div i u { display: block; height: 100%; background: currentColor; }
 .pane .slots div.on { color: #f6f0da; border-color: var(--team); opacity: 1; transform: translateY(-4px) scale(1); }
 .pane .slots div.on b { color: var(--team); }
 .pane .slots div.flash { animation: slotflash .35s ease-out; }
 @keyframes slotflash { 0% { background-color: rgba(255,240,200,.5); } 100% { background-color: transparent; } }
 .pane .chip { display: none; }
-.pane .heat { position: absolute; right: 12px; bottom: 152px; display: none; align-items: center; gap: 6px; pointer-events: none; font: 400 12px/1 var(--display); color: #b9a98a; text-transform: uppercase; letter-spacing: .06em; }
+.pane .heat { position: absolute; right: 12px; bottom: 152px; display: none; align-items: center; gap: 6px; pointer-events: none; font: 700 12px/1 var(--ui); color: #b9ad98; text-transform: uppercase; letter-spacing: .14em; }
 .pane.narrow .heat { bottom: 132px; }
 .pane .heat.on { display: flex; }
 .pane .heat span { display: flex; gap: 3px; }
-.pane .heat span i { width: 10px; height: 10px; background: #1a1612; border: 1px solid #3a332d; transform: skewX(-12deg); }
+.pane .heat span i { width: 10px; height: 10px; background: rgba(14,13,12,.8); border: 1px solid rgba(238,232,218,.18); transform: skewX(-12deg); }
 .pane .heat span i.lit { background: #ff8a2a; border-color: #ffb46a; box-shadow: 0 0 6px rgba(255,120,30,.7); }
 .pane .heat.max span i.lit { background: #ff2a1c; border-color: #ff7a5a; animation: heatpulse .5s ease-in-out infinite alternate; }
 .pane .heat.shake { animation: heatshake .12s linear infinite; }

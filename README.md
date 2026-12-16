@@ -9,9 +9,14 @@ It is one web page: open `index.html` in a browser.
 - **1 player**: you against a bot (Easy, Normal or Hard).
 - **2 players**: split screen on one computer (keyboard + mouse and arrows, or gamepads).
 - **Online**: two players over the internet, each with their own full screen.
-  - One player clicks **Online > Host a game**, gets a 5-letter room code and an invite link, and sends it.
-  - The other opens the link, or clicks **Online**, types the code and clicks **Join**.
+  - Click **Online** to open the lobby. It lists every open room live: click one to join it.
+  - **Quick match** joins the room that has waited longest, or opens a room of your own if there is none.
+  - **Host a room** puts your room in everyone's list; it also gives a 5-letter code and an invite link to send.
+    **Join with a code** (or opening the link) still works.
   - The host picks the map. Online games cannot be paused. If one player leaves, the other goes back to the menu.
+
+The start screen rides behind one of the two bots fighting in the yard. **C** opens the controls, **S** the settings
+(split screen layout, look speed).
 
 Controls: WASD move, mouse look, click or F fire, right click aim, R reload, E take a gun, Q / mouse wheel / 1 / 2 switch weapon slot,
 Space jump, Left Shift dash, Esc menu, M mute. Gamepads work too.
@@ -75,7 +80,9 @@ pop open when the guns are drawn.
 Without that file it shows a stand-in pattern of eyeballs.
 
 Online play uses WebRTC (browser to browser) through [PeerJS](https://peerjs.com) and its free public
-server to introduce the two browsers. Nothing runs on a server of our own. Some strict networks
+server to introduce the two browsers. The room list is a Supabase Realtime presence channel: each browser on
+the menu announces itself, a host also announces its room code, and an entry disappears as soon as its browser
+leaves. Nothing is stored in a database, and nothing runs on a server of our own. Some strict networks
 (certain office or school networks) can block the direct connection.
 
 ## The roundhouse wakes up

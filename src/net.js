@@ -44,7 +44,7 @@
       peer.on('connection', (c) => {
         // One guest only; a third browser is turned away.
         const slot = c.label === 'fast' ? 'fast' : 'rel';
-        if (this[slot] && this[slot].up) { c.on('open', () => c.close()); return; }
+        if (this[slot] && this[slot].up) { c.on('open', () => { try { c.send({ t: 'full' }); } catch (e) { /* closing */ } setTimeout(() => c.close(), 200); }); return; }
         this[slot] = c;
         this._wire(c);
       });
@@ -87,6 +87,7 @@
         this.heard = performance.now();
         if (!m || typeof m !== 'object' || m.t === 'ping') return;
         if (m.t === 'bye') { this.close('The other player left.'); return; }
+        if (m.t === 'full') { this.close('That room just filled up. Pick another one.'); return; }
         this.on.message(m);
       });
       c.on('close', () => { c.up = false; this.close('The other player left.'); });
@@ -128,6 +129,103 @@
       // Let the goodbye leave before the channels drop.
       setTimeout(() => { try { if (this.peer) this.peer.destroy(); } catch (e) { /* already gone */ } }, 60);
       this.on.close(why || '', wasOpen);
+    }
+  }
+
+  // ---------- lobby ----------
+  // The list of open rooms: a Supabase Realtime presence channel. Everyone on the menu is
+  // present; a host's entry carries its room code, so others can see it and join with a click.
+  // Nothing is stored: an entry disappears the moment its browser leaves.
+  const SUPABASE_LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.min.js';
+  const SUPABASE_URL = 'https://kytbthmjithwlkcovctt.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_G9_ZbY2NE8RQKXamkuGUtg_eKo600xN';
+  const LOBBY = 'roundhouse-lobby-v1';
+  const LOBBY_VERSION = 1;
+
+  let sbLoading = null;
+  function loadSupabase() {
+    if (window.supabase && window.supabase.createClient) return Promise.resolve();
+    if (sbLoading) return sbLoading;
+    sbLoading = new Promise((ok, fail) => {
+      const s = document.createElement('script');
+      s.src = SUPABASE_LIB;
+      s.onload = () => (window.supabase && window.supabase.createClient ? ok() : fail(new Error('no supabase')));
+      s.onerror = () => { sbLoading = null; fail(new Error('The room list did not load.')); };
+      document.head.appendChild(s);
+    });
+    return sbLoading;
+  }
+
+  class Lobby {
+    constructor() {
+      this.id = Math.random().toString(36).slice(2, 10);
+      this.state = 'off';        // off, connecting, live, down
+      this.rooms = [];
+      this.people = 0;
+      this.me = { v: LOBBY_VERSION };
+      this.channel = null;
+      this.on = { change() {} };
+    }
+
+    connect() {
+      if (this.state === 'connecting' || this.state === 'live') return;
+      this.state = 'connecting';
+      this.on.change(this);
+      loadSupabase().then(() => {
+        if (!this.client) this.client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+        const ch = this.channel = this.client.channel(LOBBY, { config: { presence: { key: this.id } } });
+        ch.on('presence', { event: 'sync' }, () => { if (ch === this.channel) this._read(); });
+        ch.subscribe((status) => {
+          if (ch !== this.channel) return;
+          if (status === 'SUBSCRIBED') { this.state = 'live'; this._track(); this._read(); }
+          else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+            this.state = 'down';
+            this.rooms = []; this.people = 0;
+            this.on.change(this);
+            // Try again a little later; the list is a nicety, a code still works without it.
+            clearTimeout(this.retry);
+            this.retry = setTimeout(() => { if (this.state === 'down') this._reconnect(); }, 8000);
+          }
+        });
+      }).catch(() => { this.state = 'down'; this.on.change(this); });
+    }
+
+    _reconnect() {
+      const ch = this.channel;
+      this.channel = null;
+      if (ch && this.client) this.client.removeChannel(ch);
+      this.state = 'off';
+      this.connect();
+    }
+
+    _read() {
+      const all = this.channel ? this.channel.presenceState() : {};
+      const rooms = [];
+      let people = 0;
+      for (const key of Object.keys(all)) {
+        const e = all[key] && all[key][0];
+        if (!e) continue;
+        people++;
+        if (key === this.id || !e.code || !e.open || e.v !== LOBBY_VERSION) continue;
+        rooms.push({ key, code: String(e.code), name: String(e.name || 'Someone').slice(0, 20), map: String(e.map || ''), at: Number(e.at) || Date.now() });
+      }
+      // Longest waiting first: they have been patient.
+      rooms.sort((a, b) => a.at - b.at);
+      this.rooms = rooms;
+      this.people = people;
+      this.on.change(this);
+    }
+
+    _track() {
+      if (this.state !== 'live' || !this.channel) return;
+      const p = this.channel.track(this.me);
+      if (p && p.catch) p.catch(() => {});
+    }
+
+    // What others see of this browser: a name, and while hosting the room it is waiting in.
+    set(info) {
+      this.me = Object.assign({ v: LOBBY_VERSION }, info);
+      this._track();
     }
   }
 
@@ -189,5 +287,5 @@
   const packButtons = (inp) => BUTTONS.reduce((n, k, i) => n | (inp[k] ? 1 << i : 0), 0);
   const unpackButtons = (n, inp) => { BUTTONS.forEach((k, i) => { inp[k] = !!(n & (1 << i)); }); return inp; };
 
-  Object.assign(RH, { NetLink: Link, netSnapshot: snapshot, netApply: applySnapshot, NET_MOVE_KEYS: MOVE_KEYS, packButtons, unpackButtons });
+  Object.assign(RH, { NetLink: Link, Lobby, netSnapshot: snapshot, netApply: applySnapshot, NET_MOVE_KEYS: MOVE_KEYS, packButtons, unpackButtons });
 })(globalThis.RH = globalThis.RH || {});

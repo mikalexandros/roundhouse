@@ -791,6 +791,52 @@
       if (this.leader) this.leader.pointScale(s);
     }
 
+    // Start screen camera: over the shoulder of one attract fighter, kept to the right of the
+    // frame (the menu sits on the left). Switches fighter after a death, a machine or a while.
+    // Returns false when nobody can be followed.
+    chase(game, dt, cam) {
+      const M = RH.M;
+      const s = this.show || (this.show = { id: 0, t: 0, dead: 0, aim: 0, x: 0, y: 0, z: 0, cut: true });
+      const free = (i) => { const p = game.players[i]; return !!p && !(p.veh >= 0) && !(this.veh && this.veh.hidesBody(game, i)); };
+      s.t += dt;
+      s.dead = game.players[s.id] && game.players[s.id].alive ? 0 : s.dead + dt;
+      if (!free(s.id) || s.dead > 1.8 || s.t > 18) {
+        const o = 1 - s.id;
+        if (free(o) && game.players[o].alive) { s.id = o; s.cut = true; s.dead = 0; }
+        else if (!free(s.id)) return false;
+        s.t = 0;
+      }
+      const p = game.players[s.id];
+      const cut = s.cut;
+      s.cut = false;
+      s.aim += RH.wrapAngle(p.aim - s.aim) * (cut ? 1 : 1 - Math.exp(-dt * 2.4));
+      const fx = Math.cos(s.aim), fy = Math.sin(s.aim), lx = fy, ly = -fx;
+      const breathe = Math.sin(this.time * 0.31);
+      const back = 150 + breathe * 14, side = 44, pz = p.z || 0, head = pz + 58;
+      let tx = p.x - fx * back + lx * side, ty = p.y - fy * back + ly * side, tz = pz + 92 + breathe * 6;
+      // Keep the camera on this side of any wall.
+      // Three rays (the line and either side of it) give the camera some thickness.
+      let t = 1;
+      if (game.raycast3) {
+        for (const o of [0, 18, -18]) {
+          const hit = game.raycast3(p.x, p.y, head, tx + lx * o, ty + ly * o, tz + 10);
+          if (hit && hit.t < 1) t = Math.min(t, hit.t);
+        }
+      }
+      if (t < 1) {
+        t = Math.max(0.12, t - 0.14);
+        tx = p.x + (tx - p.x) * t; ty = p.y + (ty - p.y) * t; tz = head + (tz - head) * t;
+      }
+      const far = Math.hypot(tx - s.x, ty - s.y) > 700;
+      const k = cut || far ? 1 : 1 - Math.exp(-dt * 3.2);
+      s.x += (tx - s.x) * k; s.y += (ty - s.y) * k; s.z += (tz - s.z) * k;
+      cam.fov = 46;
+      cam.position.set(s.x * M, s.z * M, s.y * M);
+      const lookX = p.x + fx * 520 + lx * side * 1.15, lookY = p.y + fy * 520 + ly * side * 1.15;
+      cam.lookAt(lookX * M, (head - 6) * M, lookY * M);
+      return true;
+    }
+
     // ids: which players get a view. None means the attract fly-round.
     render(game, ids, stacked, dt) {
       const renderer = this.renderer, M = RH.M;
@@ -849,8 +895,13 @@
         cam.aspect = this.w / this.h;
         const big = this.arena.w / 2400;
         cam.far = this.far;
-        cam.position.set(Math.cos(a) * 25 * big, (15 + Math.sin(a * 0.7) * 3) * (big > 1 ? big * 1.2 : 1), Math.sin(a) * 17 * big);
-        cam.lookAt(0, 0, 0);
+        // The start screen rides behind one of the fighters; the fly-round when neither can be followed.
+        if (!(this.showcase && this.chase(game, dt, cam))) {
+          if (this.show) this.show.cut = true;
+          cam.fov = 50;
+          cam.position.set(Math.cos(a) * 25 * big, (15 + Math.sin(a * 0.7) * 3) * (big > 1 ? big * 1.2 : 1), Math.sin(a) * 17 * big);
+          cam.lookAt(0, 0, 0);
+        }
         cam.updateProjectionMatrix();
         for (let i = 0; i < 2; i++) { this.fighters[i].root.visible = !this.boneHides(i); this.boneShow(i, true); }
         renderer.setViewport(0, 0, this.w, this.h);
