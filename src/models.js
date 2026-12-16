@@ -9,9 +9,9 @@
     { main: '#3fd6c8', coat: '#23807c', dark: '#12494a' },
   ];
 
-  const LABEL = { knol: 'KNOL-POWERBLAST', smg: 'SMG', shotgun: 'SHOTGUN', rifle: 'RIFLE', launcher: 'LAUNCHER', ray: 'RAY GUN', medkit: 'MEDKIT', pistol: 'SIDEARM', stay: 'STAY CONNECTED', bottle: 'FLES-BENG', yeet: 'YARASKYEET' };
+  const LABEL = { knol: 'KNOL-POWERBLAST', smg: 'SMG', shotgun: 'SHOTGUN', rifle: 'RIFLE', launcher: 'LAUNCHER', ray: 'RAY GUN', medkit: 'MEDKIT', pistol: 'SIDEARM', stay: 'STAY CONNECTED', bottle: 'FLES-BENG', boogie: 'BOOGET BOMB', yeet: 'YARASKYEET', bone: 'SKELETON GUN' };
   // Pickup colours: the rare ones stand out.
-  const ITEM_COLOR = { ray: '#c6ff4f', knol: '#ff4a3c', stay: '#ffde3a', yeet: '#5fd8ff', bottle: '#f4f4ff' };
+  const ITEM_COLOR = { ray: '#c6ff4f', knol: '#ff4a3c', stay: '#ffde3a', yeet: '#5fd8ff', bottle: '#f4f4ff', boogie: '#ff3ad8', bone: '#9cff7a' };
 
   // ---------- painted textures ----------
   // Small tiles painted once and shared. They wrap, so UVs can be in metres.
@@ -399,7 +399,7 @@
   // Weapons point along +x with the grip at the origin.
   function weapon(kit, type) {
     if (type === 'knol') return RH.knol.build(kit);
-    if (type === 'stay' || type === 'bottle' || type === 'yeet') return RH.loot.build(kit, type);
+    if (type === 'stay' || type === 'bottle' || type === 'boogie' || type === 'yeet' || type === 'bone') return RH.loot.build(kit, type);
     const { THREE } = kit;
     const L = look(kit);
     const T = 0.12; // texture tile in metres
@@ -774,7 +774,7 @@
   function pickup(kit, item) {
     const { THREE } = kit;
     const root = new THREE.Group();
-    const ray = item === 'ray' || item === 'stay' || item === 'yeet';
+    const ray = item === 'ray' || item === 'stay' || item === 'yeet' || item === 'bone';
     const hue = ITEM_COLOR[item];
     const ringMat = new THREE.MeshBasicMaterial({ map: kit.texture(item === 'knol' ? RH.knol.badge() : item === 'yeet' ? RH.loot.wolfBadge() : RH.art.pad(ray, hue)), transparent: true, depthWrite: false, opacity: 0.9 });
     const ring = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), ringMat);
@@ -789,7 +789,7 @@
     const model = item === 'medkit' ? medkit(kit) : weapon(kit, item);
     const power = item === 'knol';
     if (item !== 'medkit') {
-      model.scale.setScalar(power ? 1.6 : item === 'bottle' ? 1.9 : 1.45);
+      model.scale.setScalar(power ? 1.6 : item === 'bottle' ? 1.9 : item === 'boogie' ? 1.7 : 1.45);
       model.position.x = -model.userData.muzzle * 0.45;
     }
     spin.add(model);

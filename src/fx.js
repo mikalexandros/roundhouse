@@ -9,6 +9,8 @@
 
   // Point particles. Each turns slowly so lumpy smoke never shows the same face twice.
   // tint scales colour for normal-blended systems (smoke is lit by the scene, roughly).
+  const DISCO = [0xff2bd6, 0x29f0ff, 0x9dff2e, 0xffe83a, 0x8a4bff, 0xff5a2b];
+
   function particles(THREE, count, additive, map, tint) {
     const pos = new Float32Array(count * 3), col = new Float32Array(count * 3), size = new Float32Array(count), alpha = new Float32Array(count), rot = new Float32Array(count);
     const vel = new Float32Array(count * 3), info = Array.from({ length: count }, () => null);
@@ -322,7 +324,7 @@
       // Shockwaves thrown out by the blast.
       this.waves = [];
       const band = new THREE.TorusGeometry(1, 0.045, 8, 64);
-      for (let i = 0; i < 5; i++) {
+      for (let i = 0; i < 9; i++) {
         const m = new THREE.Mesh(band, additive(0xff3018, 0));
         m.visible = false;
         scene.add(m);
@@ -345,8 +347,9 @@
       this.quakes = [];
     }
 
-    wave(x, y, z, r, life, face) {
+    wave(x, y, z, r, life, face, color) {
       const w = this.waves.find((q) => !q.m.visible) || this.waves[0];
+      w.m.material.color.setHex(color || 0xff3018);
       w.m.position.set(x, y, z);
       if (face) w.m.lookAt(x + face.x, y + face.y, z + face.z);
       else w.m.rotation.set(Math.PI / 2, 0, 0);
@@ -355,7 +358,63 @@
       w.m.scale.setScalar(0.1);
     }
 
+    // Bone chips: little real bones (from the bone kit) thrown by the Skeleton Gun, swirling
+    // round the line they were thrown along, then tumbling down and shrinking away.
+    boneChips(x, y, z, dx, dy, dz, n, speed, swirl) {
+      if (!this.kit || !RH.loot || !RH.loot.boneKit) return;
+      const THREE = this.THREE;
+      if (!this.chips) {
+        const K = RH.loot.boneKit(THREE);
+        const mat = new THREE.MeshStandardMaterial({ map: this.kit.texture(RH.loot.boneMap(), true), color: 0xf0e8d4, roughness: 0.6, emissive: 0x1c4a16, emissiveIntensity: 0.5 });
+        const geos = [K.longBone(0.05, 0.005), K.longBone(0.034, 0.004), K.tooth(0.024, true), K.tooth(0.02), K.vertebra(0.008)];
+        this.chips = [];
+        for (let i = 0; i < 48; i++) {
+          const m = new THREE.Mesh(geos[i % geos.length], mat);
+          m.visible = false;
+          this.scene.add(m);
+          this.chips.push({ m, t: 0, life: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), d: new THREE.Vector3(), a: 0, r: 0, w: 0, spin: new THREE.Vector3() });
+        }
+        this.chipAt = 0;
+      }
+      const l = Math.hypot(dx, dy, dz) || 1;
+      for (let i = 0; i < n; i++) {
+        const c = this.chips[this.chipAt++ % this.chips.length];
+        c.t = 0; c.life = 0.55 + Math.random() * 0.5;
+        c.p.set(x, y, z);
+        c.d.set(dx / l, dy / l, dz / l);
+        const sp = speed * (0.6 + Math.random() * 0.6);
+        c.v.set(c.d.x * sp + (Math.random() - 0.5) * 1.5, c.d.y * sp + Math.random() * 1.2, c.d.z * sp + (Math.random() - 0.5) * 1.5);
+        c.a = Math.random() * TAU; c.r = 0; c.w = (swirl || 14) * (Math.random() < 0.5 ? -1 : 1);
+        c.spin.set((Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30);
+        c.m.visible = true;
+        c.m.scale.setScalar(1);
+      }
+    }
+
+    stepChips(dt) {
+      if (!this.chips) return;
+      const THREE = this.THREE, u = this.chipU || (this.chipU = new THREE.Vector3()), w = this.chipW || (this.chipW = new THREE.Vector3());
+      for (const c of this.chips) {
+        if (!c.m.visible) continue;
+        c.t += dt;
+        if (c.t >= c.life) { c.m.visible = false; continue; }
+        c.v.y -= 7 * dt;
+        c.v.multiplyScalar(Math.exp(-dt * 2.2));
+        c.p.addScaledVector(c.v, dt);
+        // The swirl: an offset that turns round the throw line and widens, then dies away.
+        c.a += c.w * dt;
+        c.r = Math.min(0.18, c.r + dt * 0.5) * (1 - c.t / c.life);
+        u.set(-c.d.z, 0, c.d.x).normalize();
+        if (u.lengthSq() < 0.01) u.set(1, 0, 0);
+        w.crossVectors(c.d, u);
+        c.m.position.copy(c.p).addScaledVector(u, Math.cos(c.a) * c.r).addScaledVector(w, Math.sin(c.a) * c.r);
+        c.m.rotation.x += c.spin.x * dt; c.m.rotation.y += c.spin.y * dt; c.m.rotation.z += c.spin.z * dt;
+        c.m.scale.setScalar(Math.min(1, (c.life - c.t) * 4));
+      }
+    }
+
     clear() {
+      if (this.chips) for (const c of this.chips) c.m.visible = false;
       for (const w of this.waves) w.m.visible = false;
       this.glows.clear();
       this.smoke.clear();
@@ -365,6 +424,7 @@
       this.brass.clear(); this.hulls.clear(); this.debris.clear();
       for (const d of this.decals) d.m.visible = false;
       for (const b of this.beams) this.scene.remove(b.group);
+      for (const d of this.discos || []) { d.g.visible = false; for (const s of d.spots) s.m.visible = false; }
       this.beams.length = 0;
       for (const l of this.lights) { l.light.intensity = 0; l.power = 0; }
     }
@@ -446,8 +506,180 @@
       }
     }
 
+    // The wolf's head rushing down the howl, growing and fading.
+    wolfRush(a, b) {
+      if (!this.kit || !RH.loot) return;
+      const list = this.rushes || (this.rushes = []);
+      let r = list.find((q) => !q.s.visible);
+      if (!r) {
+        if (list.length >= 3) r = list[0];
+        else {
+          const s = new this.THREE.Sprite(new this.THREE.SpriteMaterial({ map: this.kit.texture(RH.loot.wolf()), transparent: true, depthWrite: false, blending: this.THREE.AdditiveBlending, color: 0x9ae8ff }));
+          this.scene.add(s);
+          r = { s };
+          list.push(r);
+        }
+      }
+      r.a = a.clone(); r.b = b.clone(); r.t = 0; r.s.visible = true;
+    }
+
+    stepRushes(dt) {
+      for (const r of this.rushes || []) {
+        if (!r.s.visible) continue;
+        r.t += dt;
+        const k = r.t / 0.32;
+        if (k >= 1) { r.s.visible = false; continue; }
+        r.s.position.lerpVectors(r.a, r.b, Math.min(1, k * 1.4));
+        const sz = 0.5 + k * 1.6;
+        r.s.scale.set(sz * 0.73, sz, 1);
+        r.s.material.opacity = 1 - k;
+      }
+    }
+
+    // Who is connected: an eye over their head that shows through walls, and a gold thread to
+    // the shooter. Thrown players leave a blue streak.
+    stepMarkers(game, dt) {
+      const THREE = this.THREE, M = RH.M;
+      if (!this.marks) {
+        this.marks = game.players.map(() => {
+          const eye = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.kit.texture(RH.loot.eyeMap()), transparent: true, depthTest: false, depthWrite: false }));
+          eye.scale.set(0.34, 0.17, 1);
+          eye.renderOrder = 10;
+          eye.visible = false;
+          // Not shown in the marked player's own view.
+          eye.onBeforeRender = (r, sc, cam) => {
+            const o = eye.userData.p;
+            eye.material.opacity = o && Math.abs(cam.position.x - o.x * RH.M) < 0.6 && Math.abs(cam.position.z - o.y * RH.M) < 0.6 ? 0 : eye.userData.op || 1;
+          };
+          this.scene.add(eye);
+          const thread = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 5, 1, true), this.additive(0xffde3a, 0.5));
+          thread.visible = false;
+          thread.frustumCulled = false;
+          this.scene.add(thread);
+          return { eye, thread };
+        });
+      }
+      const up = new THREE.Vector3(0, 1, 0), tmp = this.tmpV || (this.tmpV = new THREE.Vector3()), tmp2 = this.tmpV2 || (this.tmpV2 = new THREE.Vector3());
+      game.players.forEach((p, i) => {
+        const m = this.marks[i];
+        const on = p.alive && p.linkT > 0 && p.linkBy >= 0;
+        m.eye.visible = on;
+        m.thread.visible = on && game.players[p.linkBy] && game.players[p.linkBy].alive;
+        if (on) {
+          const pulse = 1 + Math.sin(this.time * 9) * 0.08;
+          m.eye.position.set(p.x * M, (p.z + 92) * M + Math.sin(this.time * 3) * 0.03, p.y * M);
+          m.eye.scale.set(0.34 * pulse, 0.17 * pulse, 1);
+          m.eye.userData.p = p;
+          m.eye.userData.op = Math.min(1, p.linkT * 2);
+        }
+        if (m.thread.visible) {
+          const o = game.players[p.linkBy];
+          tmp.set(o.x * M, (o.z + 50) * M, o.y * M);
+          tmp2.set(p.x * M, (p.z + 50) * M, p.y * M);
+          const len = tmp.distanceTo(tmp2);
+          m.thread.position.copy(tmp).add(tmp2).multiplyScalar(0.5);
+          m.thread.quaternion.setFromUnitVectors(up, tmp2.sub(tmp).normalize());
+          m.thread.scale.set(0.006, len, 0.006);
+          m.thread.material.opacity = 0.25 + 0.2 * Math.sin(this.time * 12 - len);
+        }
+        if (p.alive && p.flyT > 0) {
+          for (let k = 0; k < 3; k++) this.glows.add(p.x * M + rnd(-0.2, 0.2), (p.z + 40) * M + rnd(-0.4, 0.4), p.y * M + rnd(-0.2, 0.2), 0, 0, 0, { color: k ? 0x5fd8ff : 0xffffff, size: 0.14, end: 0.02, life: 0.5 });
+        }
+      });
+    }
+
+    // The Booget ball after it pops: it rises to head height and hangs there spinning, throwing
+    // long neon beams, coloured spots that sweep the floor and walls, and light that changes on
+    // the beat. Confetti on the pop. Whoever dances gets coloured sparkles and notes.
+    discoBall(x, y, z, life, reach) {
+      if (!this.kit || !RH.loot) return;
+      const THREE = this.THREE, list = this.discos || (this.discos = []);
+      let d = list.find((q) => !q.g.visible);
+      if (!d) {
+        if (list.length >= 3) d = list[0];
+        else {
+          const g = RH.loot.build(this.kit, 'boogie');
+          g.userData.big = true;
+          this.scene.add(g);
+          const spots = [];
+          for (let i = 0; i < 9; i++) {
+            const m = new THREE.Mesh(new THREE.CircleGeometry(1, 20), new THREE.MeshBasicMaterial({ map: this.soft, color: DISCO[i % DISCO.length], transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+            m.rotation.x = -Math.PI / 2;
+            this.scene.add(m);
+            spots.push({ m, a: (i / 9) * TAU, r: 0.4 + Math.random(), s: 0.5 + Math.random() * 0.5 });
+          }
+          d = { g, spots };
+          list.push(d);
+        }
+      }
+      d.x = x; d.z = z; d.y0 = y; d.t = 0; d.life = life; d.reach = reach; d.beat = 0; d.c = 0;
+      d.g.visible = true;
+      d.g.position.set(x, y, z);
+      d.g.scale.setScalar(0.1);
+      // The pop: a flash of every colour and a shower of confetti.
+      this.light(x, y + 0.3, z, 0xff4ae0, 220, 0.4);
+      this.sprite(x, y, z, 0xffffff, 0.6, 3.2, 0.25, 1);
+      for (let i = 0; i < 5; i++) this.wave(x, 0.06 + i * 0.01, z, reach * (0.5 + i * 0.14), 0.45 + i * 0.08, null, DISCO[i % DISCO.length]);
+      for (let i = 0; i < 90; i++) {
+        const a = Math.random() * TAU, v = rnd(1, 4.5);
+        this.sparks.add(x, y, z, Math.cos(a) * v, rnd(1, 5), Math.sin(a) * v, { color: DISCO[i % DISCO.length], life: rnd(0.6, 1.4), len: 0.03 });
+      }
+      this.burst(this.glows, x, y, z, 50, 4, { color: 0xffffff, size: 0.08, end: 0.01, life: 0.5, drag: 2 });
+    }
+
+    stepDiscos(game, dt) {
+      const M = RH.M;
+      for (const d of this.discos || []) {
+        if (!d.g.visible) continue;
+        d.t += dt;
+        const k = d.t / d.life;
+        if (k >= 1) {
+          d.g.visible = false;
+          for (const s of d.spots) s.m.visible = false;
+          // It bursts into a last spray of glitter.
+          this.burst(this.glows, d.g.position.x, d.g.position.y, d.g.position.z, 40, 3, { color: 0xffffff, size: 0.06, end: 0.01, life: 0.6, gravity: 3 });
+          continue;
+        }
+        // Up to head height with a little overshoot, bobbing; grows in, shrinks out.
+        const rise = Math.min(1, d.t / 0.45), over = 1 + Math.sin(Math.min(1, d.t / 0.7) * Math.PI) * 0.12;
+        const hy = Math.max(d.y0, 1.9) ;
+        const y = d.y0 + (hy - d.y0) * (1 - Math.pow(1 - rise, 3)) * over + Math.sin(d.t * 2.4) * 0.05;
+        const grow = Math.min(1, d.t / 0.3) * (k > 0.9 ? 1 - (k - 0.9) / 0.1 : 1);
+        d.g.position.set(d.x, y, d.z);
+        d.g.scale.setScalar(Math.max(0.01, 4.2 * grow));
+        d.g.userData.tick(dt, { time: this.time });
+        // The beat: twice a second the light jumps to the next colour.
+        d.beat += dt;
+        // Each beat borrows a light from the shared pool (no new lights, so nothing recompiles).
+        if (d.beat > 0.24) { d.beat = 0; d.c = (d.c + 1) % DISCO.length; this.light(d.x, y, d.z, DISCO[d.c], 90 * grow, 0.3); }
+        // Spots sweep round the floor, each its own colour, flickering.
+        for (const s of d.spots) {
+          s.a += dt * (0.9 + s.s);
+          const r = d.reach * (0.25 + 0.7 * (0.5 + 0.5 * Math.sin(d.t * s.s * 1.7 + s.r * 3)));
+          s.m.visible = true;
+          s.m.position.set(d.x + Math.cos(s.a) * r, 0.03, d.z + Math.sin(s.a) * r);
+          s.m.scale.setScalar(0.35 + 0.25 * s.s);
+          s.m.material.color.setHex(DISCO[(d.c + Math.round(s.r * 5)) % DISCO.length]);
+          s.m.material.opacity = grow * (Math.random() < 0.1 ? 0.15 : 0.7);
+        }
+        if (Math.random() < dt * 30) {
+          const a = Math.random() * TAU, v = rnd(0.5, 2);
+          this.glows.add(d.x, y, d.z, Math.cos(a) * v, rnd(-0.6, 0.6), Math.sin(a) * v, { color: DISCO[Math.floor(Math.random() * DISCO.length)], size: 0.06, end: 0.01, life: 0.8 });
+        }
+      }
+      // Dancers sparkle in colours, with notes bobbing up over their heads.
+      for (const p of game.players) {
+        if (!p.alive || !(p.dance > 0)) continue;
+        if (Math.random() < dt * 22) {
+          const a = Math.random() * TAU;
+          this.glows.add(p.x * M + Math.cos(a) * 0.35, (p.z + rnd(5, 80)) * M, p.y * M + Math.sin(a) * 0.35, 0, rnd(0.3, 0.9), 0, { color: DISCO[Math.floor(Math.random() * DISCO.length)], size: 0.07, end: 0.01, life: 0.6 });
+        }
+        if (Math.random() < dt * 3) this.glows.add(p.x * M + rnd(-0.2, 0.2), (p.z + 90) * M, p.y * M + rnd(-0.2, 0.2), rnd(-0.2, 0.2), 0.8, rnd(-0.2, 0.2), { color: 0xffffff, size: 0.12, end: 0.04, life: 0.9 });
+      }
+    }
+
     lootPool(type) {
-      const pools = this.loot || (this.loot = { stay: [], bottle: [], yeet: [] });
+      const pools = this.loot || (this.loot = { stay: [], bottle: [], boogie: [], yeet: [], bone: [] });
       return pools[type];
     }
 
@@ -478,6 +710,17 @@
             continue;
           }
           if (e.weapon === 'bottle') continue;
+          if (e.weapon === 'bone') {
+            // A green breath out of the bored-out knee, and a few loose teeth of light.
+            const dir = { x: Math.cos(e.a) * Math.cos(e.q), y: Math.sin(e.q), z: Math.sin(e.a) * Math.cos(e.q) };
+            this.light(m.x, m.y, m.z, 0x50ff60, 34, 0.22);
+            this.sprite(m.x, m.y, m.z, 0x7aff6a, 0.45, 1.0, 0.16, 1, false, p);
+            for (let i = 0; i < 10; i++) this.glows.add(m.x, m.y, m.z, dir.x * rnd(1, 4) + rnd(-0.8, 0.8), dir.y * rnd(1, 4) + rnd(-0.3, 0.9), dir.z * rnd(1, 4) + rnd(-0.8, 0.8), { color: i % 3 ? 0x58ff60 : 0xe8ffd8, size: rnd(0.03, 0.06) * dim, end: 0.005, life: rnd(0.2, 0.45), drag: 3 });
+            for (let i = 0; i < 2; i++) this.smoke.add(m.x, m.y, m.z, dir.x * rnd(0.3, 0.9), rnd(0.1, 0.4), dir.z * rnd(0.3, 0.9), { color: 0x3a8a40, size: 0.08, end: 0.5, life: rnd(0.7, 1.1), alpha: 0.25, drag: 2.5, gravity: -0.3, soft: true });
+            // Chips of bone spin out of the muzzle round the line of the shot.
+            this.boneChips(m.x + dir.x * 0.2, m.y + dir.y * 0.2, m.z + dir.z * 0.2, dir.x, dir.y, dir.z, 3, 5, 16);
+            continue;
+          }
           if (e.weapon === 'yeet') { this.light(m.x, m.y, m.z, 0x40b8ff, 40, 0.3); this.sprite(m.x, m.y, m.z, 0x60c8ff, 0.5, 1.2, 0.18, 1, false, p); continue; }
           if (e.weapon === 'ray') { this.light(m.x, m.y, m.z, 0xc0ff50, 30, 0.25); this.sprite(m.x, m.y, m.z, 0xd0ff70, 0.6, 1.1, 0.16, 1, false, p); continue; }
           const big = e.weapon === 'shotgun' || e.weapon === 'launcher', rifle = e.weapon === 'rifle';
@@ -516,14 +759,95 @@
           this.light(x, y + 0.3, z, 0xffffff, 320, 0.5);
           this.sprite(x, y, z, 0xffffff, 1.2, 7, 0.35, 1);
           this.sprite(x, y, z, 0xfff4d0, 2.5, 5, 0.6, 0.6);
-          this.burst(this.glows, x, y, z, 40, 6, { color: 0xffffff, size: 0.08, end: 0.01, life: 0.5, drag: 2 });
+          this.burst(this.glows, x, y, z, 60, 7, { color: 0xffffff, size: 0.09, end: 0.01, life: 0.6, drag: 2 });
+          this.wave(x, y, z, 3.5, 0.3, null, 0xffffff);
+          // The glare that hangs there a moment.
+          for (let i = 0; i < 18; i++) this.glows.add(x + rnd(-1.2, 1.2), y + rnd(-0.3, 1.2), z + rnd(-1.2, 1.2), rnd(-0.2, 0.2), rnd(0, 0.3), rnd(-0.2, 0.2), { color: 0xfffbe8, size: 0.35, end: 0.1, life: rnd(1.6, 2.6), alpha: 0.5 });
           for (let i = 0; i < 22; i++) {
             const a = Math.random() * TAU, v = rnd(1.5, 4.5);
             this.sparks.add(x, y, z, Math.cos(a) * v, rnd(0.5, 3.5), Math.sin(a) * v, { color: 0x7ad08a, life: rnd(0.3, 0.8), len: 0.025 });
           }
           for (let i = 0; i < 14; i++) this.smoke.add(x + rnd(-0.4, 0.4), y + rnd(-0.1, 0.4), z + rnd(-0.4, 0.4), rnd(-1.2, 1.2), rnd(0.2, 1), rnd(-1.2, 1.2), { color: 0xe8e6e0, size: 0.6, end: 2.6, life: rnd(1.5, 2.6), alpha: 0.55, drag: 1.6, gravity: -0.2, soft: true });
+        } else if (e.type === 'slate') {
+          // A roof slate shatters: shards, a puff of dust and a crack left on the floor.
+          this.burst(this.smoke, x, 0.15, z, 10, 2.2, { color: 0x7a7266, size: 0.3, end: 1.1, life: 1.2, alpha: 0.45, drag: 2.2, gravity: -0.3, soft: true });
+          for (let i = 0; i < 16; i++) { const a = Math.random() * TAU, v = rnd(1.5, 4); this.debris.add(x, 0.12, z, Math.cos(a) * v, rnd(1, 3.5), Math.sin(a) * v, { life: 2.2, floor: 0, r: 0.035, spin: 18, scale: 1.2 }); }
+          this.wave(x, 0.06, z, 1.9, 0.35, null, 0xb0a090);
+          this.decal(x, 0.012, z, 0, 1, 0, 0.9, true, 0x14110e, 0.55);
+          this.quakes.push({ x, z, k: 0.35 });
+        } else if (e.type === 'cartcrash') {
+          // The handcar piles into a bumper or a wall: sparks, splinters, a shock.
+          this.light(x, 0.8, z, 0xffb060, 120, 0.3);
+          for (let i = 0; i < 40; i++) { const a = Math.random() * TAU, v = rnd(2, 7); this.sparks.add(x, 0.4, z, Math.cos(a) * v - (e.ux || 0) * 2, rnd(1, 5), Math.sin(a) * v - (e.uy || 0) * 2, { color: 0xffc070, life: rnd(0.3, 0.9), len: 0.05 }); }
+          for (let i = 0; i < 14; i++) { const a = Math.random() * TAU, v = rnd(1.5, 5); this.debris.add(x, 0.4, z, Math.cos(a) * v, rnd(1.5, 4.5), Math.sin(a) * v, { life: 3, floor: 0, r: 0.05, spin: 14, scale: 1.6 }); }
+          this.burst(this.smoke, x, 0.4, z, 12, 2.6, { color: 0x6a6056, size: 0.4, end: 1.6, life: 1.4, alpha: 0.45, drag: 2, gravity: -0.3, soft: true });
+          this.wave(x, 0.1, z, 2.6, 0.4, null, 0xffb060);
+          this.quakes.push({ x, z, k: 0.6 });
+        } else if (e.type === 'carthit' || e.type === 'hookhit') {
+          this.burst(this.sparks, x, y, z, 24, 5, { color: 0xffd080, life: 0.5, len: 0.04 });
+          this.sprite(x, y, z, 0xffe0a0, 0.4, 1.4, 0.2, 0.9);
+          this.quakes.push({ x, z, k: 0.45 });
+        } else if (e.type === 'thud' || e.type === 'bonk') {
+          // A crate lands (or a barrel butts someone): a ring of dust.
+          for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; this.smoke.add(x + Math.cos(a) * 0.5, 0.08, z + Math.sin(a) * 0.5, Math.cos(a) * 1.6, 0.15, Math.sin(a) * 1.6, { color: 0x7a6e5e, size: 0.2, end: 0.7, life: 0.7, alpha: 0.4, drag: 3, soft: true }); }
+          if (e.type === 'thud') this.quakes.push({ x, z, k: 0.25 });
+        } else if (e.type === 'vent') {
+          this.wave(x, 0.1, z, (e.r || 90) * M * 1.1, 0.4, null, 0xffffff);
+          this.light(x, 1.2, z, 0xfff4e8, 40, 0.5);
+        } else if (e.type === 'cartwarn') {
+          this.light(x, 0.8, z, 0xfff0b0, 50, 1.2);
+        } else if (e.type === 'stir' || e.type === 'tremor') {
+          // A heavy groan through the building: the floor jumps a little everywhere.
+          for (const p of game.players) if (p.alive) this.quakes.push({ x: p.x * M, z: p.y * M, k: e.type === 'stir' ? 0.6 : 0.25 + 0.3 * (e.k || 0) });
+        } else if (e.type === 'boogie') {
+          this.discoBall(x, y, z, e.t || 3.8, (e.r || 175) * M);
+        } else if (e.type === 'dance') {
+          // A ring of neon pops round whoever is caught.
+          const p = game.players[e.id];
+          if (p) for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU; this.glows.add(p.x * M + Math.cos(a) * 0.3, (p.z + 10) * M, p.y * M + Math.sin(a) * 0.3, Math.cos(a) * 1.6, rnd(0.6, 2), Math.sin(a) * 1.6, { color: DISCO[i % DISCO.length], size: 0.1, end: 0.01, life: 0.7, drag: 1.5 }); }
+        } else if (e.type === 'bone') {
+          // Stripped to the bone: a shell of green light bursts off the body.
+          const p = game.players[e.id];
+          if (p) {
+            const cx = p.x * M, cz = p.y * M, base = (p.z || 0) * M;
+            for (let i = 0; i < 46; i++) {
+              const a = Math.random() * TAU, h = Math.random() * 1.75;
+              this.glows.add(cx + Math.cos(a) * 0.25, base + h, cz + Math.sin(a) * 0.25, Math.cos(a) * rnd(1, 3), rnd(0.2, 1.6), Math.sin(a) * rnd(1, 3), { color: i % 4 ? 0x4cff5a : 0xffffff, size: rnd(0.05, 0.11), end: 0.01, life: rnd(0.35, 0.7), drag: 2 });
+            }
+            this.wave(cx, base + 0.9, cz, 1.6, 0.25, null, 0x6aff6a);
+            this.boneChips(cx, base + 1.1, cz, e.dx || 0, 0.6, e.dy || 0, 14, 2.5, 10);
+          }
         } else if (e.type === 'stun') {
-          this.burst(this.glows, x, y, z, 14, 2, { color: 0xffde3a, size: 0.06, end: 0.01, life: 0.4, drag: 2 });
+          // A ring of gold stars round the head.
+          this.burst(this.glows, x, y, z, 26, 2.6, { color: 0xffde3a, size: 0.08, end: 0.01, life: 0.55, drag: 2 });
+          const p = game.players[e.id];
+          if (p) for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; this.glows.add(p.x * M + Math.cos(a) * 0.25, (p.z + 76) * M, p.y * M + Math.sin(a) * 0.25, -Math.sin(a) * 1.2, 0.1, Math.cos(a) * 1.2, { color: 0xfff2a0, size: 0.07, end: 0.02, life: 0.7 }); }
+        } else if (e.type === 'link') {
+          this.burst(this.glows, x, y, z, 10 + 6 * (e.n || 1), 1.8, { color: 0xffde3a, size: 0.05, end: 0.01, life: 0.35, drag: 2 });
+          this.burst(this.smoke, x, y, z, 5, 1.4, { color: 0xb02820, size: 0.05, end: 0.02, life: 0.35, gravity: 6, alpha: 0.8 });
+        } else if (e.type === 'clink') {
+          this.burst(this.glows, x, y, z, 8, 2, { color: 0xd8ffe0, size: 0.03, end: 0.005, life: 0.2, drag: 3 });
+        } else if (e.type === 'howl') {
+          // The howl: a blue bolt with rings rolling down it and the wolf's head rushing out.
+          const a = this.muzzle(game.players[e.id]);
+          const b = new this.THREE.Vector3(e.x2 * M, e.z2 * M, e.y2 * M);
+          const dir = this.beam(a, b, [0xf0fbff, 0x5fd8ff, 0x1a5aff, 0x8ae8ff, 0xc8f2ff, 0x5fd8ff, 0x40b8ff]);
+          if (dir) {
+            const len = a.distanceTo(b);
+            for (let i = 0; i < 4; i++) {
+              const d = Math.min(len, 0.6 + i * len / 4);
+              this.wave(a.x + dir.x * d, a.y + dir.y * d, a.z + dir.z * d, 0.6 + i * 0.35, 0.35 + i * 0.08, dir, 0x5fd8ff);
+            }
+            this.wolfRush(a, b);
+          }
+          this.light(a.x, a.y, a.z, 0x40b8ff, 90, 0.35);
+          if (e.hit) this.sprite(b.x, b.y, b.z, 0xffffff, 0.8, 2.6, 0.3);
+        } else if (e.type === 'yeetland') {
+          this.wave(x, 0.08, z, 3.2, 0.5, null, 0x5fd8ff);
+          this.wave(x, 0.12, z, 1.8, 0.35, null, 0xffffff);
+          for (let i = 0; i < 20; i++) this.smoke.add(x + rnd(-0.3, 0.3), 0.1, z + rnd(-0.3, 0.3), rnd(-3, 3), rnd(0.2, 1), rnd(-3, 3), { color: 0x6c645a, size: 0.3, end: 1.2, life: 1, alpha: 0.4, drag: 2, soft: true });
+          this.burst(this.glows, x, 0.3, z, 30, 4, { color: 0x8ae8ff, size: 0.08, end: 0.01, life: 0.6, gravity: 6, floor: true });
+          this.quakes.push({ x, z, k: 0.8 });
         } else if (e.type === 'yeet') {
           // A blue column where they stood, and another where they land.
           for (const [px, pz] of [[x, z], [(e.x2 || 0) * M, (e.y2 || 0) * M]]) {
@@ -652,15 +976,17 @@
       this.quakes.push({ x, z, k: 1 });
     }
 
-    beam(a, b) {
+    // pal: [core, mid, outer, sparks] colours; the ray gun's lime by default.
+    beam(a, b, pal) {
       const THREE = this.THREE;
+      const P = pal || [0xf4ffe0, 0xb6ff38, 0x4fd018, 0xb6ff38, 0xd4ff80, 0xc6ff4f, 0xa0ff40];
       const dir = new THREE.Vector3().subVectors(b, a), len = dir.length();
       if (len < 0.05) return;
       dir.multiplyScalar(1 / len);
       const group = new THREE.Group();
       group.position.copy(a).addScaledVector(dir, len / 2);
       group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-      const layers = [[0xf4ffe0, 0.018, 1], [0xb6ff38, 0.055, 0.75], [0x4fd018, 0.15, 0.28]].map(([color, radius, alpha]) => {
+      const layers = [[P[0], 0.018, 1], [P[1], 0.055, 0.75], [P[2], 0.15, 0.28]].map(([color, radius, alpha]) => {
         const m = new THREE.Mesh(this.beamGeo, this.additive(color, alpha));
         m.scale.set(radius, len, radius);
         m.frustumCulled = false;
@@ -674,11 +1000,12 @@
       for (let i = 0; i < n; i++) {
         const d = (i / n) * len, ang = d * 5.2;
         const ox = u.x * Math.cos(ang) + v.x * Math.sin(ang), oy = u.y * Math.cos(ang) + v.y * Math.sin(ang), oz = u.z * Math.cos(ang) + v.z * Math.sin(ang);
-        this.glows.add(a.x + dir.x * d + ox * 0.1, a.y + dir.y * d + oy * 0.1, a.z + dir.z * d + oz * 0.1, ox * 0.35, oy * 0.35, oz * 0.35, { color: 0xb6ff38, size: 0.055, end: 0.01, life: rnd(0.3, 0.7), alpha: 0.9 });
+        this.glows.add(a.x + dir.x * d + ox * 0.1, a.y + dir.y * d + oy * 0.1, a.z + dir.z * d + oz * 0.1, ox * 0.35, oy * 0.35, oz * 0.35, { color: P[3], size: 0.055, end: 0.01, life: rnd(0.3, 0.7), alpha: 0.9 });
       }
-      this.sprite(b.x, b.y, b.z, 0xd4ff80, 0.5, 1.6, 0.3);
-      this.burst(this.glows, b.x, b.y, b.z, 24, 4, { color: 0xc6ff4f, size: 0.07, life: 0.4, gravity: 7 });
-      this.light(b.x - dir.x * 0.3, b.y + 0.2, b.z - dir.z * 0.3, 0xa0ff40, 60, 0.3);
+      this.sprite(b.x, b.y, b.z, P[4], 0.5, 1.6, 0.3);
+      this.burst(this.glows, b.x, b.y, b.z, 24, 4, { color: P[5], size: 0.07, life: 0.4, gravity: 7 });
+      this.light(b.x - dir.x * 0.3, b.y + 0.2, b.z - dir.z * 0.3, P[6], 60, 0.3);
+      return dir;
     }
 
     tracer(i, ax, ay, az, bx, by, bz, width, color, alpha) {
@@ -697,7 +1024,9 @@
     update(game, dt) {
       const M = RH.M;
       let used = 0, rocket = 0, ball = 0;
-      const lootUsed = { stay: 0, bottle: 0, yeet: 0 };
+      const lootUsed = { stay: 0, bottle: 0, boogie: 0, yeet: 0, bone: 0 };
+      this.time = (this.time || 0) + dt;
+      if (this.kit && RH.loot) { this.stepRushes(dt); this.stepMarkers(game, dt); this.stepDiscos(game, dt); this.stepChips(dt); }
       for (const p of game.players) {
         // Energy drawn into the muzzle while the blast winds up.
         if (!p.alive || p.charge <= 0 || game.weaponOf(p) !== 'knol') continue;
@@ -731,7 +1060,7 @@
           for (let i = 0; i < 4; i++) this.glows.add(x - ux * i * 0.28, y - uy * i * 0.28, z - uz * i * 0.28, rnd(-1, 1), rnd(-1, 1), rnd(-1, 1), { color: i % 2 ? 0xff2010 : 0xff6a40, size: 0.22, end: 0.02, life: 0.3 });
           continue;
         }
-        if (b.type === 'stay' || b.type === 'bottle' || b.type === 'yeet') {
+        if (b.type === 'stay' || b.type === 'bottle' || b.type === 'boogie' || b.type === 'yeet' || b.type === 'bone') {
           // Loot projectiles: eyeballs, bottles and wolf bolts, each from its own small pool.
           const pool = this.lootPool(b.type), n = lootUsed[b.type]++;
           const g = pool[n] || (pool[n] = this.lootMesh(b.type));
@@ -740,7 +1069,31 @@
           g.position.set(x, y, z);
           g.lookAt(x + ux, y + uy, z + uz);
           if (g.userData.tumble) g.userData.tumble.rotation.z = (game.time - b.born) * 14;
-          if (b.type === 'yeet') {
+          if (g.userData.spin) g.rotateZ((game.time - b.born) * 18);
+          if (g.userData.live) {
+            // The ball tumbles end over end, lights already going, shedding neon sparks.
+            g.userData.live.rotation.set((game.time - b.born) * 9, (game.time - b.born) * 5, 0);
+            g.userData.live.userData.tick(dt, { time: game.time });
+            if (Math.random() < dt * 40) this.glows.add(x, y, z, rnd(-0.4, 0.4), rnd(-0.2, 0.4), rnd(-0.4, 0.4), { color: DISCO[Math.floor(Math.random() * DISCO.length)], size: 0.07, end: 0.01, life: 0.35 });
+          }
+          if (g.userData.skull) {
+            // The skull howls along: jaw snapping, ghost fire flickering behind, a green wake.
+            const k = g.userData.skull, age = game.time - b.born;
+            k.jaw.rotation.z = -(0.3 + Math.abs(Math.sin(age * 24)) * 0.6);
+            k.head.rotation.x = Math.sin(age * 9) * 0.25;
+            k.tail.scale.set(0.8 + Math.random() * 0.4, 1 + Math.random() * 0.5, 0.8 + Math.random() * 0.4);
+            k.tail2.scale.set(0.7 + Math.random() * 0.5, 1 + Math.random() * 0.6, 0.7 + Math.random() * 0.5);
+            k.core.scale.setScalar(0.85 + Math.random() * 0.3);
+            // The bones spiral round it and trail back along the flight.
+            for (const q of k.bits) {
+              const a = q.a + age * 11;
+              q.m.position.set(Math.cos(a) * q.r, Math.sin(a) * q.r, q.z + Math.sin(age * 7 + q.a) * 0.03);
+              q.m.rotation.set(age * q.s.x, age * q.s.y, age * q.s.z);
+            }
+            g.scale.setScalar(Math.min(1, 0.4 + travelled / 2.5));
+            this.light(x, y, z, 0x48ff58, 22, 0.08);
+            for (let i = 0; i < 2; i++) this.glows.add(x - ux * i * 0.25, y - uy * i * 0.25, z - uz * i * 0.25, rnd(-0.4, 0.4), rnd(0, 0.6), rnd(-0.4, 0.4), { color: i ? 0x30e848 : 0xb8ffb0, size: 0.12, end: 0.01, life: 0.35 });
+          } else if (b.type === 'yeet') {
             this.light(x, y, z, 0x40b8ff, 24, 0.08);
             for (let i = 0; i < 2; i++) this.glows.add(x - ux * i * 0.3, y - uy * i * 0.3, z - uz * i * 0.3, rnd(-0.5, 0.5), rnd(-0.5, 0.5), rnd(-0.5, 0.5), { color: i ? 0x2a70ff : 0x8ae8ff, size: 0.16, end: 0.02, life: 0.3 });
           } else if (b.type === 'stay' && Math.random() < dt * 30) {
@@ -851,7 +1204,8 @@
     shakeAt(x, z) {
       let s = 0;
       for (const q of this.quakes) s = Math.max(s, q.k * Math.max(0, 1 - Math.hypot(q.x - x, q.z - z) / 14));
-      return s;
+      // The waking roundhouse shakes everywhere at once (set by src/haunt.js).
+      return Math.max(s, this.tremor || 0);
     }
   }
 

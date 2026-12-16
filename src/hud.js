@@ -48,6 +48,27 @@
 .pane .ammo .rl i { display: block; height: 100%; width: 0; background: var(--enamel); }
 .pane .ammo.reloading .rl { opacity: 1; }
 .pane .ammo.reloading .n { color: #8a8070; }
+.pane .slots { position: absolute; right: 12px; bottom: 116px; display: flex; gap: 6px; pointer-events: none; }
+.pane.narrow .slots { bottom: 98px; }
+.pane .slots div { position: relative; min-width: 86px; padding: 4px 9px 5px 22px; background: var(--grain), var(--iron); border: 2px solid #3a332d; color: #8d8270; font: 400 13px/1 var(--display); text-transform: uppercase; white-space: nowrap; transform: translateY(0) scale(.94); transform-origin: 50% 100%; transition: transform .16s cubic-bezier(.3,1.6,.5,1), color .12s, border-color .12s, opacity .12s; opacity: .72; }
+.pane .slots div b { position: absolute; left: 6px; top: 4px; font: 400 12px/1 var(--display); color: #6a6052; }
+.pane .slots div i { display: block; height: 2px; margin-top: 4px; background: #0b0a09; }
+.pane .slots div i u { display: block; height: 100%; background: currentColor; }
+.pane .slots div.on { color: #f6f0da; border-color: var(--team); opacity: 1; transform: translateY(-4px) scale(1); }
+.pane .slots div.on b { color: var(--team); }
+.pane .slots div.flash { animation: slotflash .35s ease-out; }
+@keyframes slotflash { 0% { background-color: rgba(255,240,200,.5); } 100% { background-color: transparent; } }
+.pane .chip { display: none; }
+.pane .heat { position: absolute; right: 12px; bottom: 152px; display: none; align-items: center; gap: 6px; pointer-events: none; font: 400 12px/1 var(--display); color: #b9a98a; text-transform: uppercase; letter-spacing: .06em; }
+.pane.narrow .heat { bottom: 132px; }
+.pane .heat.on { display: flex; }
+.pane .heat span { display: flex; gap: 3px; }
+.pane .heat span i { width: 10px; height: 10px; background: #1a1612; border: 1px solid #3a332d; transform: skewX(-12deg); }
+.pane .heat span i.lit { background: #ff8a2a; border-color: #ffb46a; box-shadow: 0 0 6px rgba(255,120,30,.7); }
+.pane .heat.max span i.lit { background: #ff2a1c; border-color: #ff7a5a; animation: heatpulse .5s ease-in-out infinite alternate; }
+.pane .heat.shake { animation: heatshake .12s linear infinite; }
+@keyframes heatpulse { from { opacity: .6; } to { opacity: 1; } }
+@keyframes heatshake { 0% { transform: translate(0,0); } 25% { transform: translate(-2px,1px); } 50% { transform: translate(1px,-1px); } 75% { transform: translate(2px,1px); } 100% { transform: translate(0,0); } }
 `;
   let styled = false;
   function addStyle() {
@@ -60,7 +81,7 @@
   }
 
   // How much each shot opens the crosshair, in pixels.
-  const KICK_PX = { pistol: 5, smg: 2.6, shotgun: 12, rifle: 10, launcher: 12, ray: 9, knol: 14, stay: 6, bottle: 2, yeet: 10 };
+  const KICK_PX = { pistol: 5, smg: 2.6, shotgun: 12, rifle: 10, launcher: 12, ray: 9, knol: 14, stay: 6, bottle: 2, boogie: 2, yeet: 10, bone: 8 };
 
   // The plan keeps the arena's shape; a wider or taller map is fitted inside the same box.
   const planScale = (arena) => Math.min(MAP_W / arena.w, MAP_H / arena.h);
@@ -133,6 +154,22 @@
         // Stay Connected: a dizzy tint for the split second you are stunned.
         const stun = el('', node);
         stun.style.cssText = 'position:absolute;inset:0;box-shadow:inset 0 0 120px 30px rgba(255,214,40,.55);opacity:0;pointer-events:none;z-index:4';
+        // Booget bomb: coloured light washes round the edges on the beat, and the word bounces.
+        // The roundhouse's mood: five pips that fill as the building wakes up.
+        const heat = el('heat', node);
+        el('', heat, 'b').textContent = 'Roundhouse';
+        const pipBox = el('', heat, 'span');
+        const pips = [0, 1, 2, 3, 4].map(() => el('', pipBox, 'i'));
+        const disco = el('', node);
+        disco.style.cssText = 'position:absolute;inset:0;opacity:0;pointer-events:none;z-index:4;mix-blend-mode:screen';
+        const danceTag = el('', node);
+        danceTag.style.cssText = "position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);font:900 46px/1 'Arial Black',Impact,sans-serif;letter-spacing:.08em;color:#fff;opacity:0;pointer-events:none;z-index:6;text-shadow:0 0 12px #ff2bd6,0 0 26px #29f0ff,3px 3px 0 #000";
+        danceTag.textContent = 'DANCE!';
+        // Skeleton Gun: a green x-ray wash with scan lines, and a rattling caption.
+        const xray = el('', node);
+        xray.style.cssText = 'position:absolute;inset:0;opacity:0;pointer-events:none;z-index:4;mix-blend-mode:screen';
+        const boneTag = el('', node);
+        boneTag.style.cssText = "position:absolute;left:50%;top:26%;transform:translate(-50%,-50%);font:900 42px/1 'Arial Black',Impact,sans-serif;letter-spacing:.12em;color:#d8ffc8;opacity:0;pointer-events:none;z-index:6;text-align:center;text-shadow:0 0 10px #3cff5a,0 0 26px #1a8a2a,3px 3px 0 #000";
         const cross = el('cross', node);
         for (let i = 0; i < 4; i++) el('', cross, 'i');
         el('', cross, 'b');
@@ -159,9 +196,18 @@
         const reloadBar = el('', el('rl', ammo, 'span'), 'i');
         const chip = el('chip', node);
         const feed = el('feed', node);
+        // The two weapon slots: what each holds, which is in hand, how full it is.
+        const slots = el('slots', node);
+        const slotEls = [0, 1].map((i) => {
+          const d = el('', slots);
+          el('', d, 'b').textContent = String(i + 1);
+          const name = el('', d, 'span');
+          const fill = el('', el('', d, 'i'), 'u');
+          return { d, name, fill, key: '' };
+        });
         return {
-          id: info.id, name: info.name, swapKey: info.swapKey, switchKey: info.switchKey, scope, reserve, chip, node, vig, blind, stun, cross, mark, arcs: [], arcRoot: arcs, nums, numbers: [], map, g: map.getContext('2d'), banner, bannerTop, bannerSub, prompt, hpn, bar, dash, count, gun, hurt: 0, markT: 0, bannerT: 0, toast: '', toastT: 0,
-          ammo, reloadBar, feed, lines: [], markDur: 0.2, markKind: '', gap: 8, kick: 0, hot: 0, state: {},
+          id: info.id, name: info.name, swapKey: info.swapKey, switchKey: info.switchKey, scope, reserve, chip, node, vig, blind, stun, disco, danceTag, xray, boneTag, heat, pips, cross, mark, arcs: [], arcRoot: arcs, nums, numbers: [], map, g: map.getContext('2d'), banner, bannerTop, bannerSub, prompt, hpn, bar, dash, count, gun, hurt: 0, markT: 0, bannerT: 0, toast: '', toastT: 0,
+          ammo, reloadBar, feed, slotEls, lastSwitch: -9, lines: [], markDur: 0.2, markKind: '', gap: 8, kick: 0, hot: 0, state: {},
         };
       });
     }
@@ -226,7 +272,8 @@
               n.node.className = n.head ? 'head' : '';
             }
           } else if (e.type === 'death') {
-            const weapon = e.weapon === 'blast' ? 'Blast' : RH.WEAPONS[e.weapon].name;
+            const hazard = RH.HAZARD_NAMES && RH.HAZARD_NAMES[e.weapon];
+            const weapon = e.weapon === 'blast' ? 'Blast' : hazard || (RH.WEAPONS[e.weapon] ? RH.WEAPONS[e.weapon].name : String(e.weapon || ''));
             this.feedLine(pane, e, names, weapon);
             if (e.by === pane.id && !e.self) {
               pane.markKind = 'kill';
@@ -234,11 +281,20 @@
               pane.mark.classList.remove('head');
               pane.mark.classList.add('kill');
             }
-            if (e.id === pane.id) this.banner(pane, e.self ? 'Own goal' : 'Down', e.self ? 'Point to ' + names[e.by] : `${names[e.by]} · ${weapon}`, 2.4);
+            if (e.id === pane.id) this.banner(pane, hazard ? 'The roundhouse' : e.self ? 'Own goal' : 'Down', hazard ? `${weapon} · point to ${names[e.by]}` : e.self ? 'Point to ' + names[e.by] : `${names[e.by]} · ${weapon}`, 2.4);
             else if (e.by === pane.id) this.banner(pane, e.self ? 'Free point' : 'Kill', e.head ? 'Headshot' : weapon, 1.4);
+          } else if (e.type === 'stir') {
+            const STIR = [
+              ['The roundhouse stirs', 'Watch the roof'],
+              ['It is waking up', 'Steam in the sheds · handcars on the lines'],
+              ['It wants you dead', 'Hooks swinging · the crates are hungry'],
+              ['Full steam', 'Nothing in here is on your side'],
+            ][(e.stage || 1) - 1];
+            if (STIR) this.banner(pane, STIR[0], STIR[1], 3);
           } else if (e.type === 'pickup' && e.id === pane.id) {
-            pane.toast = e.item === 'knol' ? `${RH.LABEL.knol}  ·  ${pane.switchKey} to switch` : RH.LABEL[e.item];
-            pane.toastT = e.item === 'knol' ? 2.6 : 1.1;
+            const mine = game.players[pane.id], inHand = mine.weapon && mine.weapon.type === e.item;
+            pane.toast = e.item === 'medkit' || inHand ? RH.LABEL[e.item] : `${RH.LABEL[e.item]}  ·  ${pane.switchKey} / wheel to switch`;
+            pane.toastT = inHand ? 1.1 : 2.2;
           } else if (e.type === 'knolhit' && e.id === pane.id) {
             pane.toast = 'Blast landed  ·  recharge 5s';
             pane.toastT = 1.6;
@@ -290,11 +346,68 @@
         // Blinded: white that holds, then fades over the last second and a half.
         pane.blind.style.opacity = me.alive && me.blind > 0 ? Math.min(1, me.blind / 1.5).toFixed(3) : 0;
         pane.stun.style.opacity = me.alive && me.stun > 0 ? Math.min(1, me.stun / 0.2).toFixed(2) : 0;
+        // The roundhouse gauge: shown once the building has started to stir.
+        const hz = game.hz, heatK = hz ? hz.heat : 0;
+        if (hz && heatK > 0) {
+          const lit = Math.min(5, Math.ceil(heatK * 5 - 0.0001));
+          if (pane.heatLit !== lit) { pane.heatLit = lit; pane.pips.forEach((p, i) => p.classList.toggle('lit', i < lit)); }
+          pane.heat.classList.add('on');
+          pane.heat.classList.toggle('max', heatK >= 1);
+          pane.heat.classList.toggle('shake', hz.tremor > 0);
+        } else if (pane.heat.classList.contains('on')) pane.heat.classList.remove('on');
+        const dancing = me.alive && me.dance > 0;
+        if (dancing) {
+          const NE = ['255,43,214', '41,240,255', '157,255,46', '255,232,58', '138,75,255'];
+          const beat = game.time * 4.1, n = Math.floor(beat) % NE.length, pulse = 1 - (beat % 1);
+          const c0 = NE[n], c1 = NE[(n + 2) % NE.length];
+          pane.disco.style.background = `radial-gradient(ellipse at ${30 + 40 * Math.sin(game.time * 2.05)}% 100%, rgba(${c0},.55) 0%, transparent 55%), radial-gradient(ellipse at ${70 - 40 * Math.sin(game.time * 2.05)}% 0%, rgba(${c1},.45) 0%, transparent 50%)`;
+          pane.disco.style.boxShadow = `inset 0 0 ${90 + 60 * pulse}px ${20 + 20 * pulse}px rgba(${c0},.6)`;
+          pane.disco.style.opacity = Math.min(1, me.dance * 2.5).toFixed(2);
+          pane.danceTag.style.opacity = Math.min(1, me.dance * 2.5).toFixed(2);
+          pane.danceTag.style.transform = `translate(-50%,-50%) scale(${(1 + 0.12 * pulse).toFixed(3)}) rotate(${(Math.sin(game.time * Math.PI * 2.05) * 8).toFixed(1)}deg)`;
+          pane.danceTag.style.color = `rgb(${c1})`;
+          const MOVES = ['DISCO', 'RUNNING MAN', 'ROBOT', 'WAVE', 'HYPE'];
+          const move = MOVES[((me.danceMove | 0) + Math.floor(Math.max(0, (me.danceLen || 0) - me.dance) / 2.4)) % 5];
+          const html = 'DANCE! ' + Math.ceil(me.dance) + '<div style="font-size:20px;margin-top:8px;letter-spacing:.3em">' + move + '</div>';
+          if (pane.danceHtml !== html) { pane.danceHtml = html; pane.danceTag.innerHTML = html; }
+          pane.danceTag.style.textAlign = 'center';
+          pane.cross.style.opacity = 0;
+        } else if (pane.wasDancing) { pane.disco.style.opacity = 0; pane.danceTag.style.opacity = 0; pane.cross.style.opacity = ''; }
+        pane.wasDancing = dancing;
+        const boned = me.alive && me.bone > 0;
+        if (boned) {
+          const L = me.boneLen || 1.75, t = L - me.bone, rising = me.bone < 0.68;
+          const fade = Math.min(1, t * 8, me.bone * 6);
+          const flash = Math.max(0, 1 - t * 3);
+          pane.xray.style.background = `repeating-linear-gradient(0deg, rgba(60,255,90,.10) 0 2px, transparent 2px 5px), radial-gradient(ellipse at 50% 60%, transparent 35%, rgba(40,255,80,${(0.35 + flash * 0.4).toFixed(2)}) 100%)`;
+          pane.xray.style.backgroundPosition = `0 ${((game.time * 60) % 5).toFixed(1)}px, 0 0`;
+          pane.xray.style.opacity = fade.toFixed(2);
+          const html = rising ? 'PULL YOURSELF<br>TOGETHER' : 'SKELETONIZED';
+          if (pane.boneHtml !== html) { pane.boneHtml = html; pane.boneTag.innerHTML = html; }
+          const rattle = rising ? 3 : 6 * (1 - t / L) + 1.5;
+          pane.boneTag.style.opacity = fade.toFixed(2);
+          pane.boneTag.style.transform = `translate(calc(-50% + ${((Math.random() - 0.5) * rattle).toFixed(1)}px), calc(-50% + ${((Math.random() - 0.5) * rattle).toFixed(1)}px)) scale(${(1 + flash * 0.25).toFixed(3)})`;
+          pane.cross.style.opacity = 0;
+        } else if (pane.wasBoned) { pane.xray.style.opacity = 0; pane.boneTag.style.opacity = 0; if (!dancing) pane.cross.style.opacity = ''; }
+        pane.wasBoned = boned;
         text(pane.gun, w.name);
         text(pane.reserve, power || (me.weapon && !w.mag) ? '' : me.weapon ? '/ ' + (me.weapon.ammo - me.weapon.mag) : '/ ∞');
-        const chip = me.alive && me.blaster && !power;
-        text(pane.chip, chip ? `${pane.switchKey}  Knol-powerblast  ${wait}` : '');
-        pane.chip.style.opacity = chip ? 1 : 0;
+        // Slots: name, a fill bar (ammo, or the Knol's recharge) and which one is up.
+        pane.slotEls.forEach((s, i) => {
+          const wp = me.slots && me.slots[i];
+          const t = wp ? wp.type : 'pistol';
+          const name = t === 'knol' ? 'Knol' : RH.WEAPONS[t].name;
+          text(s.name, name);
+          const full = t === 'knol' ? 1 - me.blastCool / me.blastTotal : wp ? wp.ammo / RH.WEAPONS[t].ammo : 1;
+          s.fill.style.width = (RH.clamp(full, 0, 1) * 100).toFixed(0) + '%';
+          s.d.style.color = me.active === i ? '' : RH.ITEM_COLOR[t] ? RH.ITEM_COLOR[t] + 'aa' : '';
+          s.d.classList.toggle('on', me.active === i);
+        });
+        if (me.switchAt !== pane.lastSwitch) {
+          pane.lastSwitch = me.switchAt;
+          const s = pane.slotEls[me.active];
+          if (s) { s.d.classList.remove('flash'); void s.d.offsetWidth; s.d.classList.add('flash'); }
+        }
         pane.node.classList.toggle('dead', !me.alive);
 
         pane.hurt = Math.max(0, pane.hurt - dt * 1.5);
@@ -378,11 +491,12 @@
         pane.toastT = Math.max(0, pane.toastT - dt);
         let prompt = pane.toastT > 0 ? pane.toast : '';
         if (!prompt && reloading) prompt = 'Reloading';
-        if (me.alive && me.weapon) {
+        // Both slots full: E trades the gun in hand.
+        if (me.alive && me.slots && me.slots[0] && me.slots[1]) {
           for (const k of game.pickups) {
-            if (!k.active || k.gone || k.item === 'medkit' || k.item === 'knol' || k.item === me.weapon.type) continue;
+            if (!k.active || k.gone || k.item === 'medkit' || RH.hasType(me, k.item)) continue;
             if (RH.hypot(k.x - me.x, k.y - me.y) > RH.PICK_R) continue;
-            prompt = `${pane.swapKey}  Take ${RH.LABEL[k.item]}`;
+            prompt = `${pane.swapKey}  Take ${RH.LABEL[k.item]}  ·  drops ${RH.LABEL[me.weapon.type] || ''}`;
           }
         }
         if (!prompt && this.arena.turntable && game.turntable.state !== 'idle' && RH.hypot(me.x, me.y) < this.arena.turntable.radius + 70) prompt = 'Table turning';
@@ -409,7 +523,7 @@
       for (const p of game.pickups) {
         if (!p.active || p.gone) continue;
         g.fillStyle = p.item === 'knol' ? '#ff2a1c' : p.item === 'medkit' ? '#ff5a48' : RH.ITEM_COLOR[p.item] || '#ffd27a';
-        const s = p.item === 'ray' || p.item === 'knol' || p.item === 'stay' || p.item === 'yeet' ? 8 : 5;
+        const s = p.item === 'ray' || p.item === 'knol' || p.item === 'stay' || p.item === 'yeet' || p.item === 'bone' ? 8 : 5;
         g.fillRect(p.x * k - s / 2, p.y * k - s / 2, s, s);
       }
       // Firing gives your position away.

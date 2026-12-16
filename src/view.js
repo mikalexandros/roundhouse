@@ -39,7 +39,9 @@
     ray:      { w: 16, back: 0.05, up: 0.01, side: 0.004, pitch: 0.13, yaw: 0.02, roll: 0.05, camP: 0.012, camY: 0.002, camR: 0.008 },
     stay:     { w: 22, back: 0.03, up: 0.008, side: 0.006, pitch: 0.1, yaw: 0.03, roll: 0.07, camP: 0.005, camY: 0.002, camR: 0.004 },
     bottle:   { w: 12, back: -0.06, up: 0.05, side: 0.0, pitch: -0.3, yaw: 0.0, roll: 0.05, camP: 0.002, camY: 0, camR: 0 },
+    boogie:   { w: 11, back: -0.05, up: 0.06, side: 0.0, pitch: -0.25, yaw: 0.0, roll: -0.08, camP: 0.002, camY: 0, camR: 0 },
     yeet:     { w: 14, back: 0.07, up: 0.016, side: 0.004, pitch: 0.18, yaw: 0.02, roll: 0.06, camP: 0.016, camY: 0.003, camR: 0.01 },
+    bone:     { w: 17, back: 0.06, up: 0.016, side: 0.006, pitch: 0.2, yaw: 0.03, roll: 0.09, camP: 0.012, camY: 0.003, camR: 0.008 },
     knol:     { w: 10, back: 0.13, up: 0.04, side: 0.01, pitch: 0.32, yaw: 0.05, roll: 0.1, camP: 0.035, camY: 0.006, camR: 0.02 },
   };
   // Magazine reloads: how far the gun rolls and tips to show the well, and where the free hand goes.
@@ -53,7 +55,7 @@
   const ADS = {
     pistol: { z: -0.5, near: 0 }, smg: { z: -0.56, near: 0.38 }, shotgun: { z: -0.54, near: 0.31 }, rifle: { z: -0.54, near: 0.3 },
     launcher: { z: -0.64, near: 0.56 }, ray: { z: -0.6, near: 0 }, knol: { z: -0.56, near: 0 },
-    stay: { z: -0.5, near: 0 }, bottle: { z: -0.48, near: 0 }, yeet: { z: -0.6, near: 0 },
+    stay: { z: -0.5, near: 0 }, bottle: { z: -0.48, near: 0 }, boogie: { z: -0.48, near: 0 }, yeet: { z: -0.6, near: 0 }, bone: { z: -0.56, near: 0 },
   };
   // Reload/animation channels: gun x y z, pitch yaw roll, free hand x y z, trigger hand x y z.
   const CH = 12;
@@ -137,6 +139,10 @@
         return f;
       });
       this.fx = new RH.Effects(THREE, this.scene, this.world.kit);
+      // The roundhouse's moving hazards (src/haunt.js); the beach has none.
+      // Skeleton Gun victims (src/bones.js).
+      this.boneView = RH.BoneView ? new RH.BoneView(THREE, this.scene, this.world.kit, this.fx) : null;
+      this.haunt = RH.HazardView && (arena.theme || 'roundhouse') === 'roundhouse' && arena.turntable ? new RH.HazardView(THREE, this.scene, this.world.kit, arena, this.world, this.fx) : null;
       this.pickups.clear();
     }
 
@@ -230,7 +236,7 @@
       const group = new THREE.Group();
       const gun = RH.models.weapon(kit, type);
       // Guns are drawn smaller in hand so they do not fill the view.
-      const size = { pistol: 0.86, smg: 0.74, shotgun: 0.74, rifle: 0.7, launcher: 0.68, ray: 0.66, knol: 0.58, stay: 0.86, bottle: 0.9, yeet: 0.64 }[type] || 0.74;
+      const size = { pistol: 0.86, smg: 0.74, shotgun: 0.74, rifle: 0.7, launcher: 0.68, ray: 0.66, knol: 0.58, stay: 0.86, bottle: 0.9, boogie: 0.9, yeet: 0.64, bone: 0.72 }[type] || 0.74;
       gun.scale.setScalar(size);
       group.add(gun);
       const up = new THREE.Vector3(0, 1, 0);
@@ -256,13 +262,15 @@
       arm(-0.025 * size, -0.06 * size, 0.008, -1, -0.5, 0.42);
       into = support;
       if (type === 'knol') arm(0.25 * size, -0.12 * size, -0.012, -0.75, -0.55, -0.8);
-      else if (type === 'pistol' || type === 'ray' || type === 'yeet' || type === 'bottle' || type === 'stay') arm(-0.01 * size, -0.09 * size, -0.032, -0.75, -0.52, -0.82);
+      else if (type === 'pistol' || type === 'ray' || type === 'yeet' || type === 'bottle' || type === 'boogie' || type === 'stay') arm(-0.01 * size, -0.09 * size, -0.032, -0.75, -0.52, -0.82);
+      else if (type === 'bone') arm(0.12 * size, -0.07 * size, -0.014, -0.75, -0.55, -0.8);
       else arm((type === 'launcher' ? 0.24 : 0.28) * size, -0.035 * size, -0.012, -0.75, -0.55, -0.8);
       group.rotation.y = Math.PI / 2;
       group.userData.muzzle = gun.userData.muzzle * size;
       group.userData.bore = gun.userData.height * size;
       group.userData.sight = gun.userData.sight * size;
       group.userData.animate = gun.userData.animate;
+      group.userData.tick = gun.userData.tick;
       group.userData.limbs = limbs;
       group.userData.main = main;
       group.userData.support = support;
@@ -296,6 +304,7 @@
 
     reset() {
       this.fx.clear();
+      if (this.boneView) this.boneView.clear();
       for (const p of this.pickups.values()) this.scene.remove(p.root);
       this.pickups.clear();
       for (const f of this.fighters) f.revive();
@@ -330,6 +339,7 @@
         p.fill.material.opacity = on ? 0.16 + 0.08 * Math.sin(this.time * 4) : 0.14;
         const model = p.spin.children[0];
         if (model.userData.animate) model.userData.animate(dt, 1, 0);
+        if (model.userData.tick) model.userData.tick(dt, { time: this.time });
         if (on) {
           p.spin.rotation.y += dt * 1.4;
           p.spin.position.y = 0.72 + Math.sin(this.time * 2.4 + k.id) * 0.06;
@@ -404,6 +414,137 @@
       }
       eye.prevCool = p.blastCool;
 
+      const since = game.time - p.shotAt, fired = p.alive && p.shotType === vt;
+
+      // Stay Connected: the gun that fired rocks its own side; a reload tips both back to load eyes.
+      if (vt === 'stay' && fired && since < 0.32) {
+        const k = 1 - since / 0.32, side = p.hand ? 1 : -1;
+        o[5] += side * 0.06 * k * k; o[4] += side * 0.025 * k; o[0] += side * 0.005 * k * k;
+      }
+      // Skeleton Gun: the shot rattles through the bones and into the hands, a shudder that dies away.
+      if (vt === 'bone' && fired && since < 0.5) {
+        const k = 1 - since / 0.5;
+        o[5] += Math.sin(since * 62) * 0.025 * k; o[4] += Math.sin(since * 47 + 1) * 0.01 * k; o[3] += 0.05 * k * k;
+      }
+      if (vt === 'stay' && reloading) {
+        const tip = hump(rt, 0.02, 0.92);
+        o[3] += 0.42 * tip; o[1] += 0.035 * tip; o[2] += 0.02 * tip;
+        // The free hand thumbs a fresh eye into each tank.
+        const press = hump(rt, 0.5, 0.62) + hump(rt, 0.64, 0.76);
+        o[6] -= 0.06 * tip; o[7] += 0.1 * tip - 0.03 * press; o[8] += 0.02 * tip;
+        if (passed(prev, rt, 0.6) || passed(prev, rt, 0.74)) { shove(eye.ky, -0.006); shove(eye.kr, 0.03); }
+        if (passed(prev, rt, 0.9)) { shove(eye.kp, 0.09); shove(eye.kz, 0.01); }
+      }
+
+      // Fles-Beng: wrist snaps forward, the arm follows through out of sight, a new bottle comes up.
+      if (vt === 'bottle' && p.alive) {
+        if (fired && since < 0.85) {
+          const thrust = seg(since, 0, 0.09), away = seg(since, 0.09, 0.36) * (1 - seg(since, 0.44, 0.8));
+          o[2] -= 0.26 * thrust * (1 - away);
+          o[1] += 0.12 * thrust * (1 - away) - 0.42 * away;
+          o[3] -= 1.1 * thrust * (1 - away) + 0.4 * away;
+          o[5] += 0.5 * away; o[0] += 0.05 * away;
+          o[9] -= 0.05 * thrust; o[10] += 0.04 * thrust;
+          if (passed(eye.sinceThrow || 0, since, 0.62)) { shove(eye.ky, 0.012); shove(eye.kp, 0.06); }
+        } else {
+          // Idle: now and then the bottle is tossed a little and caught.
+          const cyc = (game.time + eye.id * 1.7) % 4.2, still = RH.hypot(p.vx, p.vy) < 40 ? 1 : 0;
+          const toss = hump(cyc, 0, 0.55) * still * (1 - a);
+          o[1] += 0.07 * toss; o[3] += 0.35 * toss; o[5] -= 0.25 * toss;
+          if (still && passed((eye.prevCyc || 0), cyc, 0.55)) { shove(eye.ky, -0.008); shove(eye.kp, -0.04); }
+          eye.prevCyc = cyc;
+        }
+        eye.sinceThrow = since;
+      }
+
+      // Booget bomb: an underarm bowl. The arm swings back and low, then forward and up as the
+      // ball leaves the fingers, follows through high and out of sight; the next ball rises from
+      // below. Idle, the ball is rolled in the palm and spun on a fingertip now and then.
+      if (vt === 'boogie' && p.alive) {
+        if (fired && since < 0.9) {
+          const flingK = seg(since, 0, 0.12), high = seg(since, 0.12, 0.38) * (1 - seg(since, 0.46, 0.85));
+          o[2] -= 0.22 * flingK * (1 - high);
+          o[1] += 0.16 * flingK * (1 - high) + 0.1 * high - 0.5 * seg(since, 0.3, 0.45) * (1 - seg(since, 0.46, 0.85));
+          o[3] += 0.9 * flingK * (1 - high) + 0.5 * high;
+          o[5] -= 0.35 * high; o[0] -= 0.04 * flingK;
+          o[9] += 0.03 * flingK; o[10] += 0.05 * flingK;
+          // The free hand opens out for balance.
+          o[6] -= 0.06 * flingK * (1 - high); o[7] += 0.03 * flingK;
+          if (passed(eye.sinceBowl || 0, since, 0.6)) { shove(eye.ky, 0.014); shove(eye.kp, -0.05); }
+        } else {
+          const cyc = (game.time + eye.id * 1.3) % 5, still = RH.hypot(p.vx, p.vy) < 40 ? 1 : 0;
+          // A roll round the palm, then a hop and a spin on the fingertip, caught again.
+          const roll = Math.sin(game.time * 2.2) * 0.04 * (1 - a);
+          const spin = hump(cyc, 0, 1.1) * still * (1 - a);
+          o[5] += roll; o[4] += roll * 0.5;
+          o[1] += 0.06 * spin; o[3] += 0.25 * spin; o[5] += 0.3 * Math.sin(spin * Math.PI * 2) * spin;
+          if (still && passed(eye.prevSpin || 0, cyc, 1.1)) { shove(eye.ky, -0.008); shove(eye.kr, 0.04); }
+          eye.prevSpin = cyc;
+        }
+        eye.sinceBowl = since;
+      }
+
+      // Caught by a Booget bomb: whatever is in hand is waved over the head to the beat.
+      // Hands sway left and right on the bar, the gun bobs on every beat and rolls on the off-beat.
+      eye.danceK = follow(eye.danceK || 0, p.alive && p.dance > 0 ? 1 : 0, 9, dt);
+      if (eye.danceK > 0.001) {
+        const inn = eye.danceK;
+        const beat = game.time * Math.PI * 2 * 2.05, bar = game.time * Math.PI * 2.05;
+        const bob = Math.abs(Math.sin(beat * 0.5));
+        o[0] += 0.07 * Math.sin(bar) * inn;
+        o[1] += (0.11 + 0.04 * bob) * inn;
+        o[2] += 0.05 * inn;
+        o[3] += (0.5 + 0.15 * bob) * inn;
+        o[4] += 0.25 * Math.sin(bar) * inn;
+        o[5] += 0.45 * Math.sin(bar + 0.6) * inn;
+        o[6] += 0.06 * Math.sin(bar + Math.PI) * inn; o[7] += 0.12 * bob * inn;
+        o[10] += 0.04 * bob * inn;
+      }
+
+      // Yaraskyeet: brace into the shoulder while it winds up, and work the pump after a howl.
+      if (vt === 'yeet' && p.alive) {
+        const c = p.charge > 0 ? Math.min(1, p.charge / w.charge) : 0;
+        o[2] += 0.035 * c; o[1] += 0.008 * c; o[3] -= 0.06 * c;
+        if (fired && since < 1.3) {
+          const pump = hump(since, 0.5, 1.15);
+          o[6] -= 0.09 * pump; o[5] += 0.2 * pump; o[3] += 0.06 * pump; o[1] -= 0.01 * pump;
+          if (passed(eye.sinceHowl || 0, since, 0.82)) { shove(eye.kz, 0.02); shove(eye.kr, -0.06); }
+          if (passed(eye.sinceHowl || 0, since, 1.05)) { shove(eye.kz, -0.016); shove(eye.kp, 0.05); }
+        }
+        eye.sinceHowl = since;
+      }
+
+      // Drawing any gun: each comes up its own way and settles with a check.
+      const dk = p.alive && vt === game.weaponOf(p) ? (game.time - p.switchAt) / (w.draw || 0.3) : 9;
+      if (dk >= 0 && dk < 1) {
+        const off = 1 - smooth(dk);
+        if (vt === 'pistol') { o[5] -= 1.1 * off; o[3] += 0.3 * off; }
+        else if (vt === 'smg' || vt === 'rifle' || vt === 'shotgun' || vt === 'launcher') { o[4] += 0.55 * off; o[5] += 0.4 * off; o[0] += 0.05 * off; }
+        else if (vt === 'bottle') { o[1] += 0.09 * hump(dk, 0, 0.8); o[3] += 1.2 * off; }
+        else if (vt === 'boogie') {
+          // Up from below, then the free hand reaches over and yanks the ring off the top.
+          o[1] -= 0.12 * off; o[5] -= 0.6 * off;
+          const reach = hump(dk, 0.2, 0.75), yank = seg(dk, 0.45, 0.6) * (1 - seg(dk, 0.6, 0.95));
+          o[6] += 0.07 * reach + 0.08 * yank; o[7] += 0.09 * reach + 0.06 * yank; o[8] -= 0.03 * reach;
+          if (passed(eye.drawK === undefined ? 1 : eye.drawK, dk, 0.5)) { shove(eye.kr, -0.05); shove(eye.ky, 0.006); }
+        }
+        else if (vt === 'bone') {
+          // Held low and level while the bones fly in and click together, then brought up with a rattle.
+          o[1] -= 0.08 * off; o[3] -= 0.22 * off; o[4] += 0.3 * off; o[5] += Math.sin(dk * 38) * 0.035 * off;
+          if (passed(eye.drawK === undefined ? 1 : eye.drawK, dk, 0.7)) { shove(eye.kr, 0.045); shove(eye.ky, -0.005); }
+        }
+        else if (vt === 'yeet') { o[1] -= 0.06 * off; o[5] += 0.35 * off; o[3] -= 0.3 * off; }
+        else if (vt === 'ray') { o[5] += 1.4 * off; }
+        else if (vt === 'knol') { o[3] -= 0.5 * off; o[1] -= 0.04 * off; }
+        else if (vt === 'stay') { o[1] -= 0.02 * off; }
+        if (passed(eye.drawK === undefined ? 1 : eye.drawK, dk, 0.78)) {
+          if (vt === 'pistol' || vt === 'smg' || vt === 'rifle' || vt === 'shotgun') { shove(eye.kz, 0.016); shove(eye.kp, 0.05); }
+          else if (vt === 'yeet' || vt === 'launcher' || vt === 'knol') { shove(eye.ky, -0.012); shove(eye.kr, 0.05); }
+          else { shove(eye.kp, 0.035); }
+        }
+      }
+      eye.drawK = dk;
+
       // Charging guns pull in and shiver.
       if (p.alive && p.charge > 0 && w.charge) {
         const c = Math.min(1, p.charge / w.charge), tt = this.time;
@@ -423,7 +564,7 @@
       } else eye.lower = Math.max(0, eye.lower - dt / 0.11);
       const vt = eye.type, w = RH.WEAPONS[vt], R = RECOIL[vt];
       const gun = eye.guns[vt].userData;
-      eye.raise = Math.min(1, eye.raise + dt / (vt === 'knol' ? 0.42 : vt === 'pistol' ? 0.26 : 0.34));
+      eye.raise = Math.min(1, eye.raise + dt / Math.max(0.18, (w.draw || (vt === 'knol' ? 0.42 : vt === 'pistol' ? 0.26 : 0.32)) * 0.8));
       const t = this.time;
 
       // Sights: the sim's linear ramp, eased so the gun accelerates out and settles in.
@@ -483,9 +624,11 @@
       // Draw / put away: the gun swings up from below with a slight overshoot.
       let low = 1 - backOut(eye.raise);
       if (eye.lower > 0) low = Math.max(low, smooth(eye.lower));
+      // Thrown through the air: the gun drops away until the landing.
+      if (p.flyT > 0) low = Math.max(low, Math.sin(Math.PI * Math.min(1, (1 - p.flyT / RH.FLIGHT) * 1.15)) * 0.9);
       const loose = 1 - a * 0.85, still = 1 - a * 0.7;
       const br = Math.sin(t * 1.7), br2 = Math.sin(t * 0.85 + 1.3), arc = Math.sin(Math.PI * a);
-      const small = vt === 'pistol' || vt === 'stay' || vt === 'bottle';
+      const small = vt === 'pistol' || vt === 'stay' || vt === 'bottle' || vt === 'boogie';
       const hipX = small ? 0.14 : 0.17, hipY = small ? -0.15 : -0.165, hipZ = small ? -0.52 : -0.5;
       // The sight line runs through the middle of the screen for every gun.
       const adsY = -gun.sight, adsZ = ADS[vt].z;
@@ -502,6 +645,19 @@
       gun.limbs.position.y = -a * 0.075;
       gun.support.position.set(an[6], an[7], an[8]);
       gun.main.position.set(an[9], an[10], an[11]);
+      if (gun.tick) {
+        const wp = p.weapon && p.weapon.type === vt ? p.weapon : null;
+        const st = eye.tickState || (eye.tickState = {});
+        st.time = game.time; st.shotAt = p.shotType === vt ? p.shotAt : -9; st.hand = p.hand;
+        st.charge = w.charge && p.charge > 0 ? Math.min(1, p.charge / w.charge) : 0;
+        st.ready = w.rate > 1.5 ? 1 - RH.clamp(p.cool / w.rate, 0, 1) : 1;
+        st.ammo = wp && Number.isFinite(wp.ammo) ? wp.ammo / w.ammo : 1;
+        st.reload = p.reload > 0 && w.reload ? 1 - p.reload / w.reload : -1;
+        st.draw = game.time - p.switchAt;
+        st.link = foe.linkBy === p.id && foe.linkT > 0 ? Math.max(1, foe.linkHits + 1) : 0;
+        st.move = Math.min(1, RH.hypot(p.vx, p.vy) / RH.SPEED);
+        gun.tick(dt, st);
+      }
       if (gun.animate) {
         if (vt === 'yeet') gun.animate(dt, 1 - RH.clamp(p.cool / w.rate, 0, 1), 0, p.weapon && p.weapon.type === 'yeet' ? p.weapon.ammo / w.ammo : 0);
         else gun.animate(dt, 1 - p.blastCool / p.blastTotal, vt === 'knol' ? p.charge / w.charge : 0);
@@ -522,7 +678,7 @@
 
       const power = vt === 'knol';
       const firing = !game.over && p.alive && p.shotType === vt && game.time - p.shotAt < (power ? 0.16 : 0.055);
-      eye.flash.visible = firing && vt !== 'ray' && vt !== 'bottle' && vt !== 'yeet';
+      eye.flash.visible = firing && vt !== 'ray' && vt !== 'bottle' && vt !== 'boogie' && vt !== 'yeet' && vt !== 'bone';
       if (eye.flash.visible && dt > 0) {
         const size = (power ? 0.7 : vt === 'shotgun' || vt === 'launcher' ? 0.34 : 0.2) * (0.8 + Math.random() * 0.4) * (1 - a * 0.5);
         eye.flash.material.color.setHex(power ? 0xff3818 : 0xffc068);
@@ -531,7 +687,7 @@
         eye.flash.material.rotation = Math.random() * Math.PI * 2;
       }
       eye.flashLight.intensity = firing ? (power ? 5 : 2.2) : p.charge > 0 ? 1.4 : 0;
-      eye.flashLight.color.setHex(vt === 'ray' ? 0xb0ff40 : vt === 'yeet' ? 0x40b0ff : power ? 0xff3818 : 0xffb050);
+      eye.flashLight.color.setHex(vt === 'ray' ? 0xb0ff40 : vt === 'bone' ? 0x58ff60 : vt === 'yeet' ? 0x40b0ff : power ? 0xff3818 : 0xffb050);
       eye.charge.visible = !game.over && p.alive && p.charge > 0 && vt === type;
       if (eye.charge.visible) {
         const size = 0.06 + (p.charge / w.charge) * (power ? 0.34 : 0.2) + Math.random() * 0.03;
@@ -553,8 +709,50 @@
         const by = (Math.sin(t * 1.3 + 0.4) * 0.0005 + amp * dipY * 0.0008) * sc;
         cam.position.set(p.x * M, (p.z + RH.EYE) * M - dipY * 0.016 * amp + br * 0.0012 * (1 - a) + eye.cl.x, p.y * M);
         // The view rides the recoil; the sights go where the shots will.
-        cam.rotation.set(pitch + p.punchP + eye.cp.x + by + jx, eye.yaw - p.punchY + eye.cyw.x + bx + jy, eye.roll * (1 - a) + eye.cr.x + 0.0022 * amp * sway);
+        // Dazzled by a Fles-Beng the view reels like a drunk; stunned, it trembles; thrown, it tumbles.
+        const reel = Math.min(1, p.blind / 2), tremble = p.stun > 0 ? Math.min(1, p.stun * 3) * 0.012 : 0;
+        const rx = reel * (Math.sin(t * 1.3) * 0.03 + Math.sin(t * 2.9) * 0.012) + (Math.random() - 0.5) * tremble;
+        const ry = reel * Math.sin(t * 0.9 + 1) * 0.04 + (Math.random() - 0.5) * tremble;
+        // Dancing: the head bobs on the beat and sways on the bar.
+        const dz = p.dance > 0 ? Math.min(1, p.dance * 3) : 0;
+        const dbeat = game.time * Math.PI * 2.05;
+        cam.position.y -= dz * Math.abs(Math.sin(dbeat)) * 0.05;
+        const dRoll = dz * Math.sin(dbeat) * 0.09, dPitch = dz * Math.abs(Math.sin(dbeat)) * 0.04;
+        const fk = p.flyT > 0 ? 1 - p.flyT / RH.FLIGHT : 0;
+        const tumble = p.flyT > 0 ? smoother(fk) * Math.PI * 2 : 0;
+        cam.rotation.set(pitch + p.punchP + eye.cp.x + by + jx + rx + Math.sin(Math.PI * fk) * 0.25 - dPitch, eye.yaw - p.punchY + eye.cyw.x + bx + jy + ry,
+          eye.roll * (1 - a) + eye.cr.x + 0.0022 * amp * sway + reel * Math.sin(t * 1.7) * 0.07 + tumble + dRoll);
+        // Made to dance: the camera pulls out in front so you watch yourself, circles slowly to
+        // the beat, and comes back in just before the dance ends. Walls push it closer.
+        // Down to the bone (the Skeleton Gun): the same camera pulls out lower and closer, to watch
+        // the heap you fell into pull itself back up.
+        const boned = p.bone > 0.12;
+        const outWant = p.dance > 0.45 || boned;
+        eye.danceCam = follow(eye.danceCam || 0, outWant ? 1 : 0, boned ? 7 : outWant ? 4.5 : 9, dt);
+        if (eye.danceCam > 0.002) {
+          const THREE = this.THREE;
+          const tv = eye.tv || (eye.tv = { q0: new THREE.Quaternion(), q1: new THREE.Quaternion(), pos: new THREE.Vector3(), at: new THREE.Vector3() });
+          const k = smoother(eye.danceCam);
+          tv.q0.copy(cam.quaternion);
+          const bt = Math.max(0, (p.boneLen || 0) - (p.bone || 0));
+          const dt0 = p.bone > 0 ? bt : Math.max(0, (p.danceLen || 0) - p.dance);
+          const ang = p.bone > 0 ? p.aim + Math.PI * 0.75 + bt * 0.35 : p.aim + Math.PI * 0.82 + dt0 * 0.42 + Math.sin(dt0 * Math.PI * 2.05 * 0.5) * 0.05;
+          const want = p.bone > 0 ? 100 : 115, hgt = p.bone > 0 ? 34 : 26;
+          const ex = p.x, ey = p.y, ez = p.z + 52;
+          const cx = ex + Math.cos(ang) * want, cy = ey + Math.sin(ang) * want, cz = ez + hgt;
+          const hit = game.raycast3 ? game.raycast3(ex, ey, ez, cx, cy, cz) : null;
+          const reach = hit ? Math.max(0.25, hit.t - 0.12) : 1;
+          tv.pos.set((ex + (cx - ex) * reach) * M, (ez + (cz - ez) * reach) * M, (ey + (cy - ey) * reach) * M);
+          // Boned, the eye follows the bones: down to the heap, then up with the body.
+          const lookZ = p.bone > 0 ? 44 - 30 * Math.min(1, Math.max(0, bt - 0.35) * 3) * Math.min(1, Math.max(0, p.bone - 0.1) * 2.2) : 44;
+          tv.at.set(p.x * M, (p.z + lookZ) * M, p.y * M);
+          cam.position.lerp(tv.pos, k);
+          cam.lookAt(tv.at);
+          tv.q1.copy(cam.quaternion);
+          cam.quaternion.copy(tv.q0).slerp(tv.q1, k);
+        }
       } else {
+        eye.danceCam = 0;
         // Slump and turn to whoever did it.
         eye.deadT += dt;
         const k = Math.min(1, eye.deadT * 2.2);
@@ -564,11 +762,14 @@
         cam.position.set(p.x * M, floor + (RH.EYE * M) * (1 - k * k * 0.7), p.y * M);
         cam.rotation.set(-0.08 * k, eye.yaw, 0.32 * k);
       }
-      const rush = p.alive && p.dashT > 0;
-      eye.fov = follow(eye.fov, rush ? 11 : 0, rush ? 16 : 7, dt);
+      const rush = p.alive && p.dashT > 0, flying = p.alive && p.flyT > 0;
+      eye.fov = follow(eye.fov, flying ? 22 : rush ? 11 : 0, rush || flying ? 16 : 7, dt);
     }
 
     // ?dev&hitbox only: wireframe hitboxes over the fighters (RH.HitboxDebug in fx.js).
+    boneHides(id) { return !!(this.boneView && this.boneView.hides(id)); }
+    boneShow(id, yes) { if (this.boneView) this.boneView.show(id, yes); }
+
     drawHitboxes(game) {
       if (this.hbDebug === undefined) this.hbDebug = RH.HitboxDebug && RH.HitboxDebug.wanted() ? new RH.HitboxDebug(this.THREE) : null;
       if (this.hbDebug) this.hbDebug.update(game, this.scene);
@@ -597,8 +798,11 @@
         }
       }
       if (this.world.sync(game, this.time)) renderer.shadowMap.needsUpdate = true;
+      if (this.haunt && this.haunt.update(game, dt)) renderer.shadowMap.needsUpdate = true;
       this.fx.consume(game);
       for (const e of game.events) {
+        if (e.type === 'bone' && this.boneView) this.boneView.start(e.id, this.fighters[e.id].rec, e.t, false, e.dx, e.dy);
+        if (e.type === 'death' && e.weapon === 'bone' && this.boneView) this.boneView.start(e.id, this.fighters[e.id].rec, 1.75, true, e.dx, e.dy);
         if (e.type === 'death') this.fighters[e.id].die(e.dx, e.dy);
         else if (e.type === 'hit' && this.fighters[e.id].hit) this.fighters[e.id].hit(e.dx, e.dy, e.dmg, e.head);
       }
@@ -607,6 +811,7 @@
         const p = game.players[i];
         f.pose(p, dt, game.floorBelow(p.x, p.y), game);
       });
+      if (this.boneView) this.boneView.update(game, this.fighters, dt);
       this.drawHitboxes(game);
       this.syncPickups(game, dt);
 
@@ -617,7 +822,7 @@
         cam.updateProjectionMatrix();
         cam.position.set(f.x * M, f.z * M, f.y * M);
         cam.rotation.set(f.pitch || 0, -(f.yaw || 0) - Math.PI / 2, 0);
-        for (const fi of this.fighters) fi.root.visible = true;
+        for (let i = 0; i < 2; i++) { this.fighters[i].root.visible = !this.boneHides(i); this.boneShow(i, true); }
         renderer.setViewport(0, 0, this.w, this.h);
         renderer.setScissor(0, 0, this.w, this.h);
         this.pointScale(cam, this.h);
@@ -632,7 +837,7 @@
         cam.position.set(Math.cos(a) * 25, 15 + Math.sin(a * 0.7) * 3, Math.sin(a) * 17);
         cam.lookAt(0, 0, 0);
         cam.updateProjectionMatrix();
-        for (const f of this.fighters) f.root.visible = true;
+        for (let i = 0; i < 2; i++) { this.fighters[i].root.visible = !this.boneHides(i); this.boneShow(i, true); }
         renderer.setViewport(0, 0, this.w, this.h);
         renderer.setScissor(0, 0, this.w, this.h);
         this.pointScale(cam, this.h);
@@ -658,8 +863,13 @@
         cam.fov = (2 * Math.atan(Math.tan((RH.clamp(fit, 54, 76) * RAD) / 2) * (alive ? eye.zoom : 1))) / RAD + eye.fov;
         cam.updateProjectionMatrix();
         eye.vmCam.updateProjectionMatrix();
-        this.fighters[id].root.visible = false;
-        this.fighters[1 - id].root.visible = true;
+        // Your own body is drawn only while the dance camera has pulled out to show it.
+        const outside = alive && (eye.danceCam || 0) > 0.06;
+        this.fighters[id].root.visible = outside && !this.boneHides(id);
+        this.fighters[1 - id].root.visible = !this.boneHides(1 - id);
+        // Your own skeleton only from outside; a dead heap always.
+        this.boneShow(id, outside || !alive);
+        this.boneShow(1 - id, true);
         const y = this.h - r.y - r.h;
         renderer.setViewport(r.x, y, r.w, r.h);
         renderer.setScissor(r.x, y, r.w, r.h);
@@ -667,7 +877,7 @@
         renderer.clear();
         renderer.render(this.scene, cam);
         if (!alive) continue;
-        if (!eye.scoped) {
+        if (!eye.scoped && !outside) {
           renderer.clearDepth();
           renderer.render(eye.vm, eye.vmCam);
         }

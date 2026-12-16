@@ -133,23 +133,26 @@
 
   // ---------- state on the wire ----------
   const P_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'aim', 'pitch', 'hp', 'alive', 'respawn', 'score', 'cool', 'charge', 'dashT', 'dashCd', 'dashX', 'dashY', 'invuln', 'ground',
-    'ads', 'bloom', 'punchP', 'punchY', 'shots', 'reload', 'pistolMag', 'blaster', 'slot', 'blastCool', 'blastTotal', 'walk', 'stride', 'recoil', 'flash', 'lastHit', 'shotAt', 'shotType',
-    'lastHitHead', 'fireBuf', 'jumpBuf', 'coyote', 'fireHeld', 'jumpHeld', 'dashHeld', 'swapHeld', 'reloadHeld', 'cycleHeld', 'rewarded', 'stun', 'blind', 'yeetAt', 'hand'];
+    'ads', 'bloom', 'punchP', 'punchY', 'shots', 'reload', 'pistolMag', 'blaster', 'blastCool', 'blastTotal', 'walk', 'stride', 'recoil', 'flash', 'lastHit', 'shotAt', 'shotType',
+    'lastHitHead', 'fireBuf', 'jumpBuf', 'coyote', 'fireHeld', 'jumpHeld', 'dashHeld', 'swapHeld', 'reloadHeld', 'cycleHeld', 'rewarded', 'stun', 'blind', 'dance', 'danceLen', 'danceMove', 'bone', 'boneLen', 'hand',
+    'active', 'switchAt', 'slot1Held', 'slot2Held', 'slow', 'linkT', 'linkBy', 'linkHits', 'flyT', 'fx0', 'fy0', 'fx1', 'fy1'];
   // Movement fields replayed by the guest's prediction.
-  const MOVE_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'aim', 'pitch', 'walk', 'stride', 'ground', 'dashT', 'dashCd', 'dashX', 'dashY', 'dashHeld', 'jumpBuf', 'jumpHeld', 'coyote', 'ads'];
+  const MOVE_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'aim', 'pitch', 'walk', 'stride', 'ground', 'dashT', 'dashCd', 'dashX', 'dashY', 'dashHeld', 'jumpBuf', 'jumpHeld', 'coyote', 'ads', 'flyT'];
   const r3 = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 1000) / 1000 : v);
 
   function snapshot(game, ack) {
     const players = game.players.map((p) => {
       const o = P_KEYS.map((k) => r3(p[k]));
-      return [o, p.weapon ? [p.weapon.type, p.weapon.ammo, p.weapon.mag] : null, p.dealt ? [r3(p.dealt.t), p.dealt.head, r3(p.dealt.dmg), p.dealt.kill, p.dealt.weapon] : null];
+      const pack = (w) => (w ? [w.type, w.ammo, w.mag] : null);
+      return [o, p.slots.map(pack), p.dealt ? [r3(p.dealt.t), p.dealt.head, r3(p.dealt.dmg), p.dealt.kill, p.dealt.weapon] : null];
     });
     const shots = game.projectiles.map((b) => [b.x, b.y, b.z, b.vx, b.vy, b.vz, b.ox, b.oy, b.oz, b.life, b.max, b.born, b.owner, b.type, b.dmg].map(r3));
     const items = game.pickups.map((k) => [k.id, r3(k.x), r3(k.y), k.item, k.active ? 1 : 0, r3(k.timer), k.dropped ? 1 : 0, k.gone ? 1 : 0, k.center ? 1 : 0, k.ammo, k.mag, r3(k.ttl), r3(k.wait)]);
     const props = game.crates.concat(game.barrels).map((o) => (o.dead ? 1 : 0));
     const tt = game.turntable;
     return { t: 'st', ack, time: r3(game.time), over: game.over, winner: game.winner, players, shots, items, props,
-      tt: [r3(tt.angle), r3(tt.from), r3(tt.to), tt.state, Number.isFinite(tt.t) ? r3(tt.t) : -1, tt.turns] };
+      tt: [r3(tt.angle), r3(tt.from), r3(tt.to), tt.state, Number.isFinite(tt.t) ? r3(tt.t) : -1, tt.turns],
+      hz: game.hazardsPack ? game.hazardsPack() : null };
   }
 
   // Writes a snapshot into the guest's copy of the match. Player `skip` keeps its own
@@ -159,7 +162,11 @@
     s.players.forEach(([o, w, d], i) => {
       const p = game.players[i];
       P_KEYS.forEach((k, j) => { if (o[j] !== null && o[j] !== undefined) p[k] = o[j]; });
-      p.weapon = w ? { type: w[0], ammo: w[1] === null ? Infinity : w[1], mag: w[2] } : null;
+      // Infinity travels as null (the Knol's endless charge).
+      const unpack = (a) => (a ? { type: a[0], ammo: a[1] === null ? Infinity : a[1], mag: a[2] === null ? Infinity : a[2] } : null);
+      p.slots = [unpack(w && w[0]), unpack(w && w[1])];
+      p.weapon = p.slots[p.active] || null;
+      p.blaster = p.slots.some((x) => x && x.type === 'knol');
       p.dealt = d ? { t: d[0], head: d[1], dmg: d[2], kill: d[3], weapon: d[4] } : null;
     });
     game.projectiles = s.shots.map((a) => ({ x: a[0], y: a[1], z: a[2], vx: a[3], vy: a[4], vz: a[5], ox: a[6], oy: a[7], oz: a[8], life: a[9], max: a[10], born: a[11], owner: a[12], type: a[13], dmg: a[14] }));
@@ -172,10 +179,11 @@
     const tt = game.turntable, [angle, from, to, state, t, turns] = s.tt;
     if (tt.angle !== angle) game.deck = RH.deckObstacles(game.arena, angle);
     Object.assign(tt, { angle, from, to, state, turns, t: t < 0 ? Infinity : t });
+    if (s.hz && game.hazardsUnpack) game.hazardsUnpack(s.hz);
   }
 
   // Guest controls: buttons packed into one number.
-  const BUTTONS = ['fire', 'ads', 'dash', 'jump', 'swap', 'reload', 'cycle'];
+  const BUTTONS = ['fire', 'ads', 'dash', 'jump', 'swap', 'reload', 'cycle', 'slot1', 'slot2'];
   const packButtons = (inp) => BUTTONS.reduce((n, k, i) => n | (inp[k] ? 1 << i : 0), 0);
   const unpackButtons = (n, inp) => { BUTTONS.forEach((k, i) => { inp[k] = !!(n & (1 << i)); }); return inp; };
 

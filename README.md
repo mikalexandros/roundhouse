@@ -12,24 +12,88 @@ It is one web page: open `index.html` in a browser.
   - The other opens the link, or clicks **Online**, types the code and clicks **Join**.
   - The host picks the map. Online games cannot be paused. If one player leaves, the other goes back to the menu.
 
-Controls: WASD move, mouse look, click or F fire, right click aim, R reload, E take a gun, Q or wheel switch,
+Controls: WASD move, mouse look, click or F fire, right click aim, R reload, E take a gun, Q / mouse wheel / 1 / 2 switch weapon slot,
 Space jump, Left Shift dash, Esc menu, M mute. Gamepads work too.
 
 ## Weapons and loot
 
+You carry two weapon slots. An empty slot is the sidearm. Walking over a gun fills a free slot;
+with both full, E trades the gun in your hand for it. Q, the mouse wheel (every notch counts) or 1 and 2
+switch slots at any moment, even mid-reload. The Knol-powerblast takes a slot too.
+
 Weapon spots roll a random item every time they fill up again, at uneven times, and some start empty.
-The middle of the map leans towards the strong stuff. Medkits and the Knol-powerblast stay where they are.
+The middle of the map leans towards the strong stuff. Medkits and the Knol stay where they are.
 
-- **Stay Connected** (rare, gold): two pistols bolted together that take turns throwing eyeballs. A hit stuns for a split second.
-- **Yaraskyeet** (rare, blue): a wolf cannon. A hit throws the other player to the far side of the map. Two shots, 5 seconds apart.
-- **Fles-Beng**: a bottle you throw. It bursts into a white flash that blinds everyone who sees it, you too if you throw it too close. No fire, no damage.
+- **Stay Connected** (rare, gold): two linked pistols with live eyeballs in glass tanks, firing eyeballs in turn.
+  A hit slows the target and connects them: an eye floats over their head through walls, a gold thread
+  runs between you, your eyeballs bend towards them, and every third connected hit stuns them.
+- **Yaraskyeet** (rare, blue): a wolf-headed cannon. Wind it up (the ears fold, the jaws open) and it howls down a
+  cone in front of you: whoever is in it is thrown high across the map and lands stunned. Three howls, 2.6 s apart.
+- **Fles-Beng**: a swing-top bottle full of glowing powder. Lob it: it glances off one wall and bursts on the floor,
+  a player or a second wall into a white flash. Everyone who sees it is blinded and reels, you too if too close,
+  and the glare hangs there a moment. No fire, no damage.
+- **Booget Bomb** (pink): a black mirror ball with neon bleeding through its seams and beams of light flickering out
+  of it. Pull the ring and bowl it underarm: it glances off one wall, then pops up to head height and hangs there
+  spinning for about 4.5 s, throwing neon over the floor to a disco beat. Every opponent in reach that it can see
+  (or who walks under it in its first second) has to dance for 5 to 7 s: no shooting, no sights, no dash or jump,
+  only a slow shuffle. It never catches the thrower. One per pickup.
+  A dancer puts the weapon away and runs through two or three routines on the beat (disco point, running man,
+  robot, arm wave, hype jumps), cross-fading between them. The dancer's camera pulls out in front so they watch
+  themselves dance, then swings back just before it ends. The hitboxes follow the dance.
+- **Skeleton Gun** (rare, green): a gun-shaped skeleton, open all through so you see between the bones, every bone
+  shaped like a real one (waisted shafts with knobbly ends, rimmed vertebrae, curved tapering ribs, a carved skull).
+  The barrel is vertebra rings on three slender bones with a crown of teeth and a fang sight; the receiver a spine over
+  curved ribs and a breastbone with the green soul floating inside (its size shows the ammo left); the grip two forearm
+  bones with a hand's four fingers wrapped round the front, the index finger curling into the trigger guard; the stock
+  an open truss ending in a ring of bone, six little souls glowing in its gaps (one per shot left); and a carved skull
+  with burning eyes and a working jaw sits on the spine as the rear sight. A dozen loose bones drift in orbit round it.
+  Drawn, the bones fly in and click together while the skull grins and the soul lights. A shot squeezes the soul (the
+  ribs clench, then flare), runs a green pulse down the rings, bites the teeth open, ripples the spine, squeezes the
+  fingers, sets the jaw chattering and blasts the loose bones out to swirl back; chips of bone spiral out of the muzzle.
+  The soul grows back as its wisps spiral in. Left alone, it fidgets: the skull turns to look at you and clacks its jaw,
+  the ribs and fingers drum, the loose bones whip round in a ring, or the vertebrae roll one by one. Empty, the eyes go
+  dark, the jaw hangs and the loose bones sink.
+  It fires a howling green ghost skull (26 damage, six shots).
+  A hit that does not kill strips the target to the bone for about 1.75 s: the skeleton rattles on its feet, falls into a
+  heap of loose bones, twitches, then pulls itself back together from the feet up, bones spiralling into place and the
+  skull hopping on last, and the flesh comes back in a green flash. While they are bones they can do nothing, and nothing
+  can hurt them. Their camera pulls out to watch it under a green x-ray wash. A Skeleton Gun kill falls into the heap
+  and stays down.
 
-Stay Connected is skinned with a picture repeated over and over: put it in `assets/stay.jpg` (or `.png`, `.webp`)
-and rebuild. Without one it shows a stand-in pattern of eyeballs.
+Stay Connected is skinned with the photo in `assets/stay.jpg`, repeated over and over in a 4 x 4 grid.
+Each of its two pistols has a big round eye bulging out of both sides of the slide, in a gold rim with lids that
+blink (now and then a wink). They glance about, pop wide and snap forward when that pistol fires, stare ahead with
+a gold glow while you are connected to someone, droop when the ammo runs low, squeeze shut during a reload, and
+pop open when the guns are drawn.
+Without that file it shows a stand-in pattern of eyeballs.
 
 Online play uses WebRTC (browser to browser) through [PeerJS](https://peerjs.com) and its free public
 server to introduce the two browsers. Nothing runs on a server of our own. Some strict networks
 (certain office or school networks) can block the direct connection.
+
+## The roundhouse wakes up
+
+On the roundhouse map the building turns on both players the longer a match runs. A gauge of five pips
+(bottom right) fills as it wakes, and a banner announces each stage. Deaths to the building count as own goals:
+the other player scores.
+
+- **From about 35 s, tremors:** the building shudders, harder and more often. The view shakes, dust sifts from the
+  roof, props rattle and aim wobbles. **Roof slates** start falling near players: a shadow with a red ring grows
+  on the floor for a second, then a slate smashes there.
+- **Steam vents:** the machines in the sheds hiss, a red lamp blinks and an orange ring shows the reach, then they
+  blow a scalding cloud that hurts, pushes and half-blinds.
+- **Runaway handcars:** a lamp blinks and a bell rings at the end of a line, then an empty handcar comes down the
+  track, its pump handle working by itself, faster later in the match. It smashes crates in its way and throws
+  whoever it hits. Jump it or step off the rails.
+- **Crane hooks:** a gantry hook over the turntable rides the deck and sweeps across it, guarding the middle pickup.
+  Two more hang in the open yards and swing wider and wider while the swing slowly turns.
+- **Hungry crates:** crates grow red eyes and hop after whoever they can see, their lid opening like a mouth.
+  They land with a thud and shove you.
+- **Waddling barrels:** barrels rock from side to side towards the nearest player and butt them. Shoot them: they
+  still explode.
+- **Full steam (about 4 min):** the turntable turns twice as far and waits less and less between turns.
+
+Bots step out of slate shadows and steam rings and dodge handcars, but not perfectly.
 
 ## Host it on GitHub Pages
 

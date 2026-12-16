@@ -216,11 +216,35 @@
       else if (weapon === 'stay') { this.tone(0.24 * v, 0.08, 520, 140, 'sine'); this.hiss(0.24 * v, 0.06, 1400, 'bandpass', null, 2); this.tone(0.1 * v, 0.05, 1200, 600, 'triangle', null, 0.02); }
       // A swish of the arm.
       else if (weapon === 'bottle') { this.hiss(0.18 * v, 0.22, 900, 'bandpass', null, 1.2); }
+      // An underarm bowl: a swish and the ball's lights chirping as it goes.
+      else if (weapon === 'boogie') { this.hiss(0.16 * v, 0.25, 700, 'bandpass', null, 1); this.tone(0.06 * v, 0.06, 1600, 2400, 'square', null, 0.05); this.tone(0.05 * v, 0.06, 2400, 3200, 'square', null, 0.12); }
+      // A ghost's wail that falls away, over the clack of bone on bone.
+      else if (weapon === 'bone') { this.tone(0.2 * v, 0.5, 820, 210, 'sawtooth', null, 0, 0.03); this.tone(0.14 * v, 0.45, 1230, 330, 'triangle', null, 0.02, 0.03); this.hiss(0.2 * v, 0.03, 2400, 'bandpass', null, 9); this.hiss(0.16 * v, 0.03, 1900, 'bandpass', null, 9, 0.05); this.tone(0.16 * v, 0.12, 160, 60, 'sine'); }
       // A howl that rises.
       else if (weapon === 'yeet') { this.tone(0.28 * v, 0.55, 380, 980, 'sawtooth', null, 0, 0.05); this.tone(0.18 * v, 0.5, 760, 1900, 'triangle', null, 0.03); this.hiss(0.22 * v, 0.3, 3000, 'bandpass', null, 1); }
     }
 
+    // One dry bone knocking another: a short hollow click.
+    bonk(v, pan, at, pitch) {
+      this.tone(0.12 * v, 0.035, pitch, pitch * 0.8, 'triangle', pan, at);
+      this.hiss(0.1 * v, 0.02, pitch * 1.4, 'bandpass', pan, 10, at);
+    }
+
     // A round that passes close by snaps past the ear.
+    // The Booget bomb's disco beat, beats from..to (123 a minute): four on the floor, open hats on
+    // the off-beat, claps on two and four, an octave bass line and a stab every bar. Fades at the end.
+    discoBeat(v, pan, from, to) {
+      const b = 60 / 123, bass = [55, 110, 55, 110, 65.4, 130.8, 49, 98];
+      for (let i = from; i < to; i++) {
+        const at = 0.18 + i * b, fade = 1 - Math.max(0, i - to + 3) * 0.25;
+        this.tone(0.55 * v * fade, 0.2, 140, 42, 'sine', pan, at);
+        this.hiss(0.12 * v * fade, 0.07, 8000, 'highpass', pan, 0, at + b / 2);
+        if (i % 2) this.hiss(0.22 * v * fade, 0.1, 1500, 'bandpass', pan, 1.4, at);
+        this.tone(0.16 * v * fade, b * 0.45, bass[i % 8], bass[i % 8], 'sawtooth', pan, at + b / 2);
+        if (i % 4 === 0) for (const f of [523, 659, 784]) this.tone(0.05 * v * fade, 0.18, f, f, 'square', pan, at + b * 0.75);
+      }
+    }
+
     whiz(ev, ear, v) {
       const w = RH.WEAPONS[ev.weapon];
       if (!w || w.rocket || ev.weapon === 'knol') return;
@@ -247,7 +271,7 @@
         let v = base;
         this.mf = 0; this.wet = 0.08;
         const own = !!ear && ev.id === ear.id && OWN.has(ev.type);
-        if (ear && !own && ev.x !== undefined && ev.type !== 'hit' && ev.type !== 'death' && !/^tt/.test(ev.type)) {
+        if (ear && !own && ev.x !== undefined && ev.type !== 'hit' && ev.type !== 'death' && ev.type !== 'stir' && ev.type !== 'tremor' && !/^tt/.test(ev.type)) {
           const s = this.place(ev, ear, game, OCCLUDE.has(ev.type));
           this.pan = s.pan; this.mf = s.mf; v *= s.gain;
         } else this.pan = ear ? 0 : RH.clamp((ev.x || 0) / (width / 2) * 0.7, -0.8, 0.8);
@@ -260,7 +284,8 @@
           this.shot(ev.weapon, own ? v * 0.9 : v, own);
           if (ear && ev.id !== ear.id && ear.alive) this.whiz(ev, ear, base);
         } else if (ev.type === 'charge') {
-          if (ev.weapon === 'knol') { this.tone(0.26 * v, 0.45, 60, 420, 'sawtooth', pan, 0, 0.2); this.tone(0.14 * v, 0.45, 300, 1800, 'triangle', pan, 0, 0.3); }
+          if (ev.weapon === 'yeet') { this.tone(0.2 * v, 0.34, 120, 380, 'sawtooth', pan, 0, 0.3); this.hiss(0.12 * v, 0.3, 1400, 'bandpass', pan, 2); }
+          else if (ev.weapon === 'knol') { this.tone(0.26 * v, 0.45, 60, 420, 'sawtooth', pan, 0, 0.2); this.tone(0.14 * v, 0.45, 300, 1800, 'triangle', pan, 0, 0.3); }
           else this.tone(0.16 * v, 0.34, 220, 1300, 'triangle', pan);
         } else if (ev.type === 'reload') {
           const w = RH.WEAPONS[ev.weapon];
@@ -276,7 +301,16 @@
           this.tone(0.07 * v, 0.018, 1900, 1100, 'square', pan);
         } else if (ev.type === 'knolready') { this.hiss(0.24 * v, 0.25, 4500, 'highpass', pan); this.tone(0.16 * v, 0.14, 520, 540, 'square', pan, 0.05); this.tone(0.16 * v, 0.22, 780, 800, 'square', pan, 0.17); }
         else if (ev.type === 'knolhit') { this.tone(0.18 * v, 0.09, 1300, 1320, 'triangle', pan, 0.03); this.tone(0.18 * v, 0.16, 1950, 1970, 'triangle', pan, 0.12); }
-        else if (ev.type === 'switch') { this.hiss(0.15 * v, 0.05, 1800, 'bandpass', pan, 7); this.hiss(0.15 * v, 0.05, 2600, 'bandpass', pan, 7, 0.09); }
+        else if (ev.type === 'switch') {
+          // Each gun announces itself as it comes out.
+          this.hiss(0.15 * v, 0.05, 1800, 'bandpass', pan, 7); this.hiss(0.15 * v, 0.05, 2600, 'bandpass', pan, 7, 0.09);
+          if (ev.weapon === 'bottle') { this.tone(0.08 * v, 0.12, 2300, 2250, 'triangle', pan, 0.18); this.tone(0.12 * v, 0.06, 520, 180, 'sine', pan, 0.35); }
+          else if (ev.weapon === 'stay') { this.tone(0.07 * v, 0.03, 1500, 1400, 'square', pan, 0.12); this.tone(0.07 * v, 0.03, 1700, 1600, 'square', pan, 0.22); }
+          else if (ev.weapon === 'boogie') { this.tone(0.1 * v, 0.03, 900, 300, 'square', pan, 0.2); this.tone(0.06 * v, 0.05, 1200, 1250, 'square', pan, 0.32); this.tone(0.06 * v, 0.05, 1600, 1650, 'square', pan, 0.38); this.tone(0.06 * v, 0.08, 2000, 2050, 'square', pan, 0.44); }
+          else if (ev.weapon === 'yeet') { this.tone(0.12 * v, 0.35, 95, 70, 'sawtooth', pan, 0.1, 0.2); }
+          else if (ev.weapon === 'bone') { for (let i = 0; i < 6; i++) this.bonk(v * 0.5, pan, 0.06 + i * 0.05, 1500 + i * 180); this.tone(0.06 * v, 0.3, 300, 600, 'triangle', pan, 0.36); }
+          else if (ev.weapon === 'knol') { this.tone(0.1 * v, 0.3, 60, 180, 'sawtooth', pan, 0.05); }
+        }
         else if (ev.type === 'explosion') {
           this.wet = 0.4;
           this.hiss(0.95 * v, 0.8, 620, 'lowpass', pan); this.tone(0.7 * v, 0.6, 110, 24, 'sine', pan); this.hiss(0.25 * v, 0.3, 2800, 'lowpass', pan);
@@ -287,17 +321,105 @@
           for (let i = 0; i < 5; i++) this.tone(0.08 * v, 0.12, 2400 + i * 700, 2000 + i * 600, 'triangle', pan, i * 0.012);
           this.hiss(0.4 * v, 0.12, 5200, 'highpass', pan);
           this.hiss(0.7 * v, 0.35, 1800, 'bandpass', pan, 0.8, 0.02);
+        // ---- the waking roundhouse (src/hazards.js) ----
+        } else if (ev.type === 'stir') {
+          // A shunting horn far off and the iron of the building groaning.
+          this.wet = 0.6;
+          this.tone(0.22 * v, 2.4, 110, 104, 'sawtooth', 0, 0, 0.4); this.tone(0.16 * v, 2.4, 138, 131, 'sawtooth', 0, 0, 0.4);
+          this.tone(0.2 * v, 1.8, 90, 55, 'triangle', 0, 0.6, 0.6); this.hiss(0.3 * v, 2, 160, 'lowpass', 0, 0, 0.2);
+        } else if (ev.type === 'tremor') {
+          this.wet = 0.5;
+          const k = ev.k || 0.5;
+          this.hiss(0.35 * v * k, ev.t || 1.2, 130, 'lowpass', 0); this.tone(0.3 * v * k, ev.t || 1.2, 42, 30, 'sine', 0, 0, 0.3);
+          for (let i = 0; i < 4; i++) this.tone(0.04 * v * k, 0.08, 900 + i * 230, 700 + i * 200, 'triangle', 0, 0.2 + i * 0.27);
+        } else if (ev.type === 'slatewarn') {
+          this.tone(0.07 * v, ev.t || 1.1, 2200, 700, 'sine', pan, 0, 0.6);
+        } else if (ev.type === 'slate') {
+          this.wet = 0.3;
+          this.hiss(0.5 * v, 0.25, 4200, 'highpass', pan); this.tone(0.35 * v, 0.2, 140, 50, 'sine', pan);
+          for (let i = 0; i < 6; i++) this.tone(0.06 * v, 0.12, 2600 + i * 450, 2300 + i * 400, 'triangle', pan, 0.02 + i * 0.03);
+        } else if (ev.type === 'ventwarn') {
+          this.hiss(0.16 * v, 1.0, 2600, 'bandpass', pan, 3); this.tone(0.05 * v, 1, 700, 1500, 'sine', pan, 0, 0.8);
+        } else if (ev.type === 'vent') {
+          this.wet = 0.35;
+          this.hiss(0.7 * v, ev.t || 1.6, 2400, 'lowpass', pan); this.hiss(0.3 * v, (ev.t || 1.6) * 0.8, 6000, 'highpass', pan); this.tone(0.12 * v, 0.6, 90, 60, 'sine', pan);
+        } else if (ev.type === 'cartwarn') {
+          // The handcar's bell, ringing on its own.
+          for (let i = 0; i < 5; i++) { this.tone(0.16 * v, 0.35, 1260, 1250, 'triangle', pan, i * 0.28); this.tone(0.06 * v, 0.3, 3150, 3120, 'sine', pan, i * 0.28); }
+          this.tone(0.12 * v, 0.1, 160, 90, 'square', pan, 1.35);
+        } else if (ev.type === 'cartgo') {
+          // Wheels over rail joints, faster and faster.
+          let at = 0;
+          for (let i = 0; i < 18; i++) { this.tone(0.1 * v, 0.05, 240, 120, 'square', pan, at); this.hiss(0.06 * v, 0.04, 3200, 'bandpass', pan, 2, at + 0.02); at += Math.max(0.07, 0.24 - i * 0.012); }
+          this.hiss(0.1 * v, 2.2, 600, 'lowpass', pan);
+        } else if (ev.type === 'cartcrash') {
+          this.wet = 0.4;
+          this.hiss(0.9 * v, 0.5, 2200, 'lowpass', pan); this.tone(0.5 * v, 0.4, 130, 35, 'sine', pan); this.hiss(0.3 * v, 0.2, 6000, 'highpass', pan);
+          for (let i = 0; i < 5; i++) this.tone(0.07 * v, 0.4, 700 + i * 380, 640 + i * 350, 'triangle', pan, 0.03 + i * 0.05);
+        } else if (ev.type === 'carthit' || ev.type === 'hookhit') {
+          this.tone(0.3 * v, 0.7, 520, 500, 'triangle', pan); this.tone(0.16 * v, 0.6, 1290, 1260, 'triangle', pan, 0.005); this.tone(0.4 * v, 0.15, 150, 60, 'sine', pan);
+        } else if (ev.type === 'creak') {
+          this.tone(0.07 * v * (ev.k || 0.5), 0.6, 170, 128, 'sawtooth', pan, 0, 0.25);
+        } else if (ev.type === 'hop') {
+          this.tone(0.1 * v, 0.25, 300, 460, 'triangle', pan, 0, 0.08); this.hiss(0.06 * v, 0.15, 900, 'bandpass', pan, 2);
+        } else if (ev.type === 'thud') {
+          this.tone(0.35 * v, 0.2, 120, 50, 'sine', pan); this.hiss(0.25 * v, 0.15, 500, 'lowpass', pan);
+        } else if (ev.type === 'bonk') {
+          this.tone(0.25 * v, 0.35, 330, 300, 'triangle', pan); this.tone(0.2 * v, 0.12, 140, 70, 'sine', pan);
+        } else if (ev.type === 'boogie') {
+          // The pop, a glitter of bells, then a disco beat for as long as the ball hangs there:
+          // four on the floor, open hats on the off-beat, claps on two and four, an octave bass.
+          this.wet = 0.35;
+          this.tone(0.4 * v, 0.2, 180, 900, 'square', pan); this.hiss(0.5 * v, 0.15, 2400, 'bandpass', pan, 0.7);
+          for (let i = 0; i < 8; i++) this.tone(0.06 * v, 0.25, 2600 + ((i * 7) % 5) * 500, 2600 + ((i * 7) % 5) * 500, 'sine', pan, 0.05 + i * 0.04);
+          this.discoBeat(v, pan, 0, Math.floor((ev.t || 4.5) / (60 / 123)));
+        } else if (ev.type === 'dance' && ear && ev.id === ear.id) {
+          // Caught: a record scratch, and the beat carries on in your ears as long as you dance.
+          this.tone(0.2 * base, 0.12, 300, 1400, 'sawtooth', 0); this.tone(0.2 * base, 0.14, 1400, 200, 'sawtooth', 0, 0.12);
+          const b = 60 / 123, from = Math.floor(RH.WEAPONS.boogie.disco / b), to = Math.floor((ev.t || 0) / b);
+          if (to > from) this.discoBeat(base * 0.8, 0, from, to);
         } else if (ev.type === 'blind' && ear && ev.id === ear.id) {
           // Ears ring while the eyes are gone.
           this.mf = 0;
           this.tone(0.07 * base, Math.min(3, ev.t), 3900, 3850, 'sine', 0);
+        } else if (ev.type === 'link') {
+          // A rising beep per connected hit: one, two, three.
+          const n = ev.n || 1;
+          this.tone(0.12 * v, 0.07, 900 + n * 300, 920 + n * 300, 'square', pan);
+        } else if (ev.type === 'clink') {
+          this.tone(0.1 * v, 0.15, 2600, 2500, 'triangle', pan); this.tone(0.06 * v, 0.2, 3900, 3800, 'sine', pan, 0.01);
+        } else if (ev.type === 'yeetland') {
+          this.wet = 0.3;
+          this.tone(0.5 * v, 0.4, 90, 30, 'sine', pan); this.hiss(0.4 * v, 0.35, 700, 'lowpass', pan);
+        } else if (ev.type === 'howl') {
+          this.wet = 0.5;
+          this.tone(0.32 * v, 0.9, 420, 640, 'sawtooth', pan, 0.02, 0.08); this.tone(0.2 * v, 1.0, 840, 1280, 'triangle', pan, 0.04, 0.08);
+          if (ev.hit) this.tone(0.2 * v, 0.5, 300, 1800, 'square', pan, 0.05);
+        } else if (ev.type === 'bone') {
+          // Down to the bone: the flesh goes with a whoosh, the skeleton rattles, the heap clatters
+          // down (the skull last), twitches, then climbs back up on a rising rattle and a chime.
+          this.wet = 0.35;
+          const L = ev.t || 1.75, rise = L - 0.68;
+          this.hiss(0.4 * v, 0.3, 3200, 'highpass', pan); this.tone(0.16 * v, 0.6, 330, 330, 'triangle', pan, 0, 0.05); this.tone(0.12 * v, 0.6, 392, 392, 'triangle', pan, 0, 0.05); this.tone(0.1 * v, 0.6, 466, 466, 'triangle', pan, 0, 0.05);
+          for (let i = 0; i < 9; i++) this.bonk(v * 0.45, pan, 0.05 + i * 0.04 + Math.random() * 0.02, 1700 + Math.random() * 900);
+          for (let i = 0; i < 16; i++) this.bonk(v * (0.9 - i * 0.04), pan, 0.5 + i * 0.03 + Math.random() * 0.04, 900 + Math.random() * 1400);
+          this.tone(0.26 * v, 0.18, 150, 60, 'sine', pan, 0.55); this.tone(0.3 * v, 0.25, 420, 380, 'triangle', pan, 0.64); this.tone(0.2 * v, 0.2, 140, 70, 'sine', pan, 0.64);
+          for (let i = 0; i < 4; i++) this.bonk(v * 0.25, pan, rise - 0.3 + i * 0.07, 1200 + i * 200);
+          for (let i = 0; i < 14; i++) this.bonk(v * 0.55, pan, rise + i * 0.04, 900 + i * 120);
+          this.tone(0.14 * v, 0.5, 200, 900, 'sawtooth', pan, rise, 0.25);
+          this.hiss(0.3 * v, 0.25, 2600, 'highpass', pan, 0, L - 0.08);
+          this.tone(0.12 * v, 0.4, 1320, 1320, 'sine', pan, L - 0.06); this.tone(0.1 * v, 0.45, 1760, 1760, 'sine', pan, L - 0.02);
         } else if (ev.type === 'stun') {
           this.tone(0.14 * v, 0.18, 900, 300, 'square', pan); this.tone(0.1 * v, 0.2, 1400, 1300, 'triangle', pan, 0.05);
         } else if (ev.type === 'yeet') {
           this.wet = 0.35;
           this.tone(0.3 * base, 0.6, 300, 1600, 'sawtooth', pan, 0, 0.04); this.hiss(0.3 * base, 0.5, 2200, 'bandpass', pan, 1);
         } else if (ev.type === 'hit') this.hit(ev, ear, base, pan);
-        else if (ev.type === 'death') this.death(ev, ear, base, pan);
+        else if (ev.type === 'death') {
+          this.death(ev, ear, base, pan);
+          // A Skeleton Gun kill: the bones fall and stay down.
+          if (ev.weapon === 'bone') for (let i = 0; i < 16; i++) this.bonk(v * (0.9 - i * 0.04), pan, 0.4 + i * 0.03 + Math.random() * 0.04, 900 + Math.random() * 1400);
+        }
         else if (ev.type === 'impact') {
           this.wet = 0.05;
           if (ev.kind === 'barrel') { this.tone(0.07 * v, 0.12, 1250, 1180, 'triangle', pan); this.hiss(0.06 * v, 0.03, 3600, 'bandpass', pan, 4); }

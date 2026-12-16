@@ -1339,9 +1339,25 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     function alive(p, dt, floor) {
       model.equip(RH.heldType(p));
       const held = guns[model.type];
-      if (held.userData.animate) {
-        if (model.type === 'yeet') held.userData.animate(dt, 1 - Math.min(1, Math.max(0, p.cool) / RH.WEAPONS.yeet.rate), 0, p.weapon ? p.weapon.ammo / RH.WEAPONS.yeet.ammo : 0);
-        else held.userData.animate(dt, 1 - p.blastCool / p.blastTotal, p.charge / RH.WEAPONS.knol.charge);
+      // Dancing to a Booget bomb: the weapon is put away while the hands are busy.
+      held.visible = !(RH.skeleton.danceK && RH.skeleton.danceK(p) > 0.5);
+      if (held.userData.animate) held.userData.animate(dt, 1 - p.blastCool / p.blastTotal, p.charge / RH.WEAPONS.knol.charge);
+      // The loot guns animate themselves from the same state the first-person view uses.
+      if (held.userData.tick) {
+        const w = RH.WEAPONS[model.type];
+        const ts = st.tick || (st.tick = {});
+        ts.time = (st.clock = (st.clock || 0) + dt);
+        // Shots are timed against this body's own clock: a new shot restarts it.
+        if (p.shotAt !== st.lastShotAt) { st.lastShotAt = p.shotAt; st.shotClock = ts.time; }
+        ts.shotAt = p.shotType === model.type ? st.shotClock : -9; ts.hand = p.hand;
+        ts.charge = w.charge && p.charge > 0 ? Math.min(1, p.charge / w.charge) : 0;
+        ts.ready = w.rate > 1.5 ? 1 - Math.min(1, Math.max(0, p.cool) / w.rate) : 1;
+        ts.ammo = p.weapon && Number.isFinite(p.weapon.ammo) ? p.weapon.ammo / w.ammo : 1;
+        ts.reload = p.reload > 0 && w.reload ? 1 - p.reload / w.reload : -1;
+        if (p.switchAt !== st.lastSwitchAt) { st.lastSwitchAt = p.switchAt; st.switchClock = ts.time; }
+        ts.draw = ts.time - (st.switchClock || -9);
+        ts.link = 0; ts.move = Math.min(1, Math.hypot(p.vx, p.vy) / RH.SPEED);
+        held.userData.tick(dt, ts);
       }
       root.position.set(p.x * M, p.z * M, p.y * M);
       RH.skeleton.drivers(p, raw);
@@ -1350,7 +1366,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         st.init = true; st.walk = p.walk || 0; st.vx = p.vx; st.vy = p.vy; feet[0].on = feet[1].on = false; feet[0].ox = feet[0].oy = feet[1].ox = feet[1].oy = 0; st.feetYaw = p.aim; st.fwd = raw.fwd; st.side = raw.side; st.ground = p.ground !== false;
         Object.assign(d, raw, { phase: d.phase || 0, breathe: d.breathe || 0 });
       }
-      d.aim = raw.aim; d.pitch = raw.pitch; d.ads = raw.ads; d.recoil = raw.recoil; d.reload = raw.reload; d.type = raw.type; d.vz = raw.vz;
+      d.aim = raw.aim; d.pitch = raw.pitch; d.ads = raw.ads; d.recoil = raw.recoil; d.reload = raw.reload; d.type = raw.type; d.vz = raw.vz; d.danceK = raw.danceK; d.danceT = raw.danceT;
       // Velocity drivers, eased in the world (so turning the aim never drags the stride
       // direction round with it); the lean also feels acceleration.
       const pf = st.fwd, ps = st.side;

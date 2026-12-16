@@ -5,9 +5,9 @@
 
   const DEG = Math.PI / 180;
   const SKILLS = {
-    easy:   { react: 0.48, err: 0.150, settle: 0.9, turn: 3.2, lead: 0.2, dodge: 0.10, think: 0.45, fov: 95,  memory: 3,  hearing: 0.6, head: 0,    hop: 0,   hunt: 24, aim: 0,   comp: 0,   timers: false, tricks: false, peek: false, flank: 0,   burst: 0.5 },
-    normal: { react: 0.30, err: 0.075, settle: 1.8, turn: 6.0, lead: 0.7, dodge: 0.45, think: 0.24, fov: 125, memory: 6,  hearing: 1.0, head: 0.12, hop: 0.35, hunt: 11, aim: 0.7, comp: 0.5, timers: false, tricks: true,  peek: true,  flank: 0.7, burst: 0.82 },
-    hard:   { react: 0.18, err: 0.032, settle: 3.6, turn: 11,  lead: 1.0, dodge: 0.85, think: 0.12, fov: 160, memory: 10, hearing: 1.25, head: 0.34, hop: 1,  hunt: 6, aim: 1,   comp: 0.9, timers: true,  tricks: true,  peek: true,  flank: 1.4, burst: 1 },
+    easy:   { react: 0.62, err: 0.21, floor: 0.6, settle: 0.4, turn: 2.4, lead: 0.05, dodge: 0.10, think: 0.45, fov: 95,  memory: 3,  hearing: 0.6, head: 0,    hop: 0,   hunt: 24, aim: 0,   comp: 0,   timers: false, tricks: false, peek: false, flank: 0,   burst: 0.38 },
+    normal: { react: 0.36, err: 0.1, floor: 0.4, settle: 1.2, turn: 5.0, lead: 0.55, dodge: 0.45, think: 0.24, fov: 125, memory: 6,  hearing: 1.0, head: 0.12, hop: 0.35, hunt: 11, aim: 0.7, comp: 0.5, timers: false, tricks: true,  peek: true,  flank: 0.7, burst: 0.72 },
+    hard:   { react: 0.2, err: 0.04, floor: 0.3, settle: 3.0, turn: 11,  lead: 1.0, dodge: 0.85, think: 0.12, fov: 160, memory: 10, hearing: 1.25, head: 0.34, hop: 1,  hunt: 6, aim: 1,   comp: 0.9, timers: true,  tricks: true,  peek: true,  flank: 1.4, burst: 1 },
   };
 
   class Bot {
@@ -165,6 +165,7 @@
         if (this.unstick.t <= 0) this.unstick = null;
         else if (this.unstick.hop) inp.jump = true;
       }
+      this.dodgeHazards(me, move, inp);
       inp.mx = move[0];
       inp.my = move[1];
 
@@ -174,6 +175,34 @@
       this.shoot(me, foe, seen, see, move, dt);
       this.useSwap(me);
       this.handle(me, seen, see);
+    }
+
+    // The waking roundhouse: step out of slate shadows and steam rings, jump or sidestep a
+    // handcar coming down the line. Not perfect, so bots still get caught now and then.
+    dodgeHazards(me, move, inp) {
+      const hz = this.game.hz;
+      if (!hz || !(hz.heat > 0)) return;
+      let px = 0, py = 0;
+      const away = (x, y, r, k) => {
+        const dx = me.x - x, dy = me.y - y, d = RH.hypot(dx, dy);
+        if (d > r) return;
+        const w = k * (1 - d / r) + 0.4;
+        px += (d > 1 ? dx / d : 1) * w; py += (d > 1 ? dy / d : 0) * w;
+      };
+      for (const sl of hz.slates) away(sl.x, sl.y, RH.SLATE_R + 34, 1.6);
+      for (const v of hz.vents) if (v.state) away(v.x, v.y, v.r + 30, 1.4);
+      for (const c of hz.carts) {
+        const rx = me.x - c.x, ry = me.y - c.y, along = rx * c.ux + ry * c.uy, off = rx * c.uy - ry * c.ux;
+        if (along < -20 || along > (c.state === 2 ? 520 : 260) || Math.abs(off) > 70) continue;
+        const side = off >= 0 ? 1 : -1;
+        px += c.uy * side * 1.8; py += -c.ux * side * 1.8;
+        if (c.state === 2 && along < 120 && me.ground && this.rand() < 0.5) inp.jump = true;
+      }
+      if (px || py) {
+        const l = RH.hypot(px, py), k = Math.min(1, l);
+        move[0] = move[0] * (1 - k) + (px / l) * k;
+        move[1] = move[1] * (1 - k) + (py / l) * k;
+      }
     }
 
     watchScore() {
@@ -214,8 +243,11 @@
 
     decide(me, foe, seen, see) {
       const game = this.game, skill = this.skill;
+      // Two slots: how strong the best one is, and what the weakest (or an empty one) is worth.
+      const carried = me.slots.filter((w) => w && w.type !== 'knol');
+      const powers = me.slots.map((w) => (w && w.type !== 'knol' ? this.power(w.type, w.ammo) : 1));
+      const mine = Math.max(...powers), weakest = Math.min(...powers);
       const myType = me.weapon && me.weapon.type;
-      const mine = this.power(myType, me.weapon ? me.weapon.ammo : 0);
       const theirs = seen.weapon ? RH.WEAPONS[seen.weapon].value : 1;
       const options = [];
 
@@ -228,12 +260,13 @@
         if (k.item === 'medkit') {
           gain = ((100 - me.hp) / 100) * 6 - 0.6;
         } else if (k.item === 'knol') {
-          gain = me.blaster ? 0 : 3.2;
+          gain = RH.hasType(me, 'knol') ? 0 : 3.2;
         } else {
           const w = RH.WEAPONS[k.item];
           const ammo = k.ammo == null ? w.ammo : k.ammo;
-          if (myType === k.item) gain = ((w.ammo - me.weapon.ammo) / w.ammo) * 1.4 - 0.5;
-          else gain = this.power(k.item, ammo) - mine - 0.25;
+          const have = carried.find((c) => c.type === k.item);
+          if (have) gain = ((w.ammo - have.ammo) / w.ammo) * 1.4 - 0.5;
+          else gain = this.power(k.item, ammo) - weakest - 0.25 + (this.power(k.item, ammo) > mine ? 0.3 : 0);
           if (k.item === 'ray' && gain > 0) gain += 0.4;
           if (gain > 0) gain += (this.killedBy[k.item] || 0) * 0.15;
         }
@@ -629,7 +662,7 @@
       // Lead the target: where will it be when the shot arrives?
       const d0 = RH.hypot(seen.x - me.x, seen.y - me.y);
       const windup = w.charge ? Math.max(0, w.charge - me.charge) : 0;
-      const flight = windup + (w.beam ? 0 : d0 / w.speed);
+      const flight = windup + (w.beam || w.howl || !w.speed ? 0 : d0 / w.speed);
       // Aim at the real body: the chest (or the head, for a sharpshooter's life) of the
       // posed skeleton, carried over to where the bot believes the enemy is.
       const chest = game.aimOffset(foe, 'chest'), skull = game.aimOffset(foe, 'head');
@@ -644,7 +677,9 @@
 
       const d = RH.hypot(tx - me.x, ty - me.y) || 1;
       const lateral = Math.abs(seen.vx * -(ty - me.y) + seen.vy * (tx - me.x)) / d;
-      const wobble = skill.err * (0.3 + 0.7 * Math.exp(-this.lock * skill.settle)) * (1 + lateral / 420);
+      // The error never shrinks below floor of itself: an easy bot keeps missing some even at rest.
+      const fl = skill.floor === undefined ? 0.3 : skill.floor;
+      const wobble = skill.err * (fl + (1 - fl) * Math.exp(-this.lock * skill.settle)) * (1 + lateral / 420);
       // Sights up at range, and pull back down against the kick.
       inp.ads = d > (type === 'rifle' ? 200 : 260) && me.reload <= 0 && skill.aim > 0.5 && (skill.aim >= 1 || d > 330 || type === 'rifle');
       const yaw = Math.atan2(ty - me.y, tx - me.x) + this.errNow * wobble - me.punchY * skill.comp;
@@ -655,10 +690,14 @@
       // Fire when the crosshair is on the body: torso half-width across, chest height up and down.
       const tol = Math.atan((this.headAim && !w.rocket ? 7 : 12) / Math.max(30, d)) + spread * 0.6;
       const tolUp = Math.atan((this.headAim && !w.rocket ? 8 : 22) / Math.max(30, d)) + spread * 0.6;
-      const range = { pistol: 1100, smg: 800, shotgun: 400, rifle: 2600, launcher: 1100, ray: 3000, knol: 900, stay: 900, bottle: 650, yeet: 1600 }[type] || 900;
+      const range = { pistol: 1100, smg: 800, shotgun: 400, rifle: 2600, launcher: 1100, ray: 3000, knol: 900, stay: 900, bottle: 650, boogie: 620, yeet: 1600, bone: 1100 }[type] || 900;
       let ok = off[0] < tol && off[1] < tolUp && d < range;
       // A bottle thrown too close blinds the thrower too.
       if (type === 'bottle' && d < 320) ok = false;
+      // A Booget bomb is no use once they are already dancing.
+      if (type === 'boogie' && game.players[1 - me.id].dance > 0.6) ok = false;
+      // Bones cannot be hurt: wait for the flesh to come back.
+      if (game.players[1 - me.id].bone > 0.12) ok = false;
       if (w.rocket && ok) {
         const c = Math.cos(inp.aim), s = Math.sin(inp.aim);
         const hit = game.raycast(me.x, me.y, me.x + c * 220, me.y + s * 220);
@@ -680,7 +719,7 @@
 
     barrelShot(me, seen) {
       const type = this.game.weaponOf(me);
-      if (type === 'shotgun' || type === 'launcher' || type === 'knol' || type === 'bottle' || type === 'yeet') return null;
+      if (type === 'shotgun' || type === 'launcher' || type === 'knol' || type === 'bottle' || type === 'boogie' || type === 'yeet') return null;
       for (const b of this.game.barrels) {
         if (b.dead || RH.hypot(b.x - seen.x, b.y - seen.y) > 105) continue;
         const d = RH.hypot(b.x - me.x, b.y - me.y);
@@ -712,11 +751,14 @@
 
     useSwap(me) {
       let want = false;
+      // Only when both slots are full does taking something cost the gun in hand.
+      const full = me.slots[0] && me.slots[1];
       for (const k of this.game.pickups) {
-        if (!k.active || k.gone || k.item === 'medkit' || k.item === 'knol' || !me.weapon || me.weapon.type === k.item) continue;
+        if (!full || !k.active || k.gone || k.item === 'medkit' || !me.weapon || me.weapon.type === 'knol' || RH.hasType(me, k.item)) continue;
         if (RH.hypot(k.x - me.x, k.y - me.y) > RH.PICK_R) continue;
-        const ammo = k.ammo == null ? RH.WEAPONS[k.item].ammo : k.ammo;
-        if (this.power(k.item, ammo) > this.power(me.weapon.type, me.weapon.ammo) + 0.25) want = true;
+        const ammo = k.item === 'knol' ? 1 : k.ammo == null ? RH.WEAPONS[k.item].ammo : k.ammo;
+        const gain = k.item === 'knol' ? 5 : this.power(k.item, ammo);
+        if (gain > this.power(me.weapon.type, me.weapon.ammo) + 0.25) want = true;
       }
       this.swapPulse = want && !this.swapPulse;
       me.input.swap = this.swapPulse;
@@ -726,10 +768,20 @@
     handle(me, seen, see) {
       const inp = me.input;
       let cycle = false;
-      if (me.blaster && me.charge <= 0) {
+      if (me.charge <= 0 && me.reload <= 0 && this.game.time - me.switchAt > 0.6) {
+        // Hold whichever slot is best right now: the Knol when charged and not face to face.
         const close = see && RH.hypot(seen.x - me.x, seen.y - me.y) < 170;
-        const want = me.blastCool <= 0.6 && !close ? 'blast' : 'gun';
-        cycle = me.slot !== want;
+        const d = seen.alive ? RH.hypot(seen.x - me.x, seen.y - me.y) : 600;
+        const worth = (w) => {
+          if (!w) return 1;
+          if (w.type === 'knol') return me.blastCool <= 0.6 && !close ? 6 : 0.5;
+          if (w.type === 'bottle') return d > 320 && d < 650 && see ? 2.2 : 0.8;
+          if (w.type === 'boogie') return d < 560 && see && !(this.game.players[1 - me.id].dance > 0) ? 2.7 : 0.7;
+          if (w.type === 'yeet' && me.cool > 0.3 && me.active === me.slots.indexOf(w)) return 0.9;
+          return this.power(w.type, w.ammo);
+        };
+        const here = worth(me.slots[me.active]), there = worth(me.slots[1 - me.active]);
+        cycle = there > here + 0.3;
       }
       this.cyclePulse = cycle && !this.cyclePulse;
       inp.cycle = this.cyclePulse;

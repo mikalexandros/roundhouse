@@ -8,25 +8,37 @@
     // Sidearm: dead accurate first shot, rewards tapping. SMG: close-range hose with a learnable climb.
     // Shotgun: one-pump kill up close. Rifle: one headshot or two body shots at any range.
     // Launcher: splash for corners and groups. Ray: strong but slow, short of ammo and loud.
-    pistol:   { name: 'Sidearm',  dmg: 15, rate: 0.24,  speed: 4600, pellets: 1, ammo: Infinity, life: 0.7,  kick: 1.0, value: 1.0, ideal: 340, hip: 0.014, aim: 0.003,  move: 0.03,  bloom: 0.011, punch: 0.02,  drift: 0.006, zoom: 0.8,  adsTime: 0.11, adsMove: 0.8,  mag: 12, reload: 1.1, head: 1.8 },
-    smg:      { name: 'SMG',      dmg: 10.5, rate: 0.085, speed: 4600, pellets: 1, ammo: 90, life: 0.36, kick: 0.6, value: 3.1, ideal: 290, hip: 0.025, aim: 0.0065, move: 0.016, bloom: 0.0025, punch: 0.009, drift: 0.006, zoom: 0.72, adsTime: 0.13, adsMove: 0.75, mag: 30, reload: 1.5 },
-    shotgun:  { name: 'Shotgun',  dmg: 12, rate: 0.85,  speed: 3600, pellets: 8, ammo: 18, life: 0.22, kick: 2.6, value: 2.8, ideal: 150, hip: 0.082, aim: 0.06,   move: 0.012, bloom: 0,     punch: 0.075, drift: 0.012, zoom: 0.85, adsTime: 0.17, adsMove: 0.75, mag: 6,  reload: 2.0 },
-    rifle:    { name: 'Rifle',    dmg: 58, rate: 0.85,  speed: 9000, pellets: 1, ammo: 15, life: 0.34, kick: 2.4, value: 3.6, ideal: 650, hip: 0.07,  aim: 0.0006, move: 0.08,  bloom: 0.02,  punch: 0.085, drift: 0.01,  zoom: 0.3,  adsTime: 0.24, adsMove: 0.45, mag: 5,  reload: 2.1, head: 1.9 },
+    pistol:   { name: 'Sidearm',  dmg: 17, rate: 0.24,  speed: 11000, pellets: 1, ammo: Infinity, life: 0.29,  kick: 1.0, value: 1.0, ideal: 340, hip: 0.014, aim: 0.003,  move: 0.03,  bloom: 0.011, punch: 0.02,  drift: 0.006, zoom: 0.8,  adsTime: 0.11, adsMove: 0.8,  mag: 12, reload: 1.1, head: 1.8 },
+    smg:      { name: 'SMG',      dmg: 11.5, rate: 0.085, speed: 11000, pellets: 1, ammo: 90, life: 0.15, kick: 0.6, value: 3.1, ideal: 290, hip: 0.025, aim: 0.0065, move: 0.016, bloom: 0.0025, punch: 0.009, drift: 0.006, zoom: 0.72, adsTime: 0.13, adsMove: 0.75, mag: 30, reload: 1.5 },
+    shotgun:  { name: 'Shotgun',  dmg: 13, rate: 0.85,  speed: 8000, pellets: 8, ammo: 18, life: 0.1, kick: 2.6, value: 2.8, ideal: 150, hip: 0.082, aim: 0.06,   move: 0.012, bloom: 0,     punch: 0.075, drift: 0.012, zoom: 0.85, adsTime: 0.17, adsMove: 0.75, mag: 6,  reload: 2.0 },
+    rifle:    { name: 'Rifle',    dmg: 58, rate: 0.85,  speed: 20000, pellets: 1, ammo: 15, life: 0.155, kick: 2.4, value: 3.6, ideal: 650, hip: 0.07,  aim: 0.0006, move: 0.08,  bloom: 0.02,  punch: 0.085, drift: 0.01,  zoom: 0.3,  adsTime: 0.24, adsMove: 0.45, mag: 5,  reload: 2.1, head: 1.9 },
     launcher: { name: 'Launcher', dmg: 35, rate: 1.0,   speed: 1350, pellets: 1, ammo: 6,  life: 2.6,  kick: 3.0, value: 4.0, ideal: 420, rocket: true, splash: 80, radius: 140, hip: 0.01, aim: 0.002, move: 0.015, bloom: 0, punch: 0.06, drift: 0.01, zoom: 0.75, adsTime: 0.2, adsMove: 0.65, mag: 1, reload: 1.3 },
     ray:      { name: 'Ray gun',  dmg: 85, rate: 0.85,  speed: 0,    pellets: 1, ammo: 7,  life: 0,    kick: 2.8, value: 4.7, ideal: 520, beam: true, charge: 0.4, range: 2600, hip: 0.006, aim: 0, move: 0.012, bloom: 0, punch: 0.055, drift: 0.008, zoom: 0.65, adsTime: 0.2, adsMove: 0.65 },
-    // Stay Connected: two pistols fired in turn, throwing eyeballs that stun for a split second. Rare.
-    stay:     { name: 'Stay Connected', dmg: 17, rate: 0.17, speed: 2700, pellets: 1, ammo: 40, life: 0.9, kick: 1.1, value: 4.4, ideal: 380, gravity: 160, stun: 0.35, ball: 4, hip: 0.012, aim: 0.004, move: 0.02, bloom: 0.006, punch: 0.018, drift: 0.006, zoom: 0.8, adsTime: 0.12, adsMove: 0.8, mag: 20, reload: 1.7, head: 1.6 },
-    // Fles-Beng: a thrown bottle that bursts into a blinding flash. No fire, no damage; it blinds the thrower too if too close.
-    bottle:   { name: 'Fles-Beng', dmg: 0, rate: 0.9, speed: 1250, pellets: 1, ammo: 3, life: 3, kick: 0.6, value: 2.4, ideal: 480, throw: true, gravity: 700, ball: 5, flash: 300, blind: 3.2, hip: 0, aim: 0, move: 0, bloom: 0, punch: 0.01, drift: 0, zoom: 0.9, adsTime: 0.15, adsMove: 0.85 },
-    // Yaraskyeet: a wolf bolt that throws whoever it hits to the far side of the map. Two shots, long wait between. Rare.
-    yeet:     { name: 'Yaraskyeet', dmg: 15, rate: 5, speed: 3400, pellets: 1, ammo: 2, life: 1.2, kick: 2.2, value: 3.9, ideal: 600, yeet: true, ball: 7, hip: 0.006, aim: 0.001, move: 0.012, bloom: 0, punch: 0.05, drift: 0.008, zoom: 0.7, adsTime: 0.18, adsMove: 0.7 },
+    // Stay Connected: two linked pistols firing eyeballs in turn. A hit slows and "connects" the target:
+    // marked through walls, eyeballs bend towards them, and every third connected hit stuns. Rare.
+    stay:     { name: 'Stay Connected', dmg: 15.5, rate: 0.15, speed: 2500, pellets: 1, ammo: 72, life: 1.0, kick: 1.1, value: 4.4, ideal: 380, gravity: 120, link: 4, slow: 0.9, stun: 0.7, home: 3.2, hip: 0.014, aim: 0.005, move: 0.02, bloom: 0.005, punch: 0.016, drift: 0.006, zoom: 0.8, adsTime: 0.12, adsMove: 0.8, mag: 24, reload: 1.6, head: 1.6, draw: 0.42 },
+    // Fles-Beng: a swing-top bottle, lobbed. Glances off one wall, bursts on the floor, a body or a second wall
+    // into a white flash that blinds (and makes you reel) everyone who sees it, the thrower too. Leaves a glare
+    // cloud for a moment. No fire, no damage.
+    bottle:   { name: 'Fles-Beng', dmg: 0, rate: 0.8, speed: 1150, pellets: 1, ammo: 3, life: 2.4, kick: 0.6, value: 2.6, ideal: 480, throw: true, gravity: 720, flash: 340, blind: 3.6, cloud: 2.6, cloudR: 110, hip: 0, aim: 0, move: 0, bloom: 0, punch: 0.01, drift: 0, zoom: 0.9, adsTime: 0.15, adsMove: 0.85, draw: 0.5 },
+    // Booget bomb: a black disco ball, lobbed. Glances off one wall like the bottle, then pops open and
+    // hangs in the air throwing neon light: every opponent in reach who it can see is made to dance.
+    // Dancing (5 to 7 s): no shooting, no sights, no dash or jump, a slow shuffle. The thrower is never caught.
+    boogie:   { name: 'Booget Bomb', dmg: 0, rate: 0.8, speed: 1100, pellets: 1, ammo: 1, life: 2.4, kick: 0.6, value: 3.0, ideal: 420, throw: true, dance: 5, danceMax: 7, gravity: 700, danceR: 175, disco: 4.5, hip: 0, aim: 0, move: 0, bloom: 0, punch: 0.01, drift: 0, zoom: 0.9, adsTime: 0.15, adsMove: 0.85, draw: 0.5 },
+    // Yaraskyeet: wind it up, it howls, and whoever is in the cone in front of it is thrown in a high arc
+    // to the far side of the map, landing stunned. Hard to miss. Three howls, a wait between. Rare.
+    yeet:     { name: 'Yaraskyeet', dmg: 15, rate: 2.6, speed: 0, pellets: 1, ammo: 3, life: 0, kick: 2.6, value: 4.2, ideal: 700, howl: true, charge: 0.32, range: 2100, cone: 0.1, hip: 0.004, aim: 0.001, move: 0.01, bloom: 0, punch: 0.07, drift: 0.01, zoom: 0.72, adsTime: 0.18, adsMove: 0.7, draw: 0.6 },
+    // Skeleton Gun: fires a howling green skull. A hit that does not kill strips the target to the bone
+    // for a moment: the skeleton rattles, falls into a heap of bones, and the heap pulls itself back up.
+    // While they are bones they can do nothing, and nothing can hurt them. Rare.
+    bone:     { name: 'Skeleton Gun', dmg: 26, rate: 0.95, speed: 3000, pellets: 1, ammo: 6, life: 1.0, kick: 1.8, value: 4.3, ideal: 460, bone: 1.75, hip: 0.012, aim: 0.0025, move: 0.02, bloom: 0, punch: 0.05, drift: 0.008, zoom: 0.75, adsTime: 0.16, adsMove: 0.75, head: 1.6, draw: 0.55 },
     knol:     { name: 'Knol-powerblast', dmg: 100, rate: 8, hitRate: 5, speed: 2300, pellets: 1, ammo: Infinity, life: 1.8, kick: 4.6, value: 5, ideal: 420, rocket: true, charge: 0.45, splash: 80, radius: 175, hip: 0.006, aim: 0, move: 0.01, bloom: 0, punch: 0.17, drift: 0.02, zoom: 0.7, adsTime: 0.2, adsMove: 0.65 },
   };
-  const RESPAWN = { smg: 9, shotgun: 11, rifle: 14, launcher: 22, ray: 30, medkit: 16, knol: 20, stay: 32, bottle: 14, yeet: 40 };
+  const RESPAWN = { smg: 9, shotgun: 11, rifle: 14, launcher: 22, ray: 30, medkit: 16, knol: 20, stay: 30, bottle: 14, yeet: 34, boogie: 18, bone: 28 };
   // Weapon spots roll what they hold each time they fill again. Weights: the rare ones are rare.
-  const LOOT = [['smg', 24], ['shotgun', 20], ['rifle', 15], ['launcher', 10], ['bottle', 12], ['ray', 7], ['stay', 4], ['yeet', 3]];
+  const LOOT = [['smg', 24], ['shotgun', 20], ['rifle', 15], ['launcher', 10], ['bottle', 12], ['boogie', 8], ['ray', 7], ['stay', 4], ['bone', 4], ['yeet', 3]];
   // The middle spot leans towards the strong stuff.
-  const LOOT_CENTER = [['ray', 50], ['launcher', 18], ['stay', 18], ['yeet', 14]];
+  const LOOT_CENTER = [['ray', 46], ['launcher', 16], ['stay', 16], ['bone', 12], ['yeet', 12]];
   const rollLoot = (rand, table) => {
     let total = 0;
     for (const e of table) total += e[1];
@@ -35,7 +47,11 @@
     return table[0][0];
   };
   const BLIND_MAX = 3.2;
-  const heldType = (p) => (p.slot === 'blast' && p.blaster ? 'knol' : p.weapon ? p.weapon.type : 'pistol');
+  // Two slots: each holds a weapon or nothing (nothing = the sidearm). p.weapon is the slot in hand.
+  const heldType = (p) => (p.weapon ? p.weapon.type : 'pistol');
+  const hasType = (p, type) => !!(p.slots && p.slots.some((w) => w && w.type === type));
+  const FLIGHT = 1.45; // seconds a Yaraskyeet throw lasts
+  const FLIGHT_H = 560; // how high the arc goes
 
   const SPEED = 285;
   const ACCEL = 2600;
@@ -194,7 +210,7 @@
     return { d: Math.max(0, bd), part: bo && bo.part };
   }
 
-  const blankInput = () => ({ mx: 0, my: 0, aim: 0, pitch: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false });
+  const blankInput = () => ({ mx: 0, my: 0, aim: 0, pitch: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false, slot1: false, slot2: false });
 
   class Game {
     constructor(arena, opts) {
@@ -228,8 +244,10 @@
       this.players = [0, 1].map((id) => ({
         id, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, aim: 0, pitch: 0, hp: 100, alive: false, respawn: 0, score: 0,
         weapon: null, cool: 0, charge: 0, dashT: 0, dashCd: 0, dashX: 0, dashY: 0, invuln: 0, ground: true,
-        swapHeld: false, dashHeld: false, jumpHeld: false, reloadHeld: false, cycleHeld: false, ads: 0, bloom: 0, punchP: 0, punchY: 0, shots: 0, reload: 0, pistolMag: 12, blaster: false, slot: 'gun', blastCool: 0, blastTotal: 8, rewarded: false, walk: 0, stride: 0, recoil: 0, flash: 0, lastHit: -9, shotAt: -9, input: blankInput(),
-        fireHeld: false, fireBuf: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null, stun: 0, blind: 0, yeetAt: -9, hand: 0,
+        swapHeld: false, dashHeld: false, jumpHeld: false, reloadHeld: false, cycleHeld: false, ads: 0, bloom: 0, punchP: 0, punchY: 0, shots: 0, reload: 0, pistolMag: 12, blaster: false, blastCool: 0, blastTotal: 8, rewarded: false, walk: 0, stride: 0, recoil: 0, flash: 0, lastHit: -9, shotAt: -9, input: blankInput(),
+        fireHeld: false, fireBuf: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null, stun: 0, blind: 0, hand: 0, dance: 0, danceLen: 0, danceMove: 0, bone: 0, boneLen: 0,
+        slots: [null, null], active: 0, switchAt: -9, slot1Held: false, slot2Held: false,
+        slow: 0, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fx1: 0, fy1: 0, lag: 0,
       }));
       this.spawn(this.players[0], 0);
       this.spawn(this.players[1], 1);
@@ -250,8 +268,10 @@
       const speed = Math.min(1, RH.hypot(p.vx, p.vy) / SPEED);
       // Standing still and aimed is where shots go true; the first shot after a pause is the truest.
       const still = speed < 0.2 && p.ground;
-      const base = (w.hip + (w.aim - w.hip) * p.ads) * (still && p.shots === 0 ? 0.55 : still ? 0.85 : 1);
-      return base + w.move * Math.pow(speed, 1.3) * (1 - p.ads * 0.45) + (p.ground ? 0 : 0.05) + p.bloom * (1 - p.ads * 0.35);
+      const base = (w.hip * 0.8 + (w.aim - w.hip * 0.8) * p.ads) * (still && p.shots === 0 ? 0.55 : still ? 0.85 : 1);
+      // Dazzled by a Fles-Beng: shots reel about.
+      const reel = (p.blind > 0 ? Math.min(0.09, p.blind * 0.03) : 0) + (this.hz && this.hz.tremor > 0 ? this.hz.tremorK * 0.018 : 0);
+      return base + w.move * 0.75 * Math.pow(speed, 1.3) * (1 - p.ads * 0.45) + (p.ground ? 0 : 0.025) + p.bloom * 0.8 * (1 - p.ads * 0.35) + reel;
     }
 
     startReload(p) {
@@ -348,11 +368,12 @@
         spot = ranked[0].s;
       }
       p.x = spot.x; p.y = spot.y; p.z = 0; p.vx = p.vy = p.vz = 0; p.ground = true;
-      p.hp = 100; p.alive = true; p.weapon = null; p.cool = 0.2; p.charge = 0;
+      p.hp = 100; p.alive = true; p.weapon = null; p.slots = [null, null]; p.active = 0; p.cool = 0.2; p.charge = 0;
+      p.slow = 0; p.linkT = 0; p.linkBy = -1; p.linkHits = 0; p.flyT = 0;
       p.dashT = 0; p.dashCd = 0; p.invuln = 1.4; p.flash = 0; p.recoil = 0;
       p.ads = 0; p.bloom = 0; p.punchP = 0; p.punchY = 0; p.shots = 0; p.reload = 0; p.pistolMag = WEAPONS.pistol.mag;
-      p.blaster = false; p.slot = 'gun'; p.blastCool = 0; p.blastTotal = 8;
-      p.fireBuf = 0; p.jumpBuf = 0; p.coyote = 0; p.stun = 0; p.blind = 0;
+      p.blaster = false; p.blastCool = 0; p.blastTotal = 8;
+      p.fireBuf = 0; p.jumpBuf = 0; p.coyote = 0; p.stun = 0; p.blind = 0; p.dance = 0; p.bone = 0;
       p.fireHeld = !!p.input.fire; p.jumpHeld = !!p.input.jump;
       p.aim = this.outlook(p.x, p.y); p.pitch = 0;
       p.input.aim = p.aim; p.input.pitch = 0;
@@ -366,13 +387,17 @@
       this.stepTurntable(dt);
       for (const p of this.players) this.stepPlayer(p, dt);
       this.separatePlayers();
+      this.record();
       this.stepProjectiles(dt);
+      this.stepClouds(dt);
+      this.stepDiscos(dt);
       for (let i = this.pending.length - 1; i >= 0; i--) {
         const q = this.pending[i];
         q.t -= dt;
         if (q.t <= 0) { this.pending.splice(i, 1); this.explode(q.x, q.y, q.z, q.radius, q.damage, q.owner); }
       }
       this.stepWorld(dt);
+      if (this.stepHazards) this.stepHazards(dt);
     }
 
     stepTurntable(dt) {
@@ -384,7 +409,9 @@
         this.emit('ttwarn', { x: 0, y: 0, z: 0 });
       } else if (tt.state === 'warn' && tt.t <= 0) {
         tt.state = 'turn'; tt.t = TURN_TIME;
-        tt.from = tt.angle; tt.to = tt.angle + def.step * Math.PI / 180;
+        // Late in a match the table goes wild: it turns twice as far (see hazards.js).
+        const wild = this.hz && this.hz.heat >= (RH.HAZARD_NEED ? RH.HAZARD_NEED.frenzy : 2) ? 2 : 1;
+        tt.from = tt.angle; tt.to = tt.angle + def.step * wild * Math.PI / 180;
         this.emit('ttstart', { x: 0, y: 0, z: 0 });
       } else if (tt.state === 'turn') {
         const k = RH.clamp(1 - tt.t / TURN_TIME, 0, 1);
@@ -394,7 +421,8 @@
         tt.angle = next;
         this.deck = RH.deckObstacles(this.arena, tt.angle);
         if (tt.t <= 0) {
-          tt.state = 'idle'; tt.t = def.period; tt.turns++;
+          // ...and waits less and less between turns.
+          tt.state = 'idle'; tt.t = def.period * (this.hz ? 1 - 0.55 * this.hz.heat : 1); tt.turns++;
           tt.angle = tt.to % Math.PI;
           this.deck = RH.deckObstacles(this.arena, tt.angle);
           this.emit('ttstop', { x: 0, y: 0, z: 0 });
@@ -427,6 +455,18 @@
       p.invuln = Math.max(0, p.invuln - dt);
       p.stun = Math.max(0, p.stun - dt);
       p.blind = Math.max(0, p.blind - dt);
+      p.dance = Math.max(0, p.dance - dt);
+      p.bone = Math.max(0, p.bone - dt);
+      p.slow = Math.max(0, p.slow - dt);
+      if (p.linkT > 0) { p.linkT = Math.max(0, p.linkT - dt); if (p.linkT <= 0) { p.linkBy = -1; p.linkHits = 0; } }
+      // Thrown by a Yaraskyeet: only the eyes move until the landing.
+      if (p.flyT > 0) {
+        p.aim = inp.aim; p.pitch = RH.clamp(inp.pitch || 0, -1.3, 1.3);
+        this.fly(p, dt);
+        p.swapHeld = inp.swap; p.cycleHeld = inp.cycle; p.slot1Held = inp.slot1; p.slot2Held = inp.slot2;
+        p.fireHeld = !!inp.fire; p.jumpHeld = !!inp.jump; p.dashHeld = inp.dash; p.reloadHeld = inp.reload;
+        return;
+      }
       // The trigger keeps the part of a tick it overshot, so fire rates are exact at any frame rate.
       if (inp.fire && !p.fireHeld) p.fireBuf = FIRE_BUFFER;
       else p.fireBuf = Math.max(0, p.fireBuf - dt);
@@ -453,7 +493,11 @@
       p.pitch = RH.clamp(inp.pitch || 0, -1.3, 1.3);
       p.dashCd = Math.max(0, p.dashCd - dt);
       p.stun = Math.max(0, p.stun - dt);
-      const want = inp.ads && p.dashT <= 0 && p.reload <= 0;
+      p.dance = Math.max(0, p.dance - dt);
+      p.bone = Math.max(0, p.bone - dt);
+      p.slow = Math.max(0, p.slow - dt);
+      if (p.flyT > 0) { this.fly(p, dt); this.noises.length = nz; return this.events.splice(ev); }
+      const want = inp.ads && p.dashT <= 0 && p.reload <= 0 && !(p.dance > 0) && !(p.bone > 0);
       p.ads = RH.clamp(p.ads + ((want ? 1 : -1) * dt) / WEAPONS[heldType(p)].adsTime, 0, 1);
       this.move(p, dt);
       this.noises.length = nz;
@@ -464,8 +508,11 @@
     move(p, dt) {
       const inp = p.input;
       // Stunned: the legs stop answering for a moment.
-      const stunned = p.stun > 0;
-      let mx = stunned ? 0 : inp.mx, my = stunned ? 0 : inp.my;
+      // Dancing (a Booget bomb): the feet keep to the beat, no dash, no jump.
+      // A heap of bones (the Skeleton Gun) does not walk at all.
+      const stunned = p.stun > 0 || p.dance > 0 || p.bone > 0;
+      const shuffle = p.stun <= 0 && p.bone <= 0 && p.dance > 0;
+      let mx = stunned && !shuffle ? 0 : inp.mx, my = stunned && !shuffle ? 0 : inp.my;
       const ml = RH.hypot(mx, my);
       if (ml > 1) { mx /= ml; my /= ml; }
 
@@ -497,7 +544,7 @@
         const sp = SPEED * 1.05 + (DASH_SPEED - SPEED * 1.05) * k * k * (3 - 2 * k);
         p.vx = p.dashX * sp; p.vy = p.dashY * sp;
       } else {
-        const slow = (p.charge > 0 ? 0.6 : 1) * (1 - (1 - WEAPONS[heldType(p)].adsMove) * p.ads);
+        const slow = (p.charge > 0 ? 0.6 : 1) * (p.slow > 0 ? 0.55 : 1) * (p.dance > 0 ? 0.32 : 1) * (1 - (1 - WEAPONS[heldType(p)].adsMove) * p.ads);
         const tx = mx * SPEED * slow, ty = my * SPEED * slow;
         // In the air with no keys held, momentum carries; keys steer gently.
         if (p.ground || ml > 0.1) {
@@ -531,12 +578,14 @@
     // Switching, reloading, sights and recoil settling.
     stepHands(p, dt) {
       const inp = p.input;
-      if (inp.cycle && !p.cycleHeld && p.blaster) {
-        p.slot = p.slot === 'blast' ? 'gun' : 'blast';
-        p.ads = 0; p.reload = 0; p.charge = 0; p.cool = Math.max(p.cool, 0.25);
-        this.emit('switch', { x: p.x, y: p.y, z: p.z, id: p.id });
-      }
-      p.cycleHeld = inp.cycle;
+      // Switching always answers: the wheel, Q or the pad flip slots; 1 and 2 pick one. It cuts a
+      // reload or a wind-up short, and the new gun takes a moment to come up.
+      let to = -1;
+      if (inp.slot1 && !p.slot1Held) to = 0;
+      else if (inp.slot2 && !p.slot2Held) to = 1;
+      else if (inp.cycle && !p.cycleHeld) to = 1 - p.active;
+      p.cycleHeld = inp.cycle; p.slot1Held = !!inp.slot1; p.slot2Held = !!inp.slot2;
+      if (to >= 0 && to !== p.active) this.selectSlot(p, to);
       if (inp.reload && !p.reloadHeld) this.startReload(p);
       p.reloadHeld = inp.reload;
       const w = WEAPONS[heldType(p)];
@@ -548,7 +597,7 @@
           else if (!p.weapon) p.pistolMag = WEAPONS.pistol.mag;
         }
       }
-      const want = inp.ads && p.dashT <= 0 && p.reload <= 0;
+      const want = inp.ads && p.dashT <= 0 && p.reload <= 0 && !(p.dance > 0) && !(p.bone > 0);
       p.ads = RH.clamp(p.ads + ((want ? 1 : -1) * dt) / w.adsTime, 0, 1);
       p.bloom *= Math.exp(-dt * 7);
       const settle = Math.min(1, dt * (this.time - p.shotAt > Math.min(w.rate, 0.4) * 1.15 + 0.03 ? 9 : 1.4));
@@ -568,7 +617,7 @@
       const KICK = {
         pistol: [1, 1.15, 0.7, 2, 0.9, 0.5], smg: [1.25, 0.3, 1.5, 7, 0.42, 0.25], shotgun: [1, 1, 0.5, 1, 1.4, 1.6],
         rifle: [1, 1, 0.4, 1, 1.4, 1.6], launcher: [1, 1, 0.4, 1, 1.4, 1.6], ray: [1, 1, 0.4, 1, 1.4, 1.6], knol: [1, 1, 0.6, 1, 1.4, 1.6],
-        stay: [1, 0.8, 0.9, 2, 1.6, 0.8], bottle: [0.5, 0.5, 0.2, 1, 1, 0.5], yeet: [1, 1, 0.5, 1, 1.4, 1.2],
+        stay: [1, 0.8, 0.9, 2, 1.6, 0.8], bottle: [0.5, 0.5, 0.2, 1, 1, 0.5], boogie: [0.5, 0.5, 0.2, 1, 1, 0.5], yeet: [1, 1, 0.5, 1, 1.4, 1.2], bone: [1, 1, 0.5, 1, 1.4, 1.1],
       };
       const k = KICK[type] || KICK.pistol, n = p.shots;
       const steady = (1 - 0.35 * p.ads) * (p.ground ? 1 : 1.25);
@@ -639,7 +688,7 @@
 
     stepWeapon(p, dt) {
       const type = this.weaponOf(p), w = WEAPONS[type];
-      if (p.stun > 0) { p.charge = 0; return; }
+      if (p.stun > 0 || p.dance > 0 || p.bone > 0) { p.charge = 0; return; }
       const want = p.input.fire || p.fireBuf > 0;
       // A fresh pull on a gun that cannot answer gives a dry click.
       if (p.fireBuf === FIRE_BUFFER && p.charge <= 0 && (p.reload > 0 || (type === 'knol' && p.blastCool > 0 && p.cool <= 0))) {
@@ -648,7 +697,7 @@
       if (w.charge) {
         if (p.charge > 0) {
           p.charge += dt;
-          if (p.charge >= w.charge) { p.charge = 0; if (w.beam) this.fireBeam(p, w); else this.fireKnol(p, w); }
+          if (p.charge >= w.charge) { p.charge = 0; if (w.howl) this.fireHowl(p, w); else if (w.beam) this.fireBeam(p, w); else this.fireKnol(p, w); }
         } else if (want && p.cool <= 0 && !(type === 'knol' && p.blastCool > 0)) {
           p.charge = dt;
           p.fireBuf = 0;
@@ -681,7 +730,7 @@
         sx += -Math.sin(p.aim) * side; sy += Math.cos(p.aim) * side;
         conv = -side / w.ideal;
       }
-      // A bottle is lobbed: it leaves a little above the sights.
+      // A bottle or a Booget bomb is lobbed: it leaves a little above the sights.
       const lift = w.throw ? 0.14 : 0;
       for (let i = 0; i < w.pellets; i++) {
         let da = (this.rand() - 0.5) * 2 * spread, dp = (this.rand() - 0.5) * 2 * spread;
@@ -696,7 +745,7 @@
         this.projectiles.push({
           x: sx, y: sy, z: eye, ox: sx, oy: sy, oz: eye,
           vx: Math.cos(a) * ch, vy: Math.sin(a) * ch, vz: Math.sin(q) * sp,
-          owner: p.id, type, dmg: w.dmg, life: w.life, max: w.life, born: this.time,
+          owner: p.id, type, dmg: w.dmg, life: w.life, max: w.life, born: this.time, lag: p.lag || 0,
         });
       }
       this.emit('shot', { x: p.x, y: p.y, z: eye, a: p.aim + p.punchY, q: p.pitch + p.punchP, id: p.id, weapon: type, hand: p.hand });
@@ -711,11 +760,34 @@
         return;
       }
       p.weapon.mag--;
-      if (--p.weapon.ammo <= 0) {
-        p.weapon = null;
-        p.cool = Math.max(p.cool, 0.35);
-        this.emit('empty', { x: p.x, y: p.y, z: p.z, id: p.id });
-      } else if (p.weapon.mag <= 0) this.startReload(p);
+      if (--p.weapon.ammo <= 0) this.emptied(p);
+      else if (p.weapon.mag <= 0) this.startReload(p);
+    }
+
+    // The gun in hand ran dry: the slot empties and the other slot comes up if it holds anything.
+    emptied(p) {
+      p.slots[p.active] = null;
+      p.weapon = null;
+      p.cool = Math.max(p.cool, 0.35);
+      this.emit('empty', { x: p.x, y: p.y, z: p.z, id: p.id });
+      if (p.slots[1 - p.active]) this.selectSlot(p, 1 - p.active);
+    }
+
+    selectSlot(p, i) {
+      p.active = i;
+      p.weapon = p.slots[i];
+      const w = WEAPONS[heldType(p)];
+      p.ads = 0; p.reload = 0; p.charge = 0; p.fireBuf = 0; p.shots = 0;
+      p.cool = Math.max(p.cool, w.draw || 0.28);
+      p.switchAt = this.time;
+      this.emit('switch', { x: p.x, y: p.y, z: p.z, id: p.id, weapon: heldType(p), slot: i });
+    }
+
+    // Puts a weapon into a slot; the one in hand is kept up to date.
+    putSlot(p, i, wpn) {
+      p.slots[i] = wpn;
+      if (i === p.active) p.weapon = wpn;
+      p.blaster = hasType(p, 'knol');
     }
 
     fireKnol(p, w) {
@@ -753,7 +825,8 @@
     // Current hitbox capsules of player p, rebuilt only when its pose inputs change.
     hitboxes(p) {
       const cache = this.hbCache || (this.hbCache = []);
-      const c = cache[p.id] || (cache[p.id] = { boxes: [], key: new Array(HB_KEYS.length + 1).fill(NaN), skel: RH.skeleton ? RH.skeleton.create() : null });
+      const slot = p.hb !== undefined ? p.hb : p.id;
+      const c = cache[slot] || (cache[slot] = { boxes: [], key: new Array(HB_KEYS.length + 1).fill(NaN), skel: RH.skeleton ? RH.skeleton.create() : null });
       const k = c.key;
       let same = k[0] === heldType(p);
       for (let i = 0; same && i < HB_KEYS.length; i++) same = k[i + 1] === p[HB_KEYS[i]];
@@ -763,6 +836,30 @@
         for (let i = 0; i < HB_KEYS.length; i++) k[i + 1] = p[HB_KEYS[i]];
       }
       return c.boxes;
+    }
+
+    // Lag compensation. The host keeps the last half second of each fighter's pose; a shot by a
+    // player who sees the world lag seconds late (the online guest) is tested against the target
+    // as it stood then, so what the guest hit on screen is what counts.
+    record() {
+      const past = this.past || (this.past = []);
+      const e = past.length >= 64 ? past.shift() : { t: 0, s: [{}, {}] };
+      e.t = this.time;
+      for (const p of this.players) { const o = e.s[p.id]; for (const k of HB_KEYS) o[k] = p[k]; }
+      past.push(e);
+    }
+
+    ghost(p, lag) {
+      const past = this.past;
+      if (!past || !past.length || !(lag > 0)) return p;
+      const at = this.time - Math.min(lag, 0.35);
+      let e = past[0];
+      for (let i = past.length - 1; i >= 0; i--) if (past[i].t <= at) { e = past[i]; break; }
+      const g = (this.ghosts || (this.ghosts = []))[p.id] || (this.ghosts[p.id] = {});
+      Object.assign(g, p, e.s[p.id]);
+      g.alive = p.alive && e.s[p.id].alive;
+      g.hb = p.id + 2;
+      return g;
     }
 
     // Where a part of p is right now, as an offset from its feet: [dx, dy, dz].
@@ -812,7 +909,7 @@
       const t = this.players[1 - p.id];
       if (t.alive) {
         // The beam is a thick bolt: a few units of slack around every part.
-        const h = this.bodyHit(t, x1, y1, z1, x1 + (ex - x1) * end, y1 + (ey - y1) * end, z1 + (ez - z1) * end, 3);
+        const h = this.bodyHit(p.lag ? this.ghost(t, p.lag) : t, x1, y1, z1, x1 + (ex - x1) * end, y1 + (ey - y1) * end, z1 + (ez - z1) * end, 4);
         if (h) this.hurt(t, w.dmg * partMult(h.kind, 1.4), p.id, ux, uy, 'ray', h.head, h);
       }
       this.emit('beam', { x: x1, y: y1, z: z1, x2: x1 + (ex - x1) * end, y2: y1 + (ey - y1) * end, z2: z1 + (ez - z1) * end, id: p.id });
@@ -820,10 +917,7 @@
       this.noise(p.x, p.y, p.id, 1900);
       this.punch(p, 'ray', w);
       if (p.weapon) p.weapon.mag--;
-      if (p.weapon && --p.weapon.ammo <= 0) {
-        p.weapon = null;
-        this.emit('empty', { x: p.x, y: p.y, z: p.z, id: p.id });
-      }
+      if (p.weapon && --p.weapon.ammo <= 0) this.emptied(p);
     }
 
     stepProjectiles(dt) {
@@ -833,13 +927,15 @@
         const step = Math.min(dt, b.life);
         const grav = WEAPONS[b.type].gravity;
         if (grav) b.vz -= grav * step;
+        if (b.type === 'stay') this.homeIn(b, step);
         const x2 = b.x + b.vx * step, y2 = b.y + b.vy * step, z2 = b.z + b.vz * step;
         b.life -= dt;
         let hit = this.raycast3(b.x, b.y, b.z, x2, y2, z2);
         const t = this.players[1 - b.owner];
         if (t.alive) {
-          // Bullets are thin (a hair of slack); rockets are fat and graze sooner.
-          const h = this.bodyHit(t, b.x, b.y, b.z, x2, y2, z2, WEAPONS[b.type].rocket ? 9 : 1);
+          // Bullets get a little slack round every part; rockets are fat and graze sooner.
+          // An online guest's shots are tested against the target where the guest saw it.
+          const h = this.bodyHit(b.lag ? this.ghost(t, b.lag) : t, b.x, b.y, b.z, x2, y2, z2, WEAPONS[b.type].rocket ? 9 : 2.5);
           if (h && (!hit || h.t < hit.t)) hit = { t: h.t, player: t, z: h.z, body: h };
         }
         if (!hit) {
@@ -847,7 +943,7 @@
           if (b.life <= 0 || Math.abs(b.x) > this.arena.w / 2 + 40 || Math.abs(b.y) > this.arena.h / 2 + 40 || b.z > 900) {
             list.splice(i, 1);
             if (WEAPONS[b.type].rocket) this.explode(b.x, b.y, b.z, WEAPONS[b.type].radius, WEAPONS[b.type].splash, b.owner, b.type);
-            else if (WEAPONS[b.type].throw && b.life <= 0) this.flashBang(b.x, b.y, b.z, b.owner);
+            else if (WEAPONS[b.type].throw && b.life <= 0) this.burst(b.type, b.x, b.y, b.z, b.owner);
           }
           continue;
         }
@@ -857,8 +953,19 @@
         // Shotgun and SMG lose punch at the end of their reach.
         const fall = b.type === 'shotgun' || b.type === 'smg' ? RH.clamp(0.45 + (b.life / b.max) * 1.1, 0.45, 1) : 1;
         if (WEAPONS[b.type].throw) {
-          // The bottle shatters on whatever it meets: a flash, no fire, no damage.
-          this.flashBang(hx - ux * 6, hy - uy * 6, Math.max(4, hz - uz * 6), b.owner);
+          // The first wall it meets turns it aside (it rings off and drops); the floor, a body or a
+          // second wall breaks it: a flash, no fire, no damage.
+          const wall = !hit.player && hit.o && !hit.top && !hit.under && (hit.nx || hit.ny);
+          if (wall && !b.bounced) {
+            b.bounced = 1;
+            const d = b.vx * hit.nx + b.vy * hit.ny;
+            b.vx = (b.vx - 2 * d * hit.nx) * 0.45; b.vy = (b.vy - 2 * d * hit.ny) * 0.45; b.vz *= 0.5;
+            b.x = hx + hit.nx * 4; b.y = hy + hit.ny * 4; b.z = hz;
+            list.splice(i, 0, b);
+            this.emit('clink', { x: hx, y: hy, z: hz });
+            continue;
+          }
+          this.burst(b.type, hx - ux * 6, hy - uy * 6, Math.max(4, hz - uz * 6), b.owner);
           continue;
         }
         if (hit.player) {
@@ -867,11 +974,8 @@
           const head = !w.rocket && h.head;
           const done = this.hurt(hit.player, b.dmg * fall * (w.rocket ? 1 : partMult(h.kind, w.head || 1.5)), b.owner, ux, uy, b.type, head, h);
           if (done && b.type === 'knol') this.reward(b.owner);
-          if (done && hit.player.alive && w.stun) {
-            hit.player.stun = Math.max(hit.player.stun, w.stun);
-            this.emit('stun', { x: hx, y: hy, z: hz, id: hit.player.id, from: b.owner });
-          }
-          if (done && hit.player.alive && w.yeet) this.yeet(hit.player, b.owner);
+          if (done && hit.player.alive && w.link) this.connect(hit.player, b.owner, w, hx, hy, hz);
+          if (done && hit.player.alive && w.bone) this.skeletonize(hit.player, b.owner, w, ux, uy);
         } else if (hit.o && hit.o.hp !== undefined) this.damageProp(hit.o, b.dmg * fall, b.owner);
         if (WEAPONS[b.type].rocket) {
           const w = WEAPONS[b.type];
@@ -906,12 +1010,172 @@
       }
     }
 
+    // Stay Connected hit: slowed, marked for the shooter, and every third connected hit stuns.
+    connect(t, owner, w, x, y, z) {
+      if (t.linkBy !== owner) t.linkHits = 0;
+      t.linkBy = owner; t.linkT = w.link; t.slow = Math.max(t.slow, w.slow);
+      t.linkHits++;
+      if (t.linkHits >= 3) {
+        t.linkHits = 0;
+        t.stun = Math.max(t.stun, w.stun);
+        this.emit('stun', { x, y, z, id: t.id, from: owner });
+      } else this.emit('link', { x, y, z, id: t.id, from: owner, n: t.linkHits });
+    }
+
+    // Skeleton Gun hit: down to the bone. The flesh comes back when the heap has stood up again.
+    skeletonize(t, owner, w, dx, dy) {
+      if (t.flyT > 0) return;
+      t.bone = t.boneLen = w.bone;
+      t.charge = 0; t.ads = 0; t.reload = 0; t.dashT = 0; t.dance = 0;
+      t.vx *= 0.2; t.vy *= 0.2;
+      this.emit('bone', { x: t.x, y: t.y, z: t.z, id: t.id, from: owner, t: w.bone, dx, dy });
+    }
+
+    // Eyeballs bend towards a target connected to their shooter, if it is ahead of them.
+    homeIn(b, dt) {
+      const t = this.players[1 - b.owner];
+      if (!t.alive || t.linkBy !== b.owner || t.linkT <= 0) return;
+      const tx = t.x - b.x, ty = t.y - b.y, tz = t.z + 50 - b.z;
+      const d = Math.sqrt(tx * tx + ty * ty + tz * tz) || 1;
+      const sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz) || 1;
+      const ahead = (tx * b.vx + ty * b.vy + tz * b.vz) / (d * sp);
+      if (ahead < 0.7) return;
+      const k = Math.min(1, WEAPONS.stay.home * dt);
+      b.vx += (tx / d * sp - b.vx) * k; b.vy += (ty / d * sp - b.vy) * k; b.vz += (tz / d * sp - b.vz) * k;
+      const s2 = Math.sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz) || 1;
+      b.vx *= sp / s2; b.vy *= sp / s2; b.vz *= sp / s2;
+    }
+
+    // Yaraskyeet: a howl down a cone. Whoever stands in it, in sight, is thrown.
+    fireHowl(p, w) {
+      p.cool = Math.min(0, p.cool) + w.rate;
+      p.recoil = 1; p.invuln = 0;
+      p.shotAt = this.time; p.shotType = 'yeet';
+      const yaw = p.aim + p.punchY, up = p.pitch + p.punchP, ch = Math.cos(up);
+      const ux = Math.cos(yaw) * ch, uy = Math.sin(yaw) * ch, uz = Math.sin(up);
+      const x1 = p.x, y1 = p.y, z1 = p.z + EYE;
+      const wall = this.raycast3(x1, y1, z1, x1 + ux * w.range, y1 + uy * w.range, z1 + uz * w.range);
+      let end = wall ? wall.t * w.range : w.range;
+      const t = this.players[1 - p.id];
+      let caught = false;
+      if (t.alive && t.flyT <= 0) {
+        // In the cone if any of head, chest or hips is: near the line, wider the further it reaches.
+        for (const part of [[0, 66], [0, 50], [0, 34]]) {
+          const tx = t.x - x1, ty = t.y - y1, tz = t.z + part[1] - z1;
+          const along = tx * ux + ty * uy + tz * uz;
+          if (along < 0 || along > w.range) continue;
+          const off = Math.sqrt(Math.max(0, tx * tx + ty * ty + tz * tz - along * along));
+          if (off > 26 + along * Math.tan(w.cone)) continue;
+          if (!this.clear3(x1, y1, z1, t.x, t.y, t.z + part[1])) continue;
+          caught = true; end = Math.min(end, along); break;
+        }
+      }
+      if (caught && this.hurt(t, w.dmg, p.id, ux, uy, 'yeet', false, null) && t.alive) this.launch(t, p.id);
+      this.emit('howl', { x: x1, y: y1, z: z1, x2: x1 + ux * end, y2: y1 + uy * end, z2: z1 + uz * end, id: p.id, hit: caught });
+      this.emit('shot', { x: x1, y: y1, z: z1, a: yaw, q: up, id: p.id, weapon: 'yeet' });
+      this.noise(p.x, p.y, p.id, 2100);
+      this.punch(p, 'yeet', w);
+      if (p.weapon) p.weapon.mag--;
+      if (p.weapon && --p.weapon.ammo <= 0) this.emptied(p);
+    }
+
+    // Starts a throw to the far side: the spot nearest the mirror image of where they stand,
+    // never one close by.
+    launch(t, owner) {
+      const spots = this.arena.spawns;
+      if (!spots.length) return;
+      const mx = -t.x, my = this.arena.symmetry === 'mirror' ? t.y : -t.y;
+      let best = spots[0], bv = Infinity;
+      for (const s of spots) {
+        if (RH.hypot(s.x - t.x, s.y - t.y) < 900) continue;
+        const v = RH.hypot(s.x - mx, s.y - my) + this.rand() * 80;
+        if (v < bv) { bv = v; best = s; }
+      }
+      t.fx0 = t.x; t.fy0 = t.y; t.fx1 = best.x; t.fy1 = best.y;
+      t.flyT = FLIGHT;
+      t.charge = 0; t.reload = 0; t.ads = 0; t.dashT = 0; t.ground = false;
+      this.emit('yeet', { x: t.x, y: t.y, z: t.z, x2: best.x, y2: best.y, id: t.id, from: owner });
+      this.noise(t.x, t.y, owner, 1800);
+    }
+
+    // One step along the throw's arc; lands stunned.
+    fly(p, dt) {
+      p.flyT = Math.max(0, p.flyT - dt);
+      const k = 1 - p.flyT / FLIGHT, e = k * k * (3 - 2 * k) * 0.6 + k * 0.4;
+      const nx = p.fx0 + (p.fx1 - p.fx0) * e, ny = p.fy0 + (p.fy1 - p.fy0) * e;
+      p.vx = (nx - p.x) / Math.max(dt, 1e-4); p.vy = (ny - p.y) / Math.max(dt, 1e-4);
+      p.x = nx; p.y = ny;
+      p.z = FLIGHT_H * 4 * k * (1 - k);
+      p.vz = FLIGHT_H * 4 * (1 - 2 * k) / FLIGHT;
+      p.ground = false;
+      if (p.flyT <= 0) {
+        p.x = p.fx1; p.y = p.fy1; p.z = 0; p.vx = p.vy = p.vz = 0; p.ground = true;
+        this.collide(p);
+        p.stun = Math.max(p.stun, 0.55);
+        this.emit('land', { x: p.x, y: p.y, z: 0, id: p.id, v: 700 });
+        this.emit('yeetland', { x: p.x, y: p.y, z: 0, id: p.id });
+        this.noise(p.x, p.y, p.id, 1200);
+      }
+    }
+
+    burst(type, x, y, z, owner) {
+      if (WEAPONS[type].dance) this.boogie(x, y, z, owner);
+      else this.flashBang(x, y, z, owner);
+    }
+
+    // Booget bomb: the ball pops up to head height and spins; every opponent in reach who it
+    // can see starts to dance. The thrower dances with nobody.
+    boogie(x, y, z, owner) {
+      const w = WEAPONS.boogie;
+      const bz = Math.max(z, 56);
+      this.emit('boogie', { x, y, z: bz, id: owner, t: w.disco, r: w.danceR });
+      this.noise(x, y, owner, 1500);
+      (this.discos || (this.discos = [])).push({ x, y, z: bz, t: w.disco, owner });
+      for (const p of this.players) {
+        if (!p.alive || p.id === owner || p.flyT > 0) continue;
+        const ex = p.x, ey = p.y, ez = p.z + EYE * 0.6;
+        const d = Math.sqrt((ex - x) * (ex - x) + (ey - y) * (ey - y) + (ez - bz) * (ez - bz));
+        if (d > w.danceR) continue;
+        if (d > 40 && !this.clear3(x, y, bz, ex, ey, ez)) continue;
+        this.startDance(p, w.dance + this.rand() * (w.danceMax - w.dance), owner);
+      }
+    }
+
+    startDance(p, t, owner) {
+      const fresh = p.dance <= 0;
+      // danceLen - dance is the dance's own clock, so a longer second dose extends it smoothly.
+      if (fresh) { p.danceLen = t; p.danceMove = Math.floor(this.rand() * 5); }
+      else if (t > p.dance) p.danceLen += t - p.dance;
+      p.dance = Math.max(p.dance, t);
+      p.charge = 0; p.ads = 0; p.reload = 0; p.dashT = 0;
+      if (fresh) this.emit('dance', { x: p.x, y: p.y, z: p.z, id: p.id, t, from: owner, move: p.danceMove });
+    }
+
+    // A hanging Booget ball keeps pulling in whoever walks under it in its first moments.
+    stepDiscos(dt) {
+      if (!this.discos) return;
+      const w = WEAPONS.boogie;
+      for (let i = this.discos.length - 1; i >= 0; i--) {
+        const c = this.discos[i];
+        c.t -= dt;
+        if (c.t <= 0) { this.discos.splice(i, 1); continue; }
+        if (w.disco - c.t > 1.2) continue;
+        for (const p of this.players) {
+          if (!p.alive || p.id === c.owner || p.dance > 0 || p.flyT > 0) continue;
+          if (RH.hypot(p.x - c.x, p.y - c.y) > w.danceR * 0.75) continue;
+          if (!this.clear3(c.x, c.y, c.z, p.x, p.y, p.z + EYE * 0.6)) continue;
+          this.startDance(p, w.dance + this.rand() * (w.danceMax - w.dance) * 0.5, c.owner);
+        }
+      }
+    }
+
     // Fles-Beng: everyone who can see the burst goes white, the thrower too. Closer and
     // facing it is worse. No damage.
     flashBang(x, y, z, owner) {
       const w = WEAPONS.bottle;
       this.emit('flashbang', { x, y, z, id: owner });
       this.noise(x, y, owner, 1500);
+      (this.clouds || (this.clouds = [])).push({ x, y, z: Math.max(30, z), t: w.cloud, owner });
       for (const p of this.players) {
         if (!p.alive) continue;
         const ex = p.x, ey = p.y, ez = p.z + EYE;
@@ -929,24 +1193,19 @@
       }
     }
 
-    // Yaraskyeet: the one hit is thrown to the far side of the map.
-    yeet(t, owner) {
-      const spots = this.arena.spawns;
-      if (!spots.length) return;
-      const x0 = t.x, y0 = t.y, z0 = t.z;
-      // The far side: the spots across the middle from where they stood, the farthest first.
-      let best = null, bv = -Infinity;
-      for (const s of spots) {
-        const v = RH.hypot(s.x - x0, s.y - y0) + this.rand() * 120;
-        if (v > bv) { bv = v; best = s; }
+    // The glare left by a Fles-Beng: walking into it keeps you dazzled.
+    stepClouds(dt) {
+      if (!this.clouds) return;
+      const w = WEAPONS.bottle;
+      for (let i = this.clouds.length - 1; i >= 0; i--) {
+        const c = this.clouds[i];
+        c.t -= dt;
+        if (c.t <= 0) { this.clouds.splice(i, 1); continue; }
+        for (const p of this.players) {
+          if (!p.alive || RH.hypot(p.x - c.x, p.y - c.y) > w.cloudR) continue;
+          if (p.blind < 1.1) { if (p.blind <= 0) this.emit('blind', { x: p.x, y: p.y, z: p.z, id: p.id, t: 1.1, from: c.owner }); p.blind = 1.1; }
+        }
       }
-      t.x = best.x; t.y = best.y; t.z = 0;
-      t.vx = t.vy = t.vz = 0; t.ground = true; t.dashT = 0;
-      t.charge = 0; t.yeetAt = this.time;
-      t.stun = Math.max(t.stun, 0.3);
-      this.collide(t);
-      this.emit('yeet', { x: x0, y: y0, z: z0, x2: t.x, y2: t.y, id: t.id, from: owner });
-      this.noise(x0, y0, owner, 1800);
     }
 
     damageProp(o, dmg, owner) {
@@ -963,6 +1222,8 @@
     // hit: optional {part, x, y, z} where the body was struck.
     hurt(p, dmg, from, dx, dy, weapon, head, hit) {
       if (this.over || !p.alive || p.invuln > 0) return false;
+      // Bones cannot be hurt: the skeleton is already as dead as it looks.
+      if (p.bone > 0) return false;
       p.hp -= dmg;
       p.flash = 1;
       p.lastHit = this.time;
@@ -977,8 +1238,9 @@
       p.alive = false;
       p.charge = 0; p.reload = 0; p.ads = 0;
       p.respawn = RESPAWN_TIME;
-      if (p.weapon && p.weapon.ammo > 0) this.drop(p.x, p.y, p.weapon);
-      p.weapon = null;
+      // The gun in hand falls; the Knol never does.
+      if (p.weapon && p.weapon.ammo > 0 && p.weapon.type !== 'knol') this.drop(p.x, p.y, p.weapon);
+      p.weapon = null; p.slots = [null, null]; p.blaster = false; p.flyT = 0;
       // Blowing yourself up gives the point away.
       const scorer = from === p.id ? 1 - p.id : from;
       this.players[scorer].score++;
@@ -1004,43 +1266,42 @@
         const k = this.pickups[i];
         if (!k.active || k.gone) continue;
         if (RH.hypot(p.x - k.x, p.y - k.y) > PICK_R || p.z > 50) continue;
-        if (k.item === 'knol') {
-          if (p.blaster) continue;
-          p.blaster = true;
-          p.slot = 'blast';
-          p.blastCool = 0; p.charge = 0; p.reload = 0; p.ads = 0;
-          p.cool = Math.max(p.cool, 0.35);
-          this.take(k, p);
-          continue;
-        }
         if (k.item === 'medkit') {
           if (p.hp >= 100) continue;
           p.hp = Math.min(100, p.hp + 50);
           this.take(k, p);
           continue;
         }
-        const w = WEAPONS[k.item];
-        const ammo = k.ammo == null ? w.ammo : k.ammo;
-        const fresh = () => ({ type: k.item, ammo, mag: w.mag ? Math.min(k.mag != null ? k.mag : w.mag, ammo) : ammo });
-        const before = heldType(p);
-        if (!p.weapon) { p.weapon = fresh(); p.reload = 0; if (p.blastCool > 0) p.slot = 'gun'; }
-        else if (p.weapon.type === k.item) {
-          if (p.weapon.ammo >= w.ammo) continue;
-          p.weapon.ammo = Math.min(w.ammo, p.weapon.ammo + ammo);
-        } else {
-          if (!press) continue;
-          const old = p.weapon;
-          p.weapon = fresh();
-          p.slot = 'gun';
-          p.reload = 0;
-          if (heldType(p) !== before) p.charge = 0;
+        const knol = k.item === 'knol', w = WEAPONS[k.item];
+        const ammo = knol ? Infinity : k.ammo == null ? w.ammo : k.ammo;
+        const fresh = () => (knol ? { type: 'knol', ammo: Infinity, mag: Infinity } : { type: k.item, ammo, mag: w.mag ? Math.min(k.mag != null ? k.mag : w.mag, ammo) : ammo });
+        // Already carried: top it up.
+        const same = p.slots.findIndex((s) => s && s.type === k.item);
+        if (same >= 0) {
+          const s = p.slots[same];
+          if (knol || s.ammo >= w.ammo) continue;
+          s.ammo = Math.min(w.ammo, s.ammo + ammo);
           this.take(k, p);
-          this.drop(p.x, p.y, old);
-          break;
+          continue;
         }
-        if (heldType(p) !== before) p.charge = 0;
-        p.cool = Math.max(p.cool, 0.2);
+        // A free slot: the one in hand first (out goes the sidearm), else the other.
+        const free = !p.slots[p.active] ? p.active : !p.slots[1 - p.active] ? 1 - p.active : -1;
+        if (free >= 0) {
+          this.putSlot(p, free, fresh());
+          if (knol) p.blastCool = 0;
+          if (free === p.active) this.selectSlot(p, free);
+          this.take(k, p);
+          continue;
+        }
+        // Both full: E trades the gun in hand for it.
+        if (!press) continue;
+        const old = p.weapon;
+        this.putSlot(p, p.active, fresh());
+        if (knol) p.blastCool = 0;
+        this.selectSlot(p, p.active);
         this.take(k, p);
+        if (old && old.type !== 'knol') this.drop(p.x, p.y, old);
+        break;
       }
     }
 
@@ -1083,5 +1344,5 @@
     }
   }
 
-  Object.assign(RH, { Game, WEAPONS, heldType, RESPAWN, LOOT, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, PIT_DEPTH, LIMB_MULT, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
+  Object.assign(RH, { Game, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, LOOT, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, PIT_DEPTH, LIMB_MULT, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
 })(globalThis.RH = globalThis.RH || {});
