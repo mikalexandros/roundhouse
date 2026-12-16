@@ -9,9 +9,9 @@
     { main: '#3fd6c8', coat: '#23807c', dark: '#12494a' },
   ];
 
-  const LABEL = { knol: 'KNOL-POWERBLAST', smg: 'SMG', shotgun: 'SHOTGUN', rifle: 'RIFLE', launcher: 'LAUNCHER', ray: 'RAY GUN', medkit: 'MEDKIT', pistol: 'SIDEARM', stay: 'STAY CONNECTED', bottle: 'FLES-BENG', boogie: 'BOOGET BOMB', yeet: 'YARASKYEET', bone: 'SKELETON GUN' };
+  const LABEL = { knol: 'KNOL-POWERBLAST', smg: 'SMG', shotgun: 'SHOTGUN', rifle: 'RIFLE', launcher: 'LAUNCHER', ray: 'RAY GUN', medkit: 'MEDKIT', pistol: 'SIDEARM', stay: 'STAY CONNECTED', bottle: 'FLES-BENG', boogie: 'BOOGET BOMB', yeet: 'YARASKYEET', bone: 'SKELETON GUN', meeuw: 'KAREL' };
   // Pickup colours: the rare ones stand out.
-  const ITEM_COLOR = { ray: '#c6ff4f', knol: '#ff4a3c', stay: '#ffde3a', yeet: '#5fd8ff', bottle: '#f4f4ff', boogie: '#ff3ad8', bone: '#9cff7a' };
+  const ITEM_COLOR = { ray: '#c6ff4f', knol: '#ff4a3c', stay: '#ffde3a', yeet: '#5fd8ff', bottle: '#f4f4ff', boogie: '#ff3ad8', bone: '#9cff7a', meeuw: '#ffc22e' };
 
   // ---------- painted textures ----------
   // Small tiles painted once and shared. They wrap, so UVs can be in metres.
@@ -400,6 +400,7 @@
   function weapon(kit, type) {
     if (type === 'knol') return RH.knol.build(kit);
     if (type === 'stay' || type === 'bottle' || type === 'boogie' || type === 'yeet' || type === 'bone') return RH.loot.build(kit, type);
+    if (type === 'meeuw') return RH.meeuw.build(kit);
     const { THREE } = kit;
     const L = look(kit);
     const T = 0.12; // texture tile in metres
@@ -774,7 +775,7 @@
   function pickup(kit, item) {
     const { THREE } = kit;
     const root = new THREE.Group();
-    const ray = item === 'ray' || item === 'stay' || item === 'yeet' || item === 'bone';
+    const ray = item === 'ray' || item === 'stay' || item === 'yeet' || item === 'bone' || item === 'meeuw';
     const hue = ITEM_COLOR[item];
     const ringMat = new THREE.MeshBasicMaterial({ map: kit.texture(item === 'knol' ? RH.knol.badge() : item === 'yeet' ? RH.loot.wolfBadge() : RH.art.pad(ray, hue)), transparent: true, depthWrite: false, opacity: 0.9 });
     const ring = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), ringMat);

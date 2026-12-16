@@ -42,6 +42,7 @@
     boogie:   { w: 11, back: -0.05, up: 0.06, side: 0.0, pitch: -0.25, yaw: 0.0, roll: -0.08, camP: 0.002, camY: 0, camR: 0 },
     yeet:     { w: 14, back: 0.07, up: 0.016, side: 0.004, pitch: 0.18, yaw: 0.02, roll: 0.06, camP: 0.016, camY: 0.003, camR: 0.01 },
     bone:     { w: 17, back: 0.06, up: 0.016, side: 0.006, pitch: 0.2, yaw: 0.03, roll: 0.09, camP: 0.012, camY: 0.003, camR: 0.008 },
+    meeuw:    { w: 13, back: 0.07, up: 0.03, side: 0.006, pitch: 0.16, yaw: 0.03, roll: 0.1, camP: 0.012, camY: 0.003, camR: 0.01 },
     knol:     { w: 10, back: 0.13, up: 0.04, side: 0.01, pitch: 0.32, yaw: 0.05, roll: 0.1, camP: 0.035, camY: 0.006, camR: 0.02 },
   };
   // Magazine reloads: how far the gun rolls and tips to show the well, and where the free hand goes.
@@ -55,7 +56,7 @@
   const ADS = {
     pistol: { z: -0.5, near: 0 }, smg: { z: -0.56, near: 0.38 }, shotgun: { z: -0.54, near: 0.31 }, rifle: { z: -0.54, near: 0.3 },
     launcher: { z: -0.64, near: 0.56 }, ray: { z: -0.6, near: 0 }, knol: { z: -0.56, near: 0 },
-    stay: { z: -0.5, near: 0 }, bottle: { z: -0.48, near: 0 }, boogie: { z: -0.48, near: 0 }, yeet: { z: -0.6, near: 0 }, bone: { z: -0.56, near: 0 },
+    stay: { z: -0.5, near: 0 }, bottle: { z: -0.48, near: 0 }, boogie: { z: -0.48, near: 0 }, yeet: { z: -0.6, near: 0 }, bone: { z: -0.56, near: 0 }, meeuw: { z: -0.6, near: 0 },
   };
   // Reload/animation channels: gun x y z, pitch yaw roll, free hand x y z, trigger hand x y z.
   const CH = 12;
@@ -241,7 +242,7 @@
       const group = new THREE.Group();
       const gun = RH.models.weapon(kit, type);
       // Guns are drawn smaller in hand so they do not fill the view.
-      const size = { pistol: 0.86, smg: 0.74, shotgun: 0.74, rifle: 0.7, launcher: 0.68, ray: 0.66, knol: 0.58, stay: 0.86, bottle: 0.9, boogie: 0.9, yeet: 0.64, bone: 0.72 }[type] || 0.74;
+      const size = { pistol: 0.86, smg: 0.74, shotgun: 0.74, rifle: 0.7, launcher: 0.68, ray: 0.66, knol: 0.58, stay: 0.86, bottle: 0.9, boogie: 0.9, yeet: 0.64, bone: 0.72, meeuw: 0.56 }[type] || 0.74;
       gun.scale.setScalar(size);
       group.add(gun);
       const up = new THREE.Vector3(0, 1, 0);
@@ -269,6 +270,7 @@
       if (type === 'knol') arm(0.25 * size, -0.12 * size, -0.012, -0.75, -0.55, -0.8);
       else if (type === 'pistol' || type === 'ray' || type === 'yeet' || type === 'bottle' || type === 'boogie' || type === 'stay') arm(-0.01 * size, -0.09 * size, -0.032, -0.75, -0.52, -0.82);
       else if (type === 'bone') arm(0.12 * size, -0.07 * size, -0.014, -0.75, -0.55, -0.8);
+      else if (type === 'meeuw') arm(0.07 * size, 0.0 * size, -0.03, -0.75, -0.55, -0.8);
       else arm((type === 'launcher' ? 0.24 : 0.28) * size, -0.035 * size, -0.012, -0.75, -0.55, -0.8);
       group.rotation.y = Math.PI / 2;
       group.userData.muzzle = gun.userData.muzzle * size;
@@ -655,6 +657,7 @@
         const st = eye.tickState || (eye.tickState = {});
         st.time = game.time; st.shotAt = p.shotType === vt ? p.shotAt : -9; st.hand = p.hand;
         st.charge = w.charge && p.charge > 0 ? Math.min(1, p.charge / w.charge) : 0;
+        st.hold = w.hold && p.charge > 0 ? p.charge : 0;
         st.ready = w.rate > 1.5 ? 1 - RH.clamp(p.cool / w.rate, 0, 1) : 1;
         st.ammo = wp && Number.isFinite(wp.ammo) ? wp.ammo / w.ammo : 1;
         st.reload = p.reload > 0 && w.reload ? 1 - p.reload / w.reload : -1;
@@ -683,7 +686,7 @@
 
       const power = vt === 'knol';
       const firing = !game.over && p.alive && p.shotType === vt && game.time - p.shotAt < (power ? 0.16 : 0.055);
-      eye.flash.visible = firing && vt !== 'ray' && vt !== 'bottle' && vt !== 'boogie' && vt !== 'yeet' && vt !== 'bone';
+      eye.flash.visible = firing && vt !== 'ray' && vt !== 'bottle' && vt !== 'boogie' && vt !== 'yeet' && vt !== 'bone' && vt !== 'meeuw';
       if (eye.flash.visible && dt > 0) {
         const size = (power ? 0.7 : vt === 'shotgun' || vt === 'launcher' ? 0.34 : 0.2) * (0.8 + Math.random() * 0.4) * (1 - a * 0.5);
         eye.flash.material.color.setHex(power ? 0xff3818 : 0xffc068);

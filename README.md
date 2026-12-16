@@ -60,6 +60,12 @@ The middle of the map leans towards the strong stuff. Medkits and the Knol stay 
   skull hopping on last, and the flesh comes back in a green flash. While they are bones they can do nothing, and nothing
   can hurt them. Their camera pulls out to watch it under a green x-ray wash. A Skeleton Gun kill falls into the heap
   and stays down.
+- **Karel** (rare, yellow): a cel-shaded cartoon seagull held by its legs, beak wide open. Hold the trigger and it
+  draws breath: the chest puffs, the neck stretches, the beak trembles open and fat 3D letters push out of it, one more
+  A every half second, up to 15 seconds. Let go and it screams the word out as a row of chunky, bevelled cartoon letters,
+  `KAAAAH!!`: the more A's, the bigger the word and the harder it hits (18 damage for a tap, a one-shot kill after about
+  7 seconds, and a long cry knocks the target back). A word that hits bursts apart; a word that misses drops to the
+  floor and lies there flapping like a stranded bird before it fades. Six cries.
 
 Stay Connected is skinned with the photo in `assets/stay.jpg`, repeated over and over in a 4 x 4 grid.
 Each of its two pistols has a big round eye bulging out of both sides of the slide, in a gold rim with lids that
