@@ -32,6 +32,14 @@
     lbomb: "The Leader's bombs", lbeam: "The Leader's gaze", lroar: "The Leader's roar", lsnatch: 'Caught by the Leader',
   };
   const R = { step: 200, shove: 560, stomp: 340, swipe: 1180, swipeIn: 260, throw: 460, bomb: 330, beam: 120 };
+  // Beats between the blows: little scenes that make him look alive, never the same twice running.
+  // Times are as fractions of the beat's length (which jitters), so a guest replays them from t/T.
+  // Weights go from calm (heat 0) to fury (heat 1). Only kick, stumble, spin and pound move his
+  // feet (and the feet crush like any footfall); kick also boots an empty crate or machine aside.
+  const IDUR = { scan: 2.6, point: 1.7, salute: 1.9, laugh: 2.1, taunt: 2.3, pound: 2.0, peer: 2.4, feint: 2.6, spin: 1.4, swat: 1.6, pose: 2.3, kick: 1.9, stumble: 1.5 };
+  const ICOOL = { scan: 9, point: 8, salute: 16, laugh: 11, taunt: 12, pound: 14, peer: 12, feint: 15, spin: 6, swat: 5, pose: 18, kick: 7, stumble: 30 };
+  const IW = { scan: [3, 1], point: [2.5, 1.5], salute: [2, 0.4], laugh: [0.6, 2], taunt: [0.8, 2.5], pound: [0.5, 2.2], peer: [2, 1], feint: [0.4, 2], pose: [1.8, 0.6], spin: [5, 5], swat: [6, 6], kick: [3, 3.5] };
+  const NOISY = { explosion: 1, vboom: 1, vdestroy: 1, vcrash: 1, flashbang: 1, death: 1, shot: 0.3 };
 
   P.leaderOn = function () { return !!(this.arena.layout && this.arena.layout.theme === 'base' && this.arena.statics.some((o) => o.kind === 'statue')); };
 
@@ -42,6 +50,7 @@
       tx: 0, ty: 0, tz: 0, target: -1, aim: Math.PI / 2, next: 1.5, cool: {}, n: 0,
       feet: [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }], swing: -1, fx0: 0, fy0: 0, fx1: 0, fy1: 0, st: 0, walkT: 0,
       thrown: [], tid: 1, beam: null, carry: '', did: 0,
+      v: 0, side: 1, icool: {}, mem: [], iAt: 0, wander: 3, noise: null, sf: 0, vid: -1,
     });
     L.body = body || null;
     this.leaderFeet();
@@ -107,6 +116,8 @@
   P.leaderStart = function (act, tx, ty, tz) {
     const L = this.leader;
     L.act = act; L.t = 0; L.T = DUR[act] || 2; L.tx = tx; L.ty = ty; L.tz = tz || 0; L.did = 0; L.n++;
+    // Which of his ways of doing it, and with which side (the view poses it; the swipe and stomp change side for real).
+    L.v = Math.floor(this.rand() * 3); L.side = this.rand() < 0.5 ? 1 : -1;
     if (L.beam) { L.beam = null; this.emit('lbeamoff', { x: L.x, y: L.y, z: 0 }); }
     L.cool[act] = this.time + (COOL[act] || 4) * (1.2 - 0.5 * L.heat);
     this.emit('lact', { x: L.x, y: L.y, z: 0, act, tx, ty, T: L.T, n: L.n });
@@ -127,6 +138,11 @@
       return;
     }
     L.t += dt;
+    // Remember the last loud thing (to spin round at it).
+    for (const e of this.events) {
+      const w = NOISY[e.type];
+      if (w && e.x !== undefined && (w >= 1 || this.rand() < w * dt * 10)) L.noise = { x: e.x, y: e.y, t: this.time };
+    }
     const tgt = this.leaderTarget();
     if (tgt) {
       const want = Math.atan2(tgt.y - L.y, tgt.x - L.x);
@@ -145,7 +161,9 @@
       case 'beam': this.leaderBeamAct(dt, tgt); break;
       case 'roar': this.leaderRoar(dt); break;
       case 'snatch': this.leaderSnatch(dt, tgt); break;
-      default: L.act = 'walk'; L.t = 0;
+      default:
+        if (IDUR[L.act]) this.leaderBeat(dt, tgt);
+        else { L.act = 'walk'; L.t = 0; }
     }
     if (L.act !== 'wake' && L.act !== 'snatch' && L.stage >= 1) this.leaderCatchJets();
     if (L.t >= L.T && L.act !== 'walk' && L.act !== 'wake') this.leaderDecide(tgt);
@@ -197,8 +215,11 @@
     if (tgt) { gx = tgt.x; gy = tgt.y; }
     const want = Math.atan2(gy - L.y, gx - L.x);
     const d = RH.hypot(gx - L.x, gy - L.y);
+    L.wander -= dt;
     if (L.swing < 0) {
       if (L.next <= 0 && tgt && d < 1700) { this.leaderDecide(tgt, true); return; }
+      // On the long walks over, now and then stop for a beat.
+      if (L.wander <= 0) { L.wander = 2.5 + this.rand() * 3.5; if (this.rand() < 0.45 && this.leaderBeatPick(tgt)) return; }
       if (d < 300) { L.next = Math.min(L.next, 0); this.leaderDecide(tgt, true); return; }
       // Start a step: the trailing foot (the one further back) moves.
       L.yaw += RH.clamp(RH.wrapAngle(want - L.yaw), -0.5, 0.5);
@@ -231,6 +252,8 @@
       this.leaderHurtAt(foot.x, foot.y, R.shove, 6, 2, 'lstep', 420, 200, 30, 120, null);
       this.emit('lstep', { x: foot.x, y: foot.y, z: 0, foot: L.swing, k });
       L.swing = -1;
+      // Once in a long while he catches a toe and has to stagger to keep his feet.
+      if (this.rand() < 0.02 && !(L.icool.stumble > this.time) && this.time >= L.iAt) this.leaderBeatStart('stumble', null);
     }
   };
 
@@ -238,7 +261,10 @@
   P.leaderDecide = function (tgt, fromWalk) {
     const L = this.leader;
     if (!tgt) tgt = this.leaderPick();
-    const finish = () => { L.act = 'walk'; L.t = 0; L.T = 0; L.swing = -1; L.next = 2.8 - 1.8 * L.heat + this.rand() * 1.5; };
+    const finish = () => {
+      if (this.rand() < 0.3 + 0.15 * L.heat && this.leaderBeatPick(tgt)) return;
+      L.act = 'walk'; L.t = 0; L.T = 0; L.swing = -1; L.next = 2.8 - 1.8 * L.heat + this.rand() * 1.5;
+    };
     if (!tgt) { L.tx = this.rand() * 4000 - 2000; L.ty = this.rand() * 2400 - 1200; finish(); return; }
     // Only finish a stride before acting.
     if (L.swing >= 0) return;
@@ -265,7 +291,8 @@
       const dd = RH.hypot(sx - L.x, sy - L.y), reach = 900;
       if (dd > reach) { sx = L.x + (sx - L.x) / dd * reach; sy = L.y + (sy - L.y) / dd * reach; }
       L.tx = sx; L.ty = sy;
-      L.swing = 0; L.fx0 = L.feet[0].x; L.fy0 = L.feet[0].y;
+      L.sf = L.side > 0 ? 0 : 1;
+      L.swing = L.sf; L.fx0 = L.feet[L.sf].x; L.fy0 = L.feet[L.sf].y;
       this.emit('lwarn', { x: sx, y: sy, z: 0, r: R.stomp, t: 1.45, kind: 'stomp' });
     }
     if (act === 'swipe') this.emit('lwarn', { x: L.x, y: L.y, z: 0, r: R.swipe, t: 1.1, kind: 'swipe', a: L.yaw });
@@ -276,7 +303,7 @@
 
   // Stomp: the boot goes up over the red ring, then slams down.
   P.leaderStomp = function (dt) {
-    const L = this.leader, f = L.feet[0];
+    const L = this.leader, f = L.feet[L.sf || 0];
     const up = 1.45;
     if (L.t < up) {
       const u = L.t / up, e = u * u * (3 - 2 * u);
@@ -300,7 +327,8 @@
     const L = this.leader;
     if (L.t > 1.1 && L.t < 1.55) {
       const u = (L.t - 1.1) / 0.45, arc = 1.15;
-      const a = L.yaw - arc + 2 * arc * u; // sweeps from his right to his left
+      const sd = L.side < 0 ? -1 : 1;
+      const a = L.yaw - sd * arc + 2 * sd * arc * u; // right hand sweeps from his right to his left, the left hand back
       const hx = L.x + Math.cos(a) * 760, hy = L.y + Math.sin(a) * 760;
       L.hx = hx; L.hy = hy;
       for (const p of this.players) {
@@ -310,7 +338,7 @@
         const pa = Math.atan2(dy, dx), off = RH.wrapAngle(pa - a);
         if (Math.abs(off) > 0.22) continue;
         L.swiped |= 1 << p.id;
-        const tx = -Math.sin(a), ty = Math.cos(a); // along the sweep
+        const tx = -Math.sin(a) * sd, ty = Math.cos(a) * sd; // along the sweep
         if (this.shielded && this.shielded(p)) { const v = this.vehicles[p.veh]; if (v) { this.damageVehicle(v, 520, -1, 'lswipe'); v.vx = (v.vx || 0) + tx * 600; v.vy = (v.vy || 0) + ty * 600; } }
         else this.hazardHit(p, 45 + Math.round(15 * L.heat), 'lswipe', tx * 1.4 + dx / d * 0.4, ty * 1.4 + dy / d * 0.4, 1250, 560);
         this.emit('lswat', { x: p.x, y: p.y, z: 40, id: p.id });
@@ -497,6 +525,210 @@
     }
   };
 
+  // ---- beats between the blows ----
+  // Pick one: weighted by his mood, skipping any on cooldown and the last three he did; some only
+  // make sense with something to react to (a jet going past, a crate at his feet, a bang behind him).
+  P.leaderBeatPick = function (tgt) {
+    const L = this.leader;
+    if (L.swing >= 0 || L.z > 1 || this.time < L.iAt || L.thrown.length > 2) return false;
+    const heat = L.heat, opts = [];
+    const add = (a, ctx, k) => {
+      if (L.icool[a] > this.time || L.mem.indexOf(a) >= 0) return;
+      opts.push([a, (IW[a][0] + (IW[a][1] - IW[a][0]) * heat) * (k || 1), ctx]);
+    };
+    const n = L.noise;
+    if (n && this.time - n.t < 2.5) {
+      const off = Math.abs(RH.wrapAngle(Math.atan2(n.y - L.y, n.x - L.x) - L.yaw));
+      if (off > 1.1 && RH.hypot(n.x - L.x, n.y - L.y) > 400) add('spin', n);
+    }
+    if (this.vehicles) {
+      let fly = null, fd = 3400;
+      const hz = L.z + 1.7 * S;
+      for (const v of this.vehicles) {
+        if (!v.alive || v.ground || (v.kind !== 'jet' && v.kind !== 'drone')) continue;
+        const d = Math.hypot(v.x - L.x, v.y - L.y, v.z - hz);
+        if (d < fd && d > (v.kind === 'jet' ? 1250 : 700)) { fd = d; fly = v; }
+      }
+      if (fly) add('swat', fly);
+    }
+    {
+      let best = null, bd = 950;
+      const near = (o, isVeh) => {
+        const d = RH.hypot(o.x - L.x, o.y - L.y);
+        if (d > 330 && d < bd) { bd = d; best = { x: o.x, y: o.y, veh: isVeh ? o.id : -1 }; }
+      };
+      for (const o of this.crates.concat(this.barrels)) if (!o.dead) near(o, false);
+      if (this.vehicles) for (const v of this.vehicles) if (v.alive && v.driver < 0 && (v.ground || v.z < 40) && v.kind !== 'jet') near(v, true);
+      if (best) add('kick', best);
+    }
+    if (tgt) { add('point', tgt); add('peer', tgt); add('taunt', tgt); add('laugh', tgt); }
+    add('scan'); add('salute'); add('pound'); add('feint'); add('pose');
+    if (!opts.length) return false;
+    let sum = 0;
+    for (const o of opts) sum += o[1];
+    let r = this.rand() * sum, pick = opts[0];
+    for (const o of opts) { r -= o[1]; if (r <= 0) { pick = o; break; } }
+    this.leaderBeatStart(pick[0], pick[2]);
+    return true;
+  };
+
+  P.leaderBeatStart = function (act, ctx) {
+    const L = this.leader;
+    if (L.beam) { L.beam = null; this.emit('lbeamoff', { x: L.x, y: L.y, z: 0 }); }
+    L.act = act; L.t = 0; L.did = 0; L.n++;
+    L.T = IDUR[act] * (act === 'spin' || act === 'stumble' ? 1 : 0.85 + 0.3 * this.rand());
+    L.v = Math.floor(this.rand() * 3); L.side = this.rand() < 0.5 ? 1 : -1;
+    L.icool[act] = this.time + ICOOL[act] * (1.1 - 0.4 * L.heat);
+    L.mem.push(act); if (L.mem.length > 3) L.mem.shift();
+    L.iAt = this.time + L.T + 4.5 - 2.5 * L.heat;
+    L.tx = ctx ? ctx.x : L.x + Math.cos(L.yaw) * 1500; L.ty = ctx ? ctx.y : L.y + Math.sin(L.yaw) * 1500; L.tz = ctx && ctx.z ? ctx.z : 0;
+    L.vid = ctx && ctx.veh !== undefined ? ctx.veh : act === 'swat' && ctx ? ctx.id : -1;
+    L.y0 = L.yaw;
+    const fx = Math.cos(L.yaw), fy = Math.sin(L.yaw);
+    if (act === 'spin') L.y1 = Math.atan2(L.ty - L.y, L.tx - L.x);
+    if (act === 'kick') {
+      // Face it, and kick with the foot nearer to it.
+      L.yaw = L.y0 = L.y1 = Math.atan2(L.ty - L.y, L.tx - L.x);
+      const d0 = RH.hypot(L.feet[0].x - L.tx, L.feet[0].y - L.ty), d1 = RH.hypot(L.feet[1].x - L.tx, L.feet[1].y - L.ty);
+      L.sf = d0 <= d1 ? 0 : 1;
+      const f = L.feet[L.sf];
+      L.fx0 = f.x; L.fy0 = f.y;
+      const dd = RH.hypot(L.tx - f.x, L.ty - f.y), reach = Math.min(dd, 620);
+      L.fx1 = f.x + (L.tx - f.x) / (dd || 1) * reach; L.fy1 = f.y + (L.ty - f.y) / (dd || 1) * reach;
+    }
+    if (act === 'stumble') {
+      // The trailing foot shoots out to catch him.
+      const b0 = (L.feet[0].x - L.x) * fx + (L.feet[0].y - L.y) * fy, b1 = (L.feet[1].x - L.x) * fx + (L.feet[1].y - L.y) * fy;
+      L.sf = b0 <= b1 ? 0 : 1;
+      const f = L.feet[L.sf], side = L.sf === 0 ? 1 : -1, j = (this.rand() - 0.5) * 160;
+      L.fx0 = f.x; L.fy0 = f.y;
+      const hw = this.arena.w / 2 - 150, hh = this.arena.h / 2 - 150;
+      L.fx1 = RH.clamp(L.x + fx * 360 - fy * (FOOT_SIDE * side + j), -hw, hw);
+      L.fy1 = RH.clamp(L.y + fy * 360 + fx * (FOOT_SIDE * side + j), -hh, hh);
+    }
+    if (act === 'feint' && L.v === 0) { L.sf = L.side > 0 ? 0 : 1; }
+    this.emit('lact', { x: L.x, y: L.y, z: 0, act, tx: L.tx, ty: L.ty, T: L.T, n: L.n, v: L.v });
+  };
+
+  // A footfall outside the walk: the same crush and shove.
+  P.leaderPlant = function (foot, k) {
+    const L = this.leader;
+    foot.z = 0;
+    this.leaderHurtAt(foot.x, foot.y, R.step, Math.round(80 * k), 40, 'lstep', 520, 240, 420, 260, null);
+    this.leaderHurtAt(foot.x, foot.y, R.shove, 6, 2, 'lstep', 420, 200, 30, 120, null);
+    this.emit('lstep', { x: foot.x, y: foot.y, z: 0, foot: L.feet.indexOf(foot), k });
+  };
+
+  P.leaderBeat = function (dt, tgt) {
+    const L = this.leader, u = RH.clamp(L.t / L.T, 0, 1);
+    const ease = (a, b) => { const q = RH.clamp((u - a) / (b - a), 0, 1); return q * q * (3 - 2 * q); };
+    const bit = (b) => { if (L.did & b) return false; L.did |= b; return true; };
+    switch (L.act) {
+      case 'spin': {
+        // Swing round at the noise, re-planting one foot then the other.
+        const e = ease(0.08, 0.85);
+        L.yaw = L.y0 + RH.wrapAngle(L.y1 - L.y0) * e;
+        if (!L.feetGoal) {
+          const sx = -Math.sin(L.y1) * FOOT_SIDE, sy = Math.cos(L.y1) * FOOT_SIDE;
+          L.feetGoal = [[L.x + sx, L.y + sy], [L.x - sx, L.y - sy]];
+          L.feetFrom = L.feet.map((f) => [f.x, f.y]);
+        }
+        for (let i = 0; i < 2; i++) {
+          const a = i === 0 ? 0.08 : 0.45, b = a + 0.4, q = RH.clamp((u - a) / (b - a), 0, 1), f = L.feet[i];
+          if (q <= 0) continue;
+          const s = q * q * (3 - 2 * q);
+          f.x = L.feetFrom[i][0] + (L.feetGoal[i][0] - L.feetFrom[i][0]) * s; f.y = L.feetFrom[i][1] + (L.feetGoal[i][1] - L.feetFrom[i][1]) * s;
+          f.z = Math.sin(Math.PI * q) * 170;
+          L.swing = q < 1 ? i : -1;
+          if (q >= 1 && bit(1 << i)) this.leaderPlant(f, 0.7);
+        }
+        break;
+      }
+      case 'kick': {
+        // Draw the boot back, punt it, bring it home.
+        const f = L.feet[L.sf];
+        L.swing = u < 0.92 ? L.sf : -1;
+        if (u < 0.4) { const e = ease(0, 0.4); f.x = L.fx0 - Math.cos(L.yaw) * 160 * e; f.y = L.fy0 - Math.sin(L.yaw) * 160 * e; f.z = 260 * e; }
+        else if (u < 0.52) {
+          const e = ease(0.4, 0.52), bx = L.fx0 - Math.cos(L.yaw) * 160, by = L.fy0 - Math.sin(L.yaw) * 160;
+          f.x = bx + (L.fx1 - bx) * e; f.y = by + (L.fy1 - by) * e; f.z = 260 - 120 * e;
+        } else {
+          if (bit(1)) {
+            this.emit('lkick', { x: L.fx1, y: L.fy1, z: 100, veh: L.vid });
+            for (const o of this.crates.concat(this.barrels)) if (!o.dead && RH.hypot(o.x - L.fx1, o.y - L.fy1) < 300) this.damageProp(o, 100, 0);
+            if (this.vehicles) for (const v of this.vehicles) {
+              if (!v.alive || v.driver >= 0 || v.kind === 'jet' || RH.hypot(v.x - L.fx1, v.y - L.fy1) > 420) continue;
+              this.damageVehicle(v, 160, -1, 'lstep', true);
+              v.vx = (v.vx || 0) + Math.cos(L.yaw) * 1100; v.vy = (v.vy || 0) + Math.sin(L.yaw) * 1100;
+            }
+          }
+          const e = ease(0.55, 0.92);
+          f.x = L.fx1 + (L.fx0 - L.fx1) * e; f.y = L.fy1 + (L.fy0 - L.fy1) * e; f.z = 140 * (1 - e) + Math.sin(Math.PI * e) * 90;
+          if (u >= 0.92 && bit(2)) this.leaderPlant(f, 0.6);
+        }
+        break;
+      }
+      case 'stumble': {
+        const f = L.feet[L.sf], o = L.feet[1 - L.sf];
+        if (u > 0.15) {
+          const q = RH.clamp((u - 0.15) / 0.3, 0, 1), e = q * q * (3 - 2 * q);
+          f.x = L.fx0 + (L.fx1 - L.fx0) * e; f.y = L.fy0 + (L.fy1 - L.fy0) * e; f.z = Math.sin(Math.PI * q) * 120;
+          L.x = (f.x + o.x) / 2; L.y = (f.y + o.y) / 2;
+          L.swing = q < 1 ? L.sf : -1;
+          if (q >= 1 && bit(1)) this.leaderPlant(f, 1.1);
+        }
+        break;
+      }
+      case 'pound': {
+        // A crouch, a hop that a 40 m statue should not be able to do, and the whole base jumps.
+        let h = 0;
+        if (u > 0.3 && u < 0.52) h = Math.sin(Math.PI * (u - 0.3) / 0.22) * 150;
+        L.z = h; L.feet[0].z = L.feet[1].z = h;
+        L.swing = h > 0 ? 0 : -1;
+        if (u >= 0.52 && bit(1)) {
+          L.z = 0;
+          this.emit('lpound', { x: L.x, y: L.y, z: 0, r: 2400 });
+          for (const f of L.feet) this.leaderPlant(f, 0.9);
+        }
+        break;
+      }
+      case 'feint':
+        // v0: the boot comes up over nothing and goes down gently; v1/v2 are all arms and eyes.
+        if (L.v === 0) {
+          const f = L.feet[L.sf];
+          f.z = u < 0.3 ? 480 * ease(0, 0.3) : u < 0.5 ? 480 : 480 * (1 - ease(0.5, 0.8));
+          L.swing = f.z > 0 ? L.sf : -1;
+          if (u >= 0.8 && bit(1)) f.z = 0;
+        }
+        if (u > 0.62 && bit(2)) this.emit('llaugh', { x: L.x, y: L.y, z: 1700, k: 0.6 });
+        break;
+      case 'taunt':
+        // Beats his chest: five blows, alternate fists.
+        for (let i = 0; i < 5; i++) if (u >= 0.2 + i * 0.13 && bit(1 << i)) this.emit('lbeat', { x: L.x, y: L.y, z: 1500, i });
+        break;
+      case 'laugh':
+        if (u > 0.08 && bit(1)) this.emit('llaugh', { x: L.x, y: L.y, z: 1700, k: 1 });
+        break;
+      case 'swat': {
+        // Keep the hand on it while it goes past.
+        const v = this.vehicles && this.vehicles.find((q) => q.id === L.vid);
+        if (v && v.alive && u < 0.55) { L.tx = v.x; L.ty = v.y; L.tz = v.z; }
+        if (u > 0.5 && bit(1)) this.emit('lswish', { x: L.tx, y: L.ty, z: L.tz });
+        break;
+      }
+      case 'point':
+      case 'peer':
+        if (tgt) { L.tx = tgt.x; L.ty = tgt.y; L.tz = tgt.z || 0; }
+        break;
+      default: break;
+    }
+    if (L.t >= L.T) {
+      // Make sure both boots are down before anything else.
+      for (const f of L.feet) f.z = 0;
+      L.z = 0; L.swing = -1; L.feetGoal = null;
+    }
+  };
+
   // ---- the guest runs the clocks between snapshots ----
   P.leaderAdvance = function (dt) {
     const L = this.leader;
@@ -518,7 +750,7 @@
     return [L.stage, L.act, r2(L.t), r2(L.T), r1(L.x), r1(L.y), r1(L.z), r2(L.yaw), r2(L.aim), r1(L.tx), r1(L.ty), L.target, L.carry, L.swing, L.n,
       L.feet.map((f) => [r1(f.x), r1(f.y), r1(f.z)]),
       L.thrown.map((o) => [o.id, o.type, r1(o.sx), r1(o.sy), r1(o.sz), r1(o.gx), r1(o.gy), r2(o.t), r2(o.T), r2(o.spin)]),
-      L.beam ? [r1(L.beam.x), r1(L.beam.y)] : null, L.did];
+      L.beam ? [r1(L.beam.x), r1(L.beam.y)] : null, L.did, L.v, L.side, r1(L.tz || 0)];
   };
   P.leaderUnpack = function (s) {
     if (!s || !this.leaderOn()) return;
@@ -535,6 +767,7 @@
     });
     L.beam = s[17] ? { x: s[17][0], y: s[17][1], on: 1 } : null;
     L.did = s[18];
+    if (s.length > 19) { L.v = s[19]; L.side = s[20]; L.tz = s[21]; }
     L.heat = heatAt(this.time);
     this.leaderBody();
   };

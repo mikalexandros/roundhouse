@@ -151,6 +151,8 @@ Machines that are destroyed burn out and come back on their spot after a while.
 
 The bronze dictator in the middle of the base is not just scenery. For the first 40 seconds he stays on his plinth, only his head turning to follow whoever is leading. Then he tears free, steps down and hunts the players across the map: every footfall crushes and shoves, he stomps on red warning rings, backhands anyone in reach, lifts jets and tanks and hurls them, snatches low-flying jets out of the sky (the pilot ejects), lobs bombs, roars a shockwave and sweeps a burning beam from his eyes. He gets angrier over the match. A kill by the Leader counts as an own goal, as with the roundhouse.
 
+He never stands quite still: on the plinth he breathes, shifts his weight, glances about and sheds grit off the bronze; on the move he cracks his neck and rolls his shoulders, and between blows he picks a beat, weighted by his mood and never the one he just did: he scans the base, jabs a finger at you, salutes, strikes a pose, beats his chest, laughs, crouches to peer at you, fakes a stomp or a throw, spins round at an explosion, swats at a passing jet, hops and lands so the whole base shakes, kicks a crate or an empty machine aside, or stumbles and catches himself. Every blow comes in two or three variations, with either hand or foot where that matters, wound up, overshot and followed through.
+
 ## Host it on GitHub Pages
 
 1. Push this folder to a GitHub repository.
