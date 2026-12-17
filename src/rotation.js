@@ -26,11 +26,11 @@
   // How many of each optional tier make the roster.
   const PICK = { casual: 2, special: 2 };
   // Odds (percent) that a group's draw comes from each part of the roster.
-  const ODDS = { core: 56, casual: 27, special: 13, outsider: 4 };
+  const ODDS = { core: 46, casual: 29, special: 16, outsider: 9 };
   // The middle spot leans strong: mostly the roster's specials.
   const ODDS_CENTER = { core: 0, casual: 18, special: 70, outsider: 12 };
   // How many refills a group keeps its gun for: [least, most].
-  const STREAK = { core: [2, 4], casual: [2, 3], special: [1, 2], outsider: [1, 1] };
+  const STREAK = { core: [1, 3], casual: [1, 3], special: [1, 2], outsider: [1, 1] };
   const STREAK_CENTER = [1, 3];
 
   const shuffle = (rand, list) => {
@@ -51,12 +51,18 @@
     // spots: the game's pickups that are loot spots (each with side and center), in arena order.
     constructor(rand, spots) {
       this.rand = rand;
+      // Each match leans its own way: the odds are nudged and the roster size varies, so no two feel alike.
+      const jit = (v, spread) => Math.max(1, v * (1 + (rand() * 2 - 1) * spread));
+      this.odds = {}; this.oddsCenter = {};
+      for (const k in ODDS) this.odds[k] = jit(ODDS[k], 0.45);
+      for (const k in ODDS_CENTER) this.oddsCenter[k] = ODDS_CENTER[k] ? jit(ODDS_CENTER[k], 0.3) : 0;
       const casual = shuffle(rand, TIERS.casual), special = shuffle(rand, TIERS.special);
+      const nCasual = 1 + Math.floor(rand() * 3), nSpecial = 1 + Math.floor(rand() * 3);
       this.roster = {
-        core: TIERS.core.slice(),
-        casual: casual.slice(0, PICK.casual),
-        special: special.slice(0, PICK.special),
-        outsider: casual.slice(PICK.casual).concat(special.slice(PICK.special)),
+        core: shuffle(rand, TIERS.core),
+        casual: casual.slice(0, nCasual),
+        special: special.slice(0, nSpecial),
+        outsider: casual.slice(nCasual).concat(special.slice(nSpecial)),
       };
       this.bags = { core: [], casual: [], special: [], outsider: [] };
       // Pair each side-0 spot with the copy that follows it (the arena places an item, then its copy).
@@ -92,7 +98,7 @@
       }
       const roomy = g.center || strong.n < this.maxStrong;
       const has = (k) => this.roster[k].length > 0 && (roomy || (k !== 'special' && k !== 'outsider'));
-      const tier = pickTier(this.rand, g.center ? ODDS_CENTER : ODDS, has);
+      const tier = pickTier(this.rand, g.center ? this.oddsCenter : this.odds, has);
       // A gun just held here should move on, so avoid it too.
       if (g.item) held.add(g.item);
       g.tier = tier;

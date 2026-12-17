@@ -40,7 +40,8 @@
     // Online: how many seats a room you host has (2 to 4).
     let seats = RH.clamp(Math.floor(Number(store.get('seats', '2'))) || 2, 2, 4);
     let game, bots, mode = 'attract', screen = 'menu', overAt = 0, names = ['', ''], botsHeld = false;
-    let seed = (performance.timeOrigin | 0) >>> 0;
+    // Mixed with Math.random so two loads in the same moment still get different matches.
+    let seed = ((performance.timeOrigin | 0) ^ Math.floor(Math.random() * 4294967296)) >>> 0;
     const keys = new Set(), tapped = new Set();
     const mouse = { down: false, tapped: false, ads: false, dx: 0, dy: 0, rx: 0, ry: 0, raw: false, drag: false };
     let padStartHeld = false, wasLocked = false, lostLock = -1000, shownAt = 0, lastWheel = 0, menuPad = '';
