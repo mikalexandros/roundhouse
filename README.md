@@ -45,12 +45,14 @@ switch slots at any moment, even mid-reload. The Knol-powerblast takes a slot to
 
 What lies on the weapon spots follows a loot rotation that runs in the background (there is no setting for it):
 
-- Every match draws its own roster: the core guns (SMG, AR, shotgun, rifle) always, plus two random casual guns
-  (of launcher, Fles-Beng, Booget Bomb) and two random specials (of ray gun, Stay Connected, Skeleton Gun, Karel,
-  Yaraskyeet). Whatever is left out is an outsider and only turns up now and then.
+- Every match draws its own roster: the core guns (SMG, AR, shotgun, rifle) always, plus two or three random casual guns
+  (of launcher, Fles-Beng, Booget Bomb) and two to four random specials (of ray gun, Stay Connected, Karel,
+  Yaraskyeet). The Skeleton Gun is a legend of its own: in most rosters, but it turns up far less often than a special.
+  Whatever is left out is an outsider and only turns up now and then.
 - A spot and its copy on the other side of the map always hold the same thing, so neither side is better off.
-- A spot keeps its gun for a few refills in a row, then the gun moves on and the spot draws something else.
-  Strong guns move on sooner.
+- Matches are short, so the opening layout counts most: at least two spots start on a special, and spots try not to
+  start with the same gun.
+- A spot keeps its gun for one or two refills, then the gun moves on and the spot draws something else.
 - Draws are kept fair: every gun in a tier comes round once before any repeats, spots try not to double up,
   and only a few spots may hold a special at once. Refills still come at uneven times and some spots start empty.
 
