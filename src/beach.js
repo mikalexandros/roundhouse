@@ -23,7 +23,7 @@
   const TAU = Math.PI * 2;
   const WALL_H = 132 * M;          // house walls, 3.3 m
   const TEX_W = 2;                 // wall textures span 2 m across and the full wall height
-  const ENV = 0.45;                // how much the sky environment fills shadows; the sun does the rest
+  const ENV = 0.38;                // how much the sky environment fills shadows; the sun does the rest
 
   // ---------------------------------------------------------------------------------------------
   // Painting helpers. Everything is drawn into canvases once when the map is built.
@@ -592,7 +592,7 @@
       this.shore = (data.shore || arena.h / 2 - 150) * M;
       this.data = data;
       this.mirror = arena.symmetry === 'mirror';
-      this.exposure = 0.78;
+      this.exposure = 0.76;
       this.texCache = new Map();
       this.mats = new Map();
       this.anim = [];
@@ -808,7 +808,7 @@
 
     makeLights() {
       const THREE = this.THREE, scene = this.scene, a = this.arena;
-      scene.add(new THREE.HemisphereLight(0xd6e3ec, 0xb9a682, 0.35));
+      scene.add(new THREE.HemisphereLight(0xd6e3ec, 0xb9a682, 0.28));
       const sun = new THREE.DirectionalLight(0xfff1dc, 4.6);
       const target = new THREE.Object3D();
       target.position.set(0, 0, 0);

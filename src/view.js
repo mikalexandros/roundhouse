@@ -89,13 +89,179 @@
     '}',
   ].join('\n');
 
+  // ---- Glow and grade: a light pass over each finished pane ----
+  // The pane is drawn to the screen exactly as before (MSAA, tone mapping and every material
+  // untouched), then copied to a texture. Its brightest parts are blurred at half, quarter and
+  // eighth size and added back, so bulbs, flashes, neon and embers bloom into the haze. The same
+  // blur levels carry plain brightness, which gives a soft local contrast (big shapes separate from
+  // their surroundings, corners sink a little), and a light split tone per map. All in display
+  // space, so nothing about the maps' tone mapping changes. Fixed shaders: no recompiles.
+  const POST_VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+  // Half-size bright pass from the full pane: rgb = what blooms, a = plain brightness.
+  const BRIGHT_FS = [
+    'uniform sampler2D tSrc; uniform vec2 uTexel; uniform float uThreshold, uKnee; varying vec2 vUv;',
+    'void main() {',
+    '  vec3 c = 0.25 * (texture2D(tSrc, vUv + uTexel * vec2(-1.0, -1.0)).rgb + texture2D(tSrc, vUv + uTexel * vec2(1.0, -1.0)).rgb',
+    '    + texture2D(tSrc, vUv + uTexel * vec2(-1.0, 1.0)).rgb + texture2D(tSrc, vUv + uTexel * vec2(1.0, 1.0)).rgb);',
+    '  float l = max(c.r, max(c.g, c.b));',
+    '  float s = clamp(l - uThreshold + uKnee, 0.0, 2.0 * uKnee);',
+    '  s = s * s / (4.0 * uKnee + 1e-4);',
+    '  float k = max(s, l - uThreshold) / max(l, 1e-4);',
+    '  gl_FragColor = vec4(c * k, dot(c, vec3(0.2126, 0.7152, 0.0722)));',
+    '}',
+  ].join('\n');
+  // 2x2 box down to the next level.
+  const DOWN_FS = [
+    'uniform sampler2D tSrc; uniform vec2 uTexel; varying vec2 vUv;',
+    'void main() {',
+    '  gl_FragColor = 0.25 * (texture2D(tSrc, vUv + uTexel * vec2(-1.0, -1.0)) + texture2D(tSrc, vUv + uTexel * vec2(1.0, -1.0))',
+    '    + texture2D(tSrc, vUv + uTexel * vec2(-1.0, 1.0)) + texture2D(tSrc, vUv + uTexel * vec2(1.0, 1.0)));',
+    '}',
+  ].join('\n');
+  // 9-tap Gaussian in five linear fetches, one direction per pass.
+  const BLUR_FS = [
+    'uniform sampler2D tSrc; uniform vec2 uDir; varying vec2 vUv;',
+    'void main() {',
+    '  vec2 a = uDir * 1.3846153846, b = uDir * 3.2307692308;',
+    '  gl_FragColor = texture2D(tSrc, vUv) * 0.2270270270',
+    '    + (texture2D(tSrc, vUv + a) + texture2D(tSrc, vUv - a)) * 0.3162162162',
+    '    + (texture2D(tSrc, vUv + b) + texture2D(tSrc, vUv - b)) * 0.0702702703;',
+    '}',
+  ].join('\n');
+  const FINAL_FS = [
+    'uniform sampler2D tSrc, tA, tB, tC; uniform float uBloom, uClarity; uniform vec3 uLow, uHigh; varying vec2 vUv;',
+    'void main() {',
+    '  vec3 c = texture2D(tSrc, vUv).rgb;',
+    '  vec4 a = texture2D(tA, vUv), b = texture2D(tB, vUv), d = texture2D(tC, vUv);',
+    '  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));',
+    // Local contrast against the wide surroundings (quarter and eighth levels).
+    '  float mean = b.a * 0.45 + d.a * 0.55;',
+    '  c *= clamp(1.0 + uClarity * (l - mean) / (mean + 0.1), 0.75, 1.3);',
+    // Split tone: shadows and highlights nudged towards each map\'s own colours.
+    '  c *= mix(uLow, vec3(1.0), smoothstep(0.0, 0.42, l));',
+    '  c = mix(c, c * uHigh, smoothstep(0.45, 1.0, l));',
+    // Bloom: tight, medium and wide, screen-blended so it never clips hard.
+    '  vec3 g = uBloom * (a.rgb * 0.42 + b.rgb * 0.36 + d.rgb * 0.32);',
+    '  c = 1.0 - (1.0 - c) * (1.0 - g);',
+    // A trace of noise keeps soft gradients in the haze from banding.
+    '  float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);',
+    '  gl_FragColor = vec4(c + (n - 0.5) / 255.0, 1.0);',
+    '}',
+  ].join('\n');
+
+  // How each map glows and is graded. low: shadow tint (multiplier), high: highlight tint.
+  const LOOK = {
+    roundhouse: { threshold: 0.6, knee: 0.22, bloom: 0.9, clarity: 0.26, low: [0.94, 0.97, 1.06], high: [1.03, 1.0, 0.95] },
+    beach: { threshold: 0.86, knee: 0.12, bloom: 0.35, clarity: 0.24, low: [0.97, 0.99, 1.04], high: [1.02, 1.005, 0.98] },
+    base: { threshold: 0.84, knee: 0.14, bloom: 0.4, clarity: 0.26, low: [0.96, 0.98, 1.05], high: [1.03, 1.0, 0.96] },
+  };
+
+  class Post {
+    constructor(THREE, renderer) {
+      this.THREE = THREE;
+      this.renderer = renderer;
+      const ext = renderer.extensions;
+      this.ok = renderer.capabilities.isWebGL2;
+      this.type = this.ok && (ext.has('EXT_color_buffer_float') || ext.has('EXT_color_buffer_half_float')) ? THREE.HalfFloatType : THREE.UnsignedByteType;
+      this.slots = [];
+      this.pos = new THREE.Vector2();
+      this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+      this.scene = new THREE.Scene();
+      const mat = (fs, uniforms) => new THREE.ShaderMaterial({ uniforms, vertexShader: POST_VS, fragmentShader: fs, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
+      this.bright = mat(BRIGHT_FS, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uThreshold: { value: 0.6 }, uKnee: { value: 0.2 } });
+      this.down = mat(DOWN_FS, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() } });
+      this.blur = mat(BLUR_FS, { tSrc: { value: null }, uDir: { value: new THREE.Vector2() } });
+      this.final = mat(FINAL_FS, {
+        tSrc: { value: null }, tA: { value: null }, tB: { value: null }, tC: { value: null },
+        uBloom: { value: 0.8 }, uClarity: { value: 0.2 }, uLow: { value: new THREE.Vector3(1, 1, 1) }, uHigh: { value: new THREE.Vector3(1, 1, 1) },
+      });
+      this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.final);
+      this.quad.frustumCulled = false;
+      this.scene.add(this.quad);
+      this.setLook('roundhouse');
+    }
+
+    setLook(theme, over) {
+      const L = Object.assign({}, LOOK[theme] || LOOK.roundhouse, over || {});
+      this.bright.uniforms.uThreshold.value = L.threshold;
+      this.bright.uniforms.uKnee.value = L.knee;
+      const u = this.final.uniforms;
+      u.uBloom.value = L.bloom;
+      u.uClarity.value = L.clarity;
+      u.uLow.value.fromArray(L.low);
+      u.uHigh.value.fromArray(L.high);
+    }
+
+    // Textures for one pane, remade only when its size changes.
+    slot(i, w, h) {
+      const THREE = this.THREE;
+      let s = this.slots[i];
+      if (s && s.w === w && s.h === h) return s;
+      if (s) { s.src.dispose(); for (const t of s.rts) t.dispose(); }
+      const rt = (d) => new THREE.WebGLRenderTarget(Math.max(1, Math.round(w / d)), Math.max(1, Math.round(h / d)), {
+        type: this.type, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false,
+      });
+      const src = new THREE.FramebufferTexture(w, h);
+      src.minFilter = src.magFilter = THREE.LinearFilter;
+      // Three levels, each with a spare of the same size for the two blur directions.
+      const rts = [rt(2), rt(2), rt(4), rt(4), rt(8), rt(8)];
+      s = this.slots[i] = { w, h, src, rts };
+      return s;
+    }
+
+    pass(mat, target) {
+      this.quad.material = mat;
+      this.renderer.setRenderTarget(target);
+      this.renderer.render(this.scene, this.cam);
+    }
+
+    // x, y, w, h: the pane in CSS pixels from the bottom left (as setViewport takes them).
+    apply(i, x, y, w, h) {
+      if (!this.ok) return;
+      const renderer = this.renderer, pr = renderer.getPixelRatio();
+      const W = Math.floor(w * pr), H = Math.floor(h * pr);
+      if (W < 8 || H < 8) return;
+      const s = this.slot(i, W, H), r = s.rts;
+      renderer.copyFramebufferToTexture(this.pos.set(Math.floor(x * pr), Math.floor(y * pr)), s.src);
+      const bu = this.bright.uniforms, du = this.down.uniforms, lu = this.blur.uniforms;
+      bu.tSrc.value = s.src; bu.uTexel.value.set(1 / W, 1 / H);
+      this.pass(this.bright, r[0]);
+      for (let k = 0; k < 3; k++) {
+        const a = r[k * 2], b = r[k * 2 + 1], tw = 1 / a.width, th = 1 / a.height;
+        if (k > 0) { const p = r[k * 2 - 2]; du.tSrc.value = p.texture; du.uTexel.value.set(1 / p.width, 1 / p.height); this.pass(this.down, a); }
+        lu.tSrc.value = a.texture; lu.uDir.value.set(tw, 0); this.pass(this.blur, b);
+        lu.tSrc.value = b.texture; lu.uDir.value.set(0, th); this.pass(this.blur, a);
+      }
+      const fu = this.final.uniforms;
+      fu.tSrc.value = s.src; fu.tA.value = r[0].texture; fu.tB.value = r[2].texture; fu.tC.value = r[4].texture;
+      this.quad.material = this.final;
+      renderer.setRenderTarget(null);
+      renderer.render(this.scene, this.cam);
+    }
+
+    dispose() {
+      for (const s of this.slots) if (s) { s.src.dispose(); for (const t of s.rts) t.dispose(); }
+      this.slots = [];
+    }
+  }
+
+  // Adaptive resolution: steps of the pixel ratio (and, last, the glow pass) chosen from the
+  // measured frame time, so a slower machine stays smooth instead of dropping frames.
+  const QUALITY = [1, 0.86, 0.74, 0.64, 0.64];
+
   class View {
     constructor(canvas, arena) {
       const THREE = window.THREE;
       this.THREE = THREE;
       this.arena = arena;
       const renderer = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }));
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.4));
+      // Up to 2x on dense screens; the adaptive steps below bring it down if frames run long.
+      this.prMax = Math.min(window.devicePixelRatio || 1, 2);
+      this.quality = { level: 0, t: 0, n: 0, sum: 0, good: 0, last: 0, drops: [0, 0, 0, 0, 0] };
+      // ?q=N pins a quality step (0 best), for testing.
+      const pin = /[?&]q=(\d)/.exec(location.search);
+      if (pin) this.quality.pinned = this.quality.level = Math.min(QUALITY.length - 1, +pin[1]);
+      renderer.setPixelRatio(Math.max(0.6, this.prMax * QUALITY[this.quality.level]));
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.shadowMap.autoUpdate = false;
@@ -105,6 +271,10 @@
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       this.pmrem = new THREE.PMREMGenerator(renderer);
+      this.aniso = Math.min(16, renderer.capabilities.getMaxAnisotropy() || 1);
+      // ?nofx turns the glow pass off (for comparing).
+      this.post = /[?&]nofx\b/.test(location.search) ? null : new Post(THREE, renderer);
+      if (this.post && !this.post.ok) this.post = null;
       this.pickups = new Map();
       this.buildWorld(arena);
       this.eyes = [0, 1].map((id) => this.makeEye(id));
@@ -143,7 +313,25 @@
           this.world.envScene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
           this.world.envScene = null;
         }
+        // Sharp textures at grazing angles: floors, walls and rails read further away.
+        const aniso = this.aniso;
+        this.scene.traverse((o) => {
+          for (const m of [].concat(o.material || [])) {
+            for (const k of ['map', 'bumpMap', 'normalMap', 'roughnessMap', 'emissiveMap']) {
+              const t = m[k];
+              if (t && t.isTexture && t.generateMipmaps !== false && t.anisotropy < aniso) { t.anisotropy = aniso; t.needsUpdate = true; }
+            }
+          }
+        });
+        if (this.post) this.post.setLook(arena.layout.theme || 'roundhouse', this.world.look);
       }
+      // The world's own sky and sun, which the guns in hand are lit to match.
+      this.sun = this.hemi = null;
+      this.scene.traverse((o) => {
+        if (o.isDirectionalLight && o.castShadow && !this.sun) this.sun = o;
+        if (o.isHemisphereLight && !this.hemi) this.hemi = o;
+      });
+      if (this.eyes) for (const e of this.eyes) this.lightEye(e);
       this.fighters = [0, 1].map((id) => {
         const f = RH.models.fighter(this.world.kit, id);
         this.scene.add(f.root);
@@ -185,6 +373,7 @@
       for (const t of textures) t.dispose();
       if (this.scene.background && this.scene.background.isTexture) this.scene.background.dispose();
       if (this.scene.environment) this.scene.environment.dispose();
+      for (const e of this.eyes) e.vm.environment = null;
       this.scene.clear();
       this.buildWorld(arena);
       this.renderer.shadowMap.needsUpdate = true;
@@ -197,12 +386,16 @@
       const vm = new THREE.Scene();
       // The guns are lit like the yard: cool moon from above-left, warm lamp bounce from the right,
       // and enough fill to read the parts.
-      vm.add(new THREE.HemisphereLight(0x8494b8, 0x3a3028, 1.3));
+      // lightEye() then matches them to each map, and updateLights() turns them with the view.
+      const hemi = new THREE.HemisphereLight(0x8494b8, 0x3a3028, 1.3);
+      vm.add(hemi);
       const key = new THREE.DirectionalLight(0xb8c6e8, 1.5);
       key.position.set(-0.6, 1, 0.7);
       const warm = new THREE.DirectionalLight(0xffb070, 0.9);
       warm.position.set(1, 0.2, -0.3);
-      vm.add(key, warm);
+      const fill = new THREE.DirectionalLight(0x8494b8, 0);
+      fill.position.set(-0.6, 1, 0.7);
+      vm.add(key, warm, fill);
       const flashLight = new THREE.PointLight(0xffb050, 0, 3, 1.5);
       flashLight.position.set(0.12, -0.02, -0.75);
       vm.add(flashLight);
@@ -216,7 +409,7 @@
         return s;
       };
       const eye = {
-        id, camera, vm, vmCam, rig, flashLight, flash: sprite(0xffc068, RH.art.flash()), charge: sprite(0xc6ff4f), guns: {}, type: null,
+        id, camera, vm, vmCam, rig, flashLight, hemi, key, warm, fill, flash: sprite(0xffc068, RH.art.flash()), charge: sprite(0xc6ff4f), guns: {}, type: null,
         raise: 1, lower: 0, ads: 0, scoped: false, scopeZ: 0, blink: 0, aim: 0, pitch: 0, fov: 0, deadT: 0, yaw: 0, roll: 0,
         amp: 0, tilt: 0, fwd: 0, dash: 0, air: 0, landed: 0, jumped: 0, lastShot: -9, prevReload: 0, reloadT: 0, shells: 1, shellAt: 0,
         prevCool: 0, crank: 0, sinceShot: 9,
@@ -227,7 +420,62 @@
         anim: new Float32Array(CH), animTo: new Float32Array(CH),
       };
       eye.springs = [eye.kx, eye.ky, eye.kz, eye.kp, eye.kyw, eye.kr, eye.sx, eye.sy, eye.vb, eye.vr, eye.cp, eye.cyw, eye.cr, eye.cl];
+      this.lightEye(eye);
       return eye;
+    }
+
+    // The guns in hand take the map's light: its sky and ground colours, its sun or moon (which
+    // then turns with the view, so the gun is lit from where the world is), a soft fill from the
+    // eye so they always read, and the map's reflections.
+    lightEye(eye) {
+      const theme = this.arena.layout.theme || 'roundhouse', night = theme === 'roundhouse';
+      const sun = this.sun, hemi = this.hemi;
+      eye.vm.environment = this.scene.environment || null;
+      if (hemi) {
+        eye.hemi.color.copy(hemi.color);
+        eye.hemi.groundColor.copy(hemi.groundColor);
+        eye.hemi.intensity = night ? hemi.intensity * 1.1 : 0.55 + hemi.intensity * 0.6;
+      }
+      if (sun) {
+        eye.key.color.copy(sun.color);
+        eye.key.intensity = night ? sun.intensity * 0.95 : sun.intensity * 0.62;
+        eye.sunDir = (eye.sunDir || new this.THREE.Vector3()).copy(sun.position).sub(sun.target.position).normalize();
+      } else eye.sunDir = null;
+      eye.fill.color.copy(eye.hemi.color);
+      eye.fill.intensity = night ? 0.55 : 1.1;
+      // Night: warm lamp light (it follows the nearest bulbs); day: the bounce off sand and concrete.
+      eye.warm.color.setHex(night ? 0xffa458 : theme === 'beach' ? 0xe8cfa0 : 0xd8b080);
+      eye.warm.intensity = night ? 0.6 : 0.7;
+      eye.warm.position.set(0.2, -1, -0.3);
+      eye.night = night;
+    }
+
+    // Per frame: the key light from the world's sun or moon, and on the night map the lamps nearby.
+    updateLights(eye, game) {
+      const cam = eye.camera, q = this.lightQ || (this.lightQ = new this.THREE.Quaternion());
+      q.copy(cam.quaternion).invert();
+      if (eye.sunDir) eye.key.position.copy(eye.sunDir).applyQuaternion(q);
+      const lamps = eye.night && this.world.lamps;
+      if (!lamps) return;
+      const p = game.players[eye.id], M = RH.M, x = p.x * M, z = p.y * M, y = (p.z + RH.EYE) * M;
+      const d = eye.lampDir || (eye.lampDir = new this.THREE.Vector3());
+      d.set(0, 0, 0);
+      let sum = 0;
+      for (const l of lamps) {
+        if (!l.on) continue;
+        const dx = l.lx - x, dy = l.ly - y, dz = l.lz - z, r2 = dx * dx + dy * dy + dz * dz;
+        if (r2 > 576) continue;
+        const k = 30 / (r2 + 4) * (1 - r2 / 576);
+        sum += k;
+        const r = Math.sqrt(r2) || 1;
+        d.x += (dx / r) * k; d.y += (dy / r) * k; d.z += (dz / r) * k;
+      }
+      const want = 0.35 + Math.min(2.2, sum * 0.6);
+      eye.warm.intensity += (want - eye.warm.intensity) * 0.1;
+      if (sum > 0.01) {
+        d.normalize().applyQuaternion(q);
+        eye.warm.position.lerp(d, 0.1);
+      }
     }
 
     // Puts a gun in the hands (made once per type and kept).
@@ -926,10 +1174,36 @@
       return true;
     }
 
+    glowOn() { return !!this.post && this.quality.level < QUALITY.length - 1; }
+
+    // Frame time over the last stretch picks the quality step: drop a step when frames run long
+    // (under ~50 fps), climb back after a long smooth stretch, but not onto a step that has
+    // already been dropped from twice (no see-sawing on a machine that is just on the edge).
+    adapt(panes) {
+      const q = this.quality, now = performance.now(), step = now - (q.last || now);
+      q.last = now;
+      if (q.panes !== panes) { q.panes = panes; q.t = q.n = q.sum = 0; return; }
+      if (step <= 0 || step > 250 || document.hidden || q.pinned != null) return;
+      q.sum += step; q.n++; q.t += step;
+      if (q.t < 1500) return;
+      const avg = q.sum / q.n;
+      q.t = q.n = q.sum = 0;
+      let level = q.level;
+      if (avg > 20.5 && level < QUALITY.length - 1) { q.drops[level]++; level++; q.good = 0; }
+      else if (avg < 17.6 && level > 0) { if (++q.good >= 5 && q.drops[level - 1] < 2) { level--; q.good = 0; } }
+      else q.good = 0;
+      if (level !== q.level) {
+        q.level = level;
+        const pr = Math.max(0.6, this.prMax * QUALITY[level]);
+        if (Math.abs(pr - this.renderer.getPixelRatio()) > 0.01) { this.renderer.setPixelRatio(pr); this.renderer.setSize(this.w, this.h, false); }
+      }
+    }
+
     // ids: which players get a view. None means the attract fly-round.
     render(game, ids, stacked, dt) {
       const renderer = this.renderer, M = RH.M;
       this.time += dt;
+      this.adapt(ids.length);
       for (const e of game.events) {
         const eye = this.eyes[e.id];
         if (!eye) continue;
@@ -952,7 +1226,8 @@
         else if (e.type === 'hit' && this.fighters[e.id].hit) this.fighters[e.id].hit(e.dx, e.dy, e.dmg, e.head);
       }
       this.fx.update(game, dt);
-      if (this.veh) { this.veh.update(game, dt); renderer.shadowMap.needsUpdate = true; }
+      // Machines and the Leader move every frame; a machine that is struggling redraws their shadows every other frame.
+      if (this.veh) { this.veh.update(game, dt); this.shadowTick = (this.shadowTick || 0) + 1; if (this.quality.level === 0 || this.shadowTick % 2 === 0) renderer.shadowMap.needsUpdate = true; }
       if (this.leader) this.leader.update(game, dt);
       this.fighters.forEach((f, i) => {
         const p = game.players[i];
@@ -976,6 +1251,7 @@
         this.pointScale(cam, this.h);
         renderer.clear();
         renderer.render(this.scene, cam);
+        if (this.glowOn()) this.post.apply(0, 0, 0, this.w, this.h);
         return;
       }
       if (!ids.length) {
@@ -998,6 +1274,7 @@
         this.pointScale(cam, this.h);
         renderer.clear();
         renderer.render(this.scene, cam);
+        if (this.glowOn()) this.post.apply(0, 0, 0, this.w, this.h);
         return;
       }
       const rects = this.rectsInto(ids.length, stacked);
@@ -1039,11 +1316,13 @@
         this.pointScale(cam, r.h);
         renderer.clear();
         renderer.render(this.scene, cam);
-        if (!alive || driving) continue;
-        if (!eye.scoped && !outside) {
+        if (alive && !driving && !eye.scoped && !outside) {
+          this.updateLights(eye, game);
           renderer.clearDepth();
           renderer.render(eye.vm, eye.vmCam);
         }
+        if (this.glowOn()) this.post.apply(n, r.x, y, r.w, r.h);
+        if (!alive || driving) continue;
         // Aiming tunnel, scope blink and the scope's sliding edge shadow.
         const rifle = eye.type === 'rifle';
         const tunnel = rifle ? (eye.scoped ? 0 : seg(eye.ads, 0.45, 0.93) * 0.85) : eye.ads * 0.2;

@@ -500,8 +500,8 @@
     lights() {
       const THREE = this.THREE, scene = this.scene;
       // Very little ambient: the yard is lit by the moon and the lamps that still work.
-      scene.add(new THREE.HemisphereLight(0x5a6a92, 0x302a24, 1.15));
-      const moon = new THREE.DirectionalLight(0xa4b4dc, 1.7);
+      scene.add(new THREE.HemisphereLight(0x5a6a92, 0x2a241f, 1.02));
+      const moon = new THREE.DirectionalLight(0xa4b4dc, 1.85);
       moon.position.set(-24, 40, -30);
       moon.castShadow = true;
       moon.shadow.mapSize.set(2048, 2048);
