@@ -33,7 +33,7 @@ switch slots at any moment, even mid-reload. The Knol-powerblast takes a slot to
 
 What lies on the weapon spots follows a loot rotation that runs in the background (there is no setting for it):
 
-- Every match draws its own roster: the core guns (SMG, shotgun, rifle) always, plus two random casual guns
+- Every match draws its own roster: the core guns (SMG, AR, shotgun, rifle) always, plus two random casual guns
   (of launcher, Fles-Beng, Booget Bomb) and two random specials (of ray gun, Stay Connected, Skeleton Gun, Karel,
   Yaraskyeet). Whatever is left out is an outsider and only turns up now and then.
 - A spot and its copy on the other side of the map always hold the same thing, so neither side is better off.
@@ -44,6 +44,8 @@ What lies on the weapon spots follows a loot rotation that runs in the backgroun
 
 The middle of the map leans towards the strong stuff. Medkits and the Knol stay where they are.
 
+- **AR** (core): a plain full-auto carbine, 30 rounds. Between the SMG and the rifle: harder-hitting and tighter
+  down the sights than the SMG, with a climb you can learn.
 - **Stay Connected** (rare, gold): two linked pistols with live eyeballs in glass tanks, firing eyeballs in turn.
   A hit slows the target and connects them: an eye floats over their head through walls, a gold thread
   runs between you, your eyeballs bend towards them, and every third connected hit stuns them.

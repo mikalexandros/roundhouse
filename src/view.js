@@ -34,6 +34,7 @@
     pistol:   { w: 24, back: 0.034, up: 0.006, side: 0.004, pitch: 0.13, yaw: 0.03, roll: 0.06, camP: 0.006, camY: 0.002, camR: 0.004 },
     smg:      { w: 32, back: 0.017, up: 0.002, side: 0.003, pitch: 0.035, yaw: 0.016, roll: 0.022, camP: 0.0028, camY: 0.0016, camR: 0.003 },
     shotgun:  { w: 15, back: 0.08, up: 0.018, side: 0.006, pitch: 0.27, yaw: 0.04, roll: 0.08, camP: 0.022, camY: 0.004, camR: 0.012 },
+    ar:       { w: 26, back: 0.026, up: 0.004, side: 0.003, pitch: 0.06, yaw: 0.018, roll: 0.03, camP: 0.0048, camY: 0.0019, camR: 0.004 },
     rifle:    { w: 16, back: 0.075, up: 0.012, side: 0.005, pitch: 0.19, yaw: 0.03, roll: 0.06, camP: 0.017, camY: 0.003, camR: 0.01 },
     launcher: { w: 12, back: 0.1, up: 0.028, side: 0.006, pitch: 0.12, yaw: 0.03, roll: 0.05, camP: 0.022, camY: 0.004, camR: 0.012 },
     ray:      { w: 16, back: 0.05, up: 0.01, side: 0.004, pitch: 0.13, yaw: 0.02, roll: 0.05, camP: 0.012, camY: 0.002, camR: 0.008 },
@@ -49,12 +50,13 @@
   const MAG = {
     pistol:   { roll: 0.55, pitch: 0.2, hx: -0.04, hy: -0.16, hz: 0.04, slide: 0.8 },
     smg:      { roll: 0.42, pitch: 0.1, hx: -0.07, hy: -0.17, hz: 0.03, slide: 0.8 },
+    ar:       { roll: 0.5, pitch: 0.1, hx: -0.08, hy: -0.18, hz: 0.03, slide: 0.8 },
     rifle:    { roll: 0.62, pitch: 0.08, hx: -0.12, hy: -0.15, hz: 0.03, slide: 0.76 },
     launcher: { roll: 0.2, pitch: -0.18, hx: -0.3, hy: -0.06, hz: 0.04, slide: 2 },
   };
   // Aimed: how far out the gun is held, and the near clip that hides the stock lying along the sight line.
   const ADS = {
-    pistol: { z: -0.5, near: 0 }, smg: { z: -0.56, near: 0.38 }, shotgun: { z: -0.54, near: 0.31 }, rifle: { z: -0.54, near: 0.3 },
+    pistol: { z: -0.5, near: 0 }, smg: { z: -0.56, near: 0.38 }, ar: { z: -0.56, near: 0.36 }, shotgun: { z: -0.54, near: 0.31 }, rifle: { z: -0.54, near: 0.3 },
     launcher: { z: -0.64, near: 0.56 }, ray: { z: -0.6, near: 0 }, knol: { z: -0.56, near: 0 },
     stay: { z: -0.5, near: 0 }, bottle: { z: -0.48, near: 0 }, boogie: { z: -0.48, near: 0 }, yeet: { z: -0.6, near: 0 }, bone: { z: -0.56, near: 0 }, meeuw: { z: -0.6, near: 0 },
   };
@@ -242,7 +244,7 @@
       const group = new THREE.Group();
       const gun = RH.models.weapon(kit, type);
       // Guns are drawn smaller in hand so they do not fill the view.
-      const size = { pistol: 0.86, smg: 0.74, shotgun: 0.74, rifle: 0.7, launcher: 0.68, ray: 0.66, knol: 0.58, stay: 0.86, bottle: 0.9, boogie: 0.9, yeet: 0.64, bone: 0.72, meeuw: 0.56 }[type] || 0.74;
+      const size = { pistol: 0.86, smg: 0.74, ar: 0.72, shotgun: 0.74, rifle: 0.7, launcher: 0.68, ray: 0.66, knol: 0.58, stay: 0.86, bottle: 0.9, boogie: 0.9, yeet: 0.64, bone: 0.72, meeuw: 0.56 }[type] || 0.74;
       gun.scale.setScalar(size);
       group.add(gun);
       const up = new THREE.Vector3(0, 1, 0);
@@ -526,7 +528,7 @@
       if (dk >= 0 && dk < 1) {
         const off = 1 - smooth(dk);
         if (vt === 'pistol') { o[5] -= 1.1 * off; o[3] += 0.3 * off; }
-        else if (vt === 'smg' || vt === 'rifle' || vt === 'shotgun' || vt === 'launcher') { o[4] += 0.55 * off; o[5] += 0.4 * off; o[0] += 0.05 * off; }
+        else if (vt === 'smg' || vt === 'ar' || vt === 'rifle' || vt === 'shotgun' || vt === 'launcher') { o[4] += 0.55 * off; o[5] += 0.4 * off; o[0] += 0.05 * off; }
         else if (vt === 'bottle') { o[1] += 0.09 * hump(dk, 0, 0.8); o[3] += 1.2 * off; }
         else if (vt === 'boogie') {
           // Up from below, then the free hand reaches over and yanks the ring off the top.
@@ -545,7 +547,7 @@
         else if (vt === 'knol') { o[3] -= 0.5 * off; o[1] -= 0.04 * off; }
         else if (vt === 'stay') { o[1] -= 0.02 * off; }
         if (passed(eye.drawK === undefined ? 1 : eye.drawK, dk, 0.78)) {
-          if (vt === 'pistol' || vt === 'smg' || vt === 'rifle' || vt === 'shotgun') { shove(eye.kz, 0.016); shove(eye.kp, 0.05); }
+          if (vt === 'pistol' || vt === 'smg' || vt === 'ar' || vt === 'rifle' || vt === 'shotgun') { shove(eye.kz, 0.016); shove(eye.kp, 0.05); }
           else if (vt === 'yeet' || vt === 'launcher' || vt === 'knol') { shove(eye.ky, -0.012); shove(eye.kr, 0.05); }
           else { shove(eye.kp, 0.035); }
         }

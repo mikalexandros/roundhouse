@@ -5,7 +5,7 @@
   const TAU = Math.PI * 2;
   const rnd = (a, b) => a + Math.random() * (b - a);
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
-  const TRACER = { pistol: 0xffd890, smg: 0xffc870, shotgun: 0xffa050, rifle: 0xd8ecff };
+  const TRACER = { pistol: 0xffd890, smg: 0xffc870, ar: 0xffe0a0, shotgun: 0xffa050, rifle: 0xd8ecff };
 
   // Point particles. Each turns slowly so lumpy smoke never shows the same face twice.
   // tint scales colour for normal-blended systems (smoke is lit by the scene, roughly).
@@ -501,7 +501,7 @@
       const vx = p.vx * RH.M, vz = p.vy * RH.M;
       const v = [-fz * out + fx * back + vx, rnd(1.4, 2.3) * up, fx * out + fz * back + vz];
       if (type === 'shotgun') this.hulls.add(sx, sy, sz, v[0] * 0.8, v[1], v[2] * 0.8, { life: 4, floor, r: 0.009, spin: 14 });
-      else this.brass.add(sx, sy, sz, v[0], v[1], v[2], { life: type === 'smg' ? 2.5 : 3.5, floor, r: 0.006, spin: 26, scale: type === 'rifle' ? 1.1 : 0.75 });
+      else this.brass.add(sx, sy, sz, v[0], v[1], v[2], { life: type === 'smg' ? 2.5 : 3.5, floor, r: 0.006, spin: 26, scale: type === 'rifle' ? 1.1 : type === 'ar' ? 0.9 : 0.75 });
     }
 
     burst(sys, x, y, z, n, speed, o, nx, ny, nz) {
@@ -1122,11 +1122,11 @@
         // Only some rounds carry a tracer: every rifle and sidearm shot, about half the SMG, a few pellets.
         let lit = this.shown.get(b);
         if (lit === undefined) {
-          lit = b.type === 'smg' ? Math.random() < 0.5 : b.type === 'shotgun' ? Math.random() < 0.35 : true;
+          lit = b.type === 'smg' ? Math.random() < 0.5 : b.type === 'ar' ? Math.random() < 0.6 : b.type === 'shotgun' ? Math.random() < 0.35 : true;
           this.shown.set(b, lit);
         }
         if (!lit) continue;
-        const len = Math.min(b.type === 'rifle' ? 5 : b.type === 'shotgun' ? 1.1 : 2.2, travelled);
+        const len = Math.min(b.type === 'rifle' ? 5 : b.type === 'ar' ? 3 : b.type === 'shotgun' ? 1.1 : 2.2, travelled);
         // Thin up close, a little wider with distance so it still reads as a line far off.
         const w = (b.type === 'rifle' ? 0.016 : b.type === 'shotgun' ? 0.01 : 0.012) * (1 + Math.min(4, travelled / 7));
         // Fades in clear of the muzzle so it never smears across the shooter's own view.

@@ -81,7 +81,7 @@
   }
 
   // How much each shot opens the crosshair, in pixels.
-  const KICK_PX = { pistol: 5, smg: 2.6, shotgun: 12, rifle: 10, launcher: 12, ray: 9, knol: 14, stay: 6, bottle: 2, boogie: 2, yeet: 10, bone: 8, meeuw: 7 };
+  const KICK_PX = { pistol: 5, smg: 2.6, ar: 4, shotgun: 12, rifle: 10, launcher: 12, ray: 9, knol: 14, stay: 6, bottle: 2, boogie: 2, yeet: 10, bone: 8, meeuw: 7 };
 
   // The plan keeps the arena's shape; a wider or taller map is fitted inside the same box.
   const planScale = (arena) => Math.min(MAP_W / arena.w, MAP_H / arena.h);

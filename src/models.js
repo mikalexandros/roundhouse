@@ -9,7 +9,7 @@
     { main: '#3fd6c8', coat: '#23807c', dark: '#12494a' },
   ];
 
-  const LABEL = { knol: 'KNOL-POWERBLAST', smg: 'SMG', shotgun: 'SHOTGUN', rifle: 'RIFLE', launcher: 'LAUNCHER', ray: 'RAY GUN', medkit: 'MEDKIT', pistol: 'SIDEARM', stay: 'STAY CONNECTED', bottle: 'FLES-BENG', boogie: 'BOOGET BOMB', yeet: 'YARASKYEET', bone: 'SKELETON GUN', meeuw: 'KAREL' };
+  const LABEL = { knol: 'KNOL-POWERBLAST', smg: 'SMG', ar: 'AR', shotgun: 'SHOTGUN', rifle: 'RIFLE', launcher: 'LAUNCHER', ray: 'RAY GUN', medkit: 'MEDKIT', pistol: 'SIDEARM', stay: 'STAY CONNECTED', bottle: 'FLES-BENG', boogie: 'BOOGET BOMB', yeet: 'YARASKYEET', bone: 'SKELETON GUN', meeuw: 'KAREL' };
   // Pickup colours: the rare ones stand out.
   const ITEM_COLOR = { ray: '#c6ff4f', knol: '#ff4a3c', stay: '#ffde3a', yeet: '#5fd8ff', bottle: '#f4f4ff', boogie: '#ff3ad8', bone: '#9cff7a', meeuw: '#ffc22e' };
 
@@ -554,6 +554,77 @@
       put(new THREE.TorusGeometry(0.01, 0.002, 5, 12), bare, -0.3, -0.068, 0);
       put(new THREE.TorusGeometry(0.01, 0.002, 5, 12), bare, 0.28, 0.031, 0);
       muzzle = 0.66;
+    } else if (type === 'ar') {
+      // Plain service carbine: anodised upper and lower on a long top rail, tan vented handguard, brake.
+      const anod = L.metal('#2a2c2e', 0.6, 0.45), tan = L.paint('#7d6c4c', '#2a2824', 0.7), furn = L.grip('#2a2926');
+      // Upper receiver, then the lower with its magwell.
+      prof([[-0.095, 0.04], [0.17, 0.04], [0.17, 0.092], [-0.085, 0.092], [-0.095, 0.084]], 0.05, anod);
+      prof([[-0.085, 0.042], [0.155, 0.042], [0.155, 0.012], [0.15, -0.006], [0.088, -0.006], [0.07, 0.006], [-0.03, 0.006], [-0.075, 0.02], [-0.088, 0.032]], 0.046, anod);
+      box(0.07, 0.03, 0.05, anod, 0.122, -0.012, 0);
+      box(0.064, 0.004, 0.044, bore, 0.122, -0.027, 0);
+      // Long top rail with its cross slots, carried on over the handguard.
+      box(0.52, 0.012, 0.024, anod, 0.17, 0.098, 0);
+      for (let i = 0; i < 40; i++) box(0.005, 0.0035, 0.0245, bore, -0.075 + i * 0.0128, 0.1025, 0);
+      // Ejection port and dust cover on the right, forward assist behind, charging handle at the back.
+      box(0.06, 0.018, 0.003, bore, 0.07, 0.068, 0.0252);
+      box(0.064, 0.02, 0.002, L.metal('#3a3b3a', 0.5, 0.5), 0.07, 0.054, 0.0258);
+      put(kit.cyl(0.0085, 0.0085, 0.02, 10, T), anod, -0.045, 0.074, 0.03, 0.5, 0, 0);
+      box(0.03, 0.009, 0.036, anod, -0.105, 0.088, 0);
+      box(0.012, 0.008, 0.016, anod, -0.112, 0.088, -0.022);
+      // Handguard: eight-sided, tan, rows of vents, a barrel nut where it meets the receiver.
+      tube(0.028, 0.27, tan, 0.305, 0.066, 0, 0.028, 8);
+      ring(0.0285, 0.003, anod, 0.172, 0.066);
+      ring(0.0285, 0.003, anod, 0.438, 0.066);
+      for (let i = 0; i < 6; i++) for (const s of [-1, 1]) {
+        box(0.024, 0.008, 0.003, bore, 0.21 + i * 0.038, 0.074, s * 0.0262);
+        box(0.024, 0.008, 0.003, bore, 0.21 + i * 0.038, 0.056, s * 0.0262);
+      }
+      for (let i = 0; i < 5; i++) box(0.022, 0.003, 0.012, bore, 0.23 + i * 0.045, 0.0385, 0);
+      // Barrel, gas block, and a slotted muzzle brake.
+      tube(0.0095, 0.2, blued, 0.54, 0.066, 0);
+      box(0.022, 0.026, 0.022, blued, 0.462, 0.072, 0);
+      tube(0.0135, 0.052, blued, 0.666, 0.066, 0);
+      for (let i = 0; i < 3; i++) for (const s of [-1, 1]) box(0.008, 0.01, 0.003, bore, 0.652 + i * 0.014, 0.068, s * 0.0128);
+      for (let i = 0; i < 3; i++) box(0.008, 0.003, 0.012, bore, 0.652 + i * 0.014, 0.0795, 0);
+      ring(0.0136, 0.0016, wear, 0.692, 0.066);
+      disc(0.0065, bore, 0.6925, 0.066, 0, 1);
+      // Iron sights on the rail: hooded post up front, flip-up peep at the back. The eye sits in the ring.
+      box(0.022, 0.008, 0.026, anod, 0.405, 0.108, 0);
+      box(0.012, 0.012, 0.012, anod, 0.405, 0.117, 0);
+      box(0.003, 0.012, 0.003, blued, 0.405, 0.127, 0);
+      ring(0.0145, 0.0026, anod, 0.405, 0.13, 0, Math.PI * 1.3);
+      for (const s of [-1, 1]) box(0.008, 0.022, 0.004, anod, 0.405, 0.122, s * 0.0125);
+      box(0.026, 0.008, 0.026, anod, -0.05, 0.108, 0);
+      box(0.012, 0.012, 0.01, anod, -0.05, 0.117, 0);
+      ring(0.0105, 0.0035, anod, -0.05, 0.13);
+      for (const s of [-1, 1]) box(0.012, 0.028, 0.004, anod, -0.05, 0.125, s * 0.016);
+      // Curved thirty-round magazine with ribs and a floor plate.
+      prof([[0.094, -0.004], [0.15, -0.004], ['q', 0.156, -0.11, 0.196, -0.2], [0.146, -0.214], ['q', 0.11, -0.11, 0.094, -0.004]], 0.03, L.metal('#33332f', 0.62, 0.4));
+      for (const k of [0.25, 0.5, 0.72]) for (const s of [-1, 1]) {
+        const y = -0.004 - k * 0.2, x = 0.122 + k * k * 0.05;
+        box(0.03, 0.006, 0.002, park, x, y, s * 0.0152, -0.18 - k * 0.35);
+      }
+      box(0.058, 0.01, 0.036, furn, 0.172, -0.212, 0, 0.28);
+      // Pistol grip, trigger and guard.
+      prof([[-0.004, 0.006], [0.03, 0.006], ['q', 0.018, -0.05, 0.012, -0.06], ['q', 0.022, -0.075, 0.006, -0.088], ['q', 0.012, -0.1, -0.002, -0.118], [-0.052, -0.124], ['q', -0.046, -0.07, -0.04, 0.006]], 0.034, furn);
+      box(0.054, 0.008, 0.036, furn, -0.026, -0.123, 0, -0.1);
+      put(new THREE.TorusGeometry(0.024, 0.0035, 6, 14, Math.PI), anod, 0.058, 0.004, 0, 0, 0, Math.PI);
+      box(0.006, 0.024, 0.007, bare, 0.052, -0.006, 0, 0.3);
+      // Selector and mag release on the left, pins through the lower.
+      box(0.014, 0.006, 0.004, bare, -0.02, 0.03, -0.0255, 0.3);
+      disc(0.0022, white, -0.034, 0.038, -0.0252, -1, 'z');
+      disc(0.0022, L.plain(0x8e2a1a, 0.6), -0.012, 0.04, -0.0252, -1, 'z');
+      for (const s of [-1, 1]) for (const x of [-0.06, 0.13]) disc(0.0034, bare, x, 0.032, s * 0.0242, s, 'z');
+      put(kit.cyl(0.006, 0.006, 0.006, 10, T), bare, 0.16, 0.018, 0.026, Math.PI / 2, 0, 0);
+      // Buffer tube and a six-position stock with a rubber pad.
+      tube(0.015, 0.22, anod, -0.2, 0.07, 0);
+      ring(0.0155, 0.003, bare, -0.1, 0.07);
+      prof([[-0.2, 0.09], [-0.392, 0.09], [-0.4, 0.084], [-0.4, -0.03], [-0.388, -0.036], ['q', -0.3, 0.0, -0.22, 0.045], [-0.2, 0.05]], 0.044, furn);
+      box(0.014, 0.13, 0.046, rubber, -0.406, 0.028, 0);
+      box(0.03, 0.006, 0.046, bore, -0.33, 0.075, 0);
+      put(new THREE.TorusGeometry(0.01, 0.002, 5, 12), bare, -0.36, -0.024, 0);
+      for (const s of [-1, 1]) box(0.24, 0.0022, 0.002, wear, 0.04, 0.0915, s * 0.0242);
+      muzzle = 0.69;
     } else if (type === 'rifle') {
       // Bolt-action hunting rifle with a proper scope in rings.
       const walnut = L.wood('#56392a'), scope = L.metal('#202124', 0.5, 0.45);
@@ -682,7 +753,7 @@
     g.userData.muzzle = muzzle;
     g.userData.height = 0.06;
     // Where the eye lines up when aiming.
-    g.userData.sight = { pistol: 0.112, smg: 0.136, shotgun: 0.096, rifle: 0.14, launcher: 0.205, ray: 0.13 }[type];
+    g.userData.sight = { pistol: 0.112, smg: 0.136, ar: 0.13, shotgun: 0.096, rifle: 0.14, launcher: 0.205, ray: 0.13 }[type];
     return g;
   }
 

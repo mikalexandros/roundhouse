@@ -1,7 +1,7 @@
 // The loot rotation: which guns turn up in a match, and where. Runs in the background; there is no setting.
 //
 // Every match draws its own roster:
-//   - the core guns (SMG, shotgun, rifle) are always in it, the backbone of every match;
+//   - the core guns (SMG, AR, shotgun, rifle) are always in it, the backbone of every match;
 //   - a few casual extras, picked at random (two of launcher / Fles-Beng / Booget Bomb);
 //   - a few specials, picked at random (two of ray gun / Stay Connected / Skeleton Gun / Karel / Yaraskyeet);
 //   - everything else is an outsider: it can still turn up, but only now and then.
@@ -19,7 +19,7 @@
   'use strict';
 
   const TIERS = {
-    core: ['smg', 'shotgun', 'rifle'],
+    core: ['smg', 'ar', 'shotgun', 'rifle'],
     casual: ['launcher', 'bottle', 'boogie'],
     special: ['ray', 'stay', 'bone', 'meeuw', 'yeet'],
   };
