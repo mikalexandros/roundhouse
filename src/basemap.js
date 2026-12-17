@@ -182,6 +182,17 @@
         return [150 * k, 132 * k, 96 * k];
       });
     },
+    // Sackcloth for single sandbags: a coarse weave, darker towards the seams.
+    sackcloth(base) {
+      const [R, G, Bc] = hexRGB(base);
+      return pixels(64, 64, (x, y) => {
+        const n = tile(x, y, 64, 64, 8, 3);
+        const weave = ((x % 4 < 2) !== (y % 4 < 2)) ? 0.94 : 1;
+        const seam = Math.min(1, Math.min(x, 63 - x, y, 63 - y) / 7);
+        const k = (0.72 + n * 0.32) * weave * (0.7 + 0.3 * seam);
+        return [R * k, G * k, Bc * k];
+      });
+    },
     // Camouflage net: leaf scrim in two greens and tan, with holes.
     camonet() {
       const c = canvas(256, 256), g = c.getContext('2d');
@@ -718,8 +729,24 @@
       const pos = g.attributes.position, uv = g.attributes.uv;
       for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getZ(i) / 4, (pos.getX(i) + pos.getY(i)) / 4);
       B.add(g, P.concrete, 0, 0, 0, 0, Math.PI / 2, 0);
-      // A rubbish-strewn earth cover on top and a lip at the door end.
-      B.add(this.kit.box(w * 0.7, 0.4, span * 0.4, 3), P.sand, 0, y0 + rise + 0.05, 0);
+      // On top: a hall gets a steel ridge vent, a shelter a layer of earth that follows the vault's crown.
+      const hall = this.arena.statics.some((q) => q.kind === 'hall' && Math.abs(q.x - o.x) < o.w / 2 + 40 && Math.abs(q.y - o.y) < o.h / 2 + 40);
+      const R0 = span / 2 + 0.6;
+      if (hall) {
+        B.add(this.kit.box(w * 0.92, 0.35, 0.7, 2), P.steel, 0, y0 + rise + 0.15, 0);
+        B.add(this.kit.box(w * 0.92, 0.06, 1.0, 2), P.steel, 0, y0 + rise + 0.36, 0);
+      } else {
+        const cap = [];
+        const a0 = Math.PI * 0.3, a1 = Math.PI * 0.7;
+        for (let i = 0; i <= 12; i++) { const a = a0 + (a1 - a0) * (i / 12); cap.push([Math.cos(a) * (R0 - 0.05), y0 + Math.sin(a) * rise - 0.05]); }
+        for (let i = 12; i >= 0; i--) { const a = a0 + (a1 - a0) * (i / 12), lift = 0.35 * Math.sin(((a - a0) / (a1 - a0)) * Math.PI); cap.push([Math.cos(a) * (R0 + lift * 0.4), y0 + Math.sin(a) * rise + lift]); }
+        const cs = new THREE.Shape(); cap.forEach((p, i) => (i ? cs.lineTo(p[0], p[1]) : cs.moveTo(p[0], p[1])));
+        const cg = new THREE.ExtrudeGeometry(cs, { depth: w * 0.94, bevelEnabled: false, curveSegments: 1 });
+        cg.translate(0, 0, -w * 0.47);
+        const cp = cg.attributes.position, cu = cg.attributes.uv;
+        for (let i = 0; i < cp.count; i++) cu.setXY(i, cp.getZ(i) / 3, cp.getX(i) / 3);
+        B.add(cg, P.sand, 0, 0, 0, 0, Math.PI / 2, 0);
+      }
     }
     // T-walls: 1.2 m concrete panels on a wide foot, with lifting eyes.
     k_blast(o, r) {
@@ -773,7 +800,8 @@
       g.position.set(x, y, z);
       const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.35, 12), this.glow(0x9fd8ff));
       lamp.position.y = 0.18; g.add(lamp);
-      const beam = new THREE.Mesh(new THREE.ConeGeometry(0.9, 6, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.045, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+      // No visible beam: in the afternoon sun a light cone only read as a pale blob beside the cab.
+      const beam = new THREE.Mesh(new THREE.ConeGeometry(0.9, 6, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0, visible: false, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
       beam.rotation.z = Math.PI / 2; beam.position.set(3, 0.2, 0);
       const spin = new THREE.Group(); spin.add(beam); g.add(spin);
       this.scene.add(g);
@@ -792,6 +820,11 @@
         const roofM = P.tinGreen;
         for (const s of [-1, 1]) B.add(kit.box(w + 0.5, 0.08, d / 2 + 0.4, 1.5), roofM, 0, h + 0.4, s * d / 4, s * 0.22, 0, 0);
         B.add(kit.box(w + 0.5, 0.15, 0.2), P.steel, 0, h + 0.62, 0);
+        // Gable ends: close the triangle between the wall top and the pitched roof (it showed sky through).
+        const eave = 0.4 - (d / 4) * Math.sin(0.22), ridge = 0.4 + (d / 4 + 0.2) * Math.sin(0.22) - 0.04;
+        const gs = new THREE.Shape([new THREE.Vector2(-d / 2, 0), new THREE.Vector2(d / 2, 0), new THREE.Vector2(d / 2, eave), new THREE.Vector2(0, ridge), new THREE.Vector2(-d / 2, eave)]);
+        const gable = new THREE.ExtrudeGeometry(gs, { depth: 0.12, bevelEnabled: false });
+        for (const s of [-1, 1]) B.add(gable, wall, s * (w / 2) - 0.06 * (s + 1), h - 0.01, 0, 0, Math.PI / 2, 0);
       } else {
         B.add(kit.box(w + 0.15, 0.4, d + 0.15, 3), P.concreteDark, 0, h + 0.1, 0);
         for (let i = 0; i < 2; i++) {
@@ -848,22 +881,32 @@
       B.add(new THREE.CylinderGeometry(0.18, 0.18, 0.3, 10), P.red, -R - 1.6, 0.3, 0, 0, 0, Math.PI / 2);
     }
     // Earth berm: a long mound with sloped sides.
-    k_berm(o, r) {
+    k_berm(o) {
       const THREE = this.THREE, { w, d, h } = this.dims(o), P = this.P;
       const long = w >= d, L = long ? w : d, D = long ? d : w;
-      const g = new THREE.BoxGeometry(L, h, D, Math.max(2, Math.round(L / 1.5)), 3, 4);
-      const pos = g.attributes.position;
+      // A height field over a footprint a little longer and wider than the obstacle: a flat-topped
+      // mound across, its ends rounding down to the ground past the obstacle's ends.
+      // A thin berm still needs a sloped foot: it widens to at least 0.75x its height.
+      const ext = Math.min(D * 0.45, 1.4), spread = Math.max(D * 0.68, h * 0.75), Lv = L + 2 * ext;
+      const nL = Math.max(8, Math.round(Lv / 0.8)), nC = 12;
+      const g = new THREE.PlaneGeometry(Lv, spread * 2, nL, nC);
+      g.rotateX(-Math.PI / 2);
+      const pos = g.attributes.position, uv = g.attributes.uv;
+      const round = Math.min(L / 2, Math.max(D, spread) * 0.9) + ext;
       for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-        const top = y > 0;
-        const k = top ? 0.45 : 1.25;
-        const n = (NZ.noise(x * 0.8 + o.x, z * 0.8 + o.y) - 0.5) * 0.4;
-        pos.setXYZ(i, x * (top ? 0.97 : 1.08), y + (top ? n * 0.6 : 0), z * k + (top ? n * 0.3 : 0));
+        const x = pos.getX(i), z = pos.getZ(i);
+        const t = Math.abs(z) / spread;
+        const across = t < 0.28 ? 1 : Math.pow(Math.cos(((t - 0.28) / 0.72) * Math.PI / 2), 1.3);
+        const fromEnd = Lv / 2 - Math.abs(x);
+        const e = Math.min(1, fromEnd / round);
+        const along = Math.sqrt(Math.max(0, 1 - (1 - e) * (1 - e)));
+        const n = (NZ.fbm(x * 0.45 + o.x * 0.01, z * 0.45 + o.y * 0.01, 3) - 0.5) * 0.35;
+        const y = Math.max(0, h * across * along + (across * along > 0.05 ? n * across : 0));
+        pos.setY(i, y);
+        uv.setXY(i, x / 3, z / 3 + y / 3);
       }
       g.computeVertexNormals();
-      const uv = g.attributes.uv;
-      for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / 3, (pos.getZ(i) + pos.getY(i)) / 3);
-      this.B.add(g, P.sand, 0, h / 2, 0, 0, long ? 0 : Math.PI / 2, 0);
+      this.B.add(g, P.sand, 0, 0, 0, 0, long ? 0 : Math.PI / 2, 0);
     }
     // Maintenance hall walls: corrugated sheet on a concrete plinth with steel columns.
     k_hall(o) {
@@ -954,20 +997,37 @@
       const THREE = this.THREE, { w, d, h } = this.dims(o), P = this.P, B = this.B, G = this.G, kit = this.kit;
       const long = w >= d, L = long ? w : d, D = long ? d : w;
       const yaw = long ? 0 : Math.PI / 2;
-      const put = (g, m, x, y, z, rx, ry, rz) => {
+      const put = (g, m, x, y, z, rx, ry, rz, sx, sy, sz) => {
         const c = Math.cos(yaw), s = Math.sin(yaw);
-        B.add(g, m, x * c + z * s, y, -x * s + z * c, rx, (ry || 0) + yaw, rz);
+        B.add(g, m, x * c + z * s, y, -x * s + z * c, rx, (ry || 0) + yaw, rz, sx, sy, sz);
       };
       const canvasM = this.col(0x6a6844, 1);
-      put(new THREE.BoxGeometry(L, 0.3, D * 0.9), P.dark, 0, 0.9, 0);
-      put(new THREE.BoxGeometry(L * 0.28, 1.5, D), P.olive, L * 0.34, 1.7, 0);
-      put(new THREE.BoxGeometry(0.05, 0.6, D * 0.85), P.glassDark, L * 0.48 + 0.01, 2.05, 0);
-      put(new THREE.BoxGeometry(L * 0.66, 0.5, D), P.olive, -L * 0.16, 1.3, 0);
-      const tarp = new THREE.CylinderGeometry(D / 2, D / 2, L * 0.64, 12, 1, false, 0, Math.PI);
-      put(tarp, canvasM, -L * 0.16, 1.55, 0, 0, Math.PI / 2, Math.PI / 2);
-      put(new THREE.BoxGeometry(L * 0.64, 0.9, D), canvasM, -L * 0.16, 2.0, 0);
-      for (const x of [L * 0.33, -L * 0.1, -L * 0.34]) for (const s of [-1, 1]) put(new THREE.CylinderGeometry(0.5, 0.5, 0.35, 16), P.rubber, x, 0.5, s * (D / 2 - 0.15), Math.PI / 2, 0, 0);
-      put(new THREE.BoxGeometry(0.1, 0.25, D * 0.7), this.glow(0xfff0c0), L / 2 + 0.01, 1.3, 0);
+      // Chassis rails and bumper.
+      put(new THREE.BoxGeometry(L * 0.98, 0.28, D * 0.7), P.dark, 0, 0.92, 0);
+      put(new THREE.BoxGeometry(0.18, 0.3, D * 0.96), P.dark, L * 0.49, 0.82, 0);
+      // Cab: a box with a sloped windscreen, the bonnet out in front of it lower down.
+      put(new THREE.BoxGeometry(L * 0.19, 1.55, D * 0.96), P.olive, L * 0.305, 1.83, 0);
+      put(new THREE.BoxGeometry(0.06, 0.62, D * 0.8), P.glassDark, L * 0.4 + 0.02, 2.15, 0, 0, 0, -0.12);
+      for (const sd of [-1, 1]) put(new THREE.BoxGeometry(L * 0.1, 0.5, 0.04), P.glassDark, L * 0.31, 2.15, sd * (D * 0.48 + 0.01));
+      put(new THREE.BoxGeometry(L * 0.1, 0.8, D * 0.86), P.olive, L * 0.45, 1.46, 0);
+      put(new THREE.BoxGeometry(0.05, 0.5, D * 0.6), P.dark, L * 0.5 + 0.01, 1.4, 0);
+      for (const sd of [-1, 1]) {
+        put(new THREE.BoxGeometry(0.06, 0.2, 0.32), this.glow(0xfff0c0), L * 0.5 + 0.02, 1.62, sd * D * 0.34);
+        // Mudguards over the front wheels and a fuel tank under the cab door.
+        put(new THREE.BoxGeometry(1.2, 0.08, 0.5), P.olive, L * 0.33, 1.1, sd * (D / 2 - 0.18));
+        put(new THREE.CylinderGeometry(0.22, 0.22, 0.9, 12), P.steel, L * 0.22, 0.95, sd * (D / 2 - 0.25), 0, 0, Math.PI / 2);
+      }
+      // Bed: drop sides, then a canvas tilt with straight sides and a low arch over hoops, along the truck.
+      put(new THREE.BoxGeometry(L * 0.6, 0.55, D), P.olive, -L * 0.17, 1.32, 0);
+      put(new THREE.BoxGeometry(L * 0.6, 0.75, D * 0.98), canvasM, -L * 0.17, 1.95, 0);
+      const tarp = new THREE.CylinderGeometry(D * 0.49, D * 0.49, L * 0.6, 14, 1, false, 0, Math.PI);
+      tarp.scale(0.55, 1, 1);
+      put(tarp, canvasM, -L * 0.17, 2.32, 0, 0, 0, Math.PI / 2);
+      for (const x of [-L * 0.45, -L * 0.17, L * 0.11]) put(new THREE.TorusGeometry(D * 0.49, 0.025, 4, 12, Math.PI), canvasM, x, 2.32, 0, 0, Math.PI / 2, 0, 1, 0.55, 1);
+      for (const x of [L * 0.33, -L * 0.12, -L * 0.34]) for (const sd of [-1, 1]) {
+        put(new THREE.CylinderGeometry(0.5, 0.5, 0.36, 16), P.rubber, x, 0.5, sd * (D / 2 - 0.16), Math.PI / 2, 0, 0);
+        put(new THREE.CylinderGeometry(0.24, 0.24, 0.38, 10), P.steel, x, 0.5, sd * (D / 2 - 0.16), Math.PI / 2, 0, 0);
+      }
     }
     k_jersey(o) {
       const THREE = this.THREE, { w, d, h } = this.dims(o), P = this.P, B = this.B;
@@ -983,15 +1043,49 @@
         B.add(g, i % 2 ? P.concrete : this.surf('jerseyStripe', () => painters.concrete(0xb8b4a8), { rough: 0.9 }), 0, 0, 0, 0, long ? Math.PI / 2 : 0, 0);
       }
     }
-    // Sandbag wall: staggered rows of bags.
-    k_sandbag(o) {
-      const { w, d, h } = this.dims(o), P = this.P, B = this.B;
-      const long = w >= d, L = long ? w : d, D = long ? d : w, rows = Math.max(2, Math.round(h / 0.16));
+    // Sandbag wall: staggered rows of single bags, each a little pillow, the courses stepping in.
+    k_sandbag(o, r) {
+      const { w, d, h } = this.dims(o);
+      const long = w >= d;
+      this.bags(long ? w : d, long ? d : w, h, 0, 0, 0, long ? 0 : Math.PI / 2, r);
+    }
+    // One unit bag: a box pinched at the ends and edges, puffed in the middle.
+    bagGeo() {
+      if (this._bag) return this._bag;
+      const g = new this.THREE.BoxGeometry(1, 1, 1, 2, 1, 2), pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+        const ex = Math.abs(x) * 2, ez = Math.abs(z) * 2;
+        const puff = 1 - 0.45 * Math.max(ex * ex, ez * ez * 0.6);
+        pos.setXYZ(i, x * (1 - 0.1 * Math.abs(y) * 2), y * puff, z * (1 - 0.18 * Math.abs(y) * 2));
+      }
+      g.computeVertexNormals();
+      return (this._bag = g);
+    }
+    // Fills a wall of length L (x), depth D (z) and height H with bags, centred on (x, y0, z), turned by yaw.
+    bags(L, D, H, x, y0, z, yaw, r, opt) {
+      const THREE = this.THREE, B = this.B, geo = this.bagGeo();
+      if (!this._bagMats) this._bagMats = [0xa8946a, 0x9c8a64, 0xb09c74].map((c) => this.surf('sack' + c, () => painters.sackcloth(c), { rough: 1 }));
+      const mats = this._bagMats, rnd = r || Math.random;
+      const rows = Math.max(1, Math.round(H / 0.15)), bh = H / rows;
+      const nD = Math.max(1, Math.round(D / 0.4)), bd = D / nD;
+      const c = Math.cos(yaw), s = Math.sin(yaw);
       for (let k = 0; k < rows; k++) {
-        const g = this.THREE.BoxGeometry ? new this.THREE.BoxGeometry(L - (k % 2) * 0.25, h / rows * 0.96, D * (1 - k * 0.04), 1, 1, 1) : null;
-        const uv = g.attributes.uv;
-        for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * L / 1.2 + (k % 2) * 0.5, uv.getY(i) * 0.25);
-        B.add(g, P.sandbag, 0, (k + 0.5) * (h / rows), 0, 0, long ? 0 : Math.PI / 2, 0);
+        const odd = k % 2 === 1, step = Math.min(0.04 * k, D * 0.12);
+        const nL = Math.max(1, Math.round(L / 0.58)), bl = L / nL;
+        const n = odd && nL > 1 ? nL - 1 : nL, start = -L / 2 + (odd && nL > 1 ? bl : bl / 2);
+        for (let j = 0; j < nD; j++) {
+          const zz = -D / 2 + bd * (j + 0.5);
+          // The top course of a deep wall leaves the middle bags out only if asked (parapets).
+          if (opt && opt.rim && k === rows - 1 && nD > 2 && j > 0 && j < nD - 1) continue;
+          const zs = zz * (1 - step / Math.max(D, 0.01));
+          for (let i = 0; i < n; i++) {
+            const xx = start + i * bl;
+            const lx = xx + (rnd() - 0.5) * 0.04, lz = zs + (rnd() - 0.5) * 0.03, ly = y0 + bh * (k + 0.5) - bh * 0.06;
+            B.add(geo, mats[Math.floor(rnd() * mats.length)], x + lx * c + lz * s, ly, z - lx * s + lz * c,
+              (rnd() - 0.5) * 0.06, yaw + (rnd() - 0.5) * 0.08, (rnd() - 0.5) * 0.05, bl * 0.97, bh * 1.12, bd * 0.96);
+          }
+        }
       }
     }
     // Watchtower: four steel legs, a sandbagged cabin with a tin roof, ladder and searchlight.
@@ -1007,9 +1101,10 @@
       }
       B.add(kit.box(w + 0.4, 0.15, d + 0.4), P.wood, 0, deck, 0);
       // Sandbag parapet and the cabin.
+      const rr = RH.rng(Math.abs(Math.round(o.x * 7 + o.y * 3)) + 5);
       for (const s of [-1, 1]) {
-        B.add(kit.box(w + 0.4, 1.0, 0.35), P.sandbag, 0, deck + 0.55, s * (d / 2 + 0.05));
-        B.add(kit.box(0.35, 1.0, d + 0.4), P.sandbag, s * (w / 2 + 0.05), deck + 0.55, 0);
+        this.bags(w + 0.4, 0.38, 1.0, 0, deck + 0.07, s * (d / 2 + 0.05), 0, rr);
+        this.bags(d - 0.36, 0.38, 1.0, s * (w / 2 + 0.05), deck + 0.07, 0, Math.PI / 2, rr);
       }
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) B.add(kit.box(0.1, 2.4, 0.1), P.wood, sx * w / 2, deck + 1.2, sz * d / 2);
       B.add(kit.box(w + 0.8, 0.08, d + 0.8, 1.5), P.tinGreen, 0, h - 0.1, 0, 0.08, 0, 0);
@@ -1031,6 +1126,8 @@
     }
     // Lattice radio mast with guy wires and aircraft warning lights.
     k_mast(o) {
+      // A flag uses a thin mast obstacle for its pole and draws the pole itself: no radio lattice round it.
+      if ((this.arena.decor || []).some((d) => d.kind === 'flag' && Math.hypot(d.x - o.x, d.y - o.y) < 30)) return;
       const THREE = this.THREE, h = o.height * M, P = this.P, B = this.B, G = this.G;
       const W = 0.5;
       for (let i = 0; i < 3; i++) {
@@ -1076,7 +1173,13 @@
       const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / 3, uv.getY(i) * h / 3);
       B.add(g, P.concreteDark, 0, h / 2, 0);
       B.add(kit.box(w * 0.6, 0.2, 0.1), P.dark, 0, h * 0.62, d * 0.47);
-      B.add(kit.box(w * 0.8, 0.35, d * 0.8), P.sandbag, 0, h + 0.17, 0);
+      // A course of sandbags round the roof's edge, earth heaped inside.
+      const rr = RH.rng(Math.abs(Math.round(o.x * 5 + o.y * 11)) + 9), tw = w * 0.85 - 0.3, td = d * 0.85 - 0.3;
+      for (const sd of [-1, 1]) {
+        this.bags(tw, 0.38, 0.32, 0, h, sd * (td / 2 - 0.19), 0, rr);
+        this.bags(td - 0.76, 0.38, 0.32, sd * (tw / 2 - 0.19), h, 0, Math.PI / 2, rr);
+      }
+      B.add(kit.box(tw - 0.7, 0.22, td - 0.7, 3), P.sand, 0, h + 0.1, 0);
     }
 
     // ---- The Leader: a colossal bronze of the base's (invented) dictator ----
@@ -1120,6 +1223,8 @@
           g.fillStyle = '#c9a23a'; g.font = 'bold 64px Georgia, "Times New Roman", serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
           // A single short word stands larger and spaced out, carved across the whole face.
           if (words[f].length < 8) { g.font = 'bold 86px Georgia, "Times New Roman", serif'; if ('letterSpacing' in g) g.letterSpacing = '40px'; }
+          // Long lines shrink to fit the face with a margin (they ran off both ends).
+          else { const wide = g.measureText(words[f]).width; if (wide > 940) g.font = `bold ${Math.floor(64 * 940 / wide)}px Georgia, "Times New Roman", serif`; }
           g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 4; g.fillText(words[f], 512 + (words[f].length < 8 && 'letterSpacing' in g ? 20 : 0), 52);
           return cv;
         }, { alpha: true, rough: 0.35, metal: 0.8, repeat: false });
