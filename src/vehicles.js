@@ -1130,6 +1130,7 @@
 
   P.damageVehicle = function (v, dmg, by, weapon, quiet) {
     if (!v.alive || this.over) return false;
+    if (this.sandbox && v.driver === 0) return false;
     v.hp -= dmg;
     v.dmgT = this.time;
     if (by >= 0 && by !== v.driver) { v.lastBy = by; v.lastByT = this.time; const shooter = this.players[by]; if (shooter) shooter.dealt = { t: this.time, head: false, dmg, kill: v.hp <= 0, weapon, veh: true }; }

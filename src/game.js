@@ -40,7 +40,15 @@
     // Online: how many seats a room you host has (2 to 4).
     let seats = RH.clamp(Math.floor(Number(store.get('seats', '2'))) || 2, 2, 4);
     let game, bots, mode = 'attract', screen = 'menu', overAt = 0, names = ['', ''], botsHeld = false;
-    let seed = (performance.timeOrigin | 0) >>> 0;
+    // Mixed with Math.random so two loads in the same moment still get different matches.
+    // Hidden test mode (click the wheel on the menu five times): no damage, endless ammo, every gun laid out.
+    let sandbox = false;
+    const sandboxTag = document.createElement('div');
+    sandboxTag.hidden = true;
+    sandboxTag.textContent = 'SANDBOX · no damage';
+    sandboxTag.style.cssText = 'position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:50;padding:3px 10px;border-radius:4px;background:#000a;color:#ffb347;font:600 12px/1.4 monospace;letter-spacing:.08em;pointer-events:none';
+    document.body.appendChild(sandboxTag);
+    let seed = ((performance.timeOrigin | 0) ^ Math.floor(Math.random() * 4294967296)) >>> 0;
     const keys = new Set(), tapped = new Set();
     const mouse = { down: false, tapped: false, ads: false, dx: 0, dy: 0, rx: 0, ry: 0, raw: false, drag: false };
     let padStartHeld = false, wasLocked = false, lostLock = -1000, shownAt = 0, lastWheel = 0, menuPad = '';
@@ -68,7 +76,8 @@
       cfg = cfg || {};
       const count = next === '1p' ? 1 + botCount : (next === 'host' || next === 'guest') && cfg.names ? RH.clamp(cfg.names.length, 2, 4) : 2;
       mySeat = next === 'guest' ? RH.clamp(cfg.seat | 0, 1, count - 1) : 0;
-      game = new RH.Game(arena, { seed, toWin: mode === 'attract' ? 99 : RH.toWinFor(count), count });
+      game = new RH.Game(arena, { seed, toWin: mode === 'attract' ? 99 : RH.toWinFor(count), count, sandbox: sandbox && mode === '1p' });
+      sandboxTag.hidden = !(sandbox && mode === '1p');
       game.guest = mode === 'guest';
       if (mode === 'attract') bots = [new RH.Bot(game, nav, 0, 'hard', seed + 1), new RH.Bot(game, nav, 1, 'hard', seed + 2)];
       else if (mode === '1p') bots = game.players.map((p) => (p.id ? new RH.Bot(game, nav, p.id, difficulty, seed + 2 + p.id) : null));
@@ -955,7 +964,16 @@
         if (done && done.catch) done.catch(() => {});
       } catch (e) { /* not allowed in this frame */ }
     });
-    $('one').addEventListener('click', () => play('1p'));
+    $('one').addEventListener('click', () => { sandbox = false; play('1p'); });
+    {
+      let taps = [];
+      const brand = document.querySelector('.brand');
+      if (brand) brand.addEventListener('click', () => {
+        const now = performance.now();
+        taps = taps.filter((t) => now - t < 2500).concat(now);
+        if (taps.length >= 5 && screen === 'menu') { taps = []; sandbox = true; play('1p'); }
+      });
+    }
     $('resume').addEventListener('click', resume);
     $('rematch').addEventListener('click', () => {
       if (mode === 'host') startHosted();
