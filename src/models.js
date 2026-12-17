@@ -421,10 +421,10 @@
 
   // Cylinder (r1 top, r2 bottom) cut into rings along its length, so baked shading has somewhere
   // to change; UVs in tiles like kit.cyl.
-  function ringCyl(kit, r1, r2, h, seg, tile) {
+  function ringCyl(kit, r1, r2, h, seg, tile, open) {
     const THREE = kit.THREE;
     const rings = Math.max(1, Math.min(16, Math.round(h / 0.025)));
-    const geo = new THREE.CylinderGeometry(r1, r2, h, seg || 32, rings);
+    const geo = new THREE.CylinderGeometry(r1, r2, h, seg || 32, rings, !!open);
     if (tile) {
       const uv = geo.attributes.uv;
       for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * TAU * r2) / tile, (uv.getY(i) * h) / tile);
@@ -534,7 +534,7 @@
 
   // The same material with the detail maps and baked shading (vertex colours) switched on.
   const FINE = new WeakMap();
-  function fineMat(kit, m) {
+  function fineMat(kit, m, flat) {
     // Glass and lenses keep their own clean reflection.
     if (!m || !m.isMeshStandardMaterial || m.transparent || m.roughness < 0.1) return m;
     let f = FINE.get(m);
@@ -551,13 +551,13 @@
       f.clearcoatRoughness = metal ? 0.3 : 0.42;
     } else f = m.clone();
     f.vertexColors = true;
-    const src = m.map && m.map.image && m.map.image.getContext ? m.map.image : null;
+    const src = !flat && m.map && m.map.image && m.map.image.getContext ? m.map.image : null;
     const D = src ? detailMaps(kit, src, metal) : smudgeTile(kit);
     f.roughnessMap = D.rough;
     f.roughness = Math.min(1, m.roughness / 0.8);
     if (src) { f.bumpMap = D.bump; f.bumpScale = metal ? 1.2 : 1.5; }
     f.envMap = gunEnv(kit);
-    f.envMapIntensity = metal ? Math.max(1, m.envMapIntensity * 1.4) : Math.max(0.35, m.envMapIntensity);
+    f.envMapIntensity = metal ? Math.max(1, m.envMapIntensity * 1.4) : m.envMap ? Math.max(0.35, m.envMapIntensity) : 0.15;
     FINE.set(m, f);
     FINE.set(f, f);
     return f;
@@ -578,6 +578,7 @@
       const bb = obj.geometry.boundingBox;
       parts.push({ obj, m, mi: m.clone().invert(), bb, aabb: bb.clone().applyMatrix4(m) });
     });
+    const pairs = new Map(), flat = new Set(o.flat || []);
     const seen = new Set(), p = new THREE.Vector3(), nv = new THREE.Vector3(), q = new THREE.Vector3(), l = new THREE.Vector3(), nm = new THREE.Matrix3();
     const steps = o.steps || [[0.003, 0.26], [0.009, 0.2], [0.022, 0.12]];
     const wearK = o.wear === undefined ? 1 : o.wear;
@@ -590,6 +591,9 @@
       const pos = geo.attributes.position, nor = geo.attributes.normal;
       if (!nor) continue;
       nm.getNormalMatrix(P.m);
+      // Only parts within reach of this one can shade it.
+      const reach = steps.length ? steps[steps.length - 1][0] : 0;
+      const near = reach ? parts.filter((Q) => Q !== P && Q.aabb.intersectsBox(P.aabb.clone().expandByScalar(reach))) : [];
       const metal = mats[0] && mats[0].metalness >= 0.4;
       const col = new Float32Array(pos.count * 3);
       const rbox = geo.userData.rbox;
@@ -600,10 +604,10 @@
         nv.fromBufferAttribute(nor, i).applyMatrix3(nm).normalize();
         let ao = 1;
         const skip = sliver === 'all' || (sliver === 'z' && Math.abs(nor.getZ(i)) > 0.7);
-        if (!skip) for (const [d, k] of steps) {
+        if (!skip && near.length) for (const [d, k] of steps) {
           q.copy(p).addScaledVector(nv, d);
-          for (const Q of parts) {
-            if (Q === P || !Q.aabb.containsPoint(q)) continue;
+          for (const Q of near) {
+            if (!Q.aabb.containsPoint(q)) continue;
             l.copy(q).applyMatrix4(Q.mi);
             if (Q.bb.containsPoint(l)) { ao -= k; break; }
           }
@@ -619,7 +623,25 @@
         col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = c;
       }
       geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-      P.obj.material = Array.isArray(P.obj.material) ? P.obj.material.map((m) => fineMat(kit, m)) : fineMat(kit, P.obj.material);
+      const swap = (m) => { const f = fineMat(kit, m, flat.has(m)); if (f !== m) pairs.set(m, f); return f; };
+      P.obj.material = Array.isArray(P.obj.material) ? P.obj.material.map(swap) : swap(P.obj.material);
+    }
+    // Animated models keep changing their original materials; the finished copies follow.
+    const list = [...pairs];
+    for (const hook of ['tick', 'animate']) {
+      const fn = root.userData[hook];
+      if (!fn || !list.length) continue;
+      root.userData[hook] = function () {
+        const out = fn.apply(this, arguments);
+        for (const [m, f] of list) {
+          f.color.copy(m.color);
+          f.emissive.copy(m.emissive);
+          f.emissiveIntensity = m.emissiveIntensity;
+          f.opacity = m.opacity;
+          f.visible = m.visible;
+        }
+        return out;
+      };
     }
     return root;
   }
@@ -1040,5 +1062,5 @@
     return { root, ring, ringMat, fill, spin, halo, tag };
   }
 
-  Object.assign(RH, { TEAM, LABEL, ITEM_COLOR, models: { weapon, fighter, pickup, label, look, profile, scaleUV, armLook } });
+  Object.assign(RH, { TEAM, LABEL, ITEM_COLOR, models: { weapon, fighter, pickup, label, look, profile, scaleUV, armLook, roundBox, ringCyl, finish } });
 })(globalThis.RH = globalThis.RH || {});

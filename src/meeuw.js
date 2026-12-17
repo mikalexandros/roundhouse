@@ -64,7 +64,7 @@
       if (G.hole) sh.holes.push(new THREE.Path(G.hole.map(sl)));
       shapes.push(sh);
       if (G.dot) shapes.push(new THREE.Shape(G.dot.map(sl)));
-      const geo = new THREE.ExtrudeGeometry(shapes, { depth: DEPTH, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.055, bevelSegments: 3, curveSegments: 4 });
+      const geo = new THREE.ExtrudeGeometry(shapes, { depth: DEPTH, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.055, bevelSegments: 3, curveSegments: 7 });
       geo.translate(0, 0.055, -DEPTH / 2);
       geo.computeVertexNormals();
       out[ch] = geo;
@@ -130,7 +130,7 @@
     };
     // A puffy slab from a side profile, thinner toward the back (taper) so it reads as a rounded form.
     const slab = (pts, depth, bevel, taper, steps) => {
-      const geo = new THREE.ExtrudeGeometry(new THREE.Shape(curve(pts, steps || 4)), { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * 0.8, bevelSegments: 4, curveSegments: 6 });
+      const geo = new THREE.ExtrudeGeometry(new THREE.Shape(curve(pts, steps || 4)), { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * 0.8, bevelSegments: 4, curveSegments: 10 });
       geo.translate(0, 0, -depth / 2);
       if (taper) {
         geo.computeBoundingBox();
@@ -147,7 +147,7 @@
     // Body: a fat black teardrop, chest high in front, the back running down to the tail.
     const body = group(-0.03, 0.07, 0);
     body.rotation.z = -0.12;
-    const bodyGeo = new THREE.LatheGeometry([[0, -0.235], [0.018, -0.215], [0.04, -0.16], [0.06, -0.08], [0.074, 0.0], [0.078, 0.06], [0.07, 0.11], [0.052, 0.145], [0.026, 0.165], [0, 0.17]].map((p) => new THREE.Vector2(p[0], p[1])), 28);
+    const bodyGeo = new THREE.LatheGeometry([[0, -0.235], [0.018, -0.215], [0.04, -0.16], [0.06, -0.08], [0.074, 0.0], [0.078, 0.06], [0.07, 0.11], [0.052, 0.145], [0.026, 0.165], [0, 0.17]].map((p) => new THREE.Vector2(p[0], p[1])), 40);
     bodyGeo.rotateZ(-Math.PI / 2);
     const torso = put(bodyGeo, black, 0, 0, 0, body, inkW);
     torso.scale.set(1, 1, 0.86);
@@ -177,7 +177,7 @@
     const neck = group(0.105, 0.05, 0, body);
     neck.rotation.z = 0.12;
     const neckCurve = new THREE.CatmullRomCurve3([new THREE.Vector3(-0.012, -0.01, 0), new THREE.Vector3(0.0, 0.06, 0), new THREE.Vector3(0.022, 0.13, 0), new THREE.Vector3(0.036, 0.19, 0)]);
-    const neckGeo = new THREE.TubeGeometry(neckCurve, 24, 1, 16, false);
+    const neckGeo = new THREE.TubeGeometry(neckCurve, 32, 1, 20, false);
     // Thicker at the base, a touch thinner under the head.
     {
       const pos = neckGeo.attributes.position, P = neckCurve.getSpacedPoints(24), tmp = new THREE.Vector3();
@@ -198,16 +198,16 @@
     }
     // Head: the round top of the neck, the eye high up near the front, and the beak.
     const head = group(0.036, 0.19, 0, neck);
-    const skull = put(new THREE.SphereGeometry(0.036, 24, 18), white, 0.002, 0.012, 0, head);
+    const skull = put(new THREE.SphereGeometry(0.036, 32, 24), white, 0.002, 0.012, 0, head);
     skull.scale.set(1.12, 1.15, 0.92);
     const eyes = [];
     for (const s of [-1, 1]) {
       // The drawing's eye: a white dot ringed in ink with a black pupil, a bit startled.
       const eye = group(0.014, 0.026, s * 0.03, head);
       eye.rotation.y = s > 0 ? 0.35 : Math.PI - 0.35;
-      const sclera = put(new THREE.SphereGeometry(0.0095, 16, 12), white, 0, 0, 0, eye, S.ink(0x0c0c0c, 0.0024));
+      const sclera = put(new THREE.SphereGeometry(0.0095, 24, 16), white, 0, 0, 0, eye, S.ink(0x0c0c0c, 0.0024));
       sclera.scale.set(1, 1, 0.45);
-      const pupil = put(new THREE.SphereGeometry(0.0036, 10, 8), black, 0.002, 0, 0.0038, eye, false);
+      const pupil = put(new THREE.SphereGeometry(0.0036, 16, 12), black, 0.002, 0, 0.0038, eye, false);
       pupil.scale.set(1, 1, 0.5);
       eyes.push({ eye, pupil, s, sclera });
     }
@@ -215,15 +215,15 @@
     const upper = group(0.03, 0.006, 0, head);
     put(slab([[0, 0.022], [0.04, 0.019], [0.09, 0.011], [0.128, 0.0], [0.142, -0.012], [0.138, -0.026], [0.124, -0.02], [0.112, -0.008], [0.06, -0.004], [0, -0.01]], 0.024, 0.009, { k: 0.62, dir: 1 }, 4), yellow, 0, 0, 0, upper);
     // An orange line along the beak's edge, and the nostril.
-    const edge = put(new THREE.CapsuleGeometry(0.0022, 0.09, 2, 6), orange, 0.06, -0.004, 0, upper, false);
+    const edge = put(new THREE.CapsuleGeometry(0.0022, 0.09, 4, 10), orange, 0.06, -0.004, 0, upper, false);
     edge.rotation.z = Math.PI / 2 + 0.08; edge.scale.z = 9;
-    put(new THREE.SphereGeometry(0.0035, 8, 6), orange, 0.035, 0.012, 0, upper, false).scale.set(2, 0.7, 5.2);
+    put(new THREE.SphereGeometry(0.0035, 14, 10), orange, 0.035, 0.012, 0, upper, false).scale.set(2, 0.7, 5.2);
     const lower = group(0.03, -0.006, 0, head);
     put(slab([[0, 0.004], [0.05, 0.002], [0.1, -0.004], [0.112, -0.012], [0.07, -0.018], [0, -0.016]], 0.02, 0.008, { k: 0.55, dir: 1 }, 4), yellow, 0, 0, 0, lower);
-    put(new THREE.SphereGeometry(0.0055, 10, 8), red, 0.092, -0.012, 0, lower, false).scale.set(1.3, 0.9, 2.6);
-    const mouth = put(new THREE.SphereGeometry(0.022, 14, 10), mouthM, 0.045, -0.004, 0, head, false);
+    put(new THREE.SphereGeometry(0.0055, 16, 12), red, 0.092, -0.012, 0, lower, false).scale.set(1.3, 0.9, 2.6);
+    const mouth = put(new THREE.SphereGeometry(0.022, 24, 16), mouthM, 0.045, -0.004, 0, head, false);
     mouth.scale.set(1.9, 0.5, 0.65);
-    const tongue = put(new THREE.SphereGeometry(0.01, 10, 8), tongueM, 0.05, -0.008, 0, head, false);
+    const tongue = put(new THREE.SphereGeometry(0.01, 16, 12), tongueM, 0.05, -0.008, 0, head, false);
     tongue.scale.set(2.6, 0.5, 1.1);
     // Legs: the grip. Two yellow legs with knobbly knees, big webbed feet with black claws.
     const legs = group(0.0, 0.03, 0);
@@ -231,10 +231,10 @@
     for (const s of [-1, 1]) {
       const leg = group(0, 0, s * 0.017, legs);
       leg.rotation.z = -0.22;
-      put(new THREE.CylinderGeometry(0.0095, 0.0105, 0.08, 12), yellow, 0, -0.038, 0, leg);
-      put(new THREE.SphereGeometry(0.0135, 12, 10), yellow, 0, -0.078, 0, leg);
+      put(new THREE.CylinderGeometry(0.0095, 0.0105, 0.08, 20), yellow, 0, -0.038, 0, leg);
+      put(new THREE.SphereGeometry(0.0135, 20, 14), yellow, 0, -0.078, 0, leg);
       const shin = group(0, -0.078, 0, leg);
-      put(new THREE.CylinderGeometry(0.0088, 0.0095, 0.072, 12), yellow, 0, -0.036, 0, shin);
+      put(new THREE.CylinderGeometry(0.0088, 0.0095, 0.072, 20), yellow, 0, -0.036, 0, shin);
       const foot = group(0, -0.074, 0, shin);
       foot.rotation.z = 0.22;
       const web = new THREE.Shape(curve([[-0.012, 0.004], [0.03, 0.006], [0.07, 0.012], [0.072, -0.0], [0.06, -0.003], [0.068, -0.014], [0.05, -0.012], [0.054, -0.026], [0.03, -0.014], [-0.012, -0.008]], 3));
