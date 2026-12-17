@@ -345,6 +345,7 @@
 
     emit_tank(e, v, game, dt) {
       const M = RH.M;
+      this.groundExtras(e, v, dt, 1.6, 7.6);
       const speed = Math.abs(v.speed || 0), throttle = RH.clamp(Math.abs(v.accel || 0) / 600 + speed / 700, 0, 1);
       // Diesel exhaust: a puff each stroke, black when the throttle opens.
       e.emitT -= dt;
@@ -373,7 +374,44 @@
       }
     }
 
+    // Extra life for tracked and wheeled machines: a pivot on the spot churns dirt off both track
+    // ends in opposite directions, a hard stop ploughs a bow wave of dust out in front, and an
+    // engine start coughs black smoke (e.start is set by the venter event).
+    groundExtras(e, v, dt, half, len) {
+      const M = RH.M, speed = v.speed || 0, turn = v.turnRate || 0;
+      const p = e.model.root.position, c = Math.cos(e.yaw), s = Math.sin(e.yaw);
+      const at = (f, l) => [p.x + c * f - s * l, p.z + s * f + c * l];
+      if (Math.abs(turn) > 0.25 && Math.abs(speed) < 140 && Math.random() < dt * 28 * Math.min(1, Math.abs(turn))) {
+        const side = Math.random() < 0.5 ? -1 : 1, end = Math.random() < 0.5 ? -1 : 1;
+        const [x, z] = at(end * len * 0.45, side * half);
+        // The track end sweeps sideways: dirt flies out along the sweep.
+        const sweep = turn * end * 6;
+        for (let i = 0; i < 2; i++) this.smoke.add(x + rnd(-0.3, 0.3), 0.25, z + rnd(-0.3, 0.3), -s * sweep + rnd(-0.6, 0.6), rnd(0.5, 1.6), c * sweep + rnd(-0.6, 0.6),
+          { color: pick([0x7a6a52, 0x8a7a62, 0x6a5c48]), size: 0.4, end: rnd(1.6, 2.6), life: rnd(0.8, 1.4), alpha: 0.4, drag: 1.8, gravity: 0.3, soft: true });
+        if (Math.random() < 0.4) this.sparks.add(x, 0.2, z, -s * sweep * 0.8, rnd(1.5, 3), c * sweep * 0.8, { color: 0x5a4a38, life: rnd(0.3, 0.6), len: 0.04 });
+      }
+      const acc = v.accel || 0;
+      if (Math.abs(speed) > 140 && acc * speed < 0 && Math.abs(acc) > 300 && Math.random() < dt * 40) {
+        const dir = Math.sign(speed);
+        for (const side of [-1, 1]) {
+          const [x, z] = at(dir * len * 0.5, side * half);
+          this.smoke.add(x + rnd(-0.4, 0.4), 0.3, z + rnd(-0.4, 0.4), c * dir * Math.abs(speed) * M * 0.35 + rnd(-0.8, 0.8), rnd(0.4, 1.2), s * dir * Math.abs(speed) * M * 0.35 + rnd(-0.8, 0.8),
+            { color: pick([0x9a8a70, 0x8a7a62]), size: 0.6, end: rnd(2.4, 3.6), life: rnd(1.2, 2), alpha: 0.4, drag: 2, soft: true });
+        }
+      }
+      if (e.start > 0) {
+        const k = e.start;
+        e.start = Math.max(0, e.start - dt);
+        if (Math.random() < dt * 60 * k) {
+          const [x, z] = at(-len * 0.48, rnd(-half * 0.6, half * 0.6));
+          this.smoke.add(x, 1.4 + rnd(0, 0.4), z, -c * 1.6 + rnd(-0.4, 0.4), rnd(1.2, 2.4), -s * 1.6 + rnd(-0.4, 0.4),
+            { color: pick([0x0e0c0a, 0x1a1714]), size: 0.5, end: rnd(2.4, 3.4), life: rnd(1.4, 2.2), alpha: 0.6 * k, drag: 1, gravity: -0.4, soft: true });
+        }
+      }
+    }
+
     emit_tel(e, v, game, dt) {
+      this.groundExtras(e, v, dt, 1.5, 11);
       const speed = Math.abs(v.speed || 0);
       e.emitT -= dt;
       if (e.emitT <= 0) {
@@ -486,6 +524,27 @@
           break;
         }
         case 'vland': { const e = this.models.get(ev.vid); if (e) e.touch = 1; break; }
+        case 'venter': {
+          const e = this.models.get(ev.vid);
+          if (!e) break;
+          if (ev.kind === 'tank' || ev.kind === 'tel') {
+            // The engine catches: a cough of black smoke and the hull shudders on its springs.
+            e.start = 1.1;
+            e.pv = (e.pv || 0) - 0.35; e.rv = (e.rv || 0) + (Math.random() < 0.5 ? -0.25 : 0.25);
+          } else if (ev.kind === 'drone') {
+            // Rotors spin up: a ring of dust blown flat off the pad.
+            for (let i = 0; i < 18; i++) {
+              const a = (i / 18) * TAU;
+              this.smoke.add(X + Math.cos(a) * 0.4, 0.1, Z + Math.sin(a) * 0.4, Math.cos(a) * 4.5, 0.2, Math.sin(a) * 4.5, { color: 0x9a8a72, size: 0.25, end: 1.2, life: 0.9, alpha: 0.35, drag: 2.4, soft: true });
+            }
+          } else if (ev.kind === 'jet') {
+            // Engine light-off: a heat-flash at the nozzle.
+            const n = this.anchor(e, 'nozzle', [-7.4, 1.1, 0]);
+            this.glows.add(n.x, n.y, n.z, 0, 0, 0, { color: 0xffa040, size: 1.4, end: 0.2, life: 0.3 });
+            for (let i = 0; i < 6; i++) this.smoke.add(n.x, n.y, n.z, rnd(-0.6, 0.6), rnd(0, 0.6), rnd(-0.6, 0.6), { color: 0x4a4640, size: 0.4, end: 2, life: rnd(1, 1.6), alpha: 0.35, drag: 1.2, soft: true });
+          }
+          break;
+        }
         case 'vsmoke': this.smokeLaunch(game, ev); break;
         case 'eject': {
           // Canopy away and the seat's rocket: a flash, a smoke streak straight up.

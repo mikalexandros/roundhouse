@@ -13,7 +13,7 @@
   // ---- What each machine is ----------------------------------------------------------------
   const KIND = {
     // A main battle tank: slow, very tough, a cannon that drops its shells over range and a coaxial MG.
-    tank: { hp: 1000, len: 304, wid: 146, top: 100, maxF: 500, maxB: 210, accel: 230, brake: 520, turn: 0.78, turret: 0.95, gunMin: -0.14, gunMax: 0.34, gunRate: 0.55,
+    tank: { hp: 1000, len: 304, wid: 146, top: 100, maxF: 500, maxB: 260, accel: 250, brake: 560, turn: 0.95, turret: 0.95, gunMin: -0.14, gunMax: 0.34, gunRate: 0.55,
       reload: 3.4, mgRate: 0.085, mgHeat: 70, smokeCd: 24, reach: 240, circles: [[-100, 0, 72], [0, 0, 74], [100, 0, 72]], seatZ: 104 },
     // A light fighter: 14 m long, 9 m span.
     jet: { hp: 480, len: 560, span: 360, reach: 320, stall: 1050, rotate: 1120, cruise: 2300, gunRate: 0.055, gunAmmo: 480, missiles: 4, bombs: 2, flares: 4,
@@ -277,6 +277,38 @@
     return [RH.clamp(inp.mx * c + inp.my * s, -1, 1), RH.clamp(-inp.mx * s + inp.my * c, -1, 1)];
   };
 
+  // A person drives a ground machine relative to where they look, not to the hull: W goes the way
+  // the camera faces, A to its left, and so on. The hull swings round to the wanted heading (a tank
+  // pivots on its tracks, wheels steer while rolling), and a wish to go mostly backwards reverses
+  // instead of turning all the way round. So the keys never flip when the turret is turned away.
+  // Bots drive hull-relative (inp.hullDrive): throttle and turn straight through.
+  P.driveIntent = function (v, k, inp, carLike, dt) {
+    if (!inp) { v.rev = 0; return [0, 0]; }
+    if (inp.hullDrive) return fwdSide(inp);
+    const mag = Math.min(1, RH.hypot(inp.mx || 0, inp.my || 0));
+    if (mag < 0.12) { v.wantT = 0; return [0, 0]; }
+    const want = Math.atan2(inp.my, inp.mx), diff = RH.wrapAngle(want - v.yaw);
+    // Hysteresis: start reversing past ~110 degrees off the nose, stop under ~75; at speed, finish
+    // the brake first so a tap the other way does not flip a fast hull end for end.
+    const fast = Math.abs(v.speed) > k.maxF * 0.45;
+    if (v.rev) { if (Math.abs(diff) < 1.3 && !(fast && v.speed < 0)) v.rev = 0; }
+    else if (Math.abs(diff) > 1.92 && !(fast && v.speed > 0)) v.rev = 1;
+    const head = v.rev ? RH.wrapAngle(want + Math.PI) : want;
+    const err = RH.wrapAngle(head - v.yaw), align = Math.cos(err);
+    const dir = v.rev ? -1 : 1;
+    let fwd, steer = RH.clamp(err * 2.6, -1, 1);
+    if (carLike) {
+      // Wheels: must roll to turn; ease off in a sharp turn but never stop dead.
+      fwd = dir * mag * RH.clamp(0.35 + align * 0.75, 0.35, 1);
+      if (v.rev) steer = -steer;
+    } else {
+      // Tracks: pivot on the spot when far off, roll on as the nose comes round.
+      fwd = dir * mag * RH.clamp((align - 0.35) / 0.55, 0, 1);
+    }
+    v.wantT = (v.wantT || 0) + dt;
+    return [fwd, steer];
+  };
+
   // Ground machines: speed along the hull, a turn rate, and pushing out of what they hit.
   P.groundMove = function (v, k, want, steer, dt, carLike) {
     const target = want >= 0 ? want * k.maxF : want * k.maxB;
@@ -388,9 +420,11 @@
   // ---- Tank -----------------------------------------------------------------------------------
   P.stepTank = function (v, inp, p, dt) {
     const k = KIND.tank;
-    const [fwd, side] = fwdSide(inp);
-    this.groundMove(v, k, fwd, side, dt, false);
-    v.trackL = v.speed + v.turnRate * k.wid / 2 * 0.0; // filled below with the real split
+    const [fwd, side] = this.driveIntent(v, k, inp, false, dt);
+    // Steering eases in and out so the hull does not snap from one pivot to the other.
+    v.steer = (v.steer || 0) + (side - (v.steer || 0)) * Math.min(1, dt * 9);
+    this.groundMove(v, k, fwd, v.steer, dt, false);
+    // Each track's speed (the view runs the treads by it): opposite ways in a pivot.
     const halfW = k.wid / 2;
     v.trackL = v.speed + v.turnRate * halfW; v.trackR = v.speed - v.turnRate * halfW;
     // The turret chases the eyes; the gun follows within its limits. The hull carries both.
@@ -461,7 +495,7 @@
     const up = targeting && v.loaded;
     v.rig = RH.clamp(v.rig + (targeting ? dt : -dt) / 1.2, 0, 1);
     v.erect = RH.clamp(v.erect + (up && v.rig >= 1 ? dt : -dt * 1.4) / k.erect, 0, 1);
-    const [fwd, side] = targeting || v.rig > 0 ? [0, 0] : fwdSide(inp);
+    const [fwd, side] = targeting || v.rig > 0 ? [0, 0] : this.driveIntent(v, k, inp, true, dt);
     v.steer += (side - v.steer) * Math.min(1, dt * 5);
     this.groundMove(v, k, fwd, v.steer, dt, true);
     if (inp && v.mode) {
@@ -509,6 +543,8 @@
       const fast = 1;
       tvx = (c * fwd - s * side) * k.speed * fast; tvy = (s * fwd + c * side) * k.speed * fast;
       tvz = (inp.jump ? 1 : 0) * k.climb - (inp.dash ? 1 : 0) * k.climb;
+      // Ground effect: the descent eases off near the floor so holding down sets it gently on the ground.
+      if (tvz < 0) tvz = Math.max(tvz, -Math.max(60, (v.z - 12) * 3.2));
       v.cam = inp.aim; v.camP = RH.clamp(inp.pitch, -1.45, 0.5);
       v.rotor = Math.min(1, v.rotor + dt * 3);
       // Too far from its pilot, the picture breaks up and the drone stops answering past the edge.
@@ -558,12 +594,24 @@
       if (!RH.circleTouches(q.x, q.y, k.r, o)) continue;
       // Coming down onto a top: sit on it.
       if (oz >= o.height + k.r * 0.5 && v.z < o.height + k.r) { v.z = o.height + k.r; if (v.vz < 0) v.vz = 0; continue; }
+      const bx = q.x, by = q.y;
       RH.pushOut(q, k.r, o);
-      if (v.auto === 'fall' || Math.hypot(v.vx, v.vy) > 520) { this.damageVehicle(v, 30, -1, 'crash'); }
+      // Kill the speed into the wall (so it slides along instead of grinding), and only a hard
+      // knock, once, costs health.
+      let nx = q.x - bx, ny = q.y - by;
+      const nl = RH.hypot(nx, ny);
+      if (nl > 1e-6) {
+        nx /= nl; ny /= nl;
+        const into = -(v.vx * nx + v.vy * ny);
+        if (into > 0) {
+          if ((v.auto === 'fall' || into > 430) && !(v.knockT > this.time)) { v.knockT = this.time + 0.6; this.damageVehicle(v, v.auto === 'fall' ? 30 : 12, -1, 'crash'); this.emit('vbump', { x: q.x, y: q.y, z: v.z, vid: v.id, v: into }); }
+          v.vx += nx * into * 1.3; v.vy += ny * into * 1.3;
+        }
+      }
     }
     v.x = q.x; v.y = q.y;
     if (v.z < 12) {
-      if (v.vz < -300 || v.auto === 'fall') { v.z = 12; this.damageVehicle(v, v.maxHp, v.lastBy >= 0 && this.time - v.lastByT < 6 ? v.lastBy : -1, 'crash'); return; }
+      if (v.vz < -420 || v.auto === 'fall') { v.z = 12; this.damageVehicle(v, v.maxHp, v.lastBy >= 0 && this.time - v.lastByT < 6 ? v.lastBy : -1, 'crash'); return; }
       v.z = 12; v.vz = Math.max(0, v.vz);
     }
     const lim = this.airBox;
@@ -622,6 +670,9 @@
     if (v.z > box.top - 500) D = norm([D[0], D[1], Math.min(D[2], -0.2 * (v.z - (box.top - 500)) / 500)]);
     // Low over the ground with the wheels up, the nose is not allowed into the dirt.
     if (!v.ground && v.z < 260 && D[2] < 0 && v.vz < 0) D = norm([D[0], D[1], D[2] * RH.clamp(v.z / 260, 0, 1)]);
+    // Landing assist: low, slow-ish and sinking gently with the gear out, it rolls the wings level
+    // and flares the nose a touch so a sensible approach ends on the wheels, not in a fireball.
+    v.landAssist = !v.ground && v.z < 220 && v.gear > 0.5 && v.vz < 40 && v.speed < 2400 ? RH.clamp(1 - v.z / 220, 0, 1) : 0;
 
     const df = dot(D, v.f), dr = dot(D, v.r), du = dot(D, v.u);
     const off = Math.acos(RH.clamp(df, -1, 1));
@@ -639,6 +690,11 @@
       const w = RH.clamp((off - 0.03) / 0.12, 0, 1);
       rollCmd = side ? side : RH.clamp((rollTo * w + level * (1 - w)) * 2.2, -1, 1);
       pitchCmd = RH.clamp(du * 6, -0.45, 1);
+      if (v.landAssist > 0) {
+        rollCmd = RH.clamp(rollCmd * (1 - v.landAssist) + level * 2.4 * v.landAssist, -1, 1);
+        const pitchNow = Math.asin(RH.clamp(v.f[2], -1, 1));
+        if (pitchNow < 0.04) pitchCmd = Math.max(pitchCmd, RH.clamp((0.06 - pitchNow) * 8, 0, 0.6) * v.landAssist);
+      }
       if (df < 0.25 && !push) pitchCmd = Math.max(pitchCmd, RH.clamp(du / Math.max(0.15, Math.hypot(dr, du)), 0, 1));
       yawCmd = RH.clamp(dr * 5, -1, 1);
     } else {
@@ -703,7 +759,7 @@
     } else if (v.z <= 0) {
       // Touchdown: gentle, wings level, nose not down and the gear out; anything else is a crash.
       const bank = Math.abs(v.roll), pitch = Math.asin(RH.clamp(v.f[2], -1, 1));
-      if (v.vz < -340 || bank > 0.45 || pitch < -0.14 || v.gear < 0.9 || v.speed > 2600) {
+      if (v.vz < -480 || bank > 0.6 || pitch < -0.2 || v.gear < 0.6 || v.speed > 2700) {
         v.z = 0; this.jetCrash(v); return;
       }
       v.z = 0; v.ground = true; v.vz = 0;
@@ -1120,10 +1176,10 @@
   const r2 = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 100) / 100 : v);
   const VKEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'yaw', 'speed', 'alive', 'hp', 'driver', 'lastDriver', 'respawn', 'wreck', 'cool', 'fired', 'firedType', 'recoil', 'ground', 'burn', 'dmgT', 'version', 'accel', 'turnRate'];
   const XKEYS = {
-    tank: ['tur', 'gun', 'weapon', 'heat', 'overheat', 'smokeCd', 'trackL', 'trackR'],
+    tank: ['tur', 'gun', 'weapon', 'heat', 'overheat', 'smokeCd', 'trackL', 'trackR', 'turnRate', 'accel'],
     jet: ['throttle', 'burner', 'gear', 'ammo', 'missiles', 'bombs', 'flares', 'lock', 'lockT', 'lockKind', 'roll', 'g', 'stall', 'out', 'ail', 'elev', 'rud', 'pitchRate', 'rollRate', 'yawRate'],
     drone: ['cam', 'camP', 'battery', 'ammo', 'grenades', 'rotor', 'docked', 'auto', 'signal'],
-    tel: ['mode', 'erect', 'rig', 'loaded', 'reload', 'tx', 'ty', 'steer', 'missile'],
+    tel: ['mode', 'erect', 'rig', 'loaded', 'reload', 'tx', 'ty', 'steer', 'missile', 'turnRate', 'accel'],
   };
   P.vehPack = function () {
     if (!this.vehicles || !this.vehicles.length) return null;

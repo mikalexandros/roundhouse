@@ -1095,7 +1095,7 @@
       B.add(kit.box(bw + 1.6, 0.6, bw + 1.6, 3), granite, 0, top + 0.3, 0);
       B.add(kit.box(bw + 0.8, 0.8, bw + 0.8, 3), graniteDark, 0, top + 1.0, 0);
       // Inscriptions in gilt letters and long red banners either side, on all four faces.
-      const words = ['ETERNAL GLORY TO THE LEADER', 'HIS GAZE NEVER SLEEPS', 'OBEY  ·  FIGHT  ·  ENDURE', 'THE LEADER WATCHES OVER YOU'];
+      const words = ['ETERNAL GLORY TO THE LEADER', 'OBEY', 'OBEY  ·  FIGHT  ·  ENDURE', 'THE LEADER WATCHES OVER YOU'];
       const banner = this.surf('banner', () => {
         const c = canvas(128, 384), g = c.getContext('2d');
         const grd = g.createLinearGradient(0, 0, 128, 0);
@@ -1118,7 +1118,9 @@
           const cv = canvas(1024, 96), g = cv.getContext('2d');
           g.fillStyle = 'rgba(0,0,0,0)'; g.clearRect(0, 0, 1024, 96);
           g.fillStyle = '#c9a23a'; g.font = 'bold 64px Georgia, "Times New Roman", serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-          g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 4; g.fillText(words[f], 512, 52);
+          // A single short word stands larger and spaced out, carved across the whole face.
+          if (words[f].length < 8) { g.font = 'bold 86px Georgia, "Times New Roman", serif'; if ('letterSpacing' in g) g.letterSpacing = '40px'; }
+          g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 4; g.fillText(words[f], 512 + (words[f].length < 8 && 'letterSpacing' in g ? 20 : 0), 52);
           return cv;
         }, { alpha: true, rough: 0.35, metal: 0.8, repeat: false });
         G.add(new THREE.PlaneGeometry(bw * 0.86, bw * 0.08), text, s * off, top - 1.6, c * off, 0, ang, 0);

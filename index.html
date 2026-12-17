@@ -134,6 +134,38 @@ body { color: var(--paper); font: 500 15px/1.25 var(--body); user-select: none; 
 #score.crowd b.me { box-shadow: inset 0 -3px 0 var(--ink); }
 #score.crowd span { padding: 0 12px; }
 
+/* ---------- the wave bar: hangs under the score, fills as the map turns on the players ---------- */
+#wave { position: absolute; top: 60px; left: 50%; transform: translateX(-50%); width: 300px; height: 16px; display: none; align-items: stretch; gap: 3px; pointer-events: none; --hot: #ffb43a; --hot2: #ff6a1e; --glow: rgba(255,140,40,.65); }
+#wave.on { display: flex; }
+#wave.leader { --hot: #f2c14a; --hot2: #c8160e; --glow: rgba(230,40,20,.7); }
+#wave .wn { position: relative; flex: 0 0 auto; min-width: 30px; display: grid; place-items: center; padding: 0 7px 0 6px; background: var(--hot2); color: var(--ink); font: 900 15px/1 var(--display); letter-spacing: .04em; clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%); transition: background-color .4s; }
+#wave .wn.idle { background: rgba(14,13,12,.82); color: var(--dim); box-shadow: inset 0 0 0 1px rgba(238,232,218,.16); }
+#wave .wt { position: relative; flex: 1 1 auto; display: flex; gap: 3px; padding: 3px; background: var(--iron); clip-path: polygon(6px 0, 100% 0, 100% 100%, 0 100%); overflow: hidden; }
+#wave .wt::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.75) 50%, transparent 70%); transform: translateX(-110%); opacity: 0; }
+#wave .sg { position: relative; display: block; height: 100%; background: rgba(238,232,218,.07); transform: skewX(-18deg); overflow: hidden; }
+#wave .sg u { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, var(--hot2), var(--hot)); }
+#wave .sg.done u { width: 100% !important; background: var(--hot2); opacity: .85; }
+#wave .sg.cur u { background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.22) 0 4px, transparent 4px 9px), linear-gradient(90deg, var(--hot2), var(--hot)); background-size: 18px 100%, 100% 100%; animation: wavecrawl .6s linear infinite; box-shadow: 0 0 8px var(--glow); }
+#wave .sg.cur u::after { content: ''; position: absolute; right: 0; top: -2px; bottom: -2px; width: 3px; background: #fff7dc; box-shadow: 0 0 6px 2px var(--glow); animation: wavehead .9s ease-in-out infinite alternate; }
+#wave .sg.charge u { background: rgba(238,232,218,.28); }
+#wave .sg.charge u::after { content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: 2px; background: rgba(238,232,218,.8); animation: wavehead .5s ease-in-out infinite alternate; }
+#wave.surge .wt::after { animation: wavesweep .9s var(--ease) both; }
+#wave.surge .wt { animation: waveflash .9s ease-out both; }
+#wave.surge .wn { animation: wavepop .7s cubic-bezier(.3,1.8,.5,1) both; }
+#wave.surge { animation: wavethump .5s ease-out both; }
+#wave.max .sg u { animation: wavecrawl .35s linear infinite, wavemax .45s ease-in-out infinite alternate; }
+#wave.max .wn { animation: wavemax .45s ease-in-out infinite alternate; }
+#wave.shake { animation: waveshake .12s linear infinite; }
+#wave.act .wt { box-shadow: inset 0 0 0 1px var(--hot2); }
+@keyframes wavecrawl { from { background-position: 0 0, 0 0; } to { background-position: 18px 0, 0 0; } }
+@keyframes wavehead { from { opacity: .55; } to { opacity: 1; } }
+@keyframes wavesweep { 0% { transform: translateX(-110%); opacity: 1; } 100% { transform: translateX(110%); opacity: 1; } }
+@keyframes waveflash { 0% { background-color: rgba(255,240,200,.85); } 100% { background-color: rgba(14,13,12,.82); } }
+@keyframes wavepop { 0% { transform: scale(1.9); filter: brightness(2.2); } 100% { transform: scale(1); filter: none; } }
+@keyframes wavethump { 0% { transform: translateX(-50%) scaleY(1.9); } 40% { transform: translateX(-50%) scaleY(.85); } 100% { transform: translateX(-50%) scaleY(1); } }
+@keyframes wavemax { from { filter: brightness(.8); } to { filter: brightness(1.35) drop-shadow(0 0 4px var(--glow)); } }
+@keyframes waveshake { 0% { translate: 0 0; } 25% { translate: -2px 1px; } 50% { translate: 1px -1px; } 75% { translate: 2px 1px; } 100% { translate: 0 0; } }
+
 /* ---------- menus ---------- */
 .screen { position: fixed; inset: 0; display: flex; overflow: auto; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; text-align: left; }
@@ -329,6 +361,7 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
 <div id="hud" hidden>
   <div id="panes"></div>
   <div id="score"></div>
+  <div id="wave"></div>
 </div>
 
 <div id="menu" class="screen">
@@ -3609,7 +3642,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     });
   };
 
-  Object.assign(RH, { hazardHeat: heatAt, hookBob, HAZARD_NAMES: NAMES, HAZARD_NEED: NEED, HAZARD_STAGES: STAGES, SLATE_R, CART_HALF, CART_WIDE, HOP_TIME });
+  Object.assign(RH, { hazardHeat: heatAt, hookBob, HAZARD_NAMES: NAMES, HAZARD_NEED: NEED, HAZARD_STAGES: STAGES, HAZARD_START: START, SLATE_R, CART_HALF, CART_WIDE, HOP_TIME });
 })(globalThis.RH = globalThis.RH || {});
 </script>
 <script>
@@ -3628,7 +3661,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
   // ---- What each machine is ----------------------------------------------------------------
   const KIND = {
     // A main battle tank: slow, very tough, a cannon that drops its shells over range and a coaxial MG.
-    tank: { hp: 1000, len: 304, wid: 146, top: 100, maxF: 500, maxB: 210, accel: 230, brake: 520, turn: 0.78, turret: 0.95, gunMin: -0.14, gunMax: 0.34, gunRate: 0.55,
+    tank: { hp: 1000, len: 304, wid: 146, top: 100, maxF: 500, maxB: 260, accel: 250, brake: 560, turn: 0.95, turret: 0.95, gunMin: -0.14, gunMax: 0.34, gunRate: 0.55,
       reload: 3.4, mgRate: 0.085, mgHeat: 70, smokeCd: 24, reach: 240, circles: [[-100, 0, 72], [0, 0, 74], [100, 0, 72]], seatZ: 104 },
     // A light fighter: 14 m long, 9 m span.
     jet: { hp: 480, len: 560, span: 360, reach: 320, stall: 1050, rotate: 1120, cruise: 2300, gunRate: 0.055, gunAmmo: 480, missiles: 4, bombs: 2, flares: 4,
@@ -3892,6 +3925,38 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     return [RH.clamp(inp.mx * c + inp.my * s, -1, 1), RH.clamp(-inp.mx * s + inp.my * c, -1, 1)];
   };
 
+  // A person drives a ground machine relative to where they look, not to the hull: W goes the way
+  // the camera faces, A to its left, and so on. The hull swings round to the wanted heading (a tank
+  // pivots on its tracks, wheels steer while rolling), and a wish to go mostly backwards reverses
+  // instead of turning all the way round. So the keys never flip when the turret is turned away.
+  // Bots drive hull-relative (inp.hullDrive): throttle and turn straight through.
+  P.driveIntent = function (v, k, inp, carLike, dt) {
+    if (!inp) { v.rev = 0; return [0, 0]; }
+    if (inp.hullDrive) return fwdSide(inp);
+    const mag = Math.min(1, RH.hypot(inp.mx || 0, inp.my || 0));
+    if (mag < 0.12) { v.wantT = 0; return [0, 0]; }
+    const want = Math.atan2(inp.my, inp.mx), diff = RH.wrapAngle(want - v.yaw);
+    // Hysteresis: start reversing past ~110 degrees off the nose, stop under ~75; at speed, finish
+    // the brake first so a tap the other way does not flip a fast hull end for end.
+    const fast = Math.abs(v.speed) > k.maxF * 0.45;
+    if (v.rev) { if (Math.abs(diff) < 1.3 && !(fast && v.speed < 0)) v.rev = 0; }
+    else if (Math.abs(diff) > 1.92 && !(fast && v.speed > 0)) v.rev = 1;
+    const head = v.rev ? RH.wrapAngle(want + Math.PI) : want;
+    const err = RH.wrapAngle(head - v.yaw), align = Math.cos(err);
+    const dir = v.rev ? -1 : 1;
+    let fwd, steer = RH.clamp(err * 2.6, -1, 1);
+    if (carLike) {
+      // Wheels: must roll to turn; ease off in a sharp turn but never stop dead.
+      fwd = dir * mag * RH.clamp(0.35 + align * 0.75, 0.35, 1);
+      if (v.rev) steer = -steer;
+    } else {
+      // Tracks: pivot on the spot when far off, roll on as the nose comes round.
+      fwd = dir * mag * RH.clamp((align - 0.35) / 0.55, 0, 1);
+    }
+    v.wantT = (v.wantT || 0) + dt;
+    return [fwd, steer];
+  };
+
   // Ground machines: speed along the hull, a turn rate, and pushing out of what they hit.
   P.groundMove = function (v, k, want, steer, dt, carLike) {
     const target = want >= 0 ? want * k.maxF : want * k.maxB;
@@ -4003,9 +4068,11 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
   // ---- Tank -----------------------------------------------------------------------------------
   P.stepTank = function (v, inp, p, dt) {
     const k = KIND.tank;
-    const [fwd, side] = fwdSide(inp);
-    this.groundMove(v, k, fwd, side, dt, false);
-    v.trackL = v.speed + v.turnRate * k.wid / 2 * 0.0; // filled below with the real split
+    const [fwd, side] = this.driveIntent(v, k, inp, false, dt);
+    // Steering eases in and out so the hull does not snap from one pivot to the other.
+    v.steer = (v.steer || 0) + (side - (v.steer || 0)) * Math.min(1, dt * 9);
+    this.groundMove(v, k, fwd, v.steer, dt, false);
+    // Each track's speed (the view runs the treads by it): opposite ways in a pivot.
     const halfW = k.wid / 2;
     v.trackL = v.speed + v.turnRate * halfW; v.trackR = v.speed - v.turnRate * halfW;
     // The turret chases the eyes; the gun follows within its limits. The hull carries both.
@@ -4076,7 +4143,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     const up = targeting && v.loaded;
     v.rig = RH.clamp(v.rig + (targeting ? dt : -dt) / 1.2, 0, 1);
     v.erect = RH.clamp(v.erect + (up && v.rig >= 1 ? dt : -dt * 1.4) / k.erect, 0, 1);
-    const [fwd, side] = targeting || v.rig > 0 ? [0, 0] : fwdSide(inp);
+    const [fwd, side] = targeting || v.rig > 0 ? [0, 0] : this.driveIntent(v, k, inp, true, dt);
     v.steer += (side - v.steer) * Math.min(1, dt * 5);
     this.groundMove(v, k, fwd, v.steer, dt, true);
     if (inp && v.mode) {
@@ -4124,6 +4191,8 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       const fast = 1;
       tvx = (c * fwd - s * side) * k.speed * fast; tvy = (s * fwd + c * side) * k.speed * fast;
       tvz = (inp.jump ? 1 : 0) * k.climb - (inp.dash ? 1 : 0) * k.climb;
+      // Ground effect: the descent eases off near the floor so holding down sets it gently on the ground.
+      if (tvz < 0) tvz = Math.max(tvz, -Math.max(60, (v.z - 12) * 3.2));
       v.cam = inp.aim; v.camP = RH.clamp(inp.pitch, -1.45, 0.5);
       v.rotor = Math.min(1, v.rotor + dt * 3);
       // Too far from its pilot, the picture breaks up and the drone stops answering past the edge.
@@ -4173,12 +4242,24 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       if (!RH.circleTouches(q.x, q.y, k.r, o)) continue;
       // Coming down onto a top: sit on it.
       if (oz >= o.height + k.r * 0.5 && v.z < o.height + k.r) { v.z = o.height + k.r; if (v.vz < 0) v.vz = 0; continue; }
+      const bx = q.x, by = q.y;
       RH.pushOut(q, k.r, o);
-      if (v.auto === 'fall' || Math.hypot(v.vx, v.vy) > 520) { this.damageVehicle(v, 30, -1, 'crash'); }
+      // Kill the speed into the wall (so it slides along instead of grinding), and only a hard
+      // knock, once, costs health.
+      let nx = q.x - bx, ny = q.y - by;
+      const nl = RH.hypot(nx, ny);
+      if (nl > 1e-6) {
+        nx /= nl; ny /= nl;
+        const into = -(v.vx * nx + v.vy * ny);
+        if (into > 0) {
+          if ((v.auto === 'fall' || into > 430) && !(v.knockT > this.time)) { v.knockT = this.time + 0.6; this.damageVehicle(v, v.auto === 'fall' ? 30 : 12, -1, 'crash'); this.emit('vbump', { x: q.x, y: q.y, z: v.z, vid: v.id, v: into }); }
+          v.vx += nx * into * 1.3; v.vy += ny * into * 1.3;
+        }
+      }
     }
     v.x = q.x; v.y = q.y;
     if (v.z < 12) {
-      if (v.vz < -300 || v.auto === 'fall') { v.z = 12; this.damageVehicle(v, v.maxHp, v.lastBy >= 0 && this.time - v.lastByT < 6 ? v.lastBy : -1, 'crash'); return; }
+      if (v.vz < -420 || v.auto === 'fall') { v.z = 12; this.damageVehicle(v, v.maxHp, v.lastBy >= 0 && this.time - v.lastByT < 6 ? v.lastBy : -1, 'crash'); return; }
       v.z = 12; v.vz = Math.max(0, v.vz);
     }
     const lim = this.airBox;
@@ -4237,6 +4318,9 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     if (v.z > box.top - 500) D = norm([D[0], D[1], Math.min(D[2], -0.2 * (v.z - (box.top - 500)) / 500)]);
     // Low over the ground with the wheels up, the nose is not allowed into the dirt.
     if (!v.ground && v.z < 260 && D[2] < 0 && v.vz < 0) D = norm([D[0], D[1], D[2] * RH.clamp(v.z / 260, 0, 1)]);
+    // Landing assist: low, slow-ish and sinking gently with the gear out, it rolls the wings level
+    // and flares the nose a touch so a sensible approach ends on the wheels, not in a fireball.
+    v.landAssist = !v.ground && v.z < 220 && v.gear > 0.5 && v.vz < 40 && v.speed < 2400 ? RH.clamp(1 - v.z / 220, 0, 1) : 0;
 
     const df = dot(D, v.f), dr = dot(D, v.r), du = dot(D, v.u);
     const off = Math.acos(RH.clamp(df, -1, 1));
@@ -4254,6 +4338,11 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       const w = RH.clamp((off - 0.03) / 0.12, 0, 1);
       rollCmd = side ? side : RH.clamp((rollTo * w + level * (1 - w)) * 2.2, -1, 1);
       pitchCmd = RH.clamp(du * 6, -0.45, 1);
+      if (v.landAssist > 0) {
+        rollCmd = RH.clamp(rollCmd * (1 - v.landAssist) + level * 2.4 * v.landAssist, -1, 1);
+        const pitchNow = Math.asin(RH.clamp(v.f[2], -1, 1));
+        if (pitchNow < 0.04) pitchCmd = Math.max(pitchCmd, RH.clamp((0.06 - pitchNow) * 8, 0, 0.6) * v.landAssist);
+      }
       if (df < 0.25 && !push) pitchCmd = Math.max(pitchCmd, RH.clamp(du / Math.max(0.15, Math.hypot(dr, du)), 0, 1));
       yawCmd = RH.clamp(dr * 5, -1, 1);
     } else {
@@ -4318,7 +4407,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     } else if (v.z <= 0) {
       // Touchdown: gentle, wings level, nose not down and the gear out; anything else is a crash.
       const bank = Math.abs(v.roll), pitch = Math.asin(RH.clamp(v.f[2], -1, 1));
-      if (v.vz < -340 || bank > 0.45 || pitch < -0.14 || v.gear < 0.9 || v.speed > 2600) {
+      if (v.vz < -480 || bank > 0.6 || pitch < -0.2 || v.gear < 0.6 || v.speed > 2700) {
         v.z = 0; this.jetCrash(v); return;
       }
       v.z = 0; v.ground = true; v.vz = 0;
@@ -4735,10 +4824,10 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
   const r2 = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 100) / 100 : v);
   const VKEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'yaw', 'speed', 'alive', 'hp', 'driver', 'lastDriver', 'respawn', 'wreck', 'cool', 'fired', 'firedType', 'recoil', 'ground', 'burn', 'dmgT', 'version', 'accel', 'turnRate'];
   const XKEYS = {
-    tank: ['tur', 'gun', 'weapon', 'heat', 'overheat', 'smokeCd', 'trackL', 'trackR'],
+    tank: ['tur', 'gun', 'weapon', 'heat', 'overheat', 'smokeCd', 'trackL', 'trackR', 'turnRate', 'accel'],
     jet: ['throttle', 'burner', 'gear', 'ammo', 'missiles', 'bombs', 'flares', 'lock', 'lockT', 'lockKind', 'roll', 'g', 'stall', 'out', 'ail', 'elev', 'rud', 'pitchRate', 'rollRate', 'yawRate'],
     drone: ['cam', 'camP', 'battery', 'ammo', 'grenades', 'rotor', 'docked', 'auto', 'signal'],
-    tel: ['mode', 'erect', 'rig', 'loaded', 'reload', 'tx', 'ty', 'steer', 'missile'],
+    tel: ['mode', 'erect', 'rig', 'loaded', 'reload', 'tx', 'ty', 'steer', 'missile', 'turnRate', 'accel'],
   };
   P.vehPack = function () {
     if (!this.vehicles || !this.vehicles.length) return null;
@@ -6103,6 +6192,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     const c = Math.cos(inp.aim), s = Math.sin(inp.aim);
     inp.mx = c * fwd - s * turn;
     inp.my = s * fwd + c * turn;
+    inp.hullDrive = true;
   }
 
   // Ground machines: follow a path toward (tx, ty), backing out when stuck.
@@ -7106,7 +7196,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
   };
 
   if (RH.HAZARD_NAMES) Object.assign(RH.HAZARD_NAMES, NAMES);
-  Object.assign(RH, { LEADER_NAMES: NAMES, LEADER_R: R, LEADER_S: S, LEADER_HIP: HIP, LEADER_PLINTH: PLINTH, leaderHeat: heatAt, LEADER_STAGES: STAGES, LEADER_G: G });
+  Object.assign(RH, { LEADER_NAMES: NAMES, LEADER_R: R, LEADER_S: S, LEADER_HIP: HIP, LEADER_PLINTH: PLINTH, leaderHeat: heatAt, LEADER_STAGES: STAGES, LEADER_START: START, LEADER_G: G });
 
   // ---- bots: get out from under his boots, rings and beam ----
   if (RH.Bot) {
@@ -13104,7 +13194,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       B.add(kit.box(bw + 1.6, 0.6, bw + 1.6, 3), granite, 0, top + 0.3, 0);
       B.add(kit.box(bw + 0.8, 0.8, bw + 0.8, 3), graniteDark, 0, top + 1.0, 0);
       // Inscriptions in gilt letters and long red banners either side, on all four faces.
-      const words = ['ETERNAL GLORY TO THE LEADER', 'HIS GAZE NEVER SLEEPS', 'OBEY  ·  FIGHT  ·  ENDURE', 'THE LEADER WATCHES OVER YOU'];
+      const words = ['ETERNAL GLORY TO THE LEADER', 'OBEY', 'OBEY  ·  FIGHT  ·  ENDURE', 'THE LEADER WATCHES OVER YOU'];
       const banner = this.surf('banner', () => {
         const c = canvas(128, 384), g = c.getContext('2d');
         const grd = g.createLinearGradient(0, 0, 128, 0);
@@ -13127,7 +13217,9 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
           const cv = canvas(1024, 96), g = cv.getContext('2d');
           g.fillStyle = 'rgba(0,0,0,0)'; g.clearRect(0, 0, 1024, 96);
           g.fillStyle = '#c9a23a'; g.font = 'bold 64px Georgia, "Times New Roman", serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-          g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 4; g.fillText(words[f], 512, 52);
+          // A single short word stands larger and spaced out, carved across the whole face.
+          if (words[f].length < 8) { g.font = 'bold 86px Georgia, "Times New Roman", serif'; if ('letterSpacing' in g) g.letterSpacing = '40px'; }
+          g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 4; g.fillText(words[f], 512 + (words[f].length < 8 && 'letterSpacing' in g ? 20 : 0), 52);
           return cv;
         }, { alpha: true, rough: 0.35, metal: 0.8, repeat: false });
         G.add(new THREE.PlaneGeometry(bw * 0.86, bw * 0.08), text, s * off, top - 1.6, c * off, 0, ang, 0);
@@ -26910,6 +27002,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
 
     emit_tank(e, v, game, dt) {
       const M = RH.M;
+      this.groundExtras(e, v, dt, 1.6, 7.6);
       const speed = Math.abs(v.speed || 0), throttle = RH.clamp(Math.abs(v.accel || 0) / 600 + speed / 700, 0, 1);
       // Diesel exhaust: a puff each stroke, black when the throttle opens.
       e.emitT -= dt;
@@ -26938,7 +27031,44 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       }
     }
 
+    // Extra life for tracked and wheeled machines: a pivot on the spot churns dirt off both track
+    // ends in opposite directions, a hard stop ploughs a bow wave of dust out in front, and an
+    // engine start coughs black smoke (e.start is set by the venter event).
+    groundExtras(e, v, dt, half, len) {
+      const M = RH.M, speed = v.speed || 0, turn = v.turnRate || 0;
+      const p = e.model.root.position, c = Math.cos(e.yaw), s = Math.sin(e.yaw);
+      const at = (f, l) => [p.x + c * f - s * l, p.z + s * f + c * l];
+      if (Math.abs(turn) > 0.25 && Math.abs(speed) < 140 && Math.random() < dt * 28 * Math.min(1, Math.abs(turn))) {
+        const side = Math.random() < 0.5 ? -1 : 1, end = Math.random() < 0.5 ? -1 : 1;
+        const [x, z] = at(end * len * 0.45, side * half);
+        // The track end sweeps sideways: dirt flies out along the sweep.
+        const sweep = turn * end * 6;
+        for (let i = 0; i < 2; i++) this.smoke.add(x + rnd(-0.3, 0.3), 0.25, z + rnd(-0.3, 0.3), -s * sweep + rnd(-0.6, 0.6), rnd(0.5, 1.6), c * sweep + rnd(-0.6, 0.6),
+          { color: pick([0x7a6a52, 0x8a7a62, 0x6a5c48]), size: 0.4, end: rnd(1.6, 2.6), life: rnd(0.8, 1.4), alpha: 0.4, drag: 1.8, gravity: 0.3, soft: true });
+        if (Math.random() < 0.4) this.sparks.add(x, 0.2, z, -s * sweep * 0.8, rnd(1.5, 3), c * sweep * 0.8, { color: 0x5a4a38, life: rnd(0.3, 0.6), len: 0.04 });
+      }
+      const acc = v.accel || 0;
+      if (Math.abs(speed) > 140 && acc * speed < 0 && Math.abs(acc) > 300 && Math.random() < dt * 40) {
+        const dir = Math.sign(speed);
+        for (const side of [-1, 1]) {
+          const [x, z] = at(dir * len * 0.5, side * half);
+          this.smoke.add(x + rnd(-0.4, 0.4), 0.3, z + rnd(-0.4, 0.4), c * dir * Math.abs(speed) * M * 0.35 + rnd(-0.8, 0.8), rnd(0.4, 1.2), s * dir * Math.abs(speed) * M * 0.35 + rnd(-0.8, 0.8),
+            { color: pick([0x9a8a70, 0x8a7a62]), size: 0.6, end: rnd(2.4, 3.6), life: rnd(1.2, 2), alpha: 0.4, drag: 2, soft: true });
+        }
+      }
+      if (e.start > 0) {
+        const k = e.start;
+        e.start = Math.max(0, e.start - dt);
+        if (Math.random() < dt * 60 * k) {
+          const [x, z] = at(-len * 0.48, rnd(-half * 0.6, half * 0.6));
+          this.smoke.add(x, 1.4 + rnd(0, 0.4), z, -c * 1.6 + rnd(-0.4, 0.4), rnd(1.2, 2.4), -s * 1.6 + rnd(-0.4, 0.4),
+            { color: pick([0x0e0c0a, 0x1a1714]), size: 0.5, end: rnd(2.4, 3.4), life: rnd(1.4, 2.2), alpha: 0.6 * k, drag: 1, gravity: -0.4, soft: true });
+        }
+      }
+    }
+
     emit_tel(e, v, game, dt) {
+      this.groundExtras(e, v, dt, 1.5, 11);
       const speed = Math.abs(v.speed || 0);
       e.emitT -= dt;
       if (e.emitT <= 0) {
@@ -27051,6 +27181,27 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
           break;
         }
         case 'vland': { const e = this.models.get(ev.vid); if (e) e.touch = 1; break; }
+        case 'venter': {
+          const e = this.models.get(ev.vid);
+          if (!e) break;
+          if (ev.kind === 'tank' || ev.kind === 'tel') {
+            // The engine catches: a cough of black smoke and the hull shudders on its springs.
+            e.start = 1.1;
+            e.pv = (e.pv || 0) - 0.35; e.rv = (e.rv || 0) + (Math.random() < 0.5 ? -0.25 : 0.25);
+          } else if (ev.kind === 'drone') {
+            // Rotors spin up: a ring of dust blown flat off the pad.
+            for (let i = 0; i < 18; i++) {
+              const a = (i / 18) * TAU;
+              this.smoke.add(X + Math.cos(a) * 0.4, 0.1, Z + Math.sin(a) * 0.4, Math.cos(a) * 4.5, 0.2, Math.sin(a) * 4.5, { color: 0x9a8a72, size: 0.25, end: 1.2, life: 0.9, alpha: 0.35, drag: 2.4, soft: true });
+            }
+          } else if (ev.kind === 'jet') {
+            // Engine light-off: a heat-flash at the nozzle.
+            const n = this.anchor(e, 'nozzle', [-7.4, 1.1, 0]);
+            this.glows.add(n.x, n.y, n.z, 0, 0, 0, { color: 0xffa040, size: 1.4, end: 0.2, life: 0.3 });
+            for (let i = 0; i < 6; i++) this.smoke.add(n.x, n.y, n.z, rnd(-0.6, 0.6), rnd(0, 0.6), rnd(-0.6, 0.6), { color: 0x4a4640, size: 0.4, end: 2, life: rnd(1, 1.6), alpha: 0.35, drag: 1.2, soft: true });
+          }
+          break;
+        }
         case 'vsmoke': this.smokeLaunch(game, ev); break;
         case 'eject': {
           // Canopy away and the seat's rocket: a flash, a smoke streak straight up.
@@ -27636,16 +27787,6 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
 .pane .slots div.flash { animation: slotflash .35s ease-out; }
 @keyframes slotflash { 0% { background-color: rgba(255,240,200,.5); } 100% { background-color: transparent; } }
 .pane .chip { display: none; }
-.pane .heat { zoom: var(--hs, 1); position: absolute; right: calc(12px + var(--ix, 0px)); bottom: 152px; display: none; align-items: center; gap: 6px; pointer-events: none; font: 700 12px/1 var(--ui); color: #b9ad98; text-transform: uppercase; letter-spacing: .14em; }
-.pane.narrow .heat { bottom: 132px; }
-.pane .heat.on { display: flex; }
-.pane .heat span { display: flex; gap: 3px; }
-.pane .heat span i { width: 10px; height: 10px; background: rgba(14,13,12,.8); border: 1px solid rgba(238,232,218,.18); transform: skewX(-12deg); }
-.pane .heat span i.lit { background: #ff8a2a; border-color: #ffb46a; box-shadow: 0 0 6px rgba(255,120,30,.7); }
-.pane .heat.max span i.lit { background: #ff2a1c; border-color: #ff7a5a; animation: heatpulse .5s ease-in-out infinite alternate; }
-.pane .heat.shake { animation: heatshake .12s linear infinite; }
-@keyframes heatpulse { from { opacity: .6; } to { opacity: 1; } }
-@keyframes heatshake { 0% { transform: translate(0,0); } 25% { transform: translate(-2px,1px); } 50% { transform: translate(1px,-1px); } 75% { transform: translate(2px,1px); } 100% { transform: translate(0,0); } }
 `;
   let styled = false;
   function addStyle() {
@@ -27733,11 +27874,6 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         const stun = el('', node);
         stun.style.cssText = 'position:absolute;inset:0;box-shadow:inset 0 0 120px 30px rgba(255,214,40,.55);opacity:0;pointer-events:none;z-index:4';
         // Booget bomb: coloured light washes round the edges on the beat, and the word bounces.
-        // The roundhouse's mood: five pips that fill as the building wakes up.
-        const heat = el('heat', node);
-        el('', heat, 'b').textContent = 'Roundhouse';
-        const pipBox = el('', heat, 'span');
-        const pips = [0, 1, 2, 3, 4].map(() => el('', pipBox, 'i'));
         const disco = el('', node);
         disco.style.cssText = 'position:absolute;inset:0;opacity:0;pointer-events:none;z-index:4;mix-blend-mode:screen';
         const danceTag = el('', node);
@@ -27784,7 +27920,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
           return { d, name, fill, key: '' };
         });
         return {
-          id: info.id, name: info.name, swapKey: info.swapKey, switchKey: info.switchKey, scope, reserve, chip, node, vig, blind, stun, disco, danceTag, xray, boneTag, heat, pips, cross, mark, arcs: [], arcRoot: arcs, nums, numbers: [], map, g: map.getContext('2d'), banner, bannerTop, bannerSub, prompt, hpn, bar, dash, count, gun, hurt: 0, markT: 0, bannerT: 0, toast: '', toastT: 0,
+          id: info.id, name: info.name, swapKey: info.swapKey, switchKey: info.switchKey, scope, reserve, chip, node, vig, blind, stun, disco, danceTag, xray, boneTag, cross, mark, arcs: [], arcRoot: arcs, nums, numbers: [], map, g: map.getContext('2d'), banner, bannerTop, bannerSub, prompt, hpn, bar, dash, count, gun, hurt: 0, markT: 0, bannerT: 0, toast: '', toastT: 0,
           ammo, reloadBar, feed, slotEls, lastSwitch: -9, lines: [], markDur: 0.2, markKind: '', gap: 8, kick: 0, hot: 0, state: {},
         };
       });
@@ -27868,14 +28004,6 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
             const scorer = e.by >= 0 && names[e.by] ? names[e.by] : '';
             if (e.id === pane.id) this.banner(pane, hazard ? (RH.LEADER_NAMES && RH.LEADER_NAMES[e.weapon] ? 'The Leader' : 'The roundhouse') : e.self ? 'Own goal' : 'Down', hazard ? (scorer ? `${weapon} · point to ${scorer}` : `${weapon} · lost a point`) : e.self ? (scorer ? 'Point to ' + scorer : 'Lost a point') : `${scorer} · ${weapon}`, 2.4);
             else if (e.by === pane.id) this.banner(pane, e.self ? 'Free point' : 'Kill', e.head ? 'Headshot' : weapon, 1.4);
-          } else if (e.type === 'stir') {
-            const STIR = [
-              ['The roundhouse stirs', 'Watch the roof'],
-              ['It is waking up', 'Steam in the sheds · handcars on the lines'],
-              ['It wants you dead', 'Hooks swinging · the crates are hungry'],
-              ['Full steam', 'Nothing in here is on your side'],
-            ][(e.stage || 1) - 1];
-            if (STIR) this.banner(pane, STIR[0], STIR[1], 3);
           } else if (e.type === 'pickup' && e.id === pane.id) {
             const mine = game.players[pane.id], inHand = mine.weapon && mine.weapon.type === e.item;
             pane.toast = e.item === 'medkit' || inHand ? RH.LABEL[e.item] : `${RH.LABEL[e.item]}  ·  ${pane.switchKey} / wheel to switch`;
@@ -27931,15 +28059,6 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         // Blinded: white that holds, then fades over the last second and a half.
         pane.blind.style.opacity = me.alive && me.blind > 0 ? Math.min(1, me.blind / 1.5).toFixed(3) : 0;
         pane.stun.style.opacity = me.alive && me.stun > 0 ? Math.min(1, me.stun / 0.2).toFixed(2) : 0;
-        // The roundhouse gauge: shown once the building has started to stir.
-        const hz = game.hz, heatK = hz ? hz.heat : 0;
-        if (hz && heatK > 0) {
-          const lit = Math.min(5, Math.ceil(heatK * 5 - 0.0001));
-          if (pane.heatLit !== lit) { pane.heatLit = lit; pane.pips.forEach((p, i) => p.classList.toggle('lit', i < lit)); }
-          pane.heat.classList.add('on');
-          pane.heat.classList.toggle('max', heatK >= 1);
-          pane.heat.classList.toggle('shake', hz.tremor > 0);
-        } else if (pane.heat.classList.contains('on')) pane.heat.classList.remove('on');
         const dancing = me.alive && me.dance > 0;
         if (dancing) {
           const NE = ['255,43,214', '41,240,255', '157,255,46', '255,232,58', '138,75,255'];
@@ -30713,19 +30832,14 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
   // ---- HUD: banners, warnings and the minimap ----
   if (RH.Hud) {
     const H = RH.Hud.prototype, origConsume = H.consume, origPlan = H.plan;
-    const STAGE = [
-      ['The Leader awakens', 'Get away from the statue'],
-      ['The Leader is angry', 'He throws jets now · watch the red rings'],
-      ['Total war', 'Bombs and the burning gaze · nowhere is safe'],
-    ];
     H.consume = function (game, names) {
       origConsume.call(this, game, names);
       if (!game.leader) return;
       for (const e of game.events) {
         for (const pane of this.panes) {
           const me = game.players[pane.id];
-          if (e.type === 'lstage') { const s = STAGE[(e.stage || 1) - 1]; if (s) this.banner(pane, s[0], s[1], 3.2); }
-          else if (e.type === 'lcatch' && e.id === pane.id) this.banner(pane, 'Caught', 'He tore your jet out of the sky', 2);
+          // A new wave shows on the wave bar under the score, not as a banner.
+          if (e.type === 'lcatch' && e.id === pane.id) this.banner(pane, 'Caught', 'He tore your jet out of the sky', 2);
           else if (e.type === 'lact' && me && me.alive && game.leader.target === pane.id) {
             const say = { throw: 'He is throwing at you', bombs: 'Bombs incoming', beam: 'His eyes are on you · run', roar: 'Brace', stomp: 'Get out from under his boot', swipe: 'Duck out of his reach' }[e.act];
             if (say) { pane.toast = say; pane.toastT = 1.8; }
@@ -31461,6 +31575,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       const c = Math.cos(inp.aim), s = Math.sin(inp.aim);
       inp.mx = c * fwd - s * side;
       inp.my = s * fwd + c * side;
+      inp.hullDrive = false;
       inp.fire = fire; inp.dash = dash; inp.jump = jump; inp.swap = swap;
       inp.ads = ads; inp.reload = reload; inp.cycle = cycle; inp.slot1 = slot1; inp.slot2 = slot2;
     }
@@ -31513,6 +31628,80 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       } else mid.textContent = `first to ${game.toWin}`;
     }
 
+    // ---------- wave bar ----------
+    // The roundhouse waking up and the Leader's fury come in waves. No banners: a segmented bar
+    // hangs under the score, one segment per wave, filling as the next one nears. A new wave
+    // thumps the bar, sweeps light across it and pops the wave number.
+    const waveEl = $('wave');
+    const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
+    const WAVE_ACTS = new Set(['stomp', 'swipe', 'throw', 'roar', 'bombs', 'beam', 'snatch']);
+    let wave = { key: '', segs: [], num: null, stage: -1, surgeT: 0, w: 0, top: 0 };
+    function waveSource() {
+      if (game.leaderOn && game.leaderOn()) {
+        const L = game.leader;
+        return { kind: 'leader', stages: RH.LEADER_STAGES, start: RH.LEADER_START || 40, stage: L ? L.stage : 0,
+          heat: RH.leaderHeat ? RH.leaderHeat(game.time) : L ? L.heat : 0, act: !!(L && WAVE_ACTS.has(L.act)), shake: false };
+      }
+      if (game.hazardsOn && game.hazardsOn()) {
+        const hz = game.hz;
+        return { kind: 'rh', stages: RH.HAZARD_STAGES, start: RH.HAZARD_START || 35, stage: hz ? hz.stage : 0,
+          heat: RH.hazardHeat ? RH.hazardHeat(game.time) : hz ? hz.heat : 0, act: false, shake: !!(hz && hz.tremor > 0) };
+      }
+      return null;
+    }
+    function waveBar(dt) {
+      const src = waveSource();
+      if (!src || !src.stages) { if (waveEl.classList.contains('on')) waveEl.classList.remove('on'); return; }
+      // Segments start at every stage threshold below full heat; reaching full heat is the last wave.
+      const starts = src.stages.filter((v) => v < 1);
+      const key = src.kind + starts.length;
+      if (wave.key !== key) {
+        waveEl.textContent = '';
+        waveEl.className = src.kind;
+        wave = { key, segs: [], num: document.createElement('b'), stage: -1, surgeT: 0, w: 0, top: 0 };
+        wave.num.className = 'wn';
+        const track = document.createElement('span');
+        track.className = 'wt';
+        waveEl.append(wave.num, track);
+        starts.forEach((a, i) => {
+          const b = i + 1 < starts.length ? starts[i + 1] : 1;
+          const sg = document.createElement('i'), u = document.createElement('u');
+          sg.className = 'sg'; sg.style.flex = String(Math.max(0.05, b - a)); sg.appendChild(u);
+          track.appendChild(sg);
+          wave.segs.push({ sg, u, a, b, cls: '', w: '' });
+        });
+      }
+      waveEl.classList.add('on');
+      // Sit under the score, as wide as it (but never narrower than reads well).
+      const sw = Math.max(220, scoreEl.offsetWidth), top = scoreEl.offsetTop + scoreEl.offsetHeight + 4;
+      if (sw !== wave.w) { wave.w = sw; waveEl.style.width = sw + 'px'; }
+      if (top !== wave.top) { wave.top = top; waveEl.style.top = top + 'px'; }
+      const stage = src.stage, heat = src.heat;
+      // Before the first wave: a grey charge creeps along the first segment as it nears.
+      const charge = stage === 0 ? RH.clamp(game.time / src.start, 0, 1) : 0;
+      wave.segs.forEach((s, i) => {
+        let cls, w;
+        if (stage === 0) { cls = i === 0 ? 'sg charge' : 'sg'; w = i === 0 ? charge : 0; }
+        else if (i < stage - 1 || heat >= 1) { cls = 'sg done'; w = 1; }
+        else if (i === stage - 1) { cls = 'sg cur'; w = RH.clamp((heat - s.a) / (s.b - s.a), 0, 1); }
+        else { cls = 'sg'; w = 0; }
+        if (cls !== s.cls) { s.cls = cls; s.sg.className = cls; }
+        const ws = (w * 100).toFixed(1) + '%';
+        if (ws !== s.w) { s.w = ws; s.u.style.width = ws; }
+      });
+      if (stage !== wave.stage) {
+        const up = wave.stage >= 0 && stage > wave.stage;
+        wave.stage = stage;
+        wave.num.textContent = ROMAN[Math.max(0, stage - 1)] || String(stage);
+        wave.num.classList.toggle('idle', stage === 0);
+        if (up) { waveEl.classList.remove('surge'); void waveEl.offsetWidth; waveEl.classList.add('surge'); wave.surgeT = 1; }
+      }
+      if (wave.surgeT > 0 && (wave.surgeT -= dt) <= 0) waveEl.classList.remove('surge');
+      waveEl.classList.toggle('max', heat >= 1);
+      waveEl.classList.toggle('shake', src.shake && wave.surgeT <= 0);
+      waveEl.classList.toggle('act', src.act);
+    }
+
     // A pad alone can start a match and rematch: A or Start presses, the d-pad moves.
     function padMenus(now) {
       let act = '';
@@ -31559,7 +31748,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         let edge = 0;
         while (r.q.length > 2) edge |= r.q.shift().b;
         const m = r.q.shift();
-        inp.aim = m.a; inp.pitch = m.p; inp.mx = m.mx; inp.my = m.my;
+        inp.aim = m.a; inp.pitch = m.p; inp.mx = m.mx; inp.my = m.my; inp.hullDrive = false;
         // How late that guest sees the other fighters (its delay plus the trip here): its shots are judged there.
         p.lag = typeof m.vt === 'number' ? RH.clamp(game.time - m.vt, 0, 0.35) : 0;
         RH.unpackButtons(m.b | (edge & EDGES), inp);
@@ -31840,6 +32029,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       hud.update(game, view, running ? real : 0);
       if (mode === 'guest') { const p = game.players[mySeat]; p.x -= ex; p.y -= ey; p.z -= ez; }
       scoreboard();
+      waveBar(real);
       if (screen === 'menu') onAir();
       game.events = [];
 
