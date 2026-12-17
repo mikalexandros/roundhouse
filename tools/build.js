@@ -18,9 +18,12 @@ const dataUrl = (f) => {
   return `data:${mime};base64,${fs.readFileSync(path.join(root, f)).toString('base64')}`;
 };
 const stayFile = ['jpg', 'jpeg', 'png', 'webp'].map((e) => `assets/stay.${e}`).find((f) => fs.existsSync(path.join(root, f)));
+// Stills shown on the loading screen while a map builds: assets/load-<map>.jpg, optional.
+const shots = {};
+for (const m of MAPS) if (fs.existsSync(path.join(root, `assets/load-${m}.jpg`))) shots[m] = dataUrl(`assets/load-${m}.jpg`);
 const files = ['geom', 'skeleton', 'arena', 'rotation', 'sim', 'hazards', 'vehicles', 'nav', 'bot', 'vehbot', 'leader', 'art', 'world', 'beach', 'basemap', 'props', 'knol', 'loot', 'meeuw', 'models', 'vehmodels', 'body', 'fx', 'haunt', 'bones', 'view', 'vehview', 'hud', 'vehhud', 'audio', 'vehaudio', 'leaderview', 'net', 'game'];
 const code = files.map((f) => read(`src/${f}.js`));
-const data = `(globalThis.RH = globalThis.RH || {}).LAYOUTS = ${JSON.stringify(layouts).replace(/</g, '\\u003c')};\nglobalThis.RH.LAYOUT = globalThis.RH.LAYOUTS.roundhouse;\nglobalThis.RH.LOGO_URL = 'data:image/png;base64,${fs.readFileSync(path.join(root, 'assets/kp.png')).toString('base64')}';\nglobalThis.RH.WOLF_URL = '${dataUrl('assets/wolf.png')}';\nglobalThis.RH.STAY_URL = '${stayFile ? dataUrl(stayFile) : ''}';`;
+const data = `(globalThis.RH = globalThis.RH || {}).LAYOUTS = ${JSON.stringify(layouts).replace(/</g, '\\u003c')};\nglobalThis.RH.LAYOUT = globalThis.RH.LAYOUTS.roundhouse;\nglobalThis.RH.LOGO_URL = 'data:image/png;base64,${fs.readFileSync(path.join(root, 'assets/kp.png')).toString('base64')}';\nglobalThis.RH.WOLF_URL = '${dataUrl('assets/wolf.png')}';\nglobalThis.RH.STAY_URL = '${stayFile ? dataUrl(stayFile) : ''}';\nglobalThis.RH.LOAD_SHOTS = ${JSON.stringify(shots)};`;
 const scripts = [data, ...code].map((s) => `<script>\n${s}</script>`).join('\n');
 const html = read('src/page.html').replace('<!--SCRIPTS-->', () => scripts);
 // Parsing each script here catches syntax errors before the page is published.
