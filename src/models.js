@@ -357,7 +357,7 @@
     const THREE = kit.THREE;
     const b = bevel === undefined ? Math.min(0.004, thick * 0.2) : bevel;
     const depth = Math.max(0.001, thick - 2 * b);
-    const geo = new THREE.ExtrudeGeometry(outline(THREE, pts), { depth, bevelEnabled: b > 0, bevelThickness: b, bevelSize: b * 0.8, bevelSegments: 1, curveSegments: 5 });
+    const geo = new THREE.ExtrudeGeometry(outline(THREE, pts), { depth, bevelEnabled: b > 0, bevelThickness: b, bevelSize: b * 0.8, bevelSegments: 2, curveSegments: 12 });
     geo.translate(0, 0, -depth / 2);
     return scaleUV(geo, 1 / tile);
   }
@@ -394,6 +394,236 @@
     return geo;
   }
 
+  // Box with rounded edges and the same outer size as BoxGeometry(w, h, d), so highlights catch
+  // the edges. UVs repeat every `tile` metres. Very thin parts stay sharp boxes.
+  function roundBox(kit, w, h, d, tile, rad) {
+    const THREE = kit.THREE;
+    const r = Math.min(rad === undefined ? Math.min(w, h, d) * 0.24 : rad, 0.0035, w / 2, h / 2, d / 2);
+    if (r < 0.0004) { const geo = kit.box(w, h, d, tile); geo.userData.rbox = true; return geo; }
+    const s = 3, half = 0.5 / s;
+    const geo = new THREE.BoxGeometry(1, 1, 1, s, s, s).toNonIndexed();
+    const pos = geo.attributes.position, nor = geo.attributes.normal, uv = geo.attributes.uv;
+    const bx = w / 2 - r, by = h / 2 - r, bz = d / 2 - r, per = pos.count / 6, n = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      n.set(x - Math.sign(x) * half, y - Math.sign(y) * half, z - Math.sign(z) * half).normalize();
+      const px = Math.sign(x) * bx + n.x * r, py = Math.sign(y) * by + n.y * r, pz = Math.sign(z) * bz + n.z * r;
+      pos.setXYZ(i, px, py, pz);
+      nor.setXYZ(i, n.x, n.y, n.z);
+      const side = Math.floor(i / per) >> 1, k = tile || 1;
+      if (side === 0) uv.setXY(i, pz / k, py / k);
+      else if (side === 1) uv.setXY(i, px / k, pz / k);
+      else uv.setXY(i, px / k, py / k);
+    }
+    geo.userData.rbox = true;
+    return geo;
+  }
+
+  // Cylinder (r1 top, r2 bottom) cut into rings along its length, so baked shading has somewhere
+  // to change; UVs in tiles like kit.cyl.
+  function ringCyl(kit, r1, r2, h, seg, tile) {
+    const THREE = kit.THREE;
+    const rings = Math.max(1, Math.min(16, Math.round(h / 0.025)));
+    const geo = new THREE.CylinderGeometry(r1, r2, h, seg || 32, rings);
+    if (tile) {
+      const uv = geo.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * TAU * r2) / tile, (uv.getY(i) * h) / tile);
+    }
+    return geo;
+  }
+
+  // ---------- finishing: surface detail, grime and wear ----------
+
+  // Roughness and relief painted from a colour tile: bright scratches polish, grime and pits dull,
+  // and on metal the scratches cut in rather than stand up.
+  const DETAIL = new Map();
+  function detailMaps(kit, src, metal) {
+    const key = src;
+    let D = DETAIL.get(key);
+    if (D && D[metal ? 1 : 0]) return D[metal ? 1 : 0];
+    if (!D) DETAIL.set(key, (D = []));
+    const THREE = kit.THREE, n = src.width, m = src.height;
+    const img = src.getContext('2d').getImageData(0, 0, n, m).data;
+    const lum = new Float32Array(n * m);
+    let mean = 0;
+    for (let i = 0; i < n * m; i++) { lum[i] = (img[i * 4] * 0.3 + img[i * 4 + 1] * 0.59 + img[i * 4 + 2] * 0.11) / 255; mean += lum[i]; }
+    mean /= n * m;
+    // Soft blotches of grime and handling polish, plus fine scratches, painted on their own.
+    const extra = RH.art.canvas(n, m), g = extra.getContext('2d'), r = RH.rng(hashKey('detail' + n + (metal ? 'm' : 'd') + mean.toFixed(3)));
+    g.fillStyle = 'rgb(128,128,128)'; g.fillRect(0, 0, n, m);
+    for (let i = 0; i < 18; i++) blot(g, n, r() * n, r() * m, n * (0.08 + r() * 0.22), r() < 0.55 ? [190, 190, 190] : [70, 70, 70], 0.35 + r() * 0.3);
+    if (metal) scratches(g, r, n, [20, 20, 20], 70, n * 0.12, 0.6, false);
+    else scratches(g, r, n, [95, 95, 95], 24, n * 0.1, 0.35, false);
+    const ex = g.getImageData(0, 0, n, m).data;
+    const rough = RH.art.canvas(n, m), bump = RH.art.canvas(n, m);
+    const rg = rough.getContext('2d'), bg = bump.getContext('2d');
+    const ri = rg.createImageData(n, m), bi = bg.createImageData(n, m);
+    for (let i = 0; i < n * m; i++) {
+      const d = lum[i] - mean, e = (ex[i * 4] - 128) / 128;
+      // Base 0.8 so the material's own roughness stays the average.
+      let rv = 0.8 + (metal ? -d * 1.1 : d * 0.35) + e * (metal ? 0.22 : 0.14);
+      rv = Math.max(0.3, Math.min(1, rv));
+      let bv = metal ? 0.5 - d * 1.4 + Math.min(0, e) * 0.5 : 0.5 + d * 1.1 + Math.min(0, e) * 0.35;
+      bv = Math.max(0, Math.min(1, bv));
+      const R = (rv * 255) | 0, B = (bv * 255) | 0;
+      ri.data[i * 4] = ri.data[i * 4 + 1] = ri.data[i * 4 + 2] = R; ri.data[i * 4 + 3] = 255;
+      bi.data[i * 4] = bi.data[i * 4 + 1] = bi.data[i * 4 + 2] = B; bi.data[i * 4 + 3] = 255;
+    }
+    rg.putImageData(ri, 0, 0); bg.putImageData(bi, 0, 0);
+    const mk = (c) => { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; };
+    return (D[metal ? 1 : 0] = { rough: mk(rough), bump: mk(bump) });
+  }
+
+  // A plain finish still gets uneven roughness: a shared tile of smudges and hairline scratches.
+  function smudgeTile(kit) {
+    return detailMaps(kit, painted('smudge', 128, (g, r, n) => {
+      g.fillStyle = '#808080'; g.fillRect(0, 0, n, n);
+      mottle(g, r, n, [128, 128, 128], 30, n * 0.25, 0.4);
+    }), false);
+  }
+
+  // Reflections for the finished guns: a dim yard at night with a warm lamp, a cold moonlit sky
+  // and a pale band on the horizon, so barrels and edges carry long highlights instead of a flat sheen.
+  function gunEnvCanvas() {
+    return painted('gunenv', 256, (g, r, n) => {
+      const h = n / 2;
+      // Square tile used as a 2:1 panorama: the top half sky, the bottom half ground.
+      const sky = g.createLinearGradient(0, 0, 0, h);
+      sky.addColorStop(0, '#39414f'); sky.addColorStop(0.7, '#6b6f74'); sky.addColorStop(0.96, '#d9d2c2'); sky.addColorStop(1, '#a89c86');
+      g.fillStyle = sky; g.fillRect(0, 0, n, h);
+      const ground = g.createLinearGradient(0, h, 0, n);
+      ground.addColorStop(0, '#4f463c'); ground.addColorStop(0.3, '#2a2520'); ground.addColorStop(1, '#141210');
+      g.fillStyle = ground; g.fillRect(0, h, n, h);
+      // Soft boxes: a big cool window, a warm lamp, a thin bright strip.
+      const soft = (x, y, w, hh, col, a) => {
+        const grd = g.createRadialGradient(x, y, 0, x, y, Math.max(w, hh));
+        grd.addColorStop(0, css(col, a)); grd.addColorStop(0.45, css(col, a * 0.55)); grd.addColorStop(1, css(col, 0));
+        g.save(); g.translate(x, y); g.scale(w / Math.max(w, hh), hh / Math.max(w, hh)); g.translate(-x, -y);
+        g.fillStyle = grd; g.fillRect(x - Math.max(w, hh), y - Math.max(w, hh), Math.max(w, hh) * 2, Math.max(w, hh) * 2);
+        g.restore();
+      };
+      soft(n * 0.2, h * 0.45, 34, 22, [220, 230, 255], 0.9);
+      soft(n * 0.68, h * 0.62, 16, 14, [255, 196, 120], 1);
+      soft(n * 0.45, h * 0.2, 60, 8, [240, 240, 236], 0.55);
+      soft(n * 0.9, h * 0.75, 22, 6, [255, 220, 170], 0.6);
+      for (let i = 0; i < 6; i++) blot(g, n, r() * n, h + r() * h * 0.4, 6 + r() * 12, [12, 10, 8], 0.5);
+    });
+  }
+  const GUNENV = new WeakMap();
+  function gunEnv(kit) {
+    let t = GUNENV.get(kit);
+    if (!t) {
+      t = kit.texture(gunEnvCanvas());
+      t.mapping = kit.THREE.EquirectangularReflectionMapping;
+      GUNENV.set(kit, t);
+    }
+    return t;
+  }
+
+  // Wood and bakelite tiles: warm brown on average.
+  const BROWN = new WeakMap();
+  function brownish(src) {
+    if (BROWN.has(src)) return BROWN.get(src);
+    const d = src.getContext('2d').getImageData(0, 0, src.width, src.height).data;
+    let r = 0, g = 0, b = 0;
+    for (let i = 0; i < d.length; i += 16) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
+    const yes = r > g * 1.25 && g > b * 1.05 && r > b * 1.6;
+    BROWN.set(src, yes);
+    return yes;
+  }
+
+  // The same material with the detail maps and baked shading (vertex colours) switched on.
+  const FINE = new WeakMap();
+  function fineMat(kit, m) {
+    // Glass and lenses keep their own clean reflection.
+    if (!m || !m.isMeshStandardMaterial || m.transparent || m.roughness < 0.1) return m;
+    let f = FINE.get(m);
+    if (f) return f;
+    const metal = m.metalness >= 0.4;
+    // Oiled steel and finished wood carry a thin clear film: a sharp highlight over a dark base.
+    const src0 = m.map && m.map.image && m.map.image.getContext ? m.map.image : null;
+    const woody = !metal && src0 && m.roughness < 0.75 && brownish(src0);
+    if (metal || woody) {
+      f = new kit.THREE.MeshPhysicalMaterial();
+      kit.THREE.MeshStandardMaterial.prototype.copy.call(f, m);
+      f.defines = { STANDARD: '', PHYSICAL: '' };
+      f.clearcoat = metal ? 0.35 : 0.3;
+      f.clearcoatRoughness = metal ? 0.3 : 0.42;
+    } else f = m.clone();
+    f.vertexColors = true;
+    const src = m.map && m.map.image && m.map.image.getContext ? m.map.image : null;
+    const D = src ? detailMaps(kit, src, metal) : smudgeTile(kit);
+    f.roughnessMap = D.rough;
+    f.roughness = Math.min(1, m.roughness / 0.8);
+    if (src) { f.bumpMap = D.bump; f.bumpScale = metal ? 1.2 : 1.5; }
+    f.envMap = gunEnv(kit);
+    f.envMapIntensity = metal ? Math.max(1, m.envMapIntensity * 1.4) : Math.max(0.35, m.envMapIntensity);
+    FINE.set(m, f);
+    FINE.set(f, f);
+    return f;
+  }
+
+  // Bakes ambient occlusion and edge wear into vertex colours: a vertex whose outward step lands
+  // inside another part is in a crevice and gathers grime; rounded box edges are rubbed bright
+  // (bare steel on metal, polish on wood and polymer). Then swaps in the fine materials.
+  function finish(kit, root, opts) {
+    const THREE = kit.THREE, o = opts || {};
+    root.updateMatrixWorld(true);
+    const inv = root.matrixWorld.clone().invert();
+    const parts = [];
+    root.traverse((obj) => {
+      if (!obj.isMesh || obj.userData.noFinish) return;
+      const m = new THREE.Matrix4().multiplyMatrices(inv, obj.matrixWorld);
+      if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+      const bb = obj.geometry.boundingBox;
+      parts.push({ obj, m, mi: m.clone().invert(), bb, aabb: bb.clone().applyMatrix4(m) });
+    });
+    const seen = new Set(), p = new THREE.Vector3(), nv = new THREE.Vector3(), q = new THREE.Vector3(), l = new THREE.Vector3(), nm = new THREE.Matrix3();
+    const steps = o.steps || [[0.003, 0.26], [0.009, 0.2], [0.022, 0.12]];
+    const wearK = o.wear === undefined ? 1 : o.wear;
+    for (const P of parts) {
+      const mats = [].concat(P.obj.material);
+      if (!mats.some((m) => m && m.isMeshStandardMaterial && !m.transparent)) continue;
+      let geo = P.obj.geometry;
+      if (seen.has(geo)) geo = P.obj.geometry = geo.clone();
+      seen.add(geo);
+      const pos = geo.attributes.position, nor = geo.attributes.normal;
+      if (!nor) continue;
+      nm.getNormalMatrix(P.m);
+      const metal = mats[0] && mats[0].metalness >= 0.4;
+      const col = new Float32Array(pos.count * 3);
+      const rbox = geo.userData.rbox;
+      // Flat faces made of long slivers or fans would smear a corner's shade across the part.
+      const sliver = geo.type === 'ExtrudeGeometry' ? 'z' : geo.type === 'CircleGeometry' || geo.type === 'ShapeGeometry' ? 'all' : '';
+      for (let i = 0; i < pos.count; i++) {
+        p.fromBufferAttribute(pos, i).applyMatrix4(P.m);
+        nv.fromBufferAttribute(nor, i).applyMatrix3(nm).normalize();
+        let ao = 1;
+        const skip = sliver === 'all' || (sliver === 'z' && Math.abs(nor.getZ(i)) > 0.7);
+        if (!skip) for (const [d, k] of steps) {
+          q.copy(p).addScaledVector(nv, d);
+          for (const Q of parts) {
+            if (Q === P || !Q.aabb.containsPoint(q)) continue;
+            l.copy(q).applyMatrix4(Q.mi);
+            if (Q.bb.containsPoint(l)) { ao -= k; break; }
+          }
+        }
+        let c = Math.max(0.45, ao);
+        if (rbox) {
+          const a = nor.getX(i), b = nor.getY(i), e = nor.getZ(i);
+          const edge = 1 - Math.max(Math.abs(a), Math.abs(b), Math.abs(e));
+          if (edge > 0.05) c *= 1 + (metal ? 0.55 : 0.22) * wearK * Math.min(1, edge * 2.5);
+        }
+        // Grime settles on the underside a touch.
+        c *= 1 - Math.max(0, -nv.y) * 0.08;
+        col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = c;
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      P.obj.material = Array.isArray(P.obj.material) ? P.obj.material.map((m) => fineMat(kit, m)) : fineMat(kit, P.obj.material);
+    }
+    return root;
+  }
+
   // ---------- weapons ----------
 
   // Weapons point along +x with the grip at the origin.
@@ -419,21 +649,21 @@
       (parent || g).add(mesh);
       return mesh;
     };
-    const box = (w, h, d, m, x, y, z, rz, ry) => put(kit.box(w, h, d, T), m, x, y, z, 0, ry || 0, rz || 0);
+    const box = (w, h, d, m, x, y, z, rz, ry) => put(roundBox(kit, w, h, d, T), m, x, y, z, 0, ry || 0, rz || 0);
     // Cylinder along x; r is the back radius, r2 the front.
-    const tube = (r, len, m, x, y, z, r2, seg) => put(kit.cyl(r2 === undefined ? r : r2, r, len, seg || 14, T), m, x, y, z, 0, 0, -Math.PI / 2);
+    const tube = (r, len, m, x, y, z, r2, seg) => put(ringCyl(kit, r2 === undefined ? r : r2, r, len, Math.max(32, (seg || 14) * 2), T), m, x, y, z, 0, 0, -Math.PI / 2);
     // Short cylinder across the gun, for pins and screws.
-    const pin = (r, len, m, x, y, z) => put(new THREE.CylinderGeometry(r, r, len, 8), m, x, y, z, Math.PI / 2, 0, 0);
-    const ring = (r, t, m, x, y, z, arc) => put(new THREE.TorusGeometry(r, t, 6, 16, arc || TAU), m, x, y, z || 0, 0, Math.PI / 2, 0);
+    const pin = (r, len, m, x, y, z) => put(new THREE.CylinderGeometry(r, r, len, 16), m, x, y, z, Math.PI / 2, 0, 0);
+    const ring = (r, t, m, x, y, z, arc) => put(new THREE.TorusGeometry(r, t, 10, 40, arc || TAU), m, x, y, z || 0, 0, Math.PI / 2, 0);
     // Disc facing +x (s 1), -x (s -1) or +-z (axis 'z').
-    const disc = (r, m, x, y, z, s, axis) => put(new THREE.CircleGeometry(r, 14), m, x, y, z, 0, axis === 'z' ? (s > 0 ? 0 : Math.PI) : (s * Math.PI) / 2, 0);
+    const disc = (r, m, x, y, z, s, axis) => put(new THREE.CircleGeometry(r, 32), m, x, y, z, 0, axis === 'z' ? (s > 0 ? 0 : Math.PI) : (s * Math.PI) / 2, 0);
     const prof = (pts, thick, m, z, bev) => {
       const mesh = put(profile(kit, pts, thick, T, bev), [m, L.worn(m)], 0, 0, z || 0);
       return mesh;
     };
     const rod = (a, b, r, m) => {
       const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), dir = B.clone().sub(A);
-      const mesh = put(new THREE.CylinderGeometry(r, r, dir.length(), 8), m, 0, 0, 0);
+      const mesh = put(new THREE.CylinderGeometry(r, r, dir.length(), 14), m, 0, 0, 0);
       mesh.position.copy(A).add(B).multiplyScalar(0.5);
       mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
       return mesh;
@@ -474,7 +704,7 @@
         screw(-0.036, -0.086, s * 0.0186);
       }
       box(0.06, 0.009, 0.032, blued, -0.036, -0.123, 0, -0.15);
-      put(new THREE.TorusGeometry(0.028, 0.0042, 6, 14, Math.PI), frame, 0.042, 0.021, 0, 0, 0, Math.PI);
+      put(new THREE.TorusGeometry(0.028, 0.0042, 12, 28, Math.PI), frame, 0.042, 0.021, 0, 0, 0, Math.PI);
       box(0.006, 0.026, 0.007, bare, 0.034, 0.006, 0, 0.3);
       box(0.013, 0.02, 0.01, blued, -0.05, 0.09, 0, 0.45);
       box(0.038, 0.006, 0.004, blued, 0.035, 0.05, -0.0165);
@@ -519,8 +749,8 @@
       box(0.012, 0.02, 0.004, bare, -0.045, 0.035, -0.0318, 0.5);
       disc(0.0022, white, -0.055, 0.05, -0.0322, -1, 'z');
       disc(0.0022, L.plain(0x8e2a1a, 0.6), -0.035, 0.052, -0.0322, -1, 'z');
-      put(new THREE.TorusGeometry(0.011, 0.0022, 5, 12), bare, -0.094, 0.04, -0.034);
-      put(new THREE.TorusGeometry(0.022, 0.004, 6, 14, Math.PI), poly, 0.05, -0.006, 0, 0, 0, Math.PI);
+      put(new THREE.TorusGeometry(0.011, 0.0022, 10, 24), bare, -0.094, 0.04, -0.034);
+      put(new THREE.TorusGeometry(0.022, 0.004, 12, 28, Math.PI), poly, 0.05, -0.006, 0, 0, 0, Math.PI);
       box(0.006, 0.024, 0.007, bare, 0.044, -0.014, 0, 0.3);
       muzzle = 0.42;
     } else if (type === 'shotgun') {
@@ -532,7 +762,7 @@
         box(0.5, 0.0022, 0.003, wear, 0.37, 0.0864, z * 0.9);
       }
       box(0.54, 0.008, 0.014, blued, 0.36, 0.0885, 0);
-      put(new THREE.SphereGeometry(0.0036, 8, 6), brass, 0.625, 0.0955, 0);
+      put(new THREE.SphereGeometry(0.0036, 14, 10), brass, 0.625, 0.0955, 0);
       box(0.4, 0.012, 0.012, blued, 0.44, 0.043, 0);
       prof([[0.085, 0.018], [0.085, 0.092], [0.0, 0.092], [-0.042, 0.086], [-0.062, 0.062], [-0.066, 0.03], [-0.02, 0.004], [0.05, 0.004]], 0.068, cased);
       pin(0.008, 0.072, bare, 0.078, 0.022, 0);
@@ -549,10 +779,10 @@
         screw(-0.03, 0.045, s * 0.0352);
         screw(0.05, 0.03, s * 0.0352);
       }
-      put(new THREE.TorusGeometry(0.026, 0.004, 6, 14, Math.PI), cased, 0.018, 0.004, 0, 0, 0, Math.PI);
+      put(new THREE.TorusGeometry(0.026, 0.004, 12, 28, Math.PI), cased, 0.018, 0.004, 0, 0, 0, Math.PI);
       for (const x of [0.012, 0.028]) box(0.005, 0.024, 0.006, bare, x, -0.006, 0, 0.25);
-      put(new THREE.TorusGeometry(0.01, 0.002, 5, 12), bare, -0.3, -0.068, 0);
-      put(new THREE.TorusGeometry(0.01, 0.002, 5, 12), bare, 0.28, 0.031, 0);
+      put(new THREE.TorusGeometry(0.01, 0.002, 10, 24), bare, -0.3, -0.068, 0);
+      put(new THREE.TorusGeometry(0.01, 0.002, 10, 24), bare, 0.28, 0.031, 0);
       muzzle = 0.66;
     } else if (type === 'rifle') {
       // Bolt-action hunting rifle with a proper scope in rings.
@@ -565,23 +795,23 @@
       box(0.07, 0.02, 0.004, bore, 0.08, 0.072, 0.0228);
       box(0.06, 0.011, 0.003, bare, 0.08, 0.072, 0.0242);
       rod([-0.03, 0.07, 0.018], [-0.044, 0.046, 0.062], 0.0055, bare);
-      put(new THREE.SphereGeometry(0.012, 10, 8), blued, -0.047, 0.042, 0.066);
+      put(new THREE.SphereGeometry(0.012, 24, 16), blued, -0.047, 0.042, 0.066);
       prof([[0.53, 0.046], [0.24, 0.046], [0.22, 0.058], [-0.07, 0.058], [-0.1, 0.05], [-0.15, 0.035], ['q', -0.2, 0.07, -0.25, 0.078], [-0.43, 0.074], [-0.445, 0.068], [-0.455, -0.09], [-0.44, -0.102], ['q', -0.3, -0.07, -0.16, -0.042], ['q', -0.11, -0.035, -0.085, -0.06], [-0.07, -0.105], [-0.03, -0.112], ['q', -0.02, -0.06, -0.012, -0.02], [0.0, 0.005], [0.12, 0.004], ['q', 0.2, 0.004, 0.3, 0.022], [0.52, 0.03], ['q', 0.535, 0.034, 0.53, 0.046]], 0.052, walnut);
       box(0.022, 0.02, 0.054, L.wood('#211914'), 0.534, 0.038, 0);
       box(0.02, 0.172, 0.056, L.grip('#3b2219', 0.9), -0.462, -0.015, 0, -0.04);
       box(0.13, 0.006, 0.03, blued, 0.06, 0.002, 0);
-      put(new THREE.TorusGeometry(0.024, 0.004, 6, 14, Math.PI), blued, 0.02, 0.002, 0, 0, 0, Math.PI);
+      put(new THREE.TorusGeometry(0.024, 0.004, 12, 28, Math.PI), blued, 0.02, 0.002, 0, 0, 0, Math.PI);
       box(0.006, 0.024, 0.007, bare, 0.016, -0.008, 0, 0.3);
       for (const [x, y] of [[-0.33, -0.088], [0.42, 0.02]]) {
-        put(new THREE.CylinderGeometry(0.004, 0.004, 0.012, 8), bare, x, y - 0.004, 0);
-        put(new THREE.TorusGeometry(0.011, 0.0022, 5, 12), bare, x, y - 0.016, 0);
+        put(new THREE.CylinderGeometry(0.004, 0.004, 0.012, 16), bare, x, y - 0.004, 0);
+        put(new THREE.TorusGeometry(0.011, 0.0022, 10, 24), bare, x, y - 0.016, 0);
       }
       // Scope: tube, saddle with turrets, bells and dark glass.
       tube(0.0165, 0.25, scope, 0.075, 0.14, 0);
       tube(0.021, 0.05, scope, 0.075, 0.14, 0);
-      put(kit.cyl(0.012, 0.012, 0.022, 14, T), scope, 0.075, 0.172, 0);
-      put(kit.cyl(0.0135, 0.0135, 0.011, 16, T), L.grip('#1c1c1c', 0.6), 0.075, 0.188, 0);
-      put(kit.cyl(0.011, 0.011, 0.02, 14, T), scope, 0.075, 0.14, 0.03, Math.PI / 2, 0, 0);
+      put(ringCyl(kit, 0.012, 0.012, 0.022, 28, T), scope, 0.075, 0.172, 0);
+      put(ringCyl(kit, 0.0135, 0.0135, 0.011, 32, T), L.grip('#1c1c1c', 0.6), 0.075, 0.188, 0);
+      put(ringCyl(kit, 0.011, 0.011, 0.02, 28, T), scope, 0.075, 0.14, 0.03, Math.PI / 2, 0, 0);
       tube(0.0165, 0.04, scope, 0.22, 0.14, 0, 0.027);
       tube(0.027, 0.06, scope, 0.27, 0.14, 0);
       ring(0.026, 0.0022, wear, 0.3, 0.14);
@@ -606,7 +836,7 @@
       ring(0.104, 0.006, steel, -0.4, 0.07);
       tube(0.093, 0.03, steel, 0.46, 0.07, 0, 0.093, 20);
       // The round: olive body, tan nose, steel fuse.
-      const head = (pts, m) => put(lathe(kit, pts, T, 18), m, 0, 0.07, 0, 0, 0, -Math.PI / 2);
+      const head = (pts, m) => put(lathe(kit, pts, T, 40), m, 0, 0.07, 0, 0, 0, -Math.PI / 2);
       head([[0.0, 0.47], [0.058, 0.47], [0.06, 0.5], [0.074, 0.53], [0.072, 0.556]], L.paint('#59603c', '#2a2824', 0.7));
       head([[0.072, 0.556], [0.055, 0.58], [0.03, 0.6], [0.012, 0.612], [0.0, 0.613]], L.paint('#9a8a62', '#3a362e', 0.7));
       tube(0.006, 0.016, bare, 0.618, 0.07, 0, 0.004);
@@ -620,10 +850,10 @@
       for (const s of [-1, 1]) put(new THREE.PlaneGeometry(0.2, 0.05), decal, 0.04, 0.07, s * 0.0866, 0, s > 0 ? 0 : Math.PI, 0);
       box(0.1, 0.02, 0.04, steel, 0.0, -0.012, 0);
       prof([[-0.035, -0.012], [0.03, -0.012], ['q', 0.02, -0.06, 0.012, -0.13], [-0.035, -0.138], ['q', -0.036, -0.07, -0.035, -0.012]], 0.044, poly);
-      put(new THREE.TorusGeometry(0.022, 0.0042, 6, 14, Math.PI), steel, 0.054, -0.022, 0, 0, 0, Math.PI);
+      put(new THREE.TorusGeometry(0.022, 0.0042, 12, 28, Math.PI), steel, 0.054, -0.022, 0, 0, 0, Math.PI);
       box(0.006, 0.024, 0.007, bare, 0.048, -0.032, 0, 0.3);
       box(0.05, 0.02, 0.035, steel, 0.24, -0.01, 0);
-      put(kit.cyl(0.019, 0.021, 0.11, 12, T), poly, 0.24, -0.068, 0);
+      put(ringCyl(kit, 0.019, 0.021, 0.11, 24, T), poly, 0.24, -0.068, 0);
       box(0.15, 0.03, 0.07, rubber, -0.16, -0.012, 0);
       // Flip-up sights on the top line: aperture at the back, post with ears in front.
       box(0.03, 0.012, 0.032, steel, 0.0, 0.161, 0);
@@ -633,25 +863,25 @@
       box(0.03, 0.012, 0.032, steel, 0.3, 0.161, 0);
       box(0.004, 0.04, 0.004, steel, 0.3, 0.185, 0);
       for (const s of [-1, 1]) box(0.006, 0.05, 0.004, steel, 0.3, 0.19, s * 0.013);
-      put(new THREE.TorusGeometry(0.014, 0.0025, 5, 12), bare, -0.24, -0.02, 0);
+      put(new THREE.TorusGeometry(0.014, 0.0025, 10, 24), bare, -0.24, -0.02, 0);
       muzzle = 0.6;
     } else {
       // Ray gun: a brass and bakelite contraption with a coil, a dial and a cell under the barrel.
       const copper = L.metal('#9a5a36', 0.36, 0.85), bakelite = L.std('bakelite', { map: L.tex('wood#4a2216', PAINT.wood('#4a2216')), roughness: 0.38, metalness: 0, envMapIntensity: 0.7 });
       const lime = kit.glow(0xc6ff4f);
-      put(lathe(kit, [[0.0, -0.13], [0.03, -0.125], [0.048, -0.1], [0.056, -0.06], [0.056, 0.0], [0.05, 0.06], [0.036, 0.1], [0.026, 0.14]], T, 20), brass, 0, 0.06, 0, 0, 0, -Math.PI / 2);
+      put(lathe(kit, [[0.0, -0.13], [0.03, -0.125], [0.048, -0.1], [0.056, -0.06], [0.056, 0.0], [0.05, 0.06], [0.036, 0.1], [0.026, 0.14]], T, 44), brass, 0, 0.06, 0, 0, 0, -Math.PI / 2);
       for (const x of [-0.06, 0.03]) ring(x < 0 ? 0.057 : 0.052, 0.004, copper, x, 0.06);
       tube(0.017, 0.33, L.metal('#6f706c', 0.4, 0.7), 0.3, 0.06, 0);
       const turns = 10, helix = [];
       for (let i = 0; i <= 90; i++) { const t = i / 90, a = t * turns * TAU; helix.push(new THREE.Vector3(0.15 + t * 0.18, 0.06 + Math.cos(a) * 0.025, Math.sin(a) * 0.025)); }
-      put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(helix), 90, 0.0042, 4), copper, 0, 0, 0);
+      put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(helix), 240, 0.0042, 8), copper, 0, 0, 0);
       for (const x of [0.145, 0.335]) tube(0.031, 0.012, brass, x, 0.06, 0);
       [0.05, 0.044, 0.038].forEach((r, i) => tube(r, 0.006, copper, 0.375 + i * 0.026, 0.06, 0, r, 18));
       for (let i = 0; i < 4; i++) {
         const a = (i / 4) * TAU + 0.4;
         rod([0.44, 0.06 + Math.cos(a) * 0.028, Math.sin(a) * 0.028], [0.505, 0.06 + Math.cos(a) * 0.012, Math.sin(a) * 0.012], 0.0022, brass);
       }
-      put(new THREE.SphereGeometry(0.016, 12, 10), lime, 0.5, 0.06, 0);
+      put(new THREE.SphereGeometry(0.016, 24, 18), lime, 0.5, 0.06, 0);
       // Power cell under the barrel: glass, a lit filament, brass caps and clips.
       const glass = new THREE.MeshStandardMaterial({ color: 0xcfe0c4, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.32, envMap: L.env, envMapIntensity: 1.2, depthWrite: false });
       tube(0.003, 0.1, lime, 0.23, 0.014, 0);
@@ -663,22 +893,23 @@
       for (const x of [-0.06, 0.1]) box(0.008, 0.02, 0.008, brass, x, 0.104, 0);
       for (const s of [-1, 1]) box(0.01, 0.012, 0.005, brass, -0.085, 0.128, s * 0.005);
       box(0.012, 0.008, 0.003, brass, 0.125, 0.126, 0);
-      put(kit.cyl(0.022, 0.022, 0.012, 16, T), brass, -0.035, 0.065, -0.054, Math.PI / 2, 0, 0);
-      put(new THREE.CircleGeometry(0.0185, 18), new THREE.MeshStandardMaterial({ map: kit.texture(dial()), roughness: 0.4, envMap: L.env, envMapIntensity: 0.6 }), -0.035, 0.065, -0.0605, 0, Math.PI, 0);
+      put(ringCyl(kit, 0.022, 0.022, 0.012, 32, T), brass, -0.035, 0.065, -0.054, Math.PI / 2, 0, 0);
+      put(new THREE.CircleGeometry(0.0185, 36), new THREE.MeshStandardMaterial({ map: kit.texture(dial()), roughness: 0.4, envMap: L.env, envMapIntensity: 0.6 }), -0.035, 0.065, -0.0605, 0, Math.PI, 0);
       prof([[0.0, 0.02], [0.03, 0.02], ['q', 0.018, -0.04, 0.022, -0.06], ['q', 0.008, -0.07, 0.014, -0.085], ['q', 0.0, -0.1, 0.004, -0.115], [-0.05, -0.122], ['q', -0.045, -0.06, -0.035, 0.02]], 0.042, bakelite);
       box(0.056, 0.008, 0.044, brass, -0.023, -0.12, 0, -0.12);
-      put(new THREE.TorusGeometry(0.025, 0.004, 6, 14, Math.PI), brass, 0.048, 0.018, 0, 0, 0, Math.PI);
+      put(new THREE.TorusGeometry(0.025, 0.004, 12, 28, Math.PI), brass, 0.048, 0.018, 0, 0, 0, Math.PI);
       box(0.006, 0.026, 0.007, brass, 0.04, 0.008, 0, 0.35);
       const wire = L.cloth('#5a2b1e');
       for (const s of [-1, 1]) {
         const path = new THREE.CatmullRomCurve3([new THREE.Vector3(-0.07, 0.02, s * 0.03), new THREE.Vector3(0.02, -0.01, s * 0.045), new THREE.Vector3(0.12, 0.0, s * 0.03), new THREE.Vector3(0.165, 0.014, s * 0.012)]);
-        put(new THREE.TubeGeometry(path, 14, 0.0035, 4), wire, 0, 0, 0);
+        put(new THREE.TubeGeometry(path, 28, 0.0035, 8), wire, 0, 0, 0);
         for (const x of [-0.1, -0.02, 0.07]) pin(0.004, 0.003, brass, x, 0.06, s * (x < 0 ? 0.0555 : 0.05));
       }
       muzzle = 0.52;
     }
     // Tiny tilt so parts from different makers never sit quite square.
-    g.children.forEach((m) => { if (m.geometry && m.geometry.type === 'BoxGeometry') m.rotation.y += jit(0.006); });
+    g.children.forEach((m) => { if (m.geometry && m.geometry.userData.rbox) m.rotation.y += jit(0.006); });
+    finish(kit, g);
     g.userData.muzzle = muzzle;
     g.userData.height = 0.06;
     // Where the eye lines up when aiming.
@@ -755,19 +986,20 @@
     lip.position.y = 0.07;
     g.add(lip);
     const steel = L.metal('#8a8a84', 0.4, 0.7);
-    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.0055, 6, 14, Math.PI), steel);
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.0055, 12, 32, Math.PI), steel);
     handle.position.set(0, 0.123, 0);
     handle.rotation.x = -0.25;
     g.add(handle);
     for (const s of [-1, 1]) {
-      const lug = new THREE.Mesh(kit.box(0.014, 0.012, 0.018, 0.12), steel);
+      const lug = new THREE.Mesh(roundBox(kit, 0.014, 0.012, 0.018, 0.12), steel);
       lug.position.set(s * 0.048, 0.121, 0);
       g.add(lug);
-      const latch = new THREE.Mesh(kit.box(0.01, 0.042, 0.03, 0.12), L.metal('#7a6a58', 0.5, 0.6));
+      const latch = new THREE.Mesh(roundBox(kit, 0.01, 0.042, 0.03, 0.12), L.metal('#7a6a58', 0.5, 0.6));
       latch.position.set(s * 0.17, 0.06, 0);
       latch.rotation.z = s * 0.05;
       g.add(latch);
     }
+    finish(kit, g, { steps: [[0.008, 0.25], [0.025, 0.15]] });
     return g;
   }
 
