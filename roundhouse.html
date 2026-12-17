@@ -29088,6 +29088,10 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
   // Worth a line-of-sight check: heard through a wall, these go dull.
   const OCCLUDE = new Set(['shot', 'step', 'land', 'jump', 'reload', 'dash', 'charge', 'explosion', 'dry']);
 
+  // No sound rings on for longer than this (seconds), and none is left buzzing or shrill:
+  // long envelopes are cut short, harsh waves are rounded off, the top end is capped.
+  const MAX_DECAY = 1.0, MAX_ATTACK = 0.25, CEILING = 7000, MAX_WET = 0.3;
+
   class Sound {
     constructor() {
       this.ctx = null;
@@ -29119,7 +29123,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
           for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
           // A short stone-yard room: shots and blasts ring off the walls a little.
           try {
-            const n = Math.floor(c.sampleRate * 1.1), ir = c.createBuffer(2, n, c.sampleRate);
+            const n = Math.floor(c.sampleRate * 0.7), ir = c.createBuffer(2, n, c.sampleRate);
             for (let ch = 0; ch < 2; ch++) {
               const b = ir.getChannelData(ch);
               for (let i = 0; i < n; i++) {
@@ -29141,29 +29145,31 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
 
     env(vol, attack, decay, pan, delay) {
       const c = this.ctx;
+      attack = Math.min(attack, MAX_ATTACK);
+      decay = Math.min(decay, MAX_DECAY);
       const t = c.currentTime + (delay || 0);
       const g = c.createGain();
       g.gain.setValueAtTime(0.0001, t);
       g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + attack);
       g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
       let tail = g;
-      if (this.mf > 0) {
-        const f = c.createBiquadFilter();
-        f.type = 'lowpass'; f.frequency.value = this.mf; f.Q.value = 0.5;
-        tail.connect(f); tail = f;
-      }
+      // Muffled by distance or walls, else a soft ceiling so nothing is shrill.
+      const f = c.createBiquadFilter();
+      f.type = 'lowpass'; f.frequency.value = this.mf > 0 ? Math.min(this.mf, CEILING) : CEILING; f.Q.value = 0.5;
+      tail.connect(f); tail = f;
       if (c.createStereoPanner) {
         const p = c.createStereoPanner();
         p.pan.value = RH.clamp(pan == null ? this.pan : pan, -0.9, 0.9);
         tail.connect(p); tail = p;
       }
       tail.connect(this.out);
-      if (this.verb && this.wet > 0.001) {
+      const wet = Math.min(this.wet, MAX_WET);
+      if (this.verb && wet > 0.001) {
         const s = c.createGain();
-        s.gain.value = this.wet;
+        s.gain.value = wet;
         tail.connect(s); s.connect(this.verb);
       }
-      return { g, t, end: t + attack + decay + 0.02 };
+      return { g, t, dec: decay, end: t + attack + decay + 0.02 };
     }
 
     hiss(vol, decay, freq, type, pan, q, delay) {
@@ -29172,7 +29178,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       src.buffer = this.noise;
       const f = this.ctx.createBiquadFilter();
       f.type = type || 'lowpass';
-      f.frequency.value = freq;
+      // A bright hiss is the ugliest part of a noise burst: keep it to a soft shush.
+      f.frequency.value = f.type === 'highpass' ? Math.min(freq, 2800) : freq;
       if (q) f.Q.value = q;
       src.connect(f); f.connect(e.g);
       src.start(e.t, Math.random() * 0.4);
@@ -29185,8 +29192,13 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       const o = this.ctx.createOscillator();
       o.type = type || 'sine';
       o.frequency.setValueAtTime(from, e.t);
-      o.frequency.exponentialRampToValueAtTime(Math.max(20, to), e.t + decay);
-      o.connect(e.g);
+      o.frequency.exponentialRampToValueAtTime(Math.max(20, to), e.t + e.dec);
+      if (o.type === 'sawtooth' || o.type === 'square') {
+        // Round the buzzing harmonics off, so the body stays and the rasp goes.
+        const lp = this.ctx.createBiquadFilter();
+        lp.type = 'lowpass'; lp.frequency.value = RH.clamp(Math.max(from, to) * 2.5, 300, 2400); lp.Q.value = 0.3;
+        o.connect(lp); lp.connect(e.g);
+      } else o.connect(e.g);
       o.start(e.t);
       o.stop(e.end);
       if (this.track) this.track.push(o);
@@ -29315,6 +29327,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     // The Booget bomb's disco beat, beats from..to (123 a minute): four on the floor, open hats on
     // the off-beat, claps on two and four, an octave bass line and a stab every bar. Fades at the end.
     discoBeat(v, pan, from, to) {
+      to = Math.min(to, from + 6);
       const b = 60 / 123, bass = [55, 110, 55, 110, 65.4, 130.8, 49, 98];
       for (let i = from; i < to; i++) {
         const at = 0.18 + i * b, fade = 1 - Math.max(0, i - to + 3) * 0.25;
@@ -29623,7 +29636,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     const voice = { kind, vol, lp, pan, nf, ng, oscs, noise };
     if (kind === 'tank' || kind === 'tel') {
       // Diesel: a low sawtooth chopped by the firing strokes, and the tracks' clatter.
-      voice.a = osc('sawtooth', 0.5); voice.b = osc('square', 0.25);
+      voice.a = osc('sawtooth', 0.4); voice.b = osc('triangle', 0.3);
       const chop = c.createOscillator(); chop.type = 'square';
       const depth = c.createGain(); depth.gain.value = 0.3;
       chop.connect(depth); depth.connect(lp.frequency);
@@ -29633,7 +29646,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         const tn = c.createBufferSource(); tn.buffer = this.noise; tn.loop = true;
         const tf = c.createBiquadFilter(); tf.type = 'bandpass'; tf.frequency.value = 1800; tf.Q.value = 2;
         const tg = c.createGain(); tg.gain.value = 0;
-        const tb = c.createOscillator(); tb.type = 'square';
+        const tb = c.createOscillator(); tb.type = 'triangle';
         const td = c.createGain(); td.gain.value = 0;
         tb.connect(td); td.connect(tg.gain);
         tn.connect(tf); tf.connect(tg); tg.connect(vol);
@@ -29642,7 +29655,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       }
     } else if (kind === 'jet') {
       // Turbine whine, the core's roar and the afterburner's rumble.
-      voice.a = osc('sawtooth', 0.08); voice.b = osc('sine', 0.12);
+      voice.a = osc('triangle', 0.08); voice.b = osc('sine', 0.12);
       const rn = c.createBufferSource(); rn.buffer = this.noise; rn.loop = true;
       const rf = c.createBiquadFilter(); rf.type = 'lowpass'; rf.frequency.value = 260;
       const rg = c.createGain(); rg.gain.value = 0;
@@ -29651,7 +29664,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       Object.assign(voice, { rn, rf, rg });
     } else if (kind === 'drone') {
       // Four props: a buzzing saw and its beat.
-      voice.a = osc('sawtooth', 0.35); voice.b = osc('sawtooth', 0.3);
+      voice.a = osc('triangle', 0.35); voice.b = osc('triangle', 0.3);
     }
     noise.start();
     return voice;
@@ -29715,12 +29728,12 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       } else if (k === 'jet') {
         const thr = v.throttle || 0, ab = v.burner || 0;
         const spool = 0.25 + thr * 0.75;
-        voice.a.frequency.setTargetAtTime(900 + spool * 2600, t, 0.4);
+        voice.a.frequency.setTargetAtTime(500 + spool * 1000, t, 0.4);
         voice.b.frequency.setTargetAtTime(110 + spool * 160, t, 0.4);
         voice.nf.frequency.setTargetAtTime(500 + spool * 1800, t, 0.3);
         voice.ng.gain.setTargetAtTime(0.25 + thr * 0.5, t, 0.3);
         voice.rg.gain.setTargetAtTime(ab * 0.9 + thr * 0.25, t, 0.2);
-        voice.lp.frequency.setTargetAtTime(Math.min(mf || 20000, inside ? 1800 : 6000), t, 0.2);
+        voice.lp.frequency.setTargetAtTime(Math.min(mf || 20000, inside ? 1500 : 3800), t, 0.2);
         // From outside, ahead of a fast jet is quieter than behind (it outruns its noise).
         let ahead = 1;
         if (ear && !inside) {
@@ -29735,7 +29748,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         voice.a.frequency.setTargetAtTime(f * rot, t, 0.08);
         voice.b.frequency.setTargetAtTime(f * rot * 1.02 + 3, t, 0.08);
         voice.nf.frequency.setTargetAtTime(1600, t, 0.2);
-        voice.lp.frequency.setTargetAtTime(Math.min(mf || 20000, 3000), t, 0.1);
+        voice.lp.frequency.setTargetAtTime(Math.min(mf || 20000, 1400), t, 0.1);
         // The pilot hears it from where they stand, faintly, plus a little through the tablet.
         voice.vol.gain.setTargetAtTime(rot * (inside ? 0.05 : 0.09 * far), t, 0.08);
       }
@@ -29762,12 +29775,12 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
   S.vehToneVoice = function () {
     const c = this.ctx;
     if (!c) return null;
-    const o = c.createOscillator(); o.type = 'square'; o.frequency.value = 900;
+    const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = 900;
     const g = c.createGain(); g.gain.value = 0;
-    const lfo = c.createOscillator(); lfo.type = 'square'; lfo.frequency.value = 8;
+    const lfo = c.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 8;
     const am = c.createGain(); am.gain.value = 0;
     lfo.connect(am); am.connect(g.gain);
-    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2400;
+    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1800;
     o.connect(f); f.connect(g); g.connect(this.out);
     o.start(); lfo.start();
     return { o, g, lfo, am };
@@ -29856,9 +29869,9 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     icbm(ev, v, pan, delay) {
       // Ignition: a rising thunder that holds for seconds.
       this.wet = 0.5;
-      this.hiss(0.9 * v, 4.5, 700, 'lowpass', pan, 0, delay);
-      this.hiss(0.5 * v, 5.5, 180, 'lowpass', pan, 0, delay + 0.2);
-      this.tone(0.5 * v, 4.5, 40, 30, 'sawtooth', pan, delay, 0.6);
+      this.hiss(0.9 * v, 1, 700, 'lowpass', pan, 0, delay);
+      this.hiss(0.5 * v, 1, 180, 'lowpass', pan, 0, delay + 0.2);
+      this.tone(0.5 * v, 1, 40, 30, 'sine', pan, delay, 0.25);
     },
     icbmwarn(ev, v, pan, delay, own, game) {
       // The base's siren: everyone hears it, full volume, not placed.

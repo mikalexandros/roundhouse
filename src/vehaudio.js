@@ -33,7 +33,7 @@
     const voice = { kind, vol, lp, pan, nf, ng, oscs, noise };
     if (kind === 'tank' || kind === 'tel') {
       // Diesel: a low sawtooth chopped by the firing strokes, and the tracks' clatter.
-      voice.a = osc('sawtooth', 0.5); voice.b = osc('square', 0.25);
+      voice.a = osc('sawtooth', 0.4); voice.b = osc('triangle', 0.3);
       const chop = c.createOscillator(); chop.type = 'square';
       const depth = c.createGain(); depth.gain.value = 0.3;
       chop.connect(depth); depth.connect(lp.frequency);
@@ -43,7 +43,7 @@
         const tn = c.createBufferSource(); tn.buffer = this.noise; tn.loop = true;
         const tf = c.createBiquadFilter(); tf.type = 'bandpass'; tf.frequency.value = 1800; tf.Q.value = 2;
         const tg = c.createGain(); tg.gain.value = 0;
-        const tb = c.createOscillator(); tb.type = 'square';
+        const tb = c.createOscillator(); tb.type = 'triangle';
         const td = c.createGain(); td.gain.value = 0;
         tb.connect(td); td.connect(tg.gain);
         tn.connect(tf); tf.connect(tg); tg.connect(vol);
@@ -52,7 +52,7 @@
       }
     } else if (kind === 'jet') {
       // Turbine whine, the core's roar and the afterburner's rumble.
-      voice.a = osc('sawtooth', 0.08); voice.b = osc('sine', 0.12);
+      voice.a = osc('triangle', 0.08); voice.b = osc('sine', 0.12);
       const rn = c.createBufferSource(); rn.buffer = this.noise; rn.loop = true;
       const rf = c.createBiquadFilter(); rf.type = 'lowpass'; rf.frequency.value = 260;
       const rg = c.createGain(); rg.gain.value = 0;
@@ -61,7 +61,7 @@
       Object.assign(voice, { rn, rf, rg });
     } else if (kind === 'drone') {
       // Four props: a buzzing saw and its beat.
-      voice.a = osc('sawtooth', 0.35); voice.b = osc('sawtooth', 0.3);
+      voice.a = osc('triangle', 0.35); voice.b = osc('triangle', 0.3);
     }
     noise.start();
     return voice;
@@ -125,12 +125,12 @@
       } else if (k === 'jet') {
         const thr = v.throttle || 0, ab = v.burner || 0;
         const spool = 0.25 + thr * 0.75;
-        voice.a.frequency.setTargetAtTime(900 + spool * 2600, t, 0.4);
+        voice.a.frequency.setTargetAtTime(500 + spool * 1000, t, 0.4);
         voice.b.frequency.setTargetAtTime(110 + spool * 160, t, 0.4);
         voice.nf.frequency.setTargetAtTime(500 + spool * 1800, t, 0.3);
         voice.ng.gain.setTargetAtTime(0.25 + thr * 0.5, t, 0.3);
         voice.rg.gain.setTargetAtTime(ab * 0.9 + thr * 0.25, t, 0.2);
-        voice.lp.frequency.setTargetAtTime(Math.min(mf || 20000, inside ? 1800 : 6000), t, 0.2);
+        voice.lp.frequency.setTargetAtTime(Math.min(mf || 20000, inside ? 1500 : 3800), t, 0.2);
         // From outside, ahead of a fast jet is quieter than behind (it outruns its noise).
         let ahead = 1;
         if (ear && !inside) {
@@ -145,7 +145,7 @@
         voice.a.frequency.setTargetAtTime(f * rot, t, 0.08);
         voice.b.frequency.setTargetAtTime(f * rot * 1.02 + 3, t, 0.08);
         voice.nf.frequency.setTargetAtTime(1600, t, 0.2);
-        voice.lp.frequency.setTargetAtTime(Math.min(mf || 20000, 3000), t, 0.1);
+        voice.lp.frequency.setTargetAtTime(Math.min(mf || 20000, 1400), t, 0.1);
         // The pilot hears it from where they stand, faintly, plus a little through the tablet.
         voice.vol.gain.setTargetAtTime(rot * (inside ? 0.05 : 0.09 * far), t, 0.08);
       }
@@ -172,12 +172,12 @@
   S.vehToneVoice = function () {
     const c = this.ctx;
     if (!c) return null;
-    const o = c.createOscillator(); o.type = 'square'; o.frequency.value = 900;
+    const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = 900;
     const g = c.createGain(); g.gain.value = 0;
-    const lfo = c.createOscillator(); lfo.type = 'square'; lfo.frequency.value = 8;
+    const lfo = c.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 8;
     const am = c.createGain(); am.gain.value = 0;
     lfo.connect(am); am.connect(g.gain);
-    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2400;
+    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1800;
     o.connect(f); f.connect(g); g.connect(this.out);
     o.start(); lfo.start();
     return { o, g, lfo, am };
@@ -266,9 +266,9 @@
     icbm(ev, v, pan, delay) {
       // Ignition: a rising thunder that holds for seconds.
       this.wet = 0.5;
-      this.hiss(0.9 * v, 4.5, 700, 'lowpass', pan, 0, delay);
-      this.hiss(0.5 * v, 5.5, 180, 'lowpass', pan, 0, delay + 0.2);
-      this.tone(0.5 * v, 4.5, 40, 30, 'sawtooth', pan, delay, 0.6);
+      this.hiss(0.9 * v, 1, 700, 'lowpass', pan, 0, delay);
+      this.hiss(0.5 * v, 1, 180, 'lowpass', pan, 0, delay + 0.2);
+      this.tone(0.5 * v, 1, 40, 30, 'sine', pan, delay, 0.25);
     },
     icbmwarn(ev, v, pan, delay, own, game) {
       // The base's siren: everyone hears it, full volume, not placed.

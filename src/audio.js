@@ -8,6 +8,10 @@
   // Worth a line-of-sight check: heard through a wall, these go dull.
   const OCCLUDE = new Set(['shot', 'step', 'land', 'jump', 'reload', 'dash', 'charge', 'explosion', 'dry']);
 
+  // No sound rings on for longer than this (seconds), and none is left buzzing or shrill:
+  // long envelopes are cut short, harsh waves are rounded off, the top end is capped.
+  const MAX_DECAY = 1.0, MAX_ATTACK = 0.25, CEILING = 7000, MAX_WET = 0.3;
+
   class Sound {
     constructor() {
       this.ctx = null;
@@ -39,7 +43,7 @@
           for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
           // A short stone-yard room: shots and blasts ring off the walls a little.
           try {
-            const n = Math.floor(c.sampleRate * 1.1), ir = c.createBuffer(2, n, c.sampleRate);
+            const n = Math.floor(c.sampleRate * 0.7), ir = c.createBuffer(2, n, c.sampleRate);
             for (let ch = 0; ch < 2; ch++) {
               const b = ir.getChannelData(ch);
               for (let i = 0; i < n; i++) {
@@ -61,29 +65,31 @@
 
     env(vol, attack, decay, pan, delay) {
       const c = this.ctx;
+      attack = Math.min(attack, MAX_ATTACK);
+      decay = Math.min(decay, MAX_DECAY);
       const t = c.currentTime + (delay || 0);
       const g = c.createGain();
       g.gain.setValueAtTime(0.0001, t);
       g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + attack);
       g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
       let tail = g;
-      if (this.mf > 0) {
-        const f = c.createBiquadFilter();
-        f.type = 'lowpass'; f.frequency.value = this.mf; f.Q.value = 0.5;
-        tail.connect(f); tail = f;
-      }
+      // Muffled by distance or walls, else a soft ceiling so nothing is shrill.
+      const f = c.createBiquadFilter();
+      f.type = 'lowpass'; f.frequency.value = this.mf > 0 ? Math.min(this.mf, CEILING) : CEILING; f.Q.value = 0.5;
+      tail.connect(f); tail = f;
       if (c.createStereoPanner) {
         const p = c.createStereoPanner();
         p.pan.value = RH.clamp(pan == null ? this.pan : pan, -0.9, 0.9);
         tail.connect(p); tail = p;
       }
       tail.connect(this.out);
-      if (this.verb && this.wet > 0.001) {
+      const wet = Math.min(this.wet, MAX_WET);
+      if (this.verb && wet > 0.001) {
         const s = c.createGain();
-        s.gain.value = this.wet;
+        s.gain.value = wet;
         tail.connect(s); s.connect(this.verb);
       }
-      return { g, t, end: t + attack + decay + 0.02 };
+      return { g, t, dec: decay, end: t + attack + decay + 0.02 };
     }
 
     hiss(vol, decay, freq, type, pan, q, delay) {
@@ -92,7 +98,8 @@
       src.buffer = this.noise;
       const f = this.ctx.createBiquadFilter();
       f.type = type || 'lowpass';
-      f.frequency.value = freq;
+      // A bright hiss is the ugliest part of a noise burst: keep it to a soft shush.
+      f.frequency.value = f.type === 'highpass' ? Math.min(freq, 2800) : freq;
       if (q) f.Q.value = q;
       src.connect(f); f.connect(e.g);
       src.start(e.t, Math.random() * 0.4);
@@ -105,8 +112,13 @@
       const o = this.ctx.createOscillator();
       o.type = type || 'sine';
       o.frequency.setValueAtTime(from, e.t);
-      o.frequency.exponentialRampToValueAtTime(Math.max(20, to), e.t + decay);
-      o.connect(e.g);
+      o.frequency.exponentialRampToValueAtTime(Math.max(20, to), e.t + e.dec);
+      if (o.type === 'sawtooth' || o.type === 'square') {
+        // Round the buzzing harmonics off, so the body stays and the rasp goes.
+        const lp = this.ctx.createBiquadFilter();
+        lp.type = 'lowpass'; lp.frequency.value = RH.clamp(Math.max(from, to) * 2.5, 300, 2400); lp.Q.value = 0.3;
+        o.connect(lp); lp.connect(e.g);
+      } else o.connect(e.g);
       o.start(e.t);
       o.stop(e.end);
       if (this.track) this.track.push(o);
@@ -235,6 +247,7 @@
     // The Booget bomb's disco beat, beats from..to (123 a minute): four on the floor, open hats on
     // the off-beat, claps on two and four, an octave bass line and a stab every bar. Fades at the end.
     discoBeat(v, pan, from, to) {
+      to = Math.min(to, from + 6);
       const b = 60 / 123, bass = [55, 110, 55, 110, 65.4, 130.8, 49, 98];
       for (let i = from; i < to; i++) {
         const at = 0.18 + i * b, fade = 1 - Math.max(0, i - to + 3) * 0.25;
