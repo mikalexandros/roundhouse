@@ -13,7 +13,7 @@
 
   const M = 1 / 40;
   const TAU = Math.PI * 2;
-  const ENV = 0.5;
+  const ENV = 0.42;
 
   // ---------------------------------------------------------------------------------------------
   // Painting
@@ -354,8 +354,8 @@
 
     makeLights() {
       const THREE = this.THREE, scene = this.scene, a = this.arena;
-      scene.add(new THREE.HemisphereLight(0xc8d8ea, 0xa08a66, 0.55));
-      const sun = new THREE.DirectionalLight(0xffe2b8, 4.2);
+      scene.add(new THREE.HemisphereLight(0xc8d8ea, 0xa08a66, 0.46));
+      const sun = new THREE.DirectionalLight(0xffe2b8, 4.4);
       const target = new THREE.Object3D();
       scene.add(target);
       sun.target = target;
