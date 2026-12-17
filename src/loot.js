@@ -141,8 +141,8 @@
       }
       pts.push(new THREE.Vector2(r * 0.62, len / 2 - cap * 0.05));
       pts.push(new THREE.Vector2(0.0001, len / 2 + cap * 0.2));
-      const list = [[new THREE.LatheGeometry(pts, 12)]];
-      const cs = new THREE.SphereGeometry(1, 12, 9);
+      const list = [[new THREE.LatheGeometry(pts, 16)]];
+      const cs = new THREE.SphereGeometry(1, 16, 12);
       for (const s of [-1, 1]) {
         const y = s * (len / 2 - r * 0.2);
         list.push([cs, -r * 0.42, y, 0, 0, 0, 0, r * 0.62, r * 0.56, r * 0.72]);
@@ -165,10 +165,10 @@
       for (let i = 0; i <= N; i++) { const t = i / N; body.push(new THREE.Vector2(r * (0.82 + 0.18 * Math.pow(Math.abs(t - 0.5) * 2, 2)), -r * 0.5 + t * r)); }
       const cone = new THREE.ConeGeometry(1, 1, 7);
       return bake([
-        [new THREE.LatheGeometry(body, 14), 0, 0, 0, 0, 0, Math.PI / 2],
-        [new THREE.TorusGeometry(r * 0.88, r * 0.12, 6, 18), -r * 0.48, 0, 0, 0, Math.PI / 2, 0],
-        [new THREE.TorusGeometry(r * 0.88, r * 0.12, 6, 18), r * 0.48, 0, 0, 0, Math.PI / 2, 0],
-        [new THREE.TorusGeometry(r * 0.52, r * 0.2, 6, 14, Math.PI), 0, r * 0.95, 0, 0, Math.PI / 2, 0],
+        [new THREE.LatheGeometry(body, 20), 0, 0, 0, 0, 0, Math.PI / 2],
+        [new THREE.TorusGeometry(r * 0.88, r * 0.12, 8, 24), -r * 0.48, 0, 0, 0, Math.PI / 2, 0],
+        [new THREE.TorusGeometry(r * 0.88, r * 0.12, 8, 24), r * 0.48, 0, 0, 0, Math.PI / 2, 0],
+        [new THREE.TorusGeometry(r * 0.52, r * 0.2, 8, 20, Math.PI), 0, r * 0.95, 0, 0, Math.PI / 2, 0],
         [cone, -r * 0.55, r * 2.15, 0, 0, 0, 0.55, r * 0.3, r * 1.9, r * 0.22],
         [cone, 0, r * 1.15, r * 1.35, 1.25, 0, 0, r * 0.26, r * 1.4, r * 0.3],
         [cone, 0, r * 1.15, -r * 1.35, -1.25, 0, 0, r * 0.26, r * 1.4, r * 0.3],
@@ -468,8 +468,8 @@
       (parent || g).add(mesh);
       return mesh;
     };
-    const box = (w, h, d, m, x, y, z, rz, parent) => put(kit.box(w, h, d, T), m, x, y, z, 0, 0, rz || 0, parent);
-    const tube = (r, len, m, x, y, z, r2, seg, parent) => put(kit.cyl(r2 === undefined ? r : r2, r, len, seg || 16, T), m, x, y, z, 0, 0, -Math.PI / 2, parent);
+    const box = (w, h, d, m, x, y, z, rz, parent) => put(RH.models.roundBox(kit, w, h, d, T), m, x, y, z, 0, 0, rz || 0, parent);
+    const tube = (r, len, m, x, y, z, r2, seg, parent) => put(RH.models.ringCyl(kit, r2 === undefined ? r : r2, r, len, seg && seg <= 8 ? seg : Math.max(24, (seg || 16) * 2), T), m, x, y, z, 0, 0, -Math.PI / 2, parent);
     const group = (x, y, z, parent) => { const q = new THREE.Group(); q.position.set(x, y, z); (parent || g).add(q); return q; };
     const chrome = L.metal('#c4c8cc', 0.16, 0.92), iron = L.metal('#2a2a2e', 0.55, 0.6), rubber = L.grip('#19181a', 0.88);
     const eyeTex = kit.texture(eyeMap());
@@ -529,7 +529,7 @@
       }
       mesh(K.bake(rails), bone, barrel);
       const ringGeo = K.bake([
-        [new THREE.TorusGeometry(BR, 0.0036, 7, 26), 0, 0, 0, 0, Math.PI / 2, 0],
+        [new THREE.TorusGeometry(BR, 0.0036, 10, 36), 0, 0, 0, 0, Math.PI / 2, 0],
         ...[0, 1, 2].map((k) => { const a = (k / 3) * TAU + Math.PI / 6; return [K.tooth(0.012, true), 0, Math.cos(a) * (BR + 0.006), Math.sin(a) * (BR + 0.006), a, 0, 0]; }),
       ]);
       const glowRing = new THREE.TorusGeometry(BR, 0.007, 6, 26);
@@ -578,7 +578,7 @@
           ribs.push({ hinge, s, i });
         }
       }
-      const soul = mesh(new THREE.SphereGeometry(0.019, 20, 16), soulMat, cage, 0.035, 0.052);
+      const soul = mesh(new THREE.SphereGeometry(0.019, 28, 20), soulMat, cage, 0.035, 0.052);
       const halo = mesh(new THREE.SphereGeometry(0.034, 16, 12), haloMat, cage, 0.035, 0.052);
       const wisps = [];
       for (let i = 0; i < 7; i++) wisps.push({ m: mesh(new THREE.SphereGeometry(0.0038, 6, 5), soulMat, cage), a: Math.random() * TAU, r: 0.02 + Math.random() * 0.012, sp: 2 + Math.random() * 1.5 });
@@ -809,6 +809,7 @@
         if (empty !== wasEmpty) { wasEmpty = empty; mk.v += 2; }
       };
       g.userData.tick(0, {});
+      RH.models.finish(kit, g, { steps: [[0.004, 0.2]] });
       return g;
     }
 
@@ -825,18 +826,18 @@
       const guns = [];
       // Shared by the flank eyes: the eyeball, its lids (caps over the top and bottom that roll
       // shut), and the thin gold lash line on each lid's edge.
-      const flankBall = new THREE.SphereGeometry(0.0185, 28, 20);
+      const flankBall = new THREE.SphereGeometry(0.0185, 36, 26);
       const flankEyeMat = new THREE.MeshStandardMaterial({ map: eyeTex, roughness: 0.12, metalness: 0, emissive: 0x2a2622, envMap: L.env, envMapIntensity: 0.6 });
-      const lidUp = new THREE.SphereGeometry(0.0194, 26, 10, 0, TAU, 0, 0.95);
-      const lidLo = new THREE.SphereGeometry(0.0194, 26, 10, 0, TAU, Math.PI - 0.95, 0.95);
-      const lidEdge = new THREE.TorusGeometry(0.0194 * Math.sin(0.95), 0.0011, 5, 28);
+      const lidUp = new THREE.SphereGeometry(0.0194, 36, 12, 0, TAU, 0, 0.95);
+      const lidLo = new THREE.SphereGeometry(0.0194, 36, 12, 0, TAU, Math.PI - 0.95, 0.95);
+      const lidEdge = new THREE.TorusGeometry(0.0194 * Math.sin(0.95), 0.0011, 8, 36);
       lidEdge.rotateX(Math.PI / 2);
       lidEdge.translate(0, 0.0194 * Math.cos(0.95), 0);
       for (const side of [1, -1]) {
         const z = side * 0.043;
         const gun = group(0, 0, z);
         const slide = group(0, 0, 0, gun);
-        put(kit.box(0.235, 0.044, 0.032, 0.09), slideMats, 0.088, 0.084, 0, 0, 0, 0, slide);
+        put(RH.models.roundBox(kit, 0.235, 0.044, 0.032, 0.09), slideMats, 0.088, 0.084, 0, 0, 0, 0, slide);
         // Cuts along the slide and a chrome rib with sights.
         for (let i = 0; i < 6; i++) for (const s of [-1, 1]) box(0.003, 0.03, 0.002, black, -0.012 + i * 0.006, 0.084, s * 0.0165, 0, slide);
         box(0.21, 0.006, 0.012, chrome, 0.09, 0.109, 0, 0, slide);
@@ -847,49 +848,52 @@
         const flankEyes = [];
         for (const s of [1, -1]) {
           const root = group(0.13, 0.084, s * 0.016, slide);
-          put(new THREE.TorusGeometry(0.0198, 0.0029, 8, 30), gold, 0, 0, 0.0008 * s, 0, 0, 0, root);
+          put(new THREE.TorusGeometry(0.0198, 0.0029, 12, 40), gold, 0, 0, 0.0008 * s, 0, 0, 0, root);
           const glowMat = new THREE.MeshBasicMaterial({ color: 0xffde3a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
           put(new THREE.TorusGeometry(0.0205, 0.0055, 6, 30), glowMat, 0, 0, 0.001 * s, 0, 0, 0, root);
           const holder = group(0, 0, 0, root);
           const ball = new THREE.Mesh(flankBall, flankEyeMat);
+          ball.userData.noFinish = true;
           holder.add(ball);
           holder.rotation.y = -s * Math.PI / 2;
           const up = put(lidUp, black, 0, 0, 0, 0, 0, 0, root);
           const lo = put(lidLo, black, 0, 0, 0, 0, 0, 0, root);
+          up.userData.noFinish = lo.userData.noFinish = true;
           // A gold lash line along each lid's edge.
           put(lidEdge, gold, 0, 0, 0, 0, 0, 0, up);
           put(lidEdge, gold, 0, 0, 0, Math.PI, 0, 0, lo);
           flankEyes.push({ s, holder, ball, up, lo, glowMat });
         }
         // Frame, rail and trigger guard.
-        put(kit.box(0.19, 0.026, 0.03, T), black, 0.062, 0.05, 0, 0, 0, 0, gun);
+        put(RH.models.roundBox(kit, 0.19, 0.026, 0.03, T), black, 0.062, 0.05, 0, 0, 0, 0, gun);
         box(0.06, 0.008, 0.026, chrome, 0.12, 0.035, 0, 0, gun);
-        put(new THREE.TorusGeometry(0.022, 0.0035, 6, 14, Math.PI), chrome, 0.034, 0.034, 0, 0, 0, Math.PI, gun);
+        put(new THREE.TorusGeometry(0.022, 0.0035, 12, 28, Math.PI), chrome, 0.034, 0.034, 0, 0, 0, Math.PI, gun);
         const trig = box(0.005, 0.02, 0.006, chrome, 0.03, 0.03, 0, 0.25, gun);
         // Grip, with the picture in the side panels.
-        put(kit.box(0.05, 0.12, 0.03, 0.09), [rubber, rubber, rubber, rubber, skin, skin], -0.012, -0.012, 0, 0, 0, -0.22, gun);
+        put(RH.models.roundBox(kit, 0.05, 0.12, 0.03, 0.09), [rubber, rubber, rubber, rubber, skin, skin], -0.012, -0.012, 0, 0, 0, -0.22, gun);
         box(0.054, 0.012, 0.032, gold, -0.026, -0.072, 0, -0.22, gun);
         // Barrel and iris muzzle.
         tube(0.0115, 0.03, chrome, 0.218, 0.08, 0, undefined, 14, gun);
         const irisRoot = group(0.234, 0.08, 0, gun);
-        put(new THREE.TorusGeometry(0.0118, 0.0025, 6, 18), gold, 0, 0, 0, 0, Math.PI / 2, 0, irisRoot);
+        put(new THREE.TorusGeometry(0.0118, 0.0025, 10, 32), gold, 0, 0, 0, 0, Math.PI / 2, 0, irisRoot);
         const blades = [];
         for (let i = 0; i < 6; i++) {
           const b = put(new THREE.CircleGeometry(0.0075, 3, 0, Math.PI / 2.4), black, 0, 0, 0.0002, 0, Math.PI / 2, (i / 6) * TAU, irisRoot);
           blades.push(b);
         }
-        const pupil = put(new THREE.CircleGeometry(0.006, 14), new THREE.MeshBasicMaterial({ color: 0x0a0a0a }), 0.0004, 0, 0, 0, Math.PI / 2, 0, irisRoot);
+        const pupil = put(new THREE.CircleGeometry(0.006, 28), new THREE.MeshBasicMaterial({ color: 0x0a0a0a }), 0.0004, 0, 0, 0, Math.PI / 2, 0, irisRoot);
         // Eye tank: glass dome over a live eyeball, its own glow.
         const tank = group(0.0, 0.122, 0, gun);
         const glass = new THREE.MeshStandardMaterial({ color: 0xd8f0ff, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.28, envMap: L.env, envMapIntensity: 1.4, depthWrite: false });
         const fluidMat = new THREE.MeshBasicMaterial({ color: 0x3aa0ff, transparent: true, opacity: 0.22, depthWrite: false });
-        put(new THREE.SphereGeometry(0.021, 18, 12, 0, TAU, 0, Math.PI * 0.62), glass, 0, 0, 0, 0, 0, 0, tank);
-        put(new THREE.SphereGeometry(0.019, 14, 10), fluidMat, 0, 0, 0, 0, 0, 0, tank);
-        put(kit.cyl(0.023, 0.024, 0.008, 18, T), gold, 0, -0.012, 0, 0, 0, 0, tank);
+        put(new THREE.SphereGeometry(0.021, 32, 16, 0, TAU, 0, Math.PI * 0.62), glass, 0, 0, 0, 0, 0, 0, tank);
+        put(new THREE.SphereGeometry(0.019, 24, 16), fluidMat, 0, 0, 0, 0, 0, 0, tank);
+        put(RH.models.ringCyl(kit, 0.023, 0.024, 0.008, 36, T), gold, 0, -0.012, 0, 0, 0, 0, tank);
         const lid = group(-0.02, 0.016, 0, tank);
-        put(new THREE.SphereGeometry(0.0222, 14, 6, 0, TAU, 0, 0.5), gold, 0.02, -0.016, 0, 0, 0, 0, lid);
-        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.0135, 18, 12), new THREE.MeshStandardMaterial({ map: eyeTex, roughness: 0.2, emissive: 0x262420 }));
+        put(new THREE.SphereGeometry(0.0222, 28, 8, 0, TAU, 0, 0.5), gold, 0.02, -0.016, 0, 0, 0, 0, lid);
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.0135, 28, 20), new THREE.MeshStandardMaterial({ map: eyeTex, roughness: 0.2, emissive: 0x262420 }));
         // The iris (u = 0.5 of the map) already faces +x on a sphere.
+        eye.userData.noFinish = true;
         const eyeHolder = group(0, 0, 0, tank);
         eyeHolder.add(eye);
         guns.push({ gun, slide, blades, pupil, tank, lid, eyeHolder, eye, fluidMat, trig, side, flankEyes,
@@ -903,11 +907,11 @@
         const zc = 0.043 - t * 0.086;
         coil.push(new THREE.Vector3(-0.04 - sag * 0.018 + Math.cos(a) * 0.006, -0.07 - sag * 0.05 + Math.sin(a) * 0.006, zc));
       }
-      put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(coil), 320, 0.0019, 5), L.plain(0xffde3a, 0.5, 0), 0, 0, 0);
+      put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(coil), 480, 0.0019, 7), L.plain(0xffde3a, 0.5, 0), 0, 0, 0);
       // Gold clamp joining the guns under the barrels, and the antenna with its signal bars.
       box(0.03, 0.02, 0.116, gold, 0.15, 0.04, 0);
-      put(kit.cyl(0.002, 0.003, 0.07, 6, T), chrome, -0.035, 0.14, -0.043, 0, 0, -0.35);
-      put(new THREE.SphereGeometry(0.0045, 8, 6), L.plain(0xff3a2a, 0.4, 0), -0.047, 0.173, -0.043);
+      put(RH.models.ringCyl(kit, 0.002, 0.003, 0.07, 10, T), chrome, -0.035, 0.14, -0.043, 0, 0, -0.35);
+      put(new THREE.SphereGeometry(0.0045, 14, 10), L.plain(0xff3a2a, 0.4, 0), -0.047, 0.173, -0.043);
       const bars = [];
       for (let i = 0; i < 3; i++) {
         const m = new THREE.MeshBasicMaterial({ color: 0x2a2410 });
@@ -998,6 +1002,7 @@
         bars.forEach((m, i) => m.color.setHex(i < link ? 0xffde3a : 0x2a2410));
       };
       g.userData.tick(0, {});
+      RH.models.finish(kit, g, { flat: [skin] });
       return g;
     }
 
@@ -1012,10 +1017,10 @@
       const inner = group(0, 0, 0, bottle);
       inner.rotation.z = -Math.PI / 2;
       const outline = [[0.0, -0.105], [0.034, -0.105], [0.039, -0.098], [0.04, -0.09], [0.04, 0.035], [0.037, 0.055], [0.027, 0.075], [0.017, 0.092], [0.0145, 0.108], [0.0145, 0.128], [0.017, 0.131], [0.017, 0.139], [0.0, 0.139]];
-      put(new THREE.LatheGeometry(outline.map((p) => new THREE.Vector2(p[0], p[1])), 24), glass, 0, 0, 0, 0, 0, 0, inner);
+      put(new THREE.LatheGeometry(outline.map((p) => new THREE.Vector2(p[0], p[1])), 48), glass, 0, 0, 0, 0, 0, 0, inner);
       // The powder: a shorter glowing core that sloshes.
       const fill = group(0, -0.02, 0, inner);
-      const powder = put(new THREE.CylinderGeometry(0.034, 0.035, 0.13, 18), glowMat, 0, 0, 0, 0, 0, 0, fill);
+      const powder = put(new THREE.CylinderGeometry(0.034, 0.035, 0.13, 36), glowMat, 0, 0, 0, 0, 0, 0, fill);
       const bubbles = [];
       for (let i = 0; i < 7; i++) {
         const b = put(new THREE.SphereGeometry(0.003 + (i % 3) * 0.0012, 6, 5), new THREE.MeshBasicMaterial({ color: 0xffffff }), 0, 0, 0, 0, 0, 0, inner);
@@ -1023,21 +1028,21 @@
       }
       // Label with the name, and gold foil round the neck.
       const label = new THREE.MeshStandardMaterial({ map: kit.texture(bottleLabel()), roughness: 0.7 });
-      put(new THREE.CylinderGeometry(0.0408, 0.0408, 0.075, 28, 1, true), label, 0, -0.03, 0, 0, Math.PI / 2, 0, inner);
-      put(new THREE.CylinderGeometry(0.0175, 0.028, 0.028, 18, 1, true), L.metal('#d9b24a', 0.25, 0.95), 0, 0.083, 0, 0, 0, 0, inner);
+      put(new THREE.CylinderGeometry(0.0408, 0.0408, 0.075, 48, 1, true), label, 0, -0.03, 0, 0, Math.PI / 2, 0, inner);
+      put(new THREE.CylinderGeometry(0.0175, 0.028, 0.028, 40, 1, true), L.metal('#d9b24a', 0.25, 0.95), 0, 0.083, 0, 0, 0, 0, inner);
       // Swing-top: the stopper hinges on the wire at the lip.
       const hinge = group(0, 0.131, 0.0, inner);
       const cap = group(0, 0, 0, hinge);
       const ceramic = L.plain(0xf4f0e6, 0.35, 0), seal = L.plain(0xc8281e, 0.6, 0), wire = L.metal('#b9bcc0', 0.3, 0.9);
-      put(kit.cyl(0.0125, 0.015, 0.016, 16, T), ceramic, 0, 0.016, 0, 0, 0, 0, cap);
-      put(new THREE.SphereGeometry(0.0125, 14, 8, 0, TAU, 0, Math.PI / 2), ceramic, 0, 0.024, 0, 0, 0, 0, cap);
-      put(kit.cyl(0.0165, 0.0165, 0.004, 16, T), seal, 0, 0.007, 0, 0, 0, 0, cap);
+      put(RH.models.ringCyl(kit, 0.0125, 0.015, 0.016, 32, T), ceramic, 0, 0.016, 0, 0, 0, 0, cap);
+      put(new THREE.SphereGeometry(0.0125, 32, 10, 0, TAU, 0, Math.PI / 2), ceramic, 0, 0.024, 0, 0, 0, 0, cap);
+      put(RH.models.ringCyl(kit, 0.0165, 0.0165, 0.004, 32, T), seal, 0, 0.007, 0, 0, 0, 0, cap);
       for (const s of [-1, 1]) {
-        put(new THREE.TorusGeometry(0.018, 0.0012, 4, 12, Math.PI * 0.8), wire, 0, 0.012, s * 0.016, 0, s > 0 ? 0 : Math.PI, Math.PI * 0.6, cap);
-        put(kit.cyl(0.0012, 0.0012, 0.04, 4, T), wire, 0, 0.112, s * 0.0165, 0.1 * s, 0, 0, inner);
+        put(new THREE.TorusGeometry(0.018, 0.0012, 6, 24, Math.PI * 0.8), wire, 0, 0.012, s * 0.016, 0, s > 0 ? 0 : Math.PI, Math.PI * 0.6, cap);
+        put(RH.models.ringCyl(kit, 0.0012, 0.0012, 0.04, 8, T), wire, 0, 0.112, s * 0.0165, 0.1 * s, 0, 0, inner);
       }
       const lever = group(0, 0.094, 0, inner);
-      put(new THREE.TorusGeometry(0.019, 0.0015, 4, 14, Math.PI), wire, 0, 0, 0, Math.PI / 2, 0, 0, lever);
+      put(new THREE.TorusGeometry(0.019, 0.0015, 6, 28, Math.PI), wire, 0, 0, 0, Math.PI / 2, 0, 0, lever);
       let lastShot = null, lastDraw = null, slosh = 0, sloshV = 0, prevMove = 0, flick = 1;
       g.userData.muzzle = 0.18;
       g.userData.height = 0.03;
@@ -1073,6 +1078,7 @@
         }
       };
       g.userData.tick(0, {});
+      RH.models.finish(kit, g, { flat: [label] });
       return g;
     }
 
@@ -1129,9 +1135,9 @@
       }
       // Chrome cap, hanging loop, and the pull ring on a short link.
       const cap = group(0, R * 0.96, 0, holder);
-      put(kit.cyl(R * 0.24, R * 0.3, R * 0.16, 16, T), chrome, 0, 0, 0, 0, 0, 0, cap);
-      put(kit.cyl(R * 0.1, R * 0.12, R * 0.12, 10, T), chrome, 0, R * 0.13, 0, 0, 0, 0, cap);
-      put(new THREE.TorusGeometry(R * 0.11, R * 0.025, 6, 16), chrome, 0, R * 0.28, 0, 0, 0, 0, cap);
+      put(RH.models.ringCyl(kit, R * 0.24, R * 0.3, R * 0.16, 32, T), chrome, 0, 0, 0, 0, 0, 0, cap);
+      put(RH.models.ringCyl(kit, R * 0.1, R * 0.12, R * 0.12, 24, T), chrome, 0, R * 0.13, 0, 0, 0, 0, cap);
+      put(new THREE.TorusGeometry(R * 0.11, R * 0.025, 10, 28), chrome, 0, R * 0.28, 0, 0, 0, 0, cap);
       // Small neon pips round the cap.
       const pips = [];
       for (let i = 0; i < 6; i++) {
@@ -1139,8 +1145,8 @@
         pips.push(put(new THREE.SphereGeometry(R * 0.035, 6, 4), add(NEON[i % NEON.length], 1), Math.cos(a) * R * 0.27, R * 0.02, Math.sin(a) * R * 0.27, 0, 0, 0, cap));
       }
       const pull = group(R * 0.16, R * 0.28, 0, cap);
-      put(new THREE.TorusGeometry(R * 0.26, R * 0.03, 6, 22), L.metal('#e8c45a', 0.22, 0.95), R * 0.26, 0, 0, Math.PI / 2 * 0.25, 0, 0, pull);
-      put(kit.cyl(R * 0.02, R * 0.02, R * 0.12, 5, T), chrome, 0, 0, 0, 0, 0, Math.PI / 2, pull);
+      put(new THREE.TorusGeometry(R * 0.26, R * 0.03, 10, 36), L.metal('#e8c45a', 0.22, 0.95), R * 0.26, 0, 0, Math.PI / 2 * 0.25, 0, 0, pull);
+      put(RH.models.ringCyl(kit, R * 0.02, R * 0.02, R * 0.12, 10, T), chrome, 0, 0, 0, 0, 0, Math.PI / 2, pull);
       let lastShot = null, lastDraw = null, boot = 1, spin = 0, wob = 0, hue = 0, hueT = 0, glintT = 0, strobe = 0;
       g.userData.muzzle = 0.16;
       g.userData.height = 0.035;
@@ -1202,6 +1208,7 @@
         }
       };
       g.userData.tick(0, {});
+      RH.models.finish(kit, g);
       return g;
     }
 
@@ -1218,7 +1225,7 @@
       box(0.18, 0.012, 0.078, ice, -0.005, 0.085, 0);
       box(0.05, 0.13, 0.046, rubber, -0.035, -0.04, 0, -0.22);
       box(0.054, 0.014, 0.05, ice, -0.05, -0.104, 0, -0.22);
-      put(new THREE.TorusGeometry(0.026, 0.004, 6, 14, Math.PI), chrome, 0.028, 0.0, 0, 0, 0, Math.PI);
+      put(new THREE.TorusGeometry(0.026, 0.004, 12, 28, Math.PI), chrome, 0.028, 0.0, 0, 0, 0, Math.PI);
       const trig = box(0.006, 0.024, 0.007, chrome, 0.024, -0.004, 0, 0.3);
       box(0.012, 0.016, 0.006, iron, -0.085, 0.1, 0);
       // Cells: lit while there is a howl in them.
@@ -1235,8 +1242,8 @@
       for (const s of [-1, 1]) {
         const holder = group(-0.01, 0.045, s * 0.038);
         holder.rotation.y = s > 0 ? 0 : Math.PI;
-        put(new THREE.CylinderGeometry(0.045, 0.045, 0.006, 28), chrome, 0, 0, -0.002, Math.PI / 2, 0, 0, holder);
-        put(new THREE.CircleGeometry(0.041, 32), face, 0, 0, 0.0015, 0, 0, 0, holder);
+        put(new THREE.CylinderGeometry(0.045, 0.045, 0.006, 48), chrome, 0, 0, -0.002, Math.PI / 2, 0, 0, holder);
+        put(new THREE.CircleGeometry(0.041, 48), face, 0, 0, 0.0015, 0, 0, 0, holder);
       }
       // The head.
       const head = group(0.33, 0.06, 0);
@@ -1254,13 +1261,13 @@
       const eyeMat = new THREE.MeshBasicMaterial({ color: 0x5fd8ff });
       const eyes = [];
       for (const s of [-1, 1]) {
-        eyes.push(put(new THREE.SphereGeometry(0.0095, 10, 8), eyeMat, 0.06, 0.016, s * 0.028, 0, 0, 0, head));
+        eyes.push(put(new THREE.SphereGeometry(0.0095, 16, 12), eyeMat, 0.06, 0.016, s * 0.028, 0, 0, 0, head));
         box(0.03, 0.008, 0.014, deep, 0.062, 0.03, s * 0.028, s * 0.0, head).rotation.x = s * 0.45;
       }
       // Jaws pivot just behind the cheeks.
       const upper = group(0.05, 0.0, 0, head);
       angular(0.04, 0.018, 0.12, snow, 0.06, 0.006, 0, upper).scale.set(1, 1, 0.75);
-      put(new THREE.SphereGeometry(0.014, 10, 8), deep, 0.122, 0.012, 0, 0, 0, 0, upper);
+      put(new THREE.SphereGeometry(0.014, 16, 12), deep, 0.122, 0.012, 0, 0, 0, 0, upper);
       const lower = group(0.05, -0.012, 0, head);
       angular(0.03, 0.014, 0.1, pale, 0.05, -0.008, 0, lower).scale.set(1, 0.7, 0.7);
       for (let i = 0; i < 4; i++) {
@@ -1271,14 +1278,14 @@
       }
       // The core of light inside the mouth.
       const coreMat = new THREE.MeshBasicMaterial({ color: 0x9ae8ff, transparent: true, opacity: 0.95 });
-      const core = put(new THREE.SphereGeometry(0.03, 16, 12), coreMat, 0.08, -0.004, 0, 0, 0, 0, head);
+      const core = put(new THREE.SphereGeometry(0.03, 24, 18), coreMat, 0.08, -0.004, 0, 0, 0, 0, head);
       // Ears: navy with a pale inside, hinged at the base.
       const ears = [];
       for (const s of [-1, 1]) {
         const ear = group(-0.012, 0.05, s * 0.032, head);
         const shape = new THREE.Shape();
         shape.moveTo(-0.025, 0); shape.lineTo(0.022, 0); shape.lineTo(-0.012, 0.075); shape.closePath();
-        const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 1 });
+        const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 2 });
         geo.translate(0, 0, -0.004);
         put(geo, navy, 0, 0, 0, 0, 0, 0, ear);
         const inside = new THREE.Shape();
@@ -1348,6 +1355,7 @@
         });
       };
       g.userData.tick(0, {});
+      RH.models.finish(kit, g);
       return g;
     }
   }

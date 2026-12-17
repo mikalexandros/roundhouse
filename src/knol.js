@@ -49,8 +49,8 @@
       (parent || g).add(mesh);
       return mesh;
     };
-    const box = (w, h, d, m, x, y, z, rz, parent) => add(kit.box(w, h, d, T), m, x, y, z, 0, 0, rz, parent);
-    const tube = (r, len, m, x, y, z, r2, parent) => add(kit.cyl(r2 === undefined ? r : r2, r, len, 18, T), m, x, y, z, 0, 0, -Math.PI / 2, parent);
+    const box = (w, h, d, m, x, y, z, rz, parent) => add(RH.models.roundBox(kit, w, h, d, T), m, x, y, z, 0, 0, rz, parent);
+    const tube = (r, len, m, x, y, z, r2, parent) => add(RH.models.ringCyl(kit, r2 === undefined ? r : r2, r, len, 36, T), m, x, y, z, 0, 0, -Math.PI / 2, parent);
     // Hex bolt head facing 'y', '+z' or '-z'; each one turned a little differently.
     const rnd = RH.rng(4242);
     const bolt = (x, y, z, dir, size, parent) => {
@@ -59,7 +59,7 @@
       if (dir !== 'y') b.rotation.x = dir === '-z' ? -Math.PI / 2 : Math.PI / 2;
       return b;
     };
-    const hoop = (r, t, m, x, y) => add(new THREE.TorusGeometry(r, t, 8, 28), m, x, y, 0, 0, Math.PI / 2);
+    const hoop = (r, t, m, x, y) => add(new THREE.TorusGeometry(r, t, 12, 44), m, x, y, 0, 0, Math.PI / 2);
     // A flat side-on shape given some thickness.
     const slab = (draw, depth, m, z) => {
       const s = new THREE.Shape();
@@ -117,30 +117,30 @@
     tube(0.03, 0.03, white, 0.048, -0.004, 0, undefined, cam);
     tube(0.022, 0.036, iron, 0.052, -0.004, 0, undefined, cam);
     const lens = new THREE.MeshBasicMaterial({ color: 0xff3020 });
-    add(new THREE.CircleGeometry(0.014, 18), lens, 0.0715, -0.004, 0, 0, Math.PI / 2, 0, cam);
+    add(new THREE.CircleGeometry(0.014, 32), lens, 0.0715, -0.004, 0, 0, Math.PI / 2, 0, cam);
     // Viewfinder screen facing the shooter.
     add(new THREE.PlaneGeometry(0.064, 0.04), glow(0x200608), -0.0362, -0.008, 0.012, 0, -Math.PI / 2, 0, cam);
-    add(new THREE.RingGeometry(0.01, 0.013, 24), hot, -0.0368, -0.008, 0.012, 0, -Math.PI / 2, 0, cam);
+    add(new THREE.RingGeometry(0.01, 0.013, 40), hot, -0.0368, -0.008, 0.012, 0, -Math.PI / 2, 0, cam);
     // Knurled focus ring, shutter button, strap lugs and the screws holding the shell.
-    add(kit.cyl(0.026, 0.026, 0.01, 20, T), rubber, 0.06, -0.004, 0, 0, 0, -Math.PI / 2, cam);
-    add(new THREE.CylinderGeometry(0.007, 0.007, 0.008, 10), chrome, 0.015, 0.04, 0.036, 0, 0, 0, cam);
+    add(RH.models.ringCyl(kit, 0.026, 0.026, 0.01, 40, T), rubber, 0.06, -0.004, 0, 0, 0, -Math.PI / 2, cam);
+    add(new THREE.CylinderGeometry(0.007, 0.007, 0.008, 20), chrome, 0.015, 0.04, 0.036, 0, 0, 0, cam);
     for (const s of [-1, 1]) {
-      add(new THREE.TorusGeometry(0.006, 0.0018, 4, 8), chrome, -0.01, 0.026, s * 0.061, 0, 0, 0, cam);
+      add(new THREE.TorusGeometry(0.006, 0.0018, 8, 16), chrome, -0.01, 0.026, s * 0.061, 0, 0, 0, cam);
       for (const x of [-0.026, 0.026]) bolt(x, -0.026, s * 0.0595, s > 0 ? '+z' : '-z', 0.0035, cam);
     }
 
     // Barrel and flared muzzle.
     tube(0.052, 0.15, chrome, 0.44, 0.055, 0);
     for (let i = 0; i < 3; i++) hoop(0.064, 0.011, i === 1 ? white : red, 0.405 + i * 0.045, 0.055);
-    add(kit.cyl(0.108, 0.062, 0.11, 24, T, true), L.both(red), 0.555, 0.055, 0, 0, 0, -Math.PI / 2);
+    add(RH.models.ringCyl(kit, 0.108, 0.062, 0.11, 48, T, true), L.both(red), 0.555, 0.055, 0, 0, 0, -Math.PI / 2);
     hoop(0.108, 0.012, white, 0.61, 0.055);
     hoop(0.07, 0.006, hot, 0.575, 0.055);
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-      add(new THREE.ConeGeometry(0.016, 0.09, 8), chrome, 0.625, 0.055 + Math.sin(a) * 0.104, Math.cos(a) * 0.104, 0, 0, -Math.PI / 2);
+      add(new THREE.ConeGeometry(0.016, 0.09, 16), chrome, 0.625, 0.055 + Math.sin(a) * 0.104, Math.cos(a) * 0.104, 0, 0, -Math.PI / 2);
     }
     const coreMat = new THREE.MeshBasicMaterial({ color: 0xff5a30 });
-    const core = add(new THREE.SphereGeometry(0.05, 16, 12), coreMat, 0.55, 0.055, 0);
+    const core = add(new THREE.SphereGeometry(0.05, 24, 18), coreMat, 0.55, 0.055, 0);
 
     // Engine: finned block, pistons, flywheels and twin exhausts.
     box(0.17, 0.07, 0.09, iron, 0.27, -0.035, 0);
@@ -157,9 +157,9 @@
       const wheel = new THREE.Group();
       wheel.position.set(-0.11, 0.045, s * 0.066);
       g.add(wheel);
-      add(new THREE.TorusGeometry(0.05, 0.009, 8, 26), chrome, 0, 0, 0, 0, 0, 0, wheel);
+      add(new THREE.TorusGeometry(0.05, 0.009, 12, 40), chrome, 0, 0, 0, 0, 0, 0, wheel);
       for (let i = 0; i < 3; i++) box(0.098, 0.012, 0.008, white, 0, 0, 0, (i * Math.PI) / 3, wheel);
-      add(new THREE.CylinderGeometry(0.017, 0.017, 0.022, 12), red, 0, 0, 0, Math.PI / 2, 0, 0, wheel);
+      add(new THREE.CylinderGeometry(0.017, 0.017, 0.022, 24), red, 0, 0, 0, Math.PI / 2, 0, 0, wheel);
       wheels.push(wheel);
 
       const pipe = new THREE.CatmullRomCurve3([
@@ -168,18 +168,18 @@
         new THREE.Vector3(-0.14, -0.015, s * 0.078),
         new THREE.Vector3(-0.27, 0.075, s * 0.062),
       ]);
-      add(new THREE.TubeGeometry(pipe, 20, 0.016, 10), chrome, 0, 0, 0);
-      add(new THREE.TorusGeometry(0.019, 0.006, 6, 14), iron, -0.27, 0.075, s * 0.062, 0, Math.PI / 2, -0.6);
+      add(new THREE.TubeGeometry(pipe, 40, 0.016, 16), chrome, 0, 0, 0);
+      add(new THREE.TorusGeometry(0.019, 0.006, 10, 24), iron, -0.27, 0.075, s * 0.062, 0, Math.PI / 2, -0.6);
     }
 
     // Bolts where the stroke is fixed to the frame, both sides.
     for (const s of [-1, 1]) {
       for (const [x, y] of [[-0.19, 0.06], [-0.1, 0.095], [0.2, 0.1], [0.36, 0.065], [0.33, 0.0], [-0.22, -0.055]]) bolt(x, y, s * 0.0575, s > 0 ? '+z' : '-z');
       // Spark plug and its lead on each cylinder.
-      add(new THREE.CylinderGeometry(0.008, 0.008, 0.024, 8), ceramic, 0.22, 0.05, s * 0.072);
+      add(new THREE.CylinderGeometry(0.008, 0.008, 0.024, 16), ceramic, 0.22, 0.05, s * 0.072);
       add(new THREE.CylinderGeometry(0.005, 0.005, 0.012, 6), chrome, 0.22, 0.067, s * 0.072);
       const lead = new THREE.CatmullRomCurve3([new THREE.Vector3(0.22, 0.072, s * 0.072), new THREE.Vector3(0.18, 0.1, s * 0.09), new THREE.Vector3(0.1, 0.09, s * 0.068)]);
-      add(new THREE.TubeGeometry(lead, 10, 0.0032, 5), deep, 0, 0, 0);
+      add(new THREE.TubeGeometry(lead, 20, 0.0032, 8), deep, 0, 0, 0);
     }
     for (let i = 0; i < 3; i++) bolt(0.2 + i * 0.07, -0.072, 0, 'y', 0.006).rotation.x = Math.PI;
 
@@ -198,7 +198,7 @@
     box(0.05, 0.1, 0.05, rubber, 0.25, -0.115, 0);
     for (let i = 0; i < 4; i++) box(0.054, 0.006, 0.054, rubber, 0.25, -0.08 - i * 0.022, 0);
     box(0.062, 0.018, 0.058, red, 0.25, -0.168, 0);
-    add(new THREE.TorusGeometry(0.038, 0.006, 6, 16, Math.PI), iron, 0.04, -0.028, 0, 0, 0, Math.PI);
+    add(new THREE.TorusGeometry(0.038, 0.006, 12, 32, Math.PI), iron, 0.04, -0.028, 0, 0, 0, Math.PI);
 
     // The mark: a medallion standing proud of each side, and one facing the shooter.
     const face = new THREE.MeshBasicMaterial({ map: kit.texture(badge()), transparent: true, alphaTest: 0.5 });
@@ -208,7 +208,7 @@
       holder.rotation.y = turn;
       g.add(holder);
       add(new THREE.CylinderGeometry(r * 1.2, r * 1.2, 0.016, 32), chrome, 0, 0, -0.009, Math.PI / 2, 0, 0, holder);
-      add(new THREE.TorusGeometry(r * 1.2, 0.004, 6, 32), L.worn(chrome), 0, 0, -0.001, 0, 0, 0, holder);
+      add(new THREE.TorusGeometry(r * 1.2, 0.004, 10, 48), L.worn(chrome), 0, 0, -0.001, 0, 0, 0, holder);
       add(new THREE.CircleGeometry(r, 40), face, 0, 0, 0.001, 0, 0, 0, holder);
       const n = r > 0.08 ? 8 : 5;
       for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + 0.2; bolt(Math.cos(a) * r * 1.11, Math.sin(a) * r * 1.11, 0.0, '+z', r > 0.08 ? 0.0055 : 0.004, holder); }
@@ -236,6 +236,7 @@
       gauge.forEach((m, i) => m.color.setHex(ready * 5 >= i + 1 ? (running ? 0xff7040 : 0xfff0e8) : 0x3a0a0c));
     };
     g.userData.animate(0, 1, 0);
+    RH.models.finish(kit, g);
     return g;
   }
 
