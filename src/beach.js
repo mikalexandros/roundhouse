@@ -617,6 +617,7 @@
       this.grass();
       this.shafts();
       this.props = this.makeProps();
+      if (RH.props) RH.props.dress('beach', this);
     }
 
     // ---- materials ----

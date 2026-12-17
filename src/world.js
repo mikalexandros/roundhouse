@@ -421,6 +421,7 @@
       this.deck = arena.turntable ? this.turntable(kit, B, build) : null;
       this.props = this.makeProps(kit);
       this.warning = arena.turntable ? this.warningLamps(kit) : [];
+      if (RH.props) RH.props.dress('roundhouse', this);
     }
 
     // Half the yard's lamps died years ago. Lamps come in mirrored pairs, so pick by pair and

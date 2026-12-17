@@ -233,6 +233,7 @@
       B.build(scene);
       G.build(scene, false);
       this.props = this.makeProps();
+      if (RH.props) RH.props.dress('base', this);
     }
 
     // ---- materials ----
