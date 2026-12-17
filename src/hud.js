@@ -29,14 +29,16 @@
 .pane .cross i { transition: background-color .12s; }
 .pane .cross.hot i { background: #fff; }
 .pane .feed { zoom: var(--hs, 1); position: absolute; top: 146px; left: calc(12px + var(--ix, 0px)); display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
-.pane.p1 .feed { left: auto; right: calc(12px + var(--ix, 0px)); align-items: flex-end; }
+.pane.right .feed { left: auto; right: calc(12px + var(--ix, 0px)); align-items: flex-end; }
 .pane.narrow .feed, .pane.short .feed { top: 108px; }
 .pane .feed div { white-space: nowrap; background: var(--iron); border-left: 3px solid var(--team); padding: 5px 9px; font: 600 14px/1 var(--ui); letter-spacing: .05em; color: #d8d0c0; text-transform: uppercase; }
-.pane.p1 .feed div { border-left: 0; border-right: 3px solid var(--team); }
+.pane.right .feed div { border-left: 0; border-right: 3px solid var(--team); }
 .pane .feed div.mine { background: rgba(40, 30, 22, .9); }
 .pane .feed b { font: 800 16px/1 var(--display); }
 .pane .feed b.t0 { color: var(--p1); }
 .pane .feed b.t1 { color: var(--p2); }
+.pane .feed b.t2 { color: var(--p3); }
+.pane .feed b.t3 { color: var(--p4); }
 .pane .feed em { font-style: normal; color: var(--dim); padding: 0 6px; }
 .pane .feed em.hs { color: #ffcf2e; padding: 0 4px 0 0; }
 .pane.narrow .feed div { font-size: 11px; padding: 2px 6px 3px; }
@@ -143,8 +145,9 @@
     // list: [{id, name, swapKey}]
     setup(list) {
       this.root.textContent = '';
-      this.panes = list.map((info) => {
-        const node = el('pane p' + info.id, this.root);
+      this.panes = list.map((info, index) => {
+        // p0..p3 pick the player's colour; only the second of two split panes flips to the right.
+        const node = el('pane p' + info.id + (list.length > 1 && index === 1 ? ' right' : ''), this.root);
         const scope = el('scope', node);
         el('', scope, 'i');
         const vig = el('vig', node);
@@ -286,7 +289,9 @@
               pane.mark.classList.remove('head');
               pane.mark.classList.add('kill');
             }
-            if (e.id === pane.id) this.banner(pane, hazard ? (RH.LEADER_NAMES && RH.LEADER_NAMES[e.weapon] ? 'The Leader' : 'The roundhouse') : e.self ? 'Own goal' : 'Down', hazard ? `${weapon} · point to ${names[e.by]}` : e.self ? 'Point to ' + names[e.by] : `${names[e.by]} · ${weapon}`, 2.4);
+            // by is -1 when nobody scores: the death cost a point and no name goes with it.
+            const scorer = e.by >= 0 && names[e.by] ? names[e.by] : '';
+            if (e.id === pane.id) this.banner(pane, hazard ? (RH.LEADER_NAMES && RH.LEADER_NAMES[e.weapon] ? 'The Leader' : 'The roundhouse') : e.self ? 'Own goal' : 'Down', hazard ? (scorer ? `${weapon} · point to ${scorer}` : `${weapon} · lost a point`) : e.self ? (scorer ? 'Point to ' + scorer : 'Lost a point') : `${scorer} · ${weapon}`, 2.4);
             else if (e.by === pane.id) this.banner(pane, e.self ? 'Free point' : 'Kill', e.head ? 'Headshot' : weapon, 1.4);
           } else if (e.type === 'stir') {
             const STIR = [
@@ -317,7 +322,7 @@
     feedLine(pane, e, names, weapon) {
       const line = el('', null);
       const who = (id) => { const b = el('t' + id, line, 'b'); b.textContent = names[id] || ''; };
-      if (e.self) {
+      if (e.self || !(e.by >= 0)) {
         who(e.id);
         const w = el('', line, 'em'); w.textContent = weapon;
       } else {
@@ -336,7 +341,7 @@
       const M = RH.M;
       const v = this.tmp || (this.tmp = new view.THREE.Vector3());
       for (const pane of this.panes) {
-        const me = game.players[pane.id], foe = game.players[1 - pane.id];
+        const me = game.players[pane.id];
         const type = game.weaponOf(me), w = RH.WEAPONS[type];
         const hp = Math.ceil(me.hp);
         text(pane.hpn, hp);
@@ -508,11 +513,12 @@
         text(pane.prompt, prompt);
         pane.prompt.style.opacity = prompt ? 1 : 0;
 
-        this.plan(pane, game, me, foe);
+        this.plan(pane, game, me);
       }
     }
 
-    plan(pane, game, me, foe) {
+    // The yard plan: pickups, you, and anyone who has just fired (that gives their position away).
+    plan(pane, game, me) {
       const g = pane.g, a = this.arena, k = planScale(a);
       g.clearRect(0, 0, MAP_W, MAP_H);
       g.drawImage(this.base, 0, 0);
@@ -532,9 +538,10 @@
         g.fillRect(p.x * k - s / 2, p.y * k - s / 2, s, s);
       }
       // Firing gives your position away.
-      if (foe.alive && game.time - foe.shotAt < 1.3) {
+      for (const foe of game.players) {
+        if (foe === me || !foe.alive || !(game.time - foe.shotAt < 1.3)) continue;
         g.globalAlpha = 1 - (game.time - foe.shotAt) / 1.3;
-        g.fillStyle = RH.TEAM[foe.id].main;
+        g.fillStyle = (RH.TEAM[foe.id] || RH.TEAM[0]).main;
         g.beginPath(); g.arc(foe.x * k, foe.y * k, 6, 0, RH.TAU); g.fill();
         g.globalAlpha = 1;
       }

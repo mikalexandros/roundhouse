@@ -36,6 +36,10 @@
     let look = RH.clamp(Number(store.get('look', '1')) || 1, 0.3, 2.5);
     sound.on = store.get('sound', 'on') === 'on';
 
+    // Solo: how many bots (1 to 3) you face.
+    let botCount = RH.clamp(Math.floor(Number(store.get('bots', '1'))) || 1, 1, 3);
+    // Online: how many seats a room you host has (2 to 4).
+    let seats = RH.clamp(Math.floor(Number(store.get('seats', '2'))) || 2, 2, 4);
     let game, bots, mode = 'attract', screen = 'menu', overAt = 0, names = ['', ''], botsHeld = false;
     let seed = (performance.timeOrigin | 0) >>> 0;
     const keys = new Set(), tapped = new Set();
@@ -46,10 +50,11 @@
     // What each player last touched: aim help is for sticks and keys, not the mouse.
     const onPad = [false, false];
 
-    // Online: 'host' runs the match as player 0, 'guest' is player 1 and draws the host's reports.
-    let link = null, remoteName = '';
+    // Online: 'host' runs the match as player 0 (the guests are seats 1 to 3, bots take over a seat
+    // whose guest leaves); a 'guest' plays its seat and draws the host's reports.
+    let link = null, mySeat = 0;
     const online = () => mode === 'host' || mode === 'guest';
-    const viewIds = () => (mode === '2p' ? [0, 1] : mode === '1p' || mode === 'host' ? [0] : mode === 'guest' ? [1] : []);
+    const viewIds = () => (mode === '2p' ? [0, 1] : mode === '1p' || mode === 'host' ? [0] : mode === 'guest' ? [mySeat] : []);
 
     function resize() {
       view.resize(canvas.clientWidth, canvas.clientHeight);
@@ -57,17 +62,27 @@
     }
     window.addEventListener('resize', resize);
 
-    function newGame(next) {
+    // cfg: online matches bring their roster, { names: [...every seat's name], seat: your own seat }.
+    function newGame(next, cfg) {
       mode = next;
       seed = (seed + 7919) >>> 0;
-      game = new RH.Game(arena, { seed, toWin: mode === 'attract' ? 99 : 7 });
+      cfg = cfg || {};
+      const count = next === '1p' ? 1 + botCount : (next === 'host' || next === 'guest') && cfg.names ? RH.clamp(cfg.names.length, 2, 4) : 2;
+      mySeat = next === 'guest' ? RH.clamp(cfg.seat | 0, 1, count - 1) : 0;
+      game = new RH.Game(arena, { seed, toWin: mode === 'attract' ? 99 : RH.toWinFor(count), count });
       game.guest = mode === 'guest';
       if (mode === 'attract') bots = [new RH.Bot(game, nav, 0, 'hard', seed + 1), new RH.Bot(game, nav, 1, 'hard', seed + 2)];
-      else bots = mode === '1p' ? [null, new RH.Bot(game, nav, 1, difficulty, seed + 3)] : [null, null];
-      names = mode === '1p' ? ['You', 'Bot'] : mode === 'host' ? ['You', remoteName || 'Guest'] : mode === 'guest' ? [remoteName || 'Host', 'You'] : ['Player 1', 'Player 2'];
+      else if (mode === '1p') bots = game.players.map((p) => (p.id ? new RH.Bot(game, nav, p.id, difficulty, seed + 2 + p.id) : null));
+      // Online: a seat nobody sits in is played by a bot (a guest who left before a rematch).
+      else if (mode === 'host') bots = game.players.map((p) => (p.id && cfg.bot && cfg.bot[p.id] ? new RH.Bot(game, nav, p.id, difficulty, seed + 2 + p.id) : null));
+      else bots = game.players.map(() => null);
+      names = mode === '1p' ? game.players.map((p) => (p.id === 0 ? 'You' : botCount === 1 ? 'Bot' : 'Bot ' + p.id))
+        : cfg.names ? cfg.names.slice(0, count) : ['Player 1', 'Player 2'];
       resetNet();
+      if (mode === 'host') for (const p of game.players) if (p.id && !bots[p.id]) remote.by[p.id] = { q: [], last: 0, heard: 0, ack: 0 };
       view.reset();
       hud.setup(viewIds().map((id) => ({ id, name: names[id], swapKey: id === 0 || online() ? 'E' : "'", switchKey: id === 0 || online() ? 'Q' : ']' })));
+      buildScore();
       resize();
       overAt = 0;
     }
@@ -125,6 +140,7 @@
     function resume() { show('play'); lock(); }
     function toMenu(why) {
       if (link) { const l = link; link = null; l.close(); }
+      hostSeats = null;
       endHosting();
       $('notice').textContent = typeof why === 'string' ? why : '';
       $('notice').hidden = typeof why !== 'string' || !why;
@@ -233,19 +249,26 @@
       return id === 1 ? list[0] : undefined;
     }
 
-    // Where the sights need to be to hit the other player, if they can be seen.
+    // Where the sights need to be to hit another player, if one can be seen: of everyone in
+    // sight, the one the sights are already closest to.
     function target(id) {
-      const me = game.players[id], foe = game.players[1 - id];
-      if (!me.alive || !foe.alive) return null;
-      const d = RH.hypot(foe.x - me.x, foe.y - me.y);
-      if (d > 1500 || d < 1) return null;
-      const eye = me.z + RH.EYE;
-      const chest = [50, 64, 30].find((h) => game.clear3(me.x, me.y, eye, foe.x, foe.y, foe.z + h));
-      if (chest === undefined) return null;
-      const w = RH.WEAPONS[game.weaponOf(me)];
-      const t = w.speed ? d / w.speed : 0;
-      const x = foe.x + foe.vx * t * 0.7, y = foe.y + foe.vy * t * 0.7;
-      return { yaw: Math.atan2(y - me.y, x - me.x), pitch: Math.atan2(foe.z + chest - 6 - eye, d), d };
+      const me = game.players[id];
+      if (!me.alive) return null;
+      let best = null, bestOff = Infinity;
+      for (const foe of game.players) {
+        if (foe.id === id || !foe.alive) continue;
+        const d = RH.hypot(foe.x - me.x, foe.y - me.y);
+        if (d > 1500 || d < 1) continue;
+        const eye = me.z + RH.EYE;
+        const chest = [50, 64, 30].find((h) => game.clear3(me.x, me.y, eye, foe.x, foe.y, foe.z + h));
+        if (chest === undefined) continue;
+        const w = RH.WEAPONS[game.weaponOf(me)];
+        const t = w.speed ? d / w.speed : 0;
+        const x = foe.x + foe.vx * t * 0.7, y = foe.y + foe.vy * t * 0.7;
+        const yaw = Math.atan2(y - me.y, x - me.x), off = Math.abs(RH.wrapAngle(yaw - me.input.aim));
+        if (off < bestOff) { bestOff = off; best = { yaw, pitch: Math.atan2(foe.z + chest - 6 - eye, d), d }; }
+      }
+      return best;
     }
 
     function humanInput(id, dt) {
@@ -340,16 +363,51 @@
     }
 
     // ---------- score line ----------
+    // Two players: score, the names with the target between them, score. More: one coloured
+    // plate per player (name over score) and the target underneath.
     let shown = '';
+    const scoreEl = $('score');
+    let scoreCells = [];
+    function buildScore() {
+      const n = game.players.length;
+      shown = '';
+      scoreEl.textContent = '';
+      scoreEl.classList.toggle('crowd', n > 2);
+      const cell = (id) => {
+        const b = document.createElement('b');
+        b.style.setProperty('--c', `var(--p${id + 1})`);
+        const nm = document.createElement('small');
+        const sc = document.createElement('i');
+        b.append(nm, sc);
+        if (viewIds().includes(id) && viewIds().length === 1 && n > 2) b.classList.add('me');
+        return { b, nm, sc };
+      };
+      scoreCells = game.players.map((p) => cell(p.id));
+      const mid = document.createElement('span');
+      mid.id = 'scoremid';
+      if (n === 2) {
+        scoreEl.append(scoreCells[0].b, mid, scoreCells[1].b);
+        scoreCells.forEach((c) => c.nm.hidden = true);
+      } else {
+        for (const c of scoreCells) scoreEl.appendChild(c.b);
+        scoreEl.appendChild(mid);
+      }
+      scoreEl.dataset.n = String(n);
+    }
     function scoreboard() {
-      const a = game.players[0].score, b = game.players[1].score;
-      const key = `${a}|${b}|${mode}`;
+      const scores = game.players.map((p) => p.score);
+      const key = `${scores.join('|')}|${mode}|${names.join('|')}`;
       if (key === shown) return;
       shown = key;
-      $('s0').textContent = a;
-      $('s1').textContent = b;
-      $('n0').textContent = names[0];
-      $('n1').textContent = names[1];
+      scoreCells.forEach((c, i) => { c.sc.textContent = scores[i]; c.nm.textContent = names[i]; });
+      const mid = $('scoremid');
+      if (game.players.length === 2) {
+        mid.innerHTML = '';
+        const a = document.createElement('em'), b = document.createElement('em');
+        a.style.fontStyle = b.style.fontStyle = 'normal';
+        a.textContent = names[0]; b.textContent = names[1];
+        mid.append(a, ` · first to ${game.toWin} · `, b);
+      } else mid.textContent = `first to ${game.toWin}`;
     }
 
     // A pad alone can start a match and rematch: A or Start presses, the d-pad moves.
@@ -372,16 +430,17 @@
     }
 
     // ---------- online ----------
-    // Host: the guest's newest controls, fed to player 1 one report per sim step.
-    // Guest: its own inputs kept until the host confirms them, snapshots for the other fighter.
+    // Host: each guest's newest controls, fed to its fighter one report per sim step.
+    // Guest: its own inputs kept until the host confirms them, snapshots for the other fighters.
     const EDGES = 0b111111101; // fire, dash, jump, swap, reload, cycle, slot 1, slot 2: a press must never be lost
     const OWN = new Set(['jump', 'land', 'step', 'dash']);
     const INTERP = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'walk'];
-    const remote = { q: [], last: 0, heard: 0, ack: 0 };
+    // remote.by[seat]: the controls queue of the guest in that seat (host only).
+    const remote = { by: {} };
     const guest = { hist: [], seq: 0, snaps: [], events: [], latest: null, err: [0, 0, 0], was: false, view: null };
     let outbox = [], sendT = 0;
     function resetNet() {
-      remote.q.length = 0; remote.last = 0; remote.heard = 0; remote.ack = 0;
+      remote.by = {};
       guest.hist.length = 0; guest.snaps.length = 0; guest.events.length = 0; guest.latest = null;
       guest.err = [0, 0, 0]; guest.was = false; guest.view = null;
       outbox = []; sendT = 0;
@@ -389,22 +448,25 @@
     const quietInput = (inp) => Object.assign(inp, { mx: 0, my: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false, slot1: false, slot2: false });
 
     function hostRemoteInput() {
-      const inp = game.players[1].input;
-      if (performance.now() - remote.heard > 300) { quietInput(inp); return; }
-      if (!remote.q.length) return;
-      let edge = 0;
-      while (remote.q.length > 2) edge |= remote.q.shift().b;
-      const m = remote.q.shift();
-      inp.aim = m.a; inp.pitch = m.p; inp.mx = m.mx; inp.my = m.my;
-      // How late the guest sees this fighter (its delay plus the trip here): its shots are judged there.
-      game.players[1].lag = typeof m.vt === 'number' ? RH.clamp(game.time - m.vt, 0, 0.35) : 0;
-      RH.unpackButtons(m.b | (edge & EDGES), inp);
-      remote.ack = m.s;
+      for (const key of Object.keys(remote.by)) {
+        const seat = Number(key), r = remote.by[key];
+        const p = game.players[seat], inp = p.input;
+        if (performance.now() - r.heard > 300) { quietInput(inp); continue; }
+        if (!r.q.length) continue;
+        let edge = 0;
+        while (r.q.length > 2) edge |= r.q.shift().b;
+        const m = r.q.shift();
+        inp.aim = m.a; inp.pitch = m.p; inp.mx = m.mx; inp.my = m.my;
+        // How late that guest sees the other fighters (its delay plus the trip here): its shots are judged there.
+        p.lag = typeof m.vt === 'number' ? RH.clamp(game.time - m.vt, 0, 0.35) : 0;
+        RH.unpackButtons(m.b | (edge & EDGES), inp);
+        r.ack = m.s;
+      }
     }
 
     function guestStep(dt) {
-      const p = game.players[1], inp = p.input;
-      if (screen === 'play') humanInput(1, dt); else quietInput(inp);
+      const p = game.players[mySeat], inp = p.input;
+      if (screen === 'play') humanInput(mySeat, dt); else quietInput(inp);
       const r = { s: ++guest.seq, dt, a: inp.aim, p: inp.pitch, mx: inp.mx, my: inp.my, b: RH.packButtons(inp), vt: guest.view };
       guest.hist.push(r);
       if (guest.hist.length > 300) guest.hist.shift();
@@ -422,16 +484,22 @@
 
     // Takes the host's newest word, then replays the inputs it has not seen yet.
     function reconcile(s) {
-      const p = game.players[1], inp = p.input;
+      const p = game.players[mySeat], inp = p.input;
       const bx = p.x, by = p.y, bz = p.z;
       const live = Object.assign({}, inp);
       RH.netApply(game, s);
-      const f = game.players[0], o = {};
-      for (const k of INTERP) o[k] = f[k];
-      o.aim = f.aim; o.pitch = f.pitch; o.stride = f.stride; o.alive = f.alive; o.time = s.time;
-      guest.snaps.push({ at: performance.now(), o });
+      // Every other fighter's pose, kept for drawing them a little in the past.
+      const o = game.players.map((f) => {
+        if (f.id === mySeat) return null;
+        const q = {};
+        for (const k of INTERP) q[k] = f[k];
+        q.aim = f.aim; q.pitch = f.pitch; q.stride = f.stride; q.alive = f.alive;
+        return q;
+      });
+      guest.snaps.push({ at: performance.now(), time: s.time, o });
       if (guest.snaps.length > 40) guest.snaps.shift();
-      while (guest.hist.length && guest.hist[0].s <= s.ack) guest.hist.shift();
+      const ack = Array.isArray(s.ack) ? s.ack[mySeat] | 0 : 0;
+      while (guest.hist.length && guest.hist[0].s <= ack) guest.hist.shift();
       if (!p.alive || !guest.was) {
         // Dead, or just back: take the host's place and facing as they are.
         if (p.alive) { inp.aim = live.aim = p.aim; inp.pitch = live.pitch = p.pitch; }
@@ -452,57 +520,124 @@
       if (p.alive) { p.aim = inp.aim; p.pitch = RH.clamp(inp.pitch, -1.5, 1.5); }
     }
 
-    // The other fighter is drawn 100 ms in the past, between two snapshots.
-    const shown0 = {};
+    // The other fighters are drawn 100 ms in the past, between two snapshots.
     function interpolate(now) {
-      const list = guest.snaps, at = now - 100, f = game.players[0];
+      const list = guest.snaps, at = now - 100;
       if (list.length < 2) return;
       let i = list.length - 2;
       while (i > 0 && list[i].at > at) i--;
       const a = list[i], b = list[i + 1];
       const k = RH.clamp((at - a.at) / Math.max(1, b.at - a.at), 0, 1);
-      const A = a.o, B = b.o;
       // The host's clock at the moment drawn: sent with every input so the host can rewind to it.
-      if (typeof A.time === 'number' && typeof B.time === 'number') guest.view = A.time + (B.time - A.time) * k;
-      if (!A.alive || !B.alive || RH.hypot(B.x - A.x, B.y - A.y) > 200) return;
-      for (const key of INTERP) f[key] = A[key] + (B[key] - A[key]) * k;
-      f.aim = RH.wrapAngle(A.aim + RH.wrapAngle(B.aim - A.aim) * k);
-      f.pitch = A.pitch + (B.pitch - A.pitch) * k;
-      let ds = B.stride - A.stride;
-      if (ds < -0.5) ds += 1; else if (ds > 0.5) ds -= 1;
-      f.stride = (((A.stride + ds * k) % 1) + 1) % 1;
-      for (const key of INTERP) shown0[key] = f[key];
+      if (typeof a.time === 'number' && typeof b.time === 'number') guest.view = a.time + (b.time - a.time) * k;
+      for (const f of game.players) {
+        if (f.id === mySeat) continue;
+        const A = a.o[f.id], B = b.o[f.id];
+        if (!A || !B || !A.alive || !B.alive || RH.hypot(B.x - A.x, B.y - A.y) > 200) continue;
+        for (const key of INTERP) f[key] = A[key] + (B[key] - A[key]) * k;
+        f.aim = RH.wrapAngle(A.aim + RH.wrapAngle(B.aim - A.aim) * k);
+        f.pitch = A.pitch + (B.pitch - A.pitch) * k;
+        let ds = B.stride - A.stride;
+        if (ds < -0.5) ds += 1; else if (ds > 0.5) ds -= 1;
+        f.stride = (((A.stride + ds * k) % 1) + 1) % 1;
+      }
     }
 
-    function onMessage(m) {
-      if (mode === 'host' || (link && link.role === 'host')) {
-        if (m.t === 'in' && m.s > remote.last) {
-          const missed = Math.min(m.s - remote.last - 1, 3);
-          if (remote.last && Array.isArray(m.h)) for (let k = 0; k < missed; k++) m.b |= (m.h[k] | 0) & EDGES;
-          remote.last = m.s; remote.heard = performance.now(); remote.q.push(m);
+    // m: a message from the other side; seat: on the host, which guest sent it.
+    function onMessage(m, seat) {
+      if (link && link.role === 'host') {
+        const r = remote.by[seat];
+        if (m.t === 'in' && r && m.s > r.last) {
+          const missed = Math.min(m.s - r.last - 1, 3);
+          if (r.last && Array.isArray(m.h)) for (let k = 0; k < missed; k++) m.b |= (m.h[k] | 0) & EDGES;
+          r.last = m.s; r.heard = performance.now(); r.q.push(m);
         }
         else if (m.t === 'rematch' && mode === 'host' && game.over) startHosted();
-        else if (m.t === 'hello') { remoteName = cleanName(m.name); if (mode === 'host' && remoteName) names[1] = remoteName; }
+        else if (m.t === 'hello') guestHello(seat, cleanName(m.name));
       } else {
         if (m.t === 'start') {
           setMap(m.map, true);
           sound.wake();
-          remoteName = cleanName(m.name);
-          newGame('guest');
+          newGame('guest', { names: (Array.isArray(m.names) ? m.names : []).map(cleanName), seat: m.seat | 0 });
           show('play');
           lock();
         } else if (m.t === 'st' && mode === 'guest') guest.latest = m;
         else if (m.t === 'ev' && mode === 'guest') {
-          for (const e of m.e) if (!(e.id === 1 && OWN.has(e.type))) guest.events.push(e);
+          for (const e of m.e) if (!(e.id === mySeat && OWN.has(e.type))) guest.events.push(e);
           if (guest.events.length > 600) guest.events.splice(0, guest.events.length - 600);
+        } else if (m.t === 'room' && !online()) {
+          // The host's room filling up, before the match starts.
+          const list = (Array.isArray(m.names) ? m.names : []).map(cleanName);
+          netMsg(`Connected. ${list.length} of ${m.max | 0} in the room: ${list.join(', ')}. Waiting for the host to start…`);
+        } else if (m.t === 'left' && mode === 'guest' && game.players[m.seat | 0]) {
+          // A player left and a bot has their seat.
+          names[m.seat | 0] = cleanName(m.name);
+          shown = '';
         }
       }
     }
 
+    // ---- host: the room and the match ----
+    // hostSeats[seat] = { name, human }: who sits where in the match (seat 0 is the host).
+    let hostSeats = null;
+
+    // A guest has both channels up (they are named by their hello).
+    function guestJoined(seat, g) {
+      if (!link || link.role !== 'host' || hostSeats) return;
+      roomChanged();
+    }
+    function guestHello(seat, name) {
+      if (!link || link.role !== 'host') return;
+      const g = link.guests.find((q) => q.seat === seat);
+      if (!g) return;
+      g.name = name || 'Guest';
+      if (hostSeats && mode === 'host' && game && game.players[seat]) { hostSeats[seat].name = g.name; names[seat] = g.name; shown = ''; }
+      else roomChanged();
+    }
+    // Tells everyone in the room who is there; a full room starts by itself.
+    function roomChanged() {
+      if (!link || link.role !== 'host' || hostSeats) return;
+      const here = link.guests.filter((g) => g.open).sort((a, b) => a.seat - b.seat);
+      const list = [myName].concat(here.map((g) => g.name || 'Guest'));
+      link.send({ t: 'room', names: list, max: link.max }, true);
+      renderRoster(list);
+      publish();
+      if (here.length >= link.max - 1 && here.every((g) => g.name)) startHosted();
+    }
+    // A guest left: before the match its seat opens up again; in a match a bot plays on.
+    function guestLeft(seat, why, g) {
+      if (!link || link.role !== 'host') return;
+      if (!hostSeats) { roomChanged(); return; }
+      const s = hostSeats[seat];
+      if (!s || !s.human) return;
+      s.human = false;
+      s.name = (g && g.name ? g.name : s.name) + ' (bot)';
+      delete remote.by[seat];
+      if (mode === 'host' && game && game.players[seat]) {
+        names[seat] = s.name;
+        shown = '';
+        if (!game.over) { bots[seat] = new RH.Bot(game, nav, seat, difficulty, seed + 20 + seat); game.players[seat].lag = 0; }
+        link.send({ t: 'left', seat, name: s.name }, true);
+      }
+      if (!hostSeats.some((q, i) => i && q.human)) { toMenu('Everyone else left the match.'); }
+    }
+
+    // Starts (or restarts) the match with whoever is in the room.
     function startHosted() {
+      if (!link || link.role !== 'host') return;
       sound.wake();
-      newGame('host');
-      link.send({ t: 'start', map: mapName, name: myName }, true);
+      if (!hostSeats) {
+        // Close the doors, and number the guests 1, 2, 3 in the order they came.
+        link.locked = true;
+        const here = link.guests.filter((g) => g.open).sort((a, b) => a.seat - b.seat);
+        if (!here.length) return;
+        here.forEach((g, i) => { g.seat = i + 1; });
+        hostSeats = [{ name: myName, human: true }].concat(here.map((g) => ({ name: g.name || 'Guest', human: true })));
+        endHosting();
+      }
+      const bot = hostSeats.map((s) => !s.human);
+      newGame('host', { names: hostSeats.map((s) => s.name), bot });
+      for (const g of link.guests) if (g.open) link.send({ t: 'start', map: mapName, names: hostSeats.map((s) => s.name), seat: g.seat }, true, g.seat);
       show('play');
       lock();
     }
@@ -562,15 +697,17 @@
       if (mode === 'host' && link) {
         if (events.length) link.send({ t: 'ev', e: events }, true);
         sendT += real;
-        if (sendT >= 1 / 30) { sendT = Math.min(sendT - 1 / 30, 1 / 30); link.send(RH.netSnapshot(game, remote.ack)); }
+        if (sendT >= 1 / 30) { sendT = Math.min(sendT - 1 / 30, 1 / 30); link.send(RH.netSnapshot(game, game.players.map((p) => (remote.by[p.id] ? remote.by[p.id].ack : 0)))); }
       }
       if (game.over && (screen === 'play' || (online() && screen === 'pause'))) {
         overAt += real;
         if (overAt > 1.6) {
           const w = game.winner;
-          $('winner').textContent = online() ? (viewIds()[0] === w ? 'You win' : 'You lose') : mode === '1p' ? (w === 0 ? 'You win' : 'Bot wins') : `Player ${w + 1} wins`;
+          const you = viewIds().length === 1 ? viewIds()[0] : -1, many = game.players.length > 2;
+          $('winner').textContent = you === w ? 'You win' : online() || mode === '1p' ? (many ? `${names[w]} wins` : 'You lose') : `Player ${w + 1} wins`;
+          if (mode === '1p' && !many && w !== 0) $('winner').textContent = 'Bot wins';
           $('winner').style.color = RH.TEAM[w].main;
-          $('final').textContent = `${game.players[0].score} – ${game.players[1].score}`;
+          $('final').textContent = game.players.map((p) => p.score).join(' – ');
           $('rematch').textContent = 'Rematch';
           $('rematch').disabled = false;
           show('over');
@@ -589,7 +726,7 @@
         interpolate(now);
         const e = guest.err, k = Math.exp(-real * 12);
         e[0] *= k; e[1] *= k; e[2] *= k;
-        const p = game.players[1];
+        const p = game.players[mySeat];
         ex = e[0]; ey = e[1]; ez = e[2];
         p.x += ex; p.y += ey; p.z += ez;
       }
@@ -598,7 +735,7 @@
       hud.consume(game, names);
       view.render(game, viewIds(), split === 'stacked', running ? real : 0);
       hud.update(game, view, running ? real : 0);
-      if (mode === 'guest') { const p = game.players[1]; p.x -= ex; p.y -= ey; p.z -= ez; }
+      if (mode === 'guest') { const p = game.players[mySeat]; p.x -= ex; p.y -= ey; p.z -= ez; }
       scoreboard();
       if (screen === 'menu') onAir();
       game.events = [];
@@ -634,6 +771,13 @@
     choose('map', mapName);
     for (const b of document.querySelectorAll('[data-skill]')) b.addEventListener('click', () => { difficulty = b.dataset.skill; store.set('difficulty', difficulty); choose('skill', difficulty); });
     for (const b of document.querySelectorAll('[data-split]')) b.addEventListener('click', () => { split = b.dataset.split; store.set('split', split); choose('split', split); resize(); });
+    // Solo: one to three bots. Online: how many seats a room you host has.
+    const botsNote = () => { $('solosub').textContent = botCount === 1 ? 'Against a bot' : `Against ${botCount} bots`; };
+    for (const b of document.querySelectorAll('[data-bots]')) b.addEventListener('click', () => { botCount = Number(b.dataset.bots); store.set('bots', String(botCount)); choose('bots', String(botCount)); botsNote(); });
+    for (const b of document.querySelectorAll('[data-seats]')) b.addEventListener('click', () => { seats = Number(b.dataset.seats); store.set('seats', String(seats)); choose('seats', String(seats)); });
+    choose('bots', String(botCount));
+    choose('seats', String(seats));
+    botsNote();
     choose('skill', difficulty);
     choose('split', split);
     // Look speed: fine steps and the number beside the slider, so a setting can be found again.
@@ -738,7 +882,8 @@
     const lobby = RH.Lobby ? new RH.Lobby() : null;
     function publish() {
       if (!lobby) return;
-      lobby.set(hosting ? { name: myName, code: hosting.code, map: mapName, open: true, at: hosting.at } : { name: myName });
+      const n = hosting && link && link.role === 'host' ? 1 + link.guests.filter((g) => g.open).length : 1;
+      lobby.set(hosting ? { name: myName, code: hosting.code, map: mapName, open: n < hosting.seats, at: hosting.at, n, max: hosting.seats } : { name: myName });
     }
     function endHosting() {
       if (!hosting) return;
@@ -746,6 +891,27 @@
       publish();
       $('hosting').hidden = true;
       $('netactions').hidden = false;
+    }
+    // The waiting room: who is in so far, and a Start button once there are two.
+    function renderRoster(list) {
+      if (!hosting) return;
+      const here = list || [myName];
+      $('roomtitle').textContent = here.length < 2 ? 'Waiting for players' : `${here.length} of ${hosting.seats} here`;
+      const ul = $('roster');
+      ul.textContent = '';
+      for (let i = 0; i < hosting.seats; i++) {
+        const li = document.createElement('li');
+        const dot = document.createElement('u');
+        dot.style.background = `var(--p${i + 1})`;
+        li.appendChild(dot);
+        const name = document.createElement('span');
+        name.textContent = i < here.length ? here[i] + (i === 0 ? ' (you)' : '') : 'Open seat';
+        if (i >= here.length) li.className = 'free';
+        li.appendChild(name);
+        ul.appendChild(li);
+      }
+      $('startnow').disabled = here.length < 2;
+      $('startnow').hidden = hosting.seats < 3;
     }
 
     const netMsg = (t) => { $('netmsg').textContent = t; };
@@ -790,7 +956,7 @@
         btn.type = 'button';
         btn.className = 'room';
         const name = document.createElement('b'); name.textContent = r.name;
-        const map = document.createElement('span'); map.textContent = MAP_LABEL[r.map] || r.map;
+        const map = document.createElement('span'); map.textContent = `${MAP_LABEL[r.map] || r.map} · ${r.n}/${r.max}`;
         const time = document.createElement('time'); time.dataset.at = r.at; time.textContent = waited(r.at);
         const go = document.createElement('em'); go.textContent = 'Join →';
         btn.append(name, map, time, go);
@@ -825,8 +991,10 @@
       if (link) { const l = link; link = null; l.close(); }
       const l = link = new RH.NetLink();
       l.role = role;
-      remoteName = '';
-      l.on.message = (m) => { if (link === l) onMessage(m); };
+      hostSeats = null;
+      l.on.message = (m, seat) => { if (link === l) onMessage(m, seat); };
+      l.on.join = (seat, g) => { if (link === l) guestJoined(seat, g); };
+      l.on.leave = (seat, why, g) => { if (link === l) guestLeft(seat, why, g); };
       l.on.close = (why) => {
         if (link !== l) return;
         link = null;
@@ -840,16 +1008,12 @@
       sound.wake();
       const l = newLink('host');
       netMsg(why || 'Opening a room…');
-      l.on.ready = () => {
-        endHosting();
-        l.send({ t: 'hello', name: myName }, true);
-        netMsg('Challenger found.');
-        startHosted();
-      };
+      l.max = seats;
       l.host((code) => {
         if (link !== l) return;
-        hosting = { code, at: Date.now() };
+        hosting = { code, at: Date.now(), seats };
         publish();
+        renderRoster([myName]);
         $('room').textContent = code;
         $('invite').value = location.origin + location.pathname + '?join=' + code;
         $('netactions').hidden = true;
@@ -864,7 +1028,7 @@
       sound.wake();
       const l = newLink('guest');
       netMsg(`Joining ${name || code}…`);
-      l.on.ready = () => { l.send({ t: 'hello', name: myName }, true); netMsg('Connected. Starting…'); };
+      l.on.ready = () => { l.send({ t: 'hello', name: myName }, true); netMsg('Connected. Waiting for the host to start…'); };
       l.join(code).catch((e) => l.close(e.message));
     }
     $('online').addEventListener('click', openOnline);
@@ -875,6 +1039,7 @@
       if (r) joinRoom(r.code, r.name);
       else hostRoom('No open rooms yet, so you are hosting one. The next player to look will find it.');
     });
+    $('startnow').addEventListener('click', () => startHosted());
     $('cancelhost').addEventListener('click', () => {
       if (link) { const l = link; link = null; l.close(); }
       endHosting();

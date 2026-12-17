@@ -77,7 +77,7 @@
     }
     // Crane hooks: one on a gantry over the turntable (it rides with the deck and sweeps across
     // it), and one in the most open floor of each half.
-    hz.hooks.push({ ax: 0, ay: 0, L: 210, deck: true, maxAmp: 0.92, phi: 0, amp: 0, psi: 0, low: 0, hitT: [0, 0] });
+    hz.hooks.push({ ax: 0, ay: 0, L: 210, deck: true, maxAmp: 0.92, phi: 0, amp: 0, psi: 0, low: 0, hitT: [0, 0, 0, 0] });
     let best = null;
     for (let r = 150; r >= 80 && !best; r -= 20) {
       let bd = Infinity;
@@ -93,9 +93,9 @@
     }
     if (best) {
       const L = 200, amp = Math.min(1.05, Math.asin(RH.clamp((best.r + 10) / L, 0.2, 0.95)));
-      hz.hooks.push({ ax: best.x, ay: best.y, L, maxAmp: amp, phi: 0, amp: 0, psi: 0.6, low: 0, hitT: [0, 0], span: best.r + 24 });
+      hz.hooks.push({ ax: best.x, ay: best.y, L, maxAmp: amp, phi: 0, amp: 0, psi: 0.6, low: 0, hitT: [0, 0, 0, 0], span: best.r + 24 });
       const tw = twin(best.x, best.y);
-      hz.hooks.push({ ax: tw[0], ay: tw[1], L, maxAmp: amp, phi: Math.PI, amp: 0, psi: 0.6 + Math.PI, low: 0, hitT: [0, 0], span: best.r + 24 });
+      hz.hooks.push({ ax: tw[0], ay: tw[1], L, maxAmp: amp, phi: Math.PI, amp: 0, psi: 0.6 + Math.PI, low: 0, hitT: [0, 0, 0, 0], span: best.r + 24 });
     }
     // Steam vents: every machine in the sheds.
     for (const o of statics) {
@@ -120,7 +120,7 @@
     };
   }
 
-  // A body thrown by the building: damage (credited as an own goal, so the opponent scores),
+  // A body thrown by the building: damage (credited as an own goal: the opponent scores, or in a crowd whoever hurt them last),
   // a shove and a hop.
   P.hazardHit = function (p, dmg, kind, dx, dy, push, lift) {
     const l = RH.hypot(dx, dy) || 1;
@@ -300,7 +300,7 @@
         const b = hookBob(h, this.turntable.angle);
         this.emit('creak', { x: b.x, y: b.y, z: b.z, k: h.amp });
       }
-      h.hitT[0] = Math.max(0, h.hitT[0] - dt); h.hitT[1] = Math.max(0, h.hitT[1] - dt);
+      for (let i = 0; i < h.hitT.length; i++) h.hitT[i] = Math.max(0, h.hitT[i] - dt);
       if (h.amp < 0.12 || h.low < 0.95) continue;
       const b = hookBob(h, this.turntable.angle);
       if (Math.abs(b.v) < 110) continue;

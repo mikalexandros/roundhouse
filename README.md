@@ -1,19 +1,26 @@
 # Roundhouse
 
 A first-person arena shooter in a railway roundhouse yard at night (and a beach house, and an army base full of
-tanks, jets, drones and missile launchers). First to 7 kills wins.
+tanks, jets, drones and missile launchers). Up to four fighters, everyone against everyone: first to 7 kills wins
+(9 with three fighters, 10 with four).
 It is one web page: open `index.html` in a browser.
 
 ## How to play
 
-- **1 player**: you against a bot (Easy, Normal or Hard).
+- **1 player**: you against one, two or three bots (pick **Bots** 1 to 3; Easy, Normal or Hard). Free for all: the bots fight each other as well as you.
 - **2 players**: split screen on one computer (keyboard + mouse and arrows, or gamepads).
-- **Online**: two players over the internet, each with their own full screen.
+- **Online**: two to four players over the internet, each with their own full screen. Everyone against everyone.
   - Click **Online** to open the lobby. It lists every open room live: click one to join it.
   - **Quick match** joins the room that has waited longest, or opens a room of your own if there is none.
   - **Host a room** puts your room in everyone's list; it also gives a 5-letter code and an invite link to send.
     **Join with a code** (or opening the link) still works.
-  - The host picks the map. Online games cannot be paused. If one player leaves, the other goes back to the menu.
+  - The host picks the map and how many **Players** the room has (2, 3 or 4). The room shows who has joined and starts by
+    itself when it is full; with three or four seats the host can also press **Start now** once two are in.
+    The room list shows how many seats are taken (for example 2/4).
+  - Online games cannot be paused. If a guest leaves mid-match a bot takes their seat and the game goes on; if the host
+    leaves, or everyone but the host does, the others go back to the menu.
+  - A death to the building, the Leader or your own blast gives the point to whoever hurt you last in the previous 8 seconds;
+    with three or more fighters and nobody to credit it costs you a point instead (with two, the other player scores).
 
 The start screen rides behind one of the two bots fighting in the yard. **C** opens the controls, **S** the settings
 (split screen layout, look speed).
@@ -96,7 +103,7 @@ pop open when the guns are drawn.
 Without that file it shows a stand-in pattern of eyeballs.
 
 Online play uses WebRTC (browser to browser) through [PeerJS](https://peerjs.com) and its free public
-server to introduce the two browsers. The room list is a Supabase Realtime presence channel: each browser on
+server to introduce the browsers. The host runs the match and every guest connects to the host (a star, not a mesh). The room list is a Supabase Realtime presence channel: each browser on
 the menu announces itself, a host also announces its room code, and an entry disappears as soon as its browser
 leaves. Nothing is stored in a database, and nothing runs on a server of our own. Some strict networks
 (certain office or school networks) can block the direct connection.

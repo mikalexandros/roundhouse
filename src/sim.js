@@ -52,6 +52,8 @@
   // Karel: how many A's a held breath is worth (one more every half second, 30 at most) and what they do.
   const kaahN = (held) => RH.clamp(1 + Math.floor(held * 2), 1, 30);
   const kaahDmg = (n) => 12 + 6 * n;
+  // First to this many kills: a little more with every extra fighter.
+  const toWinFor = (n) => (n >= 4 ? 10 : n === 3 ? 9 : 7);
   const FLIGHT = 1.45; // seconds a Yaraskyeet throw lasts
   const FLIGHT_H = 560; // how high the arc goes
 
@@ -219,7 +221,9 @@
       opts = opts || {};
       this.arena = arena;
       this.rand = RH.rng(opts.seed || 1234);
-      this.toWin = opts.toWin || 7;
+      // 2 to 4 fighters, everyone against everyone. The target score grows a little with the crowd.
+      const count = RH.clamp(Math.floor(opts.count) || 2, 2, 4);
+      this.toWin = opts.toWin || toWinFor(count);
       this.time = 0;
       this.over = false;
       this.winner = -1;
@@ -248,20 +252,25 @@
       // A map without a table keeps an idle one that never turns, so readers need no checks.
       this.turntable = { angle: 0, from: 0, to: 0, state: 'idle', t: arena.turntable ? arena.turntable.period : Infinity, turns: 0 };
       this.deck = RH.deckObstacles(arena, 0);
-      this.players = [0, 1].map((id) => ({
+      this.players = Array.from({ length: count }, (_, id) => ({
         id, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, aim: 0, pitch: 0, hp: 100, alive: false, respawn: 0, score: 0,
         weapon: null, cool: 0, charge: 0, dashT: 0, dashCd: 0, dashX: 0, dashY: 0, invuln: 0, ground: true,
         swapHeld: false, dashHeld: false, jumpHeld: false, reloadHeld: false, cycleHeld: false, ads: 0, bloom: 0, punchP: 0, punchY: 0, shots: 0, reload: 0, pistolMag: 12, blaster: false, blastCool: 0, blastTotal: 8, rewarded: false, walk: 0, stride: 0, recoil: 0, flash: 0, lastHit: -9, shotAt: -9, input: blankInput(),
         fireHeld: false, fireBuf: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null, stun: 0, blind: 0, hand: 0, dance: 0, danceLen: 0, danceMove: 0, bone: 0, boneLen: 0,
         slots: [null, null], active: 0, switchAt: -9, slot1Held: false, slot2Held: false,
         slow: 0, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fx1: 0, fy1: 0, lag: 0,
-        veh: -1, chute: 0, chuteT: 0, seatT: 0,
+        veh: -1, chute: 0, chuteT: 0, seatT: 0, hitBy: -1, hitByT: -99,
       }));
       // Machines to drive and fly (the army base; src/vehicles.js).
       if (this.vehInit) this.vehInit();
-      this.spawn(this.players[0], 0);
-      this.spawn(this.players[1], 1);
+      // Everyone opens on their own spot: two sides to start on, each spot used once while any is free.
+      this.used = [];
+      for (const p of this.players) this.spawn(p, p.id % 2);
+      this.used = null;
     }
+
+    // The other fighters, alive or not.
+    foesOf(id) { return this.players.filter((q) => q.id !== id); }
 
     emit(type, data) { data.type = type; this.events.push(data); }
     // Things an opponent could hear.
@@ -363,16 +372,27 @@
     }
 
     spawn(p, forced) {
-      const other = this.players[1 - p.id];
       const spots = this.arena.spawns;
       let spot;
       if (forced !== undefined) {
-        const side = spots.filter((s) => s.side === forced);
-        spot = side[Math.floor(this.rand() * side.length)] || spots[forced % spots.length];
+        // The opening spawn: a spot on the given side that nobody else started on.
+        const used = this.used || [];
+        const side = spots.filter((s) => s.side === forced && !used.includes(s));
+        const any = spots.filter((s) => !used.includes(s));
+        const pool = side.length ? side : any.length ? any : spots;
+        spot = pool[Math.floor(this.rand() * pool.length)] || spots[forced % spots.length];
+        used.push(spot);
       } else {
+        // Respawn: as far from everyone else as it gets, and out of sight of anyone alive.
+        const others = this.players.filter((q) => q.id !== p.id);
         const ranked = spots.map((s) => {
-          let v = RH.hypot(s.x - other.x, s.y - other.y);
-          if (other.alive && this.lineClear(s.x, s.y, other.x, other.y)) v -= 900;
+          let near = Infinity, seen = false;
+          for (const o of others) {
+            near = Math.min(near, RH.hypot(s.x - o.x, s.y - o.y));
+            if (o.alive && this.lineClear(s.x, s.y, o.x, o.y)) seen = true;
+          }
+          let v = near === Infinity ? 0 : near;
+          if (seen) v -= 900;
           return { s, v: v + this.rand() * 260 };
         }).sort((a, b) => b.v - a.v);
         spot = ranked[0].s;
@@ -706,15 +726,22 @@
     }
 
     separatePlayers() {
-      const [a, b] = this.players;
-      if (!a.alive || !b.alive || Math.abs(a.z - b.z) > BODY) return;
-      if (this.shielded && (this.shielded(a) || this.shielded(b))) return;
-      const dx = b.x - a.x, dy = b.y - a.y, d = RH.hypot(dx, dy), m = RH.PLAYER_R * 2;
-      if (d >= m || d < 1e-6) return;
-      const k = (m - d) / 2 / d;
-      a.x -= dx * k; a.y -= dy * k;
-      b.x += dx * k; b.y += dy * k;
-      this.collide(a); this.collide(b);
+      const list = this.players, m = RH.PLAYER_R * 2;
+      for (let i = 0; i < list.length; i++) {
+        const a = list[i];
+        if (!a.alive) continue;
+        for (let j = i + 1; j < list.length; j++) {
+          const b = list[j];
+          if (!b.alive || Math.abs(a.z - b.z) > BODY) continue;
+          if (this.shielded && (this.shielded(a) || this.shielded(b))) continue;
+          const dx = b.x - a.x, dy = b.y - a.y, d = RH.hypot(dx, dy);
+          if (d >= m || d < 1e-6) continue;
+          const k = (m - d) / 2 / d;
+          a.x -= dx * k; a.y -= dy * k;
+          b.x += dx * k; b.y += dy * k;
+          this.collide(a); this.collide(b);
+        }
+      }
     }
 
     stepWeapon(p, dt) {
@@ -908,7 +935,7 @@
     // as it stood then, so what the guest hit on screen is what counts.
     record() {
       const past = this.past || (this.past = []);
-      const e = past.length >= 64 ? past.shift() : { t: 0, s: [{}, {}] };
+      const e = past.length >= 64 ? past.shift() : { t: 0, s: this.players.map(() => ({})) };
       e.t = this.time;
       for (const p of this.players) { const o = e.s[p.id]; for (const k of HB_KEYS) o[k] = p[k]; }
       past.push(e);
@@ -923,7 +950,7 @@
       const g = (this.ghosts || (this.ghosts = []))[p.id] || (this.ghosts[p.id] = {});
       Object.assign(g, p, e.s[p.id]);
       g.alive = p.alive && e.s[p.id].alive;
-      g.hb = p.id + 2;
+      g.hb = p.id + 4;
       return g;
     }
 
@@ -975,8 +1002,8 @@
         const vh = this.vehicleRay(x1, y1, z1, x1 + (ex - x1) * end, y1 + (ey - y1) * end, z1 + (ez - z1) * end, -1, 4);
         if (vh) { end *= vh.t; this.hitVehicleWith(vh.v, w.dmg, p.id, 'ray'); }
       }
-      const t = this.players[1 - p.id];
-      if (t.alive) {
+      for (const t of this.players) {
+        if (t.id === p.id || !t.alive) continue;
         // The beam is a thick bolt: a few units of slack around every part.
         const h = this.bodyHit(p.lag ? this.ghost(t, p.lag) : t, x1, y1, z1, x1 + (ex - x1) * end, y1 + (ey - y1) * end, z1 + (ez - z1) * end, 4);
         if (h) this.hurt(t, w.dmg * partMult(h.kind, 1.4), p.id, ux, uy, 'ray', h.head, h);
@@ -1000,8 +1027,8 @@
         const x2 = b.x + b.vx * step, y2 = b.y + b.vy * step, z2 = b.z + b.vz * step;
         b.life -= dt;
         let hit = this.raycast3(b.x, b.y, b.z, x2, y2, z2);
-        const t = this.players[1 - b.owner];
-        if (t.alive) {
+        for (const t of this.players) {
+          if (t.id === b.owner || !t.alive) continue;
           // Bullets get a little slack round every part; rockets are fat and graze sooner.
           // An online guest's shots are tested against the target where the guest saw it.
           const h = this.bodyHit(b.lag ? this.ghost(t, b.lag) : t, b.x, b.y, b.z, x2, y2, z2, b.n ? 2.5 + b.n * 0.8 : WEAPONS[b.type].rocket ? 9 : 2.5);
@@ -1077,7 +1104,7 @@
       const power = source === 'knol';
       this.emit('explosion', { x, y, z, radius, power });
       this.noise(x, y, owner, 2000);
-      for (const p of [this.players[1 - owner] || this.players[0], this.players[owner] || this.players[1]]) {
+      for (const p of this.players) {
         if (!p.alive || (this.shielded && this.shielded(p))) continue;
         const dx = p.x - x, dy = p.y - y;
         const flat = RH.hypot(dx, dy) || 1;
@@ -1127,15 +1154,20 @@
 
     // Eyeballs bend towards a target connected to their shooter, if it is ahead of them.
     homeIn(b, dt) {
-      const t = this.players[1 - b.owner];
-      if (!t.alive || t.linkBy !== b.owner || t.linkT <= 0) return;
-      const tx = t.x - b.x, ty = t.y - b.y, tz = t.z + 50 - b.z;
-      const d = Math.sqrt(tx * tx + ty * ty + tz * tz) || 1;
+      // The nearest of the shooter's connected targets that the eyeball is already heading towards.
       const sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz) || 1;
-      const ahead = (tx * b.vx + ty * b.vy + tz * b.vz) / (d * sp);
-      if (ahead < 0.7) return;
+      let t = null, bd = Infinity, bx = 0, by = 0, bz = 0, bn = 1;
+      for (const q of this.players) {
+        if (q.id === b.owner || !q.alive || q.linkBy !== b.owner || q.linkT <= 0) continue;
+        const tx = q.x - b.x, ty = q.y - b.y, tz = q.z + 50 - b.z;
+        const d = Math.sqrt(tx * tx + ty * ty + tz * tz) || 1;
+        const ahead = (tx * b.vx + ty * b.vy + tz * b.vz) / (d * sp);
+        if (ahead < 0.7 || d >= bd) continue;
+        t = q; bd = d; bx = tx; by = ty; bz = tz; bn = d;
+      }
+      if (!t) return;
       const k = Math.min(1, WEAPONS.stay.home * dt);
-      b.vx += (tx / d * sp - b.vx) * k; b.vy += (ty / d * sp - b.vy) * k; b.vz += (tz / d * sp - b.vz) * k;
+      b.vx += (bx / bn * sp - b.vx) * k; b.vy += (by / bn * sp - b.vy) * k; b.vz += (bz / bn * sp - b.vz) * k;
       const s2 = Math.sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz) || 1;
       b.vx *= sp / s2; b.vy *= sp / s2; b.vz *= sp / s2;
     }
@@ -1150,9 +1182,10 @@
       const x1 = p.x, y1 = p.y, z1 = p.z + EYE;
       const wall = this.raycast3(x1, y1, z1, x1 + ux * w.range, y1 + uy * w.range, z1 + uz * w.range);
       let end = wall ? wall.t * w.range : w.range;
-      const t = this.players[1 - p.id];
       let caught = false;
-      if (t.alive && t.flyT <= 0 && !(this.shielded && this.shielded(t))) {
+      const hits = [];
+      for (const t of this.players) {
+        if (t.id === p.id || !t.alive || t.flyT > 0 || (this.shielded && this.shielded(t))) continue;
         // In the cone if any of head, chest or hips is: near the line, wider the further it reaches.
         for (const part of [[0, 66], [0, 50], [0, 34]]) {
           const tx = t.x - x1, ty = t.y - y1, tz = t.z + part[1] - z1;
@@ -1161,10 +1194,10 @@
           const off = Math.sqrt(Math.max(0, tx * tx + ty * ty + tz * tz - along * along));
           if (off > 26 + along * Math.tan(w.cone)) continue;
           if (!this.clear3(x1, y1, z1, t.x, t.y, t.z + part[1])) continue;
-          caught = true; end = Math.min(end, along); break;
+          caught = true; end = Math.min(end, along); hits.push(t); break;
         }
       }
-      if (caught && this.hurt(t, w.dmg, p.id, ux, uy, 'yeet', false, null) && t.alive) this.launch(t, p.id);
+      for (const t of hits) if (this.hurt(t, w.dmg, p.id, ux, uy, 'yeet', false, null) && t.alive) this.launch(t, p.id);
       this.emit('howl', { x: x1, y: y1, z: z1, x2: x1 + ux * end, y2: y1 + uy * end, z2: z1 + uz * end, id: p.id, hit: caught });
       this.emit('shot', { x: x1, y: y1, z: z1, a: yaw, q: up, id: p.id, weapon: 'yeet' });
       this.noise(p.x, p.y, p.id, 2100);
@@ -1322,6 +1355,8 @@
       p.flash = 1;
       p.lastHit = this.time;
       p.lastHitHead = !!head;
+      // Who last hurt them, for the credit when the building or their own blast finishes the job.
+      if (from !== p.id && from >= 0) { p.hitBy = from; p.hitByT = this.time; }
       // The shooter's side of the hit, for markers and the confirm tick.
       const by = from !== p.id ? this.players[from] : null;
       if (by) by.dealt = { t: this.time, head: !!head, dmg, kill: p.hp <= 0, weapon };
@@ -1346,11 +1381,19 @@
       // The gun in hand falls; the Knol never does.
       if (p.weapon && p.weapon.ammo > 0 && p.weapon.type !== 'knol') this.drop(p.x, p.y, p.weapon);
       p.weapon = null; p.slots = [null, null]; p.blaster = false; p.flyT = 0;
-      // Blowing yourself up gives the point away.
-      const scorer = from === p.id ? 1 - p.id : from;
-      this.players[scorer].score++;
-      this.emit('death', { x: p.x, y: p.y, z: p.z, dx, dy, id: p.id, by: scorer, weapon, self: from === p.id, head: !!head });
-      if (this.players[scorer].score >= this.toWin) {
+      // Blowing yourself up gives the point away: to the other player, or in a crowd to whoever
+      // hurt you last (within 8 s). With nobody to credit, the fall costs you a point instead.
+      const self = from === p.id || !this.players[from];
+      let scorer = from;
+      if (self) {
+        if (this.players.length === 2) scorer = 1 - p.id;
+        else scorer = p.hitBy >= 0 && p.hitBy !== p.id && this.time - p.hitByT < 8 ? p.hitBy : -1;
+      }
+      p.hitBy = -1;
+      if (scorer >= 0) this.players[scorer].score++;
+      else p.score = Math.max(0, p.score - 1);
+      this.emit('death', { x: p.x, y: p.y, z: p.z, dx, dy, id: p.id, by: scorer, weapon, self, head: !!head });
+      if (scorer >= 0 && this.players[scorer].score >= this.toWin) {
         this.over = true;
         this.winner = scorer;
         for (const q of this.players) q.charge = 0;
@@ -1449,5 +1492,5 @@
     }
   }
 
-  Object.assign(RH, { Game, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, LOOT, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, PIT_DEPTH, LIMB_MULT, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
+  Object.assign(RH, { Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, LOOT, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, PIT_DEPTH, LIMB_MULT, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
 })(globalThis.RH = globalThis.RH || {});

@@ -52,7 +52,7 @@
       this.kit = kit;
       this.fx = fx;
       this.geos = null;
-      this.figs = [null, null];
+      this.figs = [null, null, null, null];
       // Scratch.
       this.v0 = new THREE.Vector3(); this.v1 = new THREE.Vector3(); this.v2 = new THREE.Vector3();
       this.q0 = new THREE.Quaternion(); this.q1 = new THREE.Quaternion();
@@ -220,10 +220,11 @@
     }
 
     update(game, fighters, dt) {
-      for (let id = 0; id < 2; id++) {
+      for (let id = 0; id < this.figs.length; id++) {
         const f = this.figs[id];
         if (!f || !f.on) continue;
         const p = game.players[id];
+        if (!p || !fighters[id]) { this.end(f); continue; }
         // Kept in step with the sim's clock where there is one (the host's word, online).
         if (!f.die && p.boneLen > 0 && p.bone > 0) f.t = Math.max(f.t, p.boneLen - p.bone);
         else f.t += dt;

@@ -30,7 +30,7 @@
       this.world = world;
       this.models = new Map();
       this.ords = new Map();
-      this.cams = [0, 1].map(() => ({ on: false, x: 0, y: 0, z: 0, aim: 0, pitch: 0, roll: 0, fov: 70, shake: 0, kind: '', mode: 0, sight: 0, missile: 0 }));
+      this.cams = [0, 1, 2, 3].map(() => ({ on: false, x: 0, y: 0, z: 0, aim: 0, pitch: 0, roll: 0, fov: 70, shake: 0, kind: '', mode: 0, sight: 0, missile: 0 }));
       this.time = 0;
       const M = RH.M;
       // Own particle pools: the base's machines make far more smoke than a gunfight.
@@ -53,7 +53,7 @@
       }
 
       // Parachutes for ejected pilots.
-      this.chutes = [0, 1].map((id) => this.makeChute(id));
+      this.chutes = [0, 1, 2, 3].map((id) => this.makeChute(id));
 
       // Ground markers: where a launcher is aiming (seen only by its driver) and where a
       // missile is coming down (seen by everyone: the base's warning radar paints it).
@@ -106,7 +106,7 @@
       const THREE = this.THREE;
       const g = new THREE.Group();
       // A ribbed canopy: a squashed half-dome of alternating panels, with lines to the harness.
-      const team = id ? 0x3a78d8 : 0xd84a3a;
+      const team = RH.TEAM && RH.TEAM[id] ? Number.parseInt(RH.TEAM[id].main.slice(1), 16) : id ? 0x3a78d8 : 0xd84a3a;
       const panels = 16;
       for (let i = 0; i < panels; i++) {
         const geo = new THREE.SphereGeometry(3.6, 3, 8, (i / panels) * TAU, TAU / panels, 0, Math.PI * 0.42);
@@ -806,7 +806,7 @@
     // ---- Parachutes, rings ---------------------------------------------------------------------
     updateChutes(game, dt) {
       const M = RH.M;
-      for (let i = 0; i < 2; i++) {
+      for (let i = 0; i < this.chutes.length; i++) {
         const p = game.players[i], c = this.chutes[i];
         const want = p && p.alive && p.chute ? 1 : 0;
         c.userData.open = follow(c.userData.open, want, want ? 3 : 6, dt);

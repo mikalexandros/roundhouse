@@ -24,16 +24,21 @@
     return loading;
   }
 
-  // Two channels to the other browser: 'rel' (reliable, ordered) for events and set-up,
+  // Two channels between a guest and the host: 'rel' (reliable, ordered) for events and set-up,
   // 'fast' (unreliable, unordered) for controls and snapshots, where only the newest matters.
+  // The host takes up to three guests (seats 1 to 3; the host is seat 0), each with its own pair.
+  // Guest side: `rel` / `fast` are the two channels to the host. Host side: `guests` holds one
+  // record per guest, { id, seat, rel, fast, open, heard, name }.
   class Link {
     constructor() {
-      this.peer = null; this.rel = null; this.fast = null;
+      this.peer = null; this.rel = null; this.fast = null; this.role = '';
       this.open = false; this.closed = false; this.heard = 0;
-      this.on = { message() {}, ready() {}, close() {}, status() {} };
+      this.guests = []; this.max = 2; this.locked = false;
+      this.on = { message() {}, ready() {}, close() {}, join() {}, leave() {} };
     }
 
     host(onCode) {
+      this.role = 'host';
       return loadPeer().then(() => this._host(onCode, 0));
     }
 
@@ -41,57 +46,113 @@
       const code = newCode();
       const peer = this.peer = new window.Peer(PREFIX + code);
       peer.on('open', () => { this.code = code; onCode(code); });
-      peer.on('connection', (c) => {
-        // One guest only; a third browser is turned away.
-        const slot = c.label === 'fast' ? 'fast' : 'rel';
-        if (this[slot] && this[slot].up) { c.on('open', () => { try { c.send({ t: 'full' }); } catch (e) { /* closing */ } setTimeout(() => c.close(), 200); }); return; }
-        this[slot] = c;
-        this._wire(c);
-      });
+      peer.on('connection', (c) => this._incoming(c));
       peer.on('error', (e) => {
         if (e.type === 'unavailable-id' && tries < 4) { peer.destroy(); this._host(onCode, tries + 1); return; }
+        // A broker hiccup must not end a match that is already running between the browsers.
+        if (this.guests.some((g) => g.open)) return;
         this._fail(e);
       });
-      peer.on('disconnected', () => { if (!this.open && !this.closed) { try { peer.reconnect(); } catch (err) { /* gone */ } } });
+      peer.on('disconnected', () => { if (!this.closed) { try { peer.reconnect(); } catch (err) { /* gone */ } } });
+    }
+
+    // A guest's channel arrives (two per guest, told apart by label and by the guest's peer id).
+    _incoming(c) {
+      const slot = c.label === 'fast' ? 'fast' : 'rel';
+      let g = this.guests.find((q) => q.id === c.peer);
+      if (!g) {
+        const seat = this._freeSeat();
+        // Full, or the match has begun: turn this browser away.
+        if (this.locked || seat < 0) { c.on('open', () => { try { c.send({ t: 'full' }); } catch (e) { /* closing */ } setTimeout(() => c.close(), 200); }); return; }
+        g = { id: c.peer, seat, rel: null, fast: null, open: false, heard: performance.now(), name: '' };
+        this.guests.push(g);
+        // A guest that never gets both channels up gives its seat back.
+        setTimeout(() => { if (!g.open) this._drop(g, 'The connection did not come up.'); }, 12000);
+      }
+      if (g[slot] && g[slot].up) { c.close(); return; }
+      g[slot] = c;
+      this._wire(c, g);
+    }
+
+    _freeSeat() {
+      for (let s = 1; s < this.max; s++) if (!this.guests.some((g) => g.seat === s)) return s;
+      return -1;
     }
 
     join(code) {
+      this.role = 'guest';
       code = String(code || '').toUpperCase().replace(/[^A-Z]/g, '');
       return loadPeer().then(() => {
         const peer = this.peer = new window.Peer();
         peer.on('open', () => {
           this.rel = peer.connect(PREFIX + code, { label: 'rel', reliable: true, serialization: 'json' });
           this.fast = peer.connect(PREFIX + code, { label: 'fast', reliable: false, serialization: 'json' });
-          this._wire(this.rel); this._wire(this.fast);
+          this._wire(this.rel, null); this._wire(this.fast, null);
         });
         peer.on('error', (e) => this._fail(e));
       });
     }
 
-    _wire(c) {
+    // g: the guest record on the host side, null on a guest.
+    _wire(c, g) {
       c.on('open', () => {
         // Marked here: PeerJS can announce 'open' before its own flag is set.
         c.up = true;
-        if (this.rel && this.fast && this.rel.up && this.fast.up && !this.open && !this.closed) {
+        if (g) {
+          if (g.rel && g.fast && g.rel.up && g.fast.up && !g.open && !this.closed && this.guests.includes(g)) {
+            g.open = true;
+            g.heard = performance.now();
+            this.open = true;
+            this._beat();
+            this.on.join(g.seat, g);
+          }
+        } else if (this.rel && this.fast && this.rel.up && this.fast.up && !this.open && !this.closed) {
           this.open = true;
           this.heard = performance.now();
           // Once both channels stand, the broker is no longer needed.
           this.on.ready();
-          this.timer = setInterval(() => {
-            this.send({ t: 'ping' }, true);
-            if (performance.now() - this.heard > 6000) this.close('The other player stopped answering.');
-          }, 1000);
+          this._beat();
         }
       });
       c.on('data', (m) => {
-        this.heard = performance.now();
+        if (g) g.heard = performance.now(); else this.heard = performance.now();
         if (!m || typeof m !== 'object' || m.t === 'ping') return;
-        if (m.t === 'bye') { this.close('The other player left.'); return; }
+        if (m.t === 'bye') { if (g) this._drop(g, 'The other player left.'); else this.close('The host left.'); return; }
         if (m.t === 'full') { this.close('That room just filled up. Pick another one.'); return; }
-        this.on.message(m);
+        if (g) this.on.message(m, g.seat); else this.on.message(m);
       });
-      c.on('close', () => { c.up = false; this.close('The other player left.'); });
-      c.on('error', () => this.close('The connection broke.'));
+      c.on('close', () => { c.up = false; if (g) this._drop(g, 'The other player left.'); else this.close('The host left.'); });
+      c.on('error', () => { if (g) this._drop(g, 'The connection broke.'); else this.close('The connection broke.'); });
+    }
+
+    // One heartbeat for every open connection: ping, and give up on a silent one.
+    _beat() {
+      if (this.timer) return;
+      this.timer = setInterval(() => {
+        const now = performance.now();
+        if (this.role === 'host') {
+          for (const g of this.guests.slice()) {
+            if (!g.open) continue;
+            this.send({ t: 'ping' }, true, g.seat);
+            if (now - g.heard > 6000) this._drop(g, 'The other player stopped answering.');
+          }
+        } else {
+          this.send({ t: 'ping' }, true);
+          if (now - this.heard > 6000) this.close('The host stopped answering.');
+        }
+      }, 1000);
+    }
+
+    // Host: one guest is gone; the match carries on with the rest.
+    _drop(g, why) {
+      const i = this.guests.indexOf(g);
+      if (i < 0) return;
+      this.guests.splice(i, 1);
+      const was = g.open;
+      g.open = false;
+      for (const c of [g.rel, g.fast]) { if (c) { c.up = false; setTimeout(() => { try { c.close(); } catch (e) { /* gone */ } }, 60); } }
+      this.open = this.guests.some((q) => q.open);
+      if (was) this.on.leave(g.seat, why, g);
     }
 
     _fail(e) {
@@ -102,9 +163,15 @@
       this.close(why);
     }
 
-    // reliable: the ordered channel; otherwise the fast one.
-    send(m, reliable) {
-      const c = reliable ? this.rel : this.fast;
+    // reliable: the ordered channel; otherwise the fast one. On the host: to every guest, or only
+    // to the guest in seat `seat`.
+    send(m, reliable, seat) {
+      if (this.role === 'host') {
+        for (const g of this.guests) if (g.open && (seat === undefined || g.seat === seat)) this._tx(reliable ? g.rel : g.fast, m, reliable);
+      } else this._tx(reliable ? this.rel : this.fast, m, reliable);
+    }
+
+    _tx(c, m, reliable) {
       if (!c || !c.up) return;
       // Testing aid: Link.drop (0..1) throws away that share of fast-channel messages.
       if (!reliable && Link.drop && Math.random() < Link.drop) return;
@@ -116,6 +183,7 @@
       if (this.open) this.send({ t: 'bye' }, true);
       this.open = false;
       this.closed = true;
+      clearInterval(this.timer);
       try { if (this.peer) this.peer.destroy(); } catch (e) { /* gone */ }
     }
 
@@ -140,7 +208,8 @@
   const SUPABASE_URL = 'https://kytbthmjithwlkcovctt.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_G9_ZbY2NE8RQKXamkuGUtg_eKo600xN';
   const LOBBY = 'roundhouse-lobby-v1';
-  const LOBBY_VERSION = 1;
+  // 2: rooms hold two to four players (older pages only know rooms of two, so they do not see these).
+  const LOBBY_VERSION = 2;
 
   let sbLoading = null;
   function loadSupabase() {
@@ -207,7 +276,8 @@
         if (!e) continue;
         people++;
         if (key === this.id || !e.code || !e.open || e.v !== LOBBY_VERSION) continue;
-        rooms.push({ key, code: String(e.code), name: String(e.name || 'Someone').slice(0, 20), map: String(e.map || ''), at: Number(e.at) || Date.now() });
+        const max = Math.min(4, Math.max(2, Number(e.max) || 2));
+        rooms.push({ key, code: String(e.code), name: String(e.name || 'Someone').slice(0, 20), map: String(e.map || ''), at: Number(e.at) || Date.now(), n: Math.min(max, Math.max(1, Number(e.n) || 1)), max });
       }
       // Longest waiting first: they have been patient.
       rooms.sort((a, b) => a.at - b.at);
@@ -238,7 +308,8 @@
   const MOVE_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'aim', 'pitch', 'walk', 'stride', 'ground', 'dashT', 'dashCd', 'dashX', 'dashY', 'dashHeld', 'jumpBuf', 'jumpHeld', 'coyote', 'ads', 'flyT'];
   const r3 = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 1000) / 1000 : v);
 
-  function snapshot(game, ack) {
+  // acks[seat]: the newest control report of that seat's guest that the host has applied.
+  function snapshot(game, acks) {
     const players = game.players.map((p) => {
       const o = P_KEYS.map((k) => r3(p[k]));
       const pack = (w) => (w ? [w.type, w.ammo, w.mag] : null);
@@ -248,13 +319,13 @@
     const items = game.pickups.map((k) => [k.id, r3(k.x), r3(k.y), k.item, k.active ? 1 : 0, r3(k.timer), k.dropped ? 1 : 0, k.gone ? 1 : 0, k.center ? 1 : 0, k.ammo, k.mag, r3(k.ttl), r3(k.wait)]);
     const props = game.crates.concat(game.barrels).map((o) => (o.dead ? 1 : 0));
     const tt = game.turntable;
-    return { t: 'st', ack, time: r3(game.time), over: game.over, winner: game.winner, players, shots, items, props,
+    return { t: 'st', ack: acks, time: r3(game.time), over: game.over, winner: game.winner, players, shots, items, props,
       tt: [r3(tt.angle), r3(tt.from), r3(tt.to), tt.state, Number.isFinite(tt.t) ? r3(tt.t) : -1, tt.turns],
       hz: game.hazardsPack ? game.hazardsPack() : null, veh: game.vehPack ? game.vehPack() : null, ld: game.leaderPack ? game.leaderPack() : null };
   }
 
-  // Writes a snapshot into the guest's copy of the match. Player `skip` keeps its own
-  // movement (the caller reconciles it).
+  // Writes a snapshot into the guest's copy of the match. The guest's own movement is
+  // reconciled by the caller afterwards.
   function applySnapshot(game, s) {
     game.time = s.time; game.over = s.over; game.winner = s.winner;
     s.players.forEach(([o, w, d], i) => {
