@@ -7,13 +7,10 @@
   const S = RH.Sound.prototype;
 
   // Loudness over distance for big sounds: they carry right across the base.
+  // Same distance model as every other world sound (RH.spatial in src/audio.js), with a
+  // vehicle-sized range: reach is the -6 dB distance, sound is gone at 7.5x reach.
   function placeFar(snd, src, ear, reach) {
-    const dx = src.x - ear.x, dy = src.y - ear.y, d = Math.sqrt(dx * dx + dy * dy);
-    const rel = RH.wrapAngle(Math.atan2(dy, dx) - ear.aim);
-    const gain = 1 / (1 + Math.pow(d / reach, 1.25));
-    const mf = d > reach * 0.5 ? Math.max(500, 20000 / (1 + d / (reach * 0.6))) : 0;
-    // Sound is slow: far blasts arrive late (340 m/s).
-    return { pan: Math.sin(rel) * 0.85 * Math.min(1, d / 120), gain, mf: mf > 15000 ? 0 : mf, delay: Math.min(1.6, d / 40 / 340) };
+    return RH.spatial(src, ear, { ref: reach, max: reach * 7.5 }, null, false);
   }
 
   // A looping engine voice: tone oscillators plus filtered noise, all on one gain and pan.
@@ -101,12 +98,11 @@
       const inside = ear && ear.veh === v.id;
       let pan = RH.clamp(v.x / (width / 2) * 0.7, -0.8, 0.8), far = 1, mf = 0;
       if (ear && !inside) {
-        const reach = k === 'jet' ? 5000 : k === 'drone' ? 900 : 2200;
-        const src = { x: v.x, y: v.y };
+        const reach = k === 'jet' ? 3000 : k === 'drone' ? 400 : 1000;
+        const src = { x: v.x, y: v.y, z: v.z || 0 };
         const s = placeFar(this, src, ear, reach);
         pan = s.pan; far = s.gain; mf = s.mf;
         // Height: a jet overhead is still loud.
-        if (k === 'jet') far *= 1 / (1 + Math.max(0, v.z - 400) / 4000);
       } else if (ear) pan = 0;
       if (k === 'tank' || k === 'tel') {
         const sp = Math.abs(v.speed || 0), load = RH.clamp(sp / (k === 'tank' ? 500 : 330) + Math.abs(v.accel || 0) / 900, 0, 1.2);
@@ -191,10 +187,10 @@
     const ear = game && ids && ids.length === 1 ? game.players[ids[0]] : null;
     for (const ev of events) {
       if (!VSND[ev.type]) continue;
-      const own = !!ear && ev.id === ear.id;
+      const own = !!ear && ev.id === ear.id && ev.type !== 'vhit' && ev.type !== 'vintercept' && ev.type !== 'icbmhit';
       let v = base, delay = 0;
       this.mf = 0; this.wet = 0.06;
-      const reach = BIG.has(ev.type) || ev.weapon === 'shell' ? 4200 : 1200;
+      const reach = BIG.has(ev.type) || ev.weapon === 'shell' ? 1800 : 700;
       if (ear && !own && ev.x !== undefined) {
         const s = placeFar(this, ev, ear, reach);
         this.pan = s.pan; this.mf = s.mf; v *= s.gain; delay = BIG.has(ev.type) ? s.delay : 0;

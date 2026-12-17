@@ -394,9 +394,10 @@
         let v = base, pan = 0;
         const mine = ear && (ev.id === ear.id);
         if (ear && ev.x !== undefined && !mine) {
-          const dx = ev.x - ear.x, dy = ev.y - ear.y, d = Math.hypot(dx, dy);
-          pan = Math.sin(RH.wrapAngle(Math.atan2(dy, dx) - ear.aim)) * 0.8 * Math.min(1, d / 150);
-          v *= 1 / (1 + Math.pow(d / 900, 1.4));
+          // Growls and snarls carry like a voice (src/audio.js RH.spatial): clear close, gone past ~40 m.
+          const s = RH.spatial ? RH.spatial(ev, ear, { ref: 400, max: 1600 }, game, true) : { pan: 0, gain: 1 };
+          pan = s.pan; v *= s.gain;
+          if (v <= 0) continue;
         }
         this.mf = 0;
         if (ev.type === 'smilebite') this.smileShriek(mine ? v * 1.3 : v * 0.7, mine ? 0 : pan);
