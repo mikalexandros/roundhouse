@@ -11,6 +11,8 @@
     pistol:   { name: 'Sidearm',  dmg: 17, rate: 0.24,  speed: 11000, pellets: 1, ammo: Infinity, life: 0.29,  kick: 1.0, value: 1.0, ideal: 340, hip: 0.014, aim: 0.003,  move: 0.03,  bloom: 0.011, punch: 0.02,  drift: 0.006, zoom: 0.8,  adsTime: 0.11, adsMove: 0.8,  mag: 12, reload: 1.1, head: 1.8 },
     smg:      { name: 'SMG',      dmg: 11.5, rate: 0.085, speed: 11000, pellets: 1, ammo: 90, life: 0.15, kick: 0.6, value: 3.1, ideal: 290, hip: 0.025, aim: 0.0065, move: 0.016, bloom: 0.0025, punch: 0.009, drift: 0.006, zoom: 0.72, adsTime: 0.13, adsMove: 0.75, mag: 30, reload: 1.5 },
     shotgun:  { name: 'Shotgun',  dmg: 13, rate: 0.85,  speed: 8000, pellets: 8, ammo: 18, life: 0.1, kick: 2.6, value: 2.8, ideal: 150, hip: 0.082, aim: 0.06,   move: 0.012, bloom: 0,     punch: 0.075, drift: 0.012, zoom: 0.85, adsTime: 0.17, adsMove: 0.75, mag: 6,  reload: 2.0 },
+    // AR: the all-rounder between the two: full-auto, steadier and harder-hitting than the SMG at range.
+    ar:       { name: 'AR',       dmg: 17, rate: 0.11,  speed: 14000, pellets: 1, ammo: 90, life: 0.2,  kick: 0.9, value: 3.3, ideal: 430, hip: 0.034, aim: 0.0035, move: 0.026, bloom: 0.0032, punch: 0.0135, drift: 0.007, zoom: 0.62, adsTime: 0.17, adsMove: 0.65, mag: 30, reload: 1.9, head: 1.5 },
     rifle:    { name: 'Rifle',    dmg: 58, rate: 0.85,  speed: 20000, pellets: 1, ammo: 15, life: 0.155, kick: 2.4, value: 3.6, ideal: 650, hip: 0.07,  aim: 0.0006, move: 0.08,  bloom: 0.02,  punch: 0.085, drift: 0.01,  zoom: 0.3,  adsTime: 0.24, adsMove: 0.45, mag: 5,  reload: 2.1, head: 1.9 },
     launcher: { name: 'Launcher', dmg: 35, rate: 1.0,   speed: 1350, pellets: 1, ammo: 6,  life: 2.6,  kick: 3.0, value: 4.0, ideal: 420, rocket: true, splash: 80, radius: 140, hip: 0.01, aim: 0.002, move: 0.015, bloom: 0, punch: 0.06, drift: 0.01, zoom: 0.75, adsTime: 0.2, adsMove: 0.65, mag: 1, reload: 1.3 },
     ray:      { name: 'Ray gun',  dmg: 85, rate: 0.85,  speed: 0,    pellets: 1, ammo: 7,  life: 0,    kick: 2.8, value: 4.7, ideal: 520, beam: true, charge: 0.4, range: 2600, hip: 0.006, aim: 0, move: 0.012, bloom: 0, punch: 0.055, drift: 0.008, zoom: 0.65, adsTime: 0.2, adsMove: 0.65 },
@@ -38,11 +40,11 @@
     meeuw:    { name: 'Karel', dmg: 18, rate: 0.55, speed: 2500, pellets: 1, ammo: 6, life: 2.4, kick: 1.6, value: 4.1, ideal: 520, hold: 15, gravity: 150, hip: 0.01, aim: 0.002, move: 0.02, bloom: 0, punch: 0.05, drift: 0.008, zoom: 0.78, adsTime: 0.16, adsMove: 0.6, head: 1.4, draw: 0.55 },
     knol:     { name: 'Knol-powerblast', dmg: 100, rate: 8, hitRate: 5, speed: 2300, pellets: 1, ammo: Infinity, life: 1.8, kick: 4.6, value: 5, ideal: 420, rocket: true, charge: 0.45, splash: 80, radius: 175, hip: 0.006, aim: 0, move: 0.01, bloom: 0, punch: 0.17, drift: 0.02, zoom: 0.7, adsTime: 0.2, adsMove: 0.65 },
   };
-  const RESPAWN = { smg: 9, shotgun: 11, rifle: 14, launcher: 22, ray: 30, medkit: 16, knol: 20, stay: 30, bottle: 14, yeet: 34, boogie: 18, bone: 28, meeuw: 28 };
+  const RESPAWN = { smg: 9, ar: 11, shotgun: 11, rifle: 14, launcher: 22, ray: 30, medkit: 16, knol: 20, stay: 30, bottle: 14, yeet: 34, boogie: 18, bone: 28, meeuw: 28 };
   // Which gun lies on a weapon spot is decided by the match's loot rotation (src/rotation.js): a roster
   // drawn per match, mirrored spots stocked alike, guns that stay put for a few refills and then move on.
   // LOOT stays as the rough overall weights, for anyone reading them.
-  const LOOT = [['smg', 24], ['shotgun', 20], ['rifle', 15], ['launcher', 10], ['bottle', 12], ['boogie', 8], ['ray', 7], ['stay', 4], ['bone', 4], ['meeuw', 4], ['yeet', 3]];
+  const LOOT = [['smg', 24], ['ar', 20], ['shotgun', 20], ['rifle', 15], ['launcher', 10], ['bottle', 12], ['boogie', 8], ['ray', 7], ['stay', 4], ['bone', 4], ['meeuw', 4], ['yeet', 3]];
   const BLIND_MAX = 3.2;
   // Two slots: each holds a weapon or nothing (nothing = the sidearm). p.weapon is the slot in hand.
   const heldType = (p) => (p.weapon ? p.weapon.type : 'pistol');
@@ -622,7 +624,11 @@
       const want = inp.ads && p.dashT <= 0 && p.reload <= 0 && !(p.dance > 0) && !(p.bone > 0);
       p.ads = RH.clamp(p.ads + ((want ? 1 : -1) * dt) / w.adsTime, 0, 1);
       p.bloom *= Math.exp(-dt * 7);
-      const settle = Math.min(1, dt * (this.time - p.shotAt > Math.min(w.rate, 0.4) * 1.15 + 0.03 ? 9 : 1.4));
+      // The sights hold up while firing, then come back down; the change of pace is eased over
+      // a few frames so the recovery has no kink, and the decay is the same at any frame rate.
+      const held = (this.time - p.shotAt - (Math.min(w.rate, 0.4) * 1.15 + 0.03)) / 0.08;
+      const back = held <= 0 ? 0 : held >= 1 ? 1 : held * held * (3 - 2 * held);
+      const settle = 1 - Math.exp(-dt * (1.4 + 7.6 * back));
       p.punchP -= p.punchP * settle;
       p.punchY -= p.punchY * settle;
       if (this.time - p.shotAt > 0.35) p.shots = 0;
@@ -637,7 +643,7 @@
     // KICK per weapon: [climb at first, climb later, sway, shots before the sway, sway speed, jitter].
     punch(p, type, w) {
       const KICK = {
-        pistol: [1, 1.15, 0.7, 2, 0.9, 0.5], smg: [1.25, 0.3, 1.5, 7, 0.42, 0.25], shotgun: [1, 1, 0.5, 1, 1.4, 1.6],
+        pistol: [1, 1.15, 0.7, 2, 0.9, 0.5], smg: [1.25, 0.3, 1.5, 7, 0.42, 0.25], ar: [1.2, 0.45, 1.1, 6, 0.5, 0.3], shotgun: [1, 1, 0.5, 1, 1.4, 1.6],
         rifle: [1, 1, 0.4, 1, 1.4, 1.6], launcher: [1, 1, 0.4, 1, 1.4, 1.6], ray: [1, 1, 0.4, 1, 1.4, 1.6], knol: [1, 1, 0.6, 1, 1.4, 1.6],
         stay: [1, 0.8, 0.9, 2, 1.6, 0.8], bottle: [0.5, 0.5, 0.2, 1, 1, 0.5], boogie: [0.5, 0.5, 0.2, 1, 1, 0.5], yeet: [1, 1, 0.5, 1, 1.4, 1.2], bone: [1, 1, 0.5, 1, 1.4, 1.1],
         meeuw: [1, 1, 0.5, 1, 1.4, 1.2],

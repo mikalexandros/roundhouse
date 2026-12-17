@@ -538,7 +538,8 @@
     for (const s of [-1, 1]) {
       const reg = s < 0 ? 'LL' : 'LR';
       const { p, n } = S.surface([0.0, 0.505, s * 0.105], [1, 0, 0]);
-      S.box(vadd(p, vmul(n, -0.001)), [0.006, id ? 0.05 : 0.058, id ? 0.052 : 0.048], 0.006, { mat: MAT.PATCH, reg, k: 0.003, rot: euler(0, 0, s * 0.06 * (id ? -1 : 1)) });
+      // A touch proud of the cloth so the trouser leg never shows through it on a bent knee.
+      S.box(vadd(p, vmul(n, 0.001)), [0.0075, id ? 0.05 : 0.058, id ? 0.052 : 0.048], 0.006, { mat: MAT.PATCH, reg, k: 0.003, rot: euler(0, 0, s * 0.06 * (id ? -1 : 1)) });
     }
     return S;
   }
@@ -563,7 +564,8 @@
     } else {
       S.cap([-0.016, 1.45, 0], [-0.02, 1.62, 0], 0.098, 0.088, { mat: MAT.JDARK, reg: T, k: 0, cut: [hole], clip: [top(1.625)], fold: [0, 1, 0, 0.35] });
       // Zip up the front of the collar and the hood bunched behind the neck.
-      S.box([0.098, 1.55, 0], [0.004, 0.05, 0.006], 0.003, { mat: MAT.METAL, reg: T, k: 0.002, rot: euler(0, 0, -0.3) });
+      // Set into the collar, so it reads as a seam instead of a stick poking out under the bandana.
+      S.box([0.079, 1.5, 0], [0.002, 0.034, 0.005], 0.0015, { mat: MAT.METAL, reg: T, k: 0.002, rot: euler(0, 0, -0.05) });
       S.ell([-0.095, 1.545, 0], [0.07, 0.065, 0.12], { mat: MAT.JDARK, reg: T, k: 0.03, fold: [0, 1, 0, 0.5] });
     }
     return S;
@@ -704,7 +706,7 @@
       } else if (reg === 'H') chain(acc, v, headJ, [B.chest, B.neck, B.head], [0.035, 0.03], null, 0, k);
       else if (reg === 'LL' || reg === 'LR') {
         const s = reg === 'LL' ? 'L' : 'R';
-        chain(acc, v, leg(s), [B['thigh_' + s], B['shin_' + s], B['foot_' + s]], [0.06, 0.035], [[B.hips, 1]], 0.07, k);
+        chain(acc, v, leg(s), [B['thigh_' + s], B['shin_' + s], B['foot_' + s]], [0.08, 0.035], [[B.hips, 1]], 0.07, k);
       } else if (reg === 'AL' || reg === 'AR') {
         const s = reg === 'AL' ? 'L' : 'R';
         chain(acc, v, arm(s), [B['upperarm_' + s], B['forearm_' + s], B['hand_' + s]], [0.06, 0.012], [[B.chest, 0.45], [B['clavicle_' + s], 0.55]], 0.055, k);
@@ -1216,7 +1218,9 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
 
   // ---------- the live fighter ----------
   // Ragdoll particle radii (sim units), in RH.skeleton.JOINTS order (without the gun).
-  const RAD = [6, 6.5, 4, 5.4, 4.5, 3.2, 2.8, 1.6, 4.5, 3.2, 2.8, 1.6, 4.5, 4.2, 3, 2.4, 4.5, 4.2, 3, 2.4];
+  // Sized to the drawn mesh (head with its cap or hood, the padded chest, a gloved fist at
+  // the wrist) so a body at rest lies on the floor instead of sinking into it.
+  const RAD = [6.4, 7.2, 4.4, 6.2, 4.6, 3.3, 2.9, 1.8, 4.6, 3.3, 2.9, 1.8, 4.5, 4.2, 3.2, 2.9, 4.5, 4.2, 3.2, 2.9];
   const NP = 20;
   const LINKS = [
     [0, 1], [1, 2], [2, 3], [0, 4], [0, 8], [4, 8], [4, 5], [5, 6], [6, 7], [8, 9], [9, 10], [10, 11],
@@ -1232,6 +1236,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
   }
   const LIMBS = [[4, 5, 6], [8, 9, 10], [13, 14, 15], [17, 18, 19]];
   const R1 = [0, 0, 0], U1 = [0, 0, 0], HU = [0, 0, 0];
+  // Where the drawn body stands (its height damped on steps); solve only reads x, y, z of it.
+  const SP = { x: 0, y: 0, z: 0 };
 
   function fighter(kit, id, opts) {
     const { THREE } = kit;
@@ -1284,7 +1290,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     model.hit = (dx, dy, dmg, head) => {
       const a = d.aim || 0, f = (dx || 0) * Math.cos(a) + (dy || 0) * Math.sin(a), r = -(dx || 0) * Math.sin(a) + (dy || 0) * Math.cos(a);
       const k = clamp((dmg || 20) / 30, 0.35, 1.5) * (head ? 1.3 : 1);
-      st.fpV += f * k * 5.5; st.frV += r * k * 4.5; st.fyV += (r >= 0 ? 1 : -1) * k * 2.5 * (0.5 + Math.random());
+      st.fpV += f * k * 6; st.frV += r * k * 5; st.fyV += (r >= 0 ? 1 : -1) * k * 2.5 * (0.5 + Math.random());
+      st.fkV = (st.fkV || 0) + k * 9;
     };
 
     const setBones = (px, py, pz) => {
@@ -1360,14 +1367,26 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         ts.link = 0; ts.move = Math.min(1, Math.hypot(p.vx, p.vy) / RH.SPEED);
         held.userData.tick(dt, ts);
       }
-      root.position.set(p.x * M, p.z * M, p.y * M);
       RH.skeleton.drivers(p, raw);
       const ease = (rate) => 1 - Math.exp(-rate * dt);
+      const pz = p.z || 0;
       if (!st.init || st.walk === null || Math.abs(p.walk - st.walk) > 400) {
         st.init = true; st.walk = p.walk || 0; st.vx = p.vx; st.vy = p.vy; feet[0].on = feet[1].on = false; feet[0].ox = feet[0].oy = feet[1].ox = feet[1].oy = 0; st.feetYaw = p.aim; st.fwd = raw.fwd; st.side = raw.side; st.ground = p.ground !== false;
+        st.aim = raw.aim; st.pitch = raw.pitch; st.z = pz; st.dash = raw.dash; st.flail = 0; st.flailT = 0; st.stunK = 0; st.stunT = 0;
+        st.lw = 0; st.lwV = 0; st.fk = 0; st.fkV = 0; st.lastSwitchBody = p.switchAt;
         Object.assign(d, raw, { phase: d.phase || 0, breathe: d.breathe || 0 });
       }
-      d.aim = raw.aim; d.pitch = raw.pitch; d.ads = raw.ads; d.recoil = raw.recoil; d.reload = raw.reload; d.type = raw.type; d.vz = raw.vz; d.danceK = raw.danceK; d.danceT = raw.danceT;
+      // The drawn body damps towards the sim (never past it): the aim, so a bot's snap turn or
+      // a jittery remote aim reads as a fast turn instead of a pop, and the height on steps and
+      // ledges while grounded. Damping only, so it composes with any interpolation upstream.
+      st.aim += RH.wrapAngle(raw.aim - st.aim) * ease(30);
+      st.pitch += (raw.pitch - st.pitch) * ease(30);
+      if (Math.abs(RH.wrapAngle(raw.aim - st.aim)) > 1.2) st.aim = RH.wrapAngle(raw.aim - Math.sign(RH.wrapAngle(raw.aim - st.aim)) * 1.2);
+      const grounded = p.ground !== false && st.ground;
+      st.z = grounded && Math.abs(pz - st.z) < 24 ? st.z + (pz - st.z) * ease(22) : pz;
+      const zd = st.z;
+      root.position.set(p.x * M, zd * M, p.y * M);
+      d.aim = st.aim; d.pitch = st.pitch; d.ads = raw.ads; d.recoil = raw.recoil; d.reload = raw.reload; d.type = raw.type; d.vz = raw.vz; d.danceK = raw.danceK; d.danceT = raw.danceT;
       // Velocity drivers, eased in the world (so turning the aim never drags the stride
       // direction round with it); the lean also feels acceleration.
       const pf = st.fwd, ps = st.side;
@@ -1394,10 +1413,12 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       st.walk = p.walk || 0;
       // Stride phase from the sim (p.stride), so the legs match the leg hitboxes exactly.
       d.phase = p.stride !== undefined ? raw.phase : (d.phase + dw / d.cycle) % 1;
-      d.lean += (raw.lean + clamp(accF * 0.012, -0.12, 0.12) - d.lean) * ease(8);
+      d.lean += (raw.lean + (st.dash || 0) * 0.14 * Math.sign(st.fwd || 1) + clamp(accF * 0.012, -0.12, 0.12) - d.lean) * ease(8);
       d.roll += (raw.roll + clamp(accS * 0.01, -0.1, 0.1) - d.roll) * ease(8);
       d.air += (raw.air - d.air) * ease(raw.air ? 9 : 18);
-      d.dash = raw.dash;
+      // Dash: snaps in, eases out, so the lean and crouch never pop.
+      st.dash += (raw.dash - st.dash) * ease(raw.dash > st.dash ? 30 : 7);
+      d.dash = st.dash;
       // Turning on the spot: the feet hold until the twist gets too much, then shuffle round.
       if (d.move > 0.4) { st.feetYaw = d.aim + d.legYaw; st.turning = false; }
       else {
@@ -1410,9 +1431,10 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         } else d.shuffle = 0;
       }
       d.stanceYaw = RH.wrapAngle(st.feetYaw - d.aim - d.legYaw) * (1 - d.move);
-      // Landing squash.
+      // Landing squash, and a stretch through the legs on take-off.
       const ground = p.ground !== false;
       if (ground && !st.ground) st.squatV += clamp(-st.vz / 600, 0, 1.2) * 55;
+      if (!ground && st.ground && (p.vz || 0) > 120) st.squatV -= 22;
       st.ground = ground; st.vz = p.vz || 0;
       spring(st, 'squat', 'squatV', 160, 13, dt);
       d.squat = Math.max(-1, st.squat) + d.dash * 1.5;
@@ -1420,12 +1442,29 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       spring(st, 'fr', 'frV', 150, 12, dt);
       spring(st, 'fy', 'fyV', 120, 11, dt);
       d.flinchP = clamp(st.fp, -0.5, 0.5); d.flinchR = clamp(st.fr, -0.5, 0.5); d.flinchY = clamp(st.fy, -0.5, 0.5);
+      // A hit also jolts the arms (on top of the gun's own recoil).
+      spring(st, 'fk', 'fkV', 170, 14, dt);
+      d.recoil = raw.recoil + clamp(st.fk, 0, 0.8);
+      // Weapon switch: the gun dips out of the hands and the new one comes up.
+      if (p.switchAt !== st.lastSwitchBody) { st.lastSwitchBody = p.switchAt; st.lwV += 9; }
+      spring(st, 'lw', 'lwV', 75, 13, dt);
+      // Stunned (a Yaraskyeet landing, a third Stay Connected hit): knees buckle, the head lolls,
+      // the gun sags. Thrown: arms and legs flail on the way across the map.
+      const stunned = p.stun > 0 && !(raw.danceK > 0) && !(p.bone > 0);
+      st.stunK += ((stunned ? 1 : 0) - st.stunK) * ease(stunned ? 14 : 5);
+      st.stunT += dt;
+      const flying = p.flyT > 0;
+      st.flail += ((flying ? 1 : 0) - st.flail) * ease(flying ? 10 : 8);
+      st.flailT += dt;
+      d.stunK = st.stunK; d.stunT = st.stunT; d.flail = st.flail; d.flailT = st.flailT;
+      d.lower = clamp(Math.max(st.lw, 0) + 0.55 * st.stunK, 0, 1);
       d.breathe = (d.breathe + dt * (1.5 + d.amp * 2.5)) % (Math.PI * 2);
       d.cant = 0;
-      RH.skeleton.solve(p, d, rec);
-      lockFeet(dt, ground);
-      setBones(p.x, p.y, p.z || 0);
-      placeGun(p.x, p.y, p.z || 0);
+      SP.x = p.x; SP.y = p.y; SP.z = zd;
+      RH.skeleton.solve(SP, d, rec);
+      lockFeet(dt, ground && st.flail < 0.1);
+      setBones(p.x, p.y, zd);
+      placeGun(p.x, p.y, zd);
       shadow.position.y = floor * M - root.position.y + 0.015;
       shadow.visible = true;
     }

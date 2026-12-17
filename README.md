@@ -33,7 +33,7 @@ switch slots at any moment, even mid-reload. The Knol-powerblast takes a slot to
 
 What lies on the weapon spots follows a loot rotation that runs in the background (there is no setting for it):
 
-- Every match draws its own roster: the core guns (SMG, shotgun, rifle) always, plus two random casual guns
+- Every match draws its own roster: the core guns (SMG, AR, shotgun, rifle) always, plus two random casual guns
   (of launcher, Fles-Beng, Booget Bomb) and two random specials (of ray gun, Stay Connected, Skeleton Gun, Karel,
   Yaraskyeet). Whatever is left out is an outsider and only turns up now and then.
 - A spot and its copy on the other side of the map always hold the same thing, so neither side is better off.
@@ -44,6 +44,8 @@ What lies on the weapon spots follows a loot rotation that runs in the backgroun
 
 The middle of the map leans towards the strong stuff. Medkits and the Knol stay where they are.
 
+- **AR** (core): a plain full-auto carbine, 30 rounds. Between the SMG and the rifle: harder-hitting and tighter
+  down the sights than the SMG, with a climb you can learn.
 - **Stay Connected** (rare, gold): two linked pistols with live eyeballs in glass tanks, firing eyeballs in turn.
   A hit slows the target and connects them: an eye floats over their head through walls, a gold thread
   runs between you, your eyeballs bend towards them, and every third connected hit stuns them.
@@ -150,6 +152,8 @@ Machines that are destroyed burn out and come back on their spot after a while.
 ### The Leader
 
 The bronze dictator in the middle of the base is not just scenery. For the first 40 seconds he stays on his plinth, only his head turning to follow whoever is leading. Then he tears free, steps down and hunts the players across the map: every footfall crushes and shoves, he stomps on red warning rings, backhands anyone in reach, lifts jets and tanks and hurls them, snatches low-flying jets out of the sky (the pilot ejects), lobs bombs, roars a shockwave and sweeps a burning beam from his eyes. He gets angrier over the match. A kill by the Leader counts as an own goal, as with the roundhouse.
+
+He never stands quite still: on the plinth he breathes, shifts his weight, glances about and sheds grit off the bronze; on the move he cracks his neck and rolls his shoulders, and between blows he picks a beat, weighted by his mood and never the one he just did: he scans the base, jabs a finger at you, salutes, strikes a pose, beats his chest, laughs, crouches to peer at you, fakes a stomp or a throw, spins round at an explosion, swats at a passing jet, hops and lands so the whole base shakes, kicks a crate or an empty machine aside, or stumbles and catches himself. Every blow comes in two or three variations, with either hand or foot where that matters, wound up, overshot and followed through.
 
 ## Host it on GitHub Pages
 

@@ -28,12 +28,21 @@
     }
   }
 
+  // Moves cur towards to by at most rate * dt (a hard ceiling on how fast something may change).
+  const approach = (cur, to, rate, dt) => { const d = to - cur, m = rate * dt; return d > m ? cur + m : d < -m ? cur - m : to; };
+  // Rays that give a third-person lens some thickness: the line itself and a small cross round
+  // its far end (sideways, up/down), in sim units.
+  const LENS = [[0, 0], [13, 0], [-13, 0], [0, 10], [0, -10]];
+  // Guns that throw a brass case out of the right side in your own hands.
+  const BRASS = { pistol: 1, smg: 0.85, ar: 0.95, rifle: 1.25, shotgun: 1.6 };
+
   // How each gun kicks in the hands (viewmodel) and how much it rocks the camera.
   // w: spring stiffness (snappy for light guns, slow for heavy). Distances in metres, angles in radians.
   const RECOIL = {
     pistol:   { w: 24, back: 0.034, up: 0.006, side: 0.004, pitch: 0.13, yaw: 0.03, roll: 0.06, camP: 0.006, camY: 0.002, camR: 0.004 },
     smg:      { w: 32, back: 0.017, up: 0.002, side: 0.003, pitch: 0.035, yaw: 0.016, roll: 0.022, camP: 0.0028, camY: 0.0016, camR: 0.003 },
     shotgun:  { w: 15, back: 0.08, up: 0.018, side: 0.006, pitch: 0.27, yaw: 0.04, roll: 0.08, camP: 0.022, camY: 0.004, camR: 0.012 },
+    ar:       { w: 26, back: 0.026, up: 0.004, side: 0.003, pitch: 0.06, yaw: 0.018, roll: 0.03, camP: 0.0048, camY: 0.0019, camR: 0.004 },
     rifle:    { w: 16, back: 0.075, up: 0.012, side: 0.005, pitch: 0.19, yaw: 0.03, roll: 0.06, camP: 0.017, camY: 0.003, camR: 0.01 },
     launcher: { w: 12, back: 0.1, up: 0.028, side: 0.006, pitch: 0.12, yaw: 0.03, roll: 0.05, camP: 0.022, camY: 0.004, camR: 0.012 },
     ray:      { w: 16, back: 0.05, up: 0.01, side: 0.004, pitch: 0.13, yaw: 0.02, roll: 0.05, camP: 0.012, camY: 0.002, camR: 0.008 },
@@ -49,12 +58,13 @@
   const MAG = {
     pistol:   { roll: 0.55, pitch: 0.2, hx: -0.04, hy: -0.16, hz: 0.04, slide: 0.8 },
     smg:      { roll: 0.42, pitch: 0.1, hx: -0.07, hy: -0.17, hz: 0.03, slide: 0.8 },
+    ar:       { roll: 0.5, pitch: 0.1, hx: -0.08, hy: -0.18, hz: 0.03, slide: 0.8 },
     rifle:    { roll: 0.62, pitch: 0.08, hx: -0.12, hy: -0.15, hz: 0.03, slide: 0.76 },
     launcher: { roll: 0.2, pitch: -0.18, hx: -0.3, hy: -0.06, hz: 0.04, slide: 2 },
   };
   // Aimed: how far out the gun is held, and the near clip that hides the stock lying along the sight line.
   const ADS = {
-    pistol: { z: -0.5, near: 0 }, smg: { z: -0.56, near: 0.38 }, shotgun: { z: -0.54, near: 0.31 }, rifle: { z: -0.54, near: 0.3 },
+    pistol: { z: -0.5, near: 0 }, smg: { z: -0.56, near: 0.38 }, ar: { z: -0.56, near: 0.36 }, shotgun: { z: -0.54, near: 0.31 }, rifle: { z: -0.54, near: 0.3 },
     launcher: { z: -0.64, near: 0.56 }, ray: { z: -0.6, near: 0 }, knol: { z: -0.56, near: 0 },
     stay: { z: -0.5, near: 0 }, bottle: { z: -0.48, near: 0 }, boogie: { z: -0.48, near: 0 }, yeet: { z: -0.6, near: 0 }, bone: { z: -0.56, near: 0 }, meeuw: { z: -0.6, near: 0 },
   };
@@ -79,13 +89,179 @@
     '}',
   ].join('\n');
 
+  // ---- Glow and grade: a light pass over each finished pane ----
+  // The pane is drawn to the screen exactly as before (MSAA, tone mapping and every material
+  // untouched), then copied to a texture. Its brightest parts are blurred at half, quarter and
+  // eighth size and added back, so bulbs, flashes, neon and embers bloom into the haze. The same
+  // blur levels carry plain brightness, which gives a soft local contrast (big shapes separate from
+  // their surroundings, corners sink a little), and a light split tone per map. All in display
+  // space, so nothing about the maps' tone mapping changes. Fixed shaders: no recompiles.
+  const POST_VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+  // Half-size bright pass from the full pane: rgb = what blooms, a = plain brightness.
+  const BRIGHT_FS = [
+    'uniform sampler2D tSrc; uniform vec2 uTexel; uniform float uThreshold, uKnee; varying vec2 vUv;',
+    'void main() {',
+    '  vec3 c = 0.25 * (texture2D(tSrc, vUv + uTexel * vec2(-1.0, -1.0)).rgb + texture2D(tSrc, vUv + uTexel * vec2(1.0, -1.0)).rgb',
+    '    + texture2D(tSrc, vUv + uTexel * vec2(-1.0, 1.0)).rgb + texture2D(tSrc, vUv + uTexel * vec2(1.0, 1.0)).rgb);',
+    '  float l = max(c.r, max(c.g, c.b));',
+    '  float s = clamp(l - uThreshold + uKnee, 0.0, 2.0 * uKnee);',
+    '  s = s * s / (4.0 * uKnee + 1e-4);',
+    '  float k = max(s, l - uThreshold) / max(l, 1e-4);',
+    '  gl_FragColor = vec4(c * k, dot(c, vec3(0.2126, 0.7152, 0.0722)));',
+    '}',
+  ].join('\n');
+  // 2x2 box down to the next level.
+  const DOWN_FS = [
+    'uniform sampler2D tSrc; uniform vec2 uTexel; varying vec2 vUv;',
+    'void main() {',
+    '  gl_FragColor = 0.25 * (texture2D(tSrc, vUv + uTexel * vec2(-1.0, -1.0)) + texture2D(tSrc, vUv + uTexel * vec2(1.0, -1.0))',
+    '    + texture2D(tSrc, vUv + uTexel * vec2(-1.0, 1.0)) + texture2D(tSrc, vUv + uTexel * vec2(1.0, 1.0)));',
+    '}',
+  ].join('\n');
+  // 9-tap Gaussian in five linear fetches, one direction per pass.
+  const BLUR_FS = [
+    'uniform sampler2D tSrc; uniform vec2 uDir; varying vec2 vUv;',
+    'void main() {',
+    '  vec2 a = uDir * 1.3846153846, b = uDir * 3.2307692308;',
+    '  gl_FragColor = texture2D(tSrc, vUv) * 0.2270270270',
+    '    + (texture2D(tSrc, vUv + a) + texture2D(tSrc, vUv - a)) * 0.3162162162',
+    '    + (texture2D(tSrc, vUv + b) + texture2D(tSrc, vUv - b)) * 0.0702702703;',
+    '}',
+  ].join('\n');
+  const FINAL_FS = [
+    'uniform sampler2D tSrc, tA, tB, tC; uniform float uBloom, uClarity; uniform vec3 uLow, uHigh; varying vec2 vUv;',
+    'void main() {',
+    '  vec3 c = texture2D(tSrc, vUv).rgb;',
+    '  vec4 a = texture2D(tA, vUv), b = texture2D(tB, vUv), d = texture2D(tC, vUv);',
+    '  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));',
+    // Local contrast against the wide surroundings (quarter and eighth levels).
+    '  float mean = b.a * 0.45 + d.a * 0.55;',
+    '  c *= clamp(1.0 + uClarity * (l - mean) / (mean + 0.1), 0.75, 1.3);',
+    // Split tone: shadows and highlights nudged towards each map\'s own colours.
+    '  c *= mix(uLow, vec3(1.0), smoothstep(0.0, 0.42, l));',
+    '  c = mix(c, c * uHigh, smoothstep(0.45, 1.0, l));',
+    // Bloom: tight, medium and wide, screen-blended so it never clips hard.
+    '  vec3 g = uBloom * (a.rgb * 0.42 + b.rgb * 0.36 + d.rgb * 0.32);',
+    '  c = 1.0 - (1.0 - c) * (1.0 - g);',
+    // A trace of noise keeps soft gradients in the haze from banding.
+    '  float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);',
+    '  gl_FragColor = vec4(c + (n - 0.5) / 255.0, 1.0);',
+    '}',
+  ].join('\n');
+
+  // How each map glows and is graded. low: shadow tint (multiplier), high: highlight tint.
+  const LOOK = {
+    roundhouse: { threshold: 0.6, knee: 0.22, bloom: 0.9, clarity: 0.26, low: [0.94, 0.97, 1.06], high: [1.03, 1.0, 0.95] },
+    beach: { threshold: 0.86, knee: 0.12, bloom: 0.35, clarity: 0.24, low: [0.97, 0.99, 1.04], high: [1.02, 1.005, 0.98] },
+    base: { threshold: 0.84, knee: 0.14, bloom: 0.4, clarity: 0.26, low: [0.96, 0.98, 1.05], high: [1.03, 1.0, 0.96] },
+  };
+
+  class Post {
+    constructor(THREE, renderer) {
+      this.THREE = THREE;
+      this.renderer = renderer;
+      const ext = renderer.extensions;
+      this.ok = renderer.capabilities.isWebGL2;
+      this.type = this.ok && (ext.has('EXT_color_buffer_float') || ext.has('EXT_color_buffer_half_float')) ? THREE.HalfFloatType : THREE.UnsignedByteType;
+      this.slots = [];
+      this.pos = new THREE.Vector2();
+      this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+      this.scene = new THREE.Scene();
+      const mat = (fs, uniforms) => new THREE.ShaderMaterial({ uniforms, vertexShader: POST_VS, fragmentShader: fs, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
+      this.bright = mat(BRIGHT_FS, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uThreshold: { value: 0.6 }, uKnee: { value: 0.2 } });
+      this.down = mat(DOWN_FS, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() } });
+      this.blur = mat(BLUR_FS, { tSrc: { value: null }, uDir: { value: new THREE.Vector2() } });
+      this.final = mat(FINAL_FS, {
+        tSrc: { value: null }, tA: { value: null }, tB: { value: null }, tC: { value: null },
+        uBloom: { value: 0.8 }, uClarity: { value: 0.2 }, uLow: { value: new THREE.Vector3(1, 1, 1) }, uHigh: { value: new THREE.Vector3(1, 1, 1) },
+      });
+      this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.final);
+      this.quad.frustumCulled = false;
+      this.scene.add(this.quad);
+      this.setLook('roundhouse');
+    }
+
+    setLook(theme, over) {
+      const L = Object.assign({}, LOOK[theme] || LOOK.roundhouse, over || {});
+      this.bright.uniforms.uThreshold.value = L.threshold;
+      this.bright.uniforms.uKnee.value = L.knee;
+      const u = this.final.uniforms;
+      u.uBloom.value = L.bloom;
+      u.uClarity.value = L.clarity;
+      u.uLow.value.fromArray(L.low);
+      u.uHigh.value.fromArray(L.high);
+    }
+
+    // Textures for one pane, remade only when its size changes.
+    slot(i, w, h) {
+      const THREE = this.THREE;
+      let s = this.slots[i];
+      if (s && s.w === w && s.h === h) return s;
+      if (s) { s.src.dispose(); for (const t of s.rts) t.dispose(); }
+      const rt = (d) => new THREE.WebGLRenderTarget(Math.max(1, Math.round(w / d)), Math.max(1, Math.round(h / d)), {
+        type: this.type, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false,
+      });
+      const src = new THREE.FramebufferTexture(w, h);
+      src.minFilter = src.magFilter = THREE.LinearFilter;
+      // Three levels, each with a spare of the same size for the two blur directions.
+      const rts = [rt(2), rt(2), rt(4), rt(4), rt(8), rt(8)];
+      s = this.slots[i] = { w, h, src, rts };
+      return s;
+    }
+
+    pass(mat, target) {
+      this.quad.material = mat;
+      this.renderer.setRenderTarget(target);
+      this.renderer.render(this.scene, this.cam);
+    }
+
+    // x, y, w, h: the pane in CSS pixels from the bottom left (as setViewport takes them).
+    apply(i, x, y, w, h) {
+      if (!this.ok) return;
+      const renderer = this.renderer, pr = renderer.getPixelRatio();
+      const W = Math.floor(w * pr), H = Math.floor(h * pr);
+      if (W < 8 || H < 8) return;
+      const s = this.slot(i, W, H), r = s.rts;
+      renderer.copyFramebufferToTexture(this.pos.set(Math.floor(x * pr), Math.floor(y * pr)), s.src);
+      const bu = this.bright.uniforms, du = this.down.uniforms, lu = this.blur.uniforms;
+      bu.tSrc.value = s.src; bu.uTexel.value.set(1 / W, 1 / H);
+      this.pass(this.bright, r[0]);
+      for (let k = 0; k < 3; k++) {
+        const a = r[k * 2], b = r[k * 2 + 1], tw = 1 / a.width, th = 1 / a.height;
+        if (k > 0) { const p = r[k * 2 - 2]; du.tSrc.value = p.texture; du.uTexel.value.set(1 / p.width, 1 / p.height); this.pass(this.down, a); }
+        lu.tSrc.value = a.texture; lu.uDir.value.set(tw, 0); this.pass(this.blur, b);
+        lu.tSrc.value = b.texture; lu.uDir.value.set(0, th); this.pass(this.blur, a);
+      }
+      const fu = this.final.uniforms;
+      fu.tSrc.value = s.src; fu.tA.value = r[0].texture; fu.tB.value = r[2].texture; fu.tC.value = r[4].texture;
+      this.quad.material = this.final;
+      renderer.setRenderTarget(null);
+      renderer.render(this.scene, this.cam);
+    }
+
+    dispose() {
+      for (const s of this.slots) if (s) { s.src.dispose(); for (const t of s.rts) t.dispose(); }
+      this.slots = [];
+    }
+  }
+
+  // Adaptive resolution: steps of the pixel ratio (and, last, the glow pass) chosen from the
+  // measured frame time, so a slower machine stays smooth instead of dropping frames.
+  const QUALITY = [1, 0.86, 0.74, 0.64, 0.64];
+
   class View {
     constructor(canvas, arena) {
       const THREE = window.THREE;
       this.THREE = THREE;
       this.arena = arena;
       const renderer = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }));
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.4));
+      // Up to 2x on dense screens; the adaptive steps below bring it down if frames run long.
+      this.prMax = Math.min(window.devicePixelRatio || 1, 2);
+      this.quality = { level: 0, t: 0, n: 0, sum: 0, good: 0, last: 0, drops: [0, 0, 0, 0, 0] };
+      // ?q=N pins a quality step (0 best), for testing.
+      const pin = /[?&]q=(\d)/.exec(location.search);
+      if (pin) this.quality.pinned = this.quality.level = Math.min(QUALITY.length - 1, +pin[1]);
+      renderer.setPixelRatio(Math.max(0.6, this.prMax * QUALITY[this.quality.level]));
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.shadowMap.autoUpdate = false;
@@ -95,6 +271,10 @@
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       this.pmrem = new THREE.PMREMGenerator(renderer);
+      this.aniso = Math.min(16, renderer.capabilities.getMaxAnisotropy() || 1);
+      // ?nofx turns the glow pass off (for comparing).
+      this.post = /[?&]nofx\b/.test(location.search) ? null : new Post(THREE, renderer);
+      if (this.post && !this.post.ok) this.post = null;
       this.pickups = new Map();
       this.buildWorld(arena);
       this.eyes = [0, 1].map((id) => this.makeEye(id));
@@ -133,7 +313,25 @@
           this.world.envScene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
           this.world.envScene = null;
         }
+        // Sharp textures at grazing angles: floors, walls and rails read further away.
+        const aniso = this.aniso;
+        this.scene.traverse((o) => {
+          for (const m of [].concat(o.material || [])) {
+            for (const k of ['map', 'bumpMap', 'normalMap', 'roughnessMap', 'emissiveMap']) {
+              const t = m[k];
+              if (t && t.isTexture && t.generateMipmaps !== false && t.anisotropy < aniso) { t.anisotropy = aniso; t.needsUpdate = true; }
+            }
+          }
+        });
+        if (this.post) this.post.setLook(arena.layout.theme || 'roundhouse', this.world.look);
       }
+      // The world's own sky and sun, which the guns in hand are lit to match.
+      this.sun = this.hemi = null;
+      this.scene.traverse((o) => {
+        if (o.isDirectionalLight && o.castShadow && !this.sun) this.sun = o;
+        if (o.isHemisphereLight && !this.hemi) this.hemi = o;
+      });
+      if (this.eyes) for (const e of this.eyes) this.lightEye(e);
       this.fighters = [0, 1].map((id) => {
         const f = RH.models.fighter(this.world.kit, id);
         this.scene.add(f.root);
@@ -175,6 +373,7 @@
       for (const t of textures) t.dispose();
       if (this.scene.background && this.scene.background.isTexture) this.scene.background.dispose();
       if (this.scene.environment) this.scene.environment.dispose();
+      for (const e of this.eyes) e.vm.environment = null;
       this.scene.clear();
       this.buildWorld(arena);
       this.renderer.shadowMap.needsUpdate = true;
@@ -187,12 +386,16 @@
       const vm = new THREE.Scene();
       // The guns are lit like the yard: cool moon from above-left, warm lamp bounce from the right,
       // and enough fill to read the parts.
-      vm.add(new THREE.HemisphereLight(0x8494b8, 0x3a3028, 1.3));
+      // lightEye() then matches them to each map, and updateLights() turns them with the view.
+      const hemi = new THREE.HemisphereLight(0x8494b8, 0x3a3028, 1.3);
+      vm.add(hemi);
       const key = new THREE.DirectionalLight(0xb8c6e8, 1.5);
       key.position.set(-0.6, 1, 0.7);
       const warm = new THREE.DirectionalLight(0xffb070, 0.9);
       warm.position.set(1, 0.2, -0.3);
-      vm.add(key, warm);
+      const fill = new THREE.DirectionalLight(0x8494b8, 0);
+      fill.position.set(-0.6, 1, 0.7);
+      vm.add(key, warm, fill);
       const flashLight = new THREE.PointLight(0xffb050, 0, 3, 1.5);
       flashLight.position.set(0.12, -0.02, -0.75);
       vm.add(flashLight);
@@ -206,7 +409,7 @@
         return s;
       };
       const eye = {
-        id, camera, vm, vmCam, rig, flashLight, flash: sprite(0xffc068, RH.art.flash()), charge: sprite(0xc6ff4f), guns: {}, type: null,
+        id, camera, vm, vmCam, rig, flashLight, hemi, key, warm, fill, flash: sprite(0xffc068, RH.art.flash()), charge: sprite(0xc6ff4f), guns: {}, type: null,
         raise: 1, lower: 0, ads: 0, scoped: false, scopeZ: 0, blink: 0, aim: 0, pitch: 0, fov: 0, deadT: 0, yaw: 0, roll: 0,
         amp: 0, tilt: 0, fwd: 0, dash: 0, air: 0, landed: 0, jumped: 0, lastShot: -9, prevReload: 0, reloadT: 0, shells: 1, shellAt: 0,
         prevCool: 0, crank: 0, sinceShot: 9,
@@ -217,7 +420,62 @@
         anim: new Float32Array(CH), animTo: new Float32Array(CH),
       };
       eye.springs = [eye.kx, eye.ky, eye.kz, eye.kp, eye.kyw, eye.kr, eye.sx, eye.sy, eye.vb, eye.vr, eye.cp, eye.cyw, eye.cr, eye.cl];
+      this.lightEye(eye);
       return eye;
+    }
+
+    // The guns in hand take the map's light: its sky and ground colours, its sun or moon (which
+    // then turns with the view, so the gun is lit from where the world is), a soft fill from the
+    // eye so they always read, and the map's reflections.
+    lightEye(eye) {
+      const theme = this.arena.layout.theme || 'roundhouse', night = theme === 'roundhouse';
+      const sun = this.sun, hemi = this.hemi;
+      eye.vm.environment = this.scene.environment || null;
+      if (hemi) {
+        eye.hemi.color.copy(hemi.color);
+        eye.hemi.groundColor.copy(hemi.groundColor);
+        eye.hemi.intensity = night ? hemi.intensity * 1.1 : 0.55 + hemi.intensity * 0.6;
+      }
+      if (sun) {
+        eye.key.color.copy(sun.color);
+        eye.key.intensity = night ? sun.intensity * 0.95 : sun.intensity * 0.62;
+        eye.sunDir = (eye.sunDir || new this.THREE.Vector3()).copy(sun.position).sub(sun.target.position).normalize();
+      } else eye.sunDir = null;
+      eye.fill.color.copy(eye.hemi.color);
+      eye.fill.intensity = night ? 0.55 : 1.1;
+      // Night: warm lamp light (it follows the nearest bulbs); day: the bounce off sand and concrete.
+      eye.warm.color.setHex(night ? 0xffa458 : theme === 'beach' ? 0xe8cfa0 : 0xd8b080);
+      eye.warm.intensity = night ? 0.6 : 0.7;
+      eye.warm.position.set(0.2, -1, -0.3);
+      eye.night = night;
+    }
+
+    // Per frame: the key light from the world's sun or moon, and on the night map the lamps nearby.
+    updateLights(eye, game) {
+      const cam = eye.camera, q = this.lightQ || (this.lightQ = new this.THREE.Quaternion());
+      q.copy(cam.quaternion).invert();
+      if (eye.sunDir) eye.key.position.copy(eye.sunDir).applyQuaternion(q);
+      const lamps = eye.night && this.world.lamps;
+      if (!lamps) return;
+      const p = game.players[eye.id], M = RH.M, x = p.x * M, z = p.y * M, y = (p.z + RH.EYE) * M;
+      const d = eye.lampDir || (eye.lampDir = new this.THREE.Vector3());
+      d.set(0, 0, 0);
+      let sum = 0;
+      for (const l of lamps) {
+        if (!l.on) continue;
+        const dx = l.lx - x, dy = l.ly - y, dz = l.lz - z, r2 = dx * dx + dy * dy + dz * dz;
+        if (r2 > 576) continue;
+        const k = 30 / (r2 + 4) * (1 - r2 / 576);
+        sum += k;
+        const r = Math.sqrt(r2) || 1;
+        d.x += (dx / r) * k; d.y += (dy / r) * k; d.z += (dz / r) * k;
+      }
+      const want = 0.35 + Math.min(2.2, sum * 0.6);
+      eye.warm.intensity += (want - eye.warm.intensity) * 0.1;
+      if (sum > 0.01) {
+        d.normalize().applyQuaternion(q);
+        eye.warm.position.lerp(d, 0.1);
+      }
     }
 
     // Puts a gun in the hands (made once per type and kept).
@@ -242,7 +500,7 @@
       const group = new THREE.Group();
       const gun = RH.models.weapon(kit, type);
       // Guns are drawn smaller in hand so they do not fill the view.
-      const size = { pistol: 0.86, smg: 0.74, shotgun: 0.74, rifle: 0.7, launcher: 0.68, ray: 0.66, knol: 0.58, stay: 0.86, bottle: 0.9, boogie: 0.9, yeet: 0.64, bone: 0.72, meeuw: 0.56 }[type] || 0.74;
+      const size = { pistol: 0.86, smg: 0.74, ar: 0.72, shotgun: 0.74, rifle: 0.7, launcher: 0.68, ray: 0.66, knol: 0.58, stay: 0.86, bottle: 0.9, boogie: 0.9, yeet: 0.64, bone: 0.72, meeuw: 0.56 }[type] || 0.74;
       gun.scale.setScalar(size);
       group.add(gun);
       const up = new THREE.Vector3(0, 1, 0);
@@ -316,7 +574,7 @@
       this.pickups.clear();
       for (const f of this.fighters) f.revive();
       for (const e of this.eyes) {
-        e.deadT = 0; e.raise = 0; e.lower = 0; e.landed = e.jumped = 0; e.blink = 0; e.scopeZ = 0; e.scoped = false;
+        e.deadT = 0; e.raise = 0; e.lower = 0; e.landed = e.jumped = 0; e.blink = 0; e.scopeZ = 0; e.scoped = false; e.adsK = 0;
         for (const s of e.springs) s.x = s.v = 0;
         e.anim.fill(0);
       }
@@ -373,7 +631,7 @@
         // Break open nose-down, thumb shells in one at a time, snap it shut.
         const open = seg(rt, 0, 0.12) * (1 - seg(rt, 0.86, 0.96));
         o[3] -= 0.32 * open; o[5] -= 0.22 * open; o[1] -= 0.03 * open; o[0] -= 0.045 * open; o[2] -= 0.01 * open;
-        if (passed(prev, rt, 0.1)) { shove(eye.kp, -0.09); shove(eye.ky, -0.008); }
+        if (passed(prev, rt, 0.1)) { shove(eye.kp, -0.09); shove(eye.ky, -0.008); eye.brassDue = 1; }
         if (passed(prev, rt, 0.9)) { shove(eye.kp, 0.14); shove(eye.ky, 0.012); shove(eye.kr, 0.05); }
         const n = eye.shells, u = ((rt - 0.15) / 0.67) * n, was = ((prev - 0.15) / 0.67) * n;
         if (u > 0 && u < n) {
@@ -403,7 +661,7 @@
       if (vt === 'rifle' && p.alive && !reloading && ts < 0.85) {
         const loose = 1 - a * 0.85, b = hump(ts, 0.22, 0.78) * loose;
         o[5] += 0.2 * b; o[1] += 0.008 * b; o[9] -= 0.04 * b; o[10] += 0.05 * b; o[11] += 0.05 * b;
-        if (passed(eye.sinceShot, ts, 0.36)) shove(eye.kz, 0.012 * loose);
+        if (passed(eye.sinceShot, ts, 0.36)) { shove(eye.kz, 0.012 * loose); eye.brassDue = 1; }
         if (passed(eye.sinceShot, ts, 0.6)) { shove(eye.kz, -0.01 * loose); shove(eye.kr, -0.03 * loose); }
       }
       eye.sinceShot = ts;
@@ -526,7 +784,7 @@
       if (dk >= 0 && dk < 1) {
         const off = 1 - smooth(dk);
         if (vt === 'pistol') { o[5] -= 1.1 * off; o[3] += 0.3 * off; }
-        else if (vt === 'smg' || vt === 'rifle' || vt === 'shotgun' || vt === 'launcher') { o[4] += 0.55 * off; o[5] += 0.4 * off; o[0] += 0.05 * off; }
+        else if (vt === 'smg' || vt === 'ar' || vt === 'rifle' || vt === 'shotgun' || vt === 'launcher') { o[4] += 0.55 * off; o[5] += 0.4 * off; o[0] += 0.05 * off; }
         else if (vt === 'bottle') { o[1] += 0.09 * hump(dk, 0, 0.8); o[3] += 1.2 * off; }
         else if (vt === 'boogie') {
           // Up from below, then the free hand reaches over and yanks the ring off the top.
@@ -545,7 +803,7 @@
         else if (vt === 'knol') { o[3] -= 0.5 * off; o[1] -= 0.04 * off; }
         else if (vt === 'stay') { o[1] -= 0.02 * off; }
         if (passed(eye.drawK === undefined ? 1 : eye.drawK, dk, 0.78)) {
-          if (vt === 'pistol' || vt === 'smg' || vt === 'rifle' || vt === 'shotgun') { shove(eye.kz, 0.016); shove(eye.kp, 0.05); }
+          if (vt === 'pistol' || vt === 'smg' || vt === 'ar' || vt === 'rifle' || vt === 'shotgun') { shove(eye.kz, 0.016); shove(eye.kp, 0.05); }
           else if (vt === 'yeet' || vt === 'launcher' || vt === 'knol') { shove(eye.ky, -0.012); shove(eye.kr, 0.05); }
           else { shove(eye.kp, 0.035); }
         }
@@ -563,11 +821,21 @@
     updateEye(eye, game, dt) {
       const M = RH.M, p = game.players[eye.id], foe = game.players[1 - eye.id];
       const type = game.weaponOf(p);
+      // Back from the dead: the gun is drawn up, not just there.
+      if (p.alive && !eye.wasAlive) { eye.raise = 0; eye.adsK = 0; }
+      eye.wasAlive = p.alive;
       // Switching: the old gun drops out of view first, then the new one is drawn.
+      // The drop starts from wherever the gun is now (half drawn, it carries on down from there),
+      // and only a gun that is already out of sight is swapped at once.
       if (!eye.type) this.equip(eye, type);
       else if (type !== eye.type) {
-        if (!p.alive || eye.raise < 0.4) this.equip(eye, type);
-        else { eye.lower += dt / 0.11; if (eye.lower >= 1) this.equip(eye, type); }
+        const lowNow = Math.max(1 - backOut(eye.raise), smooth(eye.lower));
+        if (!p.alive || lowNow > 0.9) this.equip(eye, type);
+        else {
+          if (eye.lower < lowNow) eye.lower = lowNow;
+          eye.lower += dt / 0.11;
+          if (eye.lower >= 1) this.equip(eye, type);
+        }
       } else eye.lower = Math.max(0, eye.lower - dt / 0.11);
       const vt = eye.type, w = RH.WEAPONS[vt], R = RECOIL[vt];
       const gun = eye.guns[vt].userData;
@@ -575,7 +843,9 @@
       const t = this.time;
 
       // Sights: the sim's linear ramp, eased so the gun accelerates out and settles in.
-      const a = smoother(p.alive && vt === type ? p.ads : 0);
+      // The sim drops the sights at once on a switch, a death or a dash; a ceiling on the rate
+      // turns that into a quick swing out instead of a one-frame jump (normal aiming is slower).
+      const a = (eye.adsK = approach(eye.adsK || 0, smoother(p.alive && vt === type ? p.ads : 0), 16, dt));
 
       // Walking bob locked to the footsteps: one dip per step, a sideways swing every two.
       const speed = RH.hypot(p.vx, p.vy);
@@ -590,9 +860,10 @@
       let da = RH.wrapAngle(aim - eye.aim), dq = pitch - eye.pitch;
       if (Math.abs(da) > 0.6 || Math.abs(dq) > 0.6) da = dq = 0;
       eye.aim = aim; eye.pitch = pitch;
-      const gain = 7.5 * (1 - a * 0.75);
-      eye.sx.v += RH.clamp(-da, -0.08, 0.08) * gain;
-      eye.sy.v += RH.clamp(-dq, -0.08, 0.08) * gain;
+      // The cap is on turn speed (not per frame), so the sway is the same at any frame rate.
+      const gain = 7.5 * (1 - a * 0.75), cap = 4.8 * dt;
+      eye.sx.v += RH.clamp(-da, -cap, cap) * gain;
+      eye.sy.v += RH.clamp(-dq, -cap, cap) * gain;
 
       // Strafe lean, forward push, dash, air.
       const lat = (p.vx * -Math.sin(aim) + p.vy * Math.cos(aim)) / RH.SPEED;
@@ -611,8 +882,12 @@
 
       // Shots: kick in the hands and a separate, smaller rock of the camera.
       if (!game.over && p.alive && p.shotAt !== eye.lastShot && game.time - p.shotAt < 0.12) {
-        const g = 1 - a * 0.5, gr = 1 - a * 0.62, side = Math.random() * 2 - 1;
+        // Each shot a little different: the push back varies by a few percent either way.
+        const g = (1 - a * 0.5) * (0.88 + Math.random() * 0.24), gr = 1 - a * 0.62, side = Math.random() * 2 - 1;
         shove(eye.kz, R.back * g); shove(eye.ky, R.up * g); shove(eye.kx, R.side * side * g);
+        // The muzzle flash in hand is drawn once per shot (size, stretch, turn) and then dies away.
+        eye.flashSize = 0.8 + Math.random() * 0.4; eye.flashStretch = 0.9 + Math.random() * 0.35; eye.flashTurn = Math.random() * Math.PI * 2;
+        if (BRASS[vt] && vt !== 'rifle' && vt !== 'shotgun') eye.brassDue = 1;
         shove(eye.kp, R.pitch * gr); shove(eye.kyw, R.yaw * (Math.random() * 2 - 1) * gr); shove(eye.kr, R.roll * (Math.random() * 2 - 1) * gr);
         shove(eye.cp, R.camP); shove(eye.cyw, R.camY * side); shove(eye.cr, R.camR * (Math.random() * 2 - 1));
       }
@@ -648,6 +923,8 @@
         0.02 * (1 - a) + (eye.sy.x * 1.4 + eye.vr.x + eye.air * 0.03 + 0.004 * br2 * still - 0.012 * amp * dipY) * loose + an[3] + eye.kp.x - 0.85 * low - 0.16 * dash,
         0.11 * (1 - a) + (eye.sx.x * 1.6 + 0.008 * amp * sway) * loose + an[4] + eye.kyw.x + 0.1 * dash,
         (eye.sx.x * 1.8 + 0.014 * amp * sway - eye.tilt * 0.05) * loose + an[5] + eye.kr.x + 0.06 * arc + 0.35 * low + 0.42 * dash);
+      if (eye.brassDue) { eye.brassDue = 0; if (p.alive && BRASS[vt]) this.ejectBrass(eye, vt, gun, a); }
+      this.stepBrass(eye, dt);
       // The arms drop out of the sight picture when aiming; hands follow the reload.
       gun.limbs.position.y = -a * 0.075;
       gun.support.position.set(an[6], an[7], an[8]);
@@ -687,14 +964,17 @@
       const power = vt === 'knol';
       const firing = !game.over && p.alive && p.shotType === vt && game.time - p.shotAt < (power ? 0.16 : 0.055);
       eye.flash.visible = firing && vt !== 'ray' && vt !== 'bottle' && vt !== 'boogie' && vt !== 'yeet' && vt !== 'bone' && vt !== 'meeuw';
-      if (eye.flash.visible && dt > 0) {
-        const size = (power ? 0.7 : vt === 'shotgun' || vt === 'launcher' ? 0.34 : 0.2) * (0.8 + Math.random() * 0.4) * (1 - a * 0.5);
+      // Brightest on the first frame, then it shrinks and fades over its short life.
+      const fk = firing ? RH.clamp((game.time - p.shotAt) / (power ? 0.16 : 0.055), 0, 1) : 1;
+      if (eye.flash.visible) {
+        const size = (power ? 0.7 : vt === 'shotgun' || vt === 'launcher' ? 0.34 : 0.2) * (eye.flashSize || 1) * (1 - a * 0.5) * (1 - 0.45 * fk);
         eye.flash.material.color.setHex(power ? 0xff3818 : 0xffc068);
+        eye.flash.material.opacity = 1 - fk * fk;
         eye.flash.position.set(0, gun.bore + 0.005, -gun.muzzle - 0.04);
-        eye.flash.scale.set(size * (0.9 + Math.random() * 0.3), size, 1);
-        eye.flash.material.rotation = Math.random() * Math.PI * 2;
+        eye.flash.scale.set(size * (eye.flashStretch || 1), size, 1);
+        eye.flash.material.rotation = eye.flashTurn || 0;
       }
-      eye.flashLight.intensity = firing ? (power ? 5 : 2.2) : p.charge > 0 ? 1.4 : 0;
+      eye.flashLight.intensity = firing ? (power ? 5 : 2.8) * (1 - fk) * (1 - fk) : p.charge > 0 ? 1.4 : 0;
       eye.flashLight.color.setHex(vt === 'ray' ? 0xb0ff40 : vt === 'bone' ? 0x58ff60 : vt === 'yeet' ? 0x40b0ff : power ? 0xff3818 : 0xffb050);
       eye.charge.visible = !game.over && p.alive && p.charge > 0 && vt === type;
       if (eye.charge.visible) {
@@ -748,8 +1028,10 @@
           const want = p.bone > 0 ? 100 : 115, hgt = p.bone > 0 ? 34 : 26;
           const ex = p.x, ey = p.y, ez = p.z + 52;
           const cx = ex + Math.cos(ang) * want, cy = ey + Math.sin(ang) * want, cz = ez + hgt;
-          const hit = game.raycast3 ? game.raycast3(ex, ey, ez, cx, cy, cz) : null;
-          const reach = hit ? Math.max(0.25, hit.t - 0.12) : 1;
+          // Walls pull the camera in at once (it never goes through one) and let it back out gently.
+          const want1 = this.camReach(game, ex, ey, ez, cx, cy, cz, 14);
+          eye.camReach = want1 < (eye.camReach === undefined ? 1 : eye.camReach) || eye.danceCam < 0.05 ? want1 : follow(eye.camReach, want1, 3, dt);
+          const reach = eye.camReach;
           tv.pos.set((ex + (cx - ex) * reach) * M, (ez + (cz - ez) * reach) * M, (ey + (cy - ey) * reach) * M);
           // Boned, the eye follows the bones: down to the heap, then up with the body.
           const lookZ = p.bone > 0 ? 44 - 30 * Math.min(1, Math.max(0, bt - 0.35) * 3) * Math.min(1, Math.max(0, p.bone - 0.1) * 2.2) : 44;
@@ -772,6 +1054,67 @@
       }
       const rush = p.alive && p.dashT > 0, flying = p.alive && p.flyT > 0;
       eye.fov = follow(eye.fov, flying ? 22 : rush ? 11 : 0, rush || flying ? 16 : 7, dt);
+    }
+
+    // How far a third-person camera may go from (ox, oy, oz) towards (tx, ty, tz), as a fraction,
+    // so that it stays `pad` units clear of walls, props, lintels and the floor. Sim units.
+    camReach(game, ox, oy, oz, tx, ty, tz, pad) {
+      if (!game.raycast3) return 1;
+      const dx = tx - ox, dy = ty - oy, len = Math.hypot(dx, dy, tz - oz);
+      if (len < 1) return 1;
+      const h = Math.hypot(dx, dy) || 1, sx = -dy / h, sy = dx / h;
+      let t = 1;
+      for (let i = 0; i < LENS.length; i++) {
+        const a = LENS[i][0], b = LENS[i][1];
+        const hit = game.raycast3(ox, oy, oz, tx + sx * a, ty + sy * a, tz + b);
+        if (hit && hit.t < t) t = hit.t;
+      }
+      return t >= 1 ? 1 : Math.max(0, t - pad / len);
+    }
+
+    // Brass cases flung out of the gun in your own hands: a tiny pool per eye in the gun scene,
+    // each one tumbling out to the right and dropping out of the picture.
+    ejectBrass(eye, vt, gun, a) {
+      const THREE = this.THREE;
+      if (!eye.brass) {
+        const geo = new THREE.CylinderGeometry(0.0042, 0.0042, 0.019, 8);
+        const mat = new THREE.MeshStandardMaterial({ color: 0xd8a848, metalness: 0.45, roughness: 0.35, emissive: 0x3a2408 });
+        const hull = new THREE.MeshStandardMaterial({ color: 0x9a2018, metalness: 0.2, roughness: 0.5, emissive: 0x1a0402 });
+        eye.brass = [];
+        for (let i = 0; i < 6; i++) {
+          const m = new THREE.Mesh(geo, mat);
+          m.visible = false;
+          m.frustumCulled = false;
+          eye.vm.add(m);
+          eye.brass.push({ m, t: 9, vx: 0, vy: 0, vz: 0, sx: 0, sy: 0, sz: 0, brassMat: mat, hullMat: hull });
+        }
+      }
+      const s = eye.brass.reduce((o, q) => (q.t > o.t ? q : o));
+      const k = BRASS[vt];
+      const m = s.m;
+      m.material = vt === 'shotgun' ? s.hullMat : s.brassMat;
+      m.scale.set(k, k * (vt === 'shotgun' ? 1.6 : vt === 'rifle' ? 1.5 : 1), k);
+      // The port sits a little behind the middle of the gun, on top and to the right.
+      eye.rig.updateMatrixWorld();
+      m.position.set(0.012, gun.bore + 0.012, -gun.muzzle * 0.45).applyMatrix4(eye.rig.matrixWorld);
+      m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+      const out = 1 - a * 0.35;
+      s.vx = (0.9 + Math.random() * 0.5) * out; s.vy = (0.75 + Math.random() * 0.45) * out; s.vz = 0.12 + Math.random() * 0.18;
+      s.sx = 14 + Math.random() * 10; s.sy = Math.random() * 8 - 4; s.sz = 18 + Math.random() * 12;
+      s.t = 0;
+      m.visible = true;
+    }
+
+    stepBrass(eye, dt) {
+      if (!eye.brass) return;
+      for (const s of eye.brass) {
+        if (!s.m.visible) continue;
+        s.t += dt;
+        if (s.t > 0.55) { s.m.visible = false; continue; }
+        s.vy -= 6.5 * dt;
+        s.m.position.x += s.vx * dt; s.m.position.y += s.vy * dt; s.m.position.z += s.vz * dt;
+        s.m.rotation.x += s.sx * dt; s.m.rotation.y += s.sy * dt; s.m.rotation.z += s.sz * dt;
+      }
     }
 
     // ?dev&hitbox only: wireframe hitboxes over the fighters (RH.HitboxDebug in fx.js).
@@ -814,22 +1157,16 @@
       const breathe = Math.sin(this.time * 0.31);
       const back = 150 + breathe * 14, side = 44, pz = p.z || 0, head = pz + 58;
       let tx = p.x - fx * back + lx * side, ty = p.y - fy * back + ly * side, tz = pz + 92 + breathe * 6;
-      // Keep the camera on this side of any wall.
-      // Three rays (the line and either side of it) give the camera some thickness.
-      let t = 1;
-      if (game.raycast3) {
-        for (const o of [0, 18, -18]) {
-          const hit = game.raycast3(p.x, p.y, head, tx + lx * o, ty + ly * o, tz + 10);
-          if (hit && hit.t < 1) t = Math.min(t, hit.t);
-        }
-      }
-      if (t < 1) {
-        t = Math.max(0.12, t - 0.14);
-        tx = p.x + (tx - p.x) * t; ty = p.y + (ty - p.y) * t; tz = head + (tz - head) * t;
-      }
+      // Keep the camera on this side of any wall: the wanted spot is pulled in front of the
+      // nearest hit, and the eased spot is checked again, so the camera never slides through a
+      // wall on its way to the wanted spot.
+      const t = this.camReach(game, p.x, p.y, head, tx, ty, tz, 16);
+      if (t < 1) { tx = p.x + (tx - p.x) * t; ty = p.y + (ty - p.y) * t; tz = head + (tz - head) * t; }
       const far = Math.hypot(tx - s.x, ty - s.y) > 700;
       const k = cut || far ? 1 : 1 - Math.exp(-dt * 3.2);
       s.x += (tx - s.x) * k; s.y += (ty - s.y) * k; s.z += (tz - s.z) * k;
+      const t2 = this.camReach(game, p.x, p.y, head, s.x, s.y, s.z, 16);
+      if (t2 < 1) { s.x = p.x + (s.x - p.x) * t2; s.y = p.y + (s.y - p.y) * t2; s.z = head + (s.z - head) * t2; }
       cam.fov = 46;
       cam.position.set(s.x * M, s.z * M, s.y * M);
       const lookX = p.x + fx * 520 + lx * side * 1.15, lookY = p.y + fy * 520 + ly * side * 1.15;
@@ -837,10 +1174,36 @@
       return true;
     }
 
+    glowOn() { return !!this.post && this.quality.level < QUALITY.length - 1; }
+
+    // Frame time over the last stretch picks the quality step: drop a step when frames run long
+    // (under ~50 fps), climb back after a long smooth stretch, but not onto a step that has
+    // already been dropped from twice (no see-sawing on a machine that is just on the edge).
+    adapt(panes) {
+      const q = this.quality, now = performance.now(), step = now - (q.last || now);
+      q.last = now;
+      if (q.panes !== panes) { q.panes = panes; q.t = q.n = q.sum = 0; return; }
+      if (step <= 0 || step > 250 || document.hidden || q.pinned != null) return;
+      q.sum += step; q.n++; q.t += step;
+      if (q.t < 1500) return;
+      const avg = q.sum / q.n;
+      q.t = q.n = q.sum = 0;
+      let level = q.level;
+      if (avg > 20.5 && level < QUALITY.length - 1) { q.drops[level]++; level++; q.good = 0; }
+      else if (avg < 17.6 && level > 0) { if (++q.good >= 5 && q.drops[level - 1] < 2) { level--; q.good = 0; } }
+      else q.good = 0;
+      if (level !== q.level) {
+        q.level = level;
+        const pr = Math.max(0.6, this.prMax * QUALITY[level]);
+        if (Math.abs(pr - this.renderer.getPixelRatio()) > 0.01) { this.renderer.setPixelRatio(pr); this.renderer.setSize(this.w, this.h, false); }
+      }
+    }
+
     // ids: which players get a view. None means the attract fly-round.
     render(game, ids, stacked, dt) {
       const renderer = this.renderer, M = RH.M;
       this.time += dt;
+      this.adapt(ids.length);
       for (const e of game.events) {
         const eye = this.eyes[e.id];
         if (!eye) continue;
@@ -863,7 +1226,8 @@
         else if (e.type === 'hit' && this.fighters[e.id].hit) this.fighters[e.id].hit(e.dx, e.dy, e.dmg, e.head);
       }
       this.fx.update(game, dt);
-      if (this.veh) { this.veh.update(game, dt); renderer.shadowMap.needsUpdate = true; }
+      // Machines and the Leader move every frame; a machine that is struggling redraws their shadows every other frame.
+      if (this.veh) { this.veh.update(game, dt); this.shadowTick = (this.shadowTick || 0) + 1; if (this.quality.level === 0 || this.shadowTick % 2 === 0) renderer.shadowMap.needsUpdate = true; }
       if (this.leader) this.leader.update(game, dt);
       this.fighters.forEach((f, i) => {
         const p = game.players[i];
@@ -887,6 +1251,7 @@
         this.pointScale(cam, this.h);
         renderer.clear();
         renderer.render(this.scene, cam);
+        if (this.glowOn()) this.post.apply(0, 0, 0, this.w, this.h);
         return;
       }
       if (!ids.length) {
@@ -909,6 +1274,7 @@
         this.pointScale(cam, this.h);
         renderer.clear();
         renderer.render(this.scene, cam);
+        if (this.glowOn()) this.post.apply(0, 0, 0, this.w, this.h);
         return;
       }
       const rects = this.rectsInto(ids.length, stacked);
@@ -950,11 +1316,13 @@
         this.pointScale(cam, r.h);
         renderer.clear();
         renderer.render(this.scene, cam);
-        if (!alive || driving) continue;
-        if (!eye.scoped && !outside) {
+        if (alive && !driving && !eye.scoped && !outside) {
+          this.updateLights(eye, game);
           renderer.clearDepth();
           renderer.render(eye.vm, eye.vmCam);
         }
+        if (this.glowOn()) this.post.apply(n, r.x, y, r.w, r.h);
+        if (!alive || driving) continue;
         // Aiming tunnel, scope blink and the scope's sliding edge shadow.
         const rifle = eye.type === 'rifle';
         const tunnel = rifle ? (eye.scoped ? 0 : seg(eye.ads, 0.45, 0.93) * 0.85) : eye.ads * 0.2;

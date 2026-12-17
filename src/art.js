@@ -844,5 +844,78 @@
     return c;
   }
 
-  Object.assign(RH, { STENCIL, art: { canvas, ground, surface, surfaceBump, finish, sign, puff, smoke, flash, weeds, blob, pad, mirrored, noise, disc, ring, box, line, poly } });
+  // Weathering laid over a material in the shader, in world space, so big surfaces stop reading as one
+  // tile repeated: slow patches of lighter and darker, grime and damp gathering towards the foot,
+  // and roughness that wanders with them. o: amp (value swing), scale (patches per metre), grime
+  // (how dark the foot goes), gh (metres it climbs), y0 (where the foot is), tint (grime colour
+  // multiplier), rough (roughness swing), local (patches ride with the object, for moving parts).
+  const WEATHER_GLSL = [
+    'varying vec3 vWthr;',
+    'float wthrH(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }',
+    'float wthrV(vec2 q){ vec2 i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f);',
+    '  return mix(mix(wthrH(i), wthrH(i + vec2(1.0, 0.0)), f.x), mix(wthrH(i + vec2(0.0, 1.0)), wthrH(i + vec2(1.0, 1.0)), f.x), f.y); }',
+  ].join('\n');
+  function weather(material, o) {
+    if (!material || material.userData.weathered) return material;
+    o = Object.assign({ amp: 0.14, scale: 0.35, grime: 0.35, gh: 1.1, y0: 0, tint: [0.62, 0.56, 0.5], rough: 0.18, local: false }, o || {});
+    const f = (v) => (+v).toFixed(4);
+    const prev = material.onBeforeCompile;
+    material.userData.weathered = true;
+    material.userData.weather = o;
+    material.onBeforeCompile = (sh, renderer) => {
+      if (prev) prev(sh, renderer);
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vWthr;')
+        .replace('#include <project_vertex>', [
+          '#include <project_vertex>',
+          '{ vec4 wq = vec4(transformed, 1.0);',
+          '#ifdef USE_INSTANCING',
+          '  wq = instanceMatrix * wq;',
+          '#endif',
+          o.local ? '  vWthr = vec3(wq.x, (modelMatrix * wq).y, wq.z); }' : '  vWthr = (modelMatrix * wq).xyz; }',
+        ].join('\n'));
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\n' + WEATHER_GLSL)
+        .replace('#include <map_fragment>', [
+          '#include <map_fragment>',
+          'float wthrK, wthrG;',
+          '{ vec3 wp = vWthr * ' + f(o.scale) + ';',
+          // Two skewed planes so floors and walls facing any way all get the full pattern.
+          '  vec2 q = vec2(wp.x + wp.z * 0.71, wp.y + wp.z * 0.53 - wp.x * 0.29);',
+          '  float n1 = wthrV(q) * 0.6 + wthrV(q * 2.3 + 7.1) * 0.4, n2 = wthrV(q * 6.1 + 3.7);',
+          '  wthrK = n1 * 0.75 + n2 * 0.25;',
+          '  diffuseColor.rgb *= 1.0 + (wthrK - 0.5) * ' + f(o.amp * 2) + ';',
+          '  float lift = (vWthr.y - ' + f(o.y0) + ') / ' + f(o.gh) + ';',
+          '  wthrG = clamp((1.0 - smoothstep(0.0, 1.0, lift + (n2 - 0.5) * 0.5)) * (0.55 + n1 * 0.9), 0.0, 1.0);',
+          '  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(' + o.tint.map(f).join(',') + '), wthrG * ' + f(o.grime) + '); }',
+        ].join('\n'))
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * (1.0 + (wthrK - 0.5) * ' + f(o.rough * 2) + ') - wthrG * ' + f(o.grime * 0.12) + ', 0.04, 1.0);');
+    };
+    const key = 'wthr' + JSON.stringify(o), prevKey = material.customProgramCacheKey;
+    material.customProgramCacheKey = () => (prevKey ? prevKey.call(material) : '') + key;
+    material.needsUpdate = true;
+    return material;
+  }
+
+  // How each yard surface weathers (see weather); missing means left alone.
+  const WEATHERING = {
+    brick: { amp: 0.17, scale: 0.28, grime: 0.5, gh: 1.4, tint: [0.55, 0.5, 0.46], rough: 0.12 },
+    arch: { amp: 0.12, scale: 0.28, grime: 0.3, gh: 1.4 },
+    concrete: { amp: 0.16, scale: 0.4, grime: 0.42, gh: 0.9, tint: [0.6, 0.58, 0.52] },
+    plankRed: { amp: 0.15, scale: 0.45, grime: 0.42, gh: 1.0, tint: [0.55, 0.48, 0.42] },
+    plankBrown: { amp: 0.15, scale: 0.45, grime: 0.36, gh: 0.9, tint: [0.6, 0.52, 0.44] },
+    plankGreen: { amp: 0.15, scale: 0.45, grime: 0.42, gh: 1.0, tint: [0.55, 0.5, 0.42] },
+    metalBlack: { amp: 0.12, scale: 0.5, grime: 0.25, gh: 0.7, tint: [0.7, 0.55, 0.42], rough: 0.25 },
+    metalRust: { amp: 0.16, scale: 0.5, grime: 0.3, gh: 0.8, tint: [0.7, 0.55, 0.42], rough: 0.2 },
+    metalGrey: { amp: 0.12, scale: 0.5, grime: 0.35, gh: 0.8, tint: [0.62, 0.52, 0.42], rough: 0.25 },
+    metalRed: { amp: 0.12, scale: 0.5, grime: 0.35, gh: 0.7, tint: [0.62, 0.5, 0.42], rough: 0.25 },
+    roof: { amp: 0.14, scale: 0.4, grime: 0, rough: 0.25 },
+    corrugated: { amp: 0.16, scale: 0.4, grime: 0, rough: 0.3 },
+    sandbag: { amp: 0.12, scale: 0.6, grime: 0.3, gh: 0.5 },
+    coal: { amp: 0.1, scale: 0.7, grime: 0, rough: 0.3 },
+    crate: { amp: 0.12, scale: 0.6, grime: 0.35, gh: 0.6, tint: [0.6, 0.52, 0.44] },
+  };
+  const weathering = (name) => WEATHERING[name] || null;
+
+  Object.assign(RH, { STENCIL, art: { weather, weathering, canvas, ground, surface, surfaceBump, finish, sign, puff, smoke, flash, weeds, blob, pad, mirrored, noise, disc, ring, box, line, poly } });
 })(globalThis.RH = globalThis.RH || {});

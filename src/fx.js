@@ -5,7 +5,7 @@
   const TAU = Math.PI * 2;
   const rnd = (a, b) => a + Math.random() * (b - a);
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
-  const TRACER = { pistol: 0xffd890, smg: 0xffc870, shotgun: 0xffa050, rifle: 0xd8ecff };
+  const TRACER = { pistol: 0xffd890, smg: 0xffc870, ar: 0xffe0a0, shotgun: 0xffa050, rifle: 0xd8ecff };
 
   // Point particles. Each turns slowly so lumpy smoke never shows the same face twice.
   // tint scales colour for normal-blended systems (smoke is lit by the scene, roughly).
@@ -501,7 +501,7 @@
       const vx = p.vx * RH.M, vz = p.vy * RH.M;
       const v = [-fz * out + fx * back + vx, rnd(1.4, 2.3) * up, fx * out + fz * back + vz];
       if (type === 'shotgun') this.hulls.add(sx, sy, sz, v[0] * 0.8, v[1], v[2] * 0.8, { life: 4, floor, r: 0.009, spin: 14 });
-      else this.brass.add(sx, sy, sz, v[0], v[1], v[2], { life: type === 'smg' ? 2.5 : 3.5, floor, r: 0.006, spin: 26, scale: type === 'rifle' ? 1.1 : 0.75 });
+      else this.brass.add(sx, sy, sz, v[0], v[1], v[2], { life: type === 'smg' ? 2.5 : 3.5, floor, r: 0.006, spin: 26, scale: type === 'rifle' ? 1.1 : type === 'ar' ? 0.9 : 0.75 });
     }
 
     burst(sys, x, y, z, n, speed, o, nx, ny, nz) {
@@ -874,6 +874,14 @@
           this.smoke.add(x, y, z, (e.dx || 0) * 0.6, 0.1, (e.dy || 0) * 0.6, { color: 0x4a1410, size: 0.12, end: 0.4 * head, life: 0.45, alpha: 0.35, drag: 4, soft: true });
           this.glows.add(x, y, z, 0, 0, 0, { color: 0xfff4e0, size: 0.16 * head, end: 0.02, life: 0.07 });
           this.burst(this.glows, x, y, z, Math.round(4 * head), 2.4, { color: team, size: 0.05, end: 0.01, life: 0.25, drag: 2 });
+          // A few short white-hot streaks thrown back towards the shooter: a crisp tick of contact.
+          if (e.weapon !== 'bottle' && e.weapon !== 'boogie') {
+            const dl = Math.hypot(e.dx || 0, e.dy || 0) || 1, bx = -(e.dx || 0) / dl, bz = -(e.dy || 0) / dl;
+            for (let i = 0, n = Math.round(4 * head); i < n; i++) {
+              const a = Math.random() * TAU, v = rnd(2.2, 4.8);
+              this.sparks.add(x, y, z, (bx * 0.7 + Math.cos(a) * 0.6) * v, rnd(0.1, 0.9) * v, (bz * 0.7 + Math.sin(a) * 0.6) * v, { color: 0xffe0b0, life: rnd(0.06, 0.15), len: 0.012, gravity: 4 });
+            }
+          }
         } else if (e.type === 'death') {
           this.burst(this.smoke, x, y + 1, z, 26, 3.2, { color: 0x5c0a0a, size: 0.13, end: 0.06, life: 0.8, gravity: 9, floor: true }, e.dx, 0, e.dy);
           this.burst(this.glows, x, y + 1.1, z, 22, 4, { color: Number.parseInt(RH.TEAM[e.id].main.slice(1), 16), size: 0.09, life: 0.55, gravity: 5, floor: true });
@@ -1122,11 +1130,11 @@
         // Only some rounds carry a tracer: every rifle and sidearm shot, about half the SMG, a few pellets.
         let lit = this.shown.get(b);
         if (lit === undefined) {
-          lit = b.type === 'smg' ? Math.random() < 0.5 : b.type === 'shotgun' ? Math.random() < 0.35 : true;
+          lit = b.type === 'smg' ? Math.random() < 0.5 : b.type === 'ar' ? Math.random() < 0.6 : b.type === 'shotgun' ? Math.random() < 0.35 : true;
           this.shown.set(b, lit);
         }
         if (!lit) continue;
-        const len = Math.min(b.type === 'rifle' ? 5 : b.type === 'shotgun' ? 1.1 : 2.2, travelled);
+        const len = Math.min(b.type === 'rifle' ? 5 : b.type === 'ar' ? 3 : b.type === 'shotgun' ? 1.1 : 2.2, travelled);
         // Thin up close, a little wider with distance so it still reads as a line far off.
         const w = (b.type === 'rifle' ? 0.016 : b.type === 'shotgun' ? 0.01 : 0.012) * (1 + Math.min(4, travelled / 7));
         // Fades in clear of the muzzle so it never smears across the shooter's own view.

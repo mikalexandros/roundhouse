@@ -531,6 +531,15 @@
       if (!m) {
         m = new THREE.MeshStandardMaterial(Object.assign({ envMap: env, envMapIntensity: 0.55, vertexColors: true }, o));
         m.userData.planar = !!planar; m.userData.tile = tile || 1;
+        // Roughness and fine relief painted from the colour tile: scuffs, chips and dust break up
+        // the sheen so panels do not read as flat plastic.
+        if (o.map && !o.bumpMap && o.map.image && o.map.image.getContext && RH.models && RH.models.detailMaps) {
+          const D = RH.models.detailMaps(kit, o.map.image, (o.metalness || 0) >= 0.4);
+          m.roughnessMap = D.rough;
+          m.roughness = Math.min(1, m.roughness / 0.8);
+          m.bumpMap = D.bump;
+          m.bumpScale = 0.8;
+        }
         if (soot !== false) sootify(m);
         mats.set(key, m);
       }
@@ -712,18 +721,18 @@
 
   // Lathe around X from [x, r] pairs.
   function latheX(THREE, pts, seg) {
-    const g = new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(Math.max(0, p[1]), p[0])), seg || 24);
+    const g = new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(Math.max(0, p[1]), p[0])), seg || 32);
     g.rotateZ(-Math.PI / 2);
     return g;
   }
   // Cylinder along X, rBack at -X, rFront at +X.
   function cylX(THREE, rBack, rFront, len, seg, open) {
-    const g = new THREE.CylinderGeometry(rFront, rBack, len, seg || 16, 1, !!open);
+    const g = new THREE.CylinderGeometry(rFront, rBack, len, seg || 24, 1, !!open);
     g.rotateZ(-Math.PI / 2);
     return g;
   }
   function cylZ(THREE, r, len, seg, open) {
-    const g = new THREE.CylinderGeometry(r, r, len, seg || 16, 1, !!open);
+    const g = new THREE.CylinderGeometry(r, r, len, seg || 24, 1, !!open);
     g.rotateX(Math.PI / 2);
     return g;
   }
@@ -765,6 +774,16 @@
     return lo.concat(up);
   }
 
+  // Boxes in planar-mapped or plain finishes get slightly rounded edges of the same outer size,
+  // so the edges catch light and wear; glass, lights and tiny bits stay sharp.
+  function softBox(kit, geo, mat) {
+    if (geo.type !== 'BoxGeometry' || !RH.models || !RH.models.roundBox) return geo;
+    if (mat.transparent || mat.isMeshBasicMaterial || (mat.map && !(mat.userData && mat.userData.planar))) return geo;
+    const p = geo.parameters, m = Math.min(p.width, p.height, p.depth);
+    if (m < 0.04) return geo;
+    return RH.models.roundBox(kit, p.width, p.height, p.depth, 1, Math.min(m * 0.12, 0.03));
+  }
+
   // ---------- part baking ----------
 
   // A part collects (geometry, material, transform) and bakes into one merged mesh per material,
@@ -772,6 +791,7 @@
   class Part {
     constructor(kit) { this.kit = kit; this.items = []; this._o = new kit.THREE.Object3D(); }
     add(geo, mat, x, y, z, rx, ry, rz, sx, sy, sz, opt) {
+      geo = softBox(this.kit, geo, mat);
       const o = this._o;
       o.position.set(x || 0, y || 0, z || 0);
       o.rotation.set(rx || 0, ry || 0, rz || 0);
@@ -785,7 +805,7 @@
     rod(a, b, r, mat, seg, r2) {
       const THREE = this.kit.THREE;
       const A = new THREE.Vector3(a[0], a[1], a[2]), B = new THREE.Vector3(b[0], b[1], b[2]), d = B.clone().sub(A), len = d.length();
-      const g = new THREE.CylinderGeometry(r2 === undefined ? r : r2, r, len, seg || 8);
+      const g = new THREE.CylinderGeometry(r2 === undefined ? r : r2, r, len, seg || 10);
       const m = new THREE.Matrix4().compose(A.clone().add(B).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()), new THREE.Vector3(1, 1, 1));
       return this.addM(g, mat, m);
     }
@@ -811,6 +831,7 @@
     }
     const col = [1, 1, 1];
     const meshes = [];
+    const shade = occluders(part);
     for (const [mat, list] of groups) {
       const P = [], N = [], U = [], C = [];
       const planar = mat.userData && mat.userData.planar, tile = (mat.userData && mat.userData.tile) || 1;
@@ -818,7 +839,7 @@
         let g = it.geo.index ? it.geo.toNonIndexed() : it.geo.clone();
         g.applyMatrix4(it.m);
         if (!g.attributes.normal) g.computeVertexNormals();
-        const p = g.attributes.position, nr = g.attributes.normal, uv = g.attributes.uv;
+        const p = g.attributes.position, nr = g.attributes.normal, uv = g.attributes.uv, edge = g.attributes.edge;
         const proj = planar && !(it.opt && it.opt.keepUV);
         const us = it.opt && it.opt.uvScale ? it.opt.uvScale : 1;
         for (let i = 0; i < p.count; i++) {
@@ -837,7 +858,10 @@
           } else if (uv) U.push(uv.getX(i) * us, uv.getY(i) * us);
           else U.push(0, 0);
           if (dirt) dirt(x + ox, y + oy, z + oz, col); else { col[0] = col[1] = col[2] = 1; }
-          C.push(col[0], col[1], col[2]);
+          const ao = shade && !mat.isMeshBasicMaterial && !mat.transparent ? shade(it, x, y, z, nr.getX(i), nr.getY(i), nr.getZ(i)) : 1;
+          // Rounded edges are rubbed lighter, as paint wears off corners first.
+          const wear = edge ? 1 + edge.getX(i) * (mat.metalness >= 0.4 ? 0.3 : 0.14) : 1;
+          C.push(col[0] * ao * wear, col[1] * ao * wear, col[2] * ao * wear);
         }
       }
       const geo = new THREE.BufferGeometry();
@@ -854,6 +878,48 @@
       meshes.push(mesh);
     }
     return meshes;
+  }
+
+  // Baked ambient occlusion for a part: a vertex whose outward step lands inside another piece
+  // (its own box, in that piece's frame) sits in a crevice and gets darker. Steps scale with the
+  // part so a drone and a tank shade alike. Returns shade(item, x, y, z, nx, ny, nz) -> 0.5..1.
+  function occluders(part) {
+    const THREE = part.kit.THREE;
+    const info = new Map(), all = new THREE.Box3();
+    for (const it of part.items) {
+      if (it.opt && it.opt.keepUV && it.geo.type === 'PlaneGeometry') continue;
+      if (it.mat.isMeshBasicMaterial || it.mat.transparent) continue;
+      if (!it.geo.boundingBox) it.geo.computeBoundingBox();
+      const bb = it.geo.boundingBox, aabb = bb.clone().applyMatrix4(it.m);
+      info.set(it, { bb, aabb, mi: it.m.clone().invert(), near: null });
+      all.union(aabb);
+    }
+    if (info.size < 2) return null;
+    const D = all.getSize(new THREE.Vector3()).length();
+    const steps = [[D * 0.005, 0.24], [D * 0.016, 0.18], [D * 0.04, 0.1]];
+    const reach = steps[2][0], grow = new THREE.Box3(), q = new THREE.Vector3(), l = new THREE.Vector3();
+    const list = [...info.values()];
+    let lastIt = null, near = null;
+    return (it, x, y, z, nx, ny, nz) => {
+      if (it !== lastIt) {
+        lastIt = it;
+        const me = info.get(it);
+        if (!me) { near = null; return 1; }
+        if (!me.near) { grow.copy(me.aabb).expandByScalar(reach); me.near = list.filter((o) => o !== me && o.aabb.intersectsBox(grow)); }
+        near = me.near;
+      }
+      if (!near || !near.length) return 1;
+      let ao = 1;
+      for (const [d, k] of steps) {
+        q.set(x + nx * d, y + ny * d, z + nz * d);
+        for (const o of near) {
+          if (!o.aabb.containsPoint(q)) continue;
+          l.copy(q).applyMatrix4(o.mi);
+          if (o.bb.containsPoint(l)) { ao -= k; break; }
+        }
+      }
+      return Math.max(0.5, ao);
+    };
   }
 
   // Dirt: darker, browner and dustier towards the ground, with a little noise so it is not a clean gradient.
@@ -922,7 +988,7 @@
 
   // Lathe around Z (wheels), from [r, a] pairs ordered by increasing a.
   function latheZ(THREE, pts, seg) {
-    const g = new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(Math.max(0, p[0]), p[1])), seg || 24);
+    const g = new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(Math.max(0, p[0]), p[1])), seg || 32);
     g.rotateX(Math.PI / 2);
     return g;
   }
@@ -1315,7 +1381,7 @@
 
     const barrel = group(THREE, 'barrel'); gun.add(barrel);
     const bp = new Part(kit);
-    bp.add(latheX(THREE, [[0.0, 0], [0.0, 0.19], [0.62, 0.19], [0.62, 0.2], [2.0, 0.19], [2.0, 0.205], [2.08, 0.205], [2.08, 0.185], [2.9, 0.18], [3.06, 0.226], [3.84, 0.226], [4.0, 0.166], [4.05, 0.172], [4.12, 0.172], [4.12, 0.16], [5.2, 0.151], [5.25, 0.158], [5.3, 0.158], [5.3, 0.148], [6.1, 0.14], [6.12, 0.15], [6.24, 0.15], [6.25, 0.13], [6.25, 0.07]], 24), paint);
+    bp.add(latheX(THREE, [[0.0, 0], [0.0, 0.19], [0.62, 0.19], [0.62, 0.2], [2.0, 0.19], [2.0, 0.205], [2.08, 0.205], [2.08, 0.185], [2.9, 0.18], [3.06, 0.226], [3.84, 0.226], [4.0, 0.166], [4.05, 0.172], [4.12, 0.172], [4.12, 0.16], [5.2, 0.151], [5.25, 0.158], [5.3, 0.158], [5.3, 0.148], [6.1, 0.14], [6.12, 0.15], [6.24, 0.15], [6.25, 0.13], [6.25, 0.07]], 40), paint);
     bp.add(new THREE.CircleGeometry(0.07, 16), black, 6.251, 0, 0, 0, Math.PI / 2, 0);
     for (const x of [2.55, 3.45, 4.6, 5.7]) bp.add(new THREE.TorusGeometry(x < 4 ? (x > 3 ? 0.228 : 0.183) : 0.153, 0.012, 6, 24), dark, x, 0, 0, 0, Math.PI / 2, 0);
     // Muzzle reference sensor near the muzzle.
@@ -2050,8 +2116,9 @@
     const nose = [];
     for (let i = 0; i <= 14; i++) { const u = i / 14; nose.push([2.55 + 1.95 * u, i === 14 ? 0 : R * Math.pow(1 - Math.pow(u, 1.9), 0.62) + (u > 0.93 ? 0 : 0)]); }
     nose.splice(14, 0, [4.47, 0.05]);
-    p.add(latheX(THREE, nose, 28), rv);
-    p.add(latheX(THREE, [[2.55, R], [2.52, R * 0.97], [2.48, R * 0.97], [2.45, R], [1.4, R], [1.38, R * 0.98], [1.34, R * 0.98], [1.32, R], [-3.6, R], [-3.9, R * 1.04], [-4.5, R * 1.04], [-4.5, R * 0.5]], 28), skin);
+    p.add(latheX(THREE, nose, 40), rv);
+    // Listed tail to nose so the lathe faces outwards (nose to tail turned it inside out).
+    p.add(latheX(THREE, [[2.55, R], [2.52, R * 0.97], [2.48, R * 0.97], [2.45, R], [1.4, R], [1.38, R * 0.98], [1.34, R * 0.98], [1.32, R], [-3.6, R], [-3.9, R * 1.04], [-4.5, R * 1.04], [-4.5, R * 0.5]].reverse(), 40), skin);
     p.add(latheX(THREE, [[-4.75, 0.33], [-4.6, 0.3], [-4.5, 0.27]], 20), noz);
     p.add(latheX(THREE, [[-4.74, 0.31], [-4.55, 0.22], [-4.5, 0.0]], 16), black);
     for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU; p.add(new THREE.BoxGeometry(0.2, 0.02, 0.18), dark, -4.62, Math.cos(a) * 0.14, Math.sin(a) * 0.14, a, 0, 0); }

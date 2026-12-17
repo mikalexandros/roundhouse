@@ -23,7 +23,16 @@
       // Current pose, eased toward each frame's target.
       const Q = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z));
       this.Q = Q;
-      this.pose = { tw: 0, tb: 0, tl: 0, crouch: 0, hy: 0, hx: 0.12, rq: Q(-1.5, 0, -0.12), re: 0, lq: Q(-0.15, 0, 0.35), le: -1.4, eye: 1 };
+      this.pose = {
+        tw: 0, tb: 0.03, tl: 0, crouch: 0, px: 0, puff: 0, hy: 0, hx: 0.12, hyo: 0, hxo: 0, hr: 0, re: 0, le: -1.4, rw: 0, lw: 0, rf: 0, lf: 1, sab: 0, eye: 1, v: {},
+        rq: Q(-1.5, 0, -0.12), lq: Q(-0.15, 0, 0.35), rv: new THREE.Vector3(), lv: new THREE.Vector3(),
+      };
+      this.twD = 0;
+      // The view's own dice for his idle life (never the same twice; nothing here touches the match).
+      this.amb = { br: rnd(0, TAU), brP: rnd(4.5, 6.5), wt: 0, wts: 0, wtAt: rnd(2, 6), sacAt: rnd(0.5, 2), sy: 0, sx: 0, puffAt: rnd(5, 12), puffT: -1, twAt: rnd(2, 5), twT: -1, twN: 1, rumAt: rnd(6, 16), rumT: -1, crAt: rnd(1, 3) };
+      this.flapPh = [0, 1, 2, 3].map(() => [rnd(0, TAU), rnd(0, TAU), rnd(0.7, 1.3)]);
+      this.fid = null; this.fidAt = rnd(2, 5); this.flapK = 1;
+      this.chest = rig.torso.children.find((c) => c.isMesh) || null;
       this.tmpQ = new THREE.Quaternion(); this.tmpV = new THREE.Vector3(); this.tmpM = new THREE.Matrix4();
       this.down = new THREE.Vector3(0, -1, 0);
 
@@ -204,6 +213,32 @@
         case 'lbeamwarn':
           this.eyeFlare = 3;
           break;
+        case 'lbeat': {
+          // A fist on the bronze chest: a puff of grit off the medals.
+          const p = this.rig.torso.localToWorld(new this.THREE.Vector3(0, 0.36, 0.16));
+          for (let i = 0; i < 10; i++) this.sparks.add(p.x, p.y, p.z, rnd(-3, 3), rnd(-1, 3), rnd(-3, 3), { color: 0x9a8a70, life: rnd(0.8, 1.8), len: 0.1 });
+          this.smoke.add(p.x, p.y, p.z, rnd(-1, 1), 0, rnd(-1, 1), { color: 0xa89878, size: 1.5, end: 5, life: 1.6, alpha: 0.35, drag: 1.5 });
+          this.shake(game, this.x, this.z, 0.35, 90);
+          break;
+        }
+        case 'lpound':
+          // He lands from his hop: the whole base jumps.
+          this.dust(x, 0, z, 120, 22, 3, 4);
+          fx.wave(x, 0.15, z, 40, 1.0);
+          fx.wave(x, 0.3, z, 22, 0.6);
+          for (let i = 0; i < 4; i++) setTimeout(() => fx.wave(x, 0.1, z, 50 + i * 20, 0.9 + i * 0.3), 80 + i * 110);
+          this.shake(game, x, z, 2.2, 260);
+          break;
+        case 'lkick':
+          this.dust(x, 0, z, 40, 10, 4, 2.6);
+          fx.light(x, 2, z, 0xffd0a0, 40, 0.15);
+          for (let i = 0; i < 30; i++) { const a = rnd(-0.6, 0.6) + (Math.PI / 2 - this.yaw); this.sparks.add(x, 1, z, Math.sin(a) * rnd(5, 18), rnd(2, 9), Math.cos(a) * rnd(5, 18), { color: 0xa08868, life: rnd(0.5, 1.3), len: 0.1 }); }
+          this.shake(game, x, z, 0.8, 80);
+          break;
+        case 'lact':
+          if (e.act === 'pound' || e.act === 'taunt' || (e.act === 'feint' && e.v === 2)) this.eyeFlare = Math.max(this.eyeFlare || 0, 1.5);
+          if (e.act === 'feint' && e.v === 2) this.roarCharge = 0.6;
+          break;
         case 'lcatch': {
           const y = e.z * M;
           for (let i = 0; i < 70; i++) { const a = Math.random() * TAU, u = rnd(-1, 1), q = Math.sqrt(1 - u * u); this.sparks.add(x, y, z, Math.cos(a) * q * rnd(5, 20), u * rnd(5, 20), Math.sin(a) * q * rnd(5, 20), { color: 0xffb060, life: rnd(0.3, 1), len: 0.12 }); }
@@ -277,12 +312,16 @@
       this.things(game, L, dt);
     }
 
-    // The point he is looking at, in world metres.
+    // The point he is looking at, in world metres (null: he looks where his body faces).
     lookPoint(game, L) {
       const M = RH.M;
       if (L && L.beam) return [L.beam.x * M, 0, L.beam.y * M];
-      if (L && L.act === 'snatch' && L.t < 0.8) return [L.tx * M, (L.tz || 0) * M, L.ty * M];
-      if (L && (L.act === 'stomp' || L.act === 'throw') && L.t < 1.6) return [L.tx * M, 0, L.ty * M];
+      const act = L ? L.act : '', u = L ? L.t / (L.T || 1) : 0;
+      if (act === 'snatch' && L.t < 0.8) return [L.tx * M, (L.tz || 0) * M, L.ty * M];
+      if ((act === 'stomp' || act === 'throw') && L.t < 1.6) return [L.tx * M, 0, L.ty * M];
+      if (act === 'swat') return [L.tx * M, (L.tz || 0) * M, L.ty * M];
+      if ((act === 'spin' && u < 0.9) || (act === 'kick' && u < 0.65)) return [L.tx * M, 0, L.ty * M];
+      if (act === 'scan' || act === 'pound' || act === 'stumble') return null;
       let p = L && L.target >= 0 ? game.players[L.target] : null;
       if (!p || !p.alive) {
         let best = -Infinity;
@@ -295,111 +334,399 @@
       return p ? [p.x * M, (p.z || 0) * M + 1.5, p.y * M] : null;
     }
 
+    // ---- springs: every channel of the pose chases its target with a little overshoot ----
+    spr(key, target, w, z, dt) {
+      const p = this.pose;
+      let x = p[key], v = p.v[key] || 0;
+      const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n, w2 = w * w, c = 2 * z * w;
+      for (let i = 0; i < n; i++) { v += (w2 * (target - x) - c * v) * h; x += v * h; }
+      p[key] = x; p.v[key] = v;
+    }
+    sprQ(q, vel, target, w, z, dt) {
+      const e = this.sq || (this.sq = new this.THREE.Quaternion()), ax = this.sv || (this.sv = new this.THREE.Vector3());
+      const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n, w2 = w * w, c = 2 * z * w;
+      for (let i = 0; i < n; i++) {
+        e.copy(q).invert().premultiply(target);
+        if (e.w < 0) { e.x = -e.x; e.y = -e.y; e.z = -e.z; e.w = -e.w; }
+        const s = Math.sqrt(Math.max(0, 1 - e.w * e.w)), ang = 2 * Math.acos(Math.min(1, e.w));
+        if (s > 1e-6) ax.set(e.x / s * ang, e.y / s * ang, e.z / s * ang); else ax.set(e.x * 2, e.y * 2, e.z * 2);
+        vel.x += (w2 * ax.x - c * vel.x) * h; vel.y += (w2 * ax.y - c * vel.y) * h; vel.z += (w2 * ax.z - c * vel.z) * h;
+        const len = vel.length() * h;
+        if (len > 1e-9) { e.setFromAxisAngle(ax.copy(vel).normalize(), len); q.premultiply(e).normalize(); }
+      }
+    }
+
+    // Ambient life, all on the view's own dice: breathing, weight shifts, glances, a finger
+    // twitch, a chest puffed out now and then, grit cracking off the bronze, a grinding rumble.
+    ambient(game, L, act, dt) {
+      const a = this.amb, rig = this.rig, THREE = this.THREE;
+      const still = act === 'dormant';
+      // How restless: more so in the last seconds before he wakes.
+      const restless = still ? 0.6 + 0.8 * clamp((game.time - 26) / 14, 0, 1) : 1;
+      a.br += dt * TAU / a.brP;
+      if (a.br > TAU) { a.br -= TAU; a.brP = rnd(4.2, 6.8) / (still ? 1 : 1.6); }
+      a.wtAt -= dt;
+      if (a.wtAt <= 0) { a.wt = a.wt > 0 ? rnd(-1, -0.3) : rnd(0.3, 1); a.wtAt = rnd(3.5, 9) / restless; }
+      a.wts += (a.wt - a.wts) * (1 - Math.exp(-dt * 0.9));
+      // Glances: the eyes and head snap to a new spot, hold, snap back.
+      a.sacAt -= dt;
+      if (a.sacAt <= 0) {
+        const back = Math.random() < 0.35;
+        a.sy = back ? 0 : rnd(-0.38, 0.38) * (still ? 1 : 0.6); a.sx = back ? 0 : rnd(-0.14, 0.1);
+        a.sacAt = rnd(0.35, 2.6) / restless;
+      }
+      a.puffAt -= dt;
+      if (a.puffAt <= 0 && a.puffT < 0) { a.puffT = 0; a.puffAt = rnd(9, 18); }
+      if (a.puffT >= 0) { a.puffT += dt; if (a.puffT > 3.2) a.puffT = -1; }
+      a.twAt -= dt;
+      if (a.twAt <= 0 && a.twT < 0) { a.twT = 0; a.twN = Math.random() < 0.4 ? 2 : 1; a.twAt = rnd(2, 7) / restless; }
+      if (a.twT >= 0) { a.twT += dt; if (a.twT > 0.22 * a.twN) a.twT = -1; }
+      a.rumAt -= dt;
+      if (a.rumAt <= 0 && a.rumT < 0) {
+        a.rumT = 0; a.rumAt = rnd(9, 24) / restless;
+        this.noise('lrumble', 0.6 + 0.4 * restless);
+      }
+      if (a.rumT >= 0) { a.rumT += dt; if (a.rumT > 0.9) a.rumT = -1; }
+      // Grit and chips cracking off the bronze.
+      a.crAt -= dt;
+      if (a.crAt <= 0) {
+        a.crAt = rnd(1.2, 4.5) / restless;
+        const bits = [[rig.torso, 0.2, 0.25, 0.1], [rig.head, 0.1, 0.15, 0.1], [rig.arms[0].elbow, 0.05, 0.15, 0.05], [rig.arms[1].elbow, 0.05, 0.15, 0.05], [rig.torso, 0.25, 0.48, 0.05]];
+        const b = bits[(Math.random() * bits.length) | 0];
+        const p = b[0].localToWorld(new THREE.Vector3(rnd(-b[1], b[1]), rnd(0, b[2]), rnd(-b[3], b[3]) + 0.08));
+        const n = (rnd(5, 14) * (still ? 1 : 0.6)) | 0;
+        for (let i = 0; i < n; i++) this.sparks.add(p.x, p.y, p.z, rnd(-1.5, 1.5), rnd(-0.5, 1.5), rnd(-1.5, 1.5), { color: Math.random() < 0.5 ? 0x8a7a60 : 0x6a5a44, life: rnd(1.5, 3), len: rnd(0.08, 0.2) });
+        this.smoke.add(p.x, p.y, p.z, rnd(-0.3, 0.3), rnd(-0.6, 0), rnd(-0.3, 0.3), { color: 0x9a8a70, size: rnd(0.8, 1.6), end: rnd(3, 5), life: rnd(1.5, 2.5), alpha: 0.35, drag: 1.5, gravity: 0.3 });
+        if (Math.random() < 0.35) this.noise('lcrumble', 0.7);
+      }
+      const k = still ? 1 : act === 'walk' ? 0.55 : 0.3;
+      const puff = a.puffT >= 0 ? Math.sin(Math.PI * clamp(a.puffT / 3.2, 0, 1)) : 0;
+      return {
+        tb: 0.012 * Math.sin(a.br) * k - 0.04 * puff * k,
+        tl: -0.02 * a.wts * k, px: 0.011 * a.wts * k, tw: 0.025 * a.wts * k,
+        puff: (0.014 * (0.5 + 0.5 * Math.sin(a.br)) + 0.045 * puff) * k,
+        hxo: -0.08 * puff * k,
+        sy: a.sy * k, sx: a.sx * k,
+        rw: a.twT >= 0 ? 0.35 * Math.sin(Math.PI * ((a.twT / 0.22) % 1)) * (still ? 1 : 0.5) : 0,
+        jit: a.rumT >= 0 ? 0.004 * Math.sin(Math.PI * a.rumT / 0.9) : 0,
+        flap: k,
+      };
+    }
+
+    // A sound of the view's own (ambient grinds and crumbles): played through the sound hook below.
+    noise(type, v) {
+      const q = RH.leaderNoise || (RH.leaderNoise = []);
+      if (q.length < 8) q.push({ type, x: this.x / RH.M, y: this.z / RH.M, z: this.h / RH.M + 1500, v });
+    }
+
     posture(game, L, dt) {
-      const rig = this.rig, Q = this.Q, S = rig.S, pose = this.pose, THREE = this.THREE;
-      const act = L ? L.act : 'dormant', t = L ? L.t : 0;
-      // Targets for this frame.
-      let tw = 0, tb = 0.03, tl = 0, crouch = 0, eye = 1, rate = 6;
-      let rq = Q(-1.5, 0, -0.12), re = 0, lq = Q(-0.15, 0, 0.35), le = -1.4;
-      let point = false, reach = null, headBack = 0, jitter = 0;
+      const rig = this.rig, pose = this.pose, THREE = this.THREE, Q = this.Q;
+      const act = L ? L.act : 'dormant', t = L ? L.t : 0, T = L ? L.T || 1 : 1, u = clamp(t / T, 0, 1);
+      const v = L ? L.v || 0 : 0, side = L && L.side < 0 ? -1 : 1;
+      const sm = (a, b) => smooth((t - a) / (b - a)), su = (a, b) => smooth((u - a) / (b - a));
+      const lerp = (a, b, k) => a + (b - a) * k;
+      const lerp3 = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
+      if (act !== this.lastAct) { this.lastAct = act; this.fid = null; if (act === 'walk') this.wstyle = Math.random() < 0.6 ? 0 : Math.random() < 0.5 ? 1 : 2; }
+
+      // Targets for this frame. Arms as Euler [x, y, z]: x < 0 raises the arm forward, z swings it
+      // out (negative for his right arm), y turns it so the elbow folds inward instead of forward.
+      let tw = 0, tb = 0.03, tl = 0, crouch = 0, eye = 1, w = 7, z = 0.7;
+      let R = [-1.5, 0, -0.12], re = 0, Lf = [-0.15, 0, 0.35], le = -1.4, rw = 0, lw = 0, rf = 0, lf = 1;
+      let point = -1, pointLow = false, reach = -1, reachAt = null, hxo = 0, hyo = 0, hr = 0, jitter = 0, mirror = false, puff = 0, headW = 5;
+      const DOWN_R = [0.06, 0, -0.14], DOWN_L = [0.06, 0, 0.14];
+      const BELT_L = [-0.15, 0, 0.35], BELLY_R = [-0.2, 0.7, 0.12], CHEST_R = [-0.6, 0.85, 0.2], DRAWN_R = [-0.55, 0.25, -0.75];
+      const BROW_L = [-1.5, -0.5, 0.3], TEMPLE_R = [-1.3, 0.2, -1.3], SKY_R = [-2.9, 0, -0.45], SALUTE_R = [-1.4, 0.3, -1.4];
+      const MR = (e) => [e[0], -e[1], -e[2]];
       // Stride: how far each foot is ahead of the body, for the arm swing.
       const fyaw = Math.PI / 2 - this.yaw, fx = Math.cos(fyaw), fz = Math.sin(fyaw);
-      const ahead = (v) => (v.x - this.x) * fx + (v.z - this.z) * fz;
+      const ahead = (p) => (p.x - this.x) * fx + (p.z - this.z) * fz;
       const sw = clamp((ahead(this.feet[0]) - ahead(this.feet[1])) / 14, -1, 1);
       const lift = Math.max(this.feet[0].y, this.feet[1].y) - this.h;
+      const upFoot = this.feet[0].y > this.feet[1].y + 0.3 ? 1 : this.feet[1].y > this.feet[0].y + 0.3 ? -1 : 0;
 
       switch (act) {
         case 'dormant':
           break;
         case 'wake':
-          if (t < 2.2) { jitter = 0.04 * smooth(t / 2.2); eye = 1 + t; }
-          else { rq = Q(-0.6, 0, -0.45); lq = Q(-0.6, 0, 0.45); le = -0.4; tb = 0.15; crouch = 0.08 * Math.sin(Math.PI * smooth((t - 2.2) / 2.6)); eye = 2; }
+          if (t < 2.2) { jitter = 0.04 * smooth(t / 2.2); eye = 1 + t; puff = 0.04 * smooth(t / 2.2); hxo = -0.2 * smooth(t / 1.5); }
+          else { R = [-0.6, 0, -0.45]; Lf = [-0.6, 0, 0.45]; le = -0.4; tb = 0.15; crouch = 0.08 * Math.sin(Math.PI * smooth((t - 2.2) / 2.6)); eye = 2; w = 5; z = 0.5; }
           break;
-        case 'walk':
-          point = true;
-          lq = Q(-0.45 * sw, 0, 0.14); le = -0.35 - 0.2 * Math.max(0, sw);
-          tw = 0.1 * sw; tb = 0.08; crouch = 0.02 + lift * 0.002;
+        case 'walk': {
+          // Weight rolls over the planted foot; the free arm swings against the stride.
+          tw = 0.1 * sw; tb = 0.08 + 0.02 * Math.sin(this.time * 2.4); crouch = 0.02 + lift * 0.002; tl = -0.035 * upFoot * Math.min(1, lift / 3);
+          Lf = [-0.45 * sw, 0, 0.14]; le = -0.35 - 0.2 * Math.max(0, sw);
+          if (this.wstyle === 0) point = 0;
+          else if (this.wstyle === 1) { R = [0.45 * sw, 0, -0.14]; re = -0.35 - 0.2 * Math.max(0, -sw); rf = 1; tw = 0.16 * sw; }
+          else { R = [0.4 * sw, 0, -0.16]; re = -0.3; Lf = [0.15, 0, 0.3]; le = -0.5; }
+          this.fidget(dt, (o) => {
+            if (o.hyo) hyo += o.hyo; if (o.hr) hr += o.hr; if (o.hxo) hxo += o.hxo; if (o.tb) tb += o.tb;
+            if (o.R) { R = o.R; re = o.re; point = -1; } if (o.Lf) { Lf = o.Lf; le = o.le; } if (o.lf !== undefined) { lf = o.lf; rf = Math.max(rf, o.lf); }
+          });
+          w = 6;
           break;
-        case 'stomp':
-          if (t < 1.45) { rq = Q(-0.35, 0, -1.15); lq = Q(-0.35, 0, 1.15); re = -0.3; le = -0.3; tb = -0.14; crouch = 0.04; }
-          else if (t < 1.9) { rq = Q(-0.2, 0, -0.5); lq = Q(-0.2, 0, 0.5); re = -0.6; le = -0.6; tb = 0.35; crouch = 0.16; rate = 16; }
-          else { point = true; tb = 0.1; crouch = 0.05; }
-          eye = 1.6;
+        }
+        case 'stomp': {
+          eye = 1.6; mirror = true;
+          if (t < 0.3) { crouch = 0.07; tb = 0.14; R = [-0.2, 0, -0.4]; Lf = [-0.2, 0, 0.4]; re = le = -0.5; w = 9; }
+          else if (t < 1.45) {
+            tb = -0.14; crouch = 0.04; tl = 0.08; w = 6; z = 0.55; hxo = 0.15;
+            if (v === 0) { R = [-0.35, 0, -1.15]; Lf = [-0.35, 0, 1.15]; re = le = -0.3; }
+            else if (v === 1) { R = [-2.6, 0, -0.35]; Lf = [-2.6, 0, 0.35]; re = le = -0.7; rf = 1; tb = -0.2; }
+            else { point = 0; pointLow = true; Lf = [-0.3, 0, 1.2]; le = -0.3; }
+          } else if (t < 1.9) {
+            tb = 0.38; crouch = 0.18; w = 20; z = 0.4; hxo = 0.1;
+            if (v === 1) { R = [-0.9, 0, -0.2]; Lf = [-0.9, 0, 0.2]; re = le = -0.1; rf = 1; }
+            else { R = [-0.2, 0, -0.5]; Lf = [-0.2, 0, 0.5]; re = le = -0.6; }
+          } else { point = 0; tb = 0.1; crouch = 0.05; w = 3.5; z = 0.6; }
           break;
-        case 'swipe':
-          if (t < 1.1) { rq = Q(-1.15, 0, 0.75); re = -0.25; lq = Q(-0.5, 0, 0.6); le = -0.8; tw = 0.85 * smooth(t / 0.6); tb = 0.6; crouch = 0.2; }
-          else if (t < 1.6) {
-            const u = smooth((t - 1.1) / 0.45);
-            rq = Q(-1.15 + 0.2 * u, 0, 0.75 - 2.4 * u); re = -0.1; lq = Q(-0.6, 0, 0.9); le = -0.6;
-            tw = 0.85 - 1.8 * u; tb = 0.65; crouch = 0.22; rate = 22;
-          } else { rq = Q(-0.9, 0, -1.3); tw = -0.6; tb = 0.3; crouch = 0.1; rate = 4; }
-          eye = 1.6;
+        }
+        case 'swipe': {
+          eye = 1.6; mirror = true;
+          const low = v !== 1;
+          if (t < 0.3) { tw = -0.15; crouch = 0.08; tb = 0.2; R = [-0.5, 0, -0.3]; re = -0.6; w = 9; }
+          else if (t < 1.1) {
+            R = low ? [-1.15, 0, 0.75] : [-1.5, 0, 0.8]; re = -0.25; tw = 0.85 * sm(0.3, 0.8); tb = low ? 0.6 : 0.35; crouch = low ? 0.2 : 0.12;
+            if (v === 2) { Lf = [-0.6, 0, 0.2]; le = -0.4; } else { Lf = [-0.5, 0, 0.6]; le = -0.8; }
+            w = 6; z = 0.6;
+          } else if (t < 1.6) {
+            const k = sm(1.1, 1.55);
+            R = [(low ? -1.15 : -1.5) + 0.2 * k, 0, 0.75 - 2.4 * k]; re = -0.1; Lf = [-0.6, 0, 0.9]; le = -0.6;
+            tw = 0.85 - 1.8 * k; tb = low ? 0.65 : 0.4; crouch = 0.22; w = 22; z = 0.5;
+          } else { R = [-0.9, 0, -1.3]; tw = -0.6; tb = 0.3; crouch = 0.1; w = 3.5; z = 0.45; hxo = 0.05; }
           break;
+        }
         case 'throw':
         case 'snatch': {
           const grab = act === 'throw' ? 0.9 : 0.7, rel = act === 'throw' ? 2.3 : 1.6;
-          if (t < grab) {
-            if (act === 'throw') { rq = Q(-0.95, 0, -0.2); lq = Q(-0.95, 0, 0.2); re = -0.15; le = -0.15; tb = 0.75; crouch = 0.24; }
-            else { reach = true; lq = Q(-0.3, 0, 0.6); le = -0.5; tb = -0.3; crouch = 0.03; rate = 10; }
-          } else if (t < rel) {
-            const u = smooth((t - grab) / (rel - grab - 0.15));
-            rq = Q(-1.2 - 1.75 * u, 0, -0.25); re = -1.5 * u; lq = Q(-1.35, 0, 0.12); le = -0.1; tw = 0.5 * u; tb = 0.2 - 0.45 * u; crouch = 0.06;
-          } else if (t < rel + 0.45) {
-            rq = Q(-0.85, 0, 0.35); re = -0.1; lq = Q(-0.3, 0, 0.5); le = -0.9; tw = -0.55; tb = 0.4; crouch = 0.12; rate = 24;
-          } else { point = true; tb = 0.1; rate = 4; }
           eye = 1.5;
+          if (t < grab) {
+            if (act === 'throw') {
+              R = [-0.95, 0, -0.2]; Lf = [-0.95, 0, 0.2]; re = le = -0.15; tb = 0.75; crouch = 0.24; w = 7;
+              if (v === 1) { Lf = [-0.6, 0, 0.15]; le = -0.3; tw = 0.25; }
+              if (v === 2) { tb = 0.85; crouch = 0.28; }
+            } else {
+              reach = 0; reachAt = L ? [L.tx * RH.M, (L.tz || 0) * RH.M, L.ty * RH.M] : null; tb = -0.3; crouch = 0.03; w = 12; z = 0.5;
+              if (v === 1) { reach = 2; } else { Lf = [-0.3, 0, 0.6]; le = -0.5; }
+            }
+          } else if (t < rel) {
+            const k = smooth((t - grab) / (rel - grab - 0.15));
+            if (v === 1 && act === 'throw') { R = [-0.9 - 0.6 * k, 0, -0.4 - 0.8 * k]; re = -1.2 * k; tw = 0.9 * k; Lf = [-1.0, 0, 0.5]; le = -0.3; tb = 0.15; }
+            else if (v === 2 && act === 'throw') { R = [-1.6 - 0.6 * k, 0, -0.6]; re = -2.0 * k; tw = 0.7 * k; point = 1; pointLow = true; tb = 0.1 - 0.3 * k; }
+            else { R = [-1.2 - 1.75 * k, 0, -0.25]; re = -1.5 * k; Lf = [-1.35, 0, 0.12]; le = -0.1; tw = 0.5 * k; tb = 0.2 - 0.45 * k; }
+            crouch = 0.06 + 0.04 * k; w = 6; z = 0.7;
+          } else if (t < rel + 0.45) {
+            R = v === 1 ? [-1.4, 0, 0.6] : [-0.85, 0, 0.35]; re = -0.1; Lf = [-0.3, 0, 0.5]; le = -0.9; tw = v === 1 ? -0.9 : -0.55; tb = 0.4; crouch = 0.12; w = 24; z = 0.42;
+          } else { point = 0; tb = 0.1; w = 3.5; z = 0.55; }
           break;
         }
         case 'bombs':
-          if (t < 1.0) { lq = Q(-0.5, 0, -0.4); le = -1.9; rq = Q(-0.3, 0, -0.25); re = -0.4; tb = 0.1; }
-          else if (t < 1.4) { const u = smooth((t - 1.0) / 0.4); rq = Q(0.7 - 0.2 * u, 0, -0.15); re = -0.2; lq = Q(-0.4, 0, -0.2); le = -1.2; tb = 0.2; crouch = 0.08; }
-          else if (t < 1.8) { rq = Q(-1.8, 0, -0.15); re = -0.1; lq = Q(-0.4, 0, 0.4); le = -0.8; tb = 0.25; crouch = 0.06; rate = 20; }
-          else { point = true; tb = 0.1; rate = 4; }
           eye = 1.5;
+          if (t < 1.0) { Lf = [-0.5, 0, -0.4]; le = -1.9; R = [-0.3, 0, -0.25]; re = -0.4; tb = 0.1; tw = v === 2 ? -0.3 : 0; if (v === 1) { R = [-0.5, 0.6, 0.1]; re = -1.9; Lf = [-0.3, 0, 0.3]; le = -0.4; } }
+          else if (t < 1.4) {
+            const k = smooth((t - 1.0) / 0.4);
+            if (v === 1) { R = [-0.5 - 2.4 * k, 0, -0.3]; re = -1.6 * k; tb = 0.1 - 0.25 * k; }
+            else if (v === 2) { R = [-0.6, 0, -1.4 * k]; re = -0.6; tw = -0.3 + 0.8 * k; tb = 0.2; }
+            else { R = [0.7 - 0.2 * k, 0, -0.15]; re = -0.2; Lf = [-0.4, 0, -0.2]; le = -1.2; tb = 0.2; }
+            crouch = 0.08; w = 9;
+          } else if (t < 1.8) {
+            if (v === 1) { R = [-1.4, 0, -0.1]; re = -0.1; tb = 0.35; }
+            else if (v === 2) { R = [-1.3, 0, 0.5]; re = -0.1; tw = -0.6; tb = 0.2; }
+            else { R = [-1.8, 0, -0.15]; re = -0.1; tb = 0.25; }
+            Lf = [-0.4, 0, 0.4]; le = -0.8; crouch = 0.06; w = 20; z = 0.45;
+          } else { point = 0; tb = 0.1; w = 3.5; z = 0.55; }
           break;
-        case 'beam':
-          rq = Q(-0.25, 0, -0.45); re = -0.7; lq = Q(-0.25, 0, 0.45); le = -0.7; tb = 0.14; crouch = 0.04;
+        case 'beam': {
           eye = t < 1.2 ? 1.5 + t * 2.5 : 5;
-          jitter = t > 1.2 ? 0.006 : 0;
+          jitter = t > 1.2 ? 0.006 : 0; crouch = 0.04; tb = 0.14;
+          if (v === 0) { R = [-0.25, 0, -0.45]; re = -0.7; Lf = [-0.25, 0, 0.45]; le = -0.7; }
+          else if (v === 1) { R = TEMPLE_R; re = -2.5; Lf = MR(TEMPLE_R); le = -2.5; tb = 0.2; }
+          else { R = [-0.35, 0, -0.35]; re = -1.2; rf = 1; point = 1; pointLow = true; }
+          // The kick of it lighting up.
+          if (t > 1.2 && t < 1.45) { tb = -0.1; crouch = 0.08; w = 18; z = 0.35; }
           break;
+        }
         case 'roar':
-          if (t < 1.0) { const u = smooth(t / 0.9); rq = Q(-0.5 - 0.6 * u, 0, -0.6 - 1.0 * u); lq = Q(-0.5 - 0.6 * u, 0, 0.6 + 1.0 * u); re = -0.6; le = -0.6; tb = -0.3 * u; headBack = 0.6 * u; crouch = 0.04; }
-          else if (t < 2.2) { rq = Q(-0.6, 0, -1.4); lq = Q(-0.6, 0, 1.4); re = -1.3; le = -1.3; tb = 0.3; headBack = -0.15; crouch = 0.14; rate = 14; jitter = 0.012; }
-          else { point = true; tb = 0.08; rate = 4; }
           eye = 2.5;
+          if (t < 1.0) {
+            const k = smooth(t / 0.9);
+            if (v === 1) { R = lerp3([-0.5, 0, -0.3], SKY_R, k); Lf = MR(R); re = le = -0.3; rf = 1; }
+            else if (v === 2) {
+              // Pounds his chest twice before he lets it out.
+              const b = Math.max(0, 1 - Math.abs(t - 0.35) / 0.12), c = Math.max(0, 1 - Math.abs(t - 0.65) / 0.12);
+              R = lerp3(DRAWN_R, CHEST_R, b); re = lerp(-1.8, -2.3, b); Lf = lerp3(MR(DRAWN_R), MR(CHEST_R), c); le = lerp(-1.8, -2.3, c); rf = 1; w = 20; z = 0.5;
+              puff = 0.05;
+            } else { R = [-0.5 - 0.6 * k, 0, -0.6 - 1.0 * k]; Lf = MR(R); re = le = -0.6; }
+            tb = -0.3 * k; hxo = -0.6 * k; crouch = 0.04;
+          } else if (t < 2.2) {
+            if (v === 1) { R = SKY_R; Lf = MR(SKY_R); re = le = -0.2; rf = 1; } else { R = [-0.6, 0, -1.4]; Lf = [-0.6, 0, 1.4]; re = le = -1.3; }
+            tb = 0.3; hxo = 0.15; crouch = 0.14; w = 14; z = 0.4; jitter = 0.012;
+          } else { point = 0; tb = 0.08; w = 3.5; z = 0.55; }
+          break;
+
+        // ---- the beats ----
+        case 'scan': {
+          // Stops, shades his eyes (sometimes), and sweeps the base: hold left, snap right, hold, back.
+          const off = side * (-0.95 * su(0.1, 0.17) + 1.9 * su(0.42, 0.5) - 0.95 * su(0.8, 0.9));
+          hyo = off; tw = -0.3 * off; tb = 0.1; crouch = 0.05; headW = 8;
+          if (v === 1) { Lf = BROW_L; le = -2.4; } else { Lf = BELT_L; }
+          R = DOWN_R; re = -0.3;
+          break;
+        }
+        case 'point':
+          // Picks you out: draws the arm back, then jabs the finger straight at you.
+          point = 0; pointLow = true; Lf = BELT_L;
+          if (u < 0.25) { tb = 0.05; }
+          else if (u < 0.42) { re = -1.0; tb = -0.05; w = 9; }
+          else { tb = 0.18; crouch = 0.05; w = 20; z = 0.4; hxo = 0.08; eye = 1.8; }
+          if (u > 0.85) { w = 4; }
+          break;
+        case 'peer':
+          Lf = BROW_L; le = -2.4; R = [-0.5, 0, -0.1]; re = -0.25; tb = 0.5 * su(0, 0.3); crouch = 0.2 * su(0, 0.3); w = 4; z = 0.75;
+          hr = 0.15 * side * su(0.3, 0.45); mirror = true;
+          if (u > 0.85) { tb = 0.05; crouch = 0; }
+          break;
+        case 'taunt': {
+          // Beats his chest, fists alternating, chest puffed and eyes burning.
+          mirror = true; puff = 0.05; eye = 2; tb = -0.06; hxo = 0.1; w = 20; z = 0.5; rf = lf = 1;
+          let a0 = 0, a1 = 0;
+          for (let i = 0; i < 5; i++) { const c = Math.max(0, 1 - Math.abs(u - (0.2 + i * 0.13)) / 0.06); if (i % 2) a1 = Math.max(a1, c); else a0 = Math.max(a0, c); }
+          const ready = su(0, 0.18) * (1 - su(0.85, 0.97));
+          R = lerp3(DOWN_R, lerp3(DRAWN_R, CHEST_R, a0), ready); re = lerp(-0.3, lerp(-1.8, -2.3, a0), ready);
+          Lf = lerp3(DOWN_L, lerp3(MR(DRAWN_R), MR(CHEST_R), a1), ready); le = lerp(-0.3, lerp(-1.8, -2.3, a1), ready);
+          jitter = (a0 + a1) * 0.006;
+          break;
+        }
+        case 'laugh': {
+          // Head thrown back, shoulders heaving.
+          const env = su(0.05, 0.2) * (1 - su(0.8, 1));
+          hxo = -0.55 * env; tb = -0.15 * env + 0.035 * Math.sin(t * 21) * env; crouch = 0.03 + 0.015 * Math.abs(Math.sin(t * 10.5)) * env;
+          R = BELLY_R; re = -1.5; Lf = MR(BELLY_R); le = -1.5; w = 9; z = 0.55;
+          if (v === 1) { point = 0; pointLow = true; }
+          if (v === 2) { R = [-0.4 + 0.3 * Math.sin(t * 10.5), 0, -0.25]; re = -0.3; tb += 0.2 * env; hxo = -0.3 * env; mirror = true; }
+          break;
+        }
+        case 'salute':
+          R = lerp3(DOWN_R, SALUTE_R, su(0.08, 0.22) * (1 - su(0.85, 0.95))); re = -2.2 * su(0.08, 0.22) * (1 - su(0.85, 0.95));
+          Lf = DOWN_L; le = -0.1; tb = -0.06; hxo = -0.15; puff = 0.03; w = 12; z = 0.6;
+          break;
+        case 'pose':
+          puff = 0.045; tb = -0.08; hxo = -0.2; w = 4; z = 0.7;
+          if (v === 0) { R = [-2.4, 0, -0.35]; re = -0.15; Lf = [-0.5, -0.8, -0.1]; le = -2.2; }
+          else if (v === 1) { R = [-0.4, 0.9, 0.15]; re = -1.9; Lf = MR(R); le = -1.9; hxo = -0.3; }
+          else { R = [-0.5, 0.8, 0.2]; re = -1.9; Lf = [0.15, 0, 0.3]; le = -0.5; tw = 0.25; }
+          if (u > 0.88) { R = DOWN_R; Lf = DOWN_L; re = le = -0.3; }
+          mirror = v !== 0;
+          break;
+        case 'feint':
+          if (v === 0) {
+            // The boot comes up as if to stomp... then mockery.
+            R = [-0.35, 0, -1.1]; Lf = [-0.35, 0, 1.1]; re = le = -0.3; tb = -0.1; eye = 1.6; mirror = true;
+            if (u > 0.5) { point = 0; pointLow = true; Lf = BELLY_R.map((q, i) => (i ? -q : q)); le = -1.5; }
+            if (u > 0.62) { hxo = -0.45; tb = -0.12 + 0.03 * Math.sin(t * 20); }
+          } else if (v === 1) {
+            if (u < 0.25) { R = [-0.95, 0, -0.2]; Lf = [-0.95, 0, 0.2]; re = le = -0.15; tb = 0.7; crouch = 0.22; }
+            else if (u < 0.55) { R = [-2.9, 0, -0.25]; re = -1.5; Lf = [-1.35, 0, 0.12]; le = -0.1; tw = 0.5; tb = -0.25; }
+            else { R = [-2.2, 0, -0.3]; re = -1.2; rw = 0.45 * Math.sin(t * 14); Lf = BELT_L; hxo = -0.25; hyo = 0.12 * Math.sin(t * 9); }
+            w = 9;
+          } else {
+            if (u < 0.5) { const k = su(0, 0.4); R = [-0.5 - 0.6 * k, 0, -0.6 - 1.0 * k]; Lf = MR(R); re = le = -0.6; hxo = -0.6 * k; tb = -0.3 * k; eye = 1 + 2 * k; }
+            else { R = [-0.3, 0.5, -0.6]; re = -1.5; Lf = MR(R); le = -1.5; hyo = 0.15 * Math.sin(t * 8); hxo = -0.2; tb = 0; }
+            w = 8;
+          }
+          break;
+        case 'spin': {
+          // The waist leads the turn, the arms fling out after it.
+          const rem = L ? wrap(L.y1 - L.yaw) : 0;
+          tw = -0.6 * clamp(rem, -1, 1); crouch = 0.06; tb = 0.1; w = 10; z = 0.45;
+          R = [-0.5, 0, -0.7]; Lf = [-0.5, 0, 0.7]; re = le = -0.6; eye = 1.8;
+          break;
+        }
+        case 'swat':
+          reach = 0; reachAt = L ? [L.tx * RH.M, (L.tz || 0) * RH.M, L.ty * RH.M] : null;
+          tw = u < 0.45 ? 0.45 : -0.55; tb = -0.25; w = u < 0.45 ? 7 : 18; z = 0.45; Lf = [-0.6, 0, 0.6]; le = -0.6; eye = 1.8;
+          if (u > 0.7) { reach = -1; R = [-0.9, 0, 0.4]; re = -0.3; tw = -0.3; w = 4; }
+          break;
+        case 'kick': {
+          // The arms counter the boot: back on the kicking side, forward on the other.
+          const k = upFoot || 1, cock = su(0, 0.4) * (1 - su(0.4, 0.52)), hit = su(0.4, 0.52) * (1 - su(0.7, 0.95));
+          R = lerp3(DOWN_R, cock > hit ? [-0.9, 0, -0.4] : [0.6, 0, -0.35], Math.max(cock, hit)); re = -0.5;
+          Lf = lerp3(DOWN_L, cock > hit ? [0.5, 0, 0.35] : [-1.0, 0, 0.45], Math.max(cock, hit)); le = -0.5;
+          tb = 0.1 * cock - 0.18 * hit; tw = 0.15 * cock - 0.25 * hit; w = hit > 0.2 ? 18 : 8; z = 0.5;
+          if (k < 0) { [R, Lf] = [MR(Lf), MR(R)]; tw = -tw; }
+          break;
+        }
+        case 'stumble':
+          // A lurch forward, arms flung out, then he hauls himself upright.
+          if (u < 0.45) { tb = 0.4; crouch = 0.1; R = [-1.2, 0, -1.3]; Lf = [-0.9, 0, 1.4]; re = le = -0.3; w = 13; z = 0.32; hxo = 0.25; jitter = 0.01; }
+          else if (u < 0.7) { tb = -0.12; crouch = 0.06; R = [-0.6, 0, -0.8]; Lf = [-0.6, 0, 0.8]; w = 9; z = 0.4; }
+          else { tb = 0.05; w = 4; R = DOWN_R; Lf = BELT_L; re = -0.3; }
+          mirror = true;
+          break;
+        case 'pound':
+          // Crouch, hop, and the landing.
+          if (u < 0.3) { crouch = 0.16; tb = 0.3; R = [0.6, 0, -0.3]; Lf = [0.6, 0, 0.3]; re = le = -0.3; w = 8; }
+          else if (u < 0.52) { crouch = 0; tb = -0.12; R = SKY_R; Lf = MR(SKY_R); re = le = -0.5; rf = lf = 1; w = 14; z = 0.5; }
+          else if (u < 0.75) { crouch = 0.22; tb = 0.45; R = [-0.9, 0, -0.5]; Lf = [-0.9, 0, 0.5]; re = le = -0.1; rf = lf = 1; w = 20; z = 0.33; hxo = 0.3; }
+          else { tb = 0.08; w = 3.5; z = 0.55; }
+          eye = 2;
           break;
         default: break;
       }
       if (this.eyeFlare) eye = Math.max(eye, 1 + this.eyeFlare);
+      if (mirror && side < 0) {
+        [R, Lf] = [MR(Lf), MR(R)]; [re, le] = [le, re]; [rw, lw] = [lw, rw]; [rf, lf] = [lf, rf];
+        tw = -tw; tl = -tl; hr = -hr; hyo = -hyo;
+        if (point >= 0) point = 1 - point;
+        if (reach === 0 || reach === 1) reach = 1 - reach;
+      }
 
-      const e = 1 - Math.exp(-dt * rate);
-      pose.tw += (tw - pose.tw) * e; pose.tb += (tb - pose.tb) * e; pose.tl += (tl - pose.tl) * e; pose.crouch += (crouch - pose.crouch) * e;
-      pose.re += (re - pose.re) * e; pose.le += (le - pose.le) * e; pose.eye += (eye - pose.eye) * Math.min(1, dt * 6);
+      // Life on top of it all.
+      const am = this.ambient(game, L, act, dt);
+      tb += am.tb; tl += am.tl; tw += am.tw; hxo += am.hxo; puff += am.puff; rw += am.rw; jitter += am.jit;
+
+      // Springs: frame-rate independent, with a touch of overshoot on the quick moves.
+      this.spr('tw', tw + (act === 'dormant' ? this.twD : 0), w, z, dt); this.spr('tb', tb, w, z, dt); this.spr('tl', tl, w * 0.8, z, dt);
+      this.spr('crouch', crouch, w, z, dt); this.spr('px', am.px, 3, 0.8, dt); this.spr('puff', puff, 3, 0.8, dt);
+      this.spr('re', re, w * 1.1, z, dt); this.spr('le', le, w * 1.1, z, dt);
+      this.spr('rw', rw, 16, 0.5, dt); this.spr('lw', lw, 16, 0.5, dt); this.spr('rf', rf, 10, 0.8, dt); this.spr('lf', lf, 10, 0.8, dt);
+      pose.eye += (eye - pose.eye) * Math.min(1, dt * 6);
 
       // The body first, so the arm aim and the head can be worked out in its frame.
       rig.pelvis.position.y = 0.95 - pose.crouch;
+      rig.pelvis.position.x = pose.px;
       rig.torso.rotation.set(pose.tb + (jitter ? rnd(-jitter, jitter) : 0), pose.tw, pose.tl + (jitter ? rnd(-jitter, jitter) : 0));
+      if (this.chest) this.chest.scale.set(1 + pose.puff, 1 + pose.puff * 0.3, 0.64 * (1 + pose.puff * 1.6));
       rig.root.updateMatrixWorld(true);
 
-      // Aim the pointing arm (or the reaching one) by direction.
       const look = this.lookPoint(game, L);
       const aimArm = (arm, target) => {
-        const sh = arm.shoulder, w = new THREE.Vector3(target[0], target[1], target[2]);
+        const sh = arm.shoulder, wv = new THREE.Vector3(target[0], target[1], target[2]);
         const from = sh.getWorldPosition(new THREE.Vector3());
-        const dir = w.sub(from).normalize();
+        const dir = wv.sub(from).normalize();
         const inv = rig.torso.getWorldQuaternion(new THREE.Quaternion()).invert();
         dir.applyQuaternion(inv);
         return new THREE.Quaternion().setFromUnitVectors(this.down, dir);
       };
-      if (point && look) {
-        // Not straight at them: high, like on the plinth, over their heads.
-        const tq = aimArm(rig.arms[0], [look[0], look[1] + 6 + 0.12 * Math.hypot(look[0] - this.x, look[2] - this.z), look[2]]);
-        rq = tq; re = 0;
+      let rq = Q(R[0], R[1], R[2]), lq = Q(Lf[0], Lf[1], Lf[2]);
+      if (point >= 0 && look) {
+        // Not straight at them: high, like on the plinth, over their heads (unless he means it).
+        const d = Math.hypot(look[0] - this.x, look[2] - this.z);
+        const tq = aimArm(rig.arms[point], [look[0], look[1] + (pointLow ? 1 : 6 + 0.12 * d), look[2]]);
+        if (point === 0) { rq = tq; re = Math.min(0, re); } else { lq = tq; }
       }
-      if (reach && L) rq = aimArm(rig.arms[0], [L.tx * RH.M, (L.tz || 0) * RH.M, L.ty * RH.M]);
-      pose.rq.slerp(rq, e); pose.lq.slerp(lq, e);
+      if (reach >= 0 && reachAt) {
+        if (reach === 0 || reach === 2) rq = aimArm(rig.arms[0], reachAt);
+        if (reach === 1 || reach === 2) lq = aimArm(rig.arms[1], reachAt);
+      }
+      const aw = Math.max(w, 4) * 1.05;
+      this.sprQ(pose.rq, pose.rv, rq, aw, z, dt); this.sprQ(pose.lq, pose.lv, lq, aw * 0.92, z + 0.05, dt);
       rig.arms[0].shoulder.quaternion.copy(pose.rq); rig.arms[0].elbow.rotation.set(pose.re, 0, 0);
       rig.arms[1].shoulder.quaternion.copy(pose.lq); rig.arms[1].elbow.rotation.set(pose.le, 0, 0);
+      for (let i = 0; i < 2; i++) {
+        const hd = rig.arms[i].hand, f = i ? pose.lf : pose.rf;
+        hd.rotation.set((i ? pose.lw : pose.rw) - 0.25 * f, 0, 0);
+        hd.scale.set(1 + 0.05 * f, 1 - 0.14 * f, 1 + 0.05 * f);
+      }
 
       // The head finds its prey; whatever the neck cannot turn, the waist does when he stands still.
       let hy = 0, hx = 0.12;
@@ -408,16 +735,52 @@
         const yawW = Math.atan2(look[0] - head.x, look[2] - head.z);
         const rel = wrap(yawW - this.yaw - pose.tw);
         hy = clamp(rel, -1.15, 1.15);
-        if (act === 'dormant') { const over = rel - hy; pose.tw += clamp(over * 0.4, -0.6, 0.6) * Math.min(1, dt); }
+        if (act === 'dormant') { const over = rel - hy; this.twD = clamp(this.twD + clamp(over * 0.4, -0.6, 0.6) * Math.min(1, dt), -0.7, 0.7); }
         const dh = look[1] - head.y, dd = Math.hypot(look[0] - head.x, look[2] - head.z);
         hx = clamp(-Math.atan2(dh, dd) - pose.tb, -0.7, 0.75);
-      }
-      hx -= headBack;
-      pose.hy += (hy - pose.hy) * Math.min(1, dt * 3); pose.hx += (hx - pose.hx) * Math.min(1, dt * 3);
-      rig.head.rotation.set(pose.hx, pose.hy, 0);
+      } else hx = 0.1 - pose.tb * 0.5;
+      this.spr('hy', hy, headW, 0.8, dt); this.spr('hx', hx, headW, 0.8, dt);
+      this.spr('hyo', hyo + am.sy, 22, 0.85, dt); this.spr('hxo', hxo + am.sx, 14, 0.75, dt); this.spr('hr', hr, 11, 0.45, dt);
+      rig.head.rotation.set(pose.hx + pose.hxo, pose.hy + pose.hyo, pose.hr);
       const flick = 0.85 + 0.15 * Math.sin(this.time * 1.3) + (pose.eye > 2 ? rnd(-0.2, 0.2) : 0);
       rig.eyeMat.color.setRGB(1, 0.18, 0.05).multiplyScalar(pose.eye * flick);
-      rig.sabre.rotation.z = -0.1 * sw;
+      // The sabre swings behind the hips' turns and the stride.
+      const yawV = wrap(this.yaw - (this.lastYaw === undefined ? this.yaw : this.lastYaw)) / Math.max(dt, 1e-3);
+      this.lastYaw = this.yaw;
+      this.spr('sab', -0.1 * sw + clamp(yawV * 0.25, -0.5, 0.5) + 0.6 * (pose.v.crouch || 0) * 0.1, 6, 0.3, dt);
+      rig.sabre.rotation.z = pose.sab;
+      this.flapK = am.flap;
+    }
+
+    // Little things while he walks, on the view's own dice: a glance aside, a neck crack, a shrug
+    // of the shoulders, fists clenching, a shake of the head.
+    fidget(dt, apply) {
+      this.fidAt -= dt;
+      if (!this.fid && this.fidAt <= 0) {
+        const kinds = ['glance', 'glance', 'neck', 'shoulders', 'fists', 'shake'];
+        let k = kinds[(Math.random() * kinds.length) | 0];
+        if (k === this.lastFid) k = 'glance';
+        this.lastFid = k;
+        this.fid = { k, t: 0, T: k === 'glance' ? rnd(0.8, 1.6) : k === 'neck' ? 1.6 : rnd(1.2, 1.8), s: Math.random() < 0.5 ? 1 : -1, cracked: 0 };
+        this.fidAt = rnd(2.5, 6.5);
+      }
+      const f = this.fid;
+      if (!f) return;
+      f.t += dt;
+      const u = clamp(f.t / f.T, 0, 1), env = smooth(u / 0.2) * (1 - smooth((u - 0.75) / 0.25));
+      if (f.k === 'glance') apply({ hyo: 0.7 * f.s * env, hxo: -0.05 * env });
+      else if (f.k === 'neck') {
+        // Over to one side, crack, over to the other, crack.
+        const a = u < 0.5 ? f.s * smooth(u / 0.3) : -f.s * smooth((u - 0.5) / 0.3);
+        apply({ hr: 0.32 * a * (1 - smooth((u - 0.85) / 0.15)), hxo: 0.06 });
+        if (u > 0.3 && !(f.cracked & 1)) { f.cracked |= 1; this.noise('lneck', 0.8); }
+        if (u > 0.8 && !(f.cracked & 2)) { f.cracked |= 2; this.noise('lneck', 0.8); }
+      } else if (f.k === 'shoulders') {
+        const r = Math.sin(u * TAU * 1.5) * env;
+        apply({ tb: -0.06 * env, R: [0.25 * r, 0, -0.25 - 0.15 * env], re: -0.4, Lf: [-0.25 * r, 0, 0.25 + 0.15 * env], le: -0.4 });
+      } else if (f.k === 'fists') apply({ lf: env, tb: 0.03 * env });
+      else if (f.k === 'shake') apply({ hyo: 0.22 * Math.sin(f.t * 13) * env, hxo: 0.08 * env });
+      if (u >= 1) this.fid = null;
     }
 
     // Two-bone legs onto the sim's feet; the coat panels follow the thighs.
@@ -431,7 +794,7 @@
       let py = rig.pelvis.position.y;
       for (let i = 0; i < 2; i++) {
         const leg = rig.legs[i], l = loc[i];
-        const dx = l.x - leg.hip.position.x, dz = l.z;
+        const dx = l.x - leg.hip.position.x - rig.pelvis.position.x, dz = l.z;
         const need = l.y + ANK + Math.sqrt(Math.max(0, (L1 + L2 - 0.012) ** 2 - dx * dx - dz * dz));
         py = Math.min(py, need);
       }
@@ -439,7 +802,7 @@
       for (let i = 0; i < 2; i++) {
         // Roll the leg's plane sideways (z), then solve the two bones in that plane (x).
         const leg = rig.legs[i], l = loc[i];
-        const dx = l.x - leg.hip.position.x, dy = l.y + ANK - py, dz = l.z;
+        const dx = l.x - leg.hip.position.x - rig.pelvis.position.x, dy = l.y + ANK - py, dz = l.z;
         const side = clamp(Math.atan2(dx, -dy), -0.5, 0.5);
         const h = Math.hypot(dx, dy);
         const D = clamp(Math.hypot(h, dz), 0.2, L1 + L2 - 0.001);
@@ -453,11 +816,14 @@
         leg.thigh = thigh;
       }
       // Coat: front panels lift with a forward thigh, back panels with a thigh swung back.
-      const c = rig.coat, th = rig.legs.map((g) => g.thigh || 0);
-      c[2].g.rotation.x = -Math.max(0, th[1]) * 0.8; // front-left
-      c[3].g.rotation.x = -Math.max(0, th[0]) * 0.8; // front-right
-      c[0].g.rotation.x = Math.max(0, -th[1]) * 0.7; // back-left
-      c[1].g.rotation.x = Math.max(0, -th[0]) * 0.7; // back-right
+      // On top: a restless flutter, and a flare when he drops or rises fast or swings round.
+      const c = rig.coat, th = rig.legs.map((g) => g.thigh || 0), pv = this.pose.v, tm = this.time;
+      const flare = clamp(Math.abs(pv.crouch || 0) * 0.35 + Math.abs(pv.tw || 0) * 0.06, 0, 0.35);
+      const fl = (i) => { const p = this.flapPh[i]; return (0.018 * Math.sin(tm * 1.7 * p[2] + p[0]) + 0.012 * Math.sin(tm * 4.3 * p[2] + p[1])) * this.flapK + flare; };
+      c[2].g.rotation.x = -Math.max(0, th[1]) * 0.8 - fl(2); // front-left
+      c[3].g.rotation.x = -Math.max(0, th[0]) * 0.8 - fl(3); // front-right
+      c[0].g.rotation.x = Math.max(0, -th[1]) * 0.7 + fl(0); // back-left
+      c[1].g.rotation.x = Math.max(0, -th[0]) * 0.7 + fl(1); // back-right
     }
 
     // The beam and what is in his hand.
@@ -601,15 +967,36 @@
       lbeamwarn(v, pan) { this.tone(0.25 * v, 1.2, 200, 1400, 'sawtooth', pan, 0, 1.1); },
       lbeam(v, pan) { this.tone(0.3 * v, 3.2, 95, 90, 'sawtooth', pan, 0, 0.05); this.tone(0.2 * v, 3.2, 1900, 1700, 'square', pan, 0, 0.05); this.hiss(0.35 * v, 3.2, 3000, 'bandpass', pan, 1.5); },
       lcatch(v, pan, dl) { this.wet = 0.4; this.hiss(0.9 * v, 0.5, 1500, 'bandpass', pan, 0.8, dl); this.tone(0.6 * v, 0.8, 160, 50, 'square', pan, dl); this.tone(0.5 * v, 1.2, 70, 25, 'sine', pan, dl); },
+      lbeat(v, pan, dl) { this.wet = 0.55; this.tone(0.75 * v, 0.6, 64, 38, 'sine', pan, dl); this.hiss(0.45 * v, 0.14, 800, 'lowpass', pan, 0, dl); this.tone(0.25 * v, 0.25, 150, 70, 'square', pan, dl); this.tone(0.12 * v, 0.9, 420, 400, 'triangle', pan, dl + 0.01); },
+      lpound(v, pan, dl) { this.wet = 0.7; this.tone(1 * v, 2.6, 44, 12, 'sine', pan, dl); this.hiss(1 * v, 2.2, 360, 'lowpass', pan, 0, dl); this.hiss(0.5 * v, 0.2, 2600, 'lowpass', pan, 0, dl); for (let i = 0; i < 5; i++) this.hiss(0.1 * v, 0.1, 1500 + Math.random() * 2500, 'bandpass', pan, 3, dl + 0.3 + Math.random() * 0.8); },
+      lkick(v, pan, dl) { this.wet = 0.4; this.tone(0.7 * v, 0.7, 80, 30, 'sine', pan, dl); this.tone(0.3 * v, 0.6, 310, 280, 'square', pan, dl, 0.002); this.hiss(0.6 * v, 0.4, 1400, 'lowpass', pan, 0, dl); },
+      llaugh(v, pan, dl, ev) {
+        // A huge, slow 'ho, ho, ho' through a throat of bronze.
+        this.wet = 0.7;
+        const n = ev && ev.k < 1 ? 2 : 4;
+        for (let i = 0; i < n; i++) {
+          const d = dl + i * 0.36, f = 78 - i * 5;
+          this.tone(0.4 * v, 0.32, f, f * 0.8, 'sawtooth', pan, d, 0.04);
+          this.tone(0.22 * v, 0.32, f * 2, f * 1.6, 'sawtooth', pan, d, 0.04);
+          this.hiss(0.25 * v, 0.28, 520, 'bandpass', pan, 2, d);
+        }
+      },
+      lswish(v, pan, dl) { this.hiss(0.6 * v, 0.6, 600, 'bandpass', pan, 1.4, dl); this.tone(0.2 * v, 0.5, 110, 50, 'sawtooth', pan, dl); },
+      lgrind(v, pan, dl) { this.wet = 0.5; this.hiss(0.22 * v, 0.9, 240, 'bandpass', pan, 4, dl); this.tone(0.15 * v, 1, 44, 38, 'sawtooth', pan, dl, 0.4); },
+      lrumble(v, pan, dl) { this.wet = 0.6; this.tone(0.3 * v, 2, 36, 30, 'sawtooth', pan, dl, 0.7); this.hiss(0.3 * v, 1.8, 180, 'lowpass', pan, 0, dl); this.hiss(0.08 * v, 1.2, 900, 'bandpass', pan, 5, dl + 0.3); },
+      lcrumble(v, pan, dl) { for (let i = 0; i < 5; i++) this.hiss(0.1 * v, 0.05, 2200 + Math.random() * 2500, 'bandpass', pan, 4, dl + i * 0.06 + Math.random() * 0.1); },
+      lneck(v, pan, dl) { this.wet = 0.5; for (let i = 0; i < 3; i++) this.hiss(0.35 * v, 0.05, 1800 + i * 600, 'bandpass', pan, 3, dl + i * 0.05); this.tone(0.3 * v, 0.3, 90, 50, 'square', pan, dl); this.hiss(0.15 * v, 0.6, 260, 'bandpass', pan, 4, dl); },
       lstage(v) { this.wet = 0.6; this.tone(0.45 * v, 3, 49, 49, 'sawtooth', 0, 0, 0.4); this.tone(0.35 * v, 3, 73.5, 73.5, 'sawtooth', 0, 0, 0.4); for (let i = 0; i < 3; i++) this.tone(0.7 * v, 0.6, 70, 30, 'sine', 0, 0.9 + i * 0.5); },
     };
-    const NEAR = { lwarn: 1, lswat: 1, llift: 1 };
+    const NEAR = { lwarn: 1, lswat: 1, llift: 1, lcrumble: 1, lneck: 1 };
     S.consume = function (events, width, quiet, ids, game) {
       orig.call(this, events, width, quiet, ids, game);
       if (!this.ctx || !this.on || !game || !game.leader) return;
       const base = quiet ? 0.2 : 1;
       const ear = ids && ids.length === 1 ? game.players[ids[0]] : null;
-      for (const ev of events) {
+      // The view's own little noises (grinds, crumbles, his neck) join this frame's events.
+      const own = RH.leaderNoise && RH.leaderNoise.length ? RH.leaderNoise.splice(0) : null;
+      for (const ev of own ? events.concat(own) : events) {
         const fn = LS[ev.type];
         if (!fn) continue;
         let v = base, pan = 0, dl = 0;
@@ -619,7 +1006,7 @@
           v *= s.gain; pan = s.pan; dl = s.delay; this.mf = s.mf;
           if (ev.type === 'lwarn' && Math.hypot(ev.x - ear.x, ev.y - ear.y) > ev.r + 400) continue;
         }
-        fn.call(this, v, pan, dl, ev);
+        fn.call(this, v * (ev.v || 1), pan, dl, ev);
       }
     };
   }
