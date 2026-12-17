@@ -2,7 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0a09">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Roundhouse</title>
 <meta name="claude:search" content="A first-person 3D arena shooter set in a railway roundhouse yard at night, for up to four players: bots or online. Find weapons around a turning railway table and be first to seven kills.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Stencil+Display:wght@700;800&display=swap">
@@ -216,7 +220,6 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
 .bar button { font: 600 14px/1 var(--ui); letter-spacing: .18em; text-transform: uppercase; color: var(--dim); padding: 6px 0; transition: color .15s; }
 .bar button:hover { color: var(--paper); }
 .bar kbd { margin-right: 7px; padding: 2px 5px; border: 1px solid var(--faint); font: 600 11px/1 var(--ui); letter-spacing: .04em; color: var(--dim); }
-#touch { font: 600 14px/1 var(--ui); letter-spacing: .1em; text-transform: uppercase; color: var(--signal); }
 /* The live match behind the menu: who the camera is riding with, and the score. */
 .onair { position: fixed; right: clamp(20px, 4vw, 52px); bottom: clamp(20px, 5vh, 46px); display: flex; align-items: center; gap: 12px; font: 700 13px/1 var(--ui); letter-spacing: .2em; text-transform: uppercase; color: var(--dim); animation: fade 1s .8s both; }
 .onair i { width: 8px; height: 8px; border-radius: 50%; background: var(--signal); animation: blink 1.4s infinite; }
@@ -323,6 +326,52 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
 /* Dev free camera (?dev): nothing on top of the view. */
 .flying #hud, .flying .screen, .flying .onair { display: none !important; }
 
+/* Touch screens: fingers need more room than a pointer, and there is no hover to reveal anything. */
+.touchkeys { display: none; }
+html.touchui .touchkeys { display: block; order: -1; }
+html.touchui .bar kbd { display: none; }
+html.touchui .mode em { max-height: 2em; opacity: 1; margin-top: 4px; }
+html.touchui .mode:hover, html.touchui .mode:focus-visible { transform: none; }
+html.touchui .modes:hover .mode:not(:hover) { opacity: 1; }
+html.touchui .seg button, html.touchui .bar button, html.touchui .back, html.touchui .panel .x, html.touchui .bycode summary { min-height: 44px; display: inline-flex; align-items: center; }
+html.touchui .seg button::after { bottom: 6px; }
+html.touchui .btn { min-height: 48px; }
+html.touchui .pick input[type=range] { min-height: 44px; }
+html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
+
+/* A phone on its side is under 450 px tall: the start screen has to fit the menu into that. */
+@media (max-height: 520px) {
+  #menu { padding: 14px clamp(16px, 4vw, 40px) 10px; }
+  h1 { font-size: clamp(44px, 9vw, 72px); }
+  .wheel { width: clamp(34px, 5vw, 52px); }
+  .sub { margin-top: 6px; font-size: 12px; letter-spacing: .26em; }
+  .modes { margin: 1vh 0 1.2vh; gap: 0; }
+  .mode b { font-size: clamp(30px, 8vh, 42px); }
+  .mode small { font-size: 12px; }
+  html.touchui .mode em { display: none; }
+  .opts { gap: 2px 26px; }
+  .seg > span { margin-right: 6px; font-size: 12px; }
+  .seg button { padding: 6px 8px 7px; font-size: 15px; }
+  .bar { margin-top: 0; gap: 0 18px; }
+  .panel { padding: 20px 22px 18px; }
+  .panel h2, #pausetitle { font-size: 36px; }
+  .keys { gap: 14px 28px; margin-top: 14px; }
+  .keys dl { font-size: 14px; gap: 5px 14px; }
+  .actions { margin-top: 16px; }
+  #over .actions { margin-top: 10px; }
+  .lobby h2 { font-size: clamp(40px, 12vh, 56px); }
+  .name { margin-top: 12px; }
+  .listhead { margin-top: 16px; }
+  #rooms { max-height: 28vh; }
+}
+
+@media (max-width: 480px) {
+  h1 { font-size: 12vw; }
+  .wheel { width: 9vw; }
+  .modes { margin: 4vh 0; }
+  .opts { gap: 10px 24px; }
+}
+
 @media (max-width: 720px) {
   .shade { background: rgba(8, 7, 6, .68); }
   #score span { display: none; }
@@ -411,7 +460,6 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
     <button type="button" id="setbtn"><kbd>S</kbd>Settings</button>
     <button type="button" id="snd">Sound on</button>
     <button type="button" id="full">Full screen</button>
-    <p id="touch" hidden>Needs a keyboard or a gamepad</p>
   </footer>
   <div class="onair" aria-hidden="true"><i></i>Live <b id="airscore"></b></div>
 </div>
@@ -429,6 +477,16 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
     <button type="button" class="x" data-close>Close</button>
     <h2>Controls</h2>
     <div class="keys">
+      <section class="touchkeys span">
+        <h3 class="k1">Touch</h3>
+        <dl>
+          <dt>Move</dt><dd>Hold and drag on the left of the screen</dd>
+          <dt>Look</dt><dd>Drag on the right of the screen, or drag from <kbd>Fire</kbd></dd>
+          <dt>Fire / aim</dt><dd><kbd>Fire</kbd> · <kbd>Aim</kbd> switches the sights on and off</dd>
+          <dt>Buttons</dt><dd><kbd>Jump</kbd> <kbd>Dash</kbd> <kbd>Reload</kbd> <kbd>Switch</kbd> gun · <kbd>Use</kbd> takes a gun or climbs in and out</dd>
+          <dt>Pause</dt><dd>The <kbd>II</kbd> button, top right. Play sideways.</dd>
+        </dl>
+      </section>
       <section>
         <h3 class="k0">Keyboard and mouse</h3>
         <dl>
@@ -436,7 +494,7 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
           <dt>Fire / aim</dt><dd>Click or <kbd>F</kbd> · right click</dd>
           <dt>Reload</dt><dd><kbd>R</kbd></dd>
           <dt>Take gun</dt><dd><kbd>E</kbd></dd>
-          <dt>Switch</dt><dd><kbd>Q</kbd> wheel <kbd>1</kbd><kbd>2</kbd></dd>
+          <dt>Switch</dt><dd><kbd>Q</kbd> or one flick of the wheel <kbd>1</kbd><kbd>2</kbd></dd>
           <dt>Jump / dash</dt><dd><kbd>Space</kbd> <kbd>L Shift</kbd></dd>
         </dl>
       </section>
@@ -448,7 +506,7 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
         </dl>
       </section>
       <section class="span">
-        <h3 class="k2">Army base · <kbd>E</kbd> climbs in or out</h3>
+        <h3 class="k2">Army base · <kbd>E</kbd> (<kbd>Use</kbd> on touch) climbs in or out</h3>
         <dl>
           <dt>Tank</dt><dd><kbd>W</kbd><kbd>S</kbd> drive, <kbd>A</kbd><kbd>D</kbd> turn, mouse turret · click fire · right click sight · <kbd>Q</kbd> cannon/MG · <kbd>Shift</kbd> smoke</dd>
           <dt>Jet</dt><dd><kbd>W</kbd><kbd>S</kbd> throttle · mouse flies, <kbd>A</kbd><kbd>D</kbd> roll · click cannon · right click missile · <kbd>Space</kbd> bomb · <kbd>Shift</kbd> flares</dd>
