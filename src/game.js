@@ -485,12 +485,13 @@
         else if (m.t === 'hello') { remoteName = cleanName(m.name); if (mode === 'host' && remoteName) names[1] = remoteName; }
       } else {
         if (m.t === 'start') {
-          setMap(m.map, true);
           sound.wake();
           remoteName = cleanName(m.name);
-          newGame('guest');
-          show('play');
-          lock();
+          setMap(m.map, true, () => {
+            newGame('guest');
+            show('play');
+            lock();
+          });
         } else if (m.t === 'st' && mode === 'guest') guest.latest = m;
         else if (m.t === 'ev' && mode === 'guest') {
           for (const e of m.e) if (!(e.id === 1 && OWN.has(e.type))) guest.events.push(e);
@@ -617,18 +618,71 @@
     }
     // Switching map swaps the world on the same renderer and restarts whatever is running.
     // quiet: the online guest following the host's pick; it keeps its own saved choice.
-    function setMap(name, quiet) {
+    // Building a map holds the page up for a while, so a loading screen for that map goes up
+    // first; its animations run off the main thread and keep moving through the build.
+    // then(): runs once the new map is in place.
+    const LOADING = {
+      roundhouse: ['Roundhouse', [
+        'The building wakes up as the match runs. A red ring on the floor is a roof slate about to land.',
+        'A bell at the end of a line means a runaway handcar is coming. Jump it or step off the rails.',
+        'Waddling barrels still explode. Shoot them before they reach you.',
+        'Deaths to the building count as own goals: the other player scores.',
+      ]],
+      beach: ['Beach house', [
+        'A timber house nobody came back to, with its beach, pier and road.',
+        'Karel is a cartoon seagull you hold by its legs. Hold the trigger and it draws breath.',
+        'The middle of the map leans towards the strong guns.',
+      ]],
+      base: ['Army base', [
+        'Each side has a jet, two tanks, a drone and a missile launcher. E climbs in or out.',
+        "The Leader's statue turns to watch whoever is winning.",
+        'In a jet, Shift drops flares. In a tank, it lays smoke.',
+      ]],
+    };
+    let loadTurn = 0, loadShown = 0, waiting = null;
+    const loadEl = $('load');
+    const afterPaint = (fn) => requestAnimationFrame(() => requestAnimationFrame(fn));
+    function setMap(name, quiet, then) {
       if (!layouts[name]) return;
       choose('map', name);
-      if (name === mapName) return;
+      if (name === mapName) {
+        // Already this map, or on its way: run then() once it is in place.
+        if (then) { if (waiting) waiting.push(then); else then(); }
+        return;
+      }
       mapName = name;
       if (!quiet) store.set('map', name);
-      const d = mapData(name);
-      arena = d.arena; nav = d.nav;
-      view.setArena(arena);
-      hud.setArena(arena);
-      if (!quiet) newGame(screen === 'menu' || screen === 'net' || online() ? 'attract' : mode);
-      if (hosting) publish();
+      const turn = ++loadTurn;
+      waiting = then ? [then] : [];
+      const [title, lines] = LOADING[name] || [name, ['Loading']];
+      loadEl.dataset.map = name;
+      $('loadshot').style.backgroundImage = RH.LOAD_SHOTS && RH.LOAD_SHOTS[name] ? `url(${RH.LOAD_SHOTS[name]})` : '';
+      // Restart the drift for every pick.
+      $('loadshot').style.animation = 'none'; void $('loadshot').offsetWidth; $('loadshot').style.animation = '';
+      $('loadname').textContent = title;
+      $('loadline').textContent = lines[Math.floor(Math.random() * lines.length)];
+      if (loadEl.hidden || loadEl.classList.contains('out')) loadShown = performance.now();
+      loadEl.hidden = false;
+      loadEl.classList.remove('out');
+      afterPaint(() => {
+        // A later pick while this one waited takes over.
+        if (turn !== loadTurn) return;
+        const d = mapData(name);
+        arena = d.arena; nav = d.nav;
+        view.setArena(arena);
+        hud.setArena(arena);
+        if (!quiet) newGame(screen === 'menu' || screen === 'net' || online() ? 'attract' : mode);
+        if (hosting) publish();
+        const done = waiting; waiting = null;
+        for (const fn of done) fn();
+        // The first frames of the new map compile its shaders; lift the screen once they are drawn,
+        // and leave it up long enough to read.
+        afterPaint(() => setTimeout(() => {
+          if (turn !== loadTurn) return;
+          loadEl.classList.add('out');
+          setTimeout(() => { if (turn === loadTurn) loadEl.hidden = true; }, 400);
+        }, Math.max(0, 900 - (performance.now() - loadShown))));
+      });
     }
     for (const b of document.querySelectorAll('[data-map]')) b.addEventListener('click', () => setMap(b.dataset.map));
     choose('map', mapName);
