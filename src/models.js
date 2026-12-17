@@ -503,10 +503,10 @@
       const h = n / 2;
       // Square tile used as a 2:1 panorama: the top half sky, the bottom half ground.
       const sky = g.createLinearGradient(0, 0, 0, h);
-      sky.addColorStop(0, '#39414f'); sky.addColorStop(0.7, '#6b6f74'); sky.addColorStop(0.96, '#d9d2c2'); sky.addColorStop(1, '#a89c86');
+      sky.addColorStop(0, '#5e6a7e'); sky.addColorStop(0.7, '#9a9c9c'); sky.addColorStop(0.96, '#e4dccb'); sky.addColorStop(1, '#bcae94');
       g.fillStyle = sky; g.fillRect(0, 0, n, h);
       const ground = g.createLinearGradient(0, h, 0, n);
-      ground.addColorStop(0, '#4f463c'); ground.addColorStop(0.3, '#2a2520'); ground.addColorStop(1, '#141210');
+      ground.addColorStop(0, '#6d6050'); ground.addColorStop(0.35, '#3c342b'); ground.addColorStop(1, '#231e19');
       g.fillStyle = ground; g.fillRect(0, h, n, h);
       // Soft boxes: a big cool window, a warm lamp, a thin bright strip.
       const soft = (x, y, w, hh, col, a) => {
