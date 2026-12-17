@@ -130,7 +130,7 @@
       this.base = planBase(arena);
     }
 
-    // list: [{id, name, swapKey}]
+    // list: [{id, name, swapKey, switchKey, switchNote, touch}]
     setup(list) {
       this.root.textContent = '';
       this.panes = list.map((info) => {
@@ -192,10 +192,19 @@
           return { d, name, fill, key: '' };
         });
         return {
-          id: info.id, name: info.name, swapKey: info.swapKey, switchKey: info.switchKey, scope, reserve, chip, node, vig, blind, stun, disco, danceTag, xray, boneTag, cross, mark, arcs: [], arcRoot: arcs, nums, numbers: [], map, g: map.getContext('2d'), banner, bannerTop, bannerSub, prompt, hpn, bar, dash, count, gun, hurt: 0, markT: 0, bannerT: 0, toast: '', toastT: 0,
+          id: info.id, name: info.name, swapKey: info.swapKey, switchKey: info.switchKey, switchNote: info.switchNote, touch: !!info.touch, useHint: false, scope, reserve, chip, node, vig, blind, stun, disco, danceTag, xray, boneTag, cross, mark, arcs: [], arcRoot: arcs, nums, numbers: [], map, g: map.getContext('2d'), banner, bannerTop, bannerSub, prompt, hpn, bar, dash, count, gun, hurt: 0, markT: 0, bannerT: 0, toast: '', toastT: 0,
           ammo, reloadBar, feed, slotEls, lastSwitch: -9, lines: [], markDur: 0.2, markKind: '', gap: 8, kick: 0, hot: 0, state: {},
         };
       });
+    }
+
+    // Touch screens name the on-screen buttons instead of keys.
+    setTouch(on) {
+      for (const p of this.panes || []) {
+        p.touch = !!on;
+        p.swapKey = on ? 'USE' : 'E';
+        p.switchNote = on ? 'tap SWITCH to change gun' : '';
+      }
     }
 
     layout(rects) {
@@ -204,7 +213,8 @@
         if (!r) return;
         Object.assign(p.node.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
         // Ultra-wide: keep the read-outs in the middle 2:1 of the pane; tall panes get slightly larger ones.
-        const ix = RH.hudInset(r.w, r.h), hs = RH.clamp(r.h / 1080, 1, 1.2);
+        // Notches and rounded corners (phones) push the read-outs in as well.
+        const ix = Math.max(RH.hudInset(r.w, r.h), RH.safeInset ? RH.safeInset() : 0), hs = RH.clamp(r.h / 1080, 1, 1.2);
         p.node.style.setProperty('--ix', ix + 'px');
         p.node.style.setProperty('--hs', hs.toFixed(3));
         p.node.classList.toggle('wide', ix > 0);
@@ -278,7 +288,7 @@
             else if (e.by === pane.id) this.banner(pane, e.self ? 'Free point' : 'Kill', e.head ? 'Headshot' : weapon, 1.4);
           } else if (e.type === 'pickup' && e.id === pane.id) {
             const mine = game.players[pane.id], inHand = mine.weapon && mine.weapon.type === e.item;
-            pane.toast = e.item === 'medkit' || inHand ? RH.LABEL[e.item] : `${RH.LABEL[e.item]}  ·  ${pane.switchKey} / wheel to switch`;
+            pane.toast = e.item === 'medkit' || inHand ? RH.LABEL[e.item] : `${RH.LABEL[e.item]}  ·  ${pane.switchNote || pane.switchKey + ' / wheel to switch'}`;
             pane.toastT = inHand ? 1.1 : 2.2;
           } else if (e.type === 'knolhit' && e.id === pane.id) {
             pane.toast = 'Blast landed  ·  recharge 5s';
@@ -465,6 +475,7 @@
         }
 
         pane.toastT = Math.max(0, pane.toastT - dt);
+        pane.useHint = false;
         let prompt = pane.toastT > 0 ? pane.toast : '';
         if (!prompt && reloading) prompt = 'Reloading';
         // Both slots full: E trades the gun in hand.
@@ -473,6 +484,7 @@
             if (!k.active || k.gone || k.item === 'medkit' || RH.hasType(me, k.item)) continue;
             if (RH.hypot(k.x - me.x, k.y - me.y) > RH.PICK_R) continue;
             prompt = `${pane.swapKey}  Take ${RH.LABEL[k.item]}  ·  drops ${RH.LABEL[me.weapon.type] || ''}`;
+            pane.useHint = true;
           }
         }
         if (!prompt && this.arena.turntable && game.turntable.state !== 'idle' && RH.hypot(me.x, me.y) < this.arena.turntable.radius + 70) prompt = 'Table turning';

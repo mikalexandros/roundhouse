@@ -93,6 +93,7 @@
           const msg = `${pane.swapKey}  ${near.kind === 'drone' ? 'Fly' : near.kind === 'jet' ? 'Fly' : 'Drive'} ${RH.VEH_LABEL[near.kind]}`;
           if (pane.prompt.textContent !== msg) pane.prompt.textContent = msg;
           pane.prompt.style.opacity = 1;
+          pane.useHint = true;
         }
       }
       if (!pane.vc) continue;
@@ -124,6 +125,7 @@
         const msg = `${pane.swapKey}  ${v.kind === 'jet' && !v.ground ? 'Eject' : v.kind === 'drone' ? 'Drop the controller' : 'Get out'}`;
         if (pane.prompt.textContent !== msg) pane.prompt.textContent = msg;
         pane.prompt.style.opacity = 0.55;
+        pane.useHint = true;
       }
     }
   };
@@ -461,13 +463,13 @@
     let incoming = false;
     for (const o of game.ord || []) if (o.type === 'aam' && o.target && o.target.kind === 'veh' && o.target.ref === v.id) incoming = true;
     const warn = [];
-    if (incoming || s.warnT > 0) warn.push(['MISSILE  ·  SHIFT FLARES', RED]);
+    if (incoming || s.warnT > 0) warn.push([c.pane.touch ? 'MISSILE  ·  FLARES' : 'MISSILE  ·  SHIFT FLARES', RED]);
     if ((v.stall || 0) > 0.05 && !v.ground) warn.push(['STALL', RED]);
     const tti = v.vz < -60 ? v.z / -v.vz : 99;
     if (!v.ground && tti < 3.5 && v.z < 1600) warn.push(['PULL UP', RED]);
     if ((v.out || 0) > 0.05) warn.push(['RETURN TO AREA', AMBER]);
-    if (v.hp / v.maxHp < 0.25) warn.push(['DAMAGE  ·  E TO EJECT', AMBER]);
-    if (v.ground && sp < 50 && (v.throttle || 0) < 0.1) warn.push(['W THROTTLE UP  ·  TAKE OFF ON THE RUNWAY', GREEN]);
+    if (v.hp / v.maxHp < 0.25) warn.push([c.pane.touch ? 'DAMAGE  ·  USE TO EJECT' : 'DAMAGE  ·  E TO EJECT', AMBER]);
+    if (v.ground && sp < 50 && (v.throttle || 0) < 0.1) warn.push([c.pane.touch ? 'PUSH THE STICK UP  ·  TAKE OFF ON THE RUNWAY' : 'W THROTTLE UP  ·  TAKE OFF ON THE RUNWAY', GREEN]);
     else if (v.ground && sp < k.rotate) warn.push([sp > 200 ? 'ROLLING · ' + kts + ' KT · ROTATE AT ' + Math.round(k.rotate * KT) : '', GREEN]);
     warn.forEach(([t, color], i) => {
       if (!t) return;
@@ -568,7 +570,7 @@
       bar(c, px - 160 * c.scale, py + 14, 160 * c.scale, 7, heat, v.overheat > 0 ? RED : heat > 0.7 ? AMBER : '#d8d0b8');
       label(c, v.overheat > 0 ? 'OVERHEAT ' + v.overheat.toFixed(1) + 's' : 'BARREL HEAT', px, py + 32 * c.scale, v.overheat > 0 ? RED : WHITE, 'right', 12);
     }
-    label(c, 'Q switch  ·  Shift smoke ' + (v.smokeCd > 0 ? Math.ceil(v.smokeCd) + 's' : 'ready'), px, py + 50 * c.scale, '#bfb49c', 'right', 11);
+    label(c, (c.pane.touch ? 'Switch gun  ·  Smoke ' : 'Q switch  ·  Shift smoke ') + (v.smokeCd > 0 ? Math.ceil(v.smokeCd) + 's' : 'ready'), px, py + 50 * c.scale, '#bfb49c', 'right', 11);
     label(c, Math.round(Math.abs(v.speed) * KMH) + ' km/h', px, py + 70 * c.scale, WHITE, 'right', 14);
     // Hull and turret: a little plan of the tank, the turret turned on it, the camera's view cone.
     const ix = 70 * c.scale + 10, iy = H - 80 * c.scale;
@@ -695,7 +697,7 @@
     }
     label(c, sig < 0.3 ? 'SIGNAL LOST' : 'LINK', W - m - 50, m + 112, sig < 0.3 ? RED : col, 'left', 11);
     label(c, 'GUN ' + v.ammo + '   GREN ' + v.grenades, W - m - 8, H - m - 54, col, 'right', 14);
-    label(c, 'RMB strike target  ·  Q drop  ·  R detonate  ·  Space up  ·  Shift down', cx, H - m - 12, 'rgba(230,240,232,.7)', 'center', 11);
+    label(c, c.pane.touch ? 'Strike target  ·  Grenade  ·  Dive  ·  Up  ·  Down' : 'RMB strike target  ·  Q drop  ·  R detonate  ·  Space up  ·  Shift down', cx, H - m - 12, 'rgba(230,240,232,.7)', 'center', 11);
     label(c, compassName(v.cam || 0) + ' ' + String(Math.round(heading(v.cam || 0))).padStart(3, '0'), cx, m + 12, col, 'center', 13);
     if (sig < 0.3 && blinkOn) label(c, 'RETURN TOWARD OPERATOR', cx, cy - 80, RED, 'center', 18);
     if (bk < 0.15 && blinkOn) label(c, 'LOW BATTERY', cx, cy + 80, RED, 'center', 18);
@@ -743,7 +745,7 @@
         label(c, missile.phase === 'boost' ? 'BOOST' : left < 2.5 ? 'TERMINAL' : 'MIDCOURSE', cx, 88, AMBER, 'center', 14);
       } else {
         label(c, state, cx, H - 70, state === 'READY' ? GREEN : AMBER, 'center', 20);
-        label(c, state === 'READY' ? 'Click to launch  ·  right click back to driving' : 'Mouse aims  ·  up and down sets range', cx, H - 44, 'rgba(125,255,154,.75)', 'center', 12);
+        label(c, c.pane.touch ? (state === 'READY' ? 'Fire to launch  ·  Set up to go back to driving' : 'Drag to aim  ·  up and down sets range') : state === 'READY' ? 'Click to launch  ·  right click back to driving' : 'Mouse aims  ·  up and down sets range', cx, H - 44, 'rgba(125,255,154,.75)', 'center', 12);
         if (foeIn || machines) label(c, (foeIn ? 'TARGET IN RING' : '') + (machines ? (foeIn ? ' · ' : '') + machines + ' VEHICLE' + (machines > 1 ? 'S' : '') : ''), cx, 60, RED, 'center', 16);
       }
       g.restore();
@@ -751,7 +753,7 @@
       label(c, 'MISSILE LAUNCHER', W - 20, H - 120 * c.scale, WHITE, 'right', 16);
       label(c, v.loaded ? 'MISSILE ON RAIL' : 'RELOADING ' + Math.ceil(v.reload || 0) + 's', W - 20, H - 96 * c.scale, v.loaded ? '#9fe07a' : AMBER, 'right', 13);
       if (!v.loaded) bar(c, W - 20 - 160 * c.scale, H - 86 * c.scale, 160 * c.scale, 6, 1 - (v.reload || 0) / k.reload, AMBER);
-      label(c, 'Right click: stop and open targeting', W - 20, H - 66 * c.scale, '#bfb49c', 'right', 11);
+      label(c, c.pane.touch ? 'Set up: stop and open targeting' : 'Right click: stop and open targeting', W - 20, H - 66 * c.scale, '#bfb49c', 'right', 11);
       label(c, Math.round(Math.abs(v.speed) * KMH) + ' km/h', W - 20, H - 44 * c.scale, WHITE, 'right', 14);
       if (missile) label(c, 'MISSILE IN FLIGHT', W / 2, 60, AMBER, 'center', 16);
     }

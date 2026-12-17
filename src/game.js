@@ -6,6 +6,8 @@
   const STEP = 1 / 60;
   // Radians of turn per mouse count at look speed 1.
   const MOUSE_RAD = 0.0022;
+  // Radians of turn per pixel of finger drag at look speed 1.
+  const TOUCH_RAD = 0.0046;
   const store = {
     get(k, d) { try { return localStorage.getItem('roundhouse.' + k) || d; } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem('roundhouse.' + k, v); } catch (e) { /* private window */ } },
@@ -29,6 +31,21 @@
     try { view = new RH.View(canvas, arena); } catch (e) { console.error(e); fail('This browser could not start 3D graphics.'); return; }
     const hud = new RH.Hud($('panes'), arena);
     const sound = new RH.Sound();
+    // On-screen controls for phones and tablets (src/touch.js). On for a coarse pointer from the start; a
+    // laptop with a touch screen turns them on at the first real touch and off again at the first mouse move
+    // or key press.
+    let touchAuto = false;
+    const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches && window.matchMedia('(hover: none)').matches);
+    const touch = new RH.Touch({
+      onPause() { if (screen === 'play') show('pause'); },
+      onFirstTouch() { if (!touch.enabled) { touchAuto = true; setTouch(true); } },
+    });
+    RH.safeInset = () => (touch.enabled ? touch.inset : 0);
+    function setTouch(on) {
+      touch.enabled = on;
+      hud.setTouch(on);
+      if (typeof resize === 'function') resize();
+    }
 
     let difficulty = store.get('difficulty', 'hard');
     if (!RH.SKILLS[difficulty]) difficulty = 'hard';
@@ -39,7 +56,7 @@
     let botCount = RH.clamp(Math.floor(Number(store.get('bots', '1'))) || 1, 1, 3);
     // Online: how many seats a room you host has (2 to 4).
     let seats = RH.clamp(Math.floor(Number(store.get('seats', '2'))) || 2, 2, 4);
-    let game, bots, mode = 'attract', screen = 'menu', overAt = 0, names = ['', ''], botsHeld = false;
+    let game, bots, mode = 'attract', screen = 'menu', overAt = 0, names = ['', ''], botsHeld = false, touchSig = '';
     // Mixed with Math.random so two loads in the same moment still get different matches.
     // Hidden test mode (click the wheel on the menu five times): no damage, endless ammo, every gun laid out.
     let sandbox = false;
@@ -51,9 +68,10 @@
     let seed = ((performance.timeOrigin | 0) ^ Math.floor(Math.random() * 4294967296)) >>> 0;
     const keys = new Set(), tapped = new Set();
     const mouse = { down: false, tapped: false, ads: false, dx: 0, dy: 0, rx: 0, ry: 0, raw: false, drag: false };
-    let padStartHeld = false, wasLocked = false, lostLock = -1000, shownAt = 0, lastWheel = 0, menuPad = '';
-    // Queued wheel switches; each is fed to the sim as one press with a release step after it.
-    let wheelAcc = 0, wheelQ = 0, wheelOn = false;
+    let padStartHeld = false, wasLocked = false, lostLock = -1000, shownAt = 0, menuPad = '';
+    // One flick of the wheel is one switch (src/wheel.js); it is fed to the sim as a single press.
+    const wheel = RH.wheelGate();
+    let wheelPending = false;
     // What each player last touched: aim help is for sticks and keys, not the mouse.
     const onPad = [false];
 
@@ -89,7 +107,7 @@
       resetNet();
       if (mode === 'host') for (const p of game.players) if (p.id && !bots[p.id]) remote.by[p.id] = { q: [], last: 0, heard: 0, ack: 0 };
       view.reset();
-      hud.setup(viewIds().map((id) => ({ id, name: names[id], swapKey: 'E', switchKey: 'Q' })));
+      hud.setup(viewIds().map((id) => ({ id, name: names[id], swapKey: touch.enabled ? 'USE' : 'E', switchKey: 'Q', touch: touch.enabled, switchNote: touch.enabled ? 'tap SWITCH to change gun' : '' })));
       buildScore();
       resize();
       overAt = 0;
@@ -104,7 +122,9 @@
       $('pause').hidden = next !== 'pause';
       $('over').hidden = next !== 'over';
       $('hud').hidden = next === 'menu' || next === 'net';
-      keys.clear(); tapped.clear(); wheelQ = 0; wheelAcc = 0;
+      keys.clear(); tapped.clear(); wheelPending = false; wheel.reset();
+      touch.setPlaying(next === 'play');
+      keepAwake(next === 'play');
       mouse.down = mouse.tapped = mouse.drag = mouse.ads = false;
       mouse.dx = mouse.dy = mouse.rx = mouse.ry = 0; mouse.raw = false;
       if (next !== 'play' && document.pointerLockElement) document.exitPointerLock();
@@ -122,6 +142,8 @@
     // Raw mouse counts where the browser offers them (no OS acceleration), plain lock otherwise.
     let rawOk = true, locking = false;
     function lock() {
+      // Fingers have no pointer to capture.
+      if (touch.enabled) return;
       try {
         if (!canvas.requestPointerLock || document.pointerLockElement === canvas || locking) return;
         const plain = () => { const d = canvas.requestPointerLock(); if (d && d.catch) d.catch(() => {}); };
@@ -139,11 +161,41 @@
       }
     }
 
+    // Held upright, a phone cannot show the wide view the match needs.
+    const sideways = () => touch.enabled && window.innerHeight > window.innerWidth && window.innerWidth < 640;
+    // Phones: fill the screen, keep it sideways and awake while a match runs. All are polite requests
+    // the browser may refuse (iPhones have no full screen for pages at all).
+    let wake = null, wakeWant = false;
+    function wide() {
+      if (!touch.enabled) return;
+      try {
+        const d = document.documentElement;
+        if (document.fullscreenElement || !d.requestFullscreen) return;
+        const done = d.requestFullscreen({ navigationUI: 'hide' });
+        if (done && done.then) {
+          done.then(() => { try { window.screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* not on this browser */ } }, () => {});
+        }
+      } catch (e) { /* not allowed here */ }
+    }
+    function keepAwake(on) {
+      wakeWant = on && touch.enabled;
+      try {
+        if (!wakeWant) { if (wake) { const w = wake; wake = null; w.release().catch(() => {}); } return; }
+        if (wake || !navigator.wakeLock) return;
+        navigator.wakeLock.request('screen').then((w) => {
+          if (!wakeWant) { w.release().catch(() => {}); return; }
+          wake = w;
+          w.addEventListener('release', () => { if (wake === w) wake = null; });
+        }, () => {});
+      } catch (e) { /* no wake lock here */ }
+    }
+
     function play(m) {
       sound.wake();
       newGame(m);
       show('play');
       lock();
+      wide();
     }
     function resume() { show('play'); lock(); }
     function toMenu(why) {
@@ -171,6 +223,7 @@
       // A held or late fire key must not skip the result.
       if (screen === 'over' && ['Enter', 'NumpadEnter', 'Space'].includes(e.code) && (e.repeat || performance.now() - shownAt < 800)) e.preventDefault();
       if (screen !== 'play' || e.metaKey || e.altKey) return;
+      if (touchAuto) { touchAuto = false; setTouch(false); }
       // Windows can lose the release of one Shift while the other is down.
       if (!e.shiftKey) { keys.delete('ShiftLeft'); keys.delete('ShiftRight'); }
       onPad[0] = false;
@@ -205,6 +258,8 @@
       if (x || y) onPad[0] = false;
     };
     window.addEventListener('mousemove', (e) => moveFrom(e, false));
+    // A real mouse (touches never report as one) takes the screen back from the on-screen controls.
+    window.addEventListener('pointermove', (e) => { if (touchAuto && e.pointerType === 'mouse') { touchAuto = false; setTouch(false); } });
     if ('onpointerrawupdate' in window) window.addEventListener('pointerrawupdate', (e) => { if (e.pointerType === 'mouse') moveFrom(e, true); });
     // Motion gathered since the last frame, from whichever source had it.
     const takeMouse = () => {
@@ -225,14 +280,9 @@
       if (e.button === 2) mouse.ads = true;
     });
     window.addEventListener('wheel', (e) => {
-      if (screen !== 'play') return;
-      // Every wheel notch is one switch, queued so none is lost however fast it spins.
-      // A trackpad's stream of small deltas adds up to notches instead of flooding.
-      const now = performance.now();
-      if (now - lastWheel > 250) wheelAcc = 0;
-      lastWheel = now;
-      wheelAcc += e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
-      while (Math.abs(wheelAcc) >= 50) { wheelQ = Math.min(4, wheelQ + 1); wheelAcc -= Math.sign(wheelAcc) * 50; }
+      // Ctrl + wheel is the browser's zoom.
+      if (screen !== 'play' || e.ctrlKey) return;
+      if (wheel.feed(RH.wheelPixels(e), performance.now())) wheelPending = true;
     }, { passive: true });
     window.addEventListener('mouseup', (e) => { if (e.button === 2) mouse.ads = false; if (e.button === 0) mouse.down = false; mouse.drag = e.buttons > 0 && mouse.drag; });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -295,7 +345,7 @@
         cycle = held('KeyQ');
         slot1 = held('Digit1', 'Numpad1');
         slot2 = held('Digit2', 'Numpad2');
-        if (wheelQ > 0 && !wheelOn && !cycle) { cycle = true; wheelQ--; wheelOn = true; } else wheelOn = false;
+        if (wheelPending && !cycle) { cycle = true; wheelPending = false; }
         if (mode === '1p' || online()) {
           fwd = fwd || axis(['ArrowDown'], ['ArrowUp']);
           turn = axis(['ArrowLeft'], ['ArrowRight']);
@@ -307,6 +357,28 @@
       }
 
       let stickAim = false;
+      if (touch.enabled) {
+        // Which machine is under the buttons, and the sights drop with the gun in hand or the fighter.
+        const veh = p.veh >= 0 && game.vehicles ? game.vehicles[p.veh] : null;
+        touch.context(veh ? veh.kind : '');
+        const sig = `${p.alive}|${p.active}|${p.weapon ? p.weapon.type : ''}|${p.veh}`;
+        if (sig !== touchSig) { touchSig = sig; touch.clearAim(); }
+        const [tx, ty] = touch.stick();
+        if (tx || ty) { side = tx; fwd = -ty; }
+        fire = fire || touch.held('fire');
+        ads = ads || touch.held('ads');
+        jump = jump || touch.held('jump');
+        dash = dash || touch.held('dash');
+        swap = swap || touch.held('swap');
+        reload = reload || touch.held('reload');
+        cycle = cycle || touch.held('cycle');
+        const [ldx, ldy] = touch.take();
+        if (ldx || ldy) {
+          stickAim = true;
+          inp.aim = RH.wrapAngle(inp.aim + ldx * TOUCH_RAD * look * fine);
+          inp.pitch = RH.clamp(inp.pitch - ldy * TOUCH_RAD * look * fine, -pmax, pmax);
+        }
+      }
       if (pad) {
         const curve = (v) => (Math.abs(v || 0) < 0.16 ? 0 : v);
         const lx = curve(pad.axes[0]), ly = curve(pad.axes[1]), rx = curve(pad.axes[2]), ry = curve(pad.axes[3]);
@@ -331,7 +403,7 @@
 
       // Sticks and keys get help holding the sights on a target.
       const stick = !!pad && onPad[0];
-      const helped = stick;
+      const helped = stick || touch.enabled;
       if (helped && p.alive && !inVeh) {
         const t = target(id);
         const off = t ? Math.abs(RH.wrapAngle(t.yaw - inp.aim)) : 9;
@@ -704,6 +776,7 @@
       for (const g of link.guests) if (g.open) link.send({ t: 'start', map: mapName, names: hostSeats.map((s) => s.name), seat: g.seat }, true, g.seat);
       show('play');
       lock();
+      wide();
     }
 
     // ---------- loop ----------
@@ -728,7 +801,8 @@
       // (tab switch, debugger) is capped so the match never lurches forward.
       const real = Math.max(0, Math.min(0.05, (now - last) / 1000));
       last = now;
-      const running = screen !== 'pause' || online();
+      // A phone held upright shows the turn-it-sideways card; a solo match waits behind it.
+      const running = (screen !== 'pause' && !(screen === 'play' && sideways())) || online();
       const events = [];
       if (mode === 'guest') {
         if (guest.latest) { reconcile(guest.latest); guest.latest = null; }
@@ -736,6 +810,7 @@
           const steps = Math.max(1, Math.ceil(real / STEP - 0.05));
           for (let i = 0; i < steps; i++) guestStep(real / steps);
           tapped.clear();
+          touch.endStep();
           mouse.tapped = false;
         }
         events.push(...guest.events);
@@ -750,6 +825,7 @@
           if (!botsHeld) for (const b of bots) if (b) b.update(dt);
           game.step(dt);
           tapped.clear();
+          touch.endStep();
           mouse.tapped = false;
           events.push(...game.events);
           game.events.length = 0;
@@ -798,6 +874,7 @@
       hud.consume(game, names);
       view.render(game, viewIds(), running ? real : 0);
       hud.update(game, view, running ? real : 0);
+      if (touch.enabled) touch.hintUse(screen === 'play' && !!(hud.panes[0] && hud.panes[0].useHint));
       if (mode === 'guest') { const p = game.players[mySeat]; p.x -= ex; p.y -= ey; p.z -= ez; }
       scoreboard();
       waveBar(real);
@@ -958,6 +1035,8 @@
       airShown = key;
       $('airscore').innerHTML = `<u style="background:var(--p1);opacity:${on === 1 ? 0.5 : 1}">${a}</u> <u style="background:var(--p2);opacity:${on === 0 ? 0.5 : 1}">${b}</u>`;
     }
+    // Browsers with no full screen for pages (iPhones) get no button for it.
+    if (!document.documentElement.requestFullscreen) $('full').hidden = true;
     $('full').addEventListener('click', () => {
       try {
         const done = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
@@ -1179,7 +1258,6 @@
     });
     // Leaving the page tells the other side at once.
     for (const ev of ['pagehide', 'beforeunload']) window.addEventListener(ev, () => { if (link) link.leave(); });
-    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) $('touch').hidden = false;
 
     // A republish should not lose a match in progress.
     if (window.claude && window.claude.hot && window.claude.hot.snapshot) {
@@ -1210,6 +1288,7 @@
         },
       };
     }
+    if (coarse) setTouch(true);
     if (saved && saved.mode === '1p') {
       newGame(saved.mode);
       saved.score.forEach((s, i) => { game.players[i].score = Math.min(6, s); });

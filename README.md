@@ -31,10 +31,16 @@ far corners. Tall screens get slightly larger read-outs.
 Controls: WASD move, mouse look, click or F fire, right click aim, R reload, E take a gun, Q / mouse wheel / 1 / 2 switch weapon slot,
 Space jump, Left Shift dash, Esc menu, M mute. Gamepads work too.
 
+**Phones and tablets** get on-screen controls (play sideways): hold and drag on the left to move (a stick opens under your thumb),
+drag on the right to look (or drag from **Fire** to fire and look together), **Aim** toggles the sights, and **Jump**,
+**Dash**, **Reload**, **Switch** and **Use** sit under the right thumb. The buttons rename themselves in tanks, jets and drones.
+The **II** button pauses. Touch aiming gets the same gentle aim help as a gamepad stick. Turned upright, a phone shows a
+"turn your phone" card and a solo match waits.
+
 ## Weapons and loot
 
 You carry two weapon slots. An empty slot is the sidearm. Walking over a gun fills a free slot;
-with both full, E trades the gun in your hand for it. Q, the mouse wheel (every notch counts) or 1 and 2
+with both full, E trades the gun in your hand for it. Q, the mouse wheel (one flick is one switch, however fast it spins) or 1 and 2
 switch slots at any moment, even mid-reload. The Knol-powerblast takes a slot too.
 
 What lies on the weapon spots follows a loot rotation that runs in the background (there is no setting for it):
