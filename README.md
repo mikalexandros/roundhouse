@@ -8,7 +8,6 @@ It is one web page: open `index.html` in a browser.
 ## How to play
 
 - **1 player**: you against one, two or three bots (pick **Bots** 1 to 3; Easy, Normal or Hard). Free for all: the bots fight each other as well as you.
-- **2 players**: split screen on one computer (keyboard + mouse and arrows, or gamepads).
 - **Online**: two to four players over the internet, each with their own full screen. Everyone against everyone.
   - Click **Online** to open the lobby. It lists every open room live: click one to join it.
   - **Quick match** joins the room that has waited longest, or opens a room of your own if there is none.
@@ -23,7 +22,7 @@ It is one web page: open `index.html` in a browser.
     with three or more fighters and nobody to credit it costs you a point instead (with two, the other player scores).
 
 The start screen rides behind one of the two bots fighting in the yard. **C** opens the controls, **S** the settings
-(split screen layout, look speed).
+(look speed).
 
 Ultra-wide screens (21:9, 32:9) are handled automatically: the sideways field of view grows only a little past 16:9
 (so nothing stretches or shrinks), and the health, ammo, map and kill feed stay in the middle 2:1 of the picture instead of the
