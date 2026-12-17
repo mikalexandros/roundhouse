@@ -87,8 +87,8 @@ The middle of the map leans towards the strong stuff. Medkits and the Knol stay 
   The soul grows back as its wisps spiral in. Left alone, it fidgets: the skull turns to look at you and clacks its jaw,
   the ribs and fingers drum, the loose bones whip round in a ring, or the vertebrae roll one by one. Empty, the eyes go
   dark, the jaw hangs and the loose bones sink.
-  It fires a howling green ghost skull (26 damage, six shots).
-  A hit that does not kill strips the target to the bone for about 1.75 s: the skeleton rattles on its feet, falls into a
+  It fires a howling green ghost skull, fast and hard (70 damage, so a headshot kills outright; eight shots, two a second).
+  A hit that does not kill strips the target to the bone for about 3.2 s: the skeleton rattles on its feet, falls into a
   heap of loose bones, twitches, then pulls itself back together from the feet up, bones spiralling into place and the
   skull hopping on last, and the flesh comes back in a green flash. While they are bones they can do nothing, and nothing
   can hurt them. Their camera pulls out to watch it under a green x-ray wash. A Skeleton Gun kill falls into the heap
