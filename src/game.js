@@ -1001,6 +1001,33 @@
       slider.addEventListener('input', () => { setLook(slider.value, slider); store.set('look', String(look)); });
     }
     setLook(look);
+    // Slider fill: the amber part of the track follows the value.
+    const fill = (el) => el.style.setProperty('--v', ((el.value - el.min) / (el.max - el.min)) * 100 + '%');
+    for (const el of document.querySelectorAll('.pick input[type=range]')) { fill(el); el.addEventListener('input', () => fill(el)); }
+    // Volume: the master gain (0.5 is the old fixed level), kept on as the audio context comes up.
+    const vol = $('settings').querySelector('.vol'), fovEl = $('settings').querySelector('.fovset');
+    let volume = RH.clamp(Number(store.get('vol', '80')), 0, 100);
+    const applyVol = () => { if (sound.gain) sound.gain.gain.value = 0.5 * (volume / 80); };
+    vol.value = volume; fill(vol);
+    vol.addEventListener('input', () => { volume = +vol.value; store.set('vol', String(volume)); applyVol(); });
+    setInterval(applyVol, 500);
+    // Field of view, sideways degrees at 16:9.
+    RH.fovSet = RH.clamp(Number(store.get('fov', '100')) || 100, 80, 120);
+    fovEl.value = RH.fovSet; fill(fovEl);
+    fovEl.addEventListener('input', () => { RH.fovSet = +fovEl.value; store.set('fov', String(RH.fovSet)); });
+    // Graphics quality.
+    let gfx = store.get('gfx', 'auto');
+    const setGfx = (m) => { gfx = m; choose('gfx', m); store.set('gfx', m); if (view && view.setQuality) view.setQuality(m); };
+    for (const b of document.querySelectorAll('[data-gfx]')) b.addEventListener('click', () => setGfx(b.dataset.gfx));
+    setGfx(gfx);
+    // The number beside the volume and field-of-view sliders.
+    for (const el of [vol, fovEl]) {
+      const o = document.createElement('output');
+      o.style.cssText = 'flex:none;width:3.2em;text-align:right;font-variant-numeric:tabular-nums';
+      el.after(o);
+      const show = () => { o.textContent = el.value + (el === fovEl ? '°' : ''); };
+      show(); el.addEventListener('input', show);
+    }
     $('snd').textContent = sound.on ? 'Sound on' : 'Sound off';
     $('snd').addEventListener('click', toggleSound);
 
