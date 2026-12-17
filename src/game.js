@@ -32,7 +32,6 @@
 
     let difficulty = store.get('difficulty', 'hard');
     if (!RH.SKILLS[difficulty]) difficulty = 'hard';
-    let split = store.get('split', 'side') === 'stacked' ? 'stacked' : 'side';
     let look = RH.clamp(Number(store.get('look', '1')) || 1, 0.3, 2.5);
     sound.on = store.get('sound', 'on') === 'on';
 
@@ -48,17 +47,17 @@
     // Queued wheel switches; each is fed to the sim as one press with a release step after it.
     let wheelAcc = 0, wheelQ = 0, wheelOn = false;
     // What each player last touched: aim help is for sticks and keys, not the mouse.
-    const onPad = [false, false];
+    const onPad = [false];
 
     // Online: 'host' runs the match as player 0 (the guests are seats 1 to 3, bots take over a seat
     // whose guest leaves); a 'guest' plays its seat and draws the host's reports.
     let link = null, mySeat = 0;
     const online = () => mode === 'host' || mode === 'guest';
-    const viewIds = () => (mode === '2p' ? [0, 1] : mode === '1p' || mode === 'host' ? [0] : mode === 'guest' ? [mySeat] : []);
+    const viewIds = () => (mode === '1p' || mode === 'host' ? [0] : mode === 'guest' ? [mySeat] : []);
 
     function resize() {
       view.resize(canvas.clientWidth, canvas.clientHeight);
-      hud.layout(view.rects(Math.max(1, viewIds().length), split === 'stacked'));
+      hud.layout(view.rects(1));
     }
     window.addEventListener('resize', resize);
 
@@ -77,11 +76,11 @@
       else if (mode === 'host') bots = game.players.map((p) => (p.id && cfg.bot && cfg.bot[p.id] ? new RH.Bot(game, nav, p.id, difficulty, seed + 2 + p.id) : null));
       else bots = game.players.map(() => null);
       names = mode === '1p' ? game.players.map((p) => (p.id === 0 ? 'You' : botCount === 1 ? 'Bot' : 'Bot ' + p.id))
-        : cfg.names ? cfg.names.slice(0, count) : ['Player 1', 'Player 2'];
+        : cfg.names ? cfg.names.slice(0, count) : ['Bot', 'Bot'];
       resetNet();
       if (mode === 'host') for (const p of game.players) if (p.id && !bots[p.id]) remote.by[p.id] = { q: [], last: 0, heard: 0, ack: 0 };
       view.reset();
-      hud.setup(viewIds().map((id) => ({ id, name: names[id], swapKey: id === 0 || online() ? 'E' : "'", switchKey: id === 0 || online() ? 'Q' : ']' })));
+      hud.setup(viewIds().map((id) => ({ id, name: names[id], swapKey: 'E', switchKey: 'Q' })));
       buildScore();
       resize();
       overAt = 0;
@@ -165,7 +164,7 @@
       if (screen !== 'play' || e.metaKey || e.altKey) return;
       // Windows can lose the release of one Shift while the other is down.
       if (!e.shiftKey) { keys.delete('ShiftLeft'); keys.delete('ShiftRight'); }
-      onPad[mode === '2p' && /^(Arrow|Enter|NumpadEnter|Comma|Period|Slash|Quote|Semicolon|BracketRight|ShiftRight|Page)/.test(e.code) ? 1 : 0] = false;
+      onPad[0] = false;
       if (GAME_KEYS.has(e.code)) e.preventDefault();
       if (!e.repeat) tapped.add(e.code);
       keys.add(e.code);
@@ -241,13 +240,8 @@
       return padList;
     }
 
-    // One pad goes to player 2; with two, one each. Alone, any pad is yours.
-    function padFor(id) {
-      const list = pads();
-      if (mode === '1p' || online()) return list[0];
-      if (list.length >= 2) return list[id];
-      return id === 1 ? list[0] : undefined;
-    }
+    // Any pad is yours.
+    function padFor() { return pads()[0]; }
 
     // Where the sights need to be to hit another player, if one can be seen: of everyone in
     // sight, the one the sights are already closest to.
@@ -274,13 +268,12 @@
     function humanInput(id, dt) {
       const p = game.players[id], inp = p.input;
       const pad = padFor(id);
-      let fwd = 0, side = 0, turn = 0, tilt = 0, fire = false, dash = false, jump = false, swap = false, ads = false, reload = false, cycle = false, slot1 = false, slot2 = false;
+      let fwd = 0, side = 0, turn = 0, fire = false, dash = false, jump = false, swap = false, ads = false, reload = false, cycle = false, slot1 = false, slot2 = false;
       // Turning slows as the sights zoom in.
       // In a machine (src/vehicles.js) the look speed is the machine's; jets may look straight up.
       const inVeh = p.veh >= 0 && game.vehLookScale;
       const fine = inVeh ? game.vehLookScale(p) : 1 + (RH.WEAPONS[game.weaponOf(p)].zoom - 1) * p.ads;
       const pmax = inVeh ? 1.5 : 1.25;
-      const keyboard2 = mode === '2p' && id === 1;
       if (id === 0 || online()) {
         fwd = axis(['KeyS'], ['KeyW']);
         side = axis(['KeyA'], ['KeyD']);
@@ -302,18 +295,6 @@
         const [mdx, mdy] = takeMouse();
         inp.aim = RH.wrapAngle(inp.aim + mdx * MOUSE_RAD * look * fine);
         inp.pitch = RH.clamp(inp.pitch - mdy * MOUSE_RAD * look * fine, -pmax, pmax);
-      } else if (keyboard2) {
-        fwd = axis(['ArrowDown'], ['ArrowUp']);
-        turn = axis(['ArrowLeft'], ['ArrowRight']);
-        side = axis(['Comma'], ['Period']);
-        tilt = axis(['PageDown'], ['PageUp']);
-        fire = held('Enter', 'NumpadEnter');
-        jump = held('ShiftRight');
-        dash = held('Slash');
-        swap = held('Quote');
-        ads = held('Semicolon');
-        reload = swap;
-        cycle = held('BracketRight');
       }
 
       let stickAim = false;
@@ -321,7 +302,7 @@
         const curve = (v) => (Math.abs(v || 0) < 0.16 ? 0 : v);
         const lx = curve(pad.axes[0]), ly = curve(pad.axes[1]), rx = curve(pad.axes[2]), ry = curve(pad.axes[3]);
         const b = (i) => !!(pad.buttons[i] && pad.buttons[i].pressed);
-        if (lx || ly || rx || ry || pad.buttons.some((x) => x.pressed)) onPad[online() ? 0 : id] = true;
+        if (lx || ly || rx || ry || pad.buttons.some((x) => x.pressed)) onPad[0] = true;
         if (lx || ly) { side = lx; fwd = -ly; }
         if (rx || ry) {
           stickAim = true;
@@ -338,21 +319,19 @@
       }
 
       if (turn) inp.aim = RH.wrapAngle(inp.aim + turn * 2.9 * fine * dt);
-      if (tilt) inp.pitch = RH.clamp(inp.pitch + tilt * 1.6 * dt, -pmax, pmax);
 
       // Sticks and keys get help holding the sights on a target.
-      const stick = !!pad && onPad[online() ? 0 : id];
-      const keys2 = keyboard2 && !stick;
-      const helped = stick || keyboard2;
+      const stick = !!pad && onPad[0];
+      const helped = stick;
       if (helped && p.alive && !inVeh) {
         const t = target(id);
         const off = t ? Math.abs(RH.wrapAngle(t.yaw - inp.aim)) : 9;
-        const cone = keys2 ? 0.42 : 0.16;
+        const cone = 0.16;
         if (t && off < cone) {
-          const pull = (keys2 ? 4.2 : stickAim || fire ? 1.3 : 0.6) * dt;
+          const pull = (stickAim || fire ? 1.3 : 0.6) * dt;
           inp.aim = RH.wrapAngle(inp.aim + RH.clamp(RH.wrapAngle(t.yaw - inp.aim), -pull, pull));
           inp.pitch += RH.clamp(t.pitch - p.punchP * 0.7 - inp.pitch, -pull, pull);
-        } else if (keys2 && !tilt) inp.pitch += RH.clamp(-inp.pitch, -1.5 * dt, 1.5 * dt);
+        }
       }
 
       const c = Math.cos(inp.aim), s = Math.sin(inp.aim);
@@ -683,7 +662,6 @@
           if (screen === 'play') humanInput(0, dt);
           else if (mode === 'host') quietInput(game.players[0].input);
           if (mode === 'host') hostRemoteInput();
-          else if (screen === 'play' && mode === '2p') humanInput(1, dt);
           if (!botsHeld) for (const b of bots) if (b) b.update(dt);
           game.step(dt);
           tapped.clear();
@@ -733,7 +711,7 @@
       sound.consume(game.events, arena.w, mode === 'attract', screen === 'play' ? viewIds() : [], game);
       sound.engines(game, screen === 'play' || online() ? viewIds() : [], arena.w, running);
       hud.consume(game, names);
-      view.render(game, viewIds(), split === 'stacked', running ? real : 0);
+      view.render(game, viewIds(), running ? real : 0);
       hud.update(game, view, running ? real : 0);
       if (mode === 'guest') { const p = game.players[mySeat]; p.x -= ex; p.y -= ey; p.z -= ez; }
       scoreboard();
@@ -770,7 +748,6 @@
     for (const b of document.querySelectorAll('[data-map]')) b.addEventListener('click', () => setMap(b.dataset.map));
     choose('map', mapName);
     for (const b of document.querySelectorAll('[data-skill]')) b.addEventListener('click', () => { difficulty = b.dataset.skill; store.set('difficulty', difficulty); choose('skill', difficulty); });
-    for (const b of document.querySelectorAll('[data-split]')) b.addEventListener('click', () => { split = b.dataset.split; store.set('split', split); choose('split', split); resize(); });
     // Solo: one to three bots. Online: how many seats a room you host has.
     const botsNote = () => { $('solosub').textContent = botCount === 1 ? 'Against a bot' : `Against ${botCount} bots`; };
     for (const b of document.querySelectorAll('[data-bots]')) b.addEventListener('click', () => { botCount = Number(b.dataset.bots); store.set('bots', String(botCount)); choose('bots', String(botCount)); botsNote(); });
@@ -779,7 +756,6 @@
     choose('seats', String(seats));
     botsNote();
     choose('skill', difficulty);
-    choose('split', split);
     // Look speed: fine steps and the number beside the slider, so a setting can be found again.
     const lookSliders = Array.from(document.querySelectorAll('.look'));
     const lookShown = lookSliders.map((slider) => {
@@ -850,7 +826,6 @@
       } catch (e) { /* not allowed in this frame */ }
     });
     $('one').addEventListener('click', () => play('1p'));
-    $('two').addEventListener('click', () => play('2p'));
     $('resume').addEventListener('click', resume);
     $('rematch').addEventListener('click', () => {
       if (mode === 'host') startHosted();
@@ -1087,7 +1062,7 @@
         },
       };
     }
-    if (saved && (saved.mode === '1p' || saved.mode === '2p')) {
+    if (saved && saved.mode === '1p') {
       newGame(saved.mode);
       saved.score.forEach((s, i) => { game.players[i].score = Math.min(6, s); });
       show('pause');

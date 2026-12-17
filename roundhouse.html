@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Roundhouse</title>
-<meta name="claude:search" content="A first-person 3D arena shooter set in a railway roundhouse yard at night, for up to four players: bots, split screen for two, or online. Find weapons around a turning railway table and be first to seven kills.">
+<meta name="claude:search" content="A first-person 3D arena shooter set in a railway roundhouse yard at night, for up to four players: bots or online. Find weapons around a turning railway table and be first to seven kills.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Stencil+Display:wght@700;800&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@500;600&display=swap">
 <style>
@@ -86,7 +86,6 @@ body { color: var(--paper); font: 500 15px/1.25 var(--body); user-select: none; 
 .nums b.head { color: var(--amber); font-size: 34px; }
 
 .map { position: absolute; top: 12px; left: calc(12px + var(--ix, 0px)); width: 198px; height: 124px; border-top: 3px solid var(--team); box-shadow: 0 8px 24px rgba(0, 0, 0, .35); }
-.pane.right .map { left: auto; right: calc(12px + var(--ix, 0px)); }
 
 .banner { position: absolute; left: 0; right: 0; top: 24%; text-align: center; opacity: 0; text-shadow: 0 3px 0 #000, 0 0 14px #000; }
 .banner b { display: block; font: 900 64px/.95 var(--display); text-transform: uppercase; color: var(--paper); letter-spacing: .01em; }
@@ -335,8 +334,7 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
   <div style="position: relative">
     <nav class="modes" aria-label="Play">
       <button type="button" class="mode" id="one" style="--i:0"><small>01</small><b>Solo</b><em id="solosub">Against a bot</em></button>
-      <button type="button" class="mode" id="two" style="--i:1"><small>02</small><b>Split screen</b><em>Two players, one screen</em></button>
-      <button type="button" class="mode" id="online" style="--i:2"><small>03</small><b>Online</b><em id="onlinesub">Find a room</em></button>
+      <button type="button" class="mode" id="online" style="--i:1"><small>02</small><b>Online</b><em id="onlinesub">Find a room</em></button>
     </nav>
     <div class="opts">
       <div class="seg" role="group" aria-label="Map">
@@ -374,11 +372,6 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
   <div class="panel" role="dialog" aria-label="Settings">
     <button type="button" class="x" data-close>Close</button>
     <h2>Settings</h2>
-    <div class="seg" role="group" aria-label="Split screen">
-      <span>Split</span>
-      <button type="button" data-split="side">Side by side</button>
-      <button type="button" data-split="stacked">Stacked</button>
-    </div>
     <label class="pick"><span>Look speed</span><input type="range" class="look" min="0.3" max="2.5" step="0.05" value="1" aria-label="Look speed"></label>
   </div>
 </div>
@@ -389,7 +382,7 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
     <h2>Controls</h2>
     <div class="keys">
       <section>
-        <h3 class="k0">Player 1 · keyboard and mouse</h3>
+        <h3 class="k0">Keyboard and mouse</h3>
         <dl>
           <dt>Move</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dd>
           <dt>Fire / aim</dt><dd>Click or <kbd>F</kbd> · right click</dd>
@@ -397,17 +390,6 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
           <dt>Take gun</dt><dd><kbd>E</kbd></dd>
           <dt>Switch</dt><dd><kbd>Q</kbd> wheel <kbd>1</kbd><kbd>2</kbd></dd>
           <dt>Jump / dash</dt><dd><kbd>Space</kbd> <kbd>L Shift</kbd></dd>
-        </dl>
-      </section>
-      <section>
-        <h3 class="k1">Player 2 · keyboard</h3>
-        <dl>
-          <dt>Move</dt><dd><kbd>↑</kbd><kbd>↓</kbd> <kbd>,</kbd><kbd>.</kbd></dd>
-          <dt>Look</dt><dd><kbd>←</kbd><kbd>→</kbd></dd>
-          <dt>Fire / aim</dt><dd><kbd>Enter</kbd> <kbd>;</kbd></dd>
-          <dt>Reload, take</dt><dd><kbd>'</kbd></dd>
-          <dt>Switch</dt><dd><kbd>]</kbd></dd>
-          <dt>Jump / dash</dt><dd><kbd>R Shift</kbd> <kbd>/</kbd></dd>
         </dl>
       </section>
       <section class="span">
@@ -25169,7 +25151,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
 })(globalThis.RH = globalThis.RH || {});
 </script>
 <script>
-// Cameras, the guns in your own hands, split screen and the fly-round behind the menu.
+// Cameras, the guns in your own hands and the fly-round behind the menu.
 (function (RH) {
   'use strict';
 
@@ -25751,20 +25733,14 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     }
 
     // Screen areas in CSS pixels from the top left.
-    rects(count, stacked) {
-      const w = this.w, h = this.h;
-      if (count < 2) return [{ x: 0, y: 0, w, h }];
-      if (stacked) { const a = Math.floor(h / 2) - 1; return [{ x: 0, y: 0, w, h: a }, { x: 0, y: a + 3, w, h: h - a - 3 }]; }
-      const a = Math.floor(w / 2) - 1;
-      return [{ x: 0, y: 0, w: a, h }, { x: a + 3, y: 0, w: w - a - 3, h }];
+    rects() {
+      return [{ x: 0, y: 0, w: this.w, h: this.h }];
     }
 
     // Same areas written into kept objects, for the per-frame render.
-    rectsInto(count, stacked) {
-      const w = this.w, h = this.h, c = this.rectCache, A = c[0], B = c[1];
-      if (count < 2) setRect(A, 0, 0, w, h);
-      else if (stacked) { const a = Math.floor(h / 2) - 1; setRect(A, 0, 0, w, a); setRect(B, 0, a + 3, w, h - a - 3); }
-      else { const a = Math.floor(w / 2) - 1; setRect(A, 0, 0, a, h); setRect(B, a + 3, 0, w - a - 3, h); }
+    rectsInto() {
+      const c = this.rectCache;
+      setRect(c[0], 0, 0, this.w, this.h);
       return c;
     }
 
@@ -26407,7 +26383,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     }
 
     // ids: which players get a view. None means the attract fly-round.
-    render(game, ids, stacked, dt) {
+    render(game, ids, dt) {
       const renderer = this.renderer, M = RH.M;
       this.time += dt;
       this.adapt(ids.length);
@@ -26490,7 +26466,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         if (this.glowOn()) this.post.apply(0, 0, 0, this.w, this.h);
         return;
       }
-      const rects = this.rectsInto(ids.length, stacked);
+      const rects = this.rectsInto();
       if (ids.length > 1) {
         renderer.setViewport(0, 0, this.w, this.h);
         renderer.setScissor(0, 0, this.w, this.h);
@@ -27606,10 +27582,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
 .pane .cross i { transition: background-color .12s; }
 .pane .cross.hot i { background: #fff; }
 .pane .feed { zoom: var(--hs, 1); position: absolute; top: 146px; left: calc(12px + var(--ix, 0px)); display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
-.pane.right .feed { left: auto; right: calc(12px + var(--ix, 0px)); align-items: flex-end; }
 .pane.narrow .feed, .pane.short .feed { top: 108px; }
 .pane .feed div { white-space: nowrap; background: var(--iron); border-left: 3px solid var(--team); padding: 5px 9px; font: 600 14px/1 var(--ui); letter-spacing: .05em; color: #d8d0c0; text-transform: uppercase; }
-.pane.right .feed div { border-left: 0; border-right: 3px solid var(--team); }
 .pane .feed div.mine { background: rgba(40, 30, 22, .9); }
 .pane .feed b { font: 800 16px/1 var(--display); }
 .pane .feed b.t0 { color: var(--p1); }
@@ -27722,9 +27696,9 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     // list: [{id, name, swapKey}]
     setup(list) {
       this.root.textContent = '';
-      this.panes = list.map((info, index) => {
-        // p0..p3 pick the player's colour; only the second of two split panes flips to the right.
-        const node = el('pane p' + info.id + (list.length > 1 && index === 1 ? ' right' : ''), this.root);
+      this.panes = list.map((info) => {
+        // p0..p3 pick the player's colour.
+        const node = el('pane p' + info.id, this.root);
         const scope = el('scope', node);
         el('', scope, 'i');
         const vig = el('vig', node);
@@ -31158,7 +31132,6 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
 
     let difficulty = store.get('difficulty', 'hard');
     if (!RH.SKILLS[difficulty]) difficulty = 'hard';
-    let split = store.get('split', 'side') === 'stacked' ? 'stacked' : 'side';
     let look = RH.clamp(Number(store.get('look', '1')) || 1, 0.3, 2.5);
     sound.on = store.get('sound', 'on') === 'on';
 
@@ -31174,17 +31147,17 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     // Queued wheel switches; each is fed to the sim as one press with a release step after it.
     let wheelAcc = 0, wheelQ = 0, wheelOn = false;
     // What each player last touched: aim help is for sticks and keys, not the mouse.
-    const onPad = [false, false];
+    const onPad = [false];
 
     // Online: 'host' runs the match as player 0 (the guests are seats 1 to 3, bots take over a seat
     // whose guest leaves); a 'guest' plays its seat and draws the host's reports.
     let link = null, mySeat = 0;
     const online = () => mode === 'host' || mode === 'guest';
-    const viewIds = () => (mode === '2p' ? [0, 1] : mode === '1p' || mode === 'host' ? [0] : mode === 'guest' ? [mySeat] : []);
+    const viewIds = () => (mode === '1p' || mode === 'host' ? [0] : mode === 'guest' ? [mySeat] : []);
 
     function resize() {
       view.resize(canvas.clientWidth, canvas.clientHeight);
-      hud.layout(view.rects(Math.max(1, viewIds().length), split === 'stacked'));
+      hud.layout(view.rects(1));
     }
     window.addEventListener('resize', resize);
 
@@ -31203,11 +31176,11 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       else if (mode === 'host') bots = game.players.map((p) => (p.id && cfg.bot && cfg.bot[p.id] ? new RH.Bot(game, nav, p.id, difficulty, seed + 2 + p.id) : null));
       else bots = game.players.map(() => null);
       names = mode === '1p' ? game.players.map((p) => (p.id === 0 ? 'You' : botCount === 1 ? 'Bot' : 'Bot ' + p.id))
-        : cfg.names ? cfg.names.slice(0, count) : ['Player 1', 'Player 2'];
+        : cfg.names ? cfg.names.slice(0, count) : ['Bot', 'Bot'];
       resetNet();
       if (mode === 'host') for (const p of game.players) if (p.id && !bots[p.id]) remote.by[p.id] = { q: [], last: 0, heard: 0, ack: 0 };
       view.reset();
-      hud.setup(viewIds().map((id) => ({ id, name: names[id], swapKey: id === 0 || online() ? 'E' : "'", switchKey: id === 0 || online() ? 'Q' : ']' })));
+      hud.setup(viewIds().map((id) => ({ id, name: names[id], swapKey: 'E', switchKey: 'Q' })));
       buildScore();
       resize();
       overAt = 0;
@@ -31291,7 +31264,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       if (screen !== 'play' || e.metaKey || e.altKey) return;
       // Windows can lose the release of one Shift while the other is down.
       if (!e.shiftKey) { keys.delete('ShiftLeft'); keys.delete('ShiftRight'); }
-      onPad[mode === '2p' && /^(Arrow|Enter|NumpadEnter|Comma|Period|Slash|Quote|Semicolon|BracketRight|ShiftRight|Page)/.test(e.code) ? 1 : 0] = false;
+      onPad[0] = false;
       if (GAME_KEYS.has(e.code)) e.preventDefault();
       if (!e.repeat) tapped.add(e.code);
       keys.add(e.code);
@@ -31367,13 +31340,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       return padList;
     }
 
-    // One pad goes to player 2; with two, one each. Alone, any pad is yours.
-    function padFor(id) {
-      const list = pads();
-      if (mode === '1p' || online()) return list[0];
-      if (list.length >= 2) return list[id];
-      return id === 1 ? list[0] : undefined;
-    }
+    // Any pad is yours.
+    function padFor() { return pads()[0]; }
 
     // Where the sights need to be to hit another player, if one can be seen: of everyone in
     // sight, the one the sights are already closest to.
@@ -31400,13 +31368,12 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     function humanInput(id, dt) {
       const p = game.players[id], inp = p.input;
       const pad = padFor(id);
-      let fwd = 0, side = 0, turn = 0, tilt = 0, fire = false, dash = false, jump = false, swap = false, ads = false, reload = false, cycle = false, slot1 = false, slot2 = false;
+      let fwd = 0, side = 0, turn = 0, fire = false, dash = false, jump = false, swap = false, ads = false, reload = false, cycle = false, slot1 = false, slot2 = false;
       // Turning slows as the sights zoom in.
       // In a machine (src/vehicles.js) the look speed is the machine's; jets may look straight up.
       const inVeh = p.veh >= 0 && game.vehLookScale;
       const fine = inVeh ? game.vehLookScale(p) : 1 + (RH.WEAPONS[game.weaponOf(p)].zoom - 1) * p.ads;
       const pmax = inVeh ? 1.5 : 1.25;
-      const keyboard2 = mode === '2p' && id === 1;
       if (id === 0 || online()) {
         fwd = axis(['KeyS'], ['KeyW']);
         side = axis(['KeyA'], ['KeyD']);
@@ -31428,18 +31395,6 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         const [mdx, mdy] = takeMouse();
         inp.aim = RH.wrapAngle(inp.aim + mdx * MOUSE_RAD * look * fine);
         inp.pitch = RH.clamp(inp.pitch - mdy * MOUSE_RAD * look * fine, -pmax, pmax);
-      } else if (keyboard2) {
-        fwd = axis(['ArrowDown'], ['ArrowUp']);
-        turn = axis(['ArrowLeft'], ['ArrowRight']);
-        side = axis(['Comma'], ['Period']);
-        tilt = axis(['PageDown'], ['PageUp']);
-        fire = held('Enter', 'NumpadEnter');
-        jump = held('ShiftRight');
-        dash = held('Slash');
-        swap = held('Quote');
-        ads = held('Semicolon');
-        reload = swap;
-        cycle = held('BracketRight');
       }
 
       let stickAim = false;
@@ -31447,7 +31402,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         const curve = (v) => (Math.abs(v || 0) < 0.16 ? 0 : v);
         const lx = curve(pad.axes[0]), ly = curve(pad.axes[1]), rx = curve(pad.axes[2]), ry = curve(pad.axes[3]);
         const b = (i) => !!(pad.buttons[i] && pad.buttons[i].pressed);
-        if (lx || ly || rx || ry || pad.buttons.some((x) => x.pressed)) onPad[online() ? 0 : id] = true;
+        if (lx || ly || rx || ry || pad.buttons.some((x) => x.pressed)) onPad[0] = true;
         if (lx || ly) { side = lx; fwd = -ly; }
         if (rx || ry) {
           stickAim = true;
@@ -31464,21 +31419,19 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       }
 
       if (turn) inp.aim = RH.wrapAngle(inp.aim + turn * 2.9 * fine * dt);
-      if (tilt) inp.pitch = RH.clamp(inp.pitch + tilt * 1.6 * dt, -pmax, pmax);
 
       // Sticks and keys get help holding the sights on a target.
-      const stick = !!pad && onPad[online() ? 0 : id];
-      const keys2 = keyboard2 && !stick;
-      const helped = stick || keyboard2;
+      const stick = !!pad && onPad[0];
+      const helped = stick;
       if (helped && p.alive && !inVeh) {
         const t = target(id);
         const off = t ? Math.abs(RH.wrapAngle(t.yaw - inp.aim)) : 9;
-        const cone = keys2 ? 0.42 : 0.16;
+        const cone = 0.16;
         if (t && off < cone) {
-          const pull = (keys2 ? 4.2 : stickAim || fire ? 1.3 : 0.6) * dt;
+          const pull = (stickAim || fire ? 1.3 : 0.6) * dt;
           inp.aim = RH.wrapAngle(inp.aim + RH.clamp(RH.wrapAngle(t.yaw - inp.aim), -pull, pull));
           inp.pitch += RH.clamp(t.pitch - p.punchP * 0.7 - inp.pitch, -pull, pull);
-        } else if (keys2 && !tilt) inp.pitch += RH.clamp(-inp.pitch, -1.5 * dt, 1.5 * dt);
+        }
       }
 
       const c = Math.cos(inp.aim), s = Math.sin(inp.aim);
@@ -31809,7 +31762,6 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
           if (screen === 'play') humanInput(0, dt);
           else if (mode === 'host') quietInput(game.players[0].input);
           if (mode === 'host') hostRemoteInput();
-          else if (screen === 'play' && mode === '2p') humanInput(1, dt);
           if (!botsHeld) for (const b of bots) if (b) b.update(dt);
           game.step(dt);
           tapped.clear();
@@ -31859,7 +31811,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       sound.consume(game.events, arena.w, mode === 'attract', screen === 'play' ? viewIds() : [], game);
       sound.engines(game, screen === 'play' || online() ? viewIds() : [], arena.w, running);
       hud.consume(game, names);
-      view.render(game, viewIds(), split === 'stacked', running ? real : 0);
+      view.render(game, viewIds(), running ? real : 0);
       hud.update(game, view, running ? real : 0);
       if (mode === 'guest') { const p = game.players[mySeat]; p.x -= ex; p.y -= ey; p.z -= ez; }
       scoreboard();
@@ -31896,7 +31848,6 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     for (const b of document.querySelectorAll('[data-map]')) b.addEventListener('click', () => setMap(b.dataset.map));
     choose('map', mapName);
     for (const b of document.querySelectorAll('[data-skill]')) b.addEventListener('click', () => { difficulty = b.dataset.skill; store.set('difficulty', difficulty); choose('skill', difficulty); });
-    for (const b of document.querySelectorAll('[data-split]')) b.addEventListener('click', () => { split = b.dataset.split; store.set('split', split); choose('split', split); resize(); });
     // Solo: one to three bots. Online: how many seats a room you host has.
     const botsNote = () => { $('solosub').textContent = botCount === 1 ? 'Against a bot' : `Against ${botCount} bots`; };
     for (const b of document.querySelectorAll('[data-bots]')) b.addEventListener('click', () => { botCount = Number(b.dataset.bots); store.set('bots', String(botCount)); choose('bots', String(botCount)); botsNote(); });
@@ -31905,7 +31856,6 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     choose('seats', String(seats));
     botsNote();
     choose('skill', difficulty);
-    choose('split', split);
     // Look speed: fine steps and the number beside the slider, so a setting can be found again.
     const lookSliders = Array.from(document.querySelectorAll('.look'));
     const lookShown = lookSliders.map((slider) => {
@@ -31976,7 +31926,6 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       } catch (e) { /* not allowed in this frame */ }
     });
     $('one').addEventListener('click', () => play('1p'));
-    $('two').addEventListener('click', () => play('2p'));
     $('resume').addEventListener('click', resume);
     $('rematch').addEventListener('click', () => {
       if (mode === 'host') startHosted();
@@ -32213,7 +32162,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         },
       };
     }
-    if (saved && (saved.mode === '1p' || saved.mode === '2p')) {
+    if (saved && saved.mode === '1p') {
       newGame(saved.mode);
       saved.score.forEach((s, i) => { game.players[i].score = Math.min(6, s); });
       show('pause');
