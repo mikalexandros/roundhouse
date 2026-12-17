@@ -41,7 +41,7 @@
     if (!game.vehicles) return;
     for (const e of game.events) {
       for (const pane of this.panes) {
-        if (e.type === 'vdestroy' && e.by === pane.id && game.vehicles[e.vid] && game.vehicles[e.vid].side !== pane.id) {
+        if (e.type === 'vdestroy' && e.by === pane.id && game.vehicles[e.vid] && game.vehicles[e.vid].side !== (pane.id & 1)) {
           this.banner(pane, 'Destroyed', (RH.VEH_LABEL[e.kind] || e.kind) + (RH.VEH_NAMES[e.weapon] ? ' · ' + RH.VEH_NAMES[e.weapon] : ''), 1.6);
         } else if (e.type === 'vdestroy' && game.vehicles[e.vid] && game.vehicles[e.vid].lastDriver === pane.id && e.by !== pane.id && game.players[pane.id].alive) {
           this.banner(pane, 'Machine lost', RH.VEH_LABEL[e.kind] || '', 1.6);
@@ -138,7 +138,7 @@
     g.save();
     g.translate(132, 82.5);
     for (const v of game.vehicles) {
-      const own = v.side === me.id || v.driver === me.id;
+      const own = v.side === (me.id & 1) || v.driver === me.id;
       // Your side's machines always; the enemy's only when they are moving or just fired.
       const seen = own || (v.driver >= 0 && (Math.abs(v.speed) > 60 || game.time - v.fired < 2)) || !v.alive;
       if (!seen) continue;
@@ -233,9 +233,11 @@
   // Whoever is the enemy of this player, and the machines they drive.
   function foes(c) {
     const out = [];
-    const foe = c.game.players[1 - c.me.id];
-    for (const v of c.game.vehicles) if (v.alive && v.driver === foe.id) out.push({ x: v.x, y: v.y, z: v.z + (v.kind === 'jet' ? 40 : v.kind === 'drone' ? 0 : 90), vx: v.vx, vy: v.vy, vz: v.vz, veh: v });
-    if (foe.alive && !(foe.veh >= 0 && c.game.shielded(foe))) out.push({ x: foe.x, y: foe.y, z: foe.z + 50, vx: foe.vx, vy: foe.vy, vz: foe.vz || 0, person: true });
+    for (const foe of c.game.players) {
+      if (foe.id === c.me.id) continue;
+      for (const v of c.game.vehicles) if (v.alive && v.driver === foe.id) out.push({ x: v.x, y: v.y, z: v.z + (v.kind === 'jet' ? 40 : v.kind === 'drone' ? 0 : 90), vx: v.vx, vy: v.vy, vz: v.vz, veh: v });
+      if (foe.alive && !(foe.veh >= 0 && c.game.shielded(foe))) out.push({ x: foe.x, y: foe.y, z: foe.z + 50, vx: foe.vx, vy: foe.vy, vz: foe.vz || 0, person: true });
+    }
     return out;
   }
 
@@ -695,10 +697,10 @@
       label(c, 'TOF ' + flight.toFixed(1) + ' s', 30, 126, GREEN, 'left', 14);
       // Who is in the ring right now.
       const r = RH.ORD.icbm.r;
-      const foe = game.players[1 - me.id];
-      const foeIn = foe.alive && Math.hypot(foe.x - v.tx, foe.y - v.ty) < r;
+      let foeIn = false;
+      for (const q of game.players) if (q.id !== me.id && q.alive && Math.hypot(q.x - v.tx, q.y - v.ty) < r) foeIn = true;
       let machines = 0;
-      for (const o of game.vehicles) if (o.alive && o.side !== me.id && Math.hypot(o.x - v.tx, o.y - v.ty) < r) machines++;
+      for (const o of game.vehicles) if (o.alive && o.side !== (me.id & 1) && Math.hypot(o.x - v.tx, o.y - v.ty) < r) machines++;
       if (missile) {
         const left = Math.max(0, (missile.T || flight) - (missile.t || 0));
         label(c, 'IMPACT IN ' + left.toFixed(1) + ' s', cx, 60, RED, 'center', 22);

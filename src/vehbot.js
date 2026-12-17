@@ -33,7 +33,7 @@
       let score = like[v.kind] * (v.hp / v.maxHp) / (0.6 + travel / 4);
       // A foe close by and in sight: no time for a long walk.
       if (see && RH.hypot(seen.x - me.x, seen.y - me.y) < 500) score *= 0.4;
-      if (v.side !== me.id) score *= 0.8;
+      if (v.side !== me.id % 2) score *= 0.8;
       if (v.kind === 'tel' && (!seen.alive || RH.hypot(seen.x - v.x, seen.y - v.y) < 1200)) score *= 0.4;
       if (!best || score > best.score) best = { kind: 'vehicle', id: 'v' + v.id, vid: v.id, x: v.x, y: v.y, score };
     }
@@ -85,7 +85,7 @@
 
   // ---- In a machine ---------------------------------------------------------------------------
   B.drive = function (dt) {
-    const game = this.game, me = game.players[this.id], foe = game.players[1 - this.id], inp = me.input;
+    const game = this.game, me = game.players[this.id], inp = me.input;
     const v = game.vehicles[me.veh];
     this.watchScore();
     if (!this.inVeh || this.inVeh.vid !== v.id) this.inVeh = { vid: v.id, t: 0, stuck: 0, back: 0, pulse: {}, fired: 0, score0: me.score };
@@ -94,6 +94,7 @@
     // Eyes in a tank or launcher are up in the hatch, not at a standing person's height.
     const lift = v.kind === 'tank' || v.kind === 'tel' ? 50 : 0, z0 = me.z;
     me.z += lift;
+    const foe = this.pickTarget(me, dt);
     const seen = this.sense(me, foe, dt);
     me.z = z0;
     const see = this.visible;
@@ -208,7 +209,7 @@
       }
     } else {
       // Patrol across the base toward the far side.
-      const tx = -Math.sign(v.home.x || 1) * 600, ty = (this.id ? 1 : -1) * 300;
+      const tx = -Math.sign(v.home.x || 1) * 600, ty = (this.id % 2 ? 1 : -1) * 300;
       [fwd, turn] = this.groundTo(me, v, tx, ty, dt, 300);
       this.turnToward(me, v.yaw, 0.02, dt);
     }

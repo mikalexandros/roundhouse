@@ -545,8 +545,10 @@
     // the shooter. Thrown players leave a blue streak.
     stepMarkers(game, dt) {
       const THREE = this.THREE, M = RH.M;
-      if (!this.marks) {
-        this.marks = game.players.map(() => {
+      // One eye and thread per player; a game with more players than the last grows the list.
+      if (!this.marks) this.marks = [];
+      while (this.marks.length < game.players.length) {
+        this.marks.push((() => {
           const eye = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.kit.texture(RH.loot.eyeMap()), transparent: true, depthTest: false, depthWrite: false }));
           eye.scale.set(0.34, 0.17, 1);
           eye.renderOrder = 10;
@@ -562,7 +564,7 @@
           thread.frustumCulled = false;
           this.scene.add(thread);
           return { eye, thread };
-        });
+        })());
       }
       const up = new THREE.Vector3(0, 1, 0), tmp = this.tmpV || (this.tmpV = new THREE.Vector3()), tmp2 = this.tmpV2 || (this.tmpV2 = new THREE.Vector3());
       game.players.forEach((p, i) => {
@@ -1236,8 +1238,8 @@
       try { const q = new URLSearchParams(location.search); return q.has('dev') && q.has('hitbox'); } catch (e) { return false; }
     }
     constructor(THREE) {
-      // Vertices: 2 players x 20 capsules x (6 * HB_SEG + 4) lines x 2 ends.
-      const max = 2 * 20 * (HB_SEG * 6 + 4) * 2;
+      // Vertices: 4 players x 20 capsules x (6 * HB_SEG + 4) lines x 2 ends.
+      const max = 4 * 20 * (HB_SEG * 6 + 4) * 2;
       this.pos = new Float32Array(max * 3);
       this.col = new Float32Array(max * 3);
       const geo = new THREE.BufferGeometry();

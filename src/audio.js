@@ -13,7 +13,7 @@
       this.ctx = null;
       this.on = true;
       this.motors = [];
-      this.reloads = [[], []];
+      this.reloads = [[], [], [], []];
       // Placement of the sound being made: pan, muffle cutoff (0 = open), reverb send.
       this.pan = 0; this.mf = 0; this.wet = 0.08;
       this.track = null;

@@ -7,6 +7,8 @@
   const TEAM = [
     { main: '#ff6a3d', coat: '#b8432a', dark: '#6e2617' },
     { main: '#3fd6c8', coat: '#23807c', dark: '#12494a' },
+    { main: '#b98bff', coat: '#6f4aa8', dark: '#3a2460' },
+    { main: '#f2d23a', coat: '#a88a1a', dark: '#5c4a0c' },
   ];
 
   const LABEL = { knol: 'KNOL-POWERBLAST', smg: 'SMG', ar: 'AR', shotgun: 'SHOTGUN', rifle: 'RIFLE', launcher: 'LAUNCHER', ray: 'RAY GUN', medkit: 'MEDKIT', pistol: 'SIDEARM', stay: 'STAY CONNECTED', bottle: 'FLES-BENG', boogie: 'BOOGET BOMB', yeet: 'YARASKYEET', bone: 'SKELETON GUN', meeuw: 'KAREL' };
@@ -1026,7 +1028,8 @@
 
   // ---------- fighters ----------
 
-  // Two rival scavengers. Each entry says what they wear; team colour is the jacket and the band.
+  // Four rival scavengers (two cuts of jacket, see src/body.js). Each entry says what they wear;
+  // team colour is the jacket and the band.
   const OUTFIT = [
     {
       jacket: '#a5532f', trousers: '#4a4634', lining: '#5a3f2b', boots: '#4a3424', gloves: '#8a6a48', skin: '#b98466',
@@ -1035,6 +1038,14 @@
     {
       jacket: '#2f746c', trousers: '#3d4044', lining: '#2a2c2c', boots: '#2e2925', gloves: '#3a3833', skin: '#8d5e45',
       torso: [[0.2, -0.215], [0.224, -0.2], [0.218, -0.08], [0.203, 0.06], [0.198, 0.16], [0.21, 0.28], [0.22, 0.4], [0.214, 0.48], [0.194, 0.545], [0.145, 0.595], [0.095, 0.625], [0.085, 0.66]],
+    },
+    {
+      jacket: '#6c4aa4', trousers: '#34383a', lining: '#3a2a4a', boots: '#3a3030', gloves: '#5a4a68', skin: '#d2a07c',
+      torso: [[0.19, -0.115], [0.208, -0.1], [0.206, -0.04], [0.195, 0.06], [0.19, 0.16], [0.202, 0.28], [0.21, 0.4], [0.204, 0.48], [0.186, 0.545], [0.138, 0.595], [0.083, 0.625], [0.07, 0.64]],
+    },
+    {
+      jacket: '#b09a28', trousers: '#4a3f30', lining: '#3a3220', boots: '#3a2c20', gloves: '#6a5a30', skin: '#6b4632',
+      torso: [[0.2, -0.215], [0.22, -0.2], [0.214, -0.08], [0.2, 0.06], [0.196, 0.16], [0.208, 0.28], [0.217, 0.4], [0.211, 0.48], [0.192, 0.545], [0.143, 0.595], [0.093, 0.625], [0.083, 0.66]],
     },
   ];
 
