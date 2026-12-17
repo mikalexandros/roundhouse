@@ -1,4 +1,4 @@
-// Cameras, the guns in your own hands, split screen and the fly-round behind the menu.
+// Cameras, the guns in your own hands and the fly-round behind the menu.
 (function (RH) {
   'use strict';
 
@@ -277,7 +277,7 @@
       if (this.post && !this.post.ok) this.post = null;
       this.pickups = new Map();
       this.buildWorld(arena);
-      this.eyes = [0, 1].map((id) => this.makeEye(id));
+      this.eyes = [0, 1, 2, 3].map((id) => this.makeEye(id));
       this.orbit = new THREE.PerspectiveCamera(50, 1.6, 0.2, 400);
       this.orbitAngle = 0.9;
       // Free camera for the dev hook: {x, y, z, yaw, pitch} in sim units, or null.
@@ -299,7 +299,7 @@
       this.overlayScene.add(quad);
     }
 
-    // Everything that belongs to one map: the world, the two fighters, effects and pickups.
+    // Everything that belongs to one map: the world, the fighters, effects and pickups.
     buildWorld(arena) {
       const THREE = this.THREE;
       this.arena = arena;
@@ -332,11 +332,9 @@
         if (o.isHemisphereLight && !this.hemi) this.hemi = o;
       });
       if (this.eyes) for (const e of this.eyes) this.lightEye(e);
-      this.fighters = [0, 1].map((id) => {
-        const f = RH.models.fighter(this.world.kit, id);
-        this.scene.add(f.root);
-        return f;
-      });
+      // Two fighters to begin with; the third and fourth are made when a game first has them.
+      this.fighters = [];
+      this.seat(Math.max(2, this.seated || 2));
       this.fx = new RH.Effects(THREE, this.scene, this.world.kit);
       // The roundhouse's moving hazards (src/haunt.js); the beach has none.
       // Skeleton Gun victims (src/bones.js).
@@ -348,6 +346,38 @@
       this.leader = RH.LeaderView && this.world.leaderRig ? new RH.LeaderView(THREE, this.scene, this.world.kit, this.fx, arena, this.world) : null;
       this.haunt = RH.HazardView && (arena.theme || 'roundhouse') === 'roundhouse' && arena.turntable ? new RH.HazardView(THREE, this.scene, this.world.kit, arena, this.world, this.fx) : null;
       this.pickups.clear();
+    }
+
+    // Makes sure there are fighters for the first n players (2 to 4).
+    seat(n) {
+      n = Math.min(4, n | 0);
+      while (this.fighters.length < n) {
+        const f = RH.models.fighter(this.world.kit, this.fighters.length);
+        this.scene.add(f.root);
+        this.fighters.push(f);
+      }
+      this.seated = this.fighters.length;
+    }
+
+    // The player nearest to p among the others, the living first; null when alone.
+    foeOf(game, p) {
+      let best = null, bd = Infinity;
+      for (const q of game.players) {
+        if (q === p) continue;
+        const d = (q.x - p.x) * (q.x - p.x) + (q.y - p.y) * (q.y - p.y) + (q.alive ? 0 : 1e9);
+        if (d < bd) { bd = d; best = q; }
+      }
+      return best;
+    }
+
+    // Stay Connected in the hands: how many links of the thread p holds on anyone (0 for none).
+    linkHeld(game, p) {
+      let n = 0;
+      for (const q of game.players) {
+        if (q === p || q.linkBy !== p.id || !(q.linkT > 0)) continue;
+        n = Math.max(n, Math.max(1, q.linkHits + 1));
+      }
+      return n;
     }
 
     // Changes map on the same renderer. Eyes and the guns in hand are kept; the guns still
@@ -550,20 +580,14 @@
     }
 
     // Screen areas in CSS pixels from the top left.
-    rects(count, stacked) {
-      const w = this.w, h = this.h;
-      if (count < 2) return [{ x: 0, y: 0, w, h }];
-      if (stacked) { const a = Math.floor(h / 2) - 1; return [{ x: 0, y: 0, w, h: a }, { x: 0, y: a + 3, w, h: h - a - 3 }]; }
-      const a = Math.floor(w / 2) - 1;
-      return [{ x: 0, y: 0, w: a, h }, { x: a + 3, y: 0, w: w - a - 3, h }];
+    rects() {
+      return [{ x: 0, y: 0, w: this.w, h: this.h }];
     }
 
     // Same areas written into kept objects, for the per-frame render.
-    rectsInto(count, stacked) {
-      const w = this.w, h = this.h, c = this.rectCache, A = c[0], B = c[1];
-      if (count < 2) setRect(A, 0, 0, w, h);
-      else if (stacked) { const a = Math.floor(h / 2) - 1; setRect(A, 0, 0, w, a); setRect(B, 0, a + 3, w, h - a - 3); }
-      else { const a = Math.floor(w / 2) - 1; setRect(A, 0, 0, a, h); setRect(B, a + 3, 0, w - a - 3, h); }
+    rectsInto() {
+      const c = this.rectCache;
+      setRect(c[0], 0, 0, this.w, this.h);
       return c;
     }
 
@@ -819,7 +843,7 @@
     }
 
     updateEye(eye, game, dt) {
-      const M = RH.M, p = game.players[eye.id], foe = game.players[1 - eye.id];
+      const M = RH.M, p = game.players[eye.id];
       const type = game.weaponOf(p);
       // Back from the dead: the gun is drawn up, not just there.
       if (p.alive && !eye.wasAlive) { eye.raise = 0; eye.adsK = 0; }
@@ -939,7 +963,7 @@
         st.ammo = wp && Number.isFinite(wp.ammo) ? wp.ammo / w.ammo : 1;
         st.reload = p.reload > 0 && w.reload ? 1 - p.reload / w.reload : -1;
         st.draw = game.time - p.switchAt;
-        st.link = foe.linkBy === p.id && foe.linkT > 0 ? Math.max(1, foe.linkHits + 1) : 0;
+        st.link = this.linkHeld(game, p);
         st.move = Math.min(1, RH.hypot(p.vx, p.vy) / RH.SPEED);
         gun.tick(dt, st);
       }
@@ -1046,6 +1070,7 @@
         // Slump and turn to whoever did it.
         eye.deadT += dt;
         const k = Math.min(1, eye.deadT * 2.2);
+        const foe = this.foeOf(game, p) || p;
         const to = -Math.atan2(foe.y - p.y, foe.x - p.x) - Math.PI / 2;
         eye.yaw += RH.wrapAngle(to - eye.yaw) * (1 - Math.exp(-dt * 3));
         const floor = Math.max(game.floorBelow(p.x, p.y), 0) * M;
@@ -1144,8 +1169,13 @@
       s.t += dt;
       s.dead = game.players[s.id] && game.players[s.id].alive ? 0 : s.dead + dt;
       if (!free(s.id) || s.dead > 1.8 || s.t > 18) {
-        const o = 1 - s.id;
-        if (free(o) && game.players[o].alive) { s.id = o; s.cut = true; s.dead = 0; }
+        const n = game.players.length;
+        let o = -1;
+        for (let k = 1; k < n && o < 0; k++) {
+          const c = (s.id + k) % n;
+          if (free(c) && game.players[c].alive) o = c;
+        }
+        if (o >= 0) { s.id = o; s.cut = true; s.dead = 0; }
         else if (!free(s.id)) return false;
         s.t = 0;
       }
@@ -1200,10 +1230,12 @@
     }
 
     // ids: which players get a view. None means the attract fly-round.
-    render(game, ids, stacked, dt) {
+    render(game, ids, dt) {
       const renderer = this.renderer, M = RH.M;
       this.time += dt;
       this.adapt(ids.length);
+      const count = game.players.length;
+      this.seat(count);
       for (const e of game.events) {
         const eye = this.eyes[e.id];
         if (!eye) continue;
@@ -1220,10 +1252,12 @@
       if (this.haunt && this.haunt.update(game, dt)) renderer.shadowMap.needsUpdate = true;
       this.fx.consume(game);
       for (const e of game.events) {
-        if (e.type === 'bone' && this.boneView) this.boneView.start(e.id, this.fighters[e.id].rec, e.t, false, e.dx, e.dy);
-        if (e.type === 'death' && e.weapon === 'bone' && this.boneView) this.boneView.start(e.id, this.fighters[e.id].rec, 1.75, true, e.dx, e.dy);
-        if (e.type === 'death') this.fighters[e.id].die(e.dx, e.dy);
-        else if (e.type === 'hit' && this.fighters[e.id].hit) this.fighters[e.id].hit(e.dx, e.dy, e.dmg, e.head);
+        const fig = this.fighters[e.id];
+        if (!fig) continue;
+        if (e.type === 'bone' && this.boneView) this.boneView.start(e.id, fig.rec, e.t, false, e.dx, e.dy);
+        if (e.type === 'death' && e.weapon === 'bone' && this.boneView) this.boneView.start(e.id, fig.rec, 1.75, true, e.dx, e.dy);
+        if (e.type === 'death') fig.die(e.dx, e.dy);
+        else if (e.type === 'hit' && fig.hit) fig.hit(e.dx, e.dy, e.dmg, e.head);
       }
       this.fx.update(game, dt);
       // Machines and the Leader move every frame; a machine that is struggling redraws their shadows every other frame.
@@ -1231,6 +1265,8 @@
       if (this.leader) this.leader.update(game, dt);
       this.fighters.forEach((f, i) => {
         const p = game.players[i];
+        // Seats beyond this game's players stay hidden and cost nothing.
+        if (!p) { f.root.visible = false; return; }
         f.pose(p, dt, game.floorBelow(p.x, p.y), game);
       });
       if (this.boneView) this.boneView.update(game, this.fighters, dt);
@@ -1245,7 +1281,7 @@
         cam.position.set(f.x * M, f.z * M, f.y * M);
         cam.rotation.set(f.pitch || 0, -(f.yaw || 0) - Math.PI / 2, 0);
         cam.far = this.far;
-        for (let i = 0; i < 2; i++) { this.fighters[i].root.visible = !this.boneHides(i); this.boneShow(i, true); }
+        for (let i = 0; i < this.fighters.length; i++) { this.fighters[i].root.visible = i < count && !this.boneHides(i); this.boneShow(i, true); }
         renderer.setViewport(0, 0, this.w, this.h);
         renderer.setScissor(0, 0, this.w, this.h);
         this.pointScale(cam, this.h);
@@ -1268,7 +1304,7 @@
           cam.lookAt(0, 0, 0);
         }
         cam.updateProjectionMatrix();
-        for (let i = 0; i < 2; i++) { this.fighters[i].root.visible = !this.boneHides(i); this.boneShow(i, true); }
+        for (let i = 0; i < this.fighters.length; i++) { this.fighters[i].root.visible = i < count && !this.boneHides(i); this.boneShow(i, true); }
         renderer.setViewport(0, 0, this.w, this.h);
         renderer.setScissor(0, 0, this.w, this.h);
         this.pointScale(cam, this.h);
@@ -1277,7 +1313,7 @@
         if (this.glowOn()) this.post.apply(0, 0, 0, this.w, this.h);
         return;
       }
-      const rects = this.rectsInto(ids.length, stacked);
+      const rects = this.rectsInto();
       if (ids.length > 1) {
         renderer.setViewport(0, 0, this.w, this.h);
         renderer.setScissor(0, 0, this.w, this.h);
@@ -1305,11 +1341,15 @@
         // while you stand flying a drone; nobody inside a tank, jet or launcher is drawn.
         const outside = alive && ((eye.danceCam || 0) > 0.06 || driving);
         const inside = (i) => this.veh && this.veh.hidesBody(game, i);
+        // Everybody else is drawn (unless a machine hides them or they are a heap of bones).
+        for (let i = 0; i < this.fighters.length; i++) {
+          if (i === id) continue;
+          this.fighters[i].root.visible = i < count && !this.boneHides(i) && !inside(i);
+          this.boneShow(i, true);
+        }
         this.fighters[id].root.visible = outside && !this.boneHides(id) && !inside(id);
-        this.fighters[1 - id].root.visible = !this.boneHides(1 - id) && !inside(1 - id);
         // Your own skeleton only from outside; a dead heap always.
         this.boneShow(id, outside || !alive);
-        this.boneShow(1 - id, true);
         const y = this.h - r.y - r.h;
         renderer.setViewport(r.x, y, r.w, r.h);
         renderer.setScissor(r.x, y, r.w, r.h);

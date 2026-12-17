@@ -1,5 +1,5 @@
 // The Leader wakes up. On the army base the colossal statue in the middle stirs after a while,
-// steps down off his plinth and goes to war on both players: he stomps across the base (every
+// steps down off his plinth and goes to war on every player: he stomps across the base (every
 // footfall crushes and throws), slams a boot down on whoever he is after, backhands the ground,
 // tears jets out of the sky, throws jets and tanks, lobs bombs from his greatcoat, sweeps a red
 // beam from his eyes and roars a shockwave. Every blow is wound up first (a red ring, a raised
@@ -93,17 +93,19 @@
     return hits;
   };
 
-  // The person he is after: whoever is ahead, else the nearest; now and then the other one.
+  // The person he is after: whoever is ahead, else the nearest; now and then someone else.
   P.leaderPick = function () {
     const L = this.leader;
     const live = this.players.filter((p) => p.alive);
     if (!live.length) { L.target = -1; return null; }
     let best = live[0];
     if (live.length > 1) {
-      const [a, b] = live;
-      const da = RH.hypot(a.x - L.x, a.y - L.y), db = RH.hypot(b.x - L.x, b.y - L.y);
-      best = a.score !== b.score ? (a.score > b.score ? a : b) : da < db ? a : b;
-      if (this.rand() < 0.3) best = best === a ? b : a;
+      const dist = (p) => RH.hypot(p.x - L.x, p.y - L.y);
+      best = live.reduce((a, b) => (a.score !== b.score ? (a.score > b.score ? a : b) : dist(a) <= dist(b) ? a : b));
+      if (this.rand() < 0.3) {
+        const rest = live.filter((p) => p !== best);
+        best = rest[Math.floor(this.rand() * rest.length)] || best;
+      }
     }
     L.target = best.id;
     return best;

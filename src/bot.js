@@ -20,7 +20,7 @@
       this.rand = RH.rng(seed || 99 + id * 7919);
       this.killedBy = {};
       this.streak = 0;
-      this.lastScores = [0, 0];
+      this.lastScores = null;
       this.reset();
     }
 
@@ -60,6 +60,134 @@
       // Temperament changes from life to life.
       this.mood = 0.38 + this.rand() * 0.45 - Math.min(0.2, this.streak * 0.07);
       this.flankSide = this.rand() < 0.5 ? -1 : 1;
+      // Free-for-all: who it is fighting, and what it knows about everybody else.
+      this.target = null;
+      this.tSwitch = -9;
+      this.know = {};
+      this.memOf = {};
+      this.wepOf = {};
+      this.attacker = null;
+      this.hitFoe = undefined;
+      this.scanT = 0;
+    }
+
+    foes() {
+      const game = this.game;
+      return game.foesOf ? game.foesOf(this.id) : game.players.filter((p) => p.id !== this.id);
+    }
+
+    // Raw line of sight and field of view towards a player, as the bot's eyes would have it.
+    canSee(me, foe) {
+      const game = this.game, skill = this.skill;
+      const dx = foe.x - me.x, dy = foe.y - me.y, d = RH.hypot(dx, dy);
+      const off = Math.abs(RH.wrapAngle(Math.atan2(dy, dx) - me.aim));
+      const eye = me.z + RH.EYE;
+      return (d < 150 || off < (skill.fov * DEG) / 2) &&
+        (game.clear3(me.x, me.y, eye, foe.x, foe.y, foe.z + 62) || game.clear3(me.x, me.y, eye, foe.x, foe.y, foe.z + 36));
+    }
+
+    // Choose who to fight. With one opponent that is simply them. With several, stick with the
+    // current target unless it died, someone else is clearly the better one to deal with, or
+    // someone else is shooting at us; seen beats heard beats guessed, near beats far.
+    pickTarget(me, dt) {
+      const game = this.game, skill = this.skill, t = game.time;
+      const foes = this.foes();
+      if (foes.length < 2) return (this.target = foes[0] || null);
+      this.hitFoe = undefined;
+
+      // Who was that? The last one to fire a shot, if anybody did.
+      let retaliate = null;
+      if (me.lastHit > this.hitT) {
+        let a = null, at = -9;
+        for (const f of foes) if (f.shotAt > at && f.shotAt >= me.lastHit - 2) { at = f.shotAt; a = f; }
+        this.hitFoe = a ? a.id : -1;
+        if (a) {
+          this.attacker = { id: a.id, t };
+          const old = this.know[a.id];
+          this.know[a.id] = { t, x: a.x + (this.rand() - 0.5) * 120, y: a.y + (this.rand() - 0.5) * 120, z: 0, vx: 0, vy: 0, seen: false, weapon: old ? old.weapon : null };
+          retaliate = a;
+        }
+      }
+
+      // Everybody who made a noise is a little bit known.
+      for (const n of game.noises) {
+        if (n.t <= this.noiseT || n.from === this.id) continue;
+        const o = game.players[n.from];
+        if (!o || !o.alive) continue;
+        const nd = RH.hypot(n.x - me.x, n.y - me.y);
+        if (nd > n.loud * skill.hearing) continue;
+        const k = this.know[o.id];
+        if (k && k.seen && t - k.t < 0.3) continue;
+        const err = (nd * 0.14) / skill.hearing;
+        this.know[o.id] = { t, x: n.x + (this.rand() - 0.5) * err, y: n.y + (this.rand() - 0.5) * err, z: 0, vx: 0, vy: 0, seen: false, weapon: k ? k.weapon : null };
+      }
+
+      // A glance round, a few times a second.
+      this.scanT -= dt;
+      if (this.scanT <= 0) {
+        this.scanT = 0.12 + this.rand() * 0.06;
+        for (const f of foes) {
+          if (!f.alive) { delete this.know[f.id]; continue; }
+          if (this.canSee(me, f)) this.know[f.id] = { t, x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, seen: true, weapon: f.weapon && f.weapon.type };
+        }
+      }
+
+      let cur = this.target && this.target.alive ? this.target : null;
+      let best = null, bs = -Infinity, cs = -Infinity;
+      for (const f of foes) {
+        if (!f.alive) continue;
+        const k = this.know[f.id];
+        const age = k ? t - k.t : 99;
+        const sighted = !!k && k.seen && age < 0.5;
+        let s = 0;
+        if (sighted) {
+          s += 3 + (1 - RH.clamp(f.hp, 0, 100) / 100) * 1.6 + (f.hp <= 35 ? 0.6 : 0);
+          if (t - f.shotAt < 1) s += 0.7;
+        } else if (k && age < skill.memory) s += 1.6 - (age / skill.memory);
+        else s -= 1.2;
+        const d = k && age < skill.memory ? RH.hypot(k.x - me.x, k.y - me.y) : RH.hypot(f.x - me.x, f.y - me.y);
+        s -= Math.min(2400, d) / 700;
+        if (f.invuln > 0.25) s -= 1.5;
+        if (this.attacker && this.attacker.id === f.id && t - this.attacker.t < 4) s += 1.4;
+        if (f === cur) { s += 1; cs = s; }
+        if (s > bs) { bs = s; best = f; }
+      }
+
+      const hold = t - this.tSwitch;
+      if (!best) return (this.target = this.target || foes[0]);
+      if (!cur) this.switchTo(me, best);
+      else if (best !== cur && hold > 0.8 && bs > cs) this.switchTo(me, best);
+      else if (retaliate && retaliate !== cur && retaliate.alive && hold > 0.3) {
+        const k = this.know[cur.id];
+        if (!(k && k.seen && t - k.t < 0.5)) this.switchTo(me, retaliate);
+      }
+      return this.target;
+    }
+
+    switchTo(me, foe) {
+      const t = this.game.time, skill = this.skill, old = this.target;
+      if (old === foe) return;
+      if (old) { this.memOf[old.id] = this.mem; this.wepOf[old.id] = this.lastSeenWeapon; }
+      this.target = foe;
+      this.tSwitch = t;
+      // What it already knows about the new one: an older memory, or a glimpse or a sound.
+      let m = this.memOf[foe.id];
+      if (m && t - m.t > skill.memory) m = null;
+      const k = this.know[foe.id];
+      if (k && t - k.t <= skill.memory && (!m || k.t > m.t)) m = { x: k.x, y: k.y, z: k.seen ? k.z : 0, vx: k.seen ? k.vx : 0, vy: k.seen ? k.vy : 0, t: k.t };
+      this.mem = m ? { x: m.x, y: m.y, z: m.z, vx: m.vx, vy: m.vy, t: m.t, seen: false } : null;
+      this.lastSeenWeapon = this.wepOf[foe.id] || (k && k.weapon) || null;
+      this.hist.length = 0;
+      this.sightT = 0;
+      this.lock = 0;
+      this.headAim = false;
+      this.visible = false;
+      this.rayRoll = undefined;
+      this.spot = null;
+      this.path = null;
+      this.pathTimer = 0;
+      this.thinkTimer = 0;
+      if (this.mem) this.contact = t;
     }
 
     // Eyes, ears and pain. Returns the enemy as the bot believes it to be.
@@ -69,11 +197,7 @@
       if (!foe.alive) {
         this.mem = null; this.sightT = 0; this.hist.length = 0;
       } else {
-        const dx = foe.x - me.x, dy = foe.y - me.y, d = RH.hypot(dx, dy);
-        const off = Math.abs(RH.wrapAngle(Math.atan2(dy, dx) - me.aim));
-        const eye = me.z + RH.EYE;
-        const inView = (d < 150 || off < (skill.fov * DEG) / 2) &&
-          (game.clear3(me.x, me.y, eye, foe.x, foe.y, foe.z + 62) || game.clear3(me.x, me.y, eye, foe.x, foe.y, foe.z + 36));
+        const inView = this.canSee(me, foe);
         const known = this.mem && this.mem.seen && t - this.mem.t < 0.6;
         this.sightT = inView ? this.sightT + dt : Math.max(0, this.sightT - dt * 3);
         if (inView && (known || this.sightT >= skill.react)) {
@@ -89,12 +213,14 @@
         if (!this.visible) {
           for (const n of game.noises) {
             if (n.t <= this.noiseT || n.from === this.id) continue;
+            // Somebody else's noise is not about this one (see pickTarget).
+            if (n.from !== foe.id && game.players[n.from]) continue;
             const nd = RH.hypot(n.x - me.x, n.y - me.y);
             if (nd > n.loud * skill.hearing) continue;
             const err = (nd * 0.14) / skill.hearing;
             this.mem = { x: n.x + (this.rand() - 0.5) * err, y: n.y + (this.rand() - 0.5) * err, z: 0, vx: 0, vy: 0, t, seen: false };
           }
-          if (me.lastHit > this.hitT) {
+          if (me.lastHit > this.hitT && (this.hitFoe === undefined || this.hitFoe === foe.id)) {
             this.mem = { x: foe.x + (this.rand() - 0.5) * 120, y: foe.y + (this.rand() - 0.5) * 120, z: 0, vx: 0, vy: 0, t, seen: false };
           }
           // Walked there and found nothing.
@@ -123,7 +249,7 @@
 
     update(dt) {
       const game = this.game;
-      const me = game.players[this.id], foe = game.players[1 - this.id];
+      const me = game.players[this.id];
       const inp = me.input;
       this.watchScore();
       inp.jump = false;
@@ -136,6 +262,7 @@
       this.wasDead = false;
 
       const skill = this.skill;
+      const foe = this.pickTarget(me, dt);
       const seen = this.sense(me, foe, dt);
       // Blinded by a Fles-Beng: it cannot see, so it fights from memory.
       const see = this.visible && !(me.blind > 0.5);
@@ -206,15 +333,27 @@
     }
 
     watchScore() {
-      const mine = this.game.players[this.id].score, theirs = this.game.players[1 - this.id].score;
-      if (theirs > this.lastScores[1]) {
-        this.streak++;
-        const w = this.game.players[1 - this.id].weapon;
-        const type = w ? w.type : 'pistol';
-        this.killedBy[type] = (this.killedBy[type] || 0) + 1;
+      const game = this.game, me = game.players[this.id], foes = this.foes();
+      const died = this.lastAlive !== undefined && this.lastAlive && !me.alive;
+      this.lastAlive = me.alive;
+      const mine = me.score, last = this.lastScores;
+      if (last) {
+        // With more than two, a foe scoring says little unless it was me who died.
+        if (foes.length < 2 || died) {
+          for (const f of foes) {
+            if (f.score > (last.foes[f.id] || 0)) {
+              this.streak++;
+              const type = f.weapon ? f.weapon.type : 'pistol';
+              this.killedBy[type] = (this.killedBy[type] || 0) + 1;
+              break;
+            }
+          }
+        }
+        if (mine > last.mine) this.streak = 0;
       }
-      if (mine > this.lastScores[0]) this.streak = 0;
-      this.lastScores = [mine, theirs];
+      const fs = {};
+      for (const f of foes) fs[f.id] = f.score;
+      this.lastScores = { mine, foes: fs };
     }
 
     power(weapon, ammo) {
@@ -571,16 +710,33 @@
         if (rocket && this.rand() < 0.5) me.input.jump = true;
         if ((rocket || b.dmg >= 30) && me.dashCd <= 0) me.input.dash = true;
       }
-      if (see && seen.charge > 0.08) {
-        const dx = me.x - seen.x, dy = me.y - seen.y, d = RH.hypot(dx, dy) || 1;
+      const ray = this.rayThreat(me, foe, seen, see);
+      if (ray) {
+        const dx = me.x - ray.x, dy = me.y - ray.y, d = RH.hypot(dx, dy) || 1;
         if (this.rayRoll === undefined) this.rayRoll = this.rand() < skill.dodge;
         if (this.rayRoll) {
           const [px, py] = side(dx / d, dy / d);
           this.dodge = { x: px, y: py, t: 0.18 };
-          if (seen.charge > RH.WEAPONS[game.weaponOf(foe)].charge - 0.09 && me.dashCd <= 0) me.input.dash = true;
+          if (ray.charge > RH.WEAPONS[game.weaponOf(ray.foe)].charge - 0.09 && me.dashCd <= 0) me.input.dash = true;
         }
       } else this.rayRoll = undefined;
       return this.dodge ? [this.dodge.x, this.dodge.y] : null;
+    }
+
+    // A charging beam aimed our way: the target's if it is in sight, else anybody else's who
+    // was glimpsed a moment ago and is pointing at us.
+    rayThreat(me, foe, seen, see) {
+      if (see && seen.charge > 0.08) return { x: seen.x, y: seen.y, charge: seen.charge, foe };
+      const t = this.game.time;
+      for (const f of this.foes()) {
+        if (f === foe || !f.alive || !(f.charge > 0.08)) continue;
+        const k = this.know[f.id];
+        if (!k || !k.seen || t - k.t > 0.5 || me.blind > 0.5) continue;
+        const dx = me.x - f.x, dy = me.y - f.y;
+        if (Math.abs(RH.wrapAngle(Math.atan2(dy, dx) - f.aim)) > 0.35) continue;
+        return { x: f.x, y: f.y, charge: f.charge, foe: f };
+      }
+      return null;
     }
 
     checkStuck(me, move, dt) {
@@ -695,9 +851,9 @@
       // A bottle thrown too close blinds the thrower too.
       if (type === 'bottle' && d < 320) ok = false;
       // A Booget bomb is no use once they are already dancing.
-      if (type === 'boogie' && game.players[1 - me.id].dance > 0.6) ok = false;
+      if (type === 'boogie' && foe.dance > 0.6) ok = false;
       // Bones cannot be hurt: wait for the flesh to come back.
-      if (game.players[1 - me.id].bone > 0.12) ok = false;
+      if (foe.bone > 0.12) ok = false;
       if (w.rocket && ok) {
         const c = Math.cos(inp.aim), s = Math.sin(inp.aim);
         const hit = game.raycast(me.x, me.y, me.x + c * 220, me.y + s * 220);
@@ -785,7 +941,7 @@
           if (!w) return 1;
           if (w.type === 'knol') return me.blastCool <= 0.6 && !close ? 6 : 0.5;
           if (w.type === 'bottle') return d > 320 && d < 650 && see ? 2.2 : 0.8;
-          if (w.type === 'boogie') return d < 560 && see && !(this.game.players[1 - me.id].dance > 0) ? 2.7 : 0.7;
+          if (w.type === 'boogie') return d < 560 && see && !(this.target && this.target.dance > 0) ? 2.7 : 0.7;
           if (w.type === 'yeet' && me.cool > 0.3 && me.active === me.slots.indexOf(w)) return 0.9;
           return this.power(w.type, w.ammo);
         };

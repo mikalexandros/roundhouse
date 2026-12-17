@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Roundhouse</title>
-<meta name="claude:search" content="A first-person 3D arena shooter set in a railway roundhouse yard at night, for two players in split screen or one player against a bot. Find weapons around a turning railway table and be first to seven kills.">
+<meta name="claude:search" content="A first-person 3D arena shooter set in a railway roundhouse yard at night, for up to four players: bots or online. Find weapons around a turning railway table and be first to seven kills.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Stencil+Display:wght@700;800&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@500;600&display=swap">
 <style>
@@ -23,6 +23,8 @@
   --amber: #ffb43a;
   --p1: #ff6a3d;
   --p2: #3fd6c8;
+  --p3: #b98bff;
+  --p4: #f2d23a;
   --display: "Big Shoulders Display", Impact, "Arial Narrow", sans-serif;
   --ui: "Barlow Condensed", "Arial Narrow", sans-serif;
   --body: "Barlow", system-ui, sans-serif;
@@ -42,6 +44,8 @@ body { color: var(--paper); font: 500 15px/1.25 var(--body); user-select: none; 
 #hud, #panes { position: fixed; inset: 0; pointer-events: none; font-variant-numeric: tabular-nums; }
 .pane { position: absolute; overflow: hidden; --team: var(--p1); }
 .pane.p1 { --team: var(--p2); }
+.pane.p2 { --team: var(--p3); }
+.pane.p3 { --team: var(--p4); }
 .vig { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 42%, rgba(150, 8, 0, .78) 100%); }
 .dead .vig { background: radial-gradient(ellipse at center, rgba(40, 0, 0, .35) 0, rgba(70, 0, 0, .9) 100%); }
 
@@ -82,7 +86,6 @@ body { color: var(--paper); font: 500 15px/1.25 var(--body); user-select: none; 
 .nums b.head { color: var(--amber); font-size: 34px; }
 
 .map { position: absolute; top: 12px; left: calc(12px + var(--ix, 0px)); width: 198px; height: 124px; border-top: 3px solid var(--team); box-shadow: 0 8px 24px rgba(0, 0, 0, .35); }
-.p1 .map { left: auto; right: calc(12px + var(--ix, 0px)); }
 
 .banner { position: absolute; left: 0; right: 0; top: 24%; text-align: center; opacity: 0; text-shadow: 0 3px 0 #000, 0 0 14px #000; }
 .banner b { display: block; font: 900 64px/.95 var(--display); text-transform: uppercase; color: var(--paper); letter-spacing: .01em; }
@@ -118,13 +121,18 @@ body { color: var(--paper); font: 500 15px/1.25 var(--body); user-select: none; 
 .short .hp .n { font-size: 28px; }
 .short .ammo .n { font-size: 30px; }
 
-#score { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: auto auto auto; align-items: stretch; background: var(--iron); text-align: center; white-space: nowrap; }
-#score b { display: grid; place-items: center; font: 900 32px/1 var(--display); min-width: 46px; padding: 4px 10px 3px; color: var(--ink); }
-#score b:first-of-type { background: var(--p1); }
-#score b:last-of-type { background: var(--p2); }
+#score { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: stretch; background: var(--iron); text-align: center; white-space: nowrap; }
+#score b { display: grid; place-items: center; font: 900 32px/1 var(--display); min-width: 46px; padding: 4px 10px 3px; color: var(--ink); background: var(--c, var(--p1)); }
 #score span { align-self: center; padding: 0 14px; font: 700 13px/1 var(--ui); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
 #score span em { color: var(--paper); }
-#score i { display: none; }
+#score i { font-style: normal; }
+/* Three or four players: a plate each, the name over the score, the target after them. */
+#score.crowd b { min-width: 74px; padding: 3px 12px 3px; gap: 1px; border-left: 2px solid var(--iron); }
+#score.crowd b:first-child { border-left: 0; }
+#score.crowd b small { max-width: 8em; overflow: hidden; text-overflow: ellipsis; font: 700 11px/1 var(--ui); letter-spacing: .12em; text-transform: uppercase; opacity: .78; }
+#score.crowd b i { font-size: 30px; line-height: .95; }
+#score.crowd b.me { box-shadow: inset 0 -3px 0 var(--ink); }
+#score.crowd span { padding: 0 12px; }
 
 /* ---------- menus ---------- */
 .screen { position: fixed; inset: 0; display: flex; overflow: auto; }
@@ -250,6 +258,11 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
 .hosting p { margin-top: 8px; font: 600 15px/1.3 var(--ui); letter-spacing: .04em; color: var(--dim); }
 .hosting p b { color: var(--paper); letter-spacing: .14em; }
 .hosting .row { display: flex; gap: 10px; margin-top: 14px; }
+.roster { list-style: none; margin-top: 12px; display: grid; gap: 4px; }
+.roster li { display: flex; align-items: center; gap: 10px; font: 700 17px/1 var(--ui); letter-spacing: .06em; text-transform: uppercase; color: var(--paper); }
+.roster li u { width: 10px; height: 10px; flex: none; }
+.roster li.free { color: var(--dim); font-weight: 600; }
+.roster li.free u { opacity: .3; }
 #invite { flex: 1; font-size: 13px; color: var(--dim); }
 
 .listhead { display: flex; align-items: baseline; gap: 12px; margin-top: 34px; padding-bottom: 10px; border-bottom: 1px solid var(--faint); }
@@ -282,6 +295,9 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
   .shade { background: rgba(8, 7, 6, .68); }
   #score span { display: none; }
   #score b { font-size: 26px; min-width: 34px; }
+  #score.crowd b { min-width: 52px; padding: 3px 6px; }
+  #score.crowd b small { max-width: 5em; font-size: 9px; }
+  #score.crowd b i { font-size: 24px; }
   .keys { grid-template-columns: 1fr; }
   .onair { display: none; }
   .room { grid-template-columns: 1fr auto 4.6em; }
@@ -312,7 +328,7 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
 
 <div id="hud" hidden>
   <div id="panes"></div>
-  <div id="score"><b id="s0">0</b><span><em id="n0" style="font-style: normal">Player 1</em> · first to 7 · <em id="n1" style="font-style: normal">Player 2</em></span><b id="s1">0</b></div>
+  <div id="score"></div>
 </div>
 
 <div id="menu" class="screen">
@@ -333,8 +349,7 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
   <div style="position: relative">
     <nav class="modes" aria-label="Play">
       <button type="button" class="mode" id="one" style="--i:0"><small>01</small><b>Solo</b><em id="solosub">Against a bot</em></button>
-      <button type="button" class="mode" id="two" style="--i:1"><small>02</small><b>Split screen</b><em>Two players, one screen</em></button>
-      <button type="button" class="mode" id="online" style="--i:2"><small>03</small><b>Online</b><em id="onlinesub">Find a room</em></button>
+      <button type="button" class="mode" id="online" style="--i:1"><small>02</small><b>Online</b><em id="onlinesub">Find a room</em></button>
     </nav>
     <div class="opts">
       <div class="seg" role="group" aria-label="Map">
@@ -342,6 +357,12 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
         <button type="button" data-map="roundhouse">Roundhouse</button>
         <button type="button" data-map="beach">Beach house</button>
         <button type="button" data-map="base">Army base</button>
+      </div>
+      <div class="seg" role="group" aria-label="Number of bots">
+        <span>Bots</span>
+        <button type="button" data-bots="1">1</button>
+        <button type="button" data-bots="2">2</button>
+        <button type="button" data-bots="3">3</button>
       </div>
       <div class="seg" role="group" aria-label="Bot difficulty">
         <span>Bot</span>
@@ -366,11 +387,6 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
   <div class="panel" role="dialog" aria-label="Settings">
     <button type="button" class="x" data-close>Close</button>
     <h2>Settings</h2>
-    <div class="seg" role="group" aria-label="Split screen">
-      <span>Split</span>
-      <button type="button" data-split="side">Side by side</button>
-      <button type="button" data-split="stacked">Stacked</button>
-    </div>
     <label class="pick"><span>Look speed</span><input type="range" class="look" min="0.3" max="2.5" step="0.05" value="1" aria-label="Look speed"></label>
   </div>
 </div>
@@ -381,7 +397,7 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
     <h2>Controls</h2>
     <div class="keys">
       <section>
-        <h3 class="k0">Player 1 · keyboard and mouse</h3>
+        <h3 class="k0">Keyboard and mouse</h3>
         <dl>
           <dt>Move</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dd>
           <dt>Fire / aim</dt><dd>Click or <kbd>F</kbd> · right click</dd>
@@ -389,17 +405,6 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
           <dt>Take gun</dt><dd><kbd>E</kbd></dd>
           <dt>Switch</dt><dd><kbd>Q</kbd> wheel <kbd>1</kbd><kbd>2</kbd></dd>
           <dt>Jump / dash</dt><dd><kbd>Space</kbd> <kbd>L Shift</kbd></dd>
-        </dl>
-      </section>
-      <section>
-        <h3 class="k1">Player 2 · keyboard</h3>
-        <dl>
-          <dt>Move</dt><dd><kbd>↑</kbd><kbd>↓</kbd> <kbd>,</kbd><kbd>.</kbd></dd>
-          <dt>Look</dt><dd><kbd>←</kbd><kbd>→</kbd></dd>
-          <dt>Fire / aim</dt><dd><kbd>Enter</kbd> <kbd>;</kbd></dd>
-          <dt>Reload, take</dt><dd><kbd>'</kbd></dd>
-          <dt>Switch</dt><dd><kbd>]</kbd></dd>
-          <dt>Jump / dash</dt><dd><kbd>R Shift</kbd> <kbd>/</kbd></dd>
         </dl>
       </section>
       <section class="span">
@@ -442,11 +447,19 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
       <button type="button" data-map="beach">Beach house</button>
       <button type="button" data-map="base">Army base</button>
     </div>
+    <div class="seg" role="group" aria-label="Players in your room" style="--i:3">
+      <span>Players</span>
+      <button type="button" data-seats="2">2</button>
+      <button type="button" data-seats="3">3</button>
+      <button type="button" data-seats="4">4</button>
+    </div>
     <div class="actions" id="netactions" style="--i:4"><button type="button" class="btn go" id="quick">Quick match</button><button type="button" class="btn" id="host">Host a room</button></div>
     <div id="hosting" class="hosting" hidden>
-      <div class="wait"><span class="radar"></span>Waiting for a challenger</div>
-      <p>Your room is in the list for everyone. Code <b id="room"></b></p>
-      <div class="row"><input id="invite" class="field" readonly aria-label="Invite link"><button type="button" class="btn sm" id="copy">Copy link</button><button type="button" class="btn sm" id="cancelhost">Close room</button></div>
+      <div class="wait"><span class="radar"></span><span id="roomtitle">Waiting for players</span></div>
+      <ul id="roster" class="roster"></ul>
+      <p>Your room is in the list for everyone, and starts when it is full. Code <b id="room"></b></p>
+      <div class="row"><input id="invite" class="field" readonly aria-label="Invite link"><button type="button" class="btn sm" id="copy">Copy link</button></div>
+      <div class="row"><button type="button" class="btn sm go" id="startnow" disabled hidden>Start now</button><button type="button" class="btn sm" id="cancelhost">Close room</button></div>
     </div>
     <div class="listhead" style="--i:5"><h3>Open rooms</h3><span id="roomcount"></span></div>
     <ul id="rooms" style="--i:5"></ul>

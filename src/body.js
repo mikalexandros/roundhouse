@@ -374,6 +374,14 @@
   const MAT = { SKIN: 0, JACKET: 1, JDARK: 2, BAND: 3, TROUSER: 4, PATCH: 5, BOOT: 6, SOLE: 7, BELT: 8, METAL: 9, GLOVE: 10, LINING: 11, HAIR: 12, CAP: 13, CANVAS: 14, STRAP: 15, SCARF: 16, EYE: 17, LENS: 18, RUBBER: 19, BANDANA: 20, BLANKET: 21, LIP: 22 };
   const NMAT = 23;
 
+  // Four fighters share two cuts of clothing: even ids wear the coat and cap, odd ids the hooded
+  // parka (KIND). What tells them apart is colour: jacket, band, skin, hair, patches, eyes.
+  const KIND = (id) => id & 1;
+  const PATCHES = ['#6c6650', '#585c5a', '#5a4e6c', '#6a5a2a'];
+  const HAIRS = ['#2e2219', '#1b1512', '#6a4a26', '#120e0c'];
+  const IRIS = [['#3c5262', '#6f8a8c'], ['#3a2414', '#5a3820'], ['#3a4a2c', '#7a8c4e'], ['#2a1a10', '#4a3020']];
+  const SEEDS = [7713, 5521, 9137, 3319];
+
   function palette(id, fit, team) {
     const mul = (hex, k) => '#' + [1, 3, 5].map((i) => Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * k)).toString(16).padStart(2, '0')).join('');
     const P = [];
@@ -383,14 +391,14 @@
     def(MAT.JDARK, mul(fit.jacket, 0.7), 0.95, 0, 0, 0.03);
     def(MAT.BAND, mul(team.main, 0.9), 0.7, 0, 0, 0.32);
     def(MAT.TROUSER, mul(fit.trousers, 1.45), 0.95, 0, 0);
-    def(MAT.PATCH, id ? '#585c5a' : '#6c6650', 0.96, 0, 0);
+    def(MAT.PATCH, PATCHES[id] || PATCHES[KIND(id)], 0.96, 0, 0);
     def(MAT.BOOT, mul(fit.boots, 1.25), 0.58, 0, 1);
     def(MAT.SOLE, '#1f1c19', 0.9, 0, 4);
     def(MAT.BELT, '#3e2c1d', 0.6, 0, 1);
     def(MAT.METAL, '#8a8780', 0.38, 0.85, 3);
     def(MAT.GLOVE, fit.gloves, 0.66, 0, 1);
     def(MAT.LINING, fit.lining, 0.97, 0, 0);
-    def(MAT.HAIR, id ? '#1b1512' : '#2e2219', 0.8, 0, 0);
+    def(MAT.HAIR, HAIRS[id] || HAIRS[KIND(id)], 0.8, 0, 0);
     def(MAT.CAP, '#6b6247', 0.95, 0, 0);
     def(MAT.CANVAS, '#6f6247', 0.95, 0, 0);
     def(MAT.STRAP, '#3a2a1c', 0.65, 0, 1);
@@ -987,13 +995,14 @@
   function faceCanvas(id, fit) {
     if (FACES[id]) return FACES[id];
     const W = 256, c = RH.art.canvas(W * 2, W), g = c.getContext('2d'), H = HEAD;
-    const rnd = RH.rng(id ? 5521 : 7713);
+    const rnd = RH.rng(SEEDS[id] || SEEDS[KIND(id)]);
+    const kind = KIND(id);
     const P = (z, y) => [(z + H.faceZ) / (2 * H.faceZ) * W, (1 - (y - H.faceY0) / (H.faceY1 - H.faceY0)) * W];
     const S = W / (H.faceY1 - H.faceY0); // pixels per metre (vertical)
     const SZ = W / (2 * H.faceZ);
     g.clearRect(0, 0, W * 2, W);
     // Stubble and beard shadow (coat) or a short dark beard line (parka, mostly hidden).
-    const stub = id ? 'rgba(20,12,8,' : 'rgba(46,32,22,';
+    const stub = kind ? 'rgba(20,12,8,' : 'rgba(46,32,22,';
     for (let i = 0; i < 2600; i++) {
       const z = (rnd() - 0.5) * 0.12, y = 1.585 + rnd() * 0.075;
       const fz = Math.abs(z);
@@ -1009,7 +1018,7 @@
     // Lips.
     const [lx, ly] = P(0, 1.6285);
     const lg = g.createRadialGradient(lx, ly, 2, lx, ly, 0.024 * SZ);
-    lg.addColorStop(0, id ? 'rgba(92,48,40,0.65)' : 'rgba(140,72,62,0.6)');
+    lg.addColorStop(0, kind ? 'rgba(92,48,40,0.65)' : 'rgba(140,72,62,0.6)');
     lg.addColorStop(1, 'rgba(120,60,50,0)');
     g.fillStyle = lg;
     g.beginPath(); g.ellipse(lx, ly, 0.024 * SZ, 0.0125 * S, 0, 0, Math.PI * 2); g.fill();
@@ -1021,7 +1030,7 @@
         const t = rnd();
         const z = s * (0.012 + t * 0.04), y = 1.7375 + Math.sin(t * Math.PI * 0.9) * 0.0045 - t * 0.002 + (rnd() - 0.5) * 0.0035 * (1 - t * 0.5);
         const [x, yy] = P(z, y);
-        g.strokeStyle = id ? 'rgba(18,12,10,0.8)' : 'rgba(52,36,24,0.75)';
+        g.strokeStyle = id === 2 ? 'rgba(86,58,32,0.75)' : kind ? 'rgba(18,12,10,0.8)' : 'rgba(52,36,24,0.75)';
         g.lineWidth = 1.1;
         g.beginPath(); g.moveTo(x, yy); g.lineTo(x + s * (2 + rnd() * 2), yy - 1 - rnd()); g.stroke();
       }
@@ -1038,7 +1047,7 @@
       const wg = g.createRadialGradient(X, iy, 1, X, iy, 0.016 * SZ);
       wg.addColorStop(0, '#e9e4da'); wg.addColorStop(0.7, '#cfc6b8'); wg.addColorStop(1, '#8a7a6c');
       g.fillStyle = wg; g.beginPath(); g.arc(X, iy, 0.018 * SZ, 0, Math.PI * 2); g.fill();
-      const iris = id ? ['#3a2414', '#5a3820'] : ['#3c5262', '#6f8a8c'];
+      const iris = IRIS[id] || IRIS[kind];
       const ig = g.createRadialGradient(X, iy, 0.5, X, iy, 0.0058 * SZ);
       ig.addColorStop(0, iris[1]); ig.addColorStop(0.75, iris[0]); ig.addColorStop(1, '#141010');
       g.fillStyle = ig; g.beginPath(); g.arc(X, iy, 0.0058 * SZ, 0, Math.PI * 2); g.fill();
@@ -1055,7 +1064,7 @@
     for (const s of [-1, 1]) {
       const [cx, cy] = P(s * 0.045, 1.67);
       const cg = g.createRadialGradient(cx, cy, 1, cx, cy, 0.03 * SZ);
-      cg.addColorStop(0, id ? 'rgba(90,40,30,0.18)' : 'rgba(170,70,55,0.2)'); cg.addColorStop(1, 'rgba(170,70,55,0)');
+      cg.addColorStop(0, kind ? 'rgba(90,40,30,0.18)' : 'rgba(170,70,55,0.2)'); cg.addColorStop(1, 'rgba(170,70,55,0)');
       g.fillStyle = cg; g.beginPath(); g.arc(cx, cy, 0.03 * SZ, 0, Math.PI * 2); g.fill();
     }
     void fit;
@@ -1067,9 +1076,12 @@
   const GEOS = {};
   // Grid spacing in metres for each part.
   const RES = { body: 0.0155, collar: 0.0062, head: 0.0058, hand: 0.0052 };
-  function buildGeometry(THREE, id, fit, team) {
-    if (GEOS[id]) return GEOS[id];
-    const t0 = (typeof performance !== 'undefined' ? performance.now() : 0);
+  // The meshed parts depend only on the cut of the clothes (KIND), so the two fighters that share
+  // one are sculpted once; only the colours are packed per fighter.
+  const BASES = {};
+  function buildPieces(THREE, kind) {
+    if (BASES[kind]) return BASES[kind];
+    const id = kind, t0 = (typeof performance !== 'undefined' ? performance.now() : 0);
     const rec = bindRecord();
     const J = {};
     for (const n of RH.skeleton.JOINTS) if (rec[n]) J[n] = toThree(rec[n]);
@@ -1095,6 +1107,14 @@
       const m = bindM[s < 0 ? B.hand_L : B.hand_R];
       add('hand', sculptHand(s, s > 0), [-0.05, -0.08, -0.075], [0.085, 0.135, 0.075], RES.hand, { rigid: s < 0 ? B.hand_L : B.hand_R, xf: m.elements, keep: 1800 });
     }
+    BASES[kind] = { bindM, pieces, parts, ms: (typeof performance !== 'undefined' ? performance.now() : 0) - t0 };
+    return BASES[kind];
+  }
+
+  function buildGeometry(THREE, id, fit, team) {
+    if (GEOS[id]) return GEOS[id];
+    const t0 = (typeof performance !== 'undefined' ? performance.now() : 0);
+    const { bindM, pieces, parts } = buildPieces(THREE, KIND(id));
     // Pack.
     const pal = palette(id, fit, team);
     const cols = pal.map((p) => new THREE.Color(p.c));

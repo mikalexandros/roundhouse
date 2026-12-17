@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Roundhouse</title>
-<meta name="claude:search" content="A first-person 3D arena shooter set in a railway roundhouse yard at night, for two players in split screen or one player against a bot. Find weapons around a turning railway table and be first to seven kills.">
+<meta name="claude:search" content="A first-person 3D arena shooter set in a railway roundhouse yard at night, for up to four players: bots or online. Find weapons around a turning railway table and be first to seven kills.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Stencil+Display:wght@700;800&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@500;600&display=swap">
 <style>
@@ -23,6 +23,8 @@
   --amber: #ffb43a;
   --p1: #ff6a3d;
   --p2: #3fd6c8;
+  --p3: #b98bff;
+  --p4: #f2d23a;
   --display: "Big Shoulders Display", Impact, "Arial Narrow", sans-serif;
   --ui: "Barlow Condensed", "Arial Narrow", sans-serif;
   --body: "Barlow", system-ui, sans-serif;
@@ -42,6 +44,8 @@ body { color: var(--paper); font: 500 15px/1.25 var(--body); user-select: none; 
 #hud, #panes { position: fixed; inset: 0; pointer-events: none; font-variant-numeric: tabular-nums; }
 .pane { position: absolute; overflow: hidden; --team: var(--p1); }
 .pane.p1 { --team: var(--p2); }
+.pane.p2 { --team: var(--p3); }
+.pane.p3 { --team: var(--p4); }
 .vig { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 42%, rgba(150, 8, 0, .78) 100%); }
 .dead .vig { background: radial-gradient(ellipse at center, rgba(40, 0, 0, .35) 0, rgba(70, 0, 0, .9) 100%); }
 
@@ -82,7 +86,6 @@ body { color: var(--paper); font: 500 15px/1.25 var(--body); user-select: none; 
 .nums b.head { color: var(--amber); font-size: 34px; }
 
 .map { position: absolute; top: 12px; left: calc(12px + var(--ix, 0px)); width: 198px; height: 124px; border-top: 3px solid var(--team); box-shadow: 0 8px 24px rgba(0, 0, 0, .35); }
-.p1 .map { left: auto; right: calc(12px + var(--ix, 0px)); }
 
 .banner { position: absolute; left: 0; right: 0; top: 24%; text-align: center; opacity: 0; text-shadow: 0 3px 0 #000, 0 0 14px #000; }
 .banner b { display: block; font: 900 64px/.95 var(--display); text-transform: uppercase; color: var(--paper); letter-spacing: .01em; }
@@ -118,13 +121,18 @@ body { color: var(--paper); font: 500 15px/1.25 var(--body); user-select: none; 
 .short .hp .n { font-size: 28px; }
 .short .ammo .n { font-size: 30px; }
 
-#score { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: auto auto auto; align-items: stretch; background: var(--iron); text-align: center; white-space: nowrap; }
-#score b { display: grid; place-items: center; font: 900 32px/1 var(--display); min-width: 46px; padding: 4px 10px 3px; color: var(--ink); }
-#score b:first-of-type { background: var(--p1); }
-#score b:last-of-type { background: var(--p2); }
+#score { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: stretch; background: var(--iron); text-align: center; white-space: nowrap; }
+#score b { display: grid; place-items: center; font: 900 32px/1 var(--display); min-width: 46px; padding: 4px 10px 3px; color: var(--ink); background: var(--c, var(--p1)); }
 #score span { align-self: center; padding: 0 14px; font: 700 13px/1 var(--ui); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
 #score span em { color: var(--paper); }
-#score i { display: none; }
+#score i { font-style: normal; }
+/* Three or four players: a plate each, the name over the score, the target after them. */
+#score.crowd b { min-width: 74px; padding: 3px 12px 3px; gap: 1px; border-left: 2px solid var(--iron); }
+#score.crowd b:first-child { border-left: 0; }
+#score.crowd b small { max-width: 8em; overflow: hidden; text-overflow: ellipsis; font: 700 11px/1 var(--ui); letter-spacing: .12em; text-transform: uppercase; opacity: .78; }
+#score.crowd b i { font-size: 30px; line-height: .95; }
+#score.crowd b.me { box-shadow: inset 0 -3px 0 var(--ink); }
+#score.crowd span { padding: 0 12px; }
 
 /* ---------- menus ---------- */
 .screen { position: fixed; inset: 0; display: flex; overflow: auto; }
@@ -250,6 +258,11 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
 .hosting p { margin-top: 8px; font: 600 15px/1.3 var(--ui); letter-spacing: .04em; color: var(--dim); }
 .hosting p b { color: var(--paper); letter-spacing: .14em; }
 .hosting .row { display: flex; gap: 10px; margin-top: 14px; }
+.roster { list-style: none; margin-top: 12px; display: grid; gap: 4px; }
+.roster li { display: flex; align-items: center; gap: 10px; font: 700 17px/1 var(--ui); letter-spacing: .06em; text-transform: uppercase; color: var(--paper); }
+.roster li u { width: 10px; height: 10px; flex: none; }
+.roster li.free { color: var(--dim); font-weight: 600; }
+.roster li.free u { opacity: .3; }
 #invite { flex: 1; font-size: 13px; color: var(--dim); }
 
 .listhead { display: flex; align-items: baseline; gap: 12px; margin-top: 34px; padding-bottom: 10px; border-bottom: 1px solid var(--faint); }
@@ -282,6 +295,9 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
   .shade { background: rgba(8, 7, 6, .68); }
   #score span { display: none; }
   #score b { font-size: 26px; min-width: 34px; }
+  #score.crowd b { min-width: 52px; padding: 3px 6px; }
+  #score.crowd b small { max-width: 5em; font-size: 9px; }
+  #score.crowd b i { font-size: 24px; }
   .keys { grid-template-columns: 1fr; }
   .onair { display: none; }
   .room { grid-template-columns: 1fr auto 4.6em; }
@@ -312,7 +328,7 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
 
 <div id="hud" hidden>
   <div id="panes"></div>
-  <div id="score"><b id="s0">0</b><span><em id="n0" style="font-style: normal">Player 1</em> · first to 7 · <em id="n1" style="font-style: normal">Player 2</em></span><b id="s1">0</b></div>
+  <div id="score"></div>
 </div>
 
 <div id="menu" class="screen">
@@ -333,8 +349,7 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
   <div style="position: relative">
     <nav class="modes" aria-label="Play">
       <button type="button" class="mode" id="one" style="--i:0"><small>01</small><b>Solo</b><em id="solosub">Against a bot</em></button>
-      <button type="button" class="mode" id="two" style="--i:1"><small>02</small><b>Split screen</b><em>Two players, one screen</em></button>
-      <button type="button" class="mode" id="online" style="--i:2"><small>03</small><b>Online</b><em id="onlinesub">Find a room</em></button>
+      <button type="button" class="mode" id="online" style="--i:1"><small>02</small><b>Online</b><em id="onlinesub">Find a room</em></button>
     </nav>
     <div class="opts">
       <div class="seg" role="group" aria-label="Map">
@@ -342,6 +357,12 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
         <button type="button" data-map="roundhouse">Roundhouse</button>
         <button type="button" data-map="beach">Beach house</button>
         <button type="button" data-map="base">Army base</button>
+      </div>
+      <div class="seg" role="group" aria-label="Number of bots">
+        <span>Bots</span>
+        <button type="button" data-bots="1">1</button>
+        <button type="button" data-bots="2">2</button>
+        <button type="button" data-bots="3">3</button>
       </div>
       <div class="seg" role="group" aria-label="Bot difficulty">
         <span>Bot</span>
@@ -366,11 +387,6 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
   <div class="panel" role="dialog" aria-label="Settings">
     <button type="button" class="x" data-close>Close</button>
     <h2>Settings</h2>
-    <div class="seg" role="group" aria-label="Split screen">
-      <span>Split</span>
-      <button type="button" data-split="side">Side by side</button>
-      <button type="button" data-split="stacked">Stacked</button>
-    </div>
     <label class="pick"><span>Look speed</span><input type="range" class="look" min="0.3" max="2.5" step="0.05" value="1" aria-label="Look speed"></label>
   </div>
 </div>
@@ -381,7 +397,7 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
     <h2>Controls</h2>
     <div class="keys">
       <section>
-        <h3 class="k0">Player 1 · keyboard and mouse</h3>
+        <h3 class="k0">Keyboard and mouse</h3>
         <dl>
           <dt>Move</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dd>
           <dt>Fire / aim</dt><dd>Click or <kbd>F</kbd> · right click</dd>
@@ -389,17 +405,6 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
           <dt>Take gun</dt><dd><kbd>E</kbd></dd>
           <dt>Switch</dt><dd><kbd>Q</kbd> wheel <kbd>1</kbd><kbd>2</kbd></dd>
           <dt>Jump / dash</dt><dd><kbd>Space</kbd> <kbd>L Shift</kbd></dd>
-        </dl>
-      </section>
-      <section>
-        <h3 class="k1">Player 2 · keyboard</h3>
-        <dl>
-          <dt>Move</dt><dd><kbd>↑</kbd><kbd>↓</kbd> <kbd>,</kbd><kbd>.</kbd></dd>
-          <dt>Look</dt><dd><kbd>←</kbd><kbd>→</kbd></dd>
-          <dt>Fire / aim</dt><dd><kbd>Enter</kbd> <kbd>;</kbd></dd>
-          <dt>Reload, take</dt><dd><kbd>'</kbd></dd>
-          <dt>Switch</dt><dd><kbd>]</kbd></dd>
-          <dt>Jump / dash</dt><dd><kbd>R Shift</kbd> <kbd>/</kbd></dd>
         </dl>
       </section>
       <section class="span">
@@ -442,11 +447,19 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
       <button type="button" data-map="beach">Beach house</button>
       <button type="button" data-map="base">Army base</button>
     </div>
+    <div class="seg" role="group" aria-label="Players in your room" style="--i:3">
+      <span>Players</span>
+      <button type="button" data-seats="2">2</button>
+      <button type="button" data-seats="3">3</button>
+      <button type="button" data-seats="4">4</button>
+    </div>
     <div class="actions" id="netactions" style="--i:4"><button type="button" class="btn go" id="quick">Quick match</button><button type="button" class="btn" id="host">Host a room</button></div>
     <div id="hosting" class="hosting" hidden>
-      <div class="wait"><span class="radar"></span>Waiting for a challenger</div>
-      <p>Your room is in the list for everyone. Code <b id="room"></b></p>
-      <div class="row"><input id="invite" class="field" readonly aria-label="Invite link"><button type="button" class="btn sm" id="copy">Copy link</button><button type="button" class="btn sm" id="cancelhost">Close room</button></div>
+      <div class="wait"><span class="radar"></span><span id="roomtitle">Waiting for players</span></div>
+      <ul id="roster" class="roster"></ul>
+      <p>Your room is in the list for everyone, and starts when it is full. Code <b id="room"></b></p>
+      <div class="row"><input id="invite" class="field" readonly aria-label="Invite link"><button type="button" class="btn sm" id="copy">Copy link</button></div>
+      <div class="row"><button type="button" class="btn sm go" id="startnow" disabled hidden>Start now</button><button type="button" class="btn sm" id="cancelhost">Close room</button></div>
     </div>
     <div class="listhead" style="--i:5"><h3>Open rooms</h3><span id="roomcount"></span></div>
     <ul id="rooms" style="--i:5"></ul>
@@ -1707,6 +1720,8 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
   // Karel: how many A's a held breath is worth (one more every half second, 30 at most) and what they do.
   const kaahN = (held) => RH.clamp(1 + Math.floor(held * 2), 1, 30);
   const kaahDmg = (n) => 12 + 6 * n;
+  // First to this many kills: a little more with every extra fighter.
+  const toWinFor = (n) => (n >= 4 ? 10 : n === 3 ? 9 : 7);
   const FLIGHT = 1.45; // seconds a Yaraskyeet throw lasts
   const FLIGHT_H = 560; // how high the arc goes
 
@@ -1874,7 +1889,9 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       opts = opts || {};
       this.arena = arena;
       this.rand = RH.rng(opts.seed || 1234);
-      this.toWin = opts.toWin || 7;
+      // 2 to 4 fighters, everyone against everyone. The target score grows a little with the crowd.
+      const count = RH.clamp(Math.floor(opts.count) || 2, 2, 4);
+      this.toWin = opts.toWin || toWinFor(count);
       this.time = 0;
       this.over = false;
       this.winner = -1;
@@ -1903,20 +1920,25 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       // A map without a table keeps an idle one that never turns, so readers need no checks.
       this.turntable = { angle: 0, from: 0, to: 0, state: 'idle', t: arena.turntable ? arena.turntable.period : Infinity, turns: 0 };
       this.deck = RH.deckObstacles(arena, 0);
-      this.players = [0, 1].map((id) => ({
+      this.players = Array.from({ length: count }, (_, id) => ({
         id, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, aim: 0, pitch: 0, hp: 100, alive: false, respawn: 0, score: 0,
         weapon: null, cool: 0, charge: 0, dashT: 0, dashCd: 0, dashX: 0, dashY: 0, invuln: 0, ground: true,
         swapHeld: false, dashHeld: false, jumpHeld: false, reloadHeld: false, cycleHeld: false, ads: 0, bloom: 0, punchP: 0, punchY: 0, shots: 0, reload: 0, pistolMag: 12, blaster: false, blastCool: 0, blastTotal: 8, rewarded: false, walk: 0, stride: 0, recoil: 0, flash: 0, lastHit: -9, shotAt: -9, input: blankInput(),
         fireHeld: false, fireBuf: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null, stun: 0, blind: 0, hand: 0, dance: 0, danceLen: 0, danceMove: 0, bone: 0, boneLen: 0,
         slots: [null, null], active: 0, switchAt: -9, slot1Held: false, slot2Held: false,
         slow: 0, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fx1: 0, fy1: 0, lag: 0,
-        veh: -1, chute: 0, chuteT: 0, seatT: 0,
+        veh: -1, chute: 0, chuteT: 0, seatT: 0, hitBy: -1, hitByT: -99,
       }));
       // Machines to drive and fly (the army base; src/vehicles.js).
       if (this.vehInit) this.vehInit();
-      this.spawn(this.players[0], 0);
-      this.spawn(this.players[1], 1);
+      // Everyone opens on their own spot: two sides to start on, each spot used once while any is free.
+      this.used = [];
+      for (const p of this.players) this.spawn(p, p.id % 2);
+      this.used = null;
     }
+
+    // The other fighters, alive or not.
+    foesOf(id) { return this.players.filter((q) => q.id !== id); }
 
     emit(type, data) { data.type = type; this.events.push(data); }
     // Things an opponent could hear.
@@ -2018,16 +2040,27 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     }
 
     spawn(p, forced) {
-      const other = this.players[1 - p.id];
       const spots = this.arena.spawns;
       let spot;
       if (forced !== undefined) {
-        const side = spots.filter((s) => s.side === forced);
-        spot = side[Math.floor(this.rand() * side.length)] || spots[forced % spots.length];
+        // The opening spawn: a spot on the given side that nobody else started on.
+        const used = this.used || [];
+        const side = spots.filter((s) => s.side === forced && !used.includes(s));
+        const any = spots.filter((s) => !used.includes(s));
+        const pool = side.length ? side : any.length ? any : spots;
+        spot = pool[Math.floor(this.rand() * pool.length)] || spots[forced % spots.length];
+        used.push(spot);
       } else {
+        // Respawn: as far from everyone else as it gets, and out of sight of anyone alive.
+        const others = this.players.filter((q) => q.id !== p.id);
         const ranked = spots.map((s) => {
-          let v = RH.hypot(s.x - other.x, s.y - other.y);
-          if (other.alive && this.lineClear(s.x, s.y, other.x, other.y)) v -= 900;
+          let near = Infinity, seen = false;
+          for (const o of others) {
+            near = Math.min(near, RH.hypot(s.x - o.x, s.y - o.y));
+            if (o.alive && this.lineClear(s.x, s.y, o.x, o.y)) seen = true;
+          }
+          let v = near === Infinity ? 0 : near;
+          if (seen) v -= 900;
           return { s, v: v + this.rand() * 260 };
         }).sort((a, b) => b.v - a.v);
         spot = ranked[0].s;
@@ -2361,15 +2394,22 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     }
 
     separatePlayers() {
-      const [a, b] = this.players;
-      if (!a.alive || !b.alive || Math.abs(a.z - b.z) > BODY) return;
-      if (this.shielded && (this.shielded(a) || this.shielded(b))) return;
-      const dx = b.x - a.x, dy = b.y - a.y, d = RH.hypot(dx, dy), m = RH.PLAYER_R * 2;
-      if (d >= m || d < 1e-6) return;
-      const k = (m - d) / 2 / d;
-      a.x -= dx * k; a.y -= dy * k;
-      b.x += dx * k; b.y += dy * k;
-      this.collide(a); this.collide(b);
+      const list = this.players, m = RH.PLAYER_R * 2;
+      for (let i = 0; i < list.length; i++) {
+        const a = list[i];
+        if (!a.alive) continue;
+        for (let j = i + 1; j < list.length; j++) {
+          const b = list[j];
+          if (!b.alive || Math.abs(a.z - b.z) > BODY) continue;
+          if (this.shielded && (this.shielded(a) || this.shielded(b))) continue;
+          const dx = b.x - a.x, dy = b.y - a.y, d = RH.hypot(dx, dy);
+          if (d >= m || d < 1e-6) continue;
+          const k = (m - d) / 2 / d;
+          a.x -= dx * k; a.y -= dy * k;
+          b.x += dx * k; b.y += dy * k;
+          this.collide(a); this.collide(b);
+        }
+      }
     }
 
     stepWeapon(p, dt) {
@@ -2563,7 +2603,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     // as it stood then, so what the guest hit on screen is what counts.
     record() {
       const past = this.past || (this.past = []);
-      const e = past.length >= 64 ? past.shift() : { t: 0, s: [{}, {}] };
+      const e = past.length >= 64 ? past.shift() : { t: 0, s: this.players.map(() => ({})) };
       e.t = this.time;
       for (const p of this.players) { const o = e.s[p.id]; for (const k of HB_KEYS) o[k] = p[k]; }
       past.push(e);
@@ -2578,7 +2618,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       const g = (this.ghosts || (this.ghosts = []))[p.id] || (this.ghosts[p.id] = {});
       Object.assign(g, p, e.s[p.id]);
       g.alive = p.alive && e.s[p.id].alive;
-      g.hb = p.id + 2;
+      g.hb = p.id + 4;
       return g;
     }
 
@@ -2630,8 +2670,8 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
         const vh = this.vehicleRay(x1, y1, z1, x1 + (ex - x1) * end, y1 + (ey - y1) * end, z1 + (ez - z1) * end, -1, 4);
         if (vh) { end *= vh.t; this.hitVehicleWith(vh.v, w.dmg, p.id, 'ray'); }
       }
-      const t = this.players[1 - p.id];
-      if (t.alive) {
+      for (const t of this.players) {
+        if (t.id === p.id || !t.alive) continue;
         // The beam is a thick bolt: a few units of slack around every part.
         const h = this.bodyHit(p.lag ? this.ghost(t, p.lag) : t, x1, y1, z1, x1 + (ex - x1) * end, y1 + (ey - y1) * end, z1 + (ez - z1) * end, 4);
         if (h) this.hurt(t, w.dmg * partMult(h.kind, 1.4), p.id, ux, uy, 'ray', h.head, h);
@@ -2655,8 +2695,8 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
         const x2 = b.x + b.vx * step, y2 = b.y + b.vy * step, z2 = b.z + b.vz * step;
         b.life -= dt;
         let hit = this.raycast3(b.x, b.y, b.z, x2, y2, z2);
-        const t = this.players[1 - b.owner];
-        if (t.alive) {
+        for (const t of this.players) {
+          if (t.id === b.owner || !t.alive) continue;
           // Bullets get a little slack round every part; rockets are fat and graze sooner.
           // An online guest's shots are tested against the target where the guest saw it.
           const h = this.bodyHit(b.lag ? this.ghost(t, b.lag) : t, b.x, b.y, b.z, x2, y2, z2, b.n ? 2.5 + b.n * 0.8 : WEAPONS[b.type].rocket ? 9 : 2.5);
@@ -2732,7 +2772,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       const power = source === 'knol';
       this.emit('explosion', { x, y, z, radius, power });
       this.noise(x, y, owner, 2000);
-      for (const p of [this.players[1 - owner] || this.players[0], this.players[owner] || this.players[1]]) {
+      for (const p of this.players) {
         if (!p.alive || (this.shielded && this.shielded(p))) continue;
         const dx = p.x - x, dy = p.y - y;
         const flat = RH.hypot(dx, dy) || 1;
@@ -2782,15 +2822,20 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
 
     // Eyeballs bend towards a target connected to their shooter, if it is ahead of them.
     homeIn(b, dt) {
-      const t = this.players[1 - b.owner];
-      if (!t.alive || t.linkBy !== b.owner || t.linkT <= 0) return;
-      const tx = t.x - b.x, ty = t.y - b.y, tz = t.z + 50 - b.z;
-      const d = Math.sqrt(tx * tx + ty * ty + tz * tz) || 1;
+      // The nearest of the shooter's connected targets that the eyeball is already heading towards.
       const sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz) || 1;
-      const ahead = (tx * b.vx + ty * b.vy + tz * b.vz) / (d * sp);
-      if (ahead < 0.7) return;
+      let t = null, bd = Infinity, bx = 0, by = 0, bz = 0, bn = 1;
+      for (const q of this.players) {
+        if (q.id === b.owner || !q.alive || q.linkBy !== b.owner || q.linkT <= 0) continue;
+        const tx = q.x - b.x, ty = q.y - b.y, tz = q.z + 50 - b.z;
+        const d = Math.sqrt(tx * tx + ty * ty + tz * tz) || 1;
+        const ahead = (tx * b.vx + ty * b.vy + tz * b.vz) / (d * sp);
+        if (ahead < 0.7 || d >= bd) continue;
+        t = q; bd = d; bx = tx; by = ty; bz = tz; bn = d;
+      }
+      if (!t) return;
       const k = Math.min(1, WEAPONS.stay.home * dt);
-      b.vx += (tx / d * sp - b.vx) * k; b.vy += (ty / d * sp - b.vy) * k; b.vz += (tz / d * sp - b.vz) * k;
+      b.vx += (bx / bn * sp - b.vx) * k; b.vy += (by / bn * sp - b.vy) * k; b.vz += (bz / bn * sp - b.vz) * k;
       const s2 = Math.sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz) || 1;
       b.vx *= sp / s2; b.vy *= sp / s2; b.vz *= sp / s2;
     }
@@ -2805,9 +2850,10 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       const x1 = p.x, y1 = p.y, z1 = p.z + EYE;
       const wall = this.raycast3(x1, y1, z1, x1 + ux * w.range, y1 + uy * w.range, z1 + uz * w.range);
       let end = wall ? wall.t * w.range : w.range;
-      const t = this.players[1 - p.id];
       let caught = false;
-      if (t.alive && t.flyT <= 0 && !(this.shielded && this.shielded(t))) {
+      const hits = [];
+      for (const t of this.players) {
+        if (t.id === p.id || !t.alive || t.flyT > 0 || (this.shielded && this.shielded(t))) continue;
         // In the cone if any of head, chest or hips is: near the line, wider the further it reaches.
         for (const part of [[0, 66], [0, 50], [0, 34]]) {
           const tx = t.x - x1, ty = t.y - y1, tz = t.z + part[1] - z1;
@@ -2816,10 +2862,10 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
           const off = Math.sqrt(Math.max(0, tx * tx + ty * ty + tz * tz - along * along));
           if (off > 26 + along * Math.tan(w.cone)) continue;
           if (!this.clear3(x1, y1, z1, t.x, t.y, t.z + part[1])) continue;
-          caught = true; end = Math.min(end, along); break;
+          caught = true; end = Math.min(end, along); hits.push(t); break;
         }
       }
-      if (caught && this.hurt(t, w.dmg, p.id, ux, uy, 'yeet', false, null) && t.alive) this.launch(t, p.id);
+      for (const t of hits) if (this.hurt(t, w.dmg, p.id, ux, uy, 'yeet', false, null) && t.alive) this.launch(t, p.id);
       this.emit('howl', { x: x1, y: y1, z: z1, x2: x1 + ux * end, y2: y1 + uy * end, z2: z1 + uz * end, id: p.id, hit: caught });
       this.emit('shot', { x: x1, y: y1, z: z1, a: yaw, q: up, id: p.id, weapon: 'yeet' });
       this.noise(p.x, p.y, p.id, 2100);
@@ -2977,6 +3023,8 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       p.flash = 1;
       p.lastHit = this.time;
       p.lastHitHead = !!head;
+      // Who last hurt them, for the credit when the building or their own blast finishes the job.
+      if (from !== p.id && from >= 0) { p.hitBy = from; p.hitByT = this.time; }
       // The shooter's side of the hit, for markers and the confirm tick.
       const by = from !== p.id ? this.players[from] : null;
       if (by) by.dealt = { t: this.time, head: !!head, dmg, kill: p.hp <= 0, weapon };
@@ -3001,11 +3049,19 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       // The gun in hand falls; the Knol never does.
       if (p.weapon && p.weapon.ammo > 0 && p.weapon.type !== 'knol') this.drop(p.x, p.y, p.weapon);
       p.weapon = null; p.slots = [null, null]; p.blaster = false; p.flyT = 0;
-      // Blowing yourself up gives the point away.
-      const scorer = from === p.id ? 1 - p.id : from;
-      this.players[scorer].score++;
-      this.emit('death', { x: p.x, y: p.y, z: p.z, dx, dy, id: p.id, by: scorer, weapon, self: from === p.id, head: !!head });
-      if (this.players[scorer].score >= this.toWin) {
+      // Blowing yourself up gives the point away: to the other player, or in a crowd to whoever
+      // hurt you last (within 8 s). With nobody to credit, the fall costs you a point instead.
+      const self = from === p.id || !this.players[from];
+      let scorer = from;
+      if (self) {
+        if (this.players.length === 2) scorer = 1 - p.id;
+        else scorer = p.hitBy >= 0 && p.hitBy !== p.id && this.time - p.hitByT < 8 ? p.hitBy : -1;
+      }
+      p.hitBy = -1;
+      if (scorer >= 0) this.players[scorer].score++;
+      else p.score = Math.max(0, p.score - 1);
+      this.emit('death', { x: p.x, y: p.y, z: p.z, dx, dy, id: p.id, by: scorer, weapon, self, head: !!head });
+      if (scorer >= 0 && this.players[scorer].score >= this.toWin) {
         this.over = true;
         this.winner = scorer;
         for (const q of this.players) q.charge = 0;
@@ -3104,7 +3160,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     }
   }
 
-  Object.assign(RH, { Game, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, LOOT, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, PIT_DEPTH, LIMB_MULT, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
+  Object.assign(RH, { Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, LOOT, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, PIT_DEPTH, LIMB_MULT, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
 })(globalThis.RH = globalThis.RH || {});
 </script>
 <script>
@@ -3187,7 +3243,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     }
     // Crane hooks: one on a gantry over the turntable (it rides with the deck and sweeps across
     // it), and one in the most open floor of each half.
-    hz.hooks.push({ ax: 0, ay: 0, L: 210, deck: true, maxAmp: 0.92, phi: 0, amp: 0, psi: 0, low: 0, hitT: [0, 0] });
+    hz.hooks.push({ ax: 0, ay: 0, L: 210, deck: true, maxAmp: 0.92, phi: 0, amp: 0, psi: 0, low: 0, hitT: [0, 0, 0, 0] });
     let best = null;
     for (let r = 150; r >= 80 && !best; r -= 20) {
       let bd = Infinity;
@@ -3203,9 +3259,9 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     }
     if (best) {
       const L = 200, amp = Math.min(1.05, Math.asin(RH.clamp((best.r + 10) / L, 0.2, 0.95)));
-      hz.hooks.push({ ax: best.x, ay: best.y, L, maxAmp: amp, phi: 0, amp: 0, psi: 0.6, low: 0, hitT: [0, 0], span: best.r + 24 });
+      hz.hooks.push({ ax: best.x, ay: best.y, L, maxAmp: amp, phi: 0, amp: 0, psi: 0.6, low: 0, hitT: [0, 0, 0, 0], span: best.r + 24 });
       const tw = twin(best.x, best.y);
-      hz.hooks.push({ ax: tw[0], ay: tw[1], L, maxAmp: amp, phi: Math.PI, amp: 0, psi: 0.6 + Math.PI, low: 0, hitT: [0, 0], span: best.r + 24 });
+      hz.hooks.push({ ax: tw[0], ay: tw[1], L, maxAmp: amp, phi: Math.PI, amp: 0, psi: 0.6 + Math.PI, low: 0, hitT: [0, 0, 0, 0], span: best.r + 24 });
     }
     // Steam vents: every machine in the sheds.
     for (const o of statics) {
@@ -3230,7 +3286,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     };
   }
 
-  // A body thrown by the building: damage (credited as an own goal, so the opponent scores),
+  // A body thrown by the building: damage (credited as an own goal: the opponent scores, or in a crowd whoever hurt them last),
   // a shove and a hop.
   P.hazardHit = function (p, dmg, kind, dx, dy, push, lift) {
     const l = RH.hypot(dx, dy) || 1;
@@ -3410,7 +3466,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
         const b = hookBob(h, this.turntable.angle);
         this.emit('creak', { x: b.x, y: b.y, z: b.z, k: h.amp });
       }
-      h.hitT[0] = Math.max(0, h.hitT[0] - dt); h.hitT[1] = Math.max(0, h.hitT[1] - dt);
+      for (let i = 0; i < h.hitT.length; i++) h.hitT[i] = Math.max(0, h.hitT[i] - dt);
       if (h.amp < 0.12 || h.low < 0.95) continue;
       const b = hookBob(h, this.turntable.angle);
       if (Math.abs(b.v) < 110) continue;
@@ -4967,7 +5023,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       this.rand = RH.rng(seed || 99 + id * 7919);
       this.killedBy = {};
       this.streak = 0;
-      this.lastScores = [0, 0];
+      this.lastScores = null;
       this.reset();
     }
 
@@ -5007,6 +5063,134 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       // Temperament changes from life to life.
       this.mood = 0.38 + this.rand() * 0.45 - Math.min(0.2, this.streak * 0.07);
       this.flankSide = this.rand() < 0.5 ? -1 : 1;
+      // Free-for-all: who it is fighting, and what it knows about everybody else.
+      this.target = null;
+      this.tSwitch = -9;
+      this.know = {};
+      this.memOf = {};
+      this.wepOf = {};
+      this.attacker = null;
+      this.hitFoe = undefined;
+      this.scanT = 0;
+    }
+
+    foes() {
+      const game = this.game;
+      return game.foesOf ? game.foesOf(this.id) : game.players.filter((p) => p.id !== this.id);
+    }
+
+    // Raw line of sight and field of view towards a player, as the bot's eyes would have it.
+    canSee(me, foe) {
+      const game = this.game, skill = this.skill;
+      const dx = foe.x - me.x, dy = foe.y - me.y, d = RH.hypot(dx, dy);
+      const off = Math.abs(RH.wrapAngle(Math.atan2(dy, dx) - me.aim));
+      const eye = me.z + RH.EYE;
+      return (d < 150 || off < (skill.fov * DEG) / 2) &&
+        (game.clear3(me.x, me.y, eye, foe.x, foe.y, foe.z + 62) || game.clear3(me.x, me.y, eye, foe.x, foe.y, foe.z + 36));
+    }
+
+    // Choose who to fight. With one opponent that is simply them. With several, stick with the
+    // current target unless it died, someone else is clearly the better one to deal with, or
+    // someone else is shooting at us; seen beats heard beats guessed, near beats far.
+    pickTarget(me, dt) {
+      const game = this.game, skill = this.skill, t = game.time;
+      const foes = this.foes();
+      if (foes.length < 2) return (this.target = foes[0] || null);
+      this.hitFoe = undefined;
+
+      // Who was that? The last one to fire a shot, if anybody did.
+      let retaliate = null;
+      if (me.lastHit > this.hitT) {
+        let a = null, at = -9;
+        for (const f of foes) if (f.shotAt > at && f.shotAt >= me.lastHit - 2) { at = f.shotAt; a = f; }
+        this.hitFoe = a ? a.id : -1;
+        if (a) {
+          this.attacker = { id: a.id, t };
+          const old = this.know[a.id];
+          this.know[a.id] = { t, x: a.x + (this.rand() - 0.5) * 120, y: a.y + (this.rand() - 0.5) * 120, z: 0, vx: 0, vy: 0, seen: false, weapon: old ? old.weapon : null };
+          retaliate = a;
+        }
+      }
+
+      // Everybody who made a noise is a little bit known.
+      for (const n of game.noises) {
+        if (n.t <= this.noiseT || n.from === this.id) continue;
+        const o = game.players[n.from];
+        if (!o || !o.alive) continue;
+        const nd = RH.hypot(n.x - me.x, n.y - me.y);
+        if (nd > n.loud * skill.hearing) continue;
+        const k = this.know[o.id];
+        if (k && k.seen && t - k.t < 0.3) continue;
+        const err = (nd * 0.14) / skill.hearing;
+        this.know[o.id] = { t, x: n.x + (this.rand() - 0.5) * err, y: n.y + (this.rand() - 0.5) * err, z: 0, vx: 0, vy: 0, seen: false, weapon: k ? k.weapon : null };
+      }
+
+      // A glance round, a few times a second.
+      this.scanT -= dt;
+      if (this.scanT <= 0) {
+        this.scanT = 0.12 + this.rand() * 0.06;
+        for (const f of foes) {
+          if (!f.alive) { delete this.know[f.id]; continue; }
+          if (this.canSee(me, f)) this.know[f.id] = { t, x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, seen: true, weapon: f.weapon && f.weapon.type };
+        }
+      }
+
+      let cur = this.target && this.target.alive ? this.target : null;
+      let best = null, bs = -Infinity, cs = -Infinity;
+      for (const f of foes) {
+        if (!f.alive) continue;
+        const k = this.know[f.id];
+        const age = k ? t - k.t : 99;
+        const sighted = !!k && k.seen && age < 0.5;
+        let s = 0;
+        if (sighted) {
+          s += 3 + (1 - RH.clamp(f.hp, 0, 100) / 100) * 1.6 + (f.hp <= 35 ? 0.6 : 0);
+          if (t - f.shotAt < 1) s += 0.7;
+        } else if (k && age < skill.memory) s += 1.6 - (age / skill.memory);
+        else s -= 1.2;
+        const d = k && age < skill.memory ? RH.hypot(k.x - me.x, k.y - me.y) : RH.hypot(f.x - me.x, f.y - me.y);
+        s -= Math.min(2400, d) / 700;
+        if (f.invuln > 0.25) s -= 1.5;
+        if (this.attacker && this.attacker.id === f.id && t - this.attacker.t < 4) s += 1.4;
+        if (f === cur) { s += 1; cs = s; }
+        if (s > bs) { bs = s; best = f; }
+      }
+
+      const hold = t - this.tSwitch;
+      if (!best) return (this.target = this.target || foes[0]);
+      if (!cur) this.switchTo(me, best);
+      else if (best !== cur && hold > 0.8 && bs > cs) this.switchTo(me, best);
+      else if (retaliate && retaliate !== cur && retaliate.alive && hold > 0.3) {
+        const k = this.know[cur.id];
+        if (!(k && k.seen && t - k.t < 0.5)) this.switchTo(me, retaliate);
+      }
+      return this.target;
+    }
+
+    switchTo(me, foe) {
+      const t = this.game.time, skill = this.skill, old = this.target;
+      if (old === foe) return;
+      if (old) { this.memOf[old.id] = this.mem; this.wepOf[old.id] = this.lastSeenWeapon; }
+      this.target = foe;
+      this.tSwitch = t;
+      // What it already knows about the new one: an older memory, or a glimpse or a sound.
+      let m = this.memOf[foe.id];
+      if (m && t - m.t > skill.memory) m = null;
+      const k = this.know[foe.id];
+      if (k && t - k.t <= skill.memory && (!m || k.t > m.t)) m = { x: k.x, y: k.y, z: k.seen ? k.z : 0, vx: k.seen ? k.vx : 0, vy: k.seen ? k.vy : 0, t: k.t };
+      this.mem = m ? { x: m.x, y: m.y, z: m.z, vx: m.vx, vy: m.vy, t: m.t, seen: false } : null;
+      this.lastSeenWeapon = this.wepOf[foe.id] || (k && k.weapon) || null;
+      this.hist.length = 0;
+      this.sightT = 0;
+      this.lock = 0;
+      this.headAim = false;
+      this.visible = false;
+      this.rayRoll = undefined;
+      this.spot = null;
+      this.path = null;
+      this.pathTimer = 0;
+      this.thinkTimer = 0;
+      if (this.mem) this.contact = t;
     }
 
     // Eyes, ears and pain. Returns the enemy as the bot believes it to be.
@@ -5016,11 +5200,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       if (!foe.alive) {
         this.mem = null; this.sightT = 0; this.hist.length = 0;
       } else {
-        const dx = foe.x - me.x, dy = foe.y - me.y, d = RH.hypot(dx, dy);
-        const off = Math.abs(RH.wrapAngle(Math.atan2(dy, dx) - me.aim));
-        const eye = me.z + RH.EYE;
-        const inView = (d < 150 || off < (skill.fov * DEG) / 2) &&
-          (game.clear3(me.x, me.y, eye, foe.x, foe.y, foe.z + 62) || game.clear3(me.x, me.y, eye, foe.x, foe.y, foe.z + 36));
+        const inView = this.canSee(me, foe);
         const known = this.mem && this.mem.seen && t - this.mem.t < 0.6;
         this.sightT = inView ? this.sightT + dt : Math.max(0, this.sightT - dt * 3);
         if (inView && (known || this.sightT >= skill.react)) {
@@ -5036,12 +5216,14 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
         if (!this.visible) {
           for (const n of game.noises) {
             if (n.t <= this.noiseT || n.from === this.id) continue;
+            // Somebody else's noise is not about this one (see pickTarget).
+            if (n.from !== foe.id && game.players[n.from]) continue;
             const nd = RH.hypot(n.x - me.x, n.y - me.y);
             if (nd > n.loud * skill.hearing) continue;
             const err = (nd * 0.14) / skill.hearing;
             this.mem = { x: n.x + (this.rand() - 0.5) * err, y: n.y + (this.rand() - 0.5) * err, z: 0, vx: 0, vy: 0, t, seen: false };
           }
-          if (me.lastHit > this.hitT) {
+          if (me.lastHit > this.hitT && (this.hitFoe === undefined || this.hitFoe === foe.id)) {
             this.mem = { x: foe.x + (this.rand() - 0.5) * 120, y: foe.y + (this.rand() - 0.5) * 120, z: 0, vx: 0, vy: 0, t, seen: false };
           }
           // Walked there and found nothing.
@@ -5070,7 +5252,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
 
     update(dt) {
       const game = this.game;
-      const me = game.players[this.id], foe = game.players[1 - this.id];
+      const me = game.players[this.id];
       const inp = me.input;
       this.watchScore();
       inp.jump = false;
@@ -5083,6 +5265,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       this.wasDead = false;
 
       const skill = this.skill;
+      const foe = this.pickTarget(me, dt);
       const seen = this.sense(me, foe, dt);
       // Blinded by a Fles-Beng: it cannot see, so it fights from memory.
       const see = this.visible && !(me.blind > 0.5);
@@ -5153,15 +5336,27 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     }
 
     watchScore() {
-      const mine = this.game.players[this.id].score, theirs = this.game.players[1 - this.id].score;
-      if (theirs > this.lastScores[1]) {
-        this.streak++;
-        const w = this.game.players[1 - this.id].weapon;
-        const type = w ? w.type : 'pistol';
-        this.killedBy[type] = (this.killedBy[type] || 0) + 1;
+      const game = this.game, me = game.players[this.id], foes = this.foes();
+      const died = this.lastAlive !== undefined && this.lastAlive && !me.alive;
+      this.lastAlive = me.alive;
+      const mine = me.score, last = this.lastScores;
+      if (last) {
+        // With more than two, a foe scoring says little unless it was me who died.
+        if (foes.length < 2 || died) {
+          for (const f of foes) {
+            if (f.score > (last.foes[f.id] || 0)) {
+              this.streak++;
+              const type = f.weapon ? f.weapon.type : 'pistol';
+              this.killedBy[type] = (this.killedBy[type] || 0) + 1;
+              break;
+            }
+          }
+        }
+        if (mine > last.mine) this.streak = 0;
       }
-      if (mine > this.lastScores[0]) this.streak = 0;
-      this.lastScores = [mine, theirs];
+      const fs = {};
+      for (const f of foes) fs[f.id] = f.score;
+      this.lastScores = { mine, foes: fs };
     }
 
     power(weapon, ammo) {
@@ -5518,16 +5713,33 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
         if (rocket && this.rand() < 0.5) me.input.jump = true;
         if ((rocket || b.dmg >= 30) && me.dashCd <= 0) me.input.dash = true;
       }
-      if (see && seen.charge > 0.08) {
-        const dx = me.x - seen.x, dy = me.y - seen.y, d = RH.hypot(dx, dy) || 1;
+      const ray = this.rayThreat(me, foe, seen, see);
+      if (ray) {
+        const dx = me.x - ray.x, dy = me.y - ray.y, d = RH.hypot(dx, dy) || 1;
         if (this.rayRoll === undefined) this.rayRoll = this.rand() < skill.dodge;
         if (this.rayRoll) {
           const [px, py] = side(dx / d, dy / d);
           this.dodge = { x: px, y: py, t: 0.18 };
-          if (seen.charge > RH.WEAPONS[game.weaponOf(foe)].charge - 0.09 && me.dashCd <= 0) me.input.dash = true;
+          if (ray.charge > RH.WEAPONS[game.weaponOf(ray.foe)].charge - 0.09 && me.dashCd <= 0) me.input.dash = true;
         }
       } else this.rayRoll = undefined;
       return this.dodge ? [this.dodge.x, this.dodge.y] : null;
+    }
+
+    // A charging beam aimed our way: the target's if it is in sight, else anybody else's who
+    // was glimpsed a moment ago and is pointing at us.
+    rayThreat(me, foe, seen, see) {
+      if (see && seen.charge > 0.08) return { x: seen.x, y: seen.y, charge: seen.charge, foe };
+      const t = this.game.time;
+      for (const f of this.foes()) {
+        if (f === foe || !f.alive || !(f.charge > 0.08)) continue;
+        const k = this.know[f.id];
+        if (!k || !k.seen || t - k.t > 0.5 || me.blind > 0.5) continue;
+        const dx = me.x - f.x, dy = me.y - f.y;
+        if (Math.abs(RH.wrapAngle(Math.atan2(dy, dx) - f.aim)) > 0.35) continue;
+        return { x: f.x, y: f.y, charge: f.charge, foe: f };
+      }
+      return null;
     }
 
     checkStuck(me, move, dt) {
@@ -5642,9 +5854,9 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       // A bottle thrown too close blinds the thrower too.
       if (type === 'bottle' && d < 320) ok = false;
       // A Booget bomb is no use once they are already dancing.
-      if (type === 'boogie' && game.players[1 - me.id].dance > 0.6) ok = false;
+      if (type === 'boogie' && foe.dance > 0.6) ok = false;
       // Bones cannot be hurt: wait for the flesh to come back.
-      if (game.players[1 - me.id].bone > 0.12) ok = false;
+      if (foe.bone > 0.12) ok = false;
       if (w.rocket && ok) {
         const c = Math.cos(inp.aim), s = Math.sin(inp.aim);
         const hit = game.raycast(me.x, me.y, me.x + c * 220, me.y + s * 220);
@@ -5732,7 +5944,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
           if (!w) return 1;
           if (w.type === 'knol') return me.blastCool <= 0.6 && !close ? 6 : 0.5;
           if (w.type === 'bottle') return d > 320 && d < 650 && see ? 2.2 : 0.8;
-          if (w.type === 'boogie') return d < 560 && see && !(this.game.players[1 - me.id].dance > 0) ? 2.7 : 0.7;
+          if (w.type === 'boogie') return d < 560 && see && !(this.target && this.target.dance > 0) ? 2.7 : 0.7;
           if (w.type === 'yeet' && me.cool > 0.3 && me.active === me.slots.indexOf(w)) return 0.9;
           return this.power(w.type, w.ammo);
         };
@@ -5788,7 +6000,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       let score = like[v.kind] * (v.hp / v.maxHp) / (0.6 + travel / 4);
       // A foe close by and in sight: no time for a long walk.
       if (see && RH.hypot(seen.x - me.x, seen.y - me.y) < 500) score *= 0.4;
-      if (v.side !== me.id) score *= 0.8;
+      if (v.side !== me.id % 2) score *= 0.8;
       if (v.kind === 'tel' && (!seen.alive || RH.hypot(seen.x - v.x, seen.y - v.y) < 1200)) score *= 0.4;
       if (!best || score > best.score) best = { kind: 'vehicle', id: 'v' + v.id, vid: v.id, x: v.x, y: v.y, score };
     }
@@ -5840,7 +6052,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
 
   // ---- In a machine ---------------------------------------------------------------------------
   B.drive = function (dt) {
-    const game = this.game, me = game.players[this.id], foe = game.players[1 - this.id], inp = me.input;
+    const game = this.game, me = game.players[this.id], inp = me.input;
     const v = game.vehicles[me.veh];
     this.watchScore();
     if (!this.inVeh || this.inVeh.vid !== v.id) this.inVeh = { vid: v.id, t: 0, stuck: 0, back: 0, pulse: {}, fired: 0, score0: me.score };
@@ -5849,6 +6061,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     // Eyes in a tank or launcher are up in the hatch, not at a standing person's height.
     const lift = v.kind === 'tank' || v.kind === 'tel' ? 50 : 0, z0 = me.z;
     me.z += lift;
+    const foe = this.pickTarget(me, dt);
     const seen = this.sense(me, foe, dt);
     me.z = z0;
     const see = this.visible;
@@ -5963,7 +6176,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       }
     } else {
       // Patrol across the base toward the far side.
-      const tx = -Math.sign(v.home.x || 1) * 600, ty = (this.id ? 1 : -1) * 300;
+      const tx = -Math.sign(v.home.x || 1) * 600, ty = (this.id % 2 ? 1 : -1) * 300;
       [fwd, turn] = this.groundTo(me, v, tx, ty, dt, 300);
       this.turnToward(me, v.yaw, 0.02, dt);
     }
@@ -6117,7 +6330,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
 </script>
 <script>
 // The Leader wakes up. On the army base the colossal statue in the middle stirs after a while,
-// steps down off his plinth and goes to war on both players: he stomps across the base (every
+// steps down off his plinth and goes to war on every player: he stomps across the base (every
 // footfall crushes and throws), slams a boot down on whoever he is after, backhands the ground,
 // tears jets out of the sky, throws jets and tanks, lobs bombs from his greatcoat, sweeps a red
 // beam from his eyes and roars a shockwave. Every blow is wound up first (a red ring, a raised
@@ -6211,17 +6424,19 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     return hits;
   };
 
-  // The person he is after: whoever is ahead, else the nearest; now and then the other one.
+  // The person he is after: whoever is ahead, else the nearest; now and then someone else.
   P.leaderPick = function () {
     const L = this.leader;
     const live = this.players.filter((p) => p.alive);
     if (!live.length) { L.target = -1; return null; }
     let best = live[0];
     if (live.length > 1) {
-      const [a, b] = live;
-      const da = RH.hypot(a.x - L.x, a.y - L.y), db = RH.hypot(b.x - L.x, b.y - L.y);
-      best = a.score !== b.score ? (a.score > b.score ? a : b) : da < db ? a : b;
-      if (this.rand() < 0.3) best = best === a ? b : a;
+      const dist = (p) => RH.hypot(p.x - L.x, p.y - L.y);
+      best = live.reduce((a, b) => (a.score !== b.score ? (a.score > b.score ? a : b) : dist(a) <= dist(b) ? a : b));
+      if (this.rand() < 0.3) {
+        const rest = live.filter((p) => p !== best);
+        best = rest[Math.floor(this.rand() * rest.length)] || best;
+      }
     }
     L.target = best.id;
     return best;
@@ -17527,6 +17742,8 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
   const TEAM = [
     { main: '#ff6a3d', coat: '#b8432a', dark: '#6e2617' },
     { main: '#3fd6c8', coat: '#23807c', dark: '#12494a' },
+    { main: '#b98bff', coat: '#6f4aa8', dark: '#3a2460' },
+    { main: '#f2d23a', coat: '#a88a1a', dark: '#5c4a0c' },
   ];
 
   const LABEL = { knol: 'KNOL-POWERBLAST', smg: 'SMG', ar: 'AR', shotgun: 'SHOTGUN', rifle: 'RIFLE', launcher: 'LAUNCHER', ray: 'RAY GUN', medkit: 'MEDKIT', pistol: 'SIDEARM', stay: 'STAY CONNECTED', bottle: 'FLES-BENG', boogie: 'BOOGET BOMB', yeet: 'YARASKYEET', bone: 'SKELETON GUN', meeuw: 'KAREL' };
@@ -18546,7 +18763,8 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
 
   // ---------- fighters ----------
 
-  // Two rival scavengers. Each entry says what they wear; team colour is the jacket and the band.
+  // Four rival scavengers (two cuts of jacket, see src/body.js). Each entry says what they wear;
+  // team colour is the jacket and the band.
   const OUTFIT = [
     {
       jacket: '#a5532f', trousers: '#4a4634', lining: '#5a3f2b', boots: '#4a3424', gloves: '#8a6a48', skin: '#b98466',
@@ -18555,6 +18773,14 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     {
       jacket: '#2f746c', trousers: '#3d4044', lining: '#2a2c2c', boots: '#2e2925', gloves: '#3a3833', skin: '#8d5e45',
       torso: [[0.2, -0.215], [0.224, -0.2], [0.218, -0.08], [0.203, 0.06], [0.198, 0.16], [0.21, 0.28], [0.22, 0.4], [0.214, 0.48], [0.194, 0.545], [0.145, 0.595], [0.095, 0.625], [0.085, 0.66]],
+    },
+    {
+      jacket: '#6c4aa4', trousers: '#34383a', lining: '#3a2a4a', boots: '#3a3030', gloves: '#5a4a68', skin: '#d2a07c',
+      torso: [[0.19, -0.115], [0.208, -0.1], [0.206, -0.04], [0.195, 0.06], [0.19, 0.16], [0.202, 0.28], [0.21, 0.4], [0.204, 0.48], [0.186, 0.545], [0.138, 0.595], [0.083, 0.625], [0.07, 0.64]],
+    },
+    {
+      jacket: '#b09a28', trousers: '#4a3f30', lining: '#3a3220', boots: '#3a2c20', gloves: '#6a5a30', skin: '#6b4632',
+      torso: [[0.2, -0.215], [0.22, -0.2], [0.214, -0.08], [0.2, 0.06], [0.196, 0.16], [0.208, 0.28], [0.217, 0.4], [0.211, 0.48], [0.192, 0.545], [0.143, 0.595], [0.093, 0.625], [0.083, 0.66]],
     },
   ];
 
@@ -21492,6 +21718,14 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
   const MAT = { SKIN: 0, JACKET: 1, JDARK: 2, BAND: 3, TROUSER: 4, PATCH: 5, BOOT: 6, SOLE: 7, BELT: 8, METAL: 9, GLOVE: 10, LINING: 11, HAIR: 12, CAP: 13, CANVAS: 14, STRAP: 15, SCARF: 16, EYE: 17, LENS: 18, RUBBER: 19, BANDANA: 20, BLANKET: 21, LIP: 22 };
   const NMAT = 23;
 
+  // Four fighters share two cuts of clothing: even ids wear the coat and cap, odd ids the hooded
+  // parka (KIND). What tells them apart is colour: jacket, band, skin, hair, patches, eyes.
+  const KIND = (id) => id & 1;
+  const PATCHES = ['#6c6650', '#585c5a', '#5a4e6c', '#6a5a2a'];
+  const HAIRS = ['#2e2219', '#1b1512', '#6a4a26', '#120e0c'];
+  const IRIS = [['#3c5262', '#6f8a8c'], ['#3a2414', '#5a3820'], ['#3a4a2c', '#7a8c4e'], ['#2a1a10', '#4a3020']];
+  const SEEDS = [7713, 5521, 9137, 3319];
+
   function palette(id, fit, team) {
     const mul = (hex, k) => '#' + [1, 3, 5].map((i) => Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * k)).toString(16).padStart(2, '0')).join('');
     const P = [];
@@ -21501,14 +21735,14 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     def(MAT.JDARK, mul(fit.jacket, 0.7), 0.95, 0, 0, 0.03);
     def(MAT.BAND, mul(team.main, 0.9), 0.7, 0, 0, 0.32);
     def(MAT.TROUSER, mul(fit.trousers, 1.45), 0.95, 0, 0);
-    def(MAT.PATCH, id ? '#585c5a' : '#6c6650', 0.96, 0, 0);
+    def(MAT.PATCH, PATCHES[id] || PATCHES[KIND(id)], 0.96, 0, 0);
     def(MAT.BOOT, mul(fit.boots, 1.25), 0.58, 0, 1);
     def(MAT.SOLE, '#1f1c19', 0.9, 0, 4);
     def(MAT.BELT, '#3e2c1d', 0.6, 0, 1);
     def(MAT.METAL, '#8a8780', 0.38, 0.85, 3);
     def(MAT.GLOVE, fit.gloves, 0.66, 0, 1);
     def(MAT.LINING, fit.lining, 0.97, 0, 0);
-    def(MAT.HAIR, id ? '#1b1512' : '#2e2219', 0.8, 0, 0);
+    def(MAT.HAIR, HAIRS[id] || HAIRS[KIND(id)], 0.8, 0, 0);
     def(MAT.CAP, '#6b6247', 0.95, 0, 0);
     def(MAT.CANVAS, '#6f6247', 0.95, 0, 0);
     def(MAT.STRAP, '#3a2a1c', 0.65, 0, 1);
@@ -22105,13 +22339,14 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
   function faceCanvas(id, fit) {
     if (FACES[id]) return FACES[id];
     const W = 256, c = RH.art.canvas(W * 2, W), g = c.getContext('2d'), H = HEAD;
-    const rnd = RH.rng(id ? 5521 : 7713);
+    const rnd = RH.rng(SEEDS[id] || SEEDS[KIND(id)]);
+    const kind = KIND(id);
     const P = (z, y) => [(z + H.faceZ) / (2 * H.faceZ) * W, (1 - (y - H.faceY0) / (H.faceY1 - H.faceY0)) * W];
     const S = W / (H.faceY1 - H.faceY0); // pixels per metre (vertical)
     const SZ = W / (2 * H.faceZ);
     g.clearRect(0, 0, W * 2, W);
     // Stubble and beard shadow (coat) or a short dark beard line (parka, mostly hidden).
-    const stub = id ? 'rgba(20,12,8,' : 'rgba(46,32,22,';
+    const stub = kind ? 'rgba(20,12,8,' : 'rgba(46,32,22,';
     for (let i = 0; i < 2600; i++) {
       const z = (rnd() - 0.5) * 0.12, y = 1.585 + rnd() * 0.075;
       const fz = Math.abs(z);
@@ -22127,7 +22362,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     // Lips.
     const [lx, ly] = P(0, 1.6285);
     const lg = g.createRadialGradient(lx, ly, 2, lx, ly, 0.024 * SZ);
-    lg.addColorStop(0, id ? 'rgba(92,48,40,0.65)' : 'rgba(140,72,62,0.6)');
+    lg.addColorStop(0, kind ? 'rgba(92,48,40,0.65)' : 'rgba(140,72,62,0.6)');
     lg.addColorStop(1, 'rgba(120,60,50,0)');
     g.fillStyle = lg;
     g.beginPath(); g.ellipse(lx, ly, 0.024 * SZ, 0.0125 * S, 0, 0, Math.PI * 2); g.fill();
@@ -22139,7 +22374,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
         const t = rnd();
         const z = s * (0.012 + t * 0.04), y = 1.7375 + Math.sin(t * Math.PI * 0.9) * 0.0045 - t * 0.002 + (rnd() - 0.5) * 0.0035 * (1 - t * 0.5);
         const [x, yy] = P(z, y);
-        g.strokeStyle = id ? 'rgba(18,12,10,0.8)' : 'rgba(52,36,24,0.75)';
+        g.strokeStyle = id === 2 ? 'rgba(86,58,32,0.75)' : kind ? 'rgba(18,12,10,0.8)' : 'rgba(52,36,24,0.75)';
         g.lineWidth = 1.1;
         g.beginPath(); g.moveTo(x, yy); g.lineTo(x + s * (2 + rnd() * 2), yy - 1 - rnd()); g.stroke();
       }
@@ -22156,7 +22391,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       const wg = g.createRadialGradient(X, iy, 1, X, iy, 0.016 * SZ);
       wg.addColorStop(0, '#e9e4da'); wg.addColorStop(0.7, '#cfc6b8'); wg.addColorStop(1, '#8a7a6c');
       g.fillStyle = wg; g.beginPath(); g.arc(X, iy, 0.018 * SZ, 0, Math.PI * 2); g.fill();
-      const iris = id ? ['#3a2414', '#5a3820'] : ['#3c5262', '#6f8a8c'];
+      const iris = IRIS[id] || IRIS[kind];
       const ig = g.createRadialGradient(X, iy, 0.5, X, iy, 0.0058 * SZ);
       ig.addColorStop(0, iris[1]); ig.addColorStop(0.75, iris[0]); ig.addColorStop(1, '#141010');
       g.fillStyle = ig; g.beginPath(); g.arc(X, iy, 0.0058 * SZ, 0, Math.PI * 2); g.fill();
@@ -22173,7 +22408,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     for (const s of [-1, 1]) {
       const [cx, cy] = P(s * 0.045, 1.67);
       const cg = g.createRadialGradient(cx, cy, 1, cx, cy, 0.03 * SZ);
-      cg.addColorStop(0, id ? 'rgba(90,40,30,0.18)' : 'rgba(170,70,55,0.2)'); cg.addColorStop(1, 'rgba(170,70,55,0)');
+      cg.addColorStop(0, kind ? 'rgba(90,40,30,0.18)' : 'rgba(170,70,55,0.2)'); cg.addColorStop(1, 'rgba(170,70,55,0)');
       g.fillStyle = cg; g.beginPath(); g.arc(cx, cy, 0.03 * SZ, 0, Math.PI * 2); g.fill();
     }
     void fit;
@@ -22185,9 +22420,12 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
   const GEOS = {};
   // Grid spacing in metres for each part.
   const RES = { body: 0.0155, collar: 0.0062, head: 0.0058, hand: 0.0052 };
-  function buildGeometry(THREE, id, fit, team) {
-    if (GEOS[id]) return GEOS[id];
-    const t0 = (typeof performance !== 'undefined' ? performance.now() : 0);
+  // The meshed parts depend only on the cut of the clothes (KIND), so the two fighters that share
+  // one are sculpted once; only the colours are packed per fighter.
+  const BASES = {};
+  function buildPieces(THREE, kind) {
+    if (BASES[kind]) return BASES[kind];
+    const id = kind, t0 = (typeof performance !== 'undefined' ? performance.now() : 0);
     const rec = bindRecord();
     const J = {};
     for (const n of RH.skeleton.JOINTS) if (rec[n]) J[n] = toThree(rec[n]);
@@ -22213,6 +22451,14 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       const m = bindM[s < 0 ? B.hand_L : B.hand_R];
       add('hand', sculptHand(s, s > 0), [-0.05, -0.08, -0.075], [0.085, 0.135, 0.075], RES.hand, { rigid: s < 0 ? B.hand_L : B.hand_R, xf: m.elements, keep: 1800 });
     }
+    BASES[kind] = { bindM, pieces, parts, ms: (typeof performance !== 'undefined' ? performance.now() : 0) - t0 };
+    return BASES[kind];
+  }
+
+  function buildGeometry(THREE, id, fit, team) {
+    if (GEOS[id]) return GEOS[id];
+    const t0 = (typeof performance !== 'undefined' ? performance.now() : 0);
+    const { bindM, pieces, parts } = buildPieces(THREE, KIND(id));
     // Pack.
     const pal = palette(id, fit, team);
     const cols = pal.map((p) => new THREE.Color(p.c));
@@ -23336,8 +23582,10 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     // the shooter. Thrown players leave a blue streak.
     stepMarkers(game, dt) {
       const THREE = this.THREE, M = RH.M;
-      if (!this.marks) {
-        this.marks = game.players.map(() => {
+      // One eye and thread per player; a game with more players than the last grows the list.
+      if (!this.marks) this.marks = [];
+      while (this.marks.length < game.players.length) {
+        this.marks.push((() => {
           const eye = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.kit.texture(RH.loot.eyeMap()), transparent: true, depthTest: false, depthWrite: false }));
           eye.scale.set(0.34, 0.17, 1);
           eye.renderOrder = 10;
@@ -23353,7 +23601,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
           thread.frustumCulled = false;
           this.scene.add(thread);
           return { eye, thread };
-        });
+        })());
       }
       const up = new THREE.Vector3(0, 1, 0), tmp = this.tmpV || (this.tmpV = new THREE.Vector3()), tmp2 = this.tmpV2 || (this.tmpV2 = new THREE.Vector3());
       game.players.forEach((p, i) => {
@@ -24027,8 +24275,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       try { const q = new URLSearchParams(location.search); return q.has('dev') && q.has('hitbox'); } catch (e) { return false; }
     }
     constructor(THREE) {
-      // Vertices: 2 players x 20 capsules x (6 * HB_SEG + 4) lines x 2 ends.
-      const max = 2 * 20 * (HB_SEG * 6 + 4) * 2;
+      // Vertices: 4 players x 20 capsules x (6 * HB_SEG + 4) lines x 2 ends.
+      const max = 4 * 20 * (HB_SEG * 6 + 4) * 2;
       this.pos = new Float32Array(max * 3);
       this.col = new Float32Array(max * 3);
       const geo = new THREE.BufferGeometry();
@@ -24518,7 +24766,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       this.kit = kit;
       this.fx = fx;
       this.geos = null;
-      this.figs = [null, null];
+      this.figs = [null, null, null, null];
       // Scratch.
       this.v0 = new THREE.Vector3(); this.v1 = new THREE.Vector3(); this.v2 = new THREE.Vector3();
       this.q0 = new THREE.Quaternion(); this.q1 = new THREE.Quaternion();
@@ -24686,10 +24934,11 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     }
 
     update(game, fighters, dt) {
-      for (let id = 0; id < 2; id++) {
+      for (let id = 0; id < this.figs.length; id++) {
         const f = this.figs[id];
         if (!f || !f.on) continue;
         const p = game.players[id];
+        if (!p || !fighters[id]) { this.end(f); continue; }
         // Kept in step with the sim's clock where there is one (the host's word, online).
         if (!f.die && p.boneLen > 0 && p.bone > 0) f.t = Math.max(f.t, p.boneLen - p.bone);
         else f.t += dt;
@@ -24926,7 +25175,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
 })(globalThis.RH = globalThis.RH || {});
 </script>
 <script>
-// Cameras, the guns in your own hands, split screen and the fly-round behind the menu.
+// Cameras, the guns in your own hands and the fly-round behind the menu.
 (function (RH) {
   'use strict';
 
@@ -25205,7 +25454,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       if (this.post && !this.post.ok) this.post = null;
       this.pickups = new Map();
       this.buildWorld(arena);
-      this.eyes = [0, 1].map((id) => this.makeEye(id));
+      this.eyes = [0, 1, 2, 3].map((id) => this.makeEye(id));
       this.orbit = new THREE.PerspectiveCamera(50, 1.6, 0.2, 400);
       this.orbitAngle = 0.9;
       // Free camera for the dev hook: {x, y, z, yaw, pitch} in sim units, or null.
@@ -25227,7 +25476,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       this.overlayScene.add(quad);
     }
 
-    // Everything that belongs to one map: the world, the two fighters, effects and pickups.
+    // Everything that belongs to one map: the world, the fighters, effects and pickups.
     buildWorld(arena) {
       const THREE = this.THREE;
       this.arena = arena;
@@ -25260,11 +25509,9 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         if (o.isHemisphereLight && !this.hemi) this.hemi = o;
       });
       if (this.eyes) for (const e of this.eyes) this.lightEye(e);
-      this.fighters = [0, 1].map((id) => {
-        const f = RH.models.fighter(this.world.kit, id);
-        this.scene.add(f.root);
-        return f;
-      });
+      // Two fighters to begin with; the third and fourth are made when a game first has them.
+      this.fighters = [];
+      this.seat(Math.max(2, this.seated || 2));
       this.fx = new RH.Effects(THREE, this.scene, this.world.kit);
       // The roundhouse's moving hazards (src/haunt.js); the beach has none.
       // Skeleton Gun victims (src/bones.js).
@@ -25276,6 +25523,38 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       this.leader = RH.LeaderView && this.world.leaderRig ? new RH.LeaderView(THREE, this.scene, this.world.kit, this.fx, arena, this.world) : null;
       this.haunt = RH.HazardView && (arena.theme || 'roundhouse') === 'roundhouse' && arena.turntable ? new RH.HazardView(THREE, this.scene, this.world.kit, arena, this.world, this.fx) : null;
       this.pickups.clear();
+    }
+
+    // Makes sure there are fighters for the first n players (2 to 4).
+    seat(n) {
+      n = Math.min(4, n | 0);
+      while (this.fighters.length < n) {
+        const f = RH.models.fighter(this.world.kit, this.fighters.length);
+        this.scene.add(f.root);
+        this.fighters.push(f);
+      }
+      this.seated = this.fighters.length;
+    }
+
+    // The player nearest to p among the others, the living first; null when alone.
+    foeOf(game, p) {
+      let best = null, bd = Infinity;
+      for (const q of game.players) {
+        if (q === p) continue;
+        const d = (q.x - p.x) * (q.x - p.x) + (q.y - p.y) * (q.y - p.y) + (q.alive ? 0 : 1e9);
+        if (d < bd) { bd = d; best = q; }
+      }
+      return best;
+    }
+
+    // Stay Connected in the hands: how many links of the thread p holds on anyone (0 for none).
+    linkHeld(game, p) {
+      let n = 0;
+      for (const q of game.players) {
+        if (q === p || q.linkBy !== p.id || !(q.linkT > 0)) continue;
+        n = Math.max(n, Math.max(1, q.linkHits + 1));
+      }
+      return n;
     }
 
     // Changes map on the same renderer. Eyes and the guns in hand are kept; the guns still
@@ -25478,20 +25757,14 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     }
 
     // Screen areas in CSS pixels from the top left.
-    rects(count, stacked) {
-      const w = this.w, h = this.h;
-      if (count < 2) return [{ x: 0, y: 0, w, h }];
-      if (stacked) { const a = Math.floor(h / 2) - 1; return [{ x: 0, y: 0, w, h: a }, { x: 0, y: a + 3, w, h: h - a - 3 }]; }
-      const a = Math.floor(w / 2) - 1;
-      return [{ x: 0, y: 0, w: a, h }, { x: a + 3, y: 0, w: w - a - 3, h }];
+    rects() {
+      return [{ x: 0, y: 0, w: this.w, h: this.h }];
     }
 
     // Same areas written into kept objects, for the per-frame render.
-    rectsInto(count, stacked) {
-      const w = this.w, h = this.h, c = this.rectCache, A = c[0], B = c[1];
-      if (count < 2) setRect(A, 0, 0, w, h);
-      else if (stacked) { const a = Math.floor(h / 2) - 1; setRect(A, 0, 0, w, a); setRect(B, 0, a + 3, w, h - a - 3); }
-      else { const a = Math.floor(w / 2) - 1; setRect(A, 0, 0, a, h); setRect(B, a + 3, 0, w - a - 3, h); }
+    rectsInto() {
+      const c = this.rectCache;
+      setRect(c[0], 0, 0, this.w, this.h);
       return c;
     }
 
@@ -25747,7 +26020,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     }
 
     updateEye(eye, game, dt) {
-      const M = RH.M, p = game.players[eye.id], foe = game.players[1 - eye.id];
+      const M = RH.M, p = game.players[eye.id];
       const type = game.weaponOf(p);
       // Back from the dead: the gun is drawn up, not just there.
       if (p.alive && !eye.wasAlive) { eye.raise = 0; eye.adsK = 0; }
@@ -25867,7 +26140,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         st.ammo = wp && Number.isFinite(wp.ammo) ? wp.ammo / w.ammo : 1;
         st.reload = p.reload > 0 && w.reload ? 1 - p.reload / w.reload : -1;
         st.draw = game.time - p.switchAt;
-        st.link = foe.linkBy === p.id && foe.linkT > 0 ? Math.max(1, foe.linkHits + 1) : 0;
+        st.link = this.linkHeld(game, p);
         st.move = Math.min(1, RH.hypot(p.vx, p.vy) / RH.SPEED);
         gun.tick(dt, st);
       }
@@ -25974,6 +26247,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         // Slump and turn to whoever did it.
         eye.deadT += dt;
         const k = Math.min(1, eye.deadT * 2.2);
+        const foe = this.foeOf(game, p) || p;
         const to = -Math.atan2(foe.y - p.y, foe.x - p.x) - Math.PI / 2;
         eye.yaw += RH.wrapAngle(to - eye.yaw) * (1 - Math.exp(-dt * 3));
         const floor = Math.max(game.floorBelow(p.x, p.y), 0) * M;
@@ -26072,8 +26346,13 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       s.t += dt;
       s.dead = game.players[s.id] && game.players[s.id].alive ? 0 : s.dead + dt;
       if (!free(s.id) || s.dead > 1.8 || s.t > 18) {
-        const o = 1 - s.id;
-        if (free(o) && game.players[o].alive) { s.id = o; s.cut = true; s.dead = 0; }
+        const n = game.players.length;
+        let o = -1;
+        for (let k = 1; k < n && o < 0; k++) {
+          const c = (s.id + k) % n;
+          if (free(c) && game.players[c].alive) o = c;
+        }
+        if (o >= 0) { s.id = o; s.cut = true; s.dead = 0; }
         else if (!free(s.id)) return false;
         s.t = 0;
       }
@@ -26128,10 +26407,12 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     }
 
     // ids: which players get a view. None means the attract fly-round.
-    render(game, ids, stacked, dt) {
+    render(game, ids, dt) {
       const renderer = this.renderer, M = RH.M;
       this.time += dt;
       this.adapt(ids.length);
+      const count = game.players.length;
+      this.seat(count);
       for (const e of game.events) {
         const eye = this.eyes[e.id];
         if (!eye) continue;
@@ -26148,10 +26429,12 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       if (this.haunt && this.haunt.update(game, dt)) renderer.shadowMap.needsUpdate = true;
       this.fx.consume(game);
       for (const e of game.events) {
-        if (e.type === 'bone' && this.boneView) this.boneView.start(e.id, this.fighters[e.id].rec, e.t, false, e.dx, e.dy);
-        if (e.type === 'death' && e.weapon === 'bone' && this.boneView) this.boneView.start(e.id, this.fighters[e.id].rec, 1.75, true, e.dx, e.dy);
-        if (e.type === 'death') this.fighters[e.id].die(e.dx, e.dy);
-        else if (e.type === 'hit' && this.fighters[e.id].hit) this.fighters[e.id].hit(e.dx, e.dy, e.dmg, e.head);
+        const fig = this.fighters[e.id];
+        if (!fig) continue;
+        if (e.type === 'bone' && this.boneView) this.boneView.start(e.id, fig.rec, e.t, false, e.dx, e.dy);
+        if (e.type === 'death' && e.weapon === 'bone' && this.boneView) this.boneView.start(e.id, fig.rec, 1.75, true, e.dx, e.dy);
+        if (e.type === 'death') fig.die(e.dx, e.dy);
+        else if (e.type === 'hit' && fig.hit) fig.hit(e.dx, e.dy, e.dmg, e.head);
       }
       this.fx.update(game, dt);
       // Machines and the Leader move every frame; a machine that is struggling redraws their shadows every other frame.
@@ -26159,6 +26442,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       if (this.leader) this.leader.update(game, dt);
       this.fighters.forEach((f, i) => {
         const p = game.players[i];
+        // Seats beyond this game's players stay hidden and cost nothing.
+        if (!p) { f.root.visible = false; return; }
         f.pose(p, dt, game.floorBelow(p.x, p.y), game);
       });
       if (this.boneView) this.boneView.update(game, this.fighters, dt);
@@ -26173,7 +26458,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         cam.position.set(f.x * M, f.z * M, f.y * M);
         cam.rotation.set(f.pitch || 0, -(f.yaw || 0) - Math.PI / 2, 0);
         cam.far = this.far;
-        for (let i = 0; i < 2; i++) { this.fighters[i].root.visible = !this.boneHides(i); this.boneShow(i, true); }
+        for (let i = 0; i < this.fighters.length; i++) { this.fighters[i].root.visible = i < count && !this.boneHides(i); this.boneShow(i, true); }
         renderer.setViewport(0, 0, this.w, this.h);
         renderer.setScissor(0, 0, this.w, this.h);
         this.pointScale(cam, this.h);
@@ -26196,7 +26481,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
           cam.lookAt(0, 0, 0);
         }
         cam.updateProjectionMatrix();
-        for (let i = 0; i < 2; i++) { this.fighters[i].root.visible = !this.boneHides(i); this.boneShow(i, true); }
+        for (let i = 0; i < this.fighters.length; i++) { this.fighters[i].root.visible = i < count && !this.boneHides(i); this.boneShow(i, true); }
         renderer.setViewport(0, 0, this.w, this.h);
         renderer.setScissor(0, 0, this.w, this.h);
         this.pointScale(cam, this.h);
@@ -26205,7 +26490,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         if (this.glowOn()) this.post.apply(0, 0, 0, this.w, this.h);
         return;
       }
-      const rects = this.rectsInto(ids.length, stacked);
+      const rects = this.rectsInto();
       if (ids.length > 1) {
         renderer.setViewport(0, 0, this.w, this.h);
         renderer.setScissor(0, 0, this.w, this.h);
@@ -26233,11 +26518,15 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         // while you stand flying a drone; nobody inside a tank, jet or launcher is drawn.
         const outside = alive && ((eye.danceCam || 0) > 0.06 || driving);
         const inside = (i) => this.veh && this.veh.hidesBody(game, i);
+        // Everybody else is drawn (unless a machine hides them or they are a heap of bones).
+        for (let i = 0; i < this.fighters.length; i++) {
+          if (i === id) continue;
+          this.fighters[i].root.visible = i < count && !this.boneHides(i) && !inside(i);
+          this.boneShow(i, true);
+        }
         this.fighters[id].root.visible = outside && !this.boneHides(id) && !inside(id);
-        this.fighters[1 - id].root.visible = !this.boneHides(1 - id) && !inside(1 - id);
         // Your own skeleton only from outside; a dead heap always.
         this.boneShow(id, outside || !alive);
-        this.boneShow(1 - id, true);
         const y = this.h - r.y - r.h;
         renderer.setViewport(r.x, y, r.w, r.h);
         renderer.setScissor(r.x, y, r.w, r.h);
@@ -26306,7 +26595,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       this.world = world;
       this.models = new Map();
       this.ords = new Map();
-      this.cams = [0, 1].map(() => ({ on: false, x: 0, y: 0, z: 0, aim: 0, pitch: 0, roll: 0, fov: 70, shake: 0, kind: '', mode: 0, sight: 0, missile: 0 }));
+      this.cams = [0, 1, 2, 3].map(() => ({ on: false, x: 0, y: 0, z: 0, aim: 0, pitch: 0, roll: 0, fov: 70, shake: 0, kind: '', mode: 0, sight: 0, missile: 0 }));
       this.time = 0;
       const M = RH.M;
       // Own particle pools: the base's machines make far more smoke than a gunfight.
@@ -26329,7 +26618,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       }
 
       // Parachutes for ejected pilots.
-      this.chutes = [0, 1].map((id) => this.makeChute(id));
+      this.chutes = [0, 1, 2, 3].map((id) => this.makeChute(id));
 
       // Ground markers: where a launcher is aiming (seen only by its driver) and where a
       // missile is coming down (seen by everyone: the base's warning radar paints it).
@@ -26382,7 +26671,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       const THREE = this.THREE;
       const g = new THREE.Group();
       // A ribbed canopy: a squashed half-dome of alternating panels, with lines to the harness.
-      const team = id ? 0x3a78d8 : 0xd84a3a;
+      const team = RH.TEAM && RH.TEAM[id] ? Number.parseInt(RH.TEAM[id].main.slice(1), 16) : id ? 0x3a78d8 : 0xd84a3a;
       const panels = 16;
       for (let i = 0; i < panels; i++) {
         const geo = new THREE.SphereGeometry(3.6, 3, 8, (i / panels) * TAU, TAU / panels, 0, Math.PI * 0.42);
@@ -27082,7 +27371,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     // ---- Parachutes, rings ---------------------------------------------------------------------
     updateChutes(game, dt) {
       const M = RH.M;
-      for (let i = 0; i < 2; i++) {
+      for (let i = 0; i < this.chutes.length; i++) {
         const p = game.players[i], c = this.chutes[i];
         const want = p && p.alive && p.chute ? 1 : 0;
         c.userData.open = follow(c.userData.open, want, want ? 3 : 6, dt);
@@ -27317,14 +27606,14 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
 .pane .cross i { transition: background-color .12s; }
 .pane .cross.hot i { background: #fff; }
 .pane .feed { zoom: var(--hs, 1); position: absolute; top: 146px; left: calc(12px + var(--ix, 0px)); display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
-.pane.p1 .feed { left: auto; right: calc(12px + var(--ix, 0px)); align-items: flex-end; }
 .pane.narrow .feed, .pane.short .feed { top: 108px; }
 .pane .feed div { white-space: nowrap; background: var(--iron); border-left: 3px solid var(--team); padding: 5px 9px; font: 600 14px/1 var(--ui); letter-spacing: .05em; color: #d8d0c0; text-transform: uppercase; }
-.pane.p1 .feed div { border-left: 0; border-right: 3px solid var(--team); }
 .pane .feed div.mine { background: rgba(40, 30, 22, .9); }
 .pane .feed b { font: 800 16px/1 var(--display); }
 .pane .feed b.t0 { color: var(--p1); }
 .pane .feed b.t1 { color: var(--p2); }
+.pane .feed b.t2 { color: var(--p3); }
+.pane .feed b.t3 { color: var(--p4); }
 .pane .feed em { font-style: normal; color: var(--dim); padding: 0 6px; }
 .pane .feed em.hs { color: #ffcf2e; padding: 0 4px 0 0; }
 .pane.narrow .feed div { font-size: 11px; padding: 2px 6px 3px; }
@@ -27432,6 +27721,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     setup(list) {
       this.root.textContent = '';
       this.panes = list.map((info) => {
+        // p0..p3 pick the player's colour.
         const node = el('pane p' + info.id, this.root);
         const scope = el('scope', node);
         el('', scope, 'i');
@@ -27574,7 +27864,9 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
               pane.mark.classList.remove('head');
               pane.mark.classList.add('kill');
             }
-            if (e.id === pane.id) this.banner(pane, hazard ? (RH.LEADER_NAMES && RH.LEADER_NAMES[e.weapon] ? 'The Leader' : 'The roundhouse') : e.self ? 'Own goal' : 'Down', hazard ? `${weapon} · point to ${names[e.by]}` : e.self ? 'Point to ' + names[e.by] : `${names[e.by]} · ${weapon}`, 2.4);
+            // by is -1 when nobody scores: the death cost a point and no name goes with it.
+            const scorer = e.by >= 0 && names[e.by] ? names[e.by] : '';
+            if (e.id === pane.id) this.banner(pane, hazard ? (RH.LEADER_NAMES && RH.LEADER_NAMES[e.weapon] ? 'The Leader' : 'The roundhouse') : e.self ? 'Own goal' : 'Down', hazard ? (scorer ? `${weapon} · point to ${scorer}` : `${weapon} · lost a point`) : e.self ? (scorer ? 'Point to ' + scorer : 'Lost a point') : `${scorer} · ${weapon}`, 2.4);
             else if (e.by === pane.id) this.banner(pane, e.self ? 'Free point' : 'Kill', e.head ? 'Headshot' : weapon, 1.4);
           } else if (e.type === 'stir') {
             const STIR = [
@@ -27605,7 +27897,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     feedLine(pane, e, names, weapon) {
       const line = el('', null);
       const who = (id) => { const b = el('t' + id, line, 'b'); b.textContent = names[id] || ''; };
-      if (e.self) {
+      if (e.self || !(e.by >= 0)) {
         who(e.id);
         const w = el('', line, 'em'); w.textContent = weapon;
       } else {
@@ -27624,7 +27916,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       const M = RH.M;
       const v = this.tmp || (this.tmp = new view.THREE.Vector3());
       for (const pane of this.panes) {
-        const me = game.players[pane.id], foe = game.players[1 - pane.id];
+        const me = game.players[pane.id];
         const type = game.weaponOf(me), w = RH.WEAPONS[type];
         const hp = Math.ceil(me.hp);
         text(pane.hpn, hp);
@@ -27796,11 +28088,12 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         text(pane.prompt, prompt);
         pane.prompt.style.opacity = prompt ? 1 : 0;
 
-        this.plan(pane, game, me, foe);
+        this.plan(pane, game, me);
       }
     }
 
-    plan(pane, game, me, foe) {
+    // The yard plan: pickups, you, and anyone who has just fired (that gives their position away).
+    plan(pane, game, me) {
       const g = pane.g, a = this.arena, k = planScale(a);
       g.clearRect(0, 0, MAP_W, MAP_H);
       g.drawImage(this.base, 0, 0);
@@ -27820,9 +28113,10 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         g.fillRect(p.x * k - s / 2, p.y * k - s / 2, s, s);
       }
       // Firing gives your position away.
-      if (foe.alive && game.time - foe.shotAt < 1.3) {
+      for (const foe of game.players) {
+        if (foe === me || !foe.alive || !(game.time - foe.shotAt < 1.3)) continue;
         g.globalAlpha = 1 - (game.time - foe.shotAt) / 1.3;
-        g.fillStyle = RH.TEAM[foe.id].main;
+        g.fillStyle = (RH.TEAM[foe.id] || RH.TEAM[0]).main;
         g.beginPath(); g.arc(foe.x * k, foe.y * k, 6, 0, RH.TAU); g.fill();
         g.globalAlpha = 1;
       }
@@ -27884,7 +28178,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     if (!game.vehicles) return;
     for (const e of game.events) {
       for (const pane of this.panes) {
-        if (e.type === 'vdestroy' && e.by === pane.id && game.vehicles[e.vid] && game.vehicles[e.vid].side !== pane.id) {
+        if (e.type === 'vdestroy' && e.by === pane.id && game.vehicles[e.vid] && game.vehicles[e.vid].side !== (pane.id & 1)) {
           this.banner(pane, 'Destroyed', (RH.VEH_LABEL[e.kind] || e.kind) + (RH.VEH_NAMES[e.weapon] ? ' · ' + RH.VEH_NAMES[e.weapon] : ''), 1.6);
         } else if (e.type === 'vdestroy' && game.vehicles[e.vid] && game.vehicles[e.vid].lastDriver === pane.id && e.by !== pane.id && game.players[pane.id].alive) {
           this.banner(pane, 'Machine lost', RH.VEH_LABEL[e.kind] || '', 1.6);
@@ -27981,7 +28275,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     g.save();
     g.translate(132, 82.5);
     for (const v of game.vehicles) {
-      const own = v.side === me.id || v.driver === me.id;
+      const own = v.side === (me.id & 1) || v.driver === me.id;
       // Your side's machines always; the enemy's only when they are moving or just fired.
       const seen = own || (v.driver >= 0 && (Math.abs(v.speed) > 60 || game.time - v.fired < 2)) || !v.alive;
       if (!seen) continue;
@@ -28076,9 +28370,11 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
   // Whoever is the enemy of this player, and the machines they drive.
   function foes(c) {
     const out = [];
-    const foe = c.game.players[1 - c.me.id];
-    for (const v of c.game.vehicles) if (v.alive && v.driver === foe.id) out.push({ x: v.x, y: v.y, z: v.z + (v.kind === 'jet' ? 40 : v.kind === 'drone' ? 0 : 90), vx: v.vx, vy: v.vy, vz: v.vz, veh: v });
-    if (foe.alive && !(foe.veh >= 0 && c.game.shielded(foe))) out.push({ x: foe.x, y: foe.y, z: foe.z + 50, vx: foe.vx, vy: foe.vy, vz: foe.vz || 0, person: true });
+    for (const foe of c.game.players) {
+      if (foe.id === c.me.id) continue;
+      for (const v of c.game.vehicles) if (v.alive && v.driver === foe.id) out.push({ x: v.x, y: v.y, z: v.z + (v.kind === 'jet' ? 40 : v.kind === 'drone' ? 0 : 90), vx: v.vx, vy: v.vy, vz: v.vz, veh: v });
+      if (foe.alive && !(foe.veh >= 0 && c.game.shielded(foe))) out.push({ x: foe.x, y: foe.y, z: foe.z + 50, vx: foe.vx, vy: foe.vy, vz: foe.vz || 0, person: true });
+    }
     return out;
   }
 
@@ -28538,10 +28834,10 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       label(c, 'TOF ' + flight.toFixed(1) + ' s', 30, 126, GREEN, 'left', 14);
       // Who is in the ring right now.
       const r = RH.ORD.icbm.r;
-      const foe = game.players[1 - me.id];
-      const foeIn = foe.alive && Math.hypot(foe.x - v.tx, foe.y - v.ty) < r;
+      let foeIn = false;
+      for (const q of game.players) if (q.id !== me.id && q.alive && Math.hypot(q.x - v.tx, q.y - v.ty) < r) foeIn = true;
       let machines = 0;
-      for (const o of game.vehicles) if (o.alive && o.side !== me.id && Math.hypot(o.x - v.tx, o.y - v.ty) < r) machines++;
+      for (const o of game.vehicles) if (o.alive && o.side !== (me.id & 1) && Math.hypot(o.x - v.tx, o.y - v.ty) < r) machines++;
       if (missile) {
         const left = Math.max(0, (missile.T || flight) - (missile.t || 0));
         label(c, 'IMPACT IN ' + left.toFixed(1) + ' s', cx, 60, RED, 'center', 22);
@@ -28582,7 +28878,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       this.ctx = null;
       this.on = true;
       this.motors = [];
-      this.reloads = [[], []];
+      this.reloads = [[], [], [], []];
       // Placement of the sound being made: pan, muffle cutoff (0 = open), reverb send.
       this.pan = 0; this.mf = 0; this.wet = 0.08;
       this.track = null;
@@ -30488,16 +30784,21 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     return loading;
   }
 
-  // Two channels to the other browser: 'rel' (reliable, ordered) for events and set-up,
+  // Two channels between a guest and the host: 'rel' (reliable, ordered) for events and set-up,
   // 'fast' (unreliable, unordered) for controls and snapshots, where only the newest matters.
+  // The host takes up to three guests (seats 1 to 3; the host is seat 0), each with its own pair.
+  // Guest side: `rel` / `fast` are the two channels to the host. Host side: `guests` holds one
+  // record per guest, { id, seat, rel, fast, open, heard, name }.
   class Link {
     constructor() {
-      this.peer = null; this.rel = null; this.fast = null;
+      this.peer = null; this.rel = null; this.fast = null; this.role = '';
       this.open = false; this.closed = false; this.heard = 0;
-      this.on = { message() {}, ready() {}, close() {}, status() {} };
+      this.guests = []; this.max = 2; this.locked = false;
+      this.on = { message() {}, ready() {}, close() {}, join() {}, leave() {} };
     }
 
     host(onCode) {
+      this.role = 'host';
       return loadPeer().then(() => this._host(onCode, 0));
     }
 
@@ -30505,57 +30806,113 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       const code = newCode();
       const peer = this.peer = new window.Peer(PREFIX + code);
       peer.on('open', () => { this.code = code; onCode(code); });
-      peer.on('connection', (c) => {
-        // One guest only; a third browser is turned away.
-        const slot = c.label === 'fast' ? 'fast' : 'rel';
-        if (this[slot] && this[slot].up) { c.on('open', () => { try { c.send({ t: 'full' }); } catch (e) { /* closing */ } setTimeout(() => c.close(), 200); }); return; }
-        this[slot] = c;
-        this._wire(c);
-      });
+      peer.on('connection', (c) => this._incoming(c));
       peer.on('error', (e) => {
         if (e.type === 'unavailable-id' && tries < 4) { peer.destroy(); this._host(onCode, tries + 1); return; }
+        // A broker hiccup must not end a match that is already running between the browsers.
+        if (this.guests.some((g) => g.open)) return;
         this._fail(e);
       });
-      peer.on('disconnected', () => { if (!this.open && !this.closed) { try { peer.reconnect(); } catch (err) { /* gone */ } } });
+      peer.on('disconnected', () => { if (!this.closed) { try { peer.reconnect(); } catch (err) { /* gone */ } } });
+    }
+
+    // A guest's channel arrives (two per guest, told apart by label and by the guest's peer id).
+    _incoming(c) {
+      const slot = c.label === 'fast' ? 'fast' : 'rel';
+      let g = this.guests.find((q) => q.id === c.peer);
+      if (!g) {
+        const seat = this._freeSeat();
+        // Full, or the match has begun: turn this browser away.
+        if (this.locked || seat < 0) { c.on('open', () => { try { c.send({ t: 'full' }); } catch (e) { /* closing */ } setTimeout(() => c.close(), 200); }); return; }
+        g = { id: c.peer, seat, rel: null, fast: null, open: false, heard: performance.now(), name: '' };
+        this.guests.push(g);
+        // A guest that never gets both channels up gives its seat back.
+        setTimeout(() => { if (!g.open) this._drop(g, 'The connection did not come up.'); }, 12000);
+      }
+      if (g[slot] && g[slot].up) { c.close(); return; }
+      g[slot] = c;
+      this._wire(c, g);
+    }
+
+    _freeSeat() {
+      for (let s = 1; s < this.max; s++) if (!this.guests.some((g) => g.seat === s)) return s;
+      return -1;
     }
 
     join(code) {
+      this.role = 'guest';
       code = String(code || '').toUpperCase().replace(/[^A-Z]/g, '');
       return loadPeer().then(() => {
         const peer = this.peer = new window.Peer();
         peer.on('open', () => {
           this.rel = peer.connect(PREFIX + code, { label: 'rel', reliable: true, serialization: 'json' });
           this.fast = peer.connect(PREFIX + code, { label: 'fast', reliable: false, serialization: 'json' });
-          this._wire(this.rel); this._wire(this.fast);
+          this._wire(this.rel, null); this._wire(this.fast, null);
         });
         peer.on('error', (e) => this._fail(e));
       });
     }
 
-    _wire(c) {
+    // g: the guest record on the host side, null on a guest.
+    _wire(c, g) {
       c.on('open', () => {
         // Marked here: PeerJS can announce 'open' before its own flag is set.
         c.up = true;
-        if (this.rel && this.fast && this.rel.up && this.fast.up && !this.open && !this.closed) {
+        if (g) {
+          if (g.rel && g.fast && g.rel.up && g.fast.up && !g.open && !this.closed && this.guests.includes(g)) {
+            g.open = true;
+            g.heard = performance.now();
+            this.open = true;
+            this._beat();
+            this.on.join(g.seat, g);
+          }
+        } else if (this.rel && this.fast && this.rel.up && this.fast.up && !this.open && !this.closed) {
           this.open = true;
           this.heard = performance.now();
           // Once both channels stand, the broker is no longer needed.
           this.on.ready();
-          this.timer = setInterval(() => {
-            this.send({ t: 'ping' }, true);
-            if (performance.now() - this.heard > 6000) this.close('The other player stopped answering.');
-          }, 1000);
+          this._beat();
         }
       });
       c.on('data', (m) => {
-        this.heard = performance.now();
+        if (g) g.heard = performance.now(); else this.heard = performance.now();
         if (!m || typeof m !== 'object' || m.t === 'ping') return;
-        if (m.t === 'bye') { this.close('The other player left.'); return; }
+        if (m.t === 'bye') { if (g) this._drop(g, 'The other player left.'); else this.close('The host left.'); return; }
         if (m.t === 'full') { this.close('That room just filled up. Pick another one.'); return; }
-        this.on.message(m);
+        if (g) this.on.message(m, g.seat); else this.on.message(m);
       });
-      c.on('close', () => { c.up = false; this.close('The other player left.'); });
-      c.on('error', () => this.close('The connection broke.'));
+      c.on('close', () => { c.up = false; if (g) this._drop(g, 'The other player left.'); else this.close('The host left.'); });
+      c.on('error', () => { if (g) this._drop(g, 'The connection broke.'); else this.close('The connection broke.'); });
+    }
+
+    // One heartbeat for every open connection: ping, and give up on a silent one.
+    _beat() {
+      if (this.timer) return;
+      this.timer = setInterval(() => {
+        const now = performance.now();
+        if (this.role === 'host') {
+          for (const g of this.guests.slice()) {
+            if (!g.open) continue;
+            this.send({ t: 'ping' }, true, g.seat);
+            if (now - g.heard > 6000) this._drop(g, 'The other player stopped answering.');
+          }
+        } else {
+          this.send({ t: 'ping' }, true);
+          if (now - this.heard > 6000) this.close('The host stopped answering.');
+        }
+      }, 1000);
+    }
+
+    // Host: one guest is gone; the match carries on with the rest.
+    _drop(g, why) {
+      const i = this.guests.indexOf(g);
+      if (i < 0) return;
+      this.guests.splice(i, 1);
+      const was = g.open;
+      g.open = false;
+      for (const c of [g.rel, g.fast]) { if (c) { c.up = false; setTimeout(() => { try { c.close(); } catch (e) { /* gone */ } }, 60); } }
+      this.open = this.guests.some((q) => q.open);
+      if (was) this.on.leave(g.seat, why, g);
     }
 
     _fail(e) {
@@ -30566,9 +30923,15 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       this.close(why);
     }
 
-    // reliable: the ordered channel; otherwise the fast one.
-    send(m, reliable) {
-      const c = reliable ? this.rel : this.fast;
+    // reliable: the ordered channel; otherwise the fast one. On the host: to every guest, or only
+    // to the guest in seat `seat`.
+    send(m, reliable, seat) {
+      if (this.role === 'host') {
+        for (const g of this.guests) if (g.open && (seat === undefined || g.seat === seat)) this._tx(reliable ? g.rel : g.fast, m, reliable);
+      } else this._tx(reliable ? this.rel : this.fast, m, reliable);
+    }
+
+    _tx(c, m, reliable) {
       if (!c || !c.up) return;
       // Testing aid: Link.drop (0..1) throws away that share of fast-channel messages.
       if (!reliable && Link.drop && Math.random() < Link.drop) return;
@@ -30580,6 +30943,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       if (this.open) this.send({ t: 'bye' }, true);
       this.open = false;
       this.closed = true;
+      clearInterval(this.timer);
       try { if (this.peer) this.peer.destroy(); } catch (e) { /* gone */ }
     }
 
@@ -30604,7 +30968,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
   const SUPABASE_URL = 'https://kytbthmjithwlkcovctt.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_G9_ZbY2NE8RQKXamkuGUtg_eKo600xN';
   const LOBBY = 'roundhouse-lobby-v1';
-  const LOBBY_VERSION = 1;
+  // 2: rooms hold two to four players (older pages only know rooms of two, so they do not see these).
+  const LOBBY_VERSION = 2;
 
   let sbLoading = null;
   function loadSupabase() {
@@ -30671,7 +31036,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         if (!e) continue;
         people++;
         if (key === this.id || !e.code || !e.open || e.v !== LOBBY_VERSION) continue;
-        rooms.push({ key, code: String(e.code), name: String(e.name || 'Someone').slice(0, 20), map: String(e.map || ''), at: Number(e.at) || Date.now() });
+        const max = Math.min(4, Math.max(2, Number(e.max) || 2));
+        rooms.push({ key, code: String(e.code), name: String(e.name || 'Someone').slice(0, 20), map: String(e.map || ''), at: Number(e.at) || Date.now(), n: Math.min(max, Math.max(1, Number(e.n) || 1)), max });
       }
       // Longest waiting first: they have been patient.
       rooms.sort((a, b) => a.at - b.at);
@@ -30702,7 +31068,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
   const MOVE_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'aim', 'pitch', 'walk', 'stride', 'ground', 'dashT', 'dashCd', 'dashX', 'dashY', 'dashHeld', 'jumpBuf', 'jumpHeld', 'coyote', 'ads', 'flyT'];
   const r3 = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 1000) / 1000 : v);
 
-  function snapshot(game, ack) {
+  // acks[seat]: the newest control report of that seat's guest that the host has applied.
+  function snapshot(game, acks) {
     const players = game.players.map((p) => {
       const o = P_KEYS.map((k) => r3(p[k]));
       const pack = (w) => (w ? [w.type, w.ammo, w.mag] : null);
@@ -30712,13 +31079,13 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     const items = game.pickups.map((k) => [k.id, r3(k.x), r3(k.y), k.item, k.active ? 1 : 0, r3(k.timer), k.dropped ? 1 : 0, k.gone ? 1 : 0, k.center ? 1 : 0, k.ammo, k.mag, r3(k.ttl), r3(k.wait)]);
     const props = game.crates.concat(game.barrels).map((o) => (o.dead ? 1 : 0));
     const tt = game.turntable;
-    return { t: 'st', ack, time: r3(game.time), over: game.over, winner: game.winner, players, shots, items, props,
+    return { t: 'st', ack: acks, time: r3(game.time), over: game.over, winner: game.winner, players, shots, items, props,
       tt: [r3(tt.angle), r3(tt.from), r3(tt.to), tt.state, Number.isFinite(tt.t) ? r3(tt.t) : -1, tt.turns],
       hz: game.hazardsPack ? game.hazardsPack() : null, veh: game.vehPack ? game.vehPack() : null, ld: game.leaderPack ? game.leaderPack() : null };
   }
 
-  // Writes a snapshot into the guest's copy of the match. Player `skip` keeps its own
-  // movement (the caller reconciles it).
+  // Writes a snapshot into the guest's copy of the match. The guest's own movement is
+  // reconciled by the caller afterwards.
   function applySnapshot(game, s) {
     game.time = s.time; game.over = s.over; game.winner = s.winner;
     s.players.forEach(([o, w, d], i) => {
@@ -30789,10 +31156,13 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
 
     let difficulty = store.get('difficulty', 'hard');
     if (!RH.SKILLS[difficulty]) difficulty = 'hard';
-    let split = store.get('split', 'side') === 'stacked' ? 'stacked' : 'side';
     let look = RH.clamp(Number(store.get('look', '1')) || 1, 0.3, 2.5);
     sound.on = store.get('sound', 'on') === 'on';
 
+    // Solo: how many bots (1 to 3) you face.
+    let botCount = RH.clamp(Math.floor(Number(store.get('bots', '1'))) || 1, 1, 3);
+    // Online: how many seats a room you host has (2 to 4).
+    let seats = RH.clamp(Math.floor(Number(store.get('seats', '2'))) || 2, 2, 4);
     let game, bots, mode = 'attract', screen = 'menu', overAt = 0, names = ['', ''], botsHeld = false;
     let seed = (performance.timeOrigin | 0) >>> 0;
     const keys = new Set(), tapped = new Set();
@@ -30801,30 +31171,41 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     // Queued wheel switches; each is fed to the sim as one press with a release step after it.
     let wheelAcc = 0, wheelQ = 0, wheelOn = false;
     // What each player last touched: aim help is for sticks and keys, not the mouse.
-    const onPad = [false, false];
+    const onPad = [false];
 
-    // Online: 'host' runs the match as player 0, 'guest' is player 1 and draws the host's reports.
-    let link = null, remoteName = '';
+    // Online: 'host' runs the match as player 0 (the guests are seats 1 to 3, bots take over a seat
+    // whose guest leaves); a 'guest' plays its seat and draws the host's reports.
+    let link = null, mySeat = 0;
     const online = () => mode === 'host' || mode === 'guest';
-    const viewIds = () => (mode === '2p' ? [0, 1] : mode === '1p' || mode === 'host' ? [0] : mode === 'guest' ? [1] : []);
+    const viewIds = () => (mode === '1p' || mode === 'host' ? [0] : mode === 'guest' ? [mySeat] : []);
 
     function resize() {
       view.resize(canvas.clientWidth, canvas.clientHeight);
-      hud.layout(view.rects(Math.max(1, viewIds().length), split === 'stacked'));
+      hud.layout(view.rects(1));
     }
     window.addEventListener('resize', resize);
 
-    function newGame(next) {
+    // cfg: online matches bring their roster, { names: [...every seat's name], seat: your own seat }.
+    function newGame(next, cfg) {
       mode = next;
       seed = (seed + 7919) >>> 0;
-      game = new RH.Game(arena, { seed, toWin: mode === 'attract' ? 99 : 7 });
+      cfg = cfg || {};
+      const count = next === '1p' ? 1 + botCount : (next === 'host' || next === 'guest') && cfg.names ? RH.clamp(cfg.names.length, 2, 4) : 2;
+      mySeat = next === 'guest' ? RH.clamp(cfg.seat | 0, 1, count - 1) : 0;
+      game = new RH.Game(arena, { seed, toWin: mode === 'attract' ? 99 : RH.toWinFor(count), count });
       game.guest = mode === 'guest';
       if (mode === 'attract') bots = [new RH.Bot(game, nav, 0, 'hard', seed + 1), new RH.Bot(game, nav, 1, 'hard', seed + 2)];
-      else bots = mode === '1p' ? [null, new RH.Bot(game, nav, 1, difficulty, seed + 3)] : [null, null];
-      names = mode === '1p' ? ['You', 'Bot'] : mode === 'host' ? ['You', remoteName || 'Guest'] : mode === 'guest' ? [remoteName || 'Host', 'You'] : ['Player 1', 'Player 2'];
+      else if (mode === '1p') bots = game.players.map((p) => (p.id ? new RH.Bot(game, nav, p.id, difficulty, seed + 2 + p.id) : null));
+      // Online: a seat nobody sits in is played by a bot (a guest who left before a rematch).
+      else if (mode === 'host') bots = game.players.map((p) => (p.id && cfg.bot && cfg.bot[p.id] ? new RH.Bot(game, nav, p.id, difficulty, seed + 2 + p.id) : null));
+      else bots = game.players.map(() => null);
+      names = mode === '1p' ? game.players.map((p) => (p.id === 0 ? 'You' : botCount === 1 ? 'Bot' : 'Bot ' + p.id))
+        : cfg.names ? cfg.names.slice(0, count) : ['Bot', 'Bot'];
       resetNet();
+      if (mode === 'host') for (const p of game.players) if (p.id && !bots[p.id]) remote.by[p.id] = { q: [], last: 0, heard: 0, ack: 0 };
       view.reset();
-      hud.setup(viewIds().map((id) => ({ id, name: names[id], swapKey: id === 0 || online() ? 'E' : "'", switchKey: id === 0 || online() ? 'Q' : ']' })));
+      hud.setup(viewIds().map((id) => ({ id, name: names[id], swapKey: 'E', switchKey: 'Q' })));
+      buildScore();
       resize();
       overAt = 0;
     }
@@ -30882,6 +31263,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     function resume() { show('play'); lock(); }
     function toMenu(why) {
       if (link) { const l = link; link = null; l.close(); }
+      hostSeats = null;
       endHosting();
       $('notice').textContent = typeof why === 'string' ? why : '';
       $('notice').hidden = typeof why !== 'string' || !why;
@@ -30906,7 +31288,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       if (screen !== 'play' || e.metaKey || e.altKey) return;
       // Windows can lose the release of one Shift while the other is down.
       if (!e.shiftKey) { keys.delete('ShiftLeft'); keys.delete('ShiftRight'); }
-      onPad[mode === '2p' && /^(Arrow|Enter|NumpadEnter|Comma|Period|Slash|Quote|Semicolon|BracketRight|ShiftRight|Page)/.test(e.code) ? 1 : 0] = false;
+      onPad[0] = false;
       if (GAME_KEYS.has(e.code)) e.preventDefault();
       if (!e.repeat) tapped.add(e.code);
       keys.add(e.code);
@@ -30982,39 +31364,40 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       return padList;
     }
 
-    // One pad goes to player 2; with two, one each. Alone, any pad is yours.
-    function padFor(id) {
-      const list = pads();
-      if (mode === '1p' || online()) return list[0];
-      if (list.length >= 2) return list[id];
-      return id === 1 ? list[0] : undefined;
-    }
+    // Any pad is yours.
+    function padFor() { return pads()[0]; }
 
-    // Where the sights need to be to hit the other player, if they can be seen.
+    // Where the sights need to be to hit another player, if one can be seen: of everyone in
+    // sight, the one the sights are already closest to.
     function target(id) {
-      const me = game.players[id], foe = game.players[1 - id];
-      if (!me.alive || !foe.alive) return null;
-      const d = RH.hypot(foe.x - me.x, foe.y - me.y);
-      if (d > 1500 || d < 1) return null;
-      const eye = me.z + RH.EYE;
-      const chest = [50, 64, 30].find((h) => game.clear3(me.x, me.y, eye, foe.x, foe.y, foe.z + h));
-      if (chest === undefined) return null;
-      const w = RH.WEAPONS[game.weaponOf(me)];
-      const t = w.speed ? d / w.speed : 0;
-      const x = foe.x + foe.vx * t * 0.7, y = foe.y + foe.vy * t * 0.7;
-      return { yaw: Math.atan2(y - me.y, x - me.x), pitch: Math.atan2(foe.z + chest - 6 - eye, d), d };
+      const me = game.players[id];
+      if (!me.alive) return null;
+      let best = null, bestOff = Infinity;
+      for (const foe of game.players) {
+        if (foe.id === id || !foe.alive) continue;
+        const d = RH.hypot(foe.x - me.x, foe.y - me.y);
+        if (d > 1500 || d < 1) continue;
+        const eye = me.z + RH.EYE;
+        const chest = [50, 64, 30].find((h) => game.clear3(me.x, me.y, eye, foe.x, foe.y, foe.z + h));
+        if (chest === undefined) continue;
+        const w = RH.WEAPONS[game.weaponOf(me)];
+        const t = w.speed ? d / w.speed : 0;
+        const x = foe.x + foe.vx * t * 0.7, y = foe.y + foe.vy * t * 0.7;
+        const yaw = Math.atan2(y - me.y, x - me.x), off = Math.abs(RH.wrapAngle(yaw - me.input.aim));
+        if (off < bestOff) { bestOff = off; best = { yaw, pitch: Math.atan2(foe.z + chest - 6 - eye, d), d }; }
+      }
+      return best;
     }
 
     function humanInput(id, dt) {
       const p = game.players[id], inp = p.input;
       const pad = padFor(id);
-      let fwd = 0, side = 0, turn = 0, tilt = 0, fire = false, dash = false, jump = false, swap = false, ads = false, reload = false, cycle = false, slot1 = false, slot2 = false;
+      let fwd = 0, side = 0, turn = 0, fire = false, dash = false, jump = false, swap = false, ads = false, reload = false, cycle = false, slot1 = false, slot2 = false;
       // Turning slows as the sights zoom in.
       // In a machine (src/vehicles.js) the look speed is the machine's; jets may look straight up.
       const inVeh = p.veh >= 0 && game.vehLookScale;
       const fine = inVeh ? game.vehLookScale(p) : 1 + (RH.WEAPONS[game.weaponOf(p)].zoom - 1) * p.ads;
       const pmax = inVeh ? 1.5 : 1.25;
-      const keyboard2 = mode === '2p' && id === 1;
       if (id === 0 || online()) {
         fwd = axis(['KeyS'], ['KeyW']);
         side = axis(['KeyA'], ['KeyD']);
@@ -31036,18 +31419,6 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         const [mdx, mdy] = takeMouse();
         inp.aim = RH.wrapAngle(inp.aim + mdx * MOUSE_RAD * look * fine);
         inp.pitch = RH.clamp(inp.pitch - mdy * MOUSE_RAD * look * fine, -pmax, pmax);
-      } else if (keyboard2) {
-        fwd = axis(['ArrowDown'], ['ArrowUp']);
-        turn = axis(['ArrowLeft'], ['ArrowRight']);
-        side = axis(['Comma'], ['Period']);
-        tilt = axis(['PageDown'], ['PageUp']);
-        fire = held('Enter', 'NumpadEnter');
-        jump = held('ShiftRight');
-        dash = held('Slash');
-        swap = held('Quote');
-        ads = held('Semicolon');
-        reload = swap;
-        cycle = held('BracketRight');
       }
 
       let stickAim = false;
@@ -31055,7 +31426,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         const curve = (v) => (Math.abs(v || 0) < 0.16 ? 0 : v);
         const lx = curve(pad.axes[0]), ly = curve(pad.axes[1]), rx = curve(pad.axes[2]), ry = curve(pad.axes[3]);
         const b = (i) => !!(pad.buttons[i] && pad.buttons[i].pressed);
-        if (lx || ly || rx || ry || pad.buttons.some((x) => x.pressed)) onPad[online() ? 0 : id] = true;
+        if (lx || ly || rx || ry || pad.buttons.some((x) => x.pressed)) onPad[0] = true;
         if (lx || ly) { side = lx; fwd = -ly; }
         if (rx || ry) {
           stickAim = true;
@@ -31072,21 +31443,19 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       }
 
       if (turn) inp.aim = RH.wrapAngle(inp.aim + turn * 2.9 * fine * dt);
-      if (tilt) inp.pitch = RH.clamp(inp.pitch + tilt * 1.6 * dt, -pmax, pmax);
 
       // Sticks and keys get help holding the sights on a target.
-      const stick = !!pad && onPad[online() ? 0 : id];
-      const keys2 = keyboard2 && !stick;
-      const helped = stick || keyboard2;
+      const stick = !!pad && onPad[0];
+      const helped = stick;
       if (helped && p.alive && !inVeh) {
         const t = target(id);
         const off = t ? Math.abs(RH.wrapAngle(t.yaw - inp.aim)) : 9;
-        const cone = keys2 ? 0.42 : 0.16;
+        const cone = 0.16;
         if (t && off < cone) {
-          const pull = (keys2 ? 4.2 : stickAim || fire ? 1.3 : 0.6) * dt;
+          const pull = (stickAim || fire ? 1.3 : 0.6) * dt;
           inp.aim = RH.wrapAngle(inp.aim + RH.clamp(RH.wrapAngle(t.yaw - inp.aim), -pull, pull));
           inp.pitch += RH.clamp(t.pitch - p.punchP * 0.7 - inp.pitch, -pull, pull);
-        } else if (keys2 && !tilt) inp.pitch += RH.clamp(-inp.pitch, -1.5 * dt, 1.5 * dt);
+        }
       }
 
       const c = Math.cos(inp.aim), s = Math.sin(inp.aim);
@@ -31097,16 +31466,51 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     }
 
     // ---------- score line ----------
+    // Two players: score, the names with the target between them, score. More: one coloured
+    // plate per player (name over score) and the target underneath.
     let shown = '';
+    const scoreEl = $('score');
+    let scoreCells = [];
+    function buildScore() {
+      const n = game.players.length;
+      shown = '';
+      scoreEl.textContent = '';
+      scoreEl.classList.toggle('crowd', n > 2);
+      const cell = (id) => {
+        const b = document.createElement('b');
+        b.style.setProperty('--c', `var(--p${id + 1})`);
+        const nm = document.createElement('small');
+        const sc = document.createElement('i');
+        b.append(nm, sc);
+        if (viewIds().includes(id) && viewIds().length === 1 && n > 2) b.classList.add('me');
+        return { b, nm, sc };
+      };
+      scoreCells = game.players.map((p) => cell(p.id));
+      const mid = document.createElement('span');
+      mid.id = 'scoremid';
+      if (n === 2) {
+        scoreEl.append(scoreCells[0].b, mid, scoreCells[1].b);
+        scoreCells.forEach((c) => c.nm.hidden = true);
+      } else {
+        for (const c of scoreCells) scoreEl.appendChild(c.b);
+        scoreEl.appendChild(mid);
+      }
+      scoreEl.dataset.n = String(n);
+    }
     function scoreboard() {
-      const a = game.players[0].score, b = game.players[1].score;
-      const key = `${a}|${b}|${mode}`;
+      const scores = game.players.map((p) => p.score);
+      const key = `${scores.join('|')}|${mode}|${names.join('|')}`;
       if (key === shown) return;
       shown = key;
-      $('s0').textContent = a;
-      $('s1').textContent = b;
-      $('n0').textContent = names[0];
-      $('n1').textContent = names[1];
+      scoreCells.forEach((c, i) => { c.sc.textContent = scores[i]; c.nm.textContent = names[i]; });
+      const mid = $('scoremid');
+      if (game.players.length === 2) {
+        mid.innerHTML = '';
+        const a = document.createElement('em'), b = document.createElement('em');
+        a.style.fontStyle = b.style.fontStyle = 'normal';
+        a.textContent = names[0]; b.textContent = names[1];
+        mid.append(a, ` · first to ${game.toWin} · `, b);
+      } else mid.textContent = `first to ${game.toWin}`;
     }
 
     // A pad alone can start a match and rematch: A or Start presses, the d-pad moves.
@@ -31129,16 +31533,17 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     }
 
     // ---------- online ----------
-    // Host: the guest's newest controls, fed to player 1 one report per sim step.
-    // Guest: its own inputs kept until the host confirms them, snapshots for the other fighter.
+    // Host: each guest's newest controls, fed to its fighter one report per sim step.
+    // Guest: its own inputs kept until the host confirms them, snapshots for the other fighters.
     const EDGES = 0b111111101; // fire, dash, jump, swap, reload, cycle, slot 1, slot 2: a press must never be lost
     const OWN = new Set(['jump', 'land', 'step', 'dash']);
     const INTERP = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'walk'];
-    const remote = { q: [], last: 0, heard: 0, ack: 0 };
+    // remote.by[seat]: the controls queue of the guest in that seat (host only).
+    const remote = { by: {} };
     const guest = { hist: [], seq: 0, snaps: [], events: [], latest: null, err: [0, 0, 0], was: false, view: null };
     let outbox = [], sendT = 0;
     function resetNet() {
-      remote.q.length = 0; remote.last = 0; remote.heard = 0; remote.ack = 0;
+      remote.by = {};
       guest.hist.length = 0; guest.snaps.length = 0; guest.events.length = 0; guest.latest = null;
       guest.err = [0, 0, 0]; guest.was = false; guest.view = null;
       outbox = []; sendT = 0;
@@ -31146,22 +31551,25 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     const quietInput = (inp) => Object.assign(inp, { mx: 0, my: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false, slot1: false, slot2: false });
 
     function hostRemoteInput() {
-      const inp = game.players[1].input;
-      if (performance.now() - remote.heard > 300) { quietInput(inp); return; }
-      if (!remote.q.length) return;
-      let edge = 0;
-      while (remote.q.length > 2) edge |= remote.q.shift().b;
-      const m = remote.q.shift();
-      inp.aim = m.a; inp.pitch = m.p; inp.mx = m.mx; inp.my = m.my;
-      // How late the guest sees this fighter (its delay plus the trip here): its shots are judged there.
-      game.players[1].lag = typeof m.vt === 'number' ? RH.clamp(game.time - m.vt, 0, 0.35) : 0;
-      RH.unpackButtons(m.b | (edge & EDGES), inp);
-      remote.ack = m.s;
+      for (const key of Object.keys(remote.by)) {
+        const seat = Number(key), r = remote.by[key];
+        const p = game.players[seat], inp = p.input;
+        if (performance.now() - r.heard > 300) { quietInput(inp); continue; }
+        if (!r.q.length) continue;
+        let edge = 0;
+        while (r.q.length > 2) edge |= r.q.shift().b;
+        const m = r.q.shift();
+        inp.aim = m.a; inp.pitch = m.p; inp.mx = m.mx; inp.my = m.my;
+        // How late that guest sees the other fighters (its delay plus the trip here): its shots are judged there.
+        p.lag = typeof m.vt === 'number' ? RH.clamp(game.time - m.vt, 0, 0.35) : 0;
+        RH.unpackButtons(m.b | (edge & EDGES), inp);
+        r.ack = m.s;
+      }
     }
 
     function guestStep(dt) {
-      const p = game.players[1], inp = p.input;
-      if (screen === 'play') humanInput(1, dt); else quietInput(inp);
+      const p = game.players[mySeat], inp = p.input;
+      if (screen === 'play') humanInput(mySeat, dt); else quietInput(inp);
       const r = { s: ++guest.seq, dt, a: inp.aim, p: inp.pitch, mx: inp.mx, my: inp.my, b: RH.packButtons(inp), vt: guest.view };
       guest.hist.push(r);
       if (guest.hist.length > 300) guest.hist.shift();
@@ -31179,16 +31587,22 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
 
     // Takes the host's newest word, then replays the inputs it has not seen yet.
     function reconcile(s) {
-      const p = game.players[1], inp = p.input;
+      const p = game.players[mySeat], inp = p.input;
       const bx = p.x, by = p.y, bz = p.z;
       const live = Object.assign({}, inp);
       RH.netApply(game, s);
-      const f = game.players[0], o = {};
-      for (const k of INTERP) o[k] = f[k];
-      o.aim = f.aim; o.pitch = f.pitch; o.stride = f.stride; o.alive = f.alive; o.time = s.time;
-      guest.snaps.push({ at: performance.now(), o });
+      // Every other fighter's pose, kept for drawing them a little in the past.
+      const o = game.players.map((f) => {
+        if (f.id === mySeat) return null;
+        const q = {};
+        for (const k of INTERP) q[k] = f[k];
+        q.aim = f.aim; q.pitch = f.pitch; q.stride = f.stride; q.alive = f.alive;
+        return q;
+      });
+      guest.snaps.push({ at: performance.now(), time: s.time, o });
       if (guest.snaps.length > 40) guest.snaps.shift();
-      while (guest.hist.length && guest.hist[0].s <= s.ack) guest.hist.shift();
+      const ack = Array.isArray(s.ack) ? s.ack[mySeat] | 0 : 0;
+      while (guest.hist.length && guest.hist[0].s <= ack) guest.hist.shift();
       if (!p.alive || !guest.was) {
         // Dead, or just back: take the host's place and facing as they are.
         if (p.alive) { inp.aim = live.aim = p.aim; inp.pitch = live.pitch = p.pitch; }
@@ -31209,58 +31623,125 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       if (p.alive) { p.aim = inp.aim; p.pitch = RH.clamp(inp.pitch, -1.5, 1.5); }
     }
 
-    // The other fighter is drawn 100 ms in the past, between two snapshots.
-    const shown0 = {};
+    // The other fighters are drawn 100 ms in the past, between two snapshots.
     function interpolate(now) {
-      const list = guest.snaps, at = now - 100, f = game.players[0];
+      const list = guest.snaps, at = now - 100;
       if (list.length < 2) return;
       let i = list.length - 2;
       while (i > 0 && list[i].at > at) i--;
       const a = list[i], b = list[i + 1];
       const k = RH.clamp((at - a.at) / Math.max(1, b.at - a.at), 0, 1);
-      const A = a.o, B = b.o;
       // The host's clock at the moment drawn: sent with every input so the host can rewind to it.
-      if (typeof A.time === 'number' && typeof B.time === 'number') guest.view = A.time + (B.time - A.time) * k;
-      if (!A.alive || !B.alive || RH.hypot(B.x - A.x, B.y - A.y) > 200) return;
-      for (const key of INTERP) f[key] = A[key] + (B[key] - A[key]) * k;
-      f.aim = RH.wrapAngle(A.aim + RH.wrapAngle(B.aim - A.aim) * k);
-      f.pitch = A.pitch + (B.pitch - A.pitch) * k;
-      let ds = B.stride - A.stride;
-      if (ds < -0.5) ds += 1; else if (ds > 0.5) ds -= 1;
-      f.stride = (((A.stride + ds * k) % 1) + 1) % 1;
-      for (const key of INTERP) shown0[key] = f[key];
+      if (typeof a.time === 'number' && typeof b.time === 'number') guest.view = a.time + (b.time - a.time) * k;
+      for (const f of game.players) {
+        if (f.id === mySeat) continue;
+        const A = a.o[f.id], B = b.o[f.id];
+        if (!A || !B || !A.alive || !B.alive || RH.hypot(B.x - A.x, B.y - A.y) > 200) continue;
+        for (const key of INTERP) f[key] = A[key] + (B[key] - A[key]) * k;
+        f.aim = RH.wrapAngle(A.aim + RH.wrapAngle(B.aim - A.aim) * k);
+        f.pitch = A.pitch + (B.pitch - A.pitch) * k;
+        let ds = B.stride - A.stride;
+        if (ds < -0.5) ds += 1; else if (ds > 0.5) ds -= 1;
+        f.stride = (((A.stride + ds * k) % 1) + 1) % 1;
+      }
     }
 
-    function onMessage(m) {
-      if (mode === 'host' || (link && link.role === 'host')) {
-        if (m.t === 'in' && m.s > remote.last) {
-          const missed = Math.min(m.s - remote.last - 1, 3);
-          if (remote.last && Array.isArray(m.h)) for (let k = 0; k < missed; k++) m.b |= (m.h[k] | 0) & EDGES;
-          remote.last = m.s; remote.heard = performance.now(); remote.q.push(m);
+    // m: a message from the other side; seat: on the host, which guest sent it.
+    function onMessage(m, seat) {
+      if (link && link.role === 'host') {
+        const r = remote.by[seat];
+        if (m.t === 'in' && r && m.s > r.last) {
+          const missed = Math.min(m.s - r.last - 1, 3);
+          if (r.last && Array.isArray(m.h)) for (let k = 0; k < missed; k++) m.b |= (m.h[k] | 0) & EDGES;
+          r.last = m.s; r.heard = performance.now(); r.q.push(m);
         }
         else if (m.t === 'rematch' && mode === 'host' && game.over) startHosted();
-        else if (m.t === 'hello') { remoteName = cleanName(m.name); if (mode === 'host' && remoteName) names[1] = remoteName; }
+        else if (m.t === 'hello') guestHello(seat, cleanName(m.name));
       } else {
         if (m.t === 'start') {
           sound.wake();
-          remoteName = cleanName(m.name);
           setMap(m.map, true, () => {
-            newGame('guest');
+            newGame('guest', { names: (Array.isArray(m.names) ? m.names : []).map(cleanName), seat: m.seat | 0 });
             show('play');
             lock();
           });
         } else if (m.t === 'st' && mode === 'guest') guest.latest = m;
         else if (m.t === 'ev' && mode === 'guest') {
-          for (const e of m.e) if (!(e.id === 1 && OWN.has(e.type))) guest.events.push(e);
+          for (const e of m.e) if (!(e.id === mySeat && OWN.has(e.type))) guest.events.push(e);
           if (guest.events.length > 600) guest.events.splice(0, guest.events.length - 600);
+        } else if (m.t === 'room' && !online()) {
+          // The host's room filling up, before the match starts.
+          const list = (Array.isArray(m.names) ? m.names : []).map(cleanName);
+          netMsg(`Connected. ${list.length} of ${m.max | 0} in the room: ${list.join(', ')}. Waiting for the host to start…`);
+        } else if (m.t === 'left' && mode === 'guest' && game.players[m.seat | 0]) {
+          // A player left and a bot has their seat.
+          names[m.seat | 0] = cleanName(m.name);
+          shown = '';
         }
       }
     }
 
+    // ---- host: the room and the match ----
+    // hostSeats[seat] = { name, human }: who sits where in the match (seat 0 is the host).
+    let hostSeats = null;
+
+    // A guest has both channels up (they are named by their hello).
+    function guestJoined(seat, g) {
+      if (!link || link.role !== 'host' || hostSeats) return;
+      roomChanged();
+    }
+    function guestHello(seat, name) {
+      if (!link || link.role !== 'host') return;
+      const g = link.guests.find((q) => q.seat === seat);
+      if (!g) return;
+      g.name = name || 'Guest';
+      if (hostSeats && mode === 'host' && game && game.players[seat]) { hostSeats[seat].name = g.name; names[seat] = g.name; shown = ''; }
+      else roomChanged();
+    }
+    // Tells everyone in the room who is there; a full room starts by itself.
+    function roomChanged() {
+      if (!link || link.role !== 'host' || hostSeats) return;
+      const here = link.guests.filter((g) => g.open).sort((a, b) => a.seat - b.seat);
+      const list = [myName].concat(here.map((g) => g.name || 'Guest'));
+      link.send({ t: 'room', names: list, max: link.max }, true);
+      renderRoster(list);
+      publish();
+      if (here.length >= link.max - 1 && here.every((g) => g.name)) startHosted();
+    }
+    // A guest left: before the match its seat opens up again; in a match a bot plays on.
+    function guestLeft(seat, why, g) {
+      if (!link || link.role !== 'host') return;
+      if (!hostSeats) { roomChanged(); return; }
+      const s = hostSeats[seat];
+      if (!s || !s.human) return;
+      s.human = false;
+      s.name = (g && g.name ? g.name : s.name) + ' (bot)';
+      delete remote.by[seat];
+      if (mode === 'host' && game && game.players[seat]) {
+        names[seat] = s.name;
+        shown = '';
+        if (!game.over) { bots[seat] = new RH.Bot(game, nav, seat, difficulty, seed + 20 + seat); game.players[seat].lag = 0; }
+        link.send({ t: 'left', seat, name: s.name }, true);
+      }
+      if (!hostSeats.some((q, i) => i && q.human)) { toMenu('Everyone else left the match.'); }
+    }
+
+    // Starts (or restarts) the match with whoever is in the room.
     function startHosted() {
+      if (!link || link.role !== 'host') return;
       sound.wake();
-      newGame('host');
-      link.send({ t: 'start', map: mapName, name: myName }, true);
+      if (!hostSeats) {
+        // Close the doors, and number the guests 1, 2, 3 in the order they came.
+        link.locked = true;
+        const here = link.guests.filter((g) => g.open).sort((a, b) => a.seat - b.seat);
+        if (!here.length) return;
+        here.forEach((g, i) => { g.seat = i + 1; });
+        hostSeats = [{ name: myName, human: true }].concat(here.map((g) => ({ name: g.name || 'Guest', human: true })));
+        endHosting();
+      }
+      const bot = hostSeats.map((s) => !s.human);
+      newGame('host', { names: hostSeats.map((s) => s.name), bot });
+      for (const g of link.guests) if (g.open) link.send({ t: 'start', map: mapName, names: hostSeats.map((s) => s.name), seat: g.seat }, true, g.seat);
       show('play');
       lock();
     }
@@ -31306,7 +31787,6 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
           if (screen === 'play') humanInput(0, dt);
           else if (mode === 'host') quietInput(game.players[0].input);
           if (mode === 'host') hostRemoteInput();
-          else if (screen === 'play' && mode === '2p') humanInput(1, dt);
           if (!botsHeld) for (const b of bots) if (b) b.update(dt);
           game.step(dt);
           tapped.clear();
@@ -31320,15 +31800,17 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       if (mode === 'host' && link) {
         if (events.length) link.send({ t: 'ev', e: events }, true);
         sendT += real;
-        if (sendT >= 1 / 30) { sendT = Math.min(sendT - 1 / 30, 1 / 30); link.send(RH.netSnapshot(game, remote.ack)); }
+        if (sendT >= 1 / 30) { sendT = Math.min(sendT - 1 / 30, 1 / 30); link.send(RH.netSnapshot(game, game.players.map((p) => (remote.by[p.id] ? remote.by[p.id].ack : 0)))); }
       }
       if (game.over && (screen === 'play' || (online() && screen === 'pause'))) {
         overAt += real;
         if (overAt > 1.6) {
           const w = game.winner;
-          $('winner').textContent = online() ? (viewIds()[0] === w ? 'You win' : 'You lose') : mode === '1p' ? (w === 0 ? 'You win' : 'Bot wins') : `Player ${w + 1} wins`;
+          const you = viewIds().length === 1 ? viewIds()[0] : -1, many = game.players.length > 2;
+          $('winner').textContent = you === w ? 'You win' : online() || mode === '1p' ? (many ? `${names[w]} wins` : 'You lose') : `Player ${w + 1} wins`;
+          if (mode === '1p' && !many && w !== 0) $('winner').textContent = 'Bot wins';
           $('winner').style.color = RH.TEAM[w].main;
-          $('final').textContent = `${game.players[0].score} – ${game.players[1].score}`;
+          $('final').textContent = game.players.map((p) => p.score).join(' – ');
           $('rematch').textContent = 'Rematch';
           $('rematch').disabled = false;
           show('over');
@@ -31347,16 +31829,16 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         interpolate(now);
         const e = guest.err, k = Math.exp(-real * 12);
         e[0] *= k; e[1] *= k; e[2] *= k;
-        const p = game.players[1];
+        const p = game.players[mySeat];
         ex = e[0]; ey = e[1]; ez = e[2];
         p.x += ex; p.y += ey; p.z += ez;
       }
       sound.consume(game.events, arena.w, mode === 'attract', screen === 'play' ? viewIds() : [], game);
       sound.engines(game, screen === 'play' || online() ? viewIds() : [], arena.w, running);
       hud.consume(game, names);
-      view.render(game, viewIds(), split === 'stacked', running ? real : 0);
+      view.render(game, viewIds(), running ? real : 0);
       hud.update(game, view, running ? real : 0);
-      if (mode === 'guest') { const p = game.players[1]; p.x -= ex; p.y -= ey; p.z -= ez; }
+      if (mode === 'guest') { const p = game.players[mySeat]; p.x -= ex; p.y -= ey; p.z -= ez; }
       scoreboard();
       if (screen === 'menu') onAir();
       game.events = [];
@@ -31444,9 +31926,14 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     for (const b of document.querySelectorAll('[data-map]')) b.addEventListener('click', () => setMap(b.dataset.map));
     choose('map', mapName);
     for (const b of document.querySelectorAll('[data-skill]')) b.addEventListener('click', () => { difficulty = b.dataset.skill; store.set('difficulty', difficulty); choose('skill', difficulty); });
-    for (const b of document.querySelectorAll('[data-split]')) b.addEventListener('click', () => { split = b.dataset.split; store.set('split', split); choose('split', split); resize(); });
+    // Solo: one to three bots. Online: how many seats a room you host has.
+    const botsNote = () => { $('solosub').textContent = botCount === 1 ? 'Against a bot' : `Against ${botCount} bots`; };
+    for (const b of document.querySelectorAll('[data-bots]')) b.addEventListener('click', () => { botCount = Number(b.dataset.bots); store.set('bots', String(botCount)); choose('bots', String(botCount)); botsNote(); });
+    for (const b of document.querySelectorAll('[data-seats]')) b.addEventListener('click', () => { seats = Number(b.dataset.seats); store.set('seats', String(seats)); choose('seats', String(seats)); });
+    choose('bots', String(botCount));
+    choose('seats', String(seats));
+    botsNote();
     choose('skill', difficulty);
-    choose('split', split);
     // Look speed: fine steps and the number beside the slider, so a setting can be found again.
     const lookSliders = Array.from(document.querySelectorAll('.look'));
     const lookShown = lookSliders.map((slider) => {
@@ -31517,7 +32004,6 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       } catch (e) { /* not allowed in this frame */ }
     });
     $('one').addEventListener('click', () => play('1p'));
-    $('two').addEventListener('click', () => play('2p'));
     $('resume').addEventListener('click', resume);
     $('rematch').addEventListener('click', () => {
       if (mode === 'host') startHosted();
@@ -31549,7 +32035,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     const lobby = RH.Lobby ? new RH.Lobby() : null;
     function publish() {
       if (!lobby) return;
-      lobby.set(hosting ? { name: myName, code: hosting.code, map: mapName, open: true, at: hosting.at } : { name: myName });
+      const n = hosting && link && link.role === 'host' ? 1 + link.guests.filter((g) => g.open).length : 1;
+      lobby.set(hosting ? { name: myName, code: hosting.code, map: mapName, open: n < hosting.seats, at: hosting.at, n, max: hosting.seats } : { name: myName });
     }
     function endHosting() {
       if (!hosting) return;
@@ -31557,6 +32044,27 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       publish();
       $('hosting').hidden = true;
       $('netactions').hidden = false;
+    }
+    // The waiting room: who is in so far, and a Start button once there are two.
+    function renderRoster(list) {
+      if (!hosting) return;
+      const here = list || [myName];
+      $('roomtitle').textContent = here.length < 2 ? 'Waiting for players' : `${here.length} of ${hosting.seats} here`;
+      const ul = $('roster');
+      ul.textContent = '';
+      for (let i = 0; i < hosting.seats; i++) {
+        const li = document.createElement('li');
+        const dot = document.createElement('u');
+        dot.style.background = `var(--p${i + 1})`;
+        li.appendChild(dot);
+        const name = document.createElement('span');
+        name.textContent = i < here.length ? here[i] + (i === 0 ? ' (you)' : '') : 'Open seat';
+        if (i >= here.length) li.className = 'free';
+        li.appendChild(name);
+        ul.appendChild(li);
+      }
+      $('startnow').disabled = here.length < 2;
+      $('startnow').hidden = hosting.seats < 3;
     }
 
     const netMsg = (t) => { $('netmsg').textContent = t; };
@@ -31601,7 +32109,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         btn.type = 'button';
         btn.className = 'room';
         const name = document.createElement('b'); name.textContent = r.name;
-        const map = document.createElement('span'); map.textContent = MAP_LABEL[r.map] || r.map;
+        const map = document.createElement('span'); map.textContent = `${MAP_LABEL[r.map] || r.map} · ${r.n}/${r.max}`;
         const time = document.createElement('time'); time.dataset.at = r.at; time.textContent = waited(r.at);
         const go = document.createElement('em'); go.textContent = 'Join →';
         btn.append(name, map, time, go);
@@ -31636,8 +32144,10 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       if (link) { const l = link; link = null; l.close(); }
       const l = link = new RH.NetLink();
       l.role = role;
-      remoteName = '';
-      l.on.message = (m) => { if (link === l) onMessage(m); };
+      hostSeats = null;
+      l.on.message = (m, seat) => { if (link === l) onMessage(m, seat); };
+      l.on.join = (seat, g) => { if (link === l) guestJoined(seat, g); };
+      l.on.leave = (seat, why, g) => { if (link === l) guestLeft(seat, why, g); };
       l.on.close = (why) => {
         if (link !== l) return;
         link = null;
@@ -31651,16 +32161,12 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       sound.wake();
       const l = newLink('host');
       netMsg(why || 'Opening a room…');
-      l.on.ready = () => {
-        endHosting();
-        l.send({ t: 'hello', name: myName }, true);
-        netMsg('Challenger found.');
-        startHosted();
-      };
+      l.max = seats;
       l.host((code) => {
         if (link !== l) return;
-        hosting = { code, at: Date.now() };
+        hosting = { code, at: Date.now(), seats };
         publish();
+        renderRoster([myName]);
         $('room').textContent = code;
         $('invite').value = location.origin + location.pathname + '?join=' + code;
         $('netactions').hidden = true;
@@ -31675,7 +32181,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       sound.wake();
       const l = newLink('guest');
       netMsg(`Joining ${name || code}…`);
-      l.on.ready = () => { l.send({ t: 'hello', name: myName }, true); netMsg('Connected. Starting…'); };
+      l.on.ready = () => { l.send({ t: 'hello', name: myName }, true); netMsg('Connected. Waiting for the host to start…'); };
       l.join(code).catch((e) => l.close(e.message));
     }
     $('online').addEventListener('click', openOnline);
@@ -31686,6 +32192,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       if (r) joinRoom(r.code, r.name);
       else hostRoom('No open rooms yet, so you are hosting one. The next player to look will find it.');
     });
+    $('startnow').addEventListener('click', () => startHosted());
     $('cancelhost').addEventListener('click', () => {
       if (link) { const l = link; link = null; l.close(); }
       endHosting();
@@ -31733,7 +32240,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         },
       };
     }
-    if (saved && (saved.mode === '1p' || saved.mode === '2p')) {
+    if (saved && saved.mode === '1p') {
       newGame(saved.mode);
       saved.score.forEach((s, i) => { game.players[i].score = Math.min(6, s); });
       show('pause');
