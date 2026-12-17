@@ -622,7 +622,11 @@
       const want = inp.ads && p.dashT <= 0 && p.reload <= 0 && !(p.dance > 0) && !(p.bone > 0);
       p.ads = RH.clamp(p.ads + ((want ? 1 : -1) * dt) / w.adsTime, 0, 1);
       p.bloom *= Math.exp(-dt * 7);
-      const settle = Math.min(1, dt * (this.time - p.shotAt > Math.min(w.rate, 0.4) * 1.15 + 0.03 ? 9 : 1.4));
+      // The sights hold up while firing, then come back down; the change of pace is eased over
+      // a few frames so the recovery has no kink, and the decay is the same at any frame rate.
+      const held = (this.time - p.shotAt - (Math.min(w.rate, 0.4) * 1.15 + 0.03)) / 0.08;
+      const back = held <= 0 ? 0 : held >= 1 ? 1 : held * held * (3 - 2 * held);
+      const settle = 1 - Math.exp(-dt * (1.4 + 7.6 * back));
       p.punchP -= p.punchP * settle;
       p.punchY -= p.punchY * settle;
       if (this.time - p.shotAt > 0.35) p.shots = 0;
