@@ -1,4 +1,4 @@
-// Cameras, the guns in your own hands, split screen and the fly-round behind the menu.
+// Cameras, the guns in your own hands and the fly-round behind the menu.
 (function (RH) {
   'use strict';
 
@@ -580,20 +580,14 @@
     }
 
     // Screen areas in CSS pixels from the top left.
-    rects(count, stacked) {
-      const w = this.w, h = this.h;
-      if (count < 2) return [{ x: 0, y: 0, w, h }];
-      if (stacked) { const a = Math.floor(h / 2) - 1; return [{ x: 0, y: 0, w, h: a }, { x: 0, y: a + 3, w, h: h - a - 3 }]; }
-      const a = Math.floor(w / 2) - 1;
-      return [{ x: 0, y: 0, w: a, h }, { x: a + 3, y: 0, w: w - a - 3, h }];
+    rects() {
+      return [{ x: 0, y: 0, w: this.w, h: this.h }];
     }
 
     // Same areas written into kept objects, for the per-frame render.
-    rectsInto(count, stacked) {
-      const w = this.w, h = this.h, c = this.rectCache, A = c[0], B = c[1];
-      if (count < 2) setRect(A, 0, 0, w, h);
-      else if (stacked) { const a = Math.floor(h / 2) - 1; setRect(A, 0, 0, w, a); setRect(B, 0, a + 3, w, h - a - 3); }
-      else { const a = Math.floor(w / 2) - 1; setRect(A, 0, 0, a, h); setRect(B, a + 3, 0, w - a - 3, h); }
+    rectsInto() {
+      const c = this.rectCache;
+      setRect(c[0], 0, 0, this.w, this.h);
       return c;
     }
 
@@ -1236,7 +1230,7 @@
     }
 
     // ids: which players get a view. None means the attract fly-round.
-    render(game, ids, stacked, dt) {
+    render(game, ids, dt) {
       const renderer = this.renderer, M = RH.M;
       this.time += dt;
       this.adapt(ids.length);
@@ -1319,7 +1313,7 @@
         if (this.glowOn()) this.post.apply(0, 0, 0, this.w, this.h);
         return;
       }
-      const rects = this.rectsInto(ids.length, stacked);
+      const rects = this.rectsInto();
       if (ids.length > 1) {
         renderer.setViewport(0, 0, this.w, this.h);
         renderer.setScissor(0, 0, this.w, this.h);

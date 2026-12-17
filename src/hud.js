@@ -29,10 +29,8 @@
 .pane .cross i { transition: background-color .12s; }
 .pane .cross.hot i { background: #fff; }
 .pane .feed { zoom: var(--hs, 1); position: absolute; top: 146px; left: calc(12px + var(--ix, 0px)); display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
-.pane.right .feed { left: auto; right: calc(12px + var(--ix, 0px)); align-items: flex-end; }
 .pane.narrow .feed, .pane.short .feed { top: 108px; }
 .pane .feed div { white-space: nowrap; background: var(--iron); border-left: 3px solid var(--team); padding: 5px 9px; font: 600 14px/1 var(--ui); letter-spacing: .05em; color: #d8d0c0; text-transform: uppercase; }
-.pane.right .feed div { border-left: 0; border-right: 3px solid var(--team); }
 .pane .feed div.mine { background: rgba(40, 30, 22, .9); }
 .pane .feed b { font: 800 16px/1 var(--display); }
 .pane .feed b.t0 { color: var(--p1); }
@@ -145,9 +143,9 @@
     // list: [{id, name, swapKey}]
     setup(list) {
       this.root.textContent = '';
-      this.panes = list.map((info, index) => {
-        // p0..p3 pick the player's colour; only the second of two split panes flips to the right.
-        const node = el('pane p' + info.id + (list.length > 1 && index === 1 ? ' right' : ''), this.root);
+      this.panes = list.map((info) => {
+        // p0..p3 pick the player's colour.
+        const node = el('pane p' + info.id, this.root);
         const scope = el('scope', node);
         el('', scope, 'i');
         const vig = el('vig', node);
