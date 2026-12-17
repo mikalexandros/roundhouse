@@ -223,7 +223,7 @@
       this.rand = RH.rng(opts.seed || 1234);
       // 2 to 4 fighters, everyone against everyone. The target score grows a little with the crowd.
       const count = RH.clamp(Math.floor(opts.count) || 2, 2, 4);
-      this.toWin = opts.toWin || toWinFor(count);
+      this.toWin = opts.sandbox ? 99999 : opts.toWin || toWinFor(count);
       this.time = 0;
       this.over = false;
       this.winner = -1;
@@ -267,6 +267,23 @@
       this.used = [];
       for (const p of this.players) this.spawn(p, p.id % 2);
       this.used = null;
+      // Sandbox (a hidden menu mode for testing): player 0 cannot be hurt, never runs dry, and every gun,
+      // the Knol and a medkit lie in a grid in front of the spawn, refilling within a second of being taken.
+      this.sandbox = !!opts.sandbox;
+      if (this.sandbox) this.stockSandbox();
+    }
+
+    stockSandbox() {
+      const me = this.players[0];
+      const items = Object.keys(WEAPONS).filter((t) => t !== 'pistol').concat('medkit');
+      const cols = 7, gap = 64;
+      const fx = Math.cos(me.aim), fy = Math.sin(me.aim), sx = -fy, sy = fx;
+      items.forEach((item, i) => {
+        const row = Math.floor(i / cols), col = i % cols;
+        const q = { x: me.x + fx * (130 + row * gap) + sx * (col - (cols - 1) / 2) * gap, y: me.y + fy * (130 + row * gap) + sy * (col - (cols - 1) / 2) * gap, z: 0, veh: -1 };
+        this.collide(q);
+        this.pickups.push({ id: this.nextPickupId++, x: q.x, y: q.y, item, side: 0, loot: false, center: false, active: true, timer: 0, wait: 0, dropped: false, ammo: null, sandbox: true });
+      });
     }
 
     // The other fighters, alive or not.
@@ -484,6 +501,12 @@
         p.respawn -= dt;
         if (p.respawn <= 0) this.spawn(p);
         return;
+      }
+      if (this.sandbox && p.id === 0) {
+        // Always topped up: full health, full magazines.
+        p.hp = 100;
+        for (const w of p.slots) if (w && w.type !== 'knol') { const d = WEAPONS[w.type]; w.ammo = d.ammo; w.mag = d.mag ? Math.min(d.mag, d.ammo) : d.ammo; }
+        p.pistolMag = WEAPONS.pistol.mag;
       }
       p.invuln = Math.max(0, p.invuln - dt);
       p.stun = Math.max(0, p.stun - dt);
@@ -1349,6 +1372,7 @@
     // hit: optional {part, x, y, z} where the body was struck.
     hurt(p, dmg, from, dx, dy, weapon, head, hit) {
       if (this.over || !p.alive || p.invuln > 0) return false;
+      if (this.sandbox && p.id === 0) return false;
       // Bones cannot be hurt: the skeleton is already as dead as it looks.
       if (p.bone > 0) return false;
       p.hp -= dmg;
@@ -1457,7 +1481,7 @@
       k.active = false;
       if (k.dropped) k.gone = true;
       // Refills come at uneven times.
-      else k.timer = k.wait = RESPAWN[k.item] * (0.6 + this.rand() * 0.8);
+      else k.timer = k.wait = k.sandbox ? 0.8 : RESPAWN[k.item] * (0.6 + this.rand() * 0.8);
       this.emit('pickup', { x: k.x, y: k.y, z: 20, item: k.item, id: p.id });
       this.noise(p.x, p.y, p.id, 480);
     }

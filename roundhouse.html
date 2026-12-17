@@ -1601,11 +1601,11 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
   // How many of each optional tier make the roster.
   const PICK = { casual: 2, special: 2 };
   // Odds (percent) that a group's draw comes from each part of the roster.
-  const ODDS = { core: 56, casual: 27, special: 13, outsider: 4 };
+  const ODDS = { core: 46, casual: 29, special: 16, outsider: 9 };
   // The middle spot leans strong: mostly the roster's specials.
   const ODDS_CENTER = { core: 0, casual: 18, special: 70, outsider: 12 };
   // How many refills a group keeps its gun for: [least, most].
-  const STREAK = { core: [2, 4], casual: [2, 3], special: [1, 2], outsider: [1, 1] };
+  const STREAK = { core: [1, 3], casual: [1, 3], special: [1, 2], outsider: [1, 1] };
   const STREAK_CENTER = [1, 3];
 
   const shuffle = (rand, list) => {
@@ -1626,12 +1626,18 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     // spots: the game's pickups that are loot spots (each with side and center), in arena order.
     constructor(rand, spots) {
       this.rand = rand;
+      // Each match leans its own way: the odds are nudged and the roster size varies, so no two feel alike.
+      const jit = (v, spread) => Math.max(1, v * (1 + (rand() * 2 - 1) * spread));
+      this.odds = {}; this.oddsCenter = {};
+      for (const k in ODDS) this.odds[k] = jit(ODDS[k], 0.45);
+      for (const k in ODDS_CENTER) this.oddsCenter[k] = ODDS_CENTER[k] ? jit(ODDS_CENTER[k], 0.3) : 0;
       const casual = shuffle(rand, TIERS.casual), special = shuffle(rand, TIERS.special);
+      const nCasual = 1 + Math.floor(rand() * 3), nSpecial = 1 + Math.floor(rand() * 3);
       this.roster = {
-        core: TIERS.core.slice(),
-        casual: casual.slice(0, PICK.casual),
-        special: special.slice(0, PICK.special),
-        outsider: casual.slice(PICK.casual).concat(special.slice(PICK.special)),
+        core: shuffle(rand, TIERS.core),
+        casual: casual.slice(0, nCasual),
+        special: special.slice(0, nSpecial),
+        outsider: casual.slice(nCasual).concat(special.slice(nSpecial)),
       };
       this.bags = { core: [], casual: [], special: [], outsider: [] };
       // Pair each side-0 spot with the copy that follows it (the arena places an item, then its copy).
@@ -1667,7 +1673,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       }
       const roomy = g.center || strong.n < this.maxStrong;
       const has = (k) => this.roster[k].length > 0 && (roomy || (k !== 'special' && k !== 'outsider'));
-      const tier = pickTier(this.rand, g.center ? ODDS_CENTER : ODDS, has);
+      const tier = pickTier(this.rand, g.center ? this.oddsCenter : this.odds, has);
       // A gun just held here should move on, so avoid it too.
       if (g.item) held.add(g.item);
       g.tier = tier;
@@ -1924,7 +1930,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       this.rand = RH.rng(opts.seed || 1234);
       // 2 to 4 fighters, everyone against everyone. The target score grows a little with the crowd.
       const count = RH.clamp(Math.floor(opts.count) || 2, 2, 4);
-      this.toWin = opts.toWin || toWinFor(count);
+      this.toWin = opts.sandbox ? 99999 : opts.toWin || toWinFor(count);
       this.time = 0;
       this.over = false;
       this.winner = -1;
@@ -1968,6 +1974,23 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       this.used = [];
       for (const p of this.players) this.spawn(p, p.id % 2);
       this.used = null;
+      // Sandbox (a hidden menu mode for testing): player 0 cannot be hurt, never runs dry, and every gun,
+      // the Knol and a medkit lie in a grid in front of the spawn, refilling within a second of being taken.
+      this.sandbox = !!opts.sandbox;
+      if (this.sandbox) this.stockSandbox();
+    }
+
+    stockSandbox() {
+      const me = this.players[0];
+      const items = Object.keys(WEAPONS).filter((t) => t !== 'pistol').concat('medkit');
+      const cols = 7, gap = 64;
+      const fx = Math.cos(me.aim), fy = Math.sin(me.aim), sx = -fy, sy = fx;
+      items.forEach((item, i) => {
+        const row = Math.floor(i / cols), col = i % cols;
+        const q = { x: me.x + fx * (130 + row * gap) + sx * (col - (cols - 1) / 2) * gap, y: me.y + fy * (130 + row * gap) + sy * (col - (cols - 1) / 2) * gap, z: 0, veh: -1 };
+        this.collide(q);
+        this.pickups.push({ id: this.nextPickupId++, x: q.x, y: q.y, item, side: 0, loot: false, center: false, active: true, timer: 0, wait: 0, dropped: false, ammo: null, sandbox: true });
+      });
     }
 
     // The other fighters, alive or not.
@@ -2185,6 +2208,12 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
         p.respawn -= dt;
         if (p.respawn <= 0) this.spawn(p);
         return;
+      }
+      if (this.sandbox && p.id === 0) {
+        // Always topped up: full health, full magazines.
+        p.hp = 100;
+        for (const w of p.slots) if (w && w.type !== 'knol') { const d = WEAPONS[w.type]; w.ammo = d.ammo; w.mag = d.mag ? Math.min(d.mag, d.ammo) : d.ammo; }
+        p.pistolMag = WEAPONS.pistol.mag;
       }
       p.invuln = Math.max(0, p.invuln - dt);
       p.stun = Math.max(0, p.stun - dt);
@@ -3050,6 +3079,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     // hit: optional {part, x, y, z} where the body was struck.
     hurt(p, dmg, from, dx, dy, weapon, head, hit) {
       if (this.over || !p.alive || p.invuln > 0) return false;
+      if (this.sandbox && p.id === 0) return false;
       // Bones cannot be hurt: the skeleton is already as dead as it looks.
       if (p.bone > 0) return false;
       p.hp -= dmg;
@@ -3158,7 +3188,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       k.active = false;
       if (k.dropped) k.gone = true;
       // Refills come at uneven times.
-      else k.timer = k.wait = RESPAWN[k.item] * (0.6 + this.rand() * 0.8);
+      else k.timer = k.wait = k.sandbox ? 0.8 : RESPAWN[k.item] * (0.6 + this.rand() * 0.8);
       this.emit('pickup', { x: k.x, y: k.y, z: 20, item: k.item, id: p.id });
       this.noise(p.x, p.y, p.id, 480);
     }
@@ -4778,6 +4808,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
 
   P.damageVehicle = function (v, dmg, by, weapon, quiet) {
     if (!v.alive || this.over) return false;
+    if (this.sandbox && v.driver === 0) return false;
     v.hp -= dmg;
     v.dmgT = this.time;
     if (by >= 0 && by !== v.driver) { v.lastBy = by; v.lastByT = this.time; const shooter = this.players[by]; if (shooter) shooter.dealt = { t: this.time, head: false, dmg, kill: v.hp <= 0, weapon, veh: true }; }
@@ -31391,7 +31422,15 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     // Online: how many seats a room you host has (2 to 4).
     let seats = RH.clamp(Math.floor(Number(store.get('seats', '2'))) || 2, 2, 4);
     let game, bots, mode = 'attract', screen = 'menu', overAt = 0, names = ['', ''], botsHeld = false;
-    let seed = (performance.timeOrigin | 0) >>> 0;
+    // Mixed with Math.random so two loads in the same moment still get different matches.
+    // Hidden test mode (click the wheel on the menu five times): no damage, endless ammo, every gun laid out.
+    let sandbox = false;
+    const sandboxTag = document.createElement('div');
+    sandboxTag.hidden = true;
+    sandboxTag.textContent = 'SANDBOX · no damage';
+    sandboxTag.style.cssText = 'position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:50;padding:3px 10px;border-radius:4px;background:#000a;color:#ffb347;font:600 12px/1.4 monospace;letter-spacing:.08em;pointer-events:none';
+    document.body.appendChild(sandboxTag);
+    let seed = ((performance.timeOrigin | 0) ^ Math.floor(Math.random() * 4294967296)) >>> 0;
     const keys = new Set(), tapped = new Set();
     const mouse = { down: false, tapped: false, ads: false, dx: 0, dy: 0, rx: 0, ry: 0, raw: false, drag: false };
     let padStartHeld = false, wasLocked = false, lostLock = -1000, shownAt = 0, lastWheel = 0, menuPad = '';
@@ -31419,7 +31458,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       cfg = cfg || {};
       const count = next === '1p' ? 1 + botCount : (next === 'host' || next === 'guest') && cfg.names ? RH.clamp(cfg.names.length, 2, 4) : 2;
       mySeat = next === 'guest' ? RH.clamp(cfg.seat | 0, 1, count - 1) : 0;
-      game = new RH.Game(arena, { seed, toWin: mode === 'attract' ? 99 : RH.toWinFor(count), count });
+      game = new RH.Game(arena, { seed, toWin: mode === 'attract' ? 99 : RH.toWinFor(count), count, sandbox: sandbox && mode === '1p' });
+      sandboxTag.hidden = !(sandbox && mode === '1p');
       game.guest = mode === 'guest';
       if (mode === 'attract') bots = [new RH.Bot(game, nav, 0, 'hard', seed + 1), new RH.Bot(game, nav, 1, 'hard', seed + 2)];
       else if (mode === '1p') bots = game.players.map((p) => (p.id ? new RH.Bot(game, nav, p.id, difficulty, seed + 2 + p.id) : null));
@@ -32306,7 +32346,16 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         if (done && done.catch) done.catch(() => {});
       } catch (e) { /* not allowed in this frame */ }
     });
-    $('one').addEventListener('click', () => play('1p'));
+    $('one').addEventListener('click', () => { sandbox = false; play('1p'); });
+    {
+      let taps = [];
+      const brand = document.querySelector('.brand');
+      if (brand) brand.addEventListener('click', () => {
+        const now = performance.now();
+        taps = taps.filter((t) => now - t < 2500).concat(now);
+        if (taps.length >= 5 && screen === 'menu') { taps = []; sandbox = true; play('1p'); }
+      });
+    }
     $('resume').addEventListener('click', resume);
     $('rematch').addEventListener('click', () => {
       if (mode === 'host') startHosted();
