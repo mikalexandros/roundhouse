@@ -120,7 +120,7 @@
         rearm: 0, flareCd: 0, lock: -1, lockT: 0, lockKind: '', roll: 0, pitchRate: 0, rollRate: 0, yawRate: 0, g: 1, stall: 0, out: 0, ail: 0, elev: 0, rud: 0, gunHeat: 0 });
       orthoFrame(v);
     }
-    if (v.kind === 'drone') Object.assign(v, { cam: h.a, camP: -0.25, battery: KIND.drone.battery, ammo: KIND.drone.ammo, grenades: KIND.drone.grenades, rotor: 0, docked: true, home: h, auto: '' });
+    if (v.kind === 'drone') Object.assign(v, { cam: h.a, camP: -0.25, battery: KIND.drone.battery, ammo: KIND.drone.ammo, grenades: KIND.drone.grenades, rotor: 0, docked: true, home: h, auto: '', striking: 0, strike: null, sx: 0, sy: 0, sz: 0, strikeT: 0 });
     if (v.kind === 'tel') Object.assign(v, { mode: 0, erect: 0, rig: 0, loaded: true, reload: 0, tx: h.x + Math.cos(h.a) * 2000, ty: h.y + Math.sin(h.a) * 2000, steer: 0, missile: -1 });
   };
 
@@ -179,6 +179,7 @@
     if (!v) return;
     v.driver = -1;
     if (v.kind === 'tel') { v.mode = 0; }
+    if (v.kind === 'drone') { v.striking = 0; v.strike = null; }
     if (v.kind === 'drone') {
       // Back to the body, which never left; the drone flies itself home.
       p.aim = p.input.aim = Math.atan2(v.y - p.y, v.x - p.x);
@@ -551,6 +552,17 @@
       const reach = 5200, dx = v.x - p.x, dy = v.y - p.y, d = RH.hypot(dx, dy);
       v.signal = RH.clamp(1 - (d - reach * 0.7) / (reach * 0.3), 0, 1);
       if (d > reach) { tvx = -dx / d * k.speed * 0.6; tvy = -dy / d * k.speed * 0.6; }
+      if (v.striking) {
+        // Diving: full power straight at the target, the pilot just rides the camera in.
+        v.strikeT += dt;
+        if (!this.droneStrikePos(v)) { const t = v.strike; v.strike = { kind: 'pt', x: v.sx, y: v.sy, z: v.sz }; if (!t) v.striking = 0; }
+        const dx = v.sx - v.x, dy = v.sy - v.y, dz = v.sz - v.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
+        if (d < 60 || v.strikeT > 7) { this.droneDetonate(v, p); return; }
+        const sp = 1350;
+        tvx = dx / d * sp; tvy = dy / d * sp; tvz = dz / d * sp;
+        v.cam = Math.atan2(dy, dx); v.camP = RH.clamp(Math.atan2(dz, Math.hypot(dx, dy)), -1.45, 0.5);
+        p.input.aim = p.aim = v.cam; p.input.pitch = p.pitch = v.camP;
+      }
       if (v.battery <= 0) { this.emit('vbattery', { x: v.x, y: v.y, z: v.z, vid: v.id, id: p.id }); this.exitVehicle(p, true); v.auto = 'fall'; }
       else this.droneWeapons(v, p, inp, dt);
     } else if (v.auto === 'home') {
@@ -577,7 +589,7 @@
     if (v.auto === 'fall') {
       v.vz -= G * dt; v.vx *= 1 - dt * 0.3; v.vy *= 1 - dt * 0.3;
     } else if (!v.docked) {
-      const a = 1100 * dt;
+      const a = (v.striking ? 2600 : 1100) * dt;
       const ax = RH.clamp(tvx - v.vx, -a, a), ay = RH.clamp(tvy - v.vy, -a, a);
       v.vx += ax; v.vy += ay; v.vz += RH.clamp(tvz - v.vz, -a, a);
       v.accel = RH.hypot(ax, ay) / Math.max(dt, 1e-4);
@@ -594,6 +606,7 @@
       if (!RH.circleTouches(q.x, q.y, k.r, o)) continue;
       // Coming down onto a top: sit on it.
       if (oz >= o.height + k.r * 0.5 && v.z < o.height + k.r) { v.z = o.height + k.r; if (v.vz < 0) v.vz = 0; continue; }
+      if (v.striking && v.driver >= 0) { v.x = q.x; v.y = q.y; this.droneDetonate(v, this.players[v.driver]); return; }
       const bx = q.x, by = q.y;
       RH.pushOut(q, k.r, o);
       // Kill the speed into the wall (so it slides along instead of grinding), and only a hard
@@ -610,6 +623,7 @@
       }
     }
     v.x = q.x; v.y = q.y;
+    if (v.z < 14 && v.striking && v.driver >= 0) { v.z = 14; this.droneDetonate(v, this.players[v.driver]); return; }
     if (v.z < 12) {
       if (v.vz < -420 || v.auto === 'fall') { v.z = 12; this.damageVehicle(v, v.maxHp, v.lastBy >= 0 && this.time - v.lastByT < 6 ? v.lastBy : -1, 'crash'); return; }
       v.z = 12; v.vz = Math.max(0, v.vz);
@@ -637,13 +651,53 @@
       this.vlaunch('grenade', v.x, v.y, v.z - 16, [0, 0, -1], 40, v, p.id, 0, [v.vx, v.vy, v.vz]);
       this.emit('vdrop', { x: v.x, y: v.y, z: v.z, vid: v.id, id: p.id });
     }
-    // Kamikaze: dive into it and blow.
-    if (edge(p, 'reload', 'vehReloadHeld')) {
-      const x = v.x, y = v.y, z = v.z;
-      this.exitVehicle(p, true);
-      this.vehBlast(x, y, z, 230, 150, 300, p.id, 'kamikaze', v);
-      this.damageVehicle(v, v.maxHp, p.id, 'kamikaze', true);
+    // Kamikaze: blow up right here.
+    if (edge(p, 'reload', 'vehReloadHeld')) { this.droneDetonate(v, p); return; }
+    // Strike (right click): lock on to whatever is under the crosshair and dive into it. Again to call it off.
+    if (edge(p, 'ads', 'vehAdsHeld')) {
+      if (v.striking) { v.striking = 0; v.strike = null; this.emit('vstrike', { x: v.x, y: v.y, z: v.z, vid: v.id, id: p.id, on: 0 }); }
+      else {
+        const t = this.droneLock(v, p);
+        if (t) { v.strike = t; v.striking = 1; v.strikeT = 0; this.droneStrikePos(v); this.emit('vstrike', { x: v.x, y: v.y, z: v.z, vid: v.id, id: p.id, on: 1 }); }
+      }
     }
+  };
+
+  P.droneDetonate = function (v, p) {
+    const x = v.x, y = v.y, z = v.z, by = p ? p.id : v.lastDriver;
+    v.striking = 0; v.strike = null;
+    if (p) this.exitVehicle(p, true);
+    this.vehBlast(x, y, z, 230, 150, 300, by, 'kamikaze', v);
+    this.damageVehicle(v, v.maxHp, by, 'kamikaze', true);
+  };
+
+  // What the crosshair is on: an enemy (on foot or in a machine) close to the line of sight, else
+  // the first thing the line hits (a wall, a roof, the ground). Null if it points at open sky.
+  P.droneLock = function (v, p) {
+    const dir = dirOf(v.cam, v.camP), R = 6000;
+    let best = null, bo = 0.13;
+    const consider = (x, y, z, ref) => {
+      const dx = x - v.x, dy = y - v.y, dz = z - v.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      if (d < 40 || d > R) return;
+      const off = Math.acos(RH.clamp((dx * dir[0] + dy * dir[1] + dz * dir[2]) / d, -1, 1));
+      if (off < bo && this.clear3(v.x, v.y, v.z, x, y, z)) { bo = off; best = ref; }
+    };
+    for (const q of this.players) if (q.id !== p.id && q.alive && q.veh < 0) consider(q.x, q.y, q.z + 40, { kind: 'p', id: q.id });
+    for (const o of this.vehicles) if (o !== v && o.alive && o.driver >= 0 && o.driver !== p.id) consider(o.x, o.y, o.z + (o.kind === 'drone' ? 0 : 70), { kind: 'v', id: o.id });
+    if (best) return best;
+    const h = this.raycast3(v.x, v.y, v.z, v.x + dir[0] * R, v.y + dir[1] * R, v.z + dir[2] * R);
+    if (!h) return null;
+    return { kind: 'pt', x: v.x + dir[0] * R * h.t, y: v.y + dir[1] * R * h.t, z: Math.max(0, v.z + dir[2] * R * h.t) };
+  };
+
+  // Where the locked target is now (it follows a moving one); false once it is gone.
+  P.droneStrikePos = function (v) {
+    const t = v.strike;
+    if (!t) return false;
+    if (t.kind === 'p') { const q = this.players[t.id]; if (!q || !q.alive) return false; v.sx = q.x; v.sy = q.y; v.sz = q.z + 40; }
+    else if (t.kind === 'v') { const o = this.vehicles[t.id]; if (!o || !o.alive) return false; v.sx = o.x; v.sy = o.y; v.sz = o.z + (o.kind === 'drone' ? 0 : 70); }
+    else { v.sx = t.x; v.sy = t.y; v.sz = t.z; }
+    return true;
   };
 
   // ---- Jet -----------------------------------------------------------------------------------------
@@ -1178,7 +1232,7 @@
   const XKEYS = {
     tank: ['tur', 'gun', 'weapon', 'heat', 'overheat', 'smokeCd', 'trackL', 'trackR', 'turnRate', 'accel'],
     jet: ['throttle', 'burner', 'gear', 'ammo', 'missiles', 'bombs', 'flares', 'lock', 'lockT', 'lockKind', 'roll', 'g', 'stall', 'out', 'ail', 'elev', 'rud', 'pitchRate', 'rollRate', 'yawRate'],
-    drone: ['cam', 'camP', 'battery', 'ammo', 'grenades', 'rotor', 'docked', 'auto', 'signal'],
+    drone: ['cam', 'camP', 'battery', 'ammo', 'grenades', 'rotor', 'docked', 'auto', 'signal', 'striking', 'sx', 'sy', 'sz', 'strikeT'],
     tel: ['mode', 'erect', 'rig', 'loaded', 'reload', 'tx', 'ty', 'steer', 'missile', 'turnRate', 'accel'],
   };
   P.vehPack = function () {

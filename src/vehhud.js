@@ -641,6 +641,42 @@
         g.beginPath(); g.arc(p.x, p.y, 12, 0, TAU); g.moveTo(p.x - 18, p.y); g.lineTo(p.x + 18, p.y); g.moveTo(p.x, p.y - 18); g.lineTo(p.x, p.y + 18); g.stroke();
       }
     }
+    // Strike: a lock preview on whatever right click would dive into, then the dive itself.
+    if (v.striking) {
+      const p = project(c, v.sx, v.sy, v.sz);
+      const d = Math.hypot(v.sx - v.x, v.sy - v.y, v.sz - v.z) / 40;
+      const pulse = 0.5 + 0.5 * Math.sin(game.time * 22);
+      // Red bleeding in at the edges, harder as it closes.
+      const close = RH.clamp(1 - d / 120, 0, 1);
+      const grd = g.createRadialGradient(cx, cy, Math.min(W, H) * 0.25, cx, cy, Math.max(W, H) * 0.7);
+      grd.addColorStop(0, 'rgba(255,30,20,0)'); grd.addColorStop(1, `rgba(255,30,20,${(0.18 + 0.3 * close * pulse).toFixed(3)})`);
+      g.fillStyle = grd; g.fillRect(-inset, 0, FW, H);
+      if (p) {
+        // A diamond that tightens round the target as the drone closes in.
+        const r = 16 + 40 * (1 - close) + 6 * pulse;
+        g.strokeStyle = RED; g.lineWidth = 2.5;
+        g.beginPath(); g.moveTo(p.x, p.y - r); g.lineTo(p.x + r, p.y); g.lineTo(p.x, p.y + r); g.lineTo(p.x - r, p.y); g.closePath(); g.stroke();
+        g.beginPath(); g.moveTo(p.x - r - 14, p.y); g.lineTo(p.x - r - 4, p.y); g.moveTo(p.x + r + 4, p.y); g.lineTo(p.x + r + 14, p.y); g.stroke();
+        label(c, Math.round(d) + ' m', p.x, p.y + r + 16, RED, 'center', 14);
+      }
+      label(c, 'STRIKE', cx, cy - 110, pulse > 0.4 ? RED : 'rgba(255,120,100,.8)', 'center', 26);
+      label(c, 'RMB abort', cx, cy - 84, 'rgba(230,240,232,.7)', 'center', 11);
+    } else if (game.droneLock) {
+      const t = game.droneLock(v, me);
+      if (t) {
+        const q = t.kind === 'p' ? game.players[t.id] : t.kind === 'v' ? game.vehicles[t.id] : null;
+        const tx = q ? q.x : t.x, ty = q ? q.y : t.y, tz = q ? q.z + (t.kind === 'p' ? 40 : 60) : t.z;
+        const p = project(c, tx, ty, tz);
+        if (p) {
+          const foe = t.kind !== 'pt', r = foe ? 22 : 10, L = foe ? 9 : 6;
+          g.strokeStyle = foe ? RED : AMBER; g.lineWidth = 2;
+          for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+            g.beginPath(); g.moveTo(p.x + sx * r, p.y + sy * (r - L)); g.lineTo(p.x + sx * r, p.y + sy * r); g.lineTo(p.x + sx * (r - L), p.y + sy * r); g.stroke();
+          }
+          if (foe) label(c, 'RMB STRIKE', p.x, p.y + r + 14, RED, 'center', 11);
+        }
+      }
+    }
     // Telemetry.
     const blinkOn = Math.floor(s.blink * 1.5) % 2 === 0;
     if (blinkOn) { g.fillStyle = RED; g.beginPath(); g.arc(m + 14, m + 56, 5, 0, TAU); g.fill(); }
@@ -659,7 +695,7 @@
     }
     label(c, sig < 0.3 ? 'SIGNAL LOST' : 'LINK', W - m - 50, m + 112, sig < 0.3 ? RED : col, 'left', 11);
     label(c, 'GUN ' + v.ammo + '   GREN ' + v.grenades, W - m - 8, H - m - 54, col, 'right', 14);
-    label(c, 'Q drop  ·  R dive and detonate  ·  Space up  ·  Shift down', cx, H - m - 12, 'rgba(230,240,232,.7)', 'center', 11);
+    label(c, 'RMB strike target  ·  Q drop  ·  R detonate  ·  Space up  ·  Shift down', cx, H - m - 12, 'rgba(230,240,232,.7)', 'center', 11);
     label(c, compassName(v.cam || 0) + ' ' + String(Math.round(heading(v.cam || 0))).padStart(3, '0'), cx, m + 12, col, 'center', 13);
     if (sig < 0.3 && blinkOn) label(c, 'RETURN TOWARD OPERATOR', cx, cy - 80, RED, 'center', 18);
     if (bk < 0.15 && blinkOn) label(c, 'LOW BATTERY', cx, cy + 80, RED, 'center', 18);

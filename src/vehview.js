@@ -438,6 +438,12 @@
         const p = e.model.root.position, a = rnd(0, TAU), r = rnd(0.3, 1.2);
         this.smoke.add(p.x + Math.cos(a) * r, 0.1, p.z + Math.sin(a) * r, Math.cos(a) * 3, 0.15, Math.sin(a) * 3, { color: 0x9a8a72, size: 0.25, end: 1.4, life: 0.8, alpha: 0.25, drag: 2.5, soft: true });
       }
+      // Diving on a strike: a red strobe and a smoke streak behind it.
+      if (v.striking) {
+        const p = e.model.root.position;
+        if (Math.random() < dt * 50) this.smoke.add(p.x, p.y, p.z, 0, 0.2, 0, { color: 0x3a3632, size: 0.2, end: 0.9, life: 0.6, alpha: 0.45, drag: 2, soft: true });
+        if (Math.floor(this.time * 10) % 2 === 0) this.glows.add(p.x, p.y + 0.05, p.z, 0, 0, 0, { color: 0xff2010, size: 0.35, end: 0.1, life: 0.06 });
+      }
       // The nav lights blink.
       if (v.driver >= 0 && Math.floor(this.time * 1.5) !== Math.floor((this.time - dt) * 1.5)) {
         const p = e.model.root.position;
