@@ -207,6 +207,7 @@
       if (own) this.tone(0.22 * v, 0.09, 110, 42, 'sine');
       if (weapon === 'pistol') { this.hiss(0.36 * v, 0.09, 2800, 'lowpass'); this.tone(0.2 * v, 0.07, 280, 70, 'square'); this.hiss(0.14 * v, 0.012, 6500, 'highpass'); }
       else if (weapon === 'smg') { this.hiss(0.28 * v, 0.055, 3600, 'lowpass'); this.tone(0.13 * v, 0.045, 340, 90, 'square'); this.hiss(0.1 * v, 0.01, 7000, 'highpass'); }
+      else if (weapon === 'ar') { this.hiss(0.4 * v, 0.09, 4000, 'lowpass'); this.tone(0.22 * v, 0.07, 260, 60, 'square'); this.hiss(0.15 * v, 0.012, 7600, 'highpass'); this.hiss(0.07 * v, 0.2, 1100, 'lowpass', null, 0, 0.05); }
       else if (weapon === 'shotgun') { this.hiss(0.72 * v, 0.26, 1500, 'lowpass'); this.tone(0.42 * v, 0.2, 140, 38, 'sawtooth'); this.hiss(0.2 * v, 0.02, 5000, 'highpass'); }
       else if (weapon === 'rifle') { this.hiss(0.62 * v, 0.2, 4400, 'lowpass'); this.tone(0.36 * v, 0.15, 210, 44, 'square'); this.hiss(0.22 * v, 0.015, 8000, 'highpass'); this.hiss(0.14 * v, 0.4, 900, 'lowpass', null, 0, 0.08); }
       else if (weapon === 'launcher') { this.hiss(0.42 * v, 0.38, 700, 'lowpass'); this.tone(0.3 * v, 0.3, 110, 50, 'sawtooth'); this.hiss(0.16 * v, 0.5, 2400, 'bandpass', null, 0.7, 0.04); }
