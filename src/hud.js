@@ -424,7 +424,7 @@
         const reach = (pane.h / 2) / Math.tan((eye.camera.fov * Math.PI) / 360);
         // The gap eases towards the true spread and opens briefly with each shot.
         const target = 4 + Math.tan(game.spreadOf(me)) * reach;
-        pane.gap = dt > 0 ? pane.gap + (target - pane.gap) * Math.min(1, dt * 16) : target;
+        pane.gap = dt > 0 ? pane.gap + (target - pane.gap) * (1 - Math.exp(-dt * 16)) : target;
         pane.kick *= Math.exp(-dt * 11);
         const gap = Math.min(pane.h * 0.3, pane.gap + pane.kick * (pane.kickPx || 5) * (1 - me.ads * 0.6));
         const aiming = me.alive && me.ads > 0.6;

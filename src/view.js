@@ -28,6 +28,14 @@
     }
   }
 
+  // Moves cur towards to by at most rate * dt (a hard ceiling on how fast something may change).
+  const approach = (cur, to, rate, dt) => { const d = to - cur, m = rate * dt; return d > m ? cur + m : d < -m ? cur - m : to; };
+  // Rays that give a third-person lens some thickness: the line itself and a small cross round
+  // its far end (sideways, up/down), in sim units.
+  const LENS = [[0, 0], [13, 0], [-13, 0], [0, 10], [0, -10]];
+  // Guns that throw a brass case out of the right side in your own hands.
+  const BRASS = { pistol: 1, smg: 0.85, rifle: 1.25, shotgun: 1.6 };
+
   // How each gun kicks in the hands (viewmodel) and how much it rocks the camera.
   // w: spring stiffness (snappy for light guns, slow for heavy). Distances in metres, angles in radians.
   const RECOIL = {
@@ -316,7 +324,7 @@
       this.pickups.clear();
       for (const f of this.fighters) f.revive();
       for (const e of this.eyes) {
-        e.deadT = 0; e.raise = 0; e.lower = 0; e.landed = e.jumped = 0; e.blink = 0; e.scopeZ = 0; e.scoped = false;
+        e.deadT = 0; e.raise = 0; e.lower = 0; e.landed = e.jumped = 0; e.blink = 0; e.scopeZ = 0; e.scoped = false; e.adsK = 0;
         for (const s of e.springs) s.x = s.v = 0;
         e.anim.fill(0);
       }
@@ -373,7 +381,7 @@
         // Break open nose-down, thumb shells in one at a time, snap it shut.
         const open = seg(rt, 0, 0.12) * (1 - seg(rt, 0.86, 0.96));
         o[3] -= 0.32 * open; o[5] -= 0.22 * open; o[1] -= 0.03 * open; o[0] -= 0.045 * open; o[2] -= 0.01 * open;
-        if (passed(prev, rt, 0.1)) { shove(eye.kp, -0.09); shove(eye.ky, -0.008); }
+        if (passed(prev, rt, 0.1)) { shove(eye.kp, -0.09); shove(eye.ky, -0.008); eye.brassDue = 1; }
         if (passed(prev, rt, 0.9)) { shove(eye.kp, 0.14); shove(eye.ky, 0.012); shove(eye.kr, 0.05); }
         const n = eye.shells, u = ((rt - 0.15) / 0.67) * n, was = ((prev - 0.15) / 0.67) * n;
         if (u > 0 && u < n) {
@@ -403,7 +411,7 @@
       if (vt === 'rifle' && p.alive && !reloading && ts < 0.85) {
         const loose = 1 - a * 0.85, b = hump(ts, 0.22, 0.78) * loose;
         o[5] += 0.2 * b; o[1] += 0.008 * b; o[9] -= 0.04 * b; o[10] += 0.05 * b; o[11] += 0.05 * b;
-        if (passed(eye.sinceShot, ts, 0.36)) shove(eye.kz, 0.012 * loose);
+        if (passed(eye.sinceShot, ts, 0.36)) { shove(eye.kz, 0.012 * loose); eye.brassDue = 1; }
         if (passed(eye.sinceShot, ts, 0.6)) { shove(eye.kz, -0.01 * loose); shove(eye.kr, -0.03 * loose); }
       }
       eye.sinceShot = ts;
@@ -563,11 +571,21 @@
     updateEye(eye, game, dt) {
       const M = RH.M, p = game.players[eye.id], foe = game.players[1 - eye.id];
       const type = game.weaponOf(p);
+      // Back from the dead: the gun is drawn up, not just there.
+      if (p.alive && !eye.wasAlive) { eye.raise = 0; eye.adsK = 0; }
+      eye.wasAlive = p.alive;
       // Switching: the old gun drops out of view first, then the new one is drawn.
+      // The drop starts from wherever the gun is now (half drawn, it carries on down from there),
+      // and only a gun that is already out of sight is swapped at once.
       if (!eye.type) this.equip(eye, type);
       else if (type !== eye.type) {
-        if (!p.alive || eye.raise < 0.4) this.equip(eye, type);
-        else { eye.lower += dt / 0.11; if (eye.lower >= 1) this.equip(eye, type); }
+        const lowNow = Math.max(1 - backOut(eye.raise), smooth(eye.lower));
+        if (!p.alive || lowNow > 0.9) this.equip(eye, type);
+        else {
+          if (eye.lower < lowNow) eye.lower = lowNow;
+          eye.lower += dt / 0.11;
+          if (eye.lower >= 1) this.equip(eye, type);
+        }
       } else eye.lower = Math.max(0, eye.lower - dt / 0.11);
       const vt = eye.type, w = RH.WEAPONS[vt], R = RECOIL[vt];
       const gun = eye.guns[vt].userData;
@@ -575,7 +593,9 @@
       const t = this.time;
 
       // Sights: the sim's linear ramp, eased so the gun accelerates out and settles in.
-      const a = smoother(p.alive && vt === type ? p.ads : 0);
+      // The sim drops the sights at once on a switch, a death or a dash; a ceiling on the rate
+      // turns that into a quick swing out instead of a one-frame jump (normal aiming is slower).
+      const a = (eye.adsK = approach(eye.adsK || 0, smoother(p.alive && vt === type ? p.ads : 0), 16, dt));
 
       // Walking bob locked to the footsteps: one dip per step, a sideways swing every two.
       const speed = RH.hypot(p.vx, p.vy);
@@ -590,9 +610,10 @@
       let da = RH.wrapAngle(aim - eye.aim), dq = pitch - eye.pitch;
       if (Math.abs(da) > 0.6 || Math.abs(dq) > 0.6) da = dq = 0;
       eye.aim = aim; eye.pitch = pitch;
-      const gain = 7.5 * (1 - a * 0.75);
-      eye.sx.v += RH.clamp(-da, -0.08, 0.08) * gain;
-      eye.sy.v += RH.clamp(-dq, -0.08, 0.08) * gain;
+      // The cap is on turn speed (not per frame), so the sway is the same at any frame rate.
+      const gain = 7.5 * (1 - a * 0.75), cap = 4.8 * dt;
+      eye.sx.v += RH.clamp(-da, -cap, cap) * gain;
+      eye.sy.v += RH.clamp(-dq, -cap, cap) * gain;
 
       // Strafe lean, forward push, dash, air.
       const lat = (p.vx * -Math.sin(aim) + p.vy * Math.cos(aim)) / RH.SPEED;
@@ -611,8 +632,12 @@
 
       // Shots: kick in the hands and a separate, smaller rock of the camera.
       if (!game.over && p.alive && p.shotAt !== eye.lastShot && game.time - p.shotAt < 0.12) {
-        const g = 1 - a * 0.5, gr = 1 - a * 0.62, side = Math.random() * 2 - 1;
+        // Each shot a little different: the push back varies by a few percent either way.
+        const g = (1 - a * 0.5) * (0.88 + Math.random() * 0.24), gr = 1 - a * 0.62, side = Math.random() * 2 - 1;
         shove(eye.kz, R.back * g); shove(eye.ky, R.up * g); shove(eye.kx, R.side * side * g);
+        // The muzzle flash in hand is drawn once per shot (size, stretch, turn) and then dies away.
+        eye.flashSize = 0.8 + Math.random() * 0.4; eye.flashStretch = 0.9 + Math.random() * 0.35; eye.flashTurn = Math.random() * Math.PI * 2;
+        if (BRASS[vt] && vt !== 'rifle' && vt !== 'shotgun') eye.brassDue = 1;
         shove(eye.kp, R.pitch * gr); shove(eye.kyw, R.yaw * (Math.random() * 2 - 1) * gr); shove(eye.kr, R.roll * (Math.random() * 2 - 1) * gr);
         shove(eye.cp, R.camP); shove(eye.cyw, R.camY * side); shove(eye.cr, R.camR * (Math.random() * 2 - 1));
       }
@@ -648,6 +673,8 @@
         0.02 * (1 - a) + (eye.sy.x * 1.4 + eye.vr.x + eye.air * 0.03 + 0.004 * br2 * still - 0.012 * amp * dipY) * loose + an[3] + eye.kp.x - 0.85 * low - 0.16 * dash,
         0.11 * (1 - a) + (eye.sx.x * 1.6 + 0.008 * amp * sway) * loose + an[4] + eye.kyw.x + 0.1 * dash,
         (eye.sx.x * 1.8 + 0.014 * amp * sway - eye.tilt * 0.05) * loose + an[5] + eye.kr.x + 0.06 * arc + 0.35 * low + 0.42 * dash);
+      if (eye.brassDue) { eye.brassDue = 0; if (p.alive && BRASS[vt]) this.ejectBrass(eye, vt, gun, a); }
+      this.stepBrass(eye, dt);
       // The arms drop out of the sight picture when aiming; hands follow the reload.
       gun.limbs.position.y = -a * 0.075;
       gun.support.position.set(an[6], an[7], an[8]);
@@ -687,14 +714,17 @@
       const power = vt === 'knol';
       const firing = !game.over && p.alive && p.shotType === vt && game.time - p.shotAt < (power ? 0.16 : 0.055);
       eye.flash.visible = firing && vt !== 'ray' && vt !== 'bottle' && vt !== 'boogie' && vt !== 'yeet' && vt !== 'bone' && vt !== 'meeuw';
-      if (eye.flash.visible && dt > 0) {
-        const size = (power ? 0.7 : vt === 'shotgun' || vt === 'launcher' ? 0.34 : 0.2) * (0.8 + Math.random() * 0.4) * (1 - a * 0.5);
+      // Brightest on the first frame, then it shrinks and fades over its short life.
+      const fk = firing ? RH.clamp((game.time - p.shotAt) / (power ? 0.16 : 0.055), 0, 1) : 1;
+      if (eye.flash.visible) {
+        const size = (power ? 0.7 : vt === 'shotgun' || vt === 'launcher' ? 0.34 : 0.2) * (eye.flashSize || 1) * (1 - a * 0.5) * (1 - 0.45 * fk);
         eye.flash.material.color.setHex(power ? 0xff3818 : 0xffc068);
+        eye.flash.material.opacity = 1 - fk * fk;
         eye.flash.position.set(0, gun.bore + 0.005, -gun.muzzle - 0.04);
-        eye.flash.scale.set(size * (0.9 + Math.random() * 0.3), size, 1);
-        eye.flash.material.rotation = Math.random() * Math.PI * 2;
+        eye.flash.scale.set(size * (eye.flashStretch || 1), size, 1);
+        eye.flash.material.rotation = eye.flashTurn || 0;
       }
-      eye.flashLight.intensity = firing ? (power ? 5 : 2.2) : p.charge > 0 ? 1.4 : 0;
+      eye.flashLight.intensity = firing ? (power ? 5 : 2.8) * (1 - fk) * (1 - fk) : p.charge > 0 ? 1.4 : 0;
       eye.flashLight.color.setHex(vt === 'ray' ? 0xb0ff40 : vt === 'bone' ? 0x58ff60 : vt === 'yeet' ? 0x40b0ff : power ? 0xff3818 : 0xffb050);
       eye.charge.visible = !game.over && p.alive && p.charge > 0 && vt === type;
       if (eye.charge.visible) {
@@ -748,8 +778,10 @@
           const want = p.bone > 0 ? 100 : 115, hgt = p.bone > 0 ? 34 : 26;
           const ex = p.x, ey = p.y, ez = p.z + 52;
           const cx = ex + Math.cos(ang) * want, cy = ey + Math.sin(ang) * want, cz = ez + hgt;
-          const hit = game.raycast3 ? game.raycast3(ex, ey, ez, cx, cy, cz) : null;
-          const reach = hit ? Math.max(0.25, hit.t - 0.12) : 1;
+          // Walls pull the camera in at once (it never goes through one) and let it back out gently.
+          const want1 = this.camReach(game, ex, ey, ez, cx, cy, cz, 14);
+          eye.camReach = want1 < (eye.camReach === undefined ? 1 : eye.camReach) || eye.danceCam < 0.05 ? want1 : follow(eye.camReach, want1, 3, dt);
+          const reach = eye.camReach;
           tv.pos.set((ex + (cx - ex) * reach) * M, (ez + (cz - ez) * reach) * M, (ey + (cy - ey) * reach) * M);
           // Boned, the eye follows the bones: down to the heap, then up with the body.
           const lookZ = p.bone > 0 ? 44 - 30 * Math.min(1, Math.max(0, bt - 0.35) * 3) * Math.min(1, Math.max(0, p.bone - 0.1) * 2.2) : 44;
@@ -772,6 +804,67 @@
       }
       const rush = p.alive && p.dashT > 0, flying = p.alive && p.flyT > 0;
       eye.fov = follow(eye.fov, flying ? 22 : rush ? 11 : 0, rush || flying ? 16 : 7, dt);
+    }
+
+    // How far a third-person camera may go from (ox, oy, oz) towards (tx, ty, tz), as a fraction,
+    // so that it stays `pad` units clear of walls, props, lintels and the floor. Sim units.
+    camReach(game, ox, oy, oz, tx, ty, tz, pad) {
+      if (!game.raycast3) return 1;
+      const dx = tx - ox, dy = ty - oy, len = Math.hypot(dx, dy, tz - oz);
+      if (len < 1) return 1;
+      const h = Math.hypot(dx, dy) || 1, sx = -dy / h, sy = dx / h;
+      let t = 1;
+      for (let i = 0; i < LENS.length; i++) {
+        const a = LENS[i][0], b = LENS[i][1];
+        const hit = game.raycast3(ox, oy, oz, tx + sx * a, ty + sy * a, tz + b);
+        if (hit && hit.t < t) t = hit.t;
+      }
+      return t >= 1 ? 1 : Math.max(0, t - pad / len);
+    }
+
+    // Brass cases flung out of the gun in your own hands: a tiny pool per eye in the gun scene,
+    // each one tumbling out to the right and dropping out of the picture.
+    ejectBrass(eye, vt, gun, a) {
+      const THREE = this.THREE;
+      if (!eye.brass) {
+        const geo = new THREE.CylinderGeometry(0.0042, 0.0042, 0.019, 8);
+        const mat = new THREE.MeshStandardMaterial({ color: 0xd8a848, metalness: 0.45, roughness: 0.35, emissive: 0x3a2408 });
+        const hull = new THREE.MeshStandardMaterial({ color: 0x9a2018, metalness: 0.2, roughness: 0.5, emissive: 0x1a0402 });
+        eye.brass = [];
+        for (let i = 0; i < 6; i++) {
+          const m = new THREE.Mesh(geo, mat);
+          m.visible = false;
+          m.frustumCulled = false;
+          eye.vm.add(m);
+          eye.brass.push({ m, t: 9, vx: 0, vy: 0, vz: 0, sx: 0, sy: 0, sz: 0, brassMat: mat, hullMat: hull });
+        }
+      }
+      const s = eye.brass.reduce((o, q) => (q.t > o.t ? q : o));
+      const k = BRASS[vt];
+      const m = s.m;
+      m.material = vt === 'shotgun' ? s.hullMat : s.brassMat;
+      m.scale.set(k, k * (vt === 'shotgun' ? 1.6 : vt === 'rifle' ? 1.5 : 1), k);
+      // The port sits a little behind the middle of the gun, on top and to the right.
+      eye.rig.updateMatrixWorld();
+      m.position.set(0.012, gun.bore + 0.012, -gun.muzzle * 0.45).applyMatrix4(eye.rig.matrixWorld);
+      m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+      const out = 1 - a * 0.35;
+      s.vx = (0.9 + Math.random() * 0.5) * out; s.vy = (0.75 + Math.random() * 0.45) * out; s.vz = 0.12 + Math.random() * 0.18;
+      s.sx = 14 + Math.random() * 10; s.sy = Math.random() * 8 - 4; s.sz = 18 + Math.random() * 12;
+      s.t = 0;
+      m.visible = true;
+    }
+
+    stepBrass(eye, dt) {
+      if (!eye.brass) return;
+      for (const s of eye.brass) {
+        if (!s.m.visible) continue;
+        s.t += dt;
+        if (s.t > 0.55) { s.m.visible = false; continue; }
+        s.vy -= 6.5 * dt;
+        s.m.position.x += s.vx * dt; s.m.position.y += s.vy * dt; s.m.position.z += s.vz * dt;
+        s.m.rotation.x += s.sx * dt; s.m.rotation.y += s.sy * dt; s.m.rotation.z += s.sz * dt;
+      }
     }
 
     // ?dev&hitbox only: wireframe hitboxes over the fighters (RH.HitboxDebug in fx.js).
@@ -814,22 +907,16 @@
       const breathe = Math.sin(this.time * 0.31);
       const back = 150 + breathe * 14, side = 44, pz = p.z || 0, head = pz + 58;
       let tx = p.x - fx * back + lx * side, ty = p.y - fy * back + ly * side, tz = pz + 92 + breathe * 6;
-      // Keep the camera on this side of any wall.
-      // Three rays (the line and either side of it) give the camera some thickness.
-      let t = 1;
-      if (game.raycast3) {
-        for (const o of [0, 18, -18]) {
-          const hit = game.raycast3(p.x, p.y, head, tx + lx * o, ty + ly * o, tz + 10);
-          if (hit && hit.t < 1) t = Math.min(t, hit.t);
-        }
-      }
-      if (t < 1) {
-        t = Math.max(0.12, t - 0.14);
-        tx = p.x + (tx - p.x) * t; ty = p.y + (ty - p.y) * t; tz = head + (tz - head) * t;
-      }
+      // Keep the camera on this side of any wall: the wanted spot is pulled in front of the
+      // nearest hit, and the eased spot is checked again, so the camera never slides through a
+      // wall on its way to the wanted spot.
+      const t = this.camReach(game, p.x, p.y, head, tx, ty, tz, 16);
+      if (t < 1) { tx = p.x + (tx - p.x) * t; ty = p.y + (ty - p.y) * t; tz = head + (tz - head) * t; }
       const far = Math.hypot(tx - s.x, ty - s.y) > 700;
       const k = cut || far ? 1 : 1 - Math.exp(-dt * 3.2);
       s.x += (tx - s.x) * k; s.y += (ty - s.y) * k; s.z += (tz - s.z) * k;
+      const t2 = this.camReach(game, p.x, p.y, head, s.x, s.y, s.z, 16);
+      if (t2 < 1) { s.x = p.x + (s.x - p.x) * t2; s.y = p.y + (s.y - p.y) * t2; s.z = head + (s.z - head) * t2; }
       cam.fov = 46;
       cam.position.set(s.x * M, s.z * M, s.y * M);
       const lookX = p.x + fx * 520 + lx * side * 1.15, lookY = p.y + fy * 520 + ly * side * 1.15;

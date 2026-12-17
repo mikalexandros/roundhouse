@@ -874,6 +874,14 @@
           this.smoke.add(x, y, z, (e.dx || 0) * 0.6, 0.1, (e.dy || 0) * 0.6, { color: 0x4a1410, size: 0.12, end: 0.4 * head, life: 0.45, alpha: 0.35, drag: 4, soft: true });
           this.glows.add(x, y, z, 0, 0, 0, { color: 0xfff4e0, size: 0.16 * head, end: 0.02, life: 0.07 });
           this.burst(this.glows, x, y, z, Math.round(4 * head), 2.4, { color: team, size: 0.05, end: 0.01, life: 0.25, drag: 2 });
+          // A few short white-hot streaks thrown back towards the shooter: a crisp tick of contact.
+          if (e.weapon !== 'bottle' && e.weapon !== 'boogie') {
+            const dl = Math.hypot(e.dx || 0, e.dy || 0) || 1, bx = -(e.dx || 0) / dl, bz = -(e.dy || 0) / dl;
+            for (let i = 0, n = Math.round(4 * head); i < n; i++) {
+              const a = Math.random() * TAU, v = rnd(2.2, 4.8);
+              this.sparks.add(x, y, z, (bx * 0.7 + Math.cos(a) * 0.6) * v, rnd(0.1, 0.9) * v, (bz * 0.7 + Math.sin(a) * 0.6) * v, { color: 0xffe0b0, life: rnd(0.06, 0.15), len: 0.012, gravity: 4 });
+            }
+          }
         } else if (e.type === 'death') {
           this.burst(this.smoke, x, y + 1, z, 26, 3.2, { color: 0x5c0a0a, size: 0.13, end: 0.06, life: 0.8, gravity: 9, floor: true }, e.dx, 0, e.dy);
           this.burst(this.glows, x, y + 1.1, z, 22, 4, { color: Number.parseInt(RH.TEAM[e.id].main.slice(1), 16), size: 0.09, life: 0.55, gravity: 5, floor: true });
