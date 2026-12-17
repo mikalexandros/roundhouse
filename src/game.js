@@ -372,6 +372,8 @@
         swap = swap || touch.held('swap');
         reload = reload || touch.held('reload');
         cycle = cycle || touch.held('cycle');
+        slot1 = slot1 || touch.slot(1);
+        slot2 = slot2 || touch.slot(2);
         const [ldx, ldy] = touch.take();
         if (ldx || ldy) {
           stickAim = true;
@@ -875,6 +877,14 @@
       view.render(game, viewIds(), running ? real : 0);
       hud.update(game, view, running ? real : 0);
       if (touch.enabled) touch.hintUse(screen === 'play' && !!(hud.panes[0] && hud.panes[0].useHint));
+      if (touch.enabled && screen === 'play') {
+        // Buzz when you are hit, when you hit someone, and for a kill or a death (phones that can).
+        const me = viewIds()[0];
+        for (const e of game.events) {
+          if (e.type === 'hit') { if (e.id === me && e.from !== me) touch.buzz(22); else if (e.from === me && e.id !== me) touch.buzz(9); }
+          else if (e.type === 'death') { if (e.id === me) touch.buzz([60, 40, 120]); else if (e.by === me) touch.buzz([30, 30, 30]); }
+        }
+      }
       if (mode === 'guest') { const p = game.players[mySeat]; p.x -= ex; p.y -= ey; p.z -= ez; }
       scoreboard();
       waveBar(real);

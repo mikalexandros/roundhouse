@@ -6,7 +6,7 @@
 
   // Everything is drawn in "design pixels" for a 390 px tall phone and scaled by --u.
   const CSS = `
-html.touchui, html.touchui body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+html.touchui, html.touchui body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
 #tui { position: fixed; inset: 0; z-index: 20; display: none; --u: 1; --sl: 0px; --sr: 0px; --st: 0px; --sb: 0px; touch-action: none; user-select: none; -webkit-user-select: none; }
 html.touchui.playing #tui { display: block; }
 #tui .tzone { position: absolute; inset: 0; touch-action: none; }
@@ -23,9 +23,11 @@ html.touchui.playing #tui { display: block; }
   right: calc(var(--sr) + (var(--r) - var(--s) / 2) * var(--u) * 1px + 8px);
   bottom: calc(var(--sb) + (var(--b) - var(--s) / 2) * var(--u) * 1px + 4px);
   color: var(--paper); background: rgba(14, 13, 12, .58); border: 2px solid rgba(238, 232, 218, .62); box-shadow: 0 2px 10px rgba(0, 0, 0, .45);
-  font: 700 calc(11.5px * var(--u))/1 var(--ui); letter-spacing: .06em; white-space: nowrap; text-transform: uppercase; transition: background .08s, color .08s, opacity .15s, transform .08s; }
+  font: 700 calc(11.5px * var(--u) * var(--fs, 1))/1 var(--ui); letter-spacing: .05em; white-space: nowrap; text-transform: uppercase; transition: background .08s, color .08s, opacity .15s, transform .08s; }
+/* A little more to hit than what is drawn: a thumb lands off-centre, and the gaps are wide enough to share. */
+#tui .tb::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; }
 #tui .tb span { pointer-events: none; padding-left: .1em; }
-#tui .tb.fire { background: rgba(255, 75, 43, .78); border-color: rgba(255, 226, 214, .92); font: 900 calc(25px * var(--u))/1 var(--display); letter-spacing: .06em; }
+#tui .tb.fire { background: rgba(255, 75, 43, .78); border-color: rgba(255, 226, 214, .92); font: 900 calc(26px * var(--u))/1 var(--display); letter-spacing: .06em; }
 #tui .tb.down { background: rgba(238, 232, 218, .94); color: var(--ink); transform: scale(.93); }
 #tui .tb.fire.down { background: #ff8a6e; color: #fff; }
 #tui .tb.on { background: var(--amber); border-color: #ffe3a0; color: var(--ink); }
@@ -54,6 +56,9 @@ html.touchui .pane .prompt { bottom: 40%; max-width: 62%; }
 html.touchui .pane.short .hp, html.touchui .pane.narrow .hp { width: 150px; }
 html.touchui .pane.short .ammo, html.touchui .pane.narrow .ammo { min-width: 84px; }
 html.touchui #score { top: 8px; }
+/* The two gun slots can be tapped: make them big enough for a thumb. */
+html.touchui .pane .slots div { padding-top: 8px; padding-bottom: 8px; padding-right: 12px; }
+html.touchui .pane .slots div b { top: 9px; }
 
 /* Portrait on a phone: the shooter needs the wide view, so ask for it rather than squeeze it. */
 #rotate { position: fixed; inset: 0; z-index: 40; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 32px; text-align: center; background: rgba(8, 7, 6, .94); }
@@ -65,15 +70,19 @@ html.touchui #score { top: 8px; }
 `;
 
   // [id, label, right, bottom, size]: the centre of each button from the bottom-right corner, in design pixels.
+  // Fire is the big one in the corner; Aim and Jump sit a thumb's reach from it; the rest fan out along an arc.
+  // Every button is at least 56 design pixels (48 px on the smallest phone) and the gaps are 8 or more.
   const BUTTONS = [
-    ['fire', 'Fire', 80, 86, 94],
-    ['ads', 'Aim', 194, 80, 62],
-    ['jump', 'Jump', 74, 196, 62],
-    ['reload', 'Reload', 168, 160, 54],
-    ['dash', 'Dash', 262, 118, 54],
-    ['cycle', 'Switch', 176, 244, 54],
-    ['swap', 'Use', 70, 286, 54],
+    ['fire', 'Fire', 84, 88, 96],
+    ['ads', 'Aim', 196, 74, 64],
+    ['jump', 'Jump', 76, 200, 64],
+    ['reload', 'Reload', 176, 156, 56],
+    ['dash', 'Dash', 276, 112, 56],
+    ['cycle', 'Switch', 180, 238, 56],
+    ['swap', 'Use', 72, 290, 56],
   ];
+  // How far in from the right edge the buttons reach (the furthest one's outer edge), in design pixels.
+  const REACH = 276 + 28;
   const LABEL = { fire: 'Fire', ads: 'Aim', jump: 'Jump', reload: 'Reload', dash: 'Dash', cycle: 'Switch', swap: 'Use' };
   // What the buttons do inside a machine (src/vehicles.js); null is a button that does nothing there.
   const MACHINE = {
@@ -107,6 +116,8 @@ html.touchui #score { top: 8px; }
       this.ox = 0; this.oy = 0; this.sx = 0; this.sy = 0;
       this.dx = 0; this.dy = 0;
       this.kind = '';
+      this.slotPulse = [false, false];
+      this.haptics = true;
       this.safe = { l: 0, r: 0, t: 0, b: 0 };
       this.u = 1;
       this.build();
@@ -178,6 +189,7 @@ html.touchui #score { top: 8px; }
         try { btn.setPointerCapture(e.pointerId); } catch (err) { /* the pointer is already gone */ }
         if (st.id >= 0) return;
         st.id = e.pointerId;
+        this.buzz(id === 'fire' ? 6 : 10);
         if (id === 'ads' && !st.momentary) st.on = !st.on;
         else { st.down = true; st.pulse = true; }
         // Fire also steers: drag from it to look while firing.
@@ -204,6 +216,22 @@ html.touchui #score { top: 8px; }
       if (id === 'ads') st.el.setAttribute('aria-pressed', st.on ? 'true' : 'false');
     }
 
+    // A short buzz (Android; iPhones have no web vibration). ms is a length or a pattern.
+    buzz(ms) {
+      if (!this.on || !this.haptics || !navigator.vibrate) return;
+      try { navigator.vibrate(ms); } catch (err) { /* not allowed right now */ }
+    }
+
+    // A tap on one of the two gun slots in the read-out switches to it (the slot labels sit under the zone).
+    slotAt(e) {
+      const list = document.querySelectorAll('.pane .slots > div');
+      for (let i = 0; i < list.length && i < 2; i++) {
+        const r = list[i].getBoundingClientRect();
+        if (r.width && e.clientX >= r.left - 8 && e.clientX <= r.right + 8 && e.clientY >= r.top - 14 && e.clientY <= r.bottom + 10) return i;
+      }
+      return -1;
+    }
+
     // A real touch: tell the game, which turns the controls on for a laptop with a touch screen.
     seen(e) { if (e.pointerType === 'touch' && this.o.onFirstTouch) this.o.onFirstTouch(); }
 
@@ -212,6 +240,8 @@ html.touchui #score { top: 8px; }
       if (!this.playing) return;
       e.preventDefault();
       this.seen(e);
+      const slot = this.slotAt(e);
+      if (slot >= 0) { this.slotPulse[slot] = true; this.buzz(8); return; }
       try { this.zone.setPointerCapture(e.pointerId); } catch (err) { /* the pointer is already gone */ }
       const left = e.clientX < window.innerWidth * MOVE_SPLIT;
       if (left && this.moveId < 0) {
@@ -295,7 +325,7 @@ html.touchui #score { top: 8px; }
     layout() {
       this.measureSafe();
       const W = window.innerWidth, H = window.innerHeight;
-      this.u = Math.max(0.85, Math.min(1.35, Math.min(H / 390, W / 800)));
+      this.u = Math.max(0.9, Math.min(1.35, Math.min(H / 390, W / 800)));
       const st = this.root.style;
       st.setProperty('--u', this.u.toFixed(3));
       st.setProperty('--sl', this.safe.l + 'px');
@@ -303,7 +333,7 @@ html.touchui #score { top: 8px; }
       st.setProperty('--st', this.safe.t + 'px');
       st.setProperty('--sb', this.safe.b + 'px');
       // The free stretch of the bottom edge, between the stick and the buttons, is where the read-outs go.
-      const zl = this.safe.l + 164 * this.u, zr = W - (this.safe.r + 8 + 292 * this.u);
+      const zl = this.safe.l + 164 * this.u, zr = W - (this.safe.r + 8 + REACH * this.u);
       const doc = document.documentElement.style;
       doc.setProperty('--tmid', ((zl + zr) / 2).toFixed(1) + 'px');
       doc.setProperty('--tz', Math.max(0.7, Math.min(1, (zr - zl) / 280)).toFixed(3));
@@ -336,6 +366,7 @@ html.touchui #score { top: 8px; }
       this.moveId = this.lookId = -1;
       this.ptrs.clear();
       this.sx = this.sy = this.dx = this.dy = 0;
+      this.slotPulse[0] = this.slotPulse[1] = false;
       this.stickEl.classList.remove('live');
       this.home();
       for (const id in this.state) {
@@ -354,7 +385,10 @@ html.touchui #score { top: 8px; }
     held(id) { const st = this.state[id]; return !!st && (st.down || st.pulse || st.on); }
 
     // A press shorter than a sim step still counts once; the game calls this after each step.
-    endStep() { for (const id in this.state) this.state[id].pulse = false; }
+    endStep() { for (const id in this.state) this.state[id].pulse = false; this.slotPulse[0] = this.slotPulse[1] = false; }
+
+    // A slot was tapped in the read-out (1 or 2).
+    slot(n) { return this.slotPulse[n - 1]; }
 
     // The sights toggle comes off when the gun changes or the fighter dies.
     clearAim() { const st = this.state.ads; if (st.on) { st.on = false; this.paint('ads'); } }
@@ -369,7 +403,11 @@ html.touchui #score { top: 8px; }
         const st = this.state[id];
         const name = id in m ? m[id] : LABEL[id];
         const text = name || LABEL[id];
-        if (st.label.textContent !== text) { st.label.textContent = text; st.el.setAttribute('aria-label', text); }
+        if (st.label.textContent !== text) {
+          st.label.textContent = text; st.el.setAttribute('aria-label', text);
+          // Longer names (Missile, Grenade) shrink to stay inside the ring.
+          st.el.style.setProperty('--fs', text.length > 7 ? 0.78 : text.length > 6 ? 0.86 : 1);
+        }
         st.el.classList.toggle('dim', name === null);
       }
       this.state.ads.momentary = MOMENTARY.has(kind);

@@ -34,7 +34,8 @@ Space jump, Left Shift dash, Esc menu, M mute. Gamepads work too.
 **Phones and tablets** get on-screen controls (play sideways): hold and drag on the left to move (a stick opens under your thumb),
 drag on the right to look (or drag from **Fire** to fire and look together), **Aim** toggles the sights, and **Jump**,
 **Dash**, **Reload**, **Switch** and **Use** sit under the right thumb. The buttons rename themselves in tanks, jets and drones.
-The **II** button pauses. Touch aiming gets the same gentle aim help as a gamepad stick. Turned upright, a phone shows a
+Tap either gun slot in the read-out to switch to it. Buttons are at least 48 px, with a little extra hit area and clear gaps; phones
+that can vibrate buzz briefly when you are hit, hit someone, kill or die. Pinch and double-tap zoom are off. The **II** button pauses. Touch aiming gets the same gentle aim help as a gamepad stick. Turned upright, a phone shows a
 "turn your phone" card and a solo match waits.
 
 ## Weapons and loot
