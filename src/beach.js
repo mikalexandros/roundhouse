@@ -290,14 +290,17 @@
     shingle(seed) {
       const nz = makeNoise(seed), W = 512, H = 512, rows = 6, rh = H / rows, r = RH.rng(seed);
       const cuts = [];
-      for (let i = 0; i < rows; i++) { const row = [0]; let x = 0; while (x < W) { x += 22 + r() * 60; row.push(Math.min(W, x)); } cuts.push(row); }
+      // Each shingle draws its own tone and brightness (a fixed cycle made diagonal stripes down the roof).
+      const shade = [];
+      for (let i = 0; i < rows; i++) { const row = [0], sh = []; let x = 0; while (x < W) { x += 22 + r() * 60; row.push(Math.min(W, x)); sh.push([Math.floor(r() * 5), 0.84 + r() * 0.3]); } cuts.push(row); shade.push(sh); }
       const tone = [hex(0x8a857c), hex(0x7d776d), hex(0x958e82), hex(0x7a6650), hex(0x6e6a63)];
       return pixels(W, H, (x, y, o) => {
         const row = Math.floor(y / rh), t = (y % rh) / rh, cs = cuts[row];
         let k = 0;
         while (k < cs.length - 1 && cs[k + 1] < x) k++;
         const edge = Math.min(x - cs[k], (cs[k + 1] || W) - x);
-        let c = tone[(k * 7 + row * 3) % tone.length].slice();
+        const sh = shade[row][Math.min(k, shade[row].length - 1)];
+        let c = tone[sh[0]].map((v) => v * sh[1]);
         c = woodTone(nz, y, x, H, W, c);
         const lich = nz.fbm(x / 40, y / 40, 13, 3);
         if (lich > 0.68) c = mixc(c, [170, 176, 150], 0.6);
@@ -1230,7 +1233,7 @@
       B.at(0, 0, 0);
       const X = hs.x * M, N = hs.n * M, S = hs.s * M, T = 12 * M;
       for (const cx of [-X, X]) for (const cz of [N, S]) {
-        B.add(box(0.16, WALL_H + 0.05, 0.16), Mt.trim, cx + Math.sign(cx) * (T / 2 + 0.02), WALL_H / 2, cz + Math.sign(cz - (N + S) / 2) * (T / 2 + 0.02));
+        B.add(this.kit.box(0.16, WALL_H + 0.05, 0.16, 0.6), Mt.trim, cx + Math.sign(cx) * (T / 2 + 0.02), WALL_H / 2, cz + Math.sign(cz - (N + S) / 2) * (T / 2 + 0.02));
       }
       const lattice = this.latticeMat();
       for (const [x0, z0, x1, z1] of [[-X, N, X, N], [-X, N, -X, S], [X, N, X, S]]) {
@@ -2068,7 +2071,6 @@
       const THREE = this.THREE, B = this.B, Mt = this.M, box = (a, b, c) => new THREE.BoxGeometry(a, b, c);
       B.at(o.x * M, o.y * M, -o.a);
       const w = o.w * M, d = o.h * M, base = o.base * M;
-      const paint = this.surf('towerPaint', { painter: 'trim', args: [80], color: 0xd9cdb0 });
       // Legs from the solids, splayed, cross-braced.
       const legs = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
       for (const [sx, sz] of legs) {
@@ -2081,9 +2083,12 @@
       // Platform, hut with its shutter propped, roof, rail.
       B.add(box(w + 0.3, 0.08, d + 0.3), Mt.drift, 0, base + 0.04, 0);
       const hutH = 1.5, hw = w * 0.85, hd = d * 0.7;
-      for (const [x, z, ww, dd] of [[0, -hd / 2, hw, 0.04], [-hw / 2, 0, 0.04, hd], [hw / 2, 0, 0.04, hd]]) B.add(box(ww, hutH, dd), paint, x, base + 0.08 + hutH / 2, z);
-      B.add(box(hw, 0.6, 0.04), paint, 0, base + 0.38, hd / 2);
-      B.add(box(hw, 0.04, 0.6), paint, 0, base + 1.0, hd / 2 + 0.35, -0.6, 0, 0);
+      // Upright painted boards peeling in strips (the trim paint stretched over a whole wall read as camouflage).
+      const boards = this.surf('towerBoards', { painter: 'boards', args: [80, 0xd9cdb0, { peel: true }], bump: 1 });
+      const tb = (a, b, c) => box(a, b, c);
+      for (const [x, z, ww, dd] of [[0, -hd / 2, hw, 0.04], [-hw / 2, 0, 0.04, hd], [hw / 2, 0, 0.04, hd]]) B.add(tb(ww, hutH, dd), boards, x, base + 0.08 + hutH / 2, z);
+      B.add(tb(hw, 0.6, 0.04), boards, 0, base + 0.38, hd / 2);
+      B.add(tb(hw, 0.04, 0.6), boards, 0, base + 1.0, hd / 2 + 0.35, -0.6, 0, 0);
       B.add(box(hw + 0.5, 0.05, hd + 0.6), Mt.tinRust, 0, base + 0.1 + hutH + 0.1, 0.1, 0.14, 0, 0);
       for (const s of [-1, 1]) B.add(box(0.05, 0.9, 0.05), Mt.drift, s * (w / 2 + 0.1), base + 0.5, d / 2 + 0.1);
       B.add(box(w + 0.2, 0.05, 0.05), Mt.drift, 0, base + 0.92, d / 2 + 0.1);
