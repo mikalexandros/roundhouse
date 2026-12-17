@@ -1009,7 +1009,7 @@
       }
 
       const cam = eye.camera;
-      const shake = dt > 0 ? this.fx.shakeAt(p.x * M, p.y * M) * 0.035 + (game.turntable.state === 'turn' ? 0.0022 : 0) + p.flash * 0.008 : 0;
+      const shake = dt > 0 ? this.fx.shakeAt(p.x * M, p.y * M) * 0.035 + (game.turntable.state === 'turn' ? 0.0022 : 0) + p.flash * 0.008 + ((this.scareShake && this.scareShake[p.id]) || 0) : 0;
       const jx = (Math.random() - 0.5) * shake, jy = (Math.random() - 0.5) * shake;
       if (p.alive) {
         eye.deadT = 0;
@@ -1241,7 +1241,7 @@
         if (!eye) continue;
         if (e.type === 'land') { eye.landed = 1; if (e.v > 0) eye.fallV = Math.min(eye.fallV || 0, -e.v); }
         else if (e.type === 'jump') eye.jumped = 1;
-        else if (e.type === 'hit' && e.from !== e.id) {
+        else if (e.type === 'hit' && e.from !== e.id && e.weapon !== 'bleed') {
           // Flinch: the view rolls away from the side the hit came from and nods back.
           const p = game.players[e.id], k = RH.clamp(e.dmg / 40, 0.3, 1.6) * (1 - 0.5 * eye.ads);
           const side = (e.dx || 0) * -Math.sin(p.aim) + (e.dy || 0) * Math.cos(p.aim);

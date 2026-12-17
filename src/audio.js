@@ -291,7 +291,7 @@
         } else this.pan = ear ? 0 : RH.clamp((ev.x || 0) / (width / 2) * 0.7, -0.8, 0.8);
         const pan = this.pan;
         // Interrupted reloads stop making noise.
-        if ((ev.type === 'switch' || ev.type === 'spawn' || ev.type === 'death' || (ev.type === 'pickup' && ev.item !== 'medkit')) && ev.id !== undefined) this.stopReload(ev.id);
+        if ((ev.type === 'switch' || ev.type === 'spawn' || ev.type === 'death' || (ev.type === 'pickup' && ev.item !== 'medkit' && ev.item !== 'smile')) && ev.id !== undefined) this.stopReload(ev.id);
 
         if (ev.type === 'shot') {
           this.wet = own ? 0.16 : 0.26;
@@ -428,6 +428,9 @@
         } else if (ev.type === 'yeet') {
           this.wet = 0.35;
           this.tone(0.3 * base, 0.6, 300, 1600, 'sawtooth', pan, 0, 0.04); this.hiss(0.3 * base, 0.5, 2200, 'bandpass', pan, 1);
+        } else if (ev.type === 'hit' && ev.weapon === 'bleed') {
+          // A bleed tick: no thud, just a wet drip for the one bleeding (src/smileview.js does the rest).
+          if (ear && ev.id === ear.id) { this.tone(0.05 * base, 0.08, 900, 300, 'sine', 0); this.hiss(0.04 * base, 0.04, 600, 'lowpass', 0); }
         } else if (ev.type === 'hit') this.hit(ev, ear, base, pan);
         else if (ev.type === 'death') {
           this.death(ev, ear, base, pan);

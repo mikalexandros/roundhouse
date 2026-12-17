@@ -41,11 +41,11 @@
     meeuw:    { name: 'Karel', dmg: 18, rate: 0.55, speed: 2500, pellets: 1, ammo: 6, life: 2.4, kick: 1.6, value: 4.1, ideal: 520, hold: 15, gravity: 150, hip: 0.01, aim: 0.002, move: 0.02, bloom: 0, punch: 0.05, drift: 0.008, zoom: 0.78, adsTime: 0.16, adsMove: 0.6, head: 1.4, draw: 0.55 },
     knol:     { name: 'Knol-powerblast', dmg: 100, rate: 8, hitRate: 5, speed: 2300, pellets: 1, ammo: Infinity, life: 1.8, kick: 4.6, value: 5, ideal: 420, rocket: true, charge: 0.45, splash: 80, radius: 175, hip: 0.006, aim: 0, move: 0.01, bloom: 0, punch: 0.17, drift: 0.02, zoom: 0.7, adsTime: 0.2, adsMove: 0.65 },
   };
-  const RESPAWN = { smg: 9, ar: 11, shotgun: 11, rifle: 14, launcher: 22, ray: 30, medkit: 16, knol: 20, stay: 30, bottle: 14, yeet: 34, boogie: 18, bone: 48, meeuw: 28 };
+  const RESPAWN = { smg: 9, ar: 11, shotgun: 11, rifle: 14, launcher: 22, ray: 30, medkit: 16, knol: 20, stay: 30, bottle: 14, yeet: 34, boogie: 18, bone: 48, meeuw: 28, smile: 36 };
   // Which gun lies on a weapon spot is decided by the match's loot rotation (src/rotation.js): a roster
   // drawn per match, mirrored spots stocked alike, guns that stay put for a few refills and then move on.
   // LOOT stays as the rough overall weights, for anyone reading them.
-  const LOOT = [['smg', 24], ['ar', 20], ['shotgun', 20], ['rifle', 15], ['launcher', 10], ['bottle', 12], ['boogie', 8], ['ray', 7], ['stay', 4], ['bone', 3], ['meeuw', 4], ['yeet', 3]];
+  const LOOT = [['smg', 24], ['ar', 20], ['shotgun', 20], ['rifle', 15], ['launcher', 10], ['bottle', 12], ['boogie', 8], ['ray', 7], ['stay', 4], ['bone', 3], ['meeuw', 4], ['yeet', 3], ['smile', 3]];
   const BLIND_MAX = 3.2;
   // Two slots: each holds a weapon or nothing (nothing = the sidearm). p.weapon is the slot in hand.
   const heldType = (p) => (p.weapon ? p.weapon.type : 'pistol');
@@ -261,6 +261,7 @@
         slots: [null, null], active: 0, switchAt: -9, slot1Held: false, slot2Held: false,
         slow: 0, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fx1: 0, fy1: 0, lag: 0,
         veh: -1, chute: 0, chuteT: 0, seatT: 0, hitBy: -1, hitByT: -99,
+        bleedT: 0, bleedBy: -1, bleedTick: 0,
       }));
       // Machines to drive and fly (the army base; src/vehicles.js).
       if (this.vehInit) this.vehInit();
@@ -280,7 +281,7 @@
       const rows = [
         ['smg', 'ar', 'shotgun', 'rifle', 'medkit'],
         ['launcher', 'bottle', 'boogie', 'knol'],
-        ['ray', 'stay', 'meeuw', 'yeet', 'bone'],
+        ['ray', 'stay', 'meeuw', 'yeet', 'bone', 'smile'],
       ];
       const GAP = 120, ROW = 130, NEAR = 190, MIN = 100;
       // A spot is free when nothing pushes a body standing there (walls, props, the pit, machines).
@@ -455,6 +456,7 @@
       p.ads = 0; p.bloom = 0; p.punchP = 0; p.punchY = 0; p.shots = 0; p.reload = 0; p.pistolMag = WEAPONS.pistol.mag;
       p.blaster = false; p.blastCool = 0; p.blastTotal = 8;
       p.fireBuf = 0; p.jumpBuf = 0; p.coyote = 0; p.stun = 0; p.blind = 0; p.dance = 0; p.bone = 0;
+      p.bleedT = 0; p.bleedBy = -1; p.bleedTick = 0;
       p.fireHeld = !!p.input.fire; p.jumpHeld = !!p.input.jump;
       p.veh = -1; p.chute = 0;
       p.aim = this.outlook(p.x, p.y); p.pitch = 0;
@@ -474,6 +476,9 @@
       if (this.stepVehicles) this.stepVehicles(dt);
       this.stepClouds(dt);
       this.stepDiscos(dt);
+      // Smile Dogs and the bleeding they leave (src/smile.js).
+      if (this.stepPets) this.stepPets(dt);
+      if (this.stepBleed) this.stepBleed(dt);
       for (let i = this.pending.length - 1; i >= 0; i--) {
         const q = this.pending[i];
         q.t -= dt;
@@ -1475,6 +1480,13 @@
         if (k.item === 'medkit') {
           if (p.hp >= 100) continue;
           p.hp = Math.min(100, p.hp + 50);
+          this.take(k, p);
+          continue;
+        }
+        // Smile Dog: no slot, a dog at heel for 40 s (src/smile.js).
+        if (k.item === 'smile') {
+          if (!this.summonPet) continue;
+          this.summonPet(p);
           this.take(k, p);
           continue;
         }

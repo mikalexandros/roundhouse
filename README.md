@@ -48,7 +48,7 @@ What lies on the weapon spots follows a loot rotation that runs in the backgroun
 
 - Every match draws its own roster: the core guns (SMG, AR, shotgun, rifle) always, plus two or three random casual guns
   (of launcher, Fles-Beng, Booget Bomb) and two to four random specials (of ray gun, Stay Connected, Karel,
-  Yaraskyeet). The Skeleton Gun is a legend of its own: in most rosters, but it turns up far less often than a special.
+  Yaraskyeet, Smile Dog). The Skeleton Gun is a legend of its own: in most rosters, but it turns up far less often than a special.
   Whatever is left out is an outsider and only turns up now and then.
 - A spot and its copy on the other side of the map always hold the same thing, so neither side is better off.
 - Matches are short, so the opening layout counts most: at least two spots start on a special, and spots try not to
@@ -102,6 +102,13 @@ The middle of the map leans towards the strong stuff. Medkits and the Knol stay 
   `KAAAAH!!`: the more A's, the bigger the word and the harder it hits (18 damage for a tap, a one-shot kill after about
   7 seconds, and a long cry knocks the target back). A word that hits bursts apart; a word that misses drops to the
   floor and lies there flapping like a stranded bird before it fades. Six cries.
+- **Smile Dog** (rare special, sick orange-red): not a weapon and it takes no slot. Walk over it and a husky with a
+  far too wide human grin, rows of teeth and pale staring eyes comes to heel for 40 seconds (picking up another
+  resets the clock). It follows you, picks the nearest fighter it can see within about 12 m and goes for them in
+  leaps. The bite is small (6); the bleeding it leaves does the real damage (about 30 over a few seconds, stacking a
+  little), and the leap shoves the victim off their feet. Kills count for the dog's owner; it never bites its owner.
+  Being bitten is a jumpscare: the grinning face fills the screen with a shriek and the view shakes, and while you
+  bleed the screen edge runs red. When its time is up it vanishes in red smoke.
 
 Stay Connected is skinned with the photo in `assets/stay.jpg`, repeated over and over in a 4 x 4 grid.
 Each of its two pistols has a big round eye bulging out of both sides of the slide, in a gold rim with lids that
