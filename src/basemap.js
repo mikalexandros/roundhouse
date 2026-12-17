@@ -1198,7 +1198,7 @@
       B.add(kit.box(bw + 1.6, 0.6, bw + 1.6, 3), granite, 0, top + 0.3, 0);
       B.add(kit.box(bw + 0.8, 0.8, bw + 0.8, 3), graniteDark, 0, top + 1.0, 0);
       // Inscriptions in gilt letters and long red banners either side, on all four faces.
-      const words = ['ETERNAL GLORY TO THE LEADER', 'OBEY', 'OBEY  ·  FIGHT  ·  ENDURE', 'THE LEADER WATCHES OVER YOU'];
+      const words = ['OBEY', 'OBEY', 'OBEY', 'OBEY'];
       const banner = this.surf('banner', () => {
         const c = canvas(128, 384), g = c.getContext('2d');
         const grd = g.createLinearGradient(0, 0, 128, 0);
