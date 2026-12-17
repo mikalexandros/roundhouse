@@ -136,6 +136,7 @@
     const c = Math.cos(inp.aim), s = Math.sin(inp.aim);
     inp.mx = c * fwd - s * turn;
     inp.my = s * fwd + c * turn;
+    inp.hullDrive = true;
   }
 
   // Ground machines: follow a path toward (tx, ty), backing out when stuck.

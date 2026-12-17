@@ -313,6 +313,10 @@
     vland(ev, v, pan) { this.hiss(0.35 * v, 0.35, 1800, 'bandpass', pan, 1.2); this.tone(0.15 * v, 0.2, 90, 50, 'sine', pan); },
     vbump(ev, v, pan) { this.tone(0.35 * v, 0.3, 80, 35, 'sine', pan); this.hiss(0.3 * v, 0.2, 900, 'lowpass', pan); },
     vflare(ev, v, pan) { for (let i = 0; i < 4; i++) this.hiss(0.18 * v, 0.12, 2400, 'bandpass', pan, 1.5, i * 0.1); },
+    vstrike(ev, v, pan, delay, own) {
+      if (ev.on) { for (let i = 0; i < 3; i++) this.tone((own ? 0.16 : 0.1 * v), 0.07, 1300, 1300, 'square', own ? 0 : pan, i * 0.09); this.tone((own ? 0.14 : 0.1 * v), 1.4, 500, 2200, 'sawtooth', own ? 0 : pan, 0.3); }
+      else if (own) this.tone(0.12, 0.15, 900, 400, 'square', 0);
+    },
     vdrop(ev, v, pan) { this.tone(0.1 * v, 0.06, 900, 500, 'square', pan); },
     vbattery(ev, v, pan, delay, own) { if (own) for (let i = 0; i < 3; i++) this.tone(0.12, 0.12, 700, 700, 'square', 0, i * 0.18); },
     vwarn(ev, v, pan, delay, own) { /* the continuous warning tone is in engines() */ },

@@ -13,7 +13,7 @@
   // ---- What each machine is ----------------------------------------------------------------
   const KIND = {
     // A main battle tank: slow, very tough, a cannon that drops its shells over range and a coaxial MG.
-    tank: { hp: 1000, len: 304, wid: 146, top: 100, maxF: 500, maxB: 210, accel: 230, brake: 520, turn: 0.78, turret: 0.95, gunMin: -0.14, gunMax: 0.34, gunRate: 0.55,
+    tank: { hp: 1000, len: 304, wid: 146, top: 100, maxF: 500, maxB: 260, accel: 250, brake: 560, turn: 0.95, turret: 0.95, gunMin: -0.14, gunMax: 0.34, gunRate: 0.55,
       reload: 3.4, mgRate: 0.085, mgHeat: 70, smokeCd: 24, reach: 240, circles: [[-100, 0, 72], [0, 0, 74], [100, 0, 72]], seatZ: 104 },
     // A light fighter: 14 m long, 9 m span.
     jet: { hp: 480, len: 560, span: 360, reach: 320, stall: 1050, rotate: 1120, cruise: 2300, gunRate: 0.055, gunAmmo: 480, missiles: 4, bombs: 2, flares: 4,
@@ -120,7 +120,7 @@
         rearm: 0, flareCd: 0, lock: -1, lockT: 0, lockKind: '', roll: 0, pitchRate: 0, rollRate: 0, yawRate: 0, g: 1, stall: 0, out: 0, ail: 0, elev: 0, rud: 0, gunHeat: 0 });
       orthoFrame(v);
     }
-    if (v.kind === 'drone') Object.assign(v, { cam: h.a, camP: -0.25, battery: KIND.drone.battery, ammo: KIND.drone.ammo, grenades: KIND.drone.grenades, rotor: 0, docked: true, home: h, auto: '' });
+    if (v.kind === 'drone') Object.assign(v, { cam: h.a, camP: -0.25, battery: KIND.drone.battery, ammo: KIND.drone.ammo, grenades: KIND.drone.grenades, rotor: 0, docked: true, home: h, auto: '', striking: 0, strike: null, sx: 0, sy: 0, sz: 0, strikeT: 0 });
     if (v.kind === 'tel') Object.assign(v, { mode: 0, erect: 0, rig: 0, loaded: true, reload: 0, tx: h.x + Math.cos(h.a) * 2000, ty: h.y + Math.sin(h.a) * 2000, steer: 0, missile: -1 });
   };
 
@@ -179,6 +179,7 @@
     if (!v) return;
     v.driver = -1;
     if (v.kind === 'tel') { v.mode = 0; }
+    if (v.kind === 'drone') { v.striking = 0; v.strike = null; }
     if (v.kind === 'drone') {
       // Back to the body, which never left; the drone flies itself home.
       p.aim = p.input.aim = Math.atan2(v.y - p.y, v.x - p.x);
@@ -275,6 +276,38 @@
     if (!inp) return [0, 0];
     const c = Math.cos(inp.aim), s = Math.sin(inp.aim);
     return [RH.clamp(inp.mx * c + inp.my * s, -1, 1), RH.clamp(-inp.mx * s + inp.my * c, -1, 1)];
+  };
+
+  // A person drives a ground machine relative to where they look, not to the hull: W goes the way
+  // the camera faces, A to its left, and so on. The hull swings round to the wanted heading (a tank
+  // pivots on its tracks, wheels steer while rolling), and a wish to go mostly backwards reverses
+  // instead of turning all the way round. So the keys never flip when the turret is turned away.
+  // Bots drive hull-relative (inp.hullDrive): throttle and turn straight through.
+  P.driveIntent = function (v, k, inp, carLike, dt) {
+    if (!inp) { v.rev = 0; return [0, 0]; }
+    if (inp.hullDrive) return fwdSide(inp);
+    const mag = Math.min(1, RH.hypot(inp.mx || 0, inp.my || 0));
+    if (mag < 0.12) { v.wantT = 0; return [0, 0]; }
+    const want = Math.atan2(inp.my, inp.mx), diff = RH.wrapAngle(want - v.yaw);
+    // Hysteresis: start reversing past ~110 degrees off the nose, stop under ~75; at speed, finish
+    // the brake first so a tap the other way does not flip a fast hull end for end.
+    const fast = Math.abs(v.speed) > k.maxF * 0.45;
+    if (v.rev) { if (Math.abs(diff) < 1.3 && !(fast && v.speed < 0)) v.rev = 0; }
+    else if (Math.abs(diff) > 1.92 && !(fast && v.speed > 0)) v.rev = 1;
+    const head = v.rev ? RH.wrapAngle(want + Math.PI) : want;
+    const err = RH.wrapAngle(head - v.yaw), align = Math.cos(err);
+    const dir = v.rev ? -1 : 1;
+    let fwd, steer = RH.clamp(err * 2.6, -1, 1);
+    if (carLike) {
+      // Wheels: must roll to turn; ease off in a sharp turn but never stop dead.
+      fwd = dir * mag * RH.clamp(0.35 + align * 0.75, 0.35, 1);
+      if (v.rev) steer = -steer;
+    } else {
+      // Tracks: pivot on the spot when far off, roll on as the nose comes round.
+      fwd = dir * mag * RH.clamp((align - 0.35) / 0.55, 0, 1);
+    }
+    v.wantT = (v.wantT || 0) + dt;
+    return [fwd, steer];
   };
 
   // Ground machines: speed along the hull, a turn rate, and pushing out of what they hit.
@@ -388,9 +421,11 @@
   // ---- Tank -----------------------------------------------------------------------------------
   P.stepTank = function (v, inp, p, dt) {
     const k = KIND.tank;
-    const [fwd, side] = fwdSide(inp);
-    this.groundMove(v, k, fwd, side, dt, false);
-    v.trackL = v.speed + v.turnRate * k.wid / 2 * 0.0; // filled below with the real split
+    const [fwd, side] = this.driveIntent(v, k, inp, false, dt);
+    // Steering eases in and out so the hull does not snap from one pivot to the other.
+    v.steer = (v.steer || 0) + (side - (v.steer || 0)) * Math.min(1, dt * 9);
+    this.groundMove(v, k, fwd, v.steer, dt, false);
+    // Each track's speed (the view runs the treads by it): opposite ways in a pivot.
     const halfW = k.wid / 2;
     v.trackL = v.speed + v.turnRate * halfW; v.trackR = v.speed - v.turnRate * halfW;
     // The turret chases the eyes; the gun follows within its limits. The hull carries both.
@@ -461,7 +496,7 @@
     const up = targeting && v.loaded;
     v.rig = RH.clamp(v.rig + (targeting ? dt : -dt) / 1.2, 0, 1);
     v.erect = RH.clamp(v.erect + (up && v.rig >= 1 ? dt : -dt * 1.4) / k.erect, 0, 1);
-    const [fwd, side] = targeting || v.rig > 0 ? [0, 0] : fwdSide(inp);
+    const [fwd, side] = targeting || v.rig > 0 ? [0, 0] : this.driveIntent(v, k, inp, true, dt);
     v.steer += (side - v.steer) * Math.min(1, dt * 5);
     this.groundMove(v, k, fwd, v.steer, dt, true);
     if (inp && v.mode) {
@@ -509,12 +544,25 @@
       const fast = 1;
       tvx = (c * fwd - s * side) * k.speed * fast; tvy = (s * fwd + c * side) * k.speed * fast;
       tvz = (inp.jump ? 1 : 0) * k.climb - (inp.dash ? 1 : 0) * k.climb;
+      // Ground effect: the descent eases off near the floor so holding down sets it gently on the ground.
+      if (tvz < 0) tvz = Math.max(tvz, -Math.max(60, (v.z - 12) * 3.2));
       v.cam = inp.aim; v.camP = RH.clamp(inp.pitch, -1.45, 0.5);
       v.rotor = Math.min(1, v.rotor + dt * 3);
       // Too far from its pilot, the picture breaks up and the drone stops answering past the edge.
       const reach = 5200, dx = v.x - p.x, dy = v.y - p.y, d = RH.hypot(dx, dy);
       v.signal = RH.clamp(1 - (d - reach * 0.7) / (reach * 0.3), 0, 1);
       if (d > reach) { tvx = -dx / d * k.speed * 0.6; tvy = -dy / d * k.speed * 0.6; }
+      if (v.striking) {
+        // Diving: full power straight at the target, the pilot just rides the camera in.
+        v.strikeT += dt;
+        if (!this.droneStrikePos(v)) { const t = v.strike; v.strike = { kind: 'pt', x: v.sx, y: v.sy, z: v.sz }; if (!t) v.striking = 0; }
+        const dx = v.sx - v.x, dy = v.sy - v.y, dz = v.sz - v.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
+        if (d < 60 || v.strikeT > 7) { this.droneDetonate(v, p); return; }
+        const sp = 1350;
+        tvx = dx / d * sp; tvy = dy / d * sp; tvz = dz / d * sp;
+        v.cam = Math.atan2(dy, dx); v.camP = RH.clamp(Math.atan2(dz, Math.hypot(dx, dy)), -1.45, 0.5);
+        p.input.aim = p.aim = v.cam; p.input.pitch = p.pitch = v.camP;
+      }
       if (v.battery <= 0) { this.emit('vbattery', { x: v.x, y: v.y, z: v.z, vid: v.id, id: p.id }); this.exitVehicle(p, true); v.auto = 'fall'; }
       else this.droneWeapons(v, p, inp, dt);
     } else if (v.auto === 'home') {
@@ -541,7 +589,7 @@
     if (v.auto === 'fall') {
       v.vz -= G * dt; v.vx *= 1 - dt * 0.3; v.vy *= 1 - dt * 0.3;
     } else if (!v.docked) {
-      const a = 1100 * dt;
+      const a = (v.striking ? 2600 : 1100) * dt;
       const ax = RH.clamp(tvx - v.vx, -a, a), ay = RH.clamp(tvy - v.vy, -a, a);
       v.vx += ax; v.vy += ay; v.vz += RH.clamp(tvz - v.vz, -a, a);
       v.accel = RH.hypot(ax, ay) / Math.max(dt, 1e-4);
@@ -558,12 +606,26 @@
       if (!RH.circleTouches(q.x, q.y, k.r, o)) continue;
       // Coming down onto a top: sit on it.
       if (oz >= o.height + k.r * 0.5 && v.z < o.height + k.r) { v.z = o.height + k.r; if (v.vz < 0) v.vz = 0; continue; }
+      if (v.striking && v.driver >= 0) { v.x = q.x; v.y = q.y; this.droneDetonate(v, this.players[v.driver]); return; }
+      const bx = q.x, by = q.y;
       RH.pushOut(q, k.r, o);
-      if (v.auto === 'fall' || Math.hypot(v.vx, v.vy) > 520) { this.damageVehicle(v, 30, -1, 'crash'); }
+      // Kill the speed into the wall (so it slides along instead of grinding), and only a hard
+      // knock, once, costs health.
+      let nx = q.x - bx, ny = q.y - by;
+      const nl = RH.hypot(nx, ny);
+      if (nl > 1e-6) {
+        nx /= nl; ny /= nl;
+        const into = -(v.vx * nx + v.vy * ny);
+        if (into > 0) {
+          if ((v.auto === 'fall' || into > 430) && !(v.knockT > this.time)) { v.knockT = this.time + 0.6; this.damageVehicle(v, v.auto === 'fall' ? 30 : 12, -1, 'crash'); this.emit('vbump', { x: q.x, y: q.y, z: v.z, vid: v.id, v: into }); }
+          v.vx += nx * into * 1.3; v.vy += ny * into * 1.3;
+        }
+      }
     }
     v.x = q.x; v.y = q.y;
+    if (v.z < 14 && v.striking && v.driver >= 0) { v.z = 14; this.droneDetonate(v, this.players[v.driver]); return; }
     if (v.z < 12) {
-      if (v.vz < -300 || v.auto === 'fall') { v.z = 12; this.damageVehicle(v, v.maxHp, v.lastBy >= 0 && this.time - v.lastByT < 6 ? v.lastBy : -1, 'crash'); return; }
+      if (v.vz < -420 || v.auto === 'fall') { v.z = 12; this.damageVehicle(v, v.maxHp, v.lastBy >= 0 && this.time - v.lastByT < 6 ? v.lastBy : -1, 'crash'); return; }
       v.z = 12; v.vz = Math.max(0, v.vz);
     }
     const lim = this.airBox;
@@ -589,13 +651,53 @@
       this.vlaunch('grenade', v.x, v.y, v.z - 16, [0, 0, -1], 40, v, p.id, 0, [v.vx, v.vy, v.vz]);
       this.emit('vdrop', { x: v.x, y: v.y, z: v.z, vid: v.id, id: p.id });
     }
-    // Kamikaze: dive into it and blow.
-    if (edge(p, 'reload', 'vehReloadHeld')) {
-      const x = v.x, y = v.y, z = v.z;
-      this.exitVehicle(p, true);
-      this.vehBlast(x, y, z, 230, 150, 300, p.id, 'kamikaze', v);
-      this.damageVehicle(v, v.maxHp, p.id, 'kamikaze', true);
+    // Kamikaze: blow up right here.
+    if (edge(p, 'reload', 'vehReloadHeld')) { this.droneDetonate(v, p); return; }
+    // Strike (right click): lock on to whatever is under the crosshair and dive into it. Again to call it off.
+    if (edge(p, 'ads', 'vehAdsHeld')) {
+      if (v.striking) { v.striking = 0; v.strike = null; this.emit('vstrike', { x: v.x, y: v.y, z: v.z, vid: v.id, id: p.id, on: 0 }); }
+      else {
+        const t = this.droneLock(v, p);
+        if (t) { v.strike = t; v.striking = 1; v.strikeT = 0; this.droneStrikePos(v); this.emit('vstrike', { x: v.x, y: v.y, z: v.z, vid: v.id, id: p.id, on: 1 }); }
+      }
     }
+  };
+
+  P.droneDetonate = function (v, p) {
+    const x = v.x, y = v.y, z = v.z, by = p ? p.id : v.lastDriver;
+    v.striking = 0; v.strike = null;
+    if (p) this.exitVehicle(p, true);
+    this.vehBlast(x, y, z, 230, 150, 300, by, 'kamikaze', v);
+    this.damageVehicle(v, v.maxHp, by, 'kamikaze', true);
+  };
+
+  // What the crosshair is on: an enemy (on foot or in a machine) close to the line of sight, else
+  // the first thing the line hits (a wall, a roof, the ground). Null if it points at open sky.
+  P.droneLock = function (v, p) {
+    const dir = dirOf(v.cam, v.camP), R = 6000;
+    let best = null, bo = 0.13;
+    const consider = (x, y, z, ref) => {
+      const dx = x - v.x, dy = y - v.y, dz = z - v.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      if (d < 40 || d > R) return;
+      const off = Math.acos(RH.clamp((dx * dir[0] + dy * dir[1] + dz * dir[2]) / d, -1, 1));
+      if (off < bo && this.clear3(v.x, v.y, v.z, x, y, z)) { bo = off; best = ref; }
+    };
+    for (const q of this.players) if (q.id !== p.id && q.alive && q.veh < 0) consider(q.x, q.y, q.z + 40, { kind: 'p', id: q.id });
+    for (const o of this.vehicles) if (o !== v && o.alive && o.driver >= 0 && o.driver !== p.id) consider(o.x, o.y, o.z + (o.kind === 'drone' ? 0 : 70), { kind: 'v', id: o.id });
+    if (best) return best;
+    const h = this.raycast3(v.x, v.y, v.z, v.x + dir[0] * R, v.y + dir[1] * R, v.z + dir[2] * R);
+    if (!h) return null;
+    return { kind: 'pt', x: v.x + dir[0] * R * h.t, y: v.y + dir[1] * R * h.t, z: Math.max(0, v.z + dir[2] * R * h.t) };
+  };
+
+  // Where the locked target is now (it follows a moving one); false once it is gone.
+  P.droneStrikePos = function (v) {
+    const t = v.strike;
+    if (!t) return false;
+    if (t.kind === 'p') { const q = this.players[t.id]; if (!q || !q.alive) return false; v.sx = q.x; v.sy = q.y; v.sz = q.z + 40; }
+    else if (t.kind === 'v') { const o = this.vehicles[t.id]; if (!o || !o.alive) return false; v.sx = o.x; v.sy = o.y; v.sz = o.z + (o.kind === 'drone' ? 0 : 70); }
+    else { v.sx = t.x; v.sy = t.y; v.sz = t.z; }
+    return true;
   };
 
   // ---- Jet -----------------------------------------------------------------------------------------
@@ -622,6 +724,9 @@
     if (v.z > box.top - 500) D = norm([D[0], D[1], Math.min(D[2], -0.2 * (v.z - (box.top - 500)) / 500)]);
     // Low over the ground with the wheels up, the nose is not allowed into the dirt.
     if (!v.ground && v.z < 260 && D[2] < 0 && v.vz < 0) D = norm([D[0], D[1], D[2] * RH.clamp(v.z / 260, 0, 1)]);
+    // Landing assist: low, slow-ish and sinking gently with the gear out, it rolls the wings level
+    // and flares the nose a touch so a sensible approach ends on the wheels, not in a fireball.
+    v.landAssist = !v.ground && v.z < 220 && v.gear > 0.5 && v.vz < 40 && v.speed < 2400 ? RH.clamp(1 - v.z / 220, 0, 1) : 0;
 
     const df = dot(D, v.f), dr = dot(D, v.r), du = dot(D, v.u);
     const off = Math.acos(RH.clamp(df, -1, 1));
@@ -639,6 +744,11 @@
       const w = RH.clamp((off - 0.03) / 0.12, 0, 1);
       rollCmd = side ? side : RH.clamp((rollTo * w + level * (1 - w)) * 2.2, -1, 1);
       pitchCmd = RH.clamp(du * 6, -0.45, 1);
+      if (v.landAssist > 0) {
+        rollCmd = RH.clamp(rollCmd * (1 - v.landAssist) + level * 2.4 * v.landAssist, -1, 1);
+        const pitchNow = Math.asin(RH.clamp(v.f[2], -1, 1));
+        if (pitchNow < 0.04) pitchCmd = Math.max(pitchCmd, RH.clamp((0.06 - pitchNow) * 8, 0, 0.6) * v.landAssist);
+      }
       if (df < 0.25 && !push) pitchCmd = Math.max(pitchCmd, RH.clamp(du / Math.max(0.15, Math.hypot(dr, du)), 0, 1));
       yawCmd = RH.clamp(dr * 5, -1, 1);
     } else {
@@ -703,7 +813,7 @@
     } else if (v.z <= 0) {
       // Touchdown: gentle, wings level, nose not down and the gear out; anything else is a crash.
       const bank = Math.abs(v.roll), pitch = Math.asin(RH.clamp(v.f[2], -1, 1));
-      if (v.vz < -340 || bank > 0.45 || pitch < -0.14 || v.gear < 0.9 || v.speed > 2600) {
+      if (v.vz < -480 || bank > 0.6 || pitch < -0.2 || v.gear < 0.6 || v.speed > 2700) {
         v.z = 0; this.jetCrash(v); return;
       }
       v.z = 0; v.ground = true; v.vz = 0;
@@ -1120,10 +1230,10 @@
   const r2 = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 100) / 100 : v);
   const VKEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'yaw', 'speed', 'alive', 'hp', 'driver', 'lastDriver', 'respawn', 'wreck', 'cool', 'fired', 'firedType', 'recoil', 'ground', 'burn', 'dmgT', 'version', 'accel', 'turnRate'];
   const XKEYS = {
-    tank: ['tur', 'gun', 'weapon', 'heat', 'overheat', 'smokeCd', 'trackL', 'trackR'],
+    tank: ['tur', 'gun', 'weapon', 'heat', 'overheat', 'smokeCd', 'trackL', 'trackR', 'turnRate', 'accel'],
     jet: ['throttle', 'burner', 'gear', 'ammo', 'missiles', 'bombs', 'flares', 'lock', 'lockT', 'lockKind', 'roll', 'g', 'stall', 'out', 'ail', 'elev', 'rud', 'pitchRate', 'rollRate', 'yawRate'],
-    drone: ['cam', 'camP', 'battery', 'ammo', 'grenades', 'rotor', 'docked', 'auto', 'signal'],
-    tel: ['mode', 'erect', 'rig', 'loaded', 'reload', 'tx', 'ty', 'steer', 'missile'],
+    drone: ['cam', 'camP', 'battery', 'ammo', 'grenades', 'rotor', 'docked', 'auto', 'signal', 'striking', 'sx', 'sy', 'sz', 'strikeT'],
+    tel: ['mode', 'erect', 'rig', 'loaded', 'reload', 'tx', 'ty', 'steer', 'missile', 'turnRate', 'accel'],
   };
   P.vehPack = function () {
     if (!this.vehicles || !this.vehicles.length) return null;

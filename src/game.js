@@ -337,6 +337,7 @@
       const c = Math.cos(inp.aim), s = Math.sin(inp.aim);
       inp.mx = c * fwd - s * side;
       inp.my = s * fwd + c * side;
+      inp.hullDrive = false;
       inp.fire = fire; inp.dash = dash; inp.jump = jump; inp.swap = swap;
       inp.ads = ads; inp.reload = reload; inp.cycle = cycle; inp.slot1 = slot1; inp.slot2 = slot2;
     }
@@ -389,6 +390,80 @@
       } else mid.textContent = `first to ${game.toWin}`;
     }
 
+    // ---------- wave bar ----------
+    // The roundhouse waking up and the Leader's fury come in waves. No banners: a segmented bar
+    // hangs under the score, one segment per wave, filling as the next one nears. A new wave
+    // thumps the bar, sweeps light across it and pops the wave number.
+    const waveEl = $('wave');
+    const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
+    const WAVE_ACTS = new Set(['stomp', 'swipe', 'throw', 'roar', 'bombs', 'beam', 'snatch']);
+    let wave = { key: '', segs: [], num: null, stage: -1, surgeT: 0, w: 0, top: 0 };
+    function waveSource() {
+      if (game.leaderOn && game.leaderOn()) {
+        const L = game.leader;
+        return { kind: 'leader', stages: RH.LEADER_STAGES, start: RH.LEADER_START || 40, stage: L ? L.stage : 0,
+          heat: RH.leaderHeat ? RH.leaderHeat(game.time) : L ? L.heat : 0, act: !!(L && WAVE_ACTS.has(L.act)), shake: false };
+      }
+      if (game.hazardsOn && game.hazardsOn()) {
+        const hz = game.hz;
+        return { kind: 'rh', stages: RH.HAZARD_STAGES, start: RH.HAZARD_START || 35, stage: hz ? hz.stage : 0,
+          heat: RH.hazardHeat ? RH.hazardHeat(game.time) : hz ? hz.heat : 0, act: false, shake: !!(hz && hz.tremor > 0) };
+      }
+      return null;
+    }
+    function waveBar(dt) {
+      const src = waveSource();
+      if (!src || !src.stages) { if (waveEl.classList.contains('on')) waveEl.classList.remove('on'); return; }
+      // Segments start at every stage threshold below full heat; reaching full heat is the last wave.
+      const starts = src.stages.filter((v) => v < 1);
+      const key = src.kind + starts.length;
+      if (wave.key !== key) {
+        waveEl.textContent = '';
+        waveEl.className = src.kind;
+        wave = { key, segs: [], num: document.createElement('b'), stage: -1, surgeT: 0, w: 0, top: 0 };
+        wave.num.className = 'wn';
+        const track = document.createElement('span');
+        track.className = 'wt';
+        waveEl.append(wave.num, track);
+        starts.forEach((a, i) => {
+          const b = i + 1 < starts.length ? starts[i + 1] : 1;
+          const sg = document.createElement('i'), u = document.createElement('u');
+          sg.className = 'sg'; sg.style.flex = String(Math.max(0.05, b - a)); sg.appendChild(u);
+          track.appendChild(sg);
+          wave.segs.push({ sg, u, a, b, cls: '', w: '' });
+        });
+      }
+      waveEl.classList.add('on');
+      // Sit under the score, as wide as it (but never narrower than reads well).
+      const sw = Math.max(220, scoreEl.offsetWidth), top = scoreEl.offsetTop + scoreEl.offsetHeight + 4;
+      if (sw !== wave.w) { wave.w = sw; waveEl.style.width = sw + 'px'; }
+      if (top !== wave.top) { wave.top = top; waveEl.style.top = top + 'px'; }
+      const stage = src.stage, heat = src.heat;
+      // Before the first wave: a grey charge creeps along the first segment as it nears.
+      const charge = stage === 0 ? RH.clamp(game.time / src.start, 0, 1) : 0;
+      wave.segs.forEach((s, i) => {
+        let cls, w;
+        if (stage === 0) { cls = i === 0 ? 'sg charge' : 'sg'; w = i === 0 ? charge : 0; }
+        else if (i < stage - 1 || heat >= 1) { cls = 'sg done'; w = 1; }
+        else if (i === stage - 1) { cls = 'sg cur'; w = RH.clamp((heat - s.a) / (s.b - s.a), 0, 1); }
+        else { cls = 'sg'; w = 0; }
+        if (cls !== s.cls) { s.cls = cls; s.sg.className = cls; }
+        const ws = (w * 100).toFixed(1) + '%';
+        if (ws !== s.w) { s.w = ws; s.u.style.width = ws; }
+      });
+      if (stage !== wave.stage) {
+        const up = wave.stage >= 0 && stage > wave.stage;
+        wave.stage = stage;
+        wave.num.textContent = ROMAN[Math.max(0, stage - 1)] || String(stage);
+        wave.num.classList.toggle('idle', stage === 0);
+        if (up) { waveEl.classList.remove('surge'); void waveEl.offsetWidth; waveEl.classList.add('surge'); wave.surgeT = 1; }
+      }
+      if (wave.surgeT > 0 && (wave.surgeT -= dt) <= 0) waveEl.classList.remove('surge');
+      waveEl.classList.toggle('max', heat >= 1);
+      waveEl.classList.toggle('shake', src.shake && wave.surgeT <= 0);
+      waveEl.classList.toggle('act', src.act);
+    }
+
     // A pad alone can start a match and rematch: A or Start presses, the d-pad moves.
     function padMenus(now) {
       let act = '';
@@ -435,7 +510,7 @@
         let edge = 0;
         while (r.q.length > 2) edge |= r.q.shift().b;
         const m = r.q.shift();
-        inp.aim = m.a; inp.pitch = m.p; inp.mx = m.mx; inp.my = m.my;
+        inp.aim = m.a; inp.pitch = m.p; inp.mx = m.mx; inp.my = m.my; inp.hullDrive = false;
         // How late that guest sees the other fighters (its delay plus the trip here): its shots are judged there.
         p.lag = typeof m.vt === 'number' ? RH.clamp(game.time - m.vt, 0, 0.35) : 0;
         RH.unpackButtons(m.b | (edge & EDGES), inp);
@@ -716,6 +791,7 @@
       hud.update(game, view, running ? real : 0);
       if (mode === 'guest') { const p = game.players[mySeat]; p.x -= ex; p.y -= ey; p.z -= ez; }
       scoreboard();
+      waveBar(real);
       if (screen === 'menu') onAir();
       game.events = [];
 

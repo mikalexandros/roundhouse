@@ -443,5 +443,5 @@
     });
   };
 
-  Object.assign(RH, { hazardHeat: heatAt, hookBob, HAZARD_NAMES: NAMES, HAZARD_NEED: NEED, HAZARD_STAGES: STAGES, SLATE_R, CART_HALF, CART_WIDE, HOP_TIME });
+  Object.assign(RH, { hazardHeat: heatAt, hookBob, HAZARD_NAMES: NAMES, HAZARD_NEED: NEED, HAZARD_STAGES: STAGES, HAZARD_START: START, SLATE_R, CART_HALF, CART_WIDE, HOP_TIME });
 })(globalThis.RH = globalThis.RH || {});

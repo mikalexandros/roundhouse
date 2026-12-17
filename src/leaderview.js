@@ -1014,19 +1014,14 @@
   // ---- HUD: banners, warnings and the minimap ----
   if (RH.Hud) {
     const H = RH.Hud.prototype, origConsume = H.consume, origPlan = H.plan;
-    const STAGE = [
-      ['The Leader awakens', 'Get away from the statue'],
-      ['The Leader is angry', 'He throws jets now · watch the red rings'],
-      ['Total war', 'Bombs and the burning gaze · nowhere is safe'],
-    ];
     H.consume = function (game, names) {
       origConsume.call(this, game, names);
       if (!game.leader) return;
       for (const e of game.events) {
         for (const pane of this.panes) {
           const me = game.players[pane.id];
-          if (e.type === 'lstage') { const s = STAGE[(e.stage || 1) - 1]; if (s) this.banner(pane, s[0], s[1], 3.2); }
-          else if (e.type === 'lcatch' && e.id === pane.id) this.banner(pane, 'Caught', 'He tore your jet out of the sky', 2);
+          // A new wave shows on the wave bar under the score, not as a banner.
+          if (e.type === 'lcatch' && e.id === pane.id) this.banner(pane, 'Caught', 'He tore your jet out of the sky', 2);
           else if (e.type === 'lact' && me && me.alive && game.leader.target === pane.id) {
             const say = { throw: 'He is throwing at you', bombs: 'Bombs incoming', beam: 'His eyes are on you · run', roar: 'Brace', stomp: 'Get out from under his boot', swipe: 'Duck out of his reach' }[e.act];
             if (say) { pane.toast = say; pane.toastT = 1.8; }

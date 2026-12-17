@@ -134,6 +134,38 @@ body { color: var(--paper); font: 500 15px/1.25 var(--body); user-select: none; 
 #score.crowd b.me { box-shadow: inset 0 -3px 0 var(--ink); }
 #score.crowd span { padding: 0 12px; }
 
+/* ---------- the wave bar: hangs under the score, fills as the map turns on the players ---------- */
+#wave { position: absolute; top: 60px; left: 50%; transform: translateX(-50%); width: 300px; height: 16px; display: none; align-items: stretch; gap: 3px; pointer-events: none; --hot: #ffb43a; --hot2: #ff6a1e; --glow: rgba(255,140,40,.65); }
+#wave.on { display: flex; }
+#wave.leader { --hot: #f2c14a; --hot2: #c8160e; --glow: rgba(230,40,20,.7); }
+#wave .wn { position: relative; flex: 0 0 auto; min-width: 30px; display: grid; place-items: center; padding: 0 7px 0 6px; background: var(--hot2); color: var(--ink); font: 900 15px/1 var(--display); letter-spacing: .04em; clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%); transition: background-color .4s; }
+#wave .wn.idle { background: rgba(14,13,12,.82); color: var(--dim); box-shadow: inset 0 0 0 1px rgba(238,232,218,.16); }
+#wave .wt { position: relative; flex: 1 1 auto; display: flex; gap: 3px; padding: 3px; background: var(--iron); clip-path: polygon(6px 0, 100% 0, 100% 100%, 0 100%); overflow: hidden; }
+#wave .wt::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.75) 50%, transparent 70%); transform: translateX(-110%); opacity: 0; }
+#wave .sg { position: relative; display: block; height: 100%; background: rgba(238,232,218,.07); transform: skewX(-18deg); overflow: hidden; }
+#wave .sg u { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, var(--hot2), var(--hot)); }
+#wave .sg.done u { width: 100% !important; background: var(--hot2); opacity: .85; }
+#wave .sg.cur u { background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.22) 0 4px, transparent 4px 9px), linear-gradient(90deg, var(--hot2), var(--hot)); background-size: 18px 100%, 100% 100%; animation: wavecrawl .6s linear infinite; box-shadow: 0 0 8px var(--glow); }
+#wave .sg.cur u::after { content: ''; position: absolute; right: 0; top: -2px; bottom: -2px; width: 3px; background: #fff7dc; box-shadow: 0 0 6px 2px var(--glow); animation: wavehead .9s ease-in-out infinite alternate; }
+#wave .sg.charge u { background: rgba(238,232,218,.28); }
+#wave .sg.charge u::after { content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: 2px; background: rgba(238,232,218,.8); animation: wavehead .5s ease-in-out infinite alternate; }
+#wave.surge .wt::after { animation: wavesweep .9s var(--ease) both; }
+#wave.surge .wt { animation: waveflash .9s ease-out both; }
+#wave.surge .wn { animation: wavepop .7s cubic-bezier(.3,1.8,.5,1) both; }
+#wave.surge { animation: wavethump .5s ease-out both; }
+#wave.max .sg u { animation: wavecrawl .35s linear infinite, wavemax .45s ease-in-out infinite alternate; }
+#wave.max .wn { animation: wavemax .45s ease-in-out infinite alternate; }
+#wave.shake { animation: waveshake .12s linear infinite; }
+#wave.act .wt { box-shadow: inset 0 0 0 1px var(--hot2); }
+@keyframes wavecrawl { from { background-position: 0 0, 0 0; } to { background-position: 18px 0, 0 0; } }
+@keyframes wavehead { from { opacity: .55; } to { opacity: 1; } }
+@keyframes wavesweep { 0% { transform: translateX(-110%); opacity: 1; } 100% { transform: translateX(110%); opacity: 1; } }
+@keyframes waveflash { 0% { background-color: rgba(255,240,200,.85); } 100% { background-color: rgba(14,13,12,.82); } }
+@keyframes wavepop { 0% { transform: scale(1.9); filter: brightness(2.2); } 100% { transform: scale(1); filter: none; } }
+@keyframes wavethump { 0% { transform: translateX(-50%) scaleY(1.9); } 40% { transform: translateX(-50%) scaleY(.85); } 100% { transform: translateX(-50%) scaleY(1); } }
+@keyframes wavemax { from { filter: brightness(.8); } to { filter: brightness(1.35) drop-shadow(0 0 4px var(--glow)); } }
+@keyframes waveshake { 0% { translate: 0 0; } 25% { translate: -2px 1px; } 50% { translate: 1px -1px; } 75% { translate: 2px 1px; } 100% { translate: 0 0; } }
+
 /* ---------- menus ---------- */
 .screen { position: fixed; inset: 0; display: flex; overflow: auto; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; text-align: left; }
@@ -329,6 +361,7 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
 <div id="hud" hidden>
   <div id="panes"></div>
   <div id="score"></div>
+  <div id="wave"></div>
 </div>
 
 <div id="menu" class="screen">
