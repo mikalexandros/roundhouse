@@ -31,7 +31,17 @@ You carry two weapon slots. An empty slot is the sidearm. Walking over a gun fil
 with both full, E trades the gun in your hand for it. Q, the mouse wheel (every notch counts) or 1 and 2
 switch slots at any moment, even mid-reload. The Knol-powerblast takes a slot too.
 
-Weapon spots roll a random item every time they fill up again, at uneven times, and some start empty.
+What lies on the weapon spots follows a loot rotation that runs in the background (there is no setting for it):
+
+- Every match draws its own roster: the core guns (SMG, shotgun, rifle) always, plus two random casual guns
+  (of launcher, Fles-Beng, Booget Bomb) and two random specials (of ray gun, Stay Connected, Skeleton Gun, Karel,
+  Yaraskyeet). Whatever is left out is an outsider and only turns up now and then.
+- A spot and its copy on the other side of the map always hold the same thing, so neither side is better off.
+- A spot keeps its gun for a few refills in a row, then the gun moves on and the spot draws something else.
+  Strong guns move on sooner.
+- Draws are kept fair: every gun in a tier comes round once before any repeats, spots try not to double up,
+  and only a few spots may hold a special at once. Refills still come at uneven times and some spots start empty.
+
 The middle of the map leans towards the strong stuff. Medkits and the Knol stay where they are.
 
 - **Stay Connected** (rare, gold): two linked pistols with live eyeballs in glass tanks, firing eyeballs in turn.

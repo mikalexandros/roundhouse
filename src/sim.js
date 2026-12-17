@@ -39,17 +39,10 @@
     knol:     { name: 'Knol-powerblast', dmg: 100, rate: 8, hitRate: 5, speed: 2300, pellets: 1, ammo: Infinity, life: 1.8, kick: 4.6, value: 5, ideal: 420, rocket: true, charge: 0.45, splash: 80, radius: 175, hip: 0.006, aim: 0, move: 0.01, bloom: 0, punch: 0.17, drift: 0.02, zoom: 0.7, adsTime: 0.2, adsMove: 0.65 },
   };
   const RESPAWN = { smg: 9, shotgun: 11, rifle: 14, launcher: 22, ray: 30, medkit: 16, knol: 20, stay: 30, bottle: 14, yeet: 34, boogie: 18, bone: 28, meeuw: 28 };
-  // Weapon spots roll what they hold each time they fill again. Weights: the rare ones are rare.
+  // Which gun lies on a weapon spot is decided by the match's loot rotation (src/rotation.js): a roster
+  // drawn per match, mirrored spots stocked alike, guns that stay put for a few refills and then move on.
+  // LOOT stays as the rough overall weights, for anyone reading them.
   const LOOT = [['smg', 24], ['shotgun', 20], ['rifle', 15], ['launcher', 10], ['bottle', 12], ['boogie', 8], ['ray', 7], ['stay', 4], ['bone', 4], ['meeuw', 4], ['yeet', 3]];
-  // The middle spot leans towards the strong stuff.
-  const LOOT_CENTER = [['ray', 46], ['launcher', 16], ['stay', 16], ['bone', 12], ['meeuw', 12], ['yeet', 12]];
-  const rollLoot = (rand, table) => {
-    let total = 0;
-    for (const e of table) total += e[1];
-    let r = rand() * total;
-    for (const e of table) { r -= e[1]; if (r < 0) return e[0]; }
-    return table[0][0];
-  };
   const BLIND_MAX = 3.2;
   // Two slots: each holds a weapon or nothing (nothing = the sidearm). p.weapon is the slot in hand.
   const heldType = (p) => (p.weapon ? p.weapon.type : 'pistol');
@@ -236,14 +229,19 @@
       this.barrels = arena.barrels.map((c) => Object.assign({}, c));
       this.worldVersion = 0;
       this.pickups = arena.pickups.map((p, i) => {
-        // Weapon spots are loot spots: what lies there is rolled, now and at every refill.
-        const loot = p.center ? LOOT_CENTER : p.item !== 'knol' && p.item !== 'medkit' && WEAPONS[p.item] ? LOOT : null;
-        const item = loot ? rollLoot(this.rand, loot) : p.item;
-        // Some spots start empty and fill at a random moment, so no two matches open the same.
-        const late = loot && !p.center && this.rand() < 0.3;
-        const timer = p.center ? 9 : p.item === 'knol' ? 6 : late ? 3 + this.rand() * 12 : 0;
-        return { id: i, x: p.x, y: p.y, item, loot, center: !!p.center, active: timer <= 0, timer, wait: timer, dropped: false, ammo: null };
+        // Weapon spots (and the middle spot) are loot spots: the rotation decides what lies there.
+        const loot = !!p.center || (p.item !== 'knol' && p.item !== 'medkit' && !!WEAPONS[p.item]);
+        return { id: i, x: p.x, y: p.y, item: p.item, side: p.side, loot, center: !!p.center, active: false, timer: 0, wait: 0, dropped: false, ammo: null };
       });
+      this.rotation = new RH.Rotation(this.rand, this.pickups.filter((k) => k.loot));
+      for (const k of this.pickups) {
+        // Some spots start empty and fill at a random moment, so no two matches open the same.
+        const late = k.loot && !k.center && this.rand() < 0.3;
+        k.timer = k.wait = k.center ? 9 : k.item === 'knol' ? 6 : late ? 3 + this.rand() * 12 : 0;
+        k.active = k.timer <= 0;
+        // A spot that starts full counts as its first fill; one that starts empty shows what it will hold.
+        if (k.loot) k.item = k.active ? this.rotation.fill(k) : this.rotation.groups[k.group].item;
+      }
       this.nextPickupId = this.pickups.length;
       // A map without a table keeps an idle one that never turns, so readers need no checks.
       this.turntable = { angle: 0, from: 0, to: 0, state: 'idle', t: arena.turntable ? arena.turntable.period : Infinity, turns: 0 };
@@ -1425,8 +1423,8 @@
           k.timer -= dt;
           if (k.timer <= 0) {
             k.active = true;
-            // A loot spot rolls a fresh item each time it fills.
-            if (k.loot) k.item = rollLoot(this.rand, k.loot);
+            // A loot spot asks the rotation what to hold each time it fills.
+            if (k.loot) k.item = this.rotation.fill(k);
             this.emit('restock', { x: k.x, y: k.y, z: 20, item: k.item });
           }
         }

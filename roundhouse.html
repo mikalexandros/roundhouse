@@ -1479,6 +1479,132 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
 })(globalThis.RH = globalThis.RH || {});
 </script>
 <script>
+// The loot rotation: which guns turn up in a match, and where. Runs in the background; there is no setting.
+//
+// Every match draws its own roster:
+//   - the core guns (SMG, shotgun, rifle) are always in it, the backbone of every match;
+//   - a few casual extras, picked at random (two of launcher / Fles-Beng / Booget Bomb);
+//   - a few specials, picked at random (two of ray gun / Stay Connected / Skeleton Gun / Karel / Yaraskyeet);
+//   - everything else is an outsider: it can still turn up, but only now and then.
+//
+// Weapon spots are grouped: a spot and its copy on the other side of the map are one group and always
+// hold the same thing, so neither side is better stocked. A group keeps its gun for a streak of a few
+// refills, then the gun moves on and the group draws something else; strong guns keep shorter streaks.
+//
+// Draws are fair rather than purely random: inside each tier a shuffled bag hands out every gun once
+// before any comes round again, two groups try not to hold the same gun, and only a few groups may hold
+// a special at once. The middle spot (where a map has one) draws from the strong end of the roster.
+//
+// All randomness comes from the match's own rand, so the host's match is the one both players see.
+(function (RH) {
+  'use strict';
+
+  const TIERS = {
+    core: ['smg', 'shotgun', 'rifle'],
+    casual: ['launcher', 'bottle', 'boogie'],
+    special: ['ray', 'stay', 'bone', 'meeuw', 'yeet'],
+  };
+  // How many of each optional tier make the roster.
+  const PICK = { casual: 2, special: 2 };
+  // Odds (percent) that a group's draw comes from each part of the roster.
+  const ODDS = { core: 56, casual: 27, special: 13, outsider: 4 };
+  // The middle spot leans strong: mostly the roster's specials.
+  const ODDS_CENTER = { core: 0, casual: 18, special: 70, outsider: 12 };
+  // How many refills a group keeps its gun for: [least, most].
+  const STREAK = { core: [2, 4], casual: [2, 3], special: [1, 2], outsider: [1, 1] };
+  const STREAK_CENTER = [1, 3];
+
+  const shuffle = (rand, list) => {
+    const a = list.slice();
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  };
+  const pickTier = (rand, odds, has) => {
+    let total = 0;
+    for (const k in odds) if (has(k)) total += odds[k];
+    if (total <= 0) return 'core';
+    let r = rand() * total;
+    for (const k in odds) { if (!has(k)) continue; r -= odds[k]; if (r < 0) return k; }
+    return 'core';
+  };
+
+  class Rotation {
+    // spots: the game's pickups that are loot spots (each with side and center), in arena order.
+    constructor(rand, spots) {
+      this.rand = rand;
+      const casual = shuffle(rand, TIERS.casual), special = shuffle(rand, TIERS.special);
+      this.roster = {
+        core: TIERS.core.slice(),
+        casual: casual.slice(0, PICK.casual),
+        special: special.slice(0, PICK.special),
+        outsider: casual.slice(PICK.casual).concat(special.slice(PICK.special)),
+      };
+      this.bags = { core: [], casual: [], special: [], outsider: [] };
+      // Pair each side-0 spot with the copy that follows it (the arena places an item, then its copy).
+      this.groups = [];
+      for (let i = 0; i < spots.length; i++) {
+        const s = spots[i], next = spots[i + 1];
+        const g = { spots: [s], center: !!s.center, item: null, tier: null, left: 0, round: 0 };
+        if (!s.center && s.side === 0 && next && next.side === 1 && !next.center) { g.spots.push(next); i++; }
+        for (const k of g.spots) k.group = this.groups.length;
+        this.groups.push(g);
+      }
+      const plain = this.groups.filter((g) => !g.center).length;
+      // Specials (and outsiders) at once on the plain spots: about one group in four, at least one.
+      this.maxStrong = Math.max(1, Math.round(plain / 4));
+      for (const g of this.groups) this.assign(g);
+    }
+
+    // The next gun from a tier's bag, refilling (reshuffled) when it runs dry.
+    fromBag(tier, avoid) {
+      const bag = this.bags[tier];
+      if (!bag.length) bag.push(...shuffle(this.rand, this.roster[tier]));
+      // Skip a gun already lying in another group when the bag has something else.
+      const i = bag.findIndex((it) => !avoid.has(it));
+      return bag.splice(i >= 0 ? i : 0, 1)[0];
+    }
+
+    assign(g) {
+      const held = new Set(), strong = { n: 0 };
+      for (const o of this.groups) {
+        if (o === g || !o.item) continue;
+        held.add(o.item);
+        if (!o.center && (o.tier === 'special' || o.tier === 'outsider')) strong.n++;
+      }
+      const roomy = g.center || strong.n < this.maxStrong;
+      const has = (k) => this.roster[k].length > 0 && (roomy || (k !== 'special' && k !== 'outsider'));
+      const tier = pickTier(this.rand, g.center ? ODDS_CENTER : ODDS, has);
+      // A gun just held here should move on, so avoid it too.
+      if (g.item) held.add(g.item);
+      g.tier = tier;
+      g.item = this.fromBag(tier, held);
+      const [a, b] = g.center ? STREAK_CENTER : STREAK[tier];
+      // Counted in rounds: a round is one fill on each side of a pair (whichever side fills first starts it).
+      g.left = a + Math.floor(this.rand() * (b - a + 1));
+      // The copy still lying on the other side changes with it, so both sides always match.
+      for (const k of g.spots) if (k.active && !k.dropped) k.item = g.item;
+    }
+
+    // Spot k (of its group) fills: what goes in it.
+    fill(k) {
+      const g = this.groups[k.group];
+      if (!g) return k.item;
+      k.fills = (k.fills || 0) + 1;
+      if (k.fills > g.round) {
+        // First fill of a new round: the streak counts down, and moves on when it is spent.
+        g.round = k.fills;
+        if (g.left <= 0) this.assign(g);
+        g.left--;
+      }
+      return g.item;
+    }
+  }
+
+  RH.Rotation = Rotation;
+  RH.ROTATION_TIERS = TIERS;
+})(globalThis.RH = globalThis.RH || {});
+</script>
+<script>
 // The match itself: players, weapons, projectiles, pickups and the turntable.
 // No DOM here so matches can run headless. Units: 40 = 1 metre. z is up.
 (function (RH) {
@@ -1520,17 +1646,10 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     knol:     { name: 'Knol-powerblast', dmg: 100, rate: 8, hitRate: 5, speed: 2300, pellets: 1, ammo: Infinity, life: 1.8, kick: 4.6, value: 5, ideal: 420, rocket: true, charge: 0.45, splash: 80, radius: 175, hip: 0.006, aim: 0, move: 0.01, bloom: 0, punch: 0.17, drift: 0.02, zoom: 0.7, adsTime: 0.2, adsMove: 0.65 },
   };
   const RESPAWN = { smg: 9, shotgun: 11, rifle: 14, launcher: 22, ray: 30, medkit: 16, knol: 20, stay: 30, bottle: 14, yeet: 34, boogie: 18, bone: 28, meeuw: 28 };
-  // Weapon spots roll what they hold each time they fill again. Weights: the rare ones are rare.
+  // Which gun lies on a weapon spot is decided by the match's loot rotation (src/rotation.js): a roster
+  // drawn per match, mirrored spots stocked alike, guns that stay put for a few refills and then move on.
+  // LOOT stays as the rough overall weights, for anyone reading them.
   const LOOT = [['smg', 24], ['shotgun', 20], ['rifle', 15], ['launcher', 10], ['bottle', 12], ['boogie', 8], ['ray', 7], ['stay', 4], ['bone', 4], ['meeuw', 4], ['yeet', 3]];
-  // The middle spot leans towards the strong stuff.
-  const LOOT_CENTER = [['ray', 46], ['launcher', 16], ['stay', 16], ['bone', 12], ['meeuw', 12], ['yeet', 12]];
-  const rollLoot = (rand, table) => {
-    let total = 0;
-    for (const e of table) total += e[1];
-    let r = rand() * total;
-    for (const e of table) { r -= e[1]; if (r < 0) return e[0]; }
-    return table[0][0];
-  };
   const BLIND_MAX = 3.2;
   // Two slots: each holds a weapon or nothing (nothing = the sidearm). p.weapon is the slot in hand.
   const heldType = (p) => (p.weapon ? p.weapon.type : 'pistol');
@@ -1717,14 +1836,19 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       this.barrels = arena.barrels.map((c) => Object.assign({}, c));
       this.worldVersion = 0;
       this.pickups = arena.pickups.map((p, i) => {
-        // Weapon spots are loot spots: what lies there is rolled, now and at every refill.
-        const loot = p.center ? LOOT_CENTER : p.item !== 'knol' && p.item !== 'medkit' && WEAPONS[p.item] ? LOOT : null;
-        const item = loot ? rollLoot(this.rand, loot) : p.item;
-        // Some spots start empty and fill at a random moment, so no two matches open the same.
-        const late = loot && !p.center && this.rand() < 0.3;
-        const timer = p.center ? 9 : p.item === 'knol' ? 6 : late ? 3 + this.rand() * 12 : 0;
-        return { id: i, x: p.x, y: p.y, item, loot, center: !!p.center, active: timer <= 0, timer, wait: timer, dropped: false, ammo: null };
+        // Weapon spots (and the middle spot) are loot spots: the rotation decides what lies there.
+        const loot = !!p.center || (p.item !== 'knol' && p.item !== 'medkit' && !!WEAPONS[p.item]);
+        return { id: i, x: p.x, y: p.y, item: p.item, side: p.side, loot, center: !!p.center, active: false, timer: 0, wait: 0, dropped: false, ammo: null };
       });
+      this.rotation = new RH.Rotation(this.rand, this.pickups.filter((k) => k.loot));
+      for (const k of this.pickups) {
+        // Some spots start empty and fill at a random moment, so no two matches open the same.
+        const late = k.loot && !k.center && this.rand() < 0.3;
+        k.timer = k.wait = k.center ? 9 : k.item === 'knol' ? 6 : late ? 3 + this.rand() * 12 : 0;
+        k.active = k.timer <= 0;
+        // A spot that starts full counts as its first fill; one that starts empty shows what it will hold.
+        if (k.loot) k.item = k.active ? this.rotation.fill(k) : this.rotation.groups[k.group].item;
+      }
       this.nextPickupId = this.pickups.length;
       // A map without a table keeps an idle one that never turns, so readers need no checks.
       this.turntable = { angle: 0, from: 0, to: 0, state: 'idle', t: arena.turntable ? arena.turntable.period : Infinity, turns: 0 };
@@ -2906,8 +3030,8 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
           k.timer -= dt;
           if (k.timer <= 0) {
             k.active = true;
-            // A loot spot rolls a fresh item each time it fills.
-            if (k.loot) k.item = rollLoot(this.rand, k.loot);
+            // A loot spot asks the rotation what to hold each time it fills.
+            if (k.loot) k.item = this.rotation.fill(k);
             this.emit('restock', { x: k.x, y: k.y, z: 20, item: k.item });
           }
         }
