@@ -37,6 +37,7 @@
         const f = RH.art.finish(name), b = bump(name);
         m = new THREE.MeshStandardMaterial({ map: surf(name), roughness: f.rough, metalness: f.metal || 0 });
         if (b) { m.bumpMap = b; m.bumpScale = f.bump; }
+        if (RH.art.weathering(name)) RH.art.weather(m, RH.art.weathering(name));
         mats.set(name, m);
       }
       return m;
@@ -173,8 +174,9 @@
         const L = Math.max(w, d), along = w >= d;
         for (let i = 0; i < L * 1.3; i++) {
           if (r() < 0.45) continue;
-          const u = (r() - 0.5) * (L - 0.4);
-          B.add(box(0.2 + r() * 0.4, 0.1 + r() * 0.2, 0.25, 2), mat('brick'), along ? u : 0, H + 0.2, along ? 0 : u, 0, along ? 0 : Math.PI / 2);
+          const u = (r() - 0.5) * (L - 0.4), bw = 0.2 + r() * 0.4, bh = 0.1 + r() * 0.2;
+          // Sat on the coping (top at H + 0.12), not hovering over it or sunk through it.
+          B.add(box(bw, bh, 0.25, 2), mat('brick'), along ? u : 0, H + 0.115 + bh / 2, along ? 0 : u, 0, along ? 0 : Math.PI / 2);
         }
       },
       boxcar(w, d, H, r) {
@@ -563,6 +565,8 @@
     pit(kit) {
       const { THREE, box, cyl, mat, flat } = kit, R = this.arena.turntable.radius * M, D = RH.PIT_DEPTH * M;
       const wallMat = new THREE.MeshStandardMaterial({ map: kit.surf('brick'), bumpMap: kit.bump('brick'), bumpScale: 1.4, roughness: 0.92, side: THREE.BackSide });
+      // Damp climbs from the pit floor; the lip stays drier.
+      RH.art.weather(wallMat, Object.assign({}, RH.art.weathering('brick'), { y0: -D, gh: D * 0.8, grime: 0.6 }));
       const wall = new THREE.Mesh(cyl(R, R, D, 72, 2, true), wallMat);
       wall.position.y = -D / 2;
       this.scene.add(wall);
@@ -966,6 +970,18 @@
         B.add(new THREE.SphereGeometry(0.09, 10, 8), kit.glow(0xffb02e), x, h + 0.36, z);
       }
       B.build(group);
+      // The deck turns, so its weathering rides with it rather than sliding over the boards.
+      const local = new Map();
+      for (const m of group.children) {
+        const was = m.material;
+        if (!was.userData.weathered) continue;
+        if (!local.has(was)) {
+          const c = was.clone();
+          c.userData = {};
+          local.set(was, RH.art.weather(c, Object.assign({}, was.userData.weather, { local: true })));
+        }
+        m.material = local.get(was);
+      }
       this.scene.add(group);
       return group;
     }

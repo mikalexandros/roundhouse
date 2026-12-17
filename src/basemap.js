@@ -73,11 +73,28 @@
       });
     },
     asphalt() {
-      return pixels(256, 256, (x, y) => {
-        const n = tile(x, y, 256, 256, 30, 3), s = Math.random();
-        const k = 0.75 + n * 0.35 + (s > 0.985 ? 0.35 : s < 0.02 ? -0.2 : 0);
-        return [62 * k, 62 * k, 64 * k];
+      // Worn binder with the aggregate showing: pale chips, black tar-rich spots, fine crazing.
+      const S = 512;
+      const c = pixels(S, S, (x, y) => {
+        const n = tile(x, y, S, S, 30, 3), m = tile(x + 70, y + 30, S, S, 6, 3), s = Math.random();
+        const k = 0.72 + n * 0.3 + (m - 0.5) * 0.16 + (s > 0.98 ? 0.28 + Math.random() * 0.2 : s < 0.03 ? -0.2 : (s - 0.5) * 0.08);
+        const warm = s > 0.975 && Math.random() < 0.5 ? 1.08 : 1;
+        return [62 * k * warm, 61 * k, 63 * k / warm];
       });
+      const g = c.getContext('2d'), r = RH.rng(77);
+      // Hairline cracks, drawn on all nine copies so the tile still wraps.
+      g.lineCap = 'round';
+      for (let i = 0; i < 7; i++) {
+        let x = r() * S, y = r() * S, a = r() * TAU;
+        const pts = [[x, y]];
+        for (let k = 0; k < 9; k++) { a += (r() - 0.5) * 1.1; x += Math.cos(a) * 14; y += Math.sin(a) * 14; pts.push([x, y]); }
+        for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
+          g.beginPath(); pts.forEach((p, j) => (j ? g.lineTo(p[0] + ox, p[1] + oy) : g.moveTo(p[0] + ox, p[1] + oy)));
+          g.strokeStyle = 'rgba(14,14,15,.55)'; g.lineWidth = 1.3; g.stroke();
+          g.strokeStyle = 'rgba(150,146,138,.12)'; g.lineWidth = 3; g.stroke();
+        }
+      }
+      return c;
     },
     gravel() {
       return pixels(256, 256, (x, y) => {
@@ -115,15 +132,36 @@
     },
     // Shipping container side: deep trapezoid corrugation, painted, a few dents and rust.
     container(base) {
-      const [R, G, B] = hexRGB(base);
-      return pixels(256, 128, (x, y) => {
-        const u = (x / 256) * 12 % 1;
+      const [R, G, B] = hexRGB(base), W = 512, H = 256;
+      const c = pixels(W, H, (x, y) => {
+        const u = (x / W) * 12 % 1;
         const rib = u < 0.3 ? 0.78 : u < 0.4 ? 0.95 : u < 0.8 ? 1.06 : 0.9;
-        const n = tile(x, y, 256, 128, 9, 3);
-        const rust = Math.max(0, tile(x + 9, y + 50, 256, 128, 20, 3) - 0.62) * 3 + (y > 118 ? 0.4 : 0);
-        const k = rib * (0.88 + n * 0.2);
-        return [R * k * (1 - rust * 0.3) + rust * 70, G * k * (1 - rust * 0.5) + rust * 28, B * k * (1 - rust * 0.6)];
+        const n = tile(x, y, W, H, 9, 3), fade = tile(x + 40, y + 11, W, H, 3, 2);
+        // Rust gathers at the bottom rail and weeps down from the roof seam in the rib valleys.
+        const weep = u < 0.3 ? Math.max(0, NZ.noise(x * 0.09, 3.1) - 0.55) * Math.max(0, 1 - y / (H * 0.6)) * 2.2 : 0;
+        const rust = Math.max(0, tile(x + 9, y + 50, W, H, 20, 3) - 0.62) * 3 + (y > H - 14 ? 0.35 + Math.random() * 0.2 : 0) + weep;
+        // Sun-bleached towards the top, dusty towards the foot.
+        const k = rib * (0.86 + n * 0.2) * (1.04 - y / H * 0.1) * (0.94 + fade * 0.12);
+        const dust = Math.max(0, (y / H - 0.7) / 0.3) * 0.25;
+        const p = [R * k * (1 - rust * 0.3) + rust * 70, G * k * (1 - rust * 0.5) + rust * 28, B * k * (1 - rust * 0.6)];
+        return [p[0] + (170 - p[0]) * dust, p[1] + (148 - p[1]) * dust, p[2] + (110 - p[2]) * dust];
       });
+      const g = c.getContext('2d'), r = RH.rng(base & 0xffff);
+      // Dents: a light top edge and a dark lower edge across a few ribs.
+      for (let i = 0; i < 3; i++) {
+        const x = r() * W, y = H * (0.2 + r() * 0.6), w = 30 + r() * 50, h = 14 + r() * 22;
+        const grd = g.createLinearGradient(x, y - h, x, y + h);
+        grd.addColorStop(0, 'rgba(255,255,255,0)'); grd.addColorStop(0.35, 'rgba(255,245,230,.07)');
+        grd.addColorStop(0.65, 'rgba(0,0,0,.13)'); grd.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = grd; g.beginPath(); g.ellipse(x, y, w, h, 0, 0, TAU); g.fill();
+      }
+      // Scrapes through the paint to primer.
+      for (let i = 0; i < 14; i++) {
+        const x = r() * W, y = H * (0.3 + r() * 0.65), L = 8 + r() * 40, a = (r() - 0.5) * 0.5;
+        g.strokeStyle = r() < 0.5 ? 'rgba(150,140,124,.35)' : 'rgba(96,48,26,.45)'; g.lineWidth = 0.8 + r() * 1.5;
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke();
+      }
+      return c;
     },
     // HESCO: tan geotextile with the wire grid over it.
     hesco() {
@@ -256,7 +294,7 @@
       m = new this.THREE.MeshStandardMaterial({ map: this.tex(name, make, o), roughness: o.rough === undefined ? 0.9 : o.rough, metalness: o.metal || 0, color: o.color === undefined ? 0xffffff : o.color, envMapIntensity: ENV });
       if (o.alpha) { m.alphaTest = 0.4; m.side = this.THREE.DoubleSide; m.transparent = false; }
       if (o.side) m.side = this.THREE.DoubleSide;
-      if (o.polygonOffset) { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2; }
+      if (o.polygonOffset) { m.polygonOffset = true; m.polygonOffsetFactor = -4; m.polygonOffsetUnits = -40; }
       this.mats.set(key, m);
       return m;
     }
@@ -306,6 +344,16 @@
         glassDark: this.col(0x223038, 0.1, 0.6),
         earth: this.col(0x8a7454, 1),
       };
+      // Sun-bleached patches and sand-brown dust banked up the foot of every wall, so the big plain
+      // surfaces do not read as one flat colour or one tile repeated.
+      const dust = [0.9, 0.78, 0.6];
+      for (const [names, o] of [
+        [['concrete', 'concreteDark', 'concreteWarm'], { amp: 0.13, scale: 0.22, grime: 0.45, gh: 1.3, tint: dust, rough: 0.12 }],
+        [['tinGrey', 'tinGreen', 'tinTan'], { amp: 0.12, scale: 0.3, grime: 0.4, gh: 1.0, tint: dust, rough: 0.3 }],
+        [['hesco', 'sandbag'], { amp: 0.1, scale: 0.5, grime: 0.3, gh: 0.6, tint: dust }],
+        [['olive', 'oliveDark', 'tan', 'white', 'wood'], { amp: 0.1, scale: 0.35, grime: 0.35, gh: 1.0, tint: dust, rough: 0.15 }],
+        [['gravel', 'sand', 'asphalt', 'earth'], { amp: 0.12, scale: 0.12, grime: 0 }],
+      ]) for (const n of names) RH.art.weather(this._p[n], o);
       return this._p;
     }
 
@@ -440,6 +488,7 @@
       geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
       geo.computeVertexNormals();
       const mat = new THREE.MeshStandardMaterial({ map: this.tex('grass', painters.grass), vertexColors: true, roughness: 1, envMapIntensity: ENV * 0.6 });
+      RH.art.weather(mat, { amp: 0.1, scale: 0.09, grime: 0, rough: 0 });
       const ground = new THREE.Mesh(geo, mat);
       ground.receiveShadow = true;
       this.scene.add(ground);
@@ -448,9 +497,21 @@
     // ---- floors: asphalt, concrete and gravel areas with their markings painted in ----
     floors() {
       const THREE = this.THREE, scene = this.scene;
-      let lift = 0;
+      // Floors overlap at junctions and under the plaza. Each later floor sits a step above the last,
+      // in depth as well as height, so far away the two never fight over the same pixels.
+      let lift = 0, rank = 0;
+      const all = [];
+      RH.eachCopy(this.arena.layout, this.arena.layout.floors, (f) => all.push(f));
+      // Is the world point (metres) on some hard floor other than f?
+      const onFloor = (f, wx, wz) => all.some((o) => {
+        if (o === f || o.kind === 'gravel') return false;
+        const a = ((o.a || 0) * Math.PI) / 180, dx = wx - o.x * M, dy = -(wz - o.y * M);
+        const lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a);
+        return Math.abs(lx) < (o.w * M) / 2 && Math.abs(ly) < (o.h * M) / 2;
+      });
       RH.eachCopy(this.arena.layout, this.arena.layout.floors, (f) => {
         lift += 0.0007;
+        rank++;
         const w = f.w * M, h = f.h * M;
         const ppm = Math.min(24, 4096 / Math.max(w, h));
         const cw = Math.max(16, Math.round(w * ppm)), ch = Math.max(16, Math.round(h * ppm));
@@ -484,10 +545,13 @@
           }
         }
         this.markings(g, f, cw, ch, ppm, r);
+        if (f.kind !== 'gravel') this.drift(g, f, cw, ch, ppm, r, onFloor);
         const t = new THREE.CanvasTexture(c);
         t.colorSpace = THREE.SRGBColorSpace;
         t.anisotropy = 8;
-        const mat = new THREE.MeshStandardMaterial({ map: t, roughness: f.kind === 'concrete' ? 0.9 : 0.95, envMapIntensity: ENV, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+        const mat = new THREE.MeshStandardMaterial({ map: t, roughness: f.kind === 'concrete' ? 0.9 : 0.95, envMapIntensity: ENV, polygonOffset: true, polygonOffsetFactor: -1 - rank * 0.12, polygonOffsetUnits: -1 - rank * 2 });
+        // The base surface repeats every few metres; wide patches of wear hide the repeat.
+        RH.art.weather(mat, { amp: 0.11, scale: 0.07, grime: 0, rough: 0.12 });
         const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
         m.rotation.x = -Math.PI / 2;
         m.rotation.z = -((f.a || 0) * Math.PI) / 180;
@@ -497,6 +561,34 @@
         // Kerbs along asphalt roads.
         if (f.kind === 'gravel') return;
       });
+    }
+
+    // Sand blown up against the edges of a floor, deeper in some places than others; none where
+    // the floor runs on into another road or pad.
+    drift(g, f, cw, ch, ppm, r, onFloor) {
+      const w = f.w * M, h = f.h * M, a = -((f.a || 0) * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a);
+      const world = (u, v) => {
+        const lx = u - w / 2, ly = h / 2 - v;
+        return [f.x * M + lx * ca - ly * sa, f.y * M - (lx * sa + ly * ca)];
+      };
+      const edges = [[0, 0, 1, 0, 0, 1, w], [0, h, 1, 0, 0, -1, w], [0, 0, 0, 1, 1, 0, h], [w, 0, 0, 1, -1, 0, h]];
+      const sandy = f.kind === 'concrete' ? '192,166,116' : '188,156,104';
+      for (const [u0, v0, du, dv, nu, nv, len] of edges) {
+        for (let t = 0; t < len; t += 0.22) {
+          const u = u0 + du * t, v = v0 + dv * t;
+          const [wx, wz] = world(u - nu * 0.4, v - nv * 0.4);
+          if (onFloor(f, wx, wz)) continue;
+          const depth = 0.1 + Math.pow(NZ.fbm(wx * 0.12 + 5, wz * 0.12 + 9, 3), 2) * 2.6;
+          for (let k = 0; k < 3; k++) {
+            const d = r() * depth, rad = (0.12 + r() * 0.3) * ppm, al = 0.42 * (1 - d / depth) * (0.6 + r() * 0.4);
+            if (al < 0.03) continue;
+            g.fillStyle = `rgba(${sandy},${al.toFixed(3)})`;
+            g.beginPath();
+            g.ellipse((u + nu * d + du * (r() - 0.5) * 0.3) * ppm, (v + nv * d + dv * (r() - 0.5) * 0.3) * ppm, rad * (1.2 + r()), rad, Math.atan2(dv, du), 0, TAU);
+            g.fill();
+          }
+        }
+      }
     }
 
     // Paint the lines for a floor: x across w (east), y across h (south) in canvas pixels.
@@ -815,6 +907,7 @@
       for (let k = 0; k < stack; k++) {
         const c = cols[Math.floor(r() * cols.length)];
         const side = this.surf('cont' + c, () => painters.container(c), { rough: 0.7, metal: 0.3 });
+        RH.art.weather(side, { amp: 0.12, scale: 0.3, grime: 0.35, gh: 0.9, tint: [0.9, 0.78, 0.6], rough: 0.25 });
         const g = new THREE.BoxGeometry(L - 0.06, hh - 0.04, D - 0.06);
         const uv = g.attributes.uv;
         for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (L / 2.5), uv.getY(i));
