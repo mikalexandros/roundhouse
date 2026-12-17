@@ -42,9 +42,9 @@
   };
   // How much of a hit a machine's armour lets through, by what hit it.
   const ARMOR = {
-    tank:  { bullet: 0.08, rifle: 0.12, cannon: 0.35, rocket: 5, knol: 4, ray: 2, beam: 2, blast: 1 },
-    tel:   { bullet: 0.25, rifle: 0.35, cannon: 0.8, rocket: 6, knol: 4, ray: 2, beam: 2, blast: 1.1 },
-    jet:   { bullet: 0.5, rifle: 0.8, cannon: 1, rocket: 6, knol: 4, ray: 2, beam: 2, blast: 1.3 },
+    tank:  { bullet: 0.15, rifle: 0.3, cannon: 0.35, rocket: 5, knol: 4, ray: 2, beam: 2, blast: 1 },
+    tel:   { bullet: 0.4, rifle: 0.6, cannon: 0.8, rocket: 6, knol: 4, ray: 2, beam: 2, blast: 1.1 },
+    jet:   { bullet: 0.85, rifle: 1.4, cannon: 1, rocket: 6, knol: 4, ray: 2, beam: 2, blast: 1.3 },
     drone: { bullet: 1, rifle: 1, cannon: 1, rocket: 3, knol: 3, ray: 2, beam: 2, blast: 1 },
   };
   const NAMES = { shell: 'Tank shell', mg: 'Tank MG', cannon: 'Jet cannon', aam: 'Missile', bomb: 'Bomb', dgun: 'Drone gun', grenade: 'Drone grenade', kamikaze: 'Kamikaze drone',
