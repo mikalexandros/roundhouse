@@ -712,10 +712,25 @@
         rug: this.surf('rug', { painter: 'rug', args: [37, 0x9a6a58, 0x5e6a70] }),
         runner: this.surf('runner', { painter: 'rug', args: [38, 0x6a7a6c, 0x8e6a50] }),
       };
+      // Salt-bleached patches and sand-grey grime up the foot of everything left out in the weather,
+      // so long walls and boards stop reading as one tile repeated.
+      const salt = [0.82, 0.76, 0.66];
+      for (const [names, o] of [
+        [['clap', 'shed', 'trim', 'sheath'], { amp: 0.12, scale: 0.3, grime: 0.4, gh: 0.9, tint: salt, rough: 0.12 }],
+        [['drift', 'wet', 'pileWood', 'hull', 'bark'], { amp: 0.12, scale: 0.45, grime: 0.3, gh: 0.8, tint: salt, rough: 0.15 }],
+        [['tinGreen', 'tinRust', 'iron', 'rust'], { amp: 0.14, scale: 0.45, grime: 0.35, gh: 0.8, tint: [0.72, 0.56, 0.44], rough: 0.25 }],
+        [['brick', 'stone'], { amp: 0.14, scale: 0.35, grime: 0.4, gh: 0.9, tint: salt, rough: 0.12 }],
+        [['rock'], { amp: 0.16, scale: 0.25, grime: 0.35, gh: 0.6, tint: [0.7, 0.68, 0.62], rough: 0.2 }],
+        [['floor', 'floorPale', 'lino', 'shingle'], { amp: 0.1, scale: 0.4, grime: 0, rough: 0.15 }],
+      ]) for (const n of names) RH.art.weather(this._m[n], o);
       return this._m;
     }
     // Interior wall face for a room.
     roomMat(room) {
+      // Damp creeping up from the skirting, and walls a little uneven from bay to bay.
+      return RH.art.weather(this.roomFace(room), { amp: 0.08, scale: 0.4, grime: 0.28, gh: 0.7, tint: [0.78, 0.72, 0.6], rough: 0.1 });
+    }
+    roomFace(room) {
       const s = (n, o) => this.surf(n, o);
       switch (room) {
         case 'kitchen': return s('kitchen', { painter: 'boards', args: [40, 0xaec2ad, { peel: true }], bump: 1 });
@@ -2224,7 +2239,7 @@
         const dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = p1[2] - p0[2], len = Math.hypot(dx, dy, dz);
         const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx, dy, dz).normalize());
         const e = new THREE.Euler().setFromQuaternion(q);
-        B.add(new THREE.CylinderGeometry(0.16 - i * 0.02, 0.2 - i * 0.02, len + 0.05, 8), bark, (p0[0] + p1[0]) / 2, y0 + (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2, e.x, e.y, e.z);
+        B.add(new THREE.CylinderGeometry(0.16 - i * 0.02, 0.2 - i * 0.02, len + 0.05, 14), bark, (p0[0] + p1[0]) / 2, y0 + (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2, e.x, e.y, e.z);
       }
       // Windswept: limbs reach away from the sea, each ending in flat, ragged pads of needles.
       const limbs = 6 + Math.floor(r() * 3);

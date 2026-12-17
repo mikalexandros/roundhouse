@@ -263,6 +263,13 @@
       this.makeGround();
       const B = (this.B = RH.makeBatch(kit));
       const G = (this.G = RH.makeBatch(kit)); // no shadows: decals, glass, wires
+      // Painted decals (windows, signs, plaques) sit a centimetre or two off their walls; at the far
+      // end of a 300 m base that is less than the depth buffer can tell apart, so bias them forward.
+      const gAdd = G.add;
+      G.add = (geo, mat, ...rest) => {
+        if (mat && mat.map && !mat.polygonOffset) Object.assign(mat, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
+        return gAdd.call(G, geo, mat, ...rest);
+      };
       this.floors();
       this.solids();
       this.decor();
@@ -1316,7 +1323,7 @@
     }
     d_windsock(it) {
       const THREE = this.THREE, P = this.P;
-      this.B.add(new THREE.CylinderGeometry(0.05, 0.07, 6, 8), P.white, 0, 3, 0);
+      this.B.add(new THREE.CylinderGeometry(0.05, 0.07, 6, 12), P.white, 0, 3, 0);
       // The sock: alternating orange and white rings that stream and flutter.
       const g = new THREE.Group();
       g.position.set(it.x * M, 6, it.y * M);
@@ -1339,8 +1346,8 @@
       const THREE = this.THREE, P = this.P;
       const sign = this.surf('rsign' + it.text, () => painters.sign(it.text || 'A1', '#141414', '#f2c21c', 128, 64), { rough: 0.6 });
       this.B.add(new THREE.BoxGeometry(1.4, 0.75, 0.2), P.dark, 0, 0.6, 0);
-      this.G.add(new THREE.PlaneGeometry(1.3, 0.65), sign, 0, 0.6, 0.105);
-      this.G.add(new THREE.PlaneGeometry(1.3, 0.65), sign, 0, 0.6, -0.105, 0, Math.PI, 0);
+      this.G.add(new THREE.PlaneGeometry(1.3, 0.65), sign, 0, 0.6, 0.112);
+      this.G.add(new THREE.PlaneGeometry(1.3, 0.65), sign, 0, 0.6, -0.112, 0, Math.PI, 0);
     }
     d_camonet(it) {
       const THREE = this.THREE, P = this.P;
@@ -1374,11 +1381,12 @@
     }
     d_floodlight(it) {
       const THREE = this.THREE, P = this.P;
-      this.B.add(new THREE.CylinderGeometry(0.08, 0.14, 7, 8), P.steel, 0, 3.5, 0);
+      this.B.add(new THREE.CylinderGeometry(0.08, 0.14, 7, 14), P.steel, 0, 3.5, 0);
       this.B.add(new THREE.BoxGeometry(1.4, 0.1, 0.1), P.steel, 0, 7, 0);
       for (const s of [-0.45, 0.45]) {
         this.B.add(new THREE.BoxGeometry(0.4, 0.35, 0.2), P.dark, s, 7.1, 0.12, -0.4, 0, 0);
-        this.G.add(new THREE.PlaneGeometry(0.34, 0.28), this.glow(0xfff2d0), s, 7.1, 0.23, -0.4, 0, 0);
+        // Lens 1 cm proud of the tilted housing's face (it sat almost in it and flickered far off).
+        this.G.add(new THREE.PlaneGeometry(0.34, 0.28), this.glow(0xfff2d0), s, 7.1 + 0.11 * Math.sin(0.4), 0.12 + 0.11 * Math.cos(0.4), -0.4, 0, 0);
       }
     }
     d_helipad(it) {
@@ -1401,7 +1409,7 @@
     d_flag(it) {
       const THREE = this.THREE, P = this.P;
       const tall = it.big ? 10 : 6;
-      this.B.add(new THREE.CylinderGeometry(0.05, 0.08, tall, 8), P.white, 0, tall / 2, 0);
+      this.B.add(new THREE.CylinderGeometry(0.05, 0.08, tall, 12), P.white, 0, tall / 2, 0);
       this.B.add(new THREE.SphereGeometry(0.1, 8, 6), P.yellow, 0, tall + 0.05, 0);
       // The cloth: a plane whose vertices wave, in the side's colour (or neutral at the centre).
       const team = it.side === undefined || it.solo ? null : (RH.TEAM || [])[it.side];
@@ -1455,7 +1463,7 @@
     }
     d_streetlight(it) {
       const THREE = this.THREE, P = this.P;
-      this.B.add(new THREE.CylinderGeometry(0.06, 0.1, 6, 8), P.steel, 0, 3, 0);
+      this.B.add(new THREE.CylinderGeometry(0.06, 0.1, 6, 14), P.steel, 0, 3, 0);
       this.B.add(new THREE.BoxGeometry(1.2, 0.06, 0.06), P.steel, 0.55, 6, 0);
       this.B.add(new THREE.BoxGeometry(0.5, 0.12, 0.25), P.dark, 1.1, 5.95, 0);
       this.G.add(new THREE.PlaneGeometry(0.42, 0.2), this.col(0xe8e4d0, 0.3, 0, { emissive: 0x2a2820 }), 1.1, 5.88, 0, Math.PI / 2, 0, 0);

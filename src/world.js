@@ -193,7 +193,7 @@
         for (const s of [-1, 1]) {
           B.add(box(w / 3 - 0.12, bodyH - 0.2, 0.06, 1.6), mat('plankBrown'), 0, 0.84 + bodyH / 2 - 0.05, s * (d / 2 + 0.01));
           B.add(box(w / 2.4, 0.07, 0.09), steel, 0, 0.84 + bodyH - 0.06, s * (d / 2 + 0.03));
-          B.add(box(0.08, 0.4, 0.05), steel, w / 8 - 0.1, 0.84 + bodyH / 2, s * (d / 2 + 0.07));
+          B.add(box(0.08, 0.4, 0.05), steel, w / 8 - 0.1, 0.84 + bodyH / 2, s * (d / 2 + 0.064));
           for (const z of [-d * 0.28, d * 0.28]) B.add(cyl(0.09, 0.09, 0.3, 10), steel, s * (w / 2 + 0.08), 0.78, z, 0, 0, Math.PI / 2);
         }
       },
@@ -365,17 +365,17 @@
       // Lamp standard; on: whether the bulb still works.
       post(on, r) {
         const lean = (r() - 0.5) * 0.05;
-        B.add(cyl(0.07, 0.1, 3.3, 8), iron, 0, 1.65, 0, lean, 0, lean * 0.6);
-        B.add(cyl(0.13, 0.15, 0.5, 8), iron, 0, 0.25, 0);
+        B.add(cyl(0.07, 0.1, 3.3, 14), iron, 0, 1.65, 0, lean, 0, lean * 0.6);
+        B.add(cyl(0.13, 0.15, 0.5, 14), iron, 0, 0.25, 0);
         B.add(box(0.5, 0.06, 0.06), iron, 0.2, 3.25, 0, 0, 0, -0.06);
         B.add(box(0.04, 0.3, 0.04), iron, 0.08, 3.08, 0, 0, 0, 0.7);
-        B.add(cyl(0.06, 0.26, 0.17, 12, 0, true), shade, 0.42, 3.17, 0);
+        B.add(cyl(0.06, 0.26, 0.17, 20, 0, true), shade, 0.42, 3.17, 0);
         B.add(sphere, on ? glow(0xffc27a) : flat(0x3a362e, 0, 0.2), 0.42, 3.06, 0, 0, 0, 0, 0.07, 0.09, 0.07);
       },
       // Enamel shade on a drop, hung from a span wire.
       hanging(on, y) {
         B.add(cyl(0.008, 0.008, 0.5, 4), iron, 0, y + 0.25, 0);
-        B.add(cyl(0.05, 0.3, 0.18, 14, 0, true), shade, 0, y - 0.04, 0);
+        B.add(cyl(0.05, 0.3, 0.18, 20, 0, true), shade, 0, y - 0.04, 0);
         B.add(sphere, on ? glow(0xffc27a) : flat(0x3a362e, 0, 0.2), 0, y - 0.12, 0, 0, 0, 0, 0.06, 0.08, 0.06);
       },
     };
@@ -571,8 +571,15 @@
       wall.position.y = -D / 2;
       this.scene.add(wall);
       const B = makeBatch(kit);
-      const floor = new THREE.CircleGeometry(R, 64);
-      B.add(floor, flat(0x262220), 0, -D, 0, -Math.PI / 2);
+      // Pit floor: wet, sooty concrete (it was one flat colour), the texture tiled at 1.5 m.
+      const floor = new THREE.CircleGeometry(R, 64), fuv = floor.attributes.uv;
+      for (let i = 0; i < fuv.count; i++) fuv.setXY(i, (fuv.getX(i) * 2 * R) / 1.5, (fuv.getY(i) * 2 * R) / 1.5);
+      const pitFloor = mat('concrete').clone();
+      pitFloor.color.setHex(0x4a4440);
+      pitFloor.roughness = 0.75;
+      pitFloor.userData = {};
+      RH.art.weather(pitFloor, { amp: 0.22, scale: 0.45, grime: 0, rough: 0.35 });
+      B.add(floor, pitFloor, 0, -D, 0, -Math.PI / 2);
       B.add(new THREE.TorusGeometry(R * 0.74, 0.07, 6, 72), flat(0x6f6a62), 0, -D + 0.08, 0, Math.PI / 2);
       for (let i = 0; i < 48; i++) {
         const a = (i / 48) * TAU;
@@ -652,7 +659,7 @@
         } else if (d.kind === 'grass') {
           for (let i = 0; i < 80; i++) B.add(blade, green, (r() - 0.5) * w, 0.14, (r() - 0.5) * h, (r() - 0.5) * 0.6, 0, (r() - 0.5) * 0.6, 1, 0.18 + r() * 0.24, 1);
         } else if (d.kind === 'signal') {
-          B.add(cyl(0.07, 0.1, 5, 8), iron, 0, 2.5, 0);
+          B.add(cyl(0.07, 0.1, 5, 12), iron, 0, 2.5, 0);
           B.add(box(1.1, 0.24, 0.05), red, 0.5, 4.6, 0, 0, 0, 0.45);
           B.add(box(0.14, 0.24, 0.06), cream, 0.82, 4.76, 0, 0, 0, 0.45);
           B.add(new THREE.SphereGeometry(0.11, 10, 8), kit.glow(0xff4a2a), -0.1, 4.45, 0.04);
@@ -948,7 +955,8 @@
         B.add(box(L * 2, 0.75, 0.12, 2), mat('metalRust'), 0, -0.45, z);
         B.add(box(L * 2, 0.07, 0.2), iron, 0, 0.05, z);
         for (let x = -L + 0.3; x < L; x += 0.75) B.add(box(0.08, 0.75, 0.18), iron, x, -0.45, z);
-        B.add(box(L * 2, 0.035, 0.06), steel, 0, 0.04, (s * 17) * M);
+        // Rail stands on the deck (it floated 7 mm over it) with its head level with the yard rails.
+        B.add(box(L * 2, 0.06, 0.06), steel, 0, 0.0445, (s * 17) * M);
         for (let x = -L + 0.2; x < L; x += 1.3) B.add(box(0.05, 0.95, 0.05), iron, x, 0.5, z);
         B.add(box(L * 2 - 0.3, 0.05, 0.05), steel, 0, 0.98, z);
       }
