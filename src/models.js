@@ -398,23 +398,26 @@
   // the edges. UVs repeat every `tile` metres. Very thin parts stay sharp boxes.
   function roundBox(kit, w, h, d, tile, rad) {
     const THREE = kit.THREE;
-    const r = Math.min(rad === undefined ? Math.min(w, h, d) * 0.24 : rad, 0.0035, w / 2, h / 2, d / 2);
+    const r = Math.min(rad === undefined ? Math.min(Math.min(w, h, d) * 0.24, 0.0035) : rad, w / 2, h / 2, d / 2);
     if (r < 0.0004) { const geo = kit.box(w, h, d, tile); geo.userData.rbox = true; return geo; }
     const s = 3, half = 0.5 / s;
     const geo = new THREE.BoxGeometry(1, 1, 1, s, s, s).toNonIndexed();
     const pos = geo.attributes.position, nor = geo.attributes.normal, uv = geo.attributes.uv;
     const bx = w / 2 - r, by = h / 2 - r, bz = d / 2 - r, per = pos.count / 6, n = new THREE.Vector3();
+    const edge = new Float32Array(pos.count);
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
       n.set(x - Math.sign(x) * half, y - Math.sign(y) * half, z - Math.sign(z) * half).normalize();
       const px = Math.sign(x) * bx + n.x * r, py = Math.sign(y) * by + n.y * r, pz = Math.sign(z) * bz + n.z * r;
       pos.setXYZ(i, px, py, pz);
       nor.setXYZ(i, n.x, n.y, n.z);
+      edge[i] = Math.min(1, Math.max(0, 1 - Math.max(Math.abs(n.x), Math.abs(n.y), Math.abs(n.z))) * 2.5);
       const side = Math.floor(i / per) >> 1, k = tile || 1;
       if (side === 0) uv.setXY(i, pz / k, py / k);
       else if (side === 1) uv.setXY(i, px / k, pz / k);
       else uv.setXY(i, px / k, py / k);
     }
+    geo.setAttribute('edge', new THREE.BufferAttribute(edge, 1));
     geo.userData.rbox = true;
     return geo;
   }
@@ -448,6 +451,17 @@
     let mean = 0;
     for (let i = 0; i < n * m; i++) { lum[i] = (img[i * 4] * 0.3 + img[i * 4 + 1] * 0.59 + img[i * 4 + 2] * 0.11) / 255; mean += lum[i]; }
     mean /= n * m;
+    // Local detail only: subtract a soft wrapped blur so broad colour patches (camo, grain bands)
+    // do not turn into steps in the relief.
+    const B = Math.max(4, Math.round(n / 16)), bw = Math.ceil(n / B), bh = Math.ceil(m / B), low = new Float32Array(bw * bh);
+    for (let y = 0; y < m; y++) for (let x = 0; x < n; x++) low[Math.floor(y / B) * bw + Math.floor(x / B)] += lum[y * n + x] / (B * B);
+    const lowAt = (x, y) => {
+      const fx = x / B - 0.5, fy = y / B - 0.5, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0;
+      const at = (i, j) => low[(((j % bh) + bh) % bh) * bw + (((i % bw) + bw) % bw)];
+      return (at(x0, y0) * (1 - tx) + at(x0 + 1, y0) * tx) * (1 - ty) + (at(x0, y0 + 1) * (1 - tx) + at(x0 + 1, y0 + 1) * tx) * ty;
+    };
+    const hi = new Float32Array(n * m);
+    for (let y = 0; y < m; y++) for (let x = 0; x < n; x++) hi[y * n + x] = lum[y * n + x] - lowAt(x, y);
     // Soft blotches of grime and handling polish, plus fine scratches, painted on their own.
     const extra = RH.art.canvas(n, m), g = extra.getContext('2d'), r = RH.rng(hashKey('detail' + n + (metal ? 'm' : 'd') + mean.toFixed(3)));
     g.fillStyle = 'rgb(128,128,128)'; g.fillRect(0, 0, n, m);
@@ -459,11 +473,11 @@
     const rg = rough.getContext('2d'), bg = bump.getContext('2d');
     const ri = rg.createImageData(n, m), bi = bg.createImageData(n, m);
     for (let i = 0; i < n * m; i++) {
-      const d = lum[i] - mean, e = (ex[i * 4] - 128) / 128;
+      const d = (lum[i] - mean) * 0.4 + hi[i], e = (ex[i * 4] - 128) / 128;
       // Base 0.8 so the material's own roughness stays the average.
       let rv = 0.8 + (metal ? -d * 1.1 : d * 0.35) + e * (metal ? 0.22 : 0.14);
       rv = Math.max(0.3, Math.min(1, rv));
-      let bv = metal ? 0.5 - d * 1.4 + Math.min(0, e) * 0.5 : 0.5 + d * 1.1 + Math.min(0, e) * 0.35;
+      let bv = metal ? 0.5 - hi[i] * 1.6 + Math.min(0, e) * 0.5 : 0.5 + hi[i] * 1.3 + Math.min(0, e) * 0.35;
       bv = Math.max(0, Math.min(1, bv));
       const R = (rv * 255) | 0, B = (bv * 255) | 0;
       ri.data[i * 4] = ri.data[i * 4 + 1] = ri.data[i * 4 + 2] = R; ri.data[i * 4 + 3] = 255;
@@ -1062,5 +1076,5 @@
     return { root, ring, ringMat, fill, spin, halo, tag };
   }
 
-  Object.assign(RH, { TEAM, LABEL, ITEM_COLOR, models: { weapon, fighter, pickup, label, look, profile, scaleUV, armLook, roundBox, ringCyl, finish } });
+  Object.assign(RH, { TEAM, LABEL, ITEM_COLOR, models: { weapon, fighter, pickup, label, look, profile, scaleUV, armLook, roundBox, ringCyl, finish, detailMaps } });
 })(globalThis.RH = globalThis.RH || {});
