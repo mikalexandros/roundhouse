@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Roundhouse</title>
-<meta name="claude:search" content="A first-person 3D arena shooter set in a railway roundhouse yard at night, for up to four players: bots, split screen for two, or online. Find weapons around a turning railway table and be first to seven kills.">
+<meta name="claude:search" content="A first-person 3D arena shooter set in a railway roundhouse yard at night, for up to four players: bots or online. Find weapons around a turning railway table and be first to seven kills.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Stencil+Display:wght@700;800&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@500;600&display=swap">
 <style>
@@ -86,7 +86,6 @@ body { color: var(--paper); font: 500 15px/1.25 var(--body); user-select: none; 
 .nums b.head { color: var(--amber); font-size: 34px; }
 
 .map { position: absolute; top: 12px; left: calc(12px + var(--ix, 0px)); width: 198px; height: 124px; border-top: 3px solid var(--team); box-shadow: 0 8px 24px rgba(0, 0, 0, .35); }
-.pane.right .map { left: auto; right: calc(12px + var(--ix, 0px)); }
 
 .banner { position: absolute; left: 0; right: 0; top: 24%; text-align: center; opacity: 0; text-shadow: 0 3px 0 #000, 0 0 14px #000; }
 .banner b { display: block; font: 900 64px/.95 var(--display); text-transform: uppercase; color: var(--paper); letter-spacing: .01em; }
@@ -335,8 +334,7 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
   <div style="position: relative">
     <nav class="modes" aria-label="Play">
       <button type="button" class="mode" id="one" style="--i:0"><small>01</small><b>Solo</b><em id="solosub">Against a bot</em></button>
-      <button type="button" class="mode" id="two" style="--i:1"><small>02</small><b>Split screen</b><em>Two players, one screen</em></button>
-      <button type="button" class="mode" id="online" style="--i:2"><small>03</small><b>Online</b><em id="onlinesub">Find a room</em></button>
+      <button type="button" class="mode" id="online" style="--i:1"><small>02</small><b>Online</b><em id="onlinesub">Find a room</em></button>
     </nav>
     <div class="opts">
       <div class="seg" role="group" aria-label="Map">
@@ -374,11 +372,6 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
   <div class="panel" role="dialog" aria-label="Settings">
     <button type="button" class="x" data-close>Close</button>
     <h2>Settings</h2>
-    <div class="seg" role="group" aria-label="Split screen">
-      <span>Split</span>
-      <button type="button" data-split="side">Side by side</button>
-      <button type="button" data-split="stacked">Stacked</button>
-    </div>
     <label class="pick"><span>Look speed</span><input type="range" class="look" min="0.3" max="2.5" step="0.05" value="1" aria-label="Look speed"></label>
   </div>
 </div>
@@ -389,7 +382,7 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
     <h2>Controls</h2>
     <div class="keys">
       <section>
-        <h3 class="k0">Player 1 · keyboard and mouse</h3>
+        <h3 class="k0">Keyboard and mouse</h3>
         <dl>
           <dt>Move</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dd>
           <dt>Fire / aim</dt><dd>Click or <kbd>F</kbd> · right click</dd>
@@ -397,17 +390,6 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
           <dt>Take gun</dt><dd><kbd>E</kbd></dd>
           <dt>Switch</dt><dd><kbd>Q</kbd> wheel <kbd>1</kbd><kbd>2</kbd></dd>
           <dt>Jump / dash</dt><dd><kbd>Space</kbd> <kbd>L Shift</kbd></dd>
-        </dl>
-      </section>
-      <section>
-        <h3 class="k1">Player 2 · keyboard</h3>
-        <dl>
-          <dt>Move</dt><dd><kbd>↑</kbd><kbd>↓</kbd> <kbd>,</kbd><kbd>.</kbd></dd>
-          <dt>Look</dt><dd><kbd>←</kbd><kbd>→</kbd></dd>
-          <dt>Fire / aim</dt><dd><kbd>Enter</kbd> <kbd>;</kbd></dd>
-          <dt>Reload, take</dt><dd><kbd>'</kbd></dd>
-          <dt>Switch</dt><dd><kbd>]</kbd></dd>
-          <dt>Jump / dash</dt><dd><kbd>R Shift</kbd> <kbd>/</kbd></dd>
         </dl>
       </section>
       <section class="span">
