@@ -2059,15 +2059,48 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
 
     stockSandbox() {
       const me = this.players[0];
-      const items = Object.keys(WEAPONS).filter((t) => t !== 'pistol').concat('medkit');
-      const cols = 7, gap = 64;
-      const fx = Math.cos(me.aim), fy = Math.sin(me.aim), sx = -fy, sy = fx;
-      items.forEach((item, i) => {
-        const row = Math.floor(i / cols), col = i % cols;
-        const q = { x: me.x + fx * (130 + row * gap) + sx * (col - (cols - 1) / 2) * gap, y: me.y + fy * (130 + row * gap) + sy * (col - (cols - 1) / 2) * gap, z: 0, veh: -1 };
-        this.collide(q);
-        this.pickups.push({ id: this.nextPickupId++, x: q.x, y: q.y, item, side: 0, loot: false, center: false, active: true, timer: 0, wait: 0, dropped: false, ammo: null, sandbox: true });
-      });
+      // A gallery in rows by kind, nearest row first: the core guns, the casual ones, the specials.
+      const rows = [
+        ['smg', 'ar', 'shotgun', 'rifle', 'medkit'],
+        ['launcher', 'bottle', 'boogie', 'knol'],
+        ['ray', 'stay', 'meeuw', 'yeet', 'bone'],
+      ];
+      const GAP = 120, ROW = 130, NEAR = 190, MIN = 100;
+      // A spot is free when nothing pushes a body standing there (walls, props, the pit, machines).
+      const free = (x, y) => { const q = { x, y, z: 0, veh: -1 }; this.collide(q); return RH.hypot(q.x - x, q.y - y) < 1; };
+      const slots = (aim) => {
+        const fx = Math.cos(aim), fy = Math.sin(aim), sx = -fy, sy = fx, out = [];
+        rows.forEach((row, r) => row.forEach((item, c) => {
+          const off = (c - (row.length - 1) / 2) * GAP;
+          out.push({ item, x: me.x + fx * (NEAR + r * ROW) + sx * off, y: me.y + fy * (NEAR + r * ROW) + sy * off });
+        }));
+        return out;
+      };
+      // Face the way with the most room: the heading where the fewest slots would be blocked.
+      let best = me.aim, bestBlocked = Infinity;
+      for (let k = 0; k < 16; k++) {
+        const aim = me.aim + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 8);
+        const blocked = slots(aim).filter((q) => !free(q.x, q.y)).length;
+        if (blocked < bestBlocked) { bestBlocked = blocked; best = aim; }
+        if (!blocked) break;
+      }
+      me.aim = best;
+      const placed = [];
+      for (const q of slots(best)) {
+        // The slot itself if it is free, else the nearest free spot that keeps its distance from the rest.
+        let at = null, bd = Infinity;
+        for (let dx = -480; dx <= 480 && bd > 0; dx += 40) {
+          for (let dy = -480; dy <= 480; dy += 40) {
+            const d = dx * dx + dy * dy, x = q.x + dx, y = q.y + dy;
+            if (d >= bd || !free(x, y)) continue;
+            if (placed.some((o) => RH.hypot(o.x - x, o.y - y) < MIN) || RH.hypot(me.x - x, me.y - y) < 110) continue;
+            at = { x, y }; bd = d;
+          }
+        }
+        if (!at) continue;
+        placed.push(at);
+        this.pickups.push({ id: this.nextPickupId++, x: at.x, y: at.y, item: q.item, side: 0, loot: false, center: false, active: true, timer: 0, wait: 0, dropped: false, ammo: null, sandbox: true });
+      }
     }
 
     // The other fighters, alive or not.
