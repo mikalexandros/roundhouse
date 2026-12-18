@@ -178,7 +178,7 @@
     both(half.decor, (it, x, y, a, side) => decor.push(Object.assign({}, it, { x, y, a, side, flip: mirror && side === 1 })));
     // Machines that can be driven or flown (the army base): where each waits and which side it is on.
     const vehicles = [];
-    both(half.vehicles, (it, x, y, a, side) => vehicles.push({ kind: it.kind, x, y, a: RH.wrapAngle(a), side }));
+    both(half.vehicles, (it, x, y, a, side) => vehicles.push({ kind: it.kind, x, y, a: RH.wrapAngle(a), side, livery: it.livery }));
 
     // The Knol-powerblast; in the roundhouse it waits on the line north and south of the table.
     const knol = layout.knol || (theme === 'roundhouse' ? [{ x: 20, y: -340 }] : []);

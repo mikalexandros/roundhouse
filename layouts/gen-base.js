@@ -34,7 +34,7 @@ const spawn = (x, y) => { [x, y] = T(x, y); spawns.push({ x: n(x), y: n(y) }); }
 const pickup = (item, x, y) => { [x, y] = T(x, y); pickups.push({ item, x: n(x), y: n(y) }); };
 const art = (kind, x, y, extra) => { [x, y] = T(x, y); decor.push(Object.assign({ kind, x: n(x), y: n(y) }, extra || {})); };
 const floor = (kind, x, y, w, h, a = 0, extra) => { [x, y] = T(x, y); floors.push(Object.assign({ kind, x: n(x), y: n(y), w, h, a: n(a) }, extra || {})); };
-const vehicle = (kind, x, y, a) => { [x, y] = T(x, y); vehicles.push({ kind, x: n(x), y: n(y), a }); };
+const vehicle = (kind, x, y, a, extra) => { [x, y] = T(x, y); vehicles.push(Object.assign({ kind, x: n(x), y: n(y), a }, extra || {})); };
 // A wall run from (x1,y1) to (x2,y2), thick t.
 const run = (kind, x1, y1, x2, y2, t, extra) => {
   [x1, y1] = T(x1, y1); [x2, y2] = T(x2, y2);
@@ -95,6 +95,11 @@ sec(-2060, -1230, () => {
   pickup('smg', -2200, -1080);
   spawn(-1640, -900);
 });
+// A hardstand on the far side of the runway: a second jet in the gold key livery, ready to roll on.
+floor('concrete', -3000, -3540, 900, 460, 0, { lines: 'apron' });
+vehicle('jet', -3000, -3550, 0, { livery: 'key' });
+art('tirestack', -2480, -3700);
+art('floodlight', -3520, -3720);
 art('windsock', -3300, -2810);
 art('runwaysign', -4700, -2830, { text: '27' });
 art('runwaysign', -2600, -2830, { text: 'A2' });
