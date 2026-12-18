@@ -34,11 +34,11 @@
     // for a moment: the skeleton rattles, falls into a heap of bones, and the heap pulls itself back up.
     // While they are bones they can do nothing, and nothing can hurt them. Rare, and overpowered: a headshot kills
     // outright, a body hit leaves a third of their health, and the bones stay down for 3.2 s.
-    bone:     { name: 'Skeleton Gun', dmg: 70, rate: 0.45, speed: 8000, pellets: 1, ammo: 8, life: 1.2, kick: 1.8, value: 5, ideal: 560, bone: 3.2, hip: 0.012, aim: 0.0025, move: 0.02, bloom: 0, punch: 0.05, drift: 0.008, zoom: 0.75, adsTime: 0.16, adsMove: 0.75, head: 1.6, draw: 0.55 },
+    bone:     { name: 'Skeleton Gun', dmg: 70, rate: 0.75, semi: true, speed: 8000, pellets: 1, ammo: 8, life: 1.2, kick: 1.8, value: 5, ideal: 560, bone: 3.2, hip: 0.012, aim: 0.0025, move: 0.02, bloom: 0, punch: 0.05, drift: 0.008, zoom: 0.75, adsTime: 0.16, adsMove: 0.75, head: 1.6, draw: 0.55 },
     // Karel: a seagull with its beak wide open. Hold the trigger and it draws breath: every half second
     // adds an A to the cry, up to fifteen seconds. Let go and the cry flies out as letters, KAAAAH!!, and the
     // more A's the harder (and bigger) it hits. A miss lies on the floor flapping for a while. Rare.
-    meeuw:    { name: 'Karel', dmg: 18, rate: 0.55, speed: 2500, pellets: 1, ammo: 6, life: 2.4, kick: 1.6, value: 4.1, ideal: 520, hold: 15, gravity: 150, hip: 0.01, aim: 0.002, move: 0.02, bloom: 0, punch: 0.05, drift: 0.008, zoom: 0.78, adsTime: 0.16, adsMove: 0.6, head: 1.4, draw: 0.55 },
+    meeuw:    { name: 'Karel', dmg: 23, rate: 0.5, speed: 3100, pellets: 1, ammo: 6, life: 2.4, kick: 1.6, value: 4.3, ideal: 520, hold: 15, gravity: 100, hip: 0.006, aim: 0.002, move: 0.02, bloom: 0, punch: 0.05, drift: 0.008, zoom: 0.78, adsTime: 0.16, adsMove: 0.6, head: 1.4, draw: 0.55 },
     knol:     { name: 'Knol-powerblast', dmg: 100, rate: 8, hitRate: 5, speed: 2300, pellets: 1, ammo: Infinity, life: 1.8, kick: 4.6, value: 5, ideal: 420, rocket: true, charge: 0.45, splash: 80, radius: 175, hip: 0.006, aim: 0, move: 0.01, bloom: 0, punch: 0.17, drift: 0.02, zoom: 0.7, adsTime: 0.2, adsMove: 0.65 },
   };
   const RESPAWN = { smg: 9, ar: 11, shotgun: 11, rifle: 14, launcher: 22, ray: 30, medkit: 16, knol: 20, stay: 30, bottle: 14, yeet: 34, boogie: 18, bone: 48, meeuw: 28, smile: 36 };
@@ -52,7 +52,12 @@
   const hasType = (p, type) => !!(p.slots && p.slots.some((w) => w && w.type === type));
   // Karel: how many A's a held breath is worth (one more every half second, 30 at most) and what they do.
   const kaahN = (held) => RH.clamp(1 + Math.floor(held * 2), 1, 30);
-  const kaahDmg = (n) => 12 + 6 * n;
+  const kaahDmg = (n) => 16 + 7 * n;
+  // How far either side of its line a word reaches: the half-width it is drawn at (src/meeuw.js),
+  // so what you see is what hits, in the air and on the floor.
+  const kaahReach = (n) => 14 + n * 2.2;
+  // A missed word lies on the floor flapping: touching the letters nips, little and often.
+  const KAAH_FLOOR = { life: 7, tick: 0.12, dmg: 2, r: 14 };
   // First to this many kills: a little more with every extra fighter.
   const toWinFor = (n) => (n >= 4 ? 10 : n === 3 ? 9 : 7);
   const FLIGHT = 1.45; // seconds a Yaraskyeet throw lasts
@@ -455,7 +460,7 @@
       p.dashT = 0; p.dashCd = 0; p.invuln = 1.4; p.flash = 0; p.recoil = 0;
       p.ads = 0; p.bloom = 0; p.punchP = 0; p.punchY = 0; p.shots = 0; p.reload = 0; p.pistolMag = WEAPONS.pistol.mag;
       p.blaster = false; p.blastCool = 0; p.blastTotal = 8;
-      p.fireBuf = 0; p.jumpBuf = 0; p.coyote = 0; p.stun = 0; p.blind = 0; p.dance = 0; p.bone = 0;
+      p.fireBuf = 0; p.semiArmed = false; p.jumpBuf = 0; p.coyote = 0; p.stun = 0; p.blind = 0; p.dance = 0; p.bone = 0;
       p.bleedT = 0; p.bleedBy = -1; p.bleedTick = 0;
       p.fireHeld = !!p.input.fire; p.jumpHeld = !!p.input.jump;
       p.veh = -1; p.chute = 0;
@@ -479,6 +484,7 @@
       // Smile Dogs and the bleeding they leave (src/smile.js).
       if (this.stepPets) this.stepPets(dt);
       if (this.stepBleed) this.stepBleed(dt);
+      this.stepKaahs(dt);
       for (let i = this.pending.length - 1; i >= 0; i--) {
         const q = this.pending[i];
         q.t -= dt;
@@ -842,7 +848,17 @@
         return;
       }
       p.charge = 0;
+      // Semi-automatic (the Skeleton Gun): one shot per pull. Holding fires nothing more; a pull
+      // made just before it is ready is kept for a moment (the buffer), extra clicks are ignored.
+      // A pull stays armed while the trigger is held, so a click a bit early still fires the moment
+      // the gun is ready; letting go (past the buffer) disarms it. Firing uses the pull up.
+      if (w.semi) {
+        if (p.fireBuf === FIRE_BUFFER) p.semiArmed = true;
+        else if (!p.input.fire && !(p.fireBuf > 0)) p.semiArmed = false;
+        if (!p.semiArmed) return;
+      }
       if (!want || p.cool > 0 || p.reload > 0) return;
+      p.semiArmed = false;
       p.fireBuf = 0;
       if (this.loaded(p) <= 0) this.startReload(p);
       else this.fire(p, type, w);
@@ -896,7 +912,7 @@
       p.recoil = 1; p.invuln = 0; p.shotAt = this.time; p.shotType = 'meeuw';
       const eye = p.z + EYE;
       const a = p.aim + p.punchY + (this.rand() - 0.5) * 2 * spread, q = Math.min(1.4, p.pitch + p.punchP + (this.rand() - 0.5) * 2 * spread + 0.02);
-      const sp = w.speed * (1 - n * 0.008), ch = Math.cos(q) * sp;
+      const sp = w.speed * (1 - n * 0.004), ch = Math.cos(q) * sp;
       this.projectiles.push({
         x: p.x, y: p.y, z: eye, ox: p.x, oy: p.y, oz: eye,
         vx: Math.cos(a) * ch, vy: Math.sin(a) * ch, vz: Math.sin(q) * sp,
@@ -1093,12 +1109,12 @@
           if (t.id === b.owner || !t.alive) continue;
           // Bullets get a little slack round every part; rockets are fat and graze sooner.
           // An online guest's shots are tested against the target where the guest saw it.
-          const h = this.bodyHit(b.lag ? this.ghost(t, b.lag) : t, b.x, b.y, b.z, x2, y2, z2, b.n ? 2.5 + b.n * 0.8 : WEAPONS[b.type].rocket ? 9 : 2.5);
+          const h = this.bodyHit(b.lag ? this.ghost(t, b.lag) : t, b.x, b.y, b.z, x2, y2, z2, b.n ? kaahReach(b.n) : WEAPONS[b.type].rocket ? 9 : 2.5);
           if (h && (!hit || h.t < hit.t)) hit = { t: h.t, player: t, z: h.z, body: h };
         }
         // Machines are hit too (the army base).
         if (this.vehicleRay) {
-          const vh = this.vehicleRay(b.x, b.y, b.z, x2, y2, z2, -1, b.n ? 2.5 + b.n * 0.8 : WEAPONS[b.type].rocket ? 9 : 2.5);
+          const vh = this.vehicleRay(b.x, b.y, b.z, x2, y2, z2, -1, b.n ? kaahReach(b.n) : WEAPONS[b.type].rocket ? 9 : 2.5);
           if (vh && (!hit || vh.t < hit.t)) hit = { t: vh.t, veh: vh.v };
         }
         if (!hit) {
@@ -1108,7 +1124,7 @@
             list.splice(i, 1);
             if (WEAPONS[b.type].rocket) this.explode(b.x, b.y, b.z, WEAPONS[b.type].radius, WEAPONS[b.type].splash, b.owner, b.type);
             else if (WEAPONS[b.type].throw && b.life <= 0) this.burst(b.type, b.x, b.y, b.z, b.owner);
-            else if (b.type === 'meeuw') this.emit('kaahdrop', { x: b.x, y: b.y, z: b.z, n: b.n, a: Math.atan2(b.vy, b.vx), nx: 0, ny: 0, up: false });
+            else if (b.type === 'meeuw') this.dropKaah({ x: b.x, y: b.y, z: b.z, n: b.n, a: Math.atan2(b.vy, b.vx), nx: 0, ny: 0, up: false }, b.owner);
           }
           continue;
         }
@@ -1155,7 +1171,7 @@
         } else if (b.type === 'meeuw') {
           // A hit word bursts into flying letters; a miss drops to the floor and lies there flapping.
           if (hit.player || hit.veh) this.emit('kaahhit', { x: hx, y: hy, z: hz, n: b.n, a: Math.atan2(b.vy, b.vx), id: hit.player ? hit.player.id : -1 });
-          else this.emit('kaahdrop', { x: hx, y: hy, z: hz, n: b.n, a: Math.atan2(b.vy, b.vx), nx: hit.nx || 0, ny: hit.ny || 0, up: !hit.o || !!hit.top });
+          else this.dropKaah({ x: hx, y: hy, z: hz, n: b.n, a: Math.atan2(b.vy, b.vx), nx: hit.nx || 0, ny: hit.ny || 0, up: !hit.o || !!hit.top }, b.owner);
         } else if (!hit.player) {
           this.emit('impact', { x: hx, y: hy, z: hz, nx: hit.nx || 0, ny: hit.ny || 0, up: hit.veh ? false : !hit.o || hit.top, kind: hit.veh ? 'vehicle' : hit.o ? hit.o.kind : 'floor', deck: !!(hit.o && hit.o.deck) });
         }
@@ -1190,6 +1206,39 @@
         const d = Math.max(0, Math.sqrt((v.x - x) ** 2 + (v.y - y) ** 2 + (v.z + 50 - z) ** 2) - (v.kind === 'drone' ? 20 : 100));
         if (d > radius) continue;
         this.hitVehicleWith(v, damage * (1 - 0.65 * d / radius), owner, source || 'blast');
+      }
+    }
+
+    // A missed word comes down where it stopped and lies across its line of flight, as wide as it
+    // was drawn. Anyone but the one who screamed it who steps on or brushes the letters is nipped.
+    dropKaah(e, owner) {
+      e.life = KAAH_FLOOR.life;
+      this.emit('kaahdrop', e);
+      const x = e.x + (e.nx || 0) * 8, y = e.y + (e.ny || 0) * 8;
+      const down = this.raycast3(x, y, e.z + 4, x, y, e.z - 3000);
+      const z = down ? e.z + 4 - 3004 * down.t : this.floorBelow(x, y);
+      (this.kaahs || (this.kaahs = [])).push({ x, y, z, a: e.a, half: kaahReach(e.n), t: KAAH_FLOOR.life, tick: 0, owner });
+    }
+
+    stepKaahs(dt) {
+      const list = this.kaahs;
+      if (!list || !list.length) return;
+      for (let i = list.length - 1; i >= 0; i--) {
+        const k = list[i];
+        k.t -= dt;
+        if (k.t <= 0) { list.splice(i, 1); continue; }
+        k.tick -= dt;
+        if (k.tick > 0) continue;
+        k.tick += KAAH_FLOOR.tick;
+        // The row runs across the line of flight.
+        const sx = -Math.sin(k.a), sy = Math.cos(k.a);
+        for (const p of this.players) {
+          if (!p.alive || p.id === k.owner || p.flyT > 0 || p.veh >= 0 || p.z > k.z + 34 || p.z < k.z - 20) continue;
+          const rx = p.x - k.x, ry = p.y - k.y;
+          const along = RH.clamp(rx * sx + ry * sy, -k.half, k.half);
+          if (RH.hypot(rx - sx * along, ry - sy * along) > RH.PLAYER_R + KAAH_FLOOR.r) continue;
+          this.hurt(p, KAAH_FLOOR.dmg, k.owner, 0, 0, 'kaahfloor', false, { part: 'torso', x: p.x, y: p.y, z: p.z + 12 });
+        }
       }
     }
 
@@ -1562,5 +1611,5 @@
     }
   }
 
-  Object.assign(RH, { Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, LOOT, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, PIT_DEPTH, LIMB_MULT, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
+  Object.assign(RH, { kaahReach, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, LOOT, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, PIT_DEPTH, LIMB_MULT, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
 })(globalThis.RH = globalThis.RH || {});

@@ -20,6 +20,13 @@
   const HOLD = 15;
   const countA = (held) => clamp(1 + Math.floor(held * 2), 1, 30);
   const word = (n) => 'K' + 'A'.repeat(n) + 'H!!';
+  // A cry is drawn exactly as wide as it hits (RH.kaahReach, either side of its line, in sim
+  // units): past a handful of A's it gets bigger, not longer. Letters never drop below 20 cm.
+  const VIS_A = 6;
+  const wordW = (n) => [...word(n)].reduce((s, c) => s + GLYPH[c].w + 0.1, 0);
+  const widthM = (n) => 2 * (RH.kaahReach ? RH.kaahReach(n) : 14 + n * 2.2) * RH.M;
+  const shown = (n) => clamp(Math.floor(widthM(n) / 0.2 - 2.7), 1, Math.min(n, VIS_A));
+  const sizeFor = (n) => widthM(n) / wordW(shown(n));
 
   // ---- cel shading and ink ----
   const cache = new WeakMap();
@@ -311,20 +318,23 @@
       g.position.x = -kick.x * 0.012;
       for (const l of legParts) l.shin.rotation.z = -0.04 * swell + Math.sin(t * 60) * tremble * 2;
       // The forming word: rebuilt each time an A is added, letters wobbling, pushed out of the beak.
-      if (held > 0 && n !== lastN) {
+      // Only rebuilt while the A's still add letters (a handful); after that the word just swells,
+      // so it never grows into a long bar sticking out of the beak.
+      const vis = Math.min(n, VIS_A);
+      if (held > 0 && (!formed || formed.n !== vis)) {
         if (formed) forming.remove(formed.group);
-        formed = wordMesh(THREE, S, mats, n, 0.016);
-        formed.group.position.x = 0;
+        formed = wordMesh(THREE, S, mats, vis, 0.014);
+        formed.half = (wordW(vis) * 0.014) / 2;
         forming.add(formed.group);
       }
       lastN = n;
       if (held <= 0 && formed) { forming.remove(formed.group); formed = null; }
       if (formed) {
-        // Laid along the beak, turned so the one holding it reads it, and swelling as the breath grows.
-        const len = formed.letters.length;
-        formed.group.position.set(len * 0.0084 * (1 + k * 0.4), 0.05 + open * 0.01, 0);
-        formed.group.rotation.set(0, -Math.PI / 2 + 0.4, 0.15);
-        formed.group.scale.setScalar(1 + k * 0.4 + quiver * 0.25);
+        // Floating just off the beak tip, turned so the one holding it reads it, swelling with the breath.
+        const sc = 1 + clamp((n - VIS_A) / 24, 0, 1) * 0.7 + quiver * 0.18;
+        formed.group.position.set(0.012 + formed.half * sc * 0.55, 0.045 + open * 0.01, 0);
+        formed.group.rotation.set(0, -Math.PI / 2 + 0.4, 0.12);
+        formed.group.scale.setScalar(sc);
         for (const L of formed.letters) {
           L.pivot.position.y = Math.sin(t * 14 - L.i * 0.8) * 0.004 + shake();
           L.pivot.rotation.z = Math.sin(t * 22 + L.i * 1.7) * 0.15 * (0.4 + k);
@@ -375,9 +385,9 @@
 
     // A missed word comes down and lies flapping; a hit one bursts.
     drop(game, e, burst) {
-      const THREE = this.THREE, M = RH.M, h = 0.34 + e.n * 0.022;
+      const THREE = this.THREE, M = RH.M, h = sizeFor(e.n);
       const mats = this.fadeMats();
-      const w = wordMesh(THREE, this.S, mats, e.n, h);
+      const w = wordMesh(THREE, this.S, mats, shown(e.n), h);
       const root = new THREE.Group();
       this.scene.add(root);
       const fdir = { x: Math.cos(e.a), y: Math.sin(e.a) };
@@ -399,7 +409,8 @@
         L.pivot.position.set(0, 0, 0);
         return p;
       });
-      this.loose.push({ root, parts, t: 0, life: burst ? 1.1 : rnd(6.5, 8), burst, mats, yaw: -e.a - Math.PI / 2, h });
+      // A dropped word lies as long as the sim keeps its letters biting (e.life).
+      this.loose.push({ root, parts, t: 0, life: burst ? 1.1 : e.life || 7, burst, mats, yaw: -e.a - Math.PI / 2, h });
       while (this.loose.length > 14) { const o = this.loose.shift(); this.dispose(o.root, o.mats); }
     }
 
@@ -438,8 +449,8 @@
         live.add(b);
         let f = this.flying.get(b);
         if (!f) {
-          const h = 0.34 + b.n * 0.022;
-          f = wordMesh(THREE, this.S, this.mats, b.n, h);
+          f = wordMesh(THREE, this.S, this.mats, shown(b.n), sizeFor(b.n));
+          f.n = b.n;
           f.root = new THREE.Group();
           f.root.add(f.group);
           this.scene.add(f.root);

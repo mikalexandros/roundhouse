@@ -109,6 +109,10 @@
     // stagger (lower 0..1), the flailing of a Yaraskyeet throw (flail 0..1 on its own clock
     // flailT) and the sway of a stun (stunK 0..1 on stunT).
     d.lower = 0; d.flail = 0; d.flailT = 0; d.stunK = 0; d.stunT = 0;
+    // Also drawn only: blinded by a flash (blindK: the free hand up over the eyes, head turned
+    // away), hurt (hurtK: low on health, slowed or bleeding, the body hunches and sinks) and a
+    // bleeding bite (clutchK: the free hand pressed to the side).
+    d.blindK = 0; d.hurtK = 0; d.clutchK = 0;
     // Caught by a Booget bomb: the time left is the clock, so the dance (and the hitboxes on it)
     // is the same on every screen. k fades it in and out; beat runs about two steps a second.
     d.danceK = danceK(p);
@@ -392,7 +396,9 @@
     d.dancePose = dk > 0 ? DP : null;
     const sk = d.stunK || 0, fl = d.flail || 0, low = d.lower || 0;
     const stw = Math.sin((d.stunT || 0) * 5.3), stw2 = Math.sin((d.stunT || 0) * 8.1 + 1);
-    const pelvisZ = -2.2 * sk + (DP.lift - DP.pz) * dk + R.pelvis - 0.9 * (1 - d.air) - 1.0 * run * m - 0.6 * d.ads - d.squat + bob - 0.6 * d.air;
+    const bk = (d.blindK || 0) * (1 - dk) * (1 - fl), hk = (d.hurtK || 0) * (1 - dk) * (1 - fl);
+    const bsw = Math.sin((d.stunT || 0) * 1.7);
+    const pelvisZ = -2.2 * sk - 0.8 * bk - 1.1 * hk + (DP.lift - DP.pz) * dk + R.pelvis - 0.9 * (1 - d.air) - 1.0 * run * m - 0.6 * d.ads - d.squat + bob - 0.6 * d.air;
     const swingSide = Math.sin(Math.PI * 2 * d.phase);
     const H = HOLD[d.type] || HOLD.smg;
     // Long guns blade the chest: the left shoulder comes forward to reach the fore-end.
@@ -402,15 +408,16 @@
     // Spine and chest: lean into motion, face the aim, look up and down partly with the back.
     // Dancing, the gun's aim no longer bends the back: the dance does.
     const qb = q * (1 - dk);
-    frame(FS, d.legYaw * 0.2 + tw * 0.55 + (DP.py + DP.cy * 0.4) * dk, d.lean * 0.8 + 0.03 - qb * 0.12 + d.flinchP * 0.6 + DP.cp * 0.4 * dk + 0.1 * sk - 0.25 * fl, d.roll * 0.7 + d.flinchR * 0.6 + (DP.pr + DP.cr * 0.4) * dk + 0.06 * stw * sk);
-    frame(FC, tw * (1 - dk) + (DP.py + DP.cy) * dk, d.lean + 0.06 - qb * 0.28 + d.flinchP + breathe * 0.01 + d.ads * 0.04 + DP.cp * dk + 0.14 * sk - 0.2 * fl, d.roll + d.flinchR - d.ads * 0.03 + (DP.pr + DP.cr) * dk + 0.1 * stw * sk);
+    frame(FS, d.legYaw * 0.2 + tw * 0.55 + (DP.py + DP.cy * 0.4) * dk, d.lean * 0.8 + 0.03 - qb * 0.12 + d.flinchP * 0.6 + DP.cp * 0.4 * dk + 0.1 * sk - 0.25 * fl + 0.06 * bk + 0.07 * hk, d.roll * 0.7 + d.flinchR * 0.6 + (DP.pr + DP.cr * 0.4) * dk + 0.06 * stw * sk);
+    frame(FC, tw * (1 - dk) + (DP.py + DP.cy) * dk, d.lean + 0.06 - qb * 0.28 + d.flinchP + breathe * 0.01 + d.ads * 0.04 + DP.cp * dk + 0.14 * sk - 0.2 * fl + 0.13 * bk + 0.1 * hk, d.roll + d.flinchR - d.ads * 0.03 + (DP.pr + DP.cr) * dk + 0.1 * stw * sk + 0.08 * bsw * bk + 0.04 * hk);
     const chest = place(out.chest, pelvis, FS, 0, 0, R.chest - R.pelvis);
     const neck = place(out.neck, chest, FC, 0.4, 0, R.neck - R.chest + breathe * 0.12);
     // Head follows the aim, cants onto the stock when aiming.
     // Head pitch is absolute (body pitch already applied to the neck); head centre sits above and ahead.
     // Head follows the aim pitch most of the way; the rest is in the back.
-    const hp = -q * 0.9 + d.ads * 0.08 + d.flinchP * 0.6 + (0.3 + 0.15 * stw2) * sk - 0.35 * fl;
-    frame(FH, d.flinchY * 0.4 + (DP.py + DP.cy + DP.hy) * dk + 0.2 * stw2 * sk, hp * (1 - dk) + DP.hp * dk, d.ads * 0.12 + d.flinchR * 0.8 + d.cant + DP.hr * dk + 0.25 * stw * sk);
+    const hp = -q * 0.9 + d.ads * 0.08 + d.flinchP * 0.6 + (0.3 + 0.15 * stw2) * sk - 0.35 * fl + 0.35 * bk + 0.08 * hk;
+    // Blinded, the head turns aside from the glare and sways, looking for a way out of it.
+    frame(FH, d.flinchY * 0.4 + (DP.py + DP.cy + DP.hy) * dk + 0.2 * stw2 * sk + (0.45 + 0.25 * bsw) * bk, hp * (1 - dk) + DP.hp * dk, d.ads * 0.12 + d.flinchR * 0.8 + d.cant + DP.hr * dk + 0.25 * stw * sk);
     place(out.head, neck, FH, 0.9, 0.35 * d.ads, R.head - R.neck);
 
     // Hips and legs.
@@ -502,6 +509,18 @@
       const tr = place(T[3], chest, FC, DP.wr[0], DP.wr[1], DP.wr[2]);
       const tl = place(T[4], chest, FC, DP.wl[0], DP.wl[1], DP.wl[2]);
       for (let i = 0; i < 3; i++) { wR[i] += (tr[i] - wR[i]) * dk; wL[i] += (tl[i] - wL[i]) * dk; }
+    }
+    // Blinded: the free hand flies up to shield the eyes, trembling a little.
+    if (bk > 0) {
+      const tr = Math.sin((d.stunT || 0) * 9) * 0.6;
+      const tl = place(T[3], chest, FC, 8.5 + tr, -2.5, 12.5 + tr * 0.5);
+      for (let i = 0; i < 3; i++) wL[i] += (tl[i] - wL[i]) * bk;
+    }
+    // Bleeding: the free hand pressed to the side of the belly.
+    const ck = (d.clutchK || 0) * (1 - dk) * (1 - fl) * (1 - bk);
+    if (ck > 0 && d.reload < 0) {
+      const tl = place(T[3], pelvis, FP, 5.5, -5, 7 + Math.sin((d.stunT || 0) * 2.3) * 0.4);
+      for (let i = 0; i < 3; i++) wL[i] += (tl[i] - wL[i]) * ck;
     }
     // Shoulders shrug towards the hands a little.
     for (let si = 0; si < 2; si++) {

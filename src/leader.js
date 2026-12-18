@@ -45,6 +45,13 @@
 
   P.leaderInit = function () {
     const body = this.arena.statics.find((o) => o.kind === 'statue');
+    // The arena is shared between matches and leaderBody moves this static with him: put him
+    // back on his plinth (where the map built him) or he starts wherever he last stood, floating.
+    if (body) {
+      if (!body.home) body.home = { x: body.x, y: body.y, base: body.base, height: body.height };
+      Object.assign(body, body.home);
+      body.bbox = RH.bboxOf(body);
+    }
     const L = (this.leader = {
       heat: 0, stage: 0, act: 'dormant', t: 0, T: 0, x: body ? body.x : 0, y: body ? body.y : 0, z: PLINTH, yaw: Math.PI / 2,
       tx: 0, ty: 0, tz: 0, target: -1, aim: Math.PI / 2, next: 1.5, cool: {}, n: 0,

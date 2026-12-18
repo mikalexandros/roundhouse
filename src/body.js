@@ -1392,7 +1392,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       const pz = p.z || 0;
       if (!st.init || st.walk === null || Math.abs(p.walk - st.walk) > 400) {
         st.init = true; st.walk = p.walk || 0; st.vx = p.vx; st.vy = p.vy; feet[0].on = feet[1].on = false; feet[0].ox = feet[0].oy = feet[1].ox = feet[1].oy = 0; st.feetYaw = p.aim; st.fwd = raw.fwd; st.side = raw.side; st.ground = p.ground !== false;
-        st.aim = raw.aim; st.pitch = raw.pitch; st.z = pz; st.dash = raw.dash; st.flail = 0; st.flailT = 0; st.stunK = 0; st.stunT = 0;
+        st.aim = raw.aim; st.pitch = raw.pitch; st.z = pz; st.dash = raw.dash; st.flail = 0; st.flailT = 0; st.stunK = 0; st.stunT = 0; st.blindK = 0; st.hurtK = 0; st.clutchK = 0;
         st.lw = 0; st.lwV = 0; st.fk = 0; st.fkV = 0; st.lastSwitchBody = p.switchAt;
         Object.assign(d, raw, { phase: d.phase || 0, breathe: d.breathe || 0 });
       }
@@ -1477,7 +1477,18 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       st.flail += ((flying ? 1 : 0) - st.flail) * ease(flying ? 10 : 8);
       st.flailT += dt;
       d.stunK = st.stunK; d.stunT = st.stunT; d.flail = st.flail; d.flailT = st.flailT;
-      d.lower = clamp(Math.max(st.lw, 0) + 0.55 * st.stunK, 0, 1);
+      // Blinded by a flash: snaps in, eases off as the sight comes back. Hurt (low health,
+      // slowed by Stay Connected, bleeding from a bite): a slow hunch. Bleeding and not shooting:
+      // the free hand goes to the wound.
+      const free = !(raw.danceK > 0) && !(p.bone > 0) && !flying;
+      const blindNow = free && p.blind > 0.4;
+      st.blindK += ((blindNow ? 1 : 0) - st.blindK) * ease(blindNow ? 12 : 4);
+      const hurt = free ? Math.max(p.hp < 35 ? ((35 - p.hp) / 35) * 0.7 : 0, p.slow > 0 ? 0.55 : 0, p.bleedT > 0 ? 0.8 : 0) : 0;
+      st.hurtK += (hurt - st.hurtK) * ease(4);
+      const clutch = free && p.bleedT > 0 && !(p.reload > 0) && (p.recoil || 0) < 0.05 ? 0.85 : 0;
+      st.clutchK += (clutch - st.clutchK) * ease(clutch ? 6 : 10);
+      d.blindK = st.blindK; d.hurtK = st.hurtK; d.clutchK = st.clutchK;
+      d.lower = clamp(Math.max(st.lw, 0) + 0.55 * st.stunK + 0.45 * st.blindK, 0, 1);
       d.breathe = (d.breathe + dt * (1.5 + d.amp * 2.5)) % (Math.PI * 2);
       d.cant = 0;
       SP.x = p.x; SP.y = p.y; SP.z = zd;
