@@ -22,6 +22,7 @@
   const SHOVE = 540, SHOVE_UP = 210;
   const G = 1500;           // the dog's own gravity, snappier than a fighter's
   const DOG_R = 18;
+  const MAX_LEAPS = 2;      // attacks before it dies
   const SMILE = { name: 'Smile Dog', LIFE, SIGHT, BITE, BLEED_RATE, BLEED_ADD };
 
   // Floor under a point (crate tops, steps): the same rule a fighter's feet use.
@@ -47,7 +48,7 @@
   P.summonPet = function (p) {
     const pets = this.pets || (this.pets = []);
     const old = pets.find((d) => d.owner === p.id);
-    if (old) { old.t = LIFE; this.emit('smile', { x: old.x, y: old.y, z: old.z, id: p.id, pet: old.id, again: true }); return old; }
+    if (old) { old.t = LIFE; old.leaps = 0; this.emit('smile', { x: old.x, y: old.y, z: old.z, id: p.id, pet: old.id, again: true }); return old; }
     const a = p.aim + Math.PI * 0.75;
     const d = { id: (this.nextPetId = (this.nextPetId || 0) + 1), owner: p.id, x: p.x + Math.cos(a) * 50, y: p.y + Math.sin(a) * 50, z: p.z, vx: 0, vy: 0, vz: 0, yaw: p.aim, state: 0, t: LIFE, target: -1, cd: 0.8, lungeT: 0, bit: false, run: 0 };
     const q = { x: d.x, y: d.y, z: d.z, veh: -1 };
@@ -90,6 +91,7 @@
           d.vx = (lx / lr) * reach / LUNGE_T; d.vy = (ly / lr) * reach / LUNGE_T;
           d.vz = 0.5 * G * LUNGE_T + (tgt.z - d.z) / LUNGE_T;
           d.state = 2; d.lungeT = 0; d.bit = false; d.yaw = Math.atan2(ly, lx);
+          d.leaps = (d.leaps || 0) + 1;
           this.emit('smilelunge', { x: d.x, y: d.y, z: d.z + 30, id: d.owner, pet: d.id, victim: tgt.id });
           this.noise(d.x, d.y, d.owner, 400);
           continue;
@@ -155,6 +157,8 @@
       d.z = floor; d.vz = 0; d.state = 0; d.cd = LUNGE_CD;
       d.vx *= 0.2; d.vy *= 0.2;
       this.emit('smileland', { x: d.x, y: d.y, z: d.z, id: d.owner, pet: d.id });
+      // Two attacks and it is spent: gone in red smoke on the next step.
+      if (d.leaps >= MAX_LEAPS) d.t = 0;
     }
   };
 

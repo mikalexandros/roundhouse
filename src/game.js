@@ -125,7 +125,7 @@
       keys.clear(); tapped.clear(); wheelPending = false; wheel.reset();
       touch.setPlaying(next === 'play');
       keepAwake(next === 'play');
-      mouse.down = mouse.tapped = mouse.drag = mouse.ads = false;
+      mouse.down = mouse.tapped = mouse.drag = mouse.ads = false; mouse.presses = 0;
       mouse.dx = mouse.dy = mouse.rx = mouse.ry = 0; mouse.raw = false;
       if (next !== 'play' && document.pointerLockElement) document.exitPointerLock();
       $('net').hidden = next !== 'net';
@@ -276,7 +276,7 @@
       onPad[0] = false;
       const locked = document.pointerLockElement === canvas;
       if (!locked) { mouse.drag = true; lock(); }
-      if (e.button === 0) mouse.down = mouse.tapped = true;
+      if (e.button === 0) { mouse.down = mouse.tapped = true; mouse.presses = (mouse.presses || 0) + 1; }
       if (e.button === 2) mouse.ads = true;
     });
     window.addEventListener('wheel', (e) => {
@@ -337,6 +337,12 @@
         fwd = axis(['KeyS'], ['KeyW']);
         side = axis(['KeyA'], ['KeyD']);
         fire = mouse.down || mouse.tapped || held('KeyF');
+        // A quick click can let go and press again between two steps, which would read as one long
+        // hold: let go for one step so every click is its own pull (semi-automatic guns need it).
+        if (mouse.presses > 0) {
+          if (p.fireHeld) fire = false;
+          else { fire = true; mouse.presses = 0; }
+        }
         jump = held('Space');
         dash = held('ShiftLeft');
         swap = held('KeyE');
@@ -824,6 +830,7 @@
         for (let i = 0; i < steps && !game.over; i++) {
           if (screen === 'play') humanInput(0, dt);
           else if (mode === 'host') quietInput(game.players[0].input);
+          if (screen !== 'play') mouse.presses = 0; // menu clicks are not pulls of the trigger
           if (mode === 'host') hostRemoteInput();
           if (!botsHeld) for (const b of bots) if (b) b.update(dt);
           game.step(dt);

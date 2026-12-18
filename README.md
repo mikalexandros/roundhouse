@@ -90,7 +90,7 @@ The middle of the map leans towards the strong stuff. Medkits and the Knol stay 
   The soul grows back as its wisps spiral in. Left alone, it fidgets: the skull turns to look at you and clacks its jaw,
   the ribs and fingers drum, the loose bones whip round in a ring, or the vertebrae roll one by one. Empty, the eyes go
   dark, the jaw hangs and the loose bones sink.
-  It fires a howling green ghost skull, fast and hard (70 damage, so a headshot kills outright; eight shots, two a second).
+  It fires a howling green ghost skull, fast and hard (70 damage, so a headshot kills outright; eight shots, semi-automatic: one per click, at most one every 0.75 s; holding the trigger or spamming clicks fires no faster).
   A hit that does not kill strips the target to the bone for about 3.2 s: the skeleton rattles on its feet, falls into a
   heap of loose bones, twitches, then pulls itself back together from the feet up, bones spiralling into place and the
   skull hopping on last, and the flesh comes back in a green flash. While they are bones they can do nothing, and nothing
@@ -99,9 +99,10 @@ The middle of the map leans towards the strong stuff. Medkits and the Knol stay 
 - **Karel** (rare, yellow): a cel-shaded cartoon seagull held by its legs, beak wide open. Hold the trigger and it
   draws breath: the chest puffs, the neck stretches, the beak trembles open and fat 3D letters push out of it, one more
   A every half second, up to 15 seconds. Let go and it screams the word out as a row of chunky, bevelled cartoon letters,
-  `KAAAAH!!`: the more A's, the bigger the word and the harder it hits (18 damage for a tap, a one-shot kill after about
-  7 seconds, and a long cry knocks the target back). A word that hits bursts apart; a word that misses drops to the
-  floor and lies there flapping like a stranded bird before it fades. Six cries.
+  `KAAAAH!!`: the more A's, the bigger the word and the harder it hits (23 damage for a tap, a one-shot kill after about
+  5.5 seconds, and a long cry knocks the target back). The word hits as wide as it is drawn. A word that hits bursts apart;
+  a word that misses drops to the floor and lies there flapping like a stranded bird for 7 seconds: anyone but the one who
+  screamed it who steps on or brushes the letters takes small, quick nips (2 damage every 0.12 s). Six cries.
 - **Smile Dog** (rare special, sick orange-red): not a weapon and it takes no slot. Walk over it and a husky with a
   far too wide human grin, rows of teeth and pale staring eyes comes to heel for 40 seconds (picking up another
   resets the clock). It follows you, picks the nearest fighter it can see within about 12 m and goes for them in
