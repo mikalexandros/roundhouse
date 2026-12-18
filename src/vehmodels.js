@@ -442,41 +442,6 @@
       g.globalCompositeOperation = 'source-over';
     });
   }
-  // The 'key' livery: nose art of a gold key whose bow is a sculpted, sulking face (painted, no image files).
-  function decalKey() {
-    return painted('dkey', 256, 512, (g, r) => {
-      g.clearRect(0, 0, 256, 512);
-      const gold = (y0, y1) => { const q = g.createLinearGradient(40, y0, 216, y1); q.addColorStop(0, '#6e4a12'); q.addColorStop(0.35, '#d9a53a'); q.addColorStop(0.55, '#f4d27a'); q.addColorStop(0.8, '#b07a22'); q.addColorStop(1, '#5a3a0e'); return q; };
-      g.lineJoin = 'round'; g.strokeStyle = '#2a1a06'; g.lineWidth = 8;
-      // Blade: shaft, a groove, the bitting.
-      g.beginPath(); g.moveTo(104, 300); g.lineTo(152, 300); g.lineTo(152, 470); g.lineTo(128, 500); g.lineTo(104, 470);
-      g.lineTo(104, 452); g.lineTo(80, 440); g.lineTo(104, 424); g.lineTo(84, 408); g.lineTo(104, 392); g.lineTo(78, 372); g.lineTo(104, 352); g.closePath();
-      g.fillStyle = gold(300, 500); g.fill(); g.stroke();
-      g.strokeStyle = 'rgba(60,36,8,.7)'; g.lineWidth = 5; g.beginPath(); g.moveTo(130, 312); g.lineTo(130, 470); g.stroke();
-      // Bow: an oval with the ring hole on top.
-      g.strokeStyle = '#2a1a06'; g.lineWidth = 8;
-      g.beginPath(); g.ellipse(128, 44, 34, 30, 0, 0, Math.PI * 2); g.fillStyle = gold(10, 80); g.fill(); g.stroke();
-      g.beginPath(); g.ellipse(128, 186, 96, 128, 0, 0, Math.PI * 2); g.fillStyle = gold(60, 314); g.fill(); g.stroke();
-      g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.ellipse(128, 40, 16, 12, 0, 0, Math.PI * 2); g.fill(); g.globalCompositeOperation = 'source-over';
-      // The face, embossed: shading in darker and lighter gold.
-      const shade = (x, y, rx, ry, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill(); };
-      shade(128, 196, 70, 100, 'rgba(90,56,12,.35)');
-      shade(128, 186, 60, 92, 'rgba(250,214,120,.25)');
-      for (const sx of [-1, 1]) {
-        shade(128 + sx * 30, 148, 22, 9, 'rgba(70,42,8,.55)');               // brow shadow
-        shade(128 + sx * 30, 160, 15, 7, '#f6e3b0'); shade(128 + sx * 30, 161, 6, 6, '#2a1a06');   // eyes
-        g.fillStyle = 'rgba(120,80,20,.9)'; g.fillRect(128 + sx * 30 - 16, 152, 32, 6);           // heavy lids
-        shade(128 + sx * 40, 212, 16, 22, 'rgba(255,224,140,.3)');            // cheeks
-      }
-      shade(128, 196, 14, 26, 'rgba(255,226,150,.35)'); shade(128, 214, 22, 11, 'rgba(70,42,8,.5)');   // nose
-      shade(128, 252, 36, 13, '#9c5f1e'); shade(128, 246, 34, 9, '#c98a3a'); shade(128, 262, 30, 9, '#b47630');  // pouting lips
-      g.strokeStyle = 'rgba(50,28,6,.85)'; g.lineWidth = 3; g.beginPath(); g.moveTo(96, 254); g.quadraticCurveTo(128, 258, 160, 254); g.stroke();
-      shade(128, 288, 24, 9, 'rgba(255,224,140,.25)');                         // chin
-      // Shine and grit.
-      g.fillStyle = 'rgba(255,248,220,.35)'; g.beginPath(); g.ellipse(88, 120, 12, 40, -0.4, 0, Math.PI * 2); g.fill();
-      for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(40,24,4,${r() * 0.12})`; g.fillRect(40 + r() * 176, r() * 500, 2, 2); }
-    });
-  }
   // Gold fin band of the key livery.
   function decalGoldBand(w, h) {
     return painted('goldband' + w + 'x' + h, w, h, (g) => {
@@ -603,6 +568,40 @@
         const key = (air ? 'air' : 'ground') + team;
         const pal = CAMO[key];
         return std('camo:' + key, { map: tex('vm-camo-' + key, 512, 512, paintCamo(pal, air)), roughness: air ? 0.55 : 0.78, metalness: air ? 0.18 : 0.12 }, true, air ? 7 : 4.5);
+      },
+      // The 'key' livery: the same camouflage with the player's key pictures scattered over it,
+      // each turned and sized differently, spaced out on a jittered grid (never touching).
+      keyed: (team, air, planar) => {
+        const key = 'air' + team, name = 'vm-camo-keys-' + key;
+        const t = tex(name, 1024, 1024, paintCamo(CAMO[key], true));
+        if (!t.userData.keys) {
+          t.userData.keys = true;
+          const base = document.createElement('canvas'); base.width = base.height = 1024;
+          base.getContext('2d').drawImage(t.image, 0, 0);
+          const draw = () => {
+            const arts = (RH.keyArt || []).filter((im) => im.complete && im.naturalWidth);
+            if (!arts.length) return false;
+            const g = t.image.getContext('2d');
+            g.drawImage(base, 0, 0);
+            let s = 7;
+            const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+            const cells = 5, cw = 1024 / cells;
+            for (let i = 0; i < cells; i++) for (let j = 0; j < cells; j++) {
+              if ((i + j) % 2 && r() < 0.5) continue;            // gaps: a loose scatter, not wallpaper
+              const im = arts[(i * 3 + j) % arts.length];
+              const size = cw * (0.42 + r() * 0.28), k = size / Math.max(im.naturalWidth, im.naturalHeight);
+              const x = (i + 0.5) * cw + (r() - 0.5) * cw * 0.3, y = (j + 0.5) * cw + (r() - 0.5) * cw * 0.3;
+              g.save(); g.translate(x, y); g.rotate(r() * Math.PI * 2); if (r() < 0.5) g.scale(-1, 1);
+              g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 6;
+              g.drawImage(im, -im.naturalWidth * k / 2, -im.naturalHeight * k / 2, im.naturalWidth * k, im.naturalHeight * k);
+              g.restore();
+            }
+            t.needsUpdate = true;
+            return true;
+          };
+          if (!draw()) for (const im of RH.keyArt || []) im.addEventListener('load', draw);
+        }
+        return std((planar ? 'camokeys:' : 'skinkeys:') + key, { map: t, roughness: 0.5, metalness: 0.2 }, planar, planar ? 9 : 7);
       },
       // The jet fuselage keeps its loft UVs so panel lines run along and around it.
       skin: (team) => {
@@ -1614,7 +1613,7 @@
   function jetTemplate(kit, team, livery) {
     const THREE = kit.THREE, L = lib(kit), T = teamOf(team);
     const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-    const skin = L.skin(team), camo = L.camo(team, true);
+    const skin = livery === 'key' ? L.keyed(team, true, false) : L.skin(team), camo = livery === 'key' ? L.keyed(team, true, true) : L.camo(team, true);
     const radome = L.flat(team ? 0x6d7468 : 0x9a8a6c, 0.5, 0.1), dark = L.metal('#3c3e40', 0.55, 0.6), steel = L.metal('#9a9c9e', 0.35, 0.8);
     const gearPaint = L.flat(0xd8d8d2, 0.45, 0.2), chrome = L.metal('#d4d8dc', 0.15, 0.95), rubber = L.rubber(), black = L.flat(0x070707, 0.95);
     const nozzleM = L.metal('#7a7670', 0.38, 0.85), glass = L.glass(team ? 0x6a7468 : 0x8a7442, 0.32, 'canopy'), frame = L.flat(0x2a2c2e, 0.5, 0.3);
@@ -1698,18 +1697,11 @@
     const sm = L.decal('jser' + serial, decalText(serial, team ? '#1d2a28' : '#2a241c', 256, 96, { bridges: false, wear: 80 }));
     const key = livery === 'key';
     const bandM = key ? L.decal('jgold', decalGoldBand(256, 64)) : L.decal('jband' + team, decalBand(team, 256, 64));
-    const keyM = key && L.decal('jkey', decalKey());
     for (const s of [-1, 1]) {
       const yS = 3.0, leS = finLE(yS), chS = leS + 6.35, hS = foilT(0.045, chS, 0.4) + 0.004;
       air.decal(sm, 0.9, 0.34, leS - chS * 0.45, yS, s * hS, s > 0 ? 'z' : '-z');
       const yB = 4.15, leB = finLE(yB), chB = leB + 6.35, hB = foilT(0.045, chB, 0.35) + 0.004;
       air.decal(bandM, chB * 0.55, 0.22, leB - chB * 0.33, yB, s * hB, s > 0 ? 'z' : '-z');
-      // Key livery: the gold key on the fin, laid along it, and a smaller one under the cockpit.
-      if (key) {
-        const yK = 3.45, leK = finLE(yK), chK = leK + 6.35, hK = foilT(0.045, chK, 0.5) + 0.006;
-        air.decal(keyM, 0.95, 1.9, leK - chK * 0.42, yK, s * hK, s > 0 ? 'z' : '-z', s * Math.PI / 2);
-        air.decal(L.decal('jgold2', decalGoldBand(512, 32)), 3.2, 0.09, 1.8, 1.42, s * 1.17, s > 0 ? 'z' : '-z');
-      }
       // Intake insignia and rescue / ejection warnings by the cockpit.
       air.decal(L.decal('roundel-lv' + team, decalRoundel(team, true)), 0.5, 0.5, 1.2, 1.6, s * 1.125, s > 0 ? 'z' : '-z');
       air.decal(L.decal('rescue', decalRescue()), 0.5, 0.125, 4.1, 2.02, s * 0.6, s > 0 ? 'z' : '-z', 0);
