@@ -938,10 +938,11 @@
   // ---- sounds ----
   if (RH.Sound) {
     const S = RH.Sound.prototype, orig = S.consume;
+    // Only his voice, booms, beam and waking carry map-wide; body noises (steps, grinds) stay loud-class.
+    const HUGE = { lwake: 1, lroar: 1, lroarwarn: 1, lboom: 1, lbeam: 1, lbeamwarn: 1, lland: 1, limpact: 1, lstomp: 1 };
     const place = (snd, ev, ear, reach) => {
-      const dx = ev.x - ear.x, dy = ev.y - ear.y, d = Math.sqrt(dx * dx + dy * dy);
-      const rel = RH.wrapAngle(Math.atan2(dy, dx) - ear.aim);
-      return { pan: Math.sin(rel) * 0.8 * Math.min(1, d / 150), gain: 1 / (1 + Math.pow(d / reach, 1.3)), delay: Math.min(1.4, d / 40 / 340), mf: d > reach ? Math.max(400, 16000 / (1 + d / reach)) : 0 };
+      // Shared distance model (src/audio.js); a giant carries far, his small noises less so.
+      return RH.spatial(ev, ear, reach >= 6000 ? (HUGE[ev.type] ? RH.audioRange.huge : RH.audioRange.loud) : { ref: 800, max: 6000 }, null, false);
     };
     const LS = {
       lwake(v, pan, dl) { this.wet = 0.5; this.tone(0.7 * v, 5, 38, 30, 'sawtooth', pan, dl, 1.5); this.hiss(0.4 * v, 4, 300, 'lowpass', pan, 0, dl); },

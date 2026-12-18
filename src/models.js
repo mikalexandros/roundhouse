@@ -11,9 +11,9 @@
     { main: '#f2d23a', coat: '#a88a1a', dark: '#5c4a0c' },
   ];
 
-  const LABEL = { knol: 'KNOL-POWERBLAST', smg: 'SMG', ar: 'AR', shotgun: 'SHOTGUN', rifle: 'RIFLE', launcher: 'LAUNCHER', ray: 'RAY GUN', medkit: 'MEDKIT', pistol: 'SIDEARM', stay: 'STAY CONNECTED', bottle: 'FLES-BENG', boogie: 'BOOGET BOMB', yeet: 'YARASKYEET', bone: 'SKELETON GUN', meeuw: 'KAREL' };
+  const LABEL = { knol: 'KNOL-POWERBLAST', smg: 'SMG', ar: 'AR', shotgun: 'SHOTGUN', rifle: 'RIFLE', launcher: 'LAUNCHER', ray: 'RAY GUN', medkit: 'MEDKIT', pistol: 'SIDEARM', stay: 'STAY CONNECTED', bottle: 'FLES-BENG', boogie: 'BOOGET BOMB', yeet: 'YARASKYEET', bone: 'SKELETON GUN', meeuw: 'KAREL', smile: 'SMILE DOG' };
   // Pickup colours: the rare ones stand out.
-  const ITEM_COLOR = { ray: '#c6ff4f', knol: '#ff4a3c', stay: '#ffde3a', yeet: '#5fd8ff', bottle: '#f4f4ff', boogie: '#ff3ad8', bone: '#9cff7a', meeuw: '#ffc22e' };
+  const ITEM_COLOR = { ray: '#c6ff4f', knol: '#ff4a3c', stay: '#ffde3a', yeet: '#5fd8ff', bottle: '#f4f4ff', boogie: '#ff3ad8', bone: '#9cff7a', meeuw: '#ffc22e', smile: '#ff5a2a' };
 
   // ---------- painted textures ----------
   // Small tiles painted once and shared. They wrap, so UVs can be in metres.
@@ -1125,7 +1125,7 @@
   function pickup(kit, item) {
     const { THREE } = kit;
     const root = new THREE.Group();
-    const ray = item === 'ray' || item === 'stay' || item === 'yeet' || item === 'bone' || item === 'meeuw';
+    const ray = item === 'ray' || item === 'stay' || item === 'yeet' || item === 'bone' || item === 'meeuw' || item === 'smile';
     const hue = ITEM_COLOR[item];
     const ringMat = new THREE.MeshBasicMaterial({ map: kit.texture(item === 'knol' ? RH.knol.badge() : item === 'yeet' ? RH.loot.wolfBadge() : RH.art.pad(ray, hue)), transparent: true, depthWrite: false, opacity: 0.9 });
     const ring = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), ringMat);
@@ -1137,9 +1137,11 @@
     fill.position.y = 0.045;
     root.add(fill);
     const spin = new THREE.Group();
-    const model = item === 'medkit' ? medkit(kit) : weapon(kit, item);
+    // Smile Dog sits on its pad, not a gun: its model lives in src/smileview.js.
+    const dog = item === 'smile' && RH.smile;
+    const model = item === 'medkit' ? medkit(kit) : dog ? RH.smile.pickupModel(kit) : weapon(kit, item);
     const power = item === 'knol';
-    if (item !== 'medkit') {
+    if (item !== 'medkit' && !dog) {
       model.scale.setScalar(power ? 1.6 : item === 'bottle' ? 1.9 : item === 'boogie' ? 1.7 : 1.45);
       model.position.x = -model.userData.muzzle * 0.45;
     }

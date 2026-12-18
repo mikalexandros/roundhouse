@@ -162,7 +162,7 @@
       const team = v.side === undefined ? 0 : v.side;
       const make = RH.vehModels && RH.vehModels[v.kind];
       let model;
-      try { model = make ? make(this.kit, team) : this.standIn(v.kind, team); } catch (err) { console.error(err); model = this.standIn(v.kind, team); }
+      try { model = make ? make(this.kit, team, v.home && v.home.livery) : this.standIn(v.kind, team); } catch (err) { console.error(err); model = this.standIn(v.kind, team); }
       model.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
       this.scene.add(model.root);
       e = {

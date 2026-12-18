@@ -1009,7 +1009,7 @@
       }
 
       const cam = eye.camera;
-      const shake = dt > 0 ? this.fx.shakeAt(p.x * M, p.y * M) * 0.035 + (game.turntable.state === 'turn' ? 0.0022 : 0) + p.flash * 0.008 : 0;
+      const shake = dt > 0 ? this.fx.shakeAt(p.x * M, p.y * M) * 0.035 + (game.turntable.state === 'turn' ? 0.0022 : 0) + p.flash * 0.008 + ((this.scareShake && this.scareShake[p.id]) || 0) : 0;
       const jx = (Math.random() - 0.5) * shake, jy = (Math.random() - 0.5) * shake;
       if (p.alive) {
         eye.deadT = 0;
@@ -1204,6 +1204,14 @@
       return true;
     }
 
+    // The quality setting: 'auto' adapts to the frame rate, the others pin a step (high 0, medium 2, low 4: no glow).
+    setQuality(mode) {
+      const q = this.quality, pin = { high: 0, medium: 2, low: QUALITY.length - 1 }[mode];
+      q.pinned = pin === undefined ? null : pin;
+      if (pin !== undefined) q.level = pin;
+      const pr = Math.max(0.6, this.prMax * QUALITY[q.level]);
+      if (Math.abs(pr - this.renderer.getPixelRatio()) > 0.01) { this.renderer.setPixelRatio(pr); this.renderer.setSize(this.w, this.h, false); }
+    }
     glowOn() { return !!this.post && this.quality.level < QUALITY.length - 1; }
 
     // Frame time over the last stretch picks the quality step: drop a step when frames run long
@@ -1241,7 +1249,7 @@
         if (!eye) continue;
         if (e.type === 'land') { eye.landed = 1; if (e.v > 0) eye.fallV = Math.min(eye.fallV || 0, -e.v); }
         else if (e.type === 'jump') eye.jumped = 1;
-        else if (e.type === 'hit' && e.from !== e.id) {
+        else if (e.type === 'hit' && e.from !== e.id && e.weapon !== 'bleed') {
           // Flinch: the view rolls away from the side the hit came from and nods back.
           const p = game.players[e.id], k = RH.clamp(e.dmg / 40, 0.3, 1.6) * (1 - 0.5 * eye.ads);
           const side = (e.dx || 0) * -Math.sin(p.aim) + (e.dy || 0) * Math.cos(p.aim);
@@ -1330,7 +1338,9 @@
         const alive = game.players[id].alive;
         // 16:9 and narrower keep a 100 degree sideways view; wider screens grow it a little (RH.wideFov).
         const base = aspect > RH.WIDE_BASE + 0.01 ? RH.wideFov((2 * Math.atan(Math.tan(50 * RAD) / RH.WIDE_BASE)) / RAD, aspect) : RH.clamp(fit, 54, 76);
-        cam.fov = (2 * Math.atan(Math.tan((base * RAD) / 2) * (alive ? eye.zoom : 1))) / RAD + eye.fov;
+        // The player's field-of-view setting (RH.fovSet, sideways degrees at 16:9, 100 by default) scales the lens.
+        const lens = Math.tan(((RH.fovSet || 100) / 2) * RAD) / Math.tan(50 * RAD);
+        cam.fov = (2 * Math.atan(Math.tan((base * RAD) / 2) * lens * (alive ? eye.zoom : 1))) / RAD + eye.fov;
         cam.far = this.far;
         cam.updateProjectionMatrix();
         eye.vmCam.updateProjectionMatrix();

@@ -897,7 +897,7 @@
           this.burst(this.smoke, x, 0.8, z, 30, 4, { color: 0x8a6238, size: 0.13, end: 0.09, life: 0.9, gravity: 11, floor: true });
           this.burst(this.smoke, x, 0.7, z, 8, 1.2, { color: 0x8c8274, size: 0.5, end: 1.6, life: 1.2, alpha: 0.4, drag: 2, soft: true });
         } else if (e.type === 'pickup' || e.type === 'restock') {
-          this.burst(this.glows, x, 0.7, z, 14, 1.6, { color: e.item === 'ray' ? 0xc6ff4f : 0xffd890, size: 0.06, life: 0.45, drag: 3 });
+          this.burst(this.glows, x, 0.7, z, 14, 1.6, { color: e.item === 'ray' ? 0xc6ff4f : e.item === 'smile' ? 0xff5a2a : 0xffd890, size: 0.06, life: 0.45, drag: 3 });
         } else if (e.type === 'dash' || e.type === 'land') {
           for (let i = 0; i < 9; i++) this.smoke.add(x + rnd(-0.3, 0.3), y + 0.08, z + rnd(-0.3, 0.3), rnd(-0.8, 0.8) - (e.dx || 0), rnd(0.1, 0.4), rnd(-0.8, 0.8) - (e.dy || 0), { color: 0x6c645a, size: 0.2, end: 0.8, life: 0.7, alpha: 0.3, drag: 2, soft: true });
         }

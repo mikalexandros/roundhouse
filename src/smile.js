@@ -1,0 +1,215 @@
+// Smile Dog: a pickup that is not a weapon. Walk over it and a husky with a wide human grin comes to
+// heel for 40 seconds. It trots beside its owner, picks the nearest fighter it can see and goes for
+// them in leaps: a jumpscare lunge with the grin wide open. The bite itself is small; what hurts is
+// the bleeding it leaves (damage over time, credited to the owner) and the shove that throws the
+// victim around. It never touches its owner. After 40 s it is gone in a puff of red.
+// Sim side only (the match, bots and the wire); the look, sound and HUD live in src/smileview.js.
+(function (RH) {
+  'use strict';
+  if (!RH.Game) return;
+  const P = RH.Game.prototype;
+  const LIFE = 40;          // seconds a dog stays
+  const SIGHT = 480;        // 12 m: how far it notices a victim
+  const RUN = 360;          // a bit quicker than a fighter
+  const LUNGE_R = 250;      // leaps from this close
+  const LUNGE_T = 0.42;     // seconds in the air
+  const LUNGE_CD = 1.6;     // between leaps
+  const BITE = 6;           // direct damage
+  const BLEED_RATE = 7;     // damage a second while bleeding
+  const BLEED_ADD = 4.5;    // seconds of bleeding per bite (about 31 damage)
+  const BLEED_MAX = 7.5;    // stacking cap
+  const BLEED_TICK = 0.35;
+  const SHOVE = 540, SHOVE_UP = 210;
+  const G = 1500;           // the dog's own gravity, snappier than a fighter's
+  const DOG_R = 18;
+  const SMILE = { name: 'Smile Dog', LIFE, SIGHT, BITE, BLEED_RATE, BLEED_ADD };
+
+  // Floor under a point (crate tops, steps): the same rule a fighter's feet use.
+  P.petFloor = function (x, y, z) {
+    let floor = 0;
+    for (const o of this.solids()) {
+      if (o.dead || o.base > 0) continue;
+      if (o.height > z + 20 || o.height > 44) continue;
+      const b = o.bbox;
+      if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) continue;
+      if (!(o.circle ? RH.hypot(x - o.x, y - o.y) < o.r : RH.pointInPts(x, y, o.pts))) continue;
+      floor = Math.max(floor, o.height);
+    }
+    return floor;
+  };
+
+  // Who a dog may go for: anyone alive and reachable but its owner (every match is free-for-all).
+  P.petPrey = function (d, q) {
+    return q.alive && q.id !== d.owner && !(q.flyT > 0) && !(q.bone > 0) && !(this.shielded && this.shielded(q));
+  };
+
+  // Picking one up: a new dog, or the one already at heel gets its 40 s back.
+  P.summonPet = function (p) {
+    const pets = this.pets || (this.pets = []);
+    const old = pets.find((d) => d.owner === p.id);
+    if (old) { old.t = LIFE; this.emit('smile', { x: old.x, y: old.y, z: old.z, id: p.id, pet: old.id, again: true }); return old; }
+    const a = p.aim + Math.PI * 0.75;
+    const d = { id: (this.nextPetId = (this.nextPetId || 0) + 1), owner: p.id, x: p.x + Math.cos(a) * 50, y: p.y + Math.sin(a) * 50, z: p.z, vx: 0, vy: 0, vz: 0, yaw: p.aim, state: 0, t: LIFE, target: -1, cd: 0.8, lungeT: 0, bit: false, run: 0 };
+    const q = { x: d.x, y: d.y, z: d.z, veh: -1 };
+    this.collide(q); d.x = q.x; d.y = q.y;
+    pets.push(d);
+    this.emit('smile', { x: d.x, y: d.y, z: d.z, id: p.id, pet: d.id });
+    return d;
+  };
+
+  // state: 0 at heel / idle, 1 running, 2 in the leap.
+  P.stepPets = function (dt) {
+    const pets = this.pets;
+    if (!pets || !pets.length) return;
+    for (let i = pets.length - 1; i >= 0; i--) {
+      const d = pets[i], owner = this.players[d.owner];
+      d.t -= dt;
+      if (d.t <= 0) { pets.splice(i, 1); this.emit('smilegone', { x: d.x, y: d.y, z: d.z, id: d.owner, pet: d.id }); continue; }
+      d.cd = Math.max(0, d.cd - dt);
+      if (d.state === 2) { this.petLeap(d, dt); continue; }
+      // Keep the victim while it stays in reach and in sight; else the nearest one in sight.
+      let tgt = d.target >= 0 ? this.players[d.target] : null;
+      if (tgt && (!this.petPrey(d, tgt) || RH.hypot(tgt.x - d.x, tgt.y - d.y) > SIGHT * 1.4)) tgt = null;
+      if (!tgt) {
+        let best = SIGHT;
+        for (const q of this.players) {
+          if (!this.petPrey(d, q)) continue;
+          const r = RH.hypot(q.x - d.x, q.y - d.y);
+          if (r < best && this.lineClear(d.x, d.y, q.x, q.y)) { best = r; tgt = q; }
+        }
+        if (tgt && tgt.id !== d.target) this.emit('smilegrowl', { x: d.x, y: d.y, z: d.z, id: d.owner, pet: d.id, victim: tgt.id });
+      }
+      d.target = tgt ? tgt.id : -1;
+      let gx, gy, speed;
+      if (tgt) {
+        const dx = tgt.x - d.x, dy = tgt.y - d.y, r = RH.hypot(dx, dy) || 1;
+        if (r < LUNGE_R && d.cd <= 0 && Math.abs(tgt.z - d.z) < 120 && this.lineClear(d.x, d.y, tgt.x, tgt.y)) {
+          // Leap where the victim will be, a little past them so the jaws arrive at speed.
+          const lx = tgt.x + tgt.vx * LUNGE_T * 0.7 - d.x, ly = tgt.y + tgt.vy * LUNGE_T * 0.7 - d.y, lr = RH.hypot(lx, ly) || 1;
+          const reach = Math.max(lr + 30, 120);
+          d.vx = (lx / lr) * reach / LUNGE_T; d.vy = (ly / lr) * reach / LUNGE_T;
+          d.vz = 0.5 * G * LUNGE_T + (tgt.z - d.z) / LUNGE_T;
+          d.state = 2; d.lungeT = 0; d.bit = false; d.yaw = Math.atan2(ly, lx);
+          this.emit('smilelunge', { x: d.x, y: d.y, z: d.z + 30, id: d.owner, pet: d.id, victim: tgt.id });
+          this.noise(d.x, d.y, d.owner, 400);
+          continue;
+        }
+        gx = tgt.x; gy = tgt.y; speed = RUN;
+      } else if (owner && owner.alive) {
+        // Heel: a spot just behind the owner's shoulder.
+        const a = owner.aim + Math.PI * 0.72;
+        gx = owner.x + Math.cos(a) * 60; gy = owner.y + Math.sin(a) * 60;
+        const r = RH.hypot(gx - d.x, gy - d.y);
+        // Lost far behind (round a wall): it blinks back to heel.
+        if (r > 1100) {
+          this.emit('smilegone', { x: d.x, y: d.y, z: d.z, id: d.owner, pet: d.id, blink: true });
+          const q = { x: gx, y: gy, z: owner.z, veh: -1 }; this.collide(q);
+          d.x = q.x; d.y = q.y; d.z = owner.z; d.vx = d.vy = 0;
+          this.emit('smile', { x: d.x, y: d.y, z: d.z, id: d.owner, pet: d.id, again: true });
+          continue;
+        }
+        speed = r < 30 ? 0 : Math.min(RUN, r * 3.2);
+      } else { gx = d.x; gy = d.y; speed = 0; }
+      const dx = gx - d.x, dy = gy - d.y, r = RH.hypot(dx, dy) || 1;
+      const tx = (dx / r) * speed, ty = (dy / r) * speed;
+      const k = Math.min(1, dt * 9);
+      d.vx += (tx - d.vx) * k; d.vy += (ty - d.vy) * k;
+      const sp = RH.hypot(d.vx, d.vy);
+      d.state = sp > 40 ? 1 : 0;
+      if (sp > 20) d.yaw = Math.atan2(d.vy, d.vx);
+      else if (tgt) d.yaw = Math.atan2(tgt.y - d.y, tgt.x - d.x);
+      d.run += sp * dt;
+      this.petMove(d, dt);
+    }
+  };
+
+  P.petMove = function (d, dt) {
+    const q = { x: d.x + d.vx * dt, y: d.y + d.vy * dt, z: d.z, veh: -1 };
+    this.collide(q);
+    d.x = q.x; d.y = q.y;
+    const floor = this.petFloor(d.x, d.y, d.z);
+    if (d.state === 2) return floor;
+    // On the ground: drop to the floor, hop up low steps.
+    if (d.z > floor) { d.vz -= G * dt; d.z = Math.max(floor, d.z + d.vz * dt); }
+    else d.z = floor;
+    if (d.z <= floor) d.vz = 0;
+    return floor;
+  };
+
+  P.petLeap = function (d, dt) {
+    d.lungeT += dt;
+    d.vz -= G * dt;
+    d.z += d.vz * dt;
+    const floor = this.petMove(d, dt);
+    // The jaws: anyone it may bite who is under the leap (the chosen victim first).
+    if (!d.bit) {
+      const order = [this.players[d.target], ...this.players].filter(Boolean);
+      for (const q of order) {
+        if (!this.petPrey(d, q)) continue;
+        if (RH.hypot(q.x - d.x, q.y - d.y) > RH.PLAYER_R + DOG_R + 14 || d.z > q.z + 90 || d.z + 30 < q.z) continue;
+        this.petBite(d, q);
+        break;
+      }
+    }
+    if (d.z <= floor && d.vz < 0) {
+      d.z = floor; d.vz = 0; d.state = 0; d.cd = LUNGE_CD;
+      d.vx *= 0.2; d.vy *= 0.2;
+      this.emit('smileland', { x: d.x, y: d.y, z: d.z, id: d.owner, pet: d.id });
+    }
+  };
+
+  P.petBite = function (d, q) {
+    d.bit = true;
+    const ux0 = q.x - d.x, uy0 = q.y - d.y, l = RH.hypot(ux0, uy0);
+    // Straight through the victim along the leap when they are dead ahead.
+    const ux = l > 4 ? ux0 / l : Math.cos(d.yaw), uy = l > 4 ? uy0 / l : Math.sin(d.yaw);
+    const bitten = this.hurt(q, BITE, d.owner, ux, uy, 'smile', false, { part: 'torso', x: q.x - ux * 10, y: q.y - uy * 10, z: q.z + 50 });
+    // The fright works through spawn shields too, the bleeding and the shove only on a real bite.
+    this.emit('smilebite', { x: q.x, y: q.y, z: q.z + 50, id: q.id, from: d.owner, pet: d.id, dx: ux, dy: uy, bit: bitten });
+    if (!bitten || !q.alive) { d.vx *= -0.3; d.vy *= -0.3; return; }
+    q.bleedT = Math.min(BLEED_MAX, (q.bleedT || 0) + BLEED_ADD);
+    q.bleedBy = d.owner;
+    if (!(q.bleedTick > 0)) q.bleedTick = BLEED_TICK;
+    // Thrown back and off the feet: steering takes a moment to win against this.
+    q.vx += ux * SHOVE; q.vy += uy * SHOVE;
+    q.vz = Math.max(q.vz, SHOVE_UP); q.ground = false;
+    q.dashT = 0; q.charge = 0;
+    // The dog springs back off the victim.
+    d.vx = -ux * 160; d.vy = -uy * 160; d.vz = Math.max(d.vz, 240);
+  };
+
+  // Bleeding: small ticks for the owner, until the time runs out or the victim dies.
+  P.stepBleed = function (dt) {
+    for (const p of this.players) {
+      if (!(p.bleedT > 0)) continue;
+      if (!p.alive || this.over || (this.shielded && this.shielded(p))) { p.bleedT = 0; p.bleedBy = -1; p.bleedTick = 0; continue; }
+      p.bleedT = Math.max(0, p.bleedT - dt);
+      p.bleedTick = (p.bleedTick || BLEED_TICK) - dt;
+      if (p.bleedTick > 0 && p.bleedT > 0) continue;
+      const span = BLEED_TICK + Math.min(0, p.bleedTick);
+      p.bleedTick = BLEED_TICK;
+      const by = p.bleedBy >= 0 && this.players[p.bleedBy] ? p.bleedBy : p.id;
+      // Spawn shields and sandbox stop it; a drop is shed now and then.
+      this.hurt(p, BLEED_RATE * span, by, 0, 0, 'bleed', false, { part: 'torso', x: p.x, y: p.y, z: p.z + 40 });
+      if (p.bleedT <= 0) { p.bleedBy = -1; p.bleedTick = 0; }
+    }
+  };
+
+  // ---- on the wire ----
+  const r2 = (v) => Math.round(v * 100) / 100;
+  P.petPack = function () {
+    return (this.pets || []).map((d) => [d.id, d.owner, r2(d.x), r2(d.y), r2(d.z), r2(d.vx), r2(d.vy), r2(d.vz), r2(d.yaw), d.state, r2(d.t), d.target, r2(d.lungeT), r2(d.run)]);
+  };
+  P.petUnpack = function (a) {
+    this.pets = a.map((o) => ({ id: o[0], owner: o[1], x: o[2], y: o[3], z: o[4], vx: o[5], vy: o[6], vz: o[7], yaw: o[8], state: o[9], t: o[10], target: o[11], lungeT: o[12], run: o[13] }));
+  };
+  // Between snapshots the guest carries the dogs along.
+  P.petAdvance = function (dt) {
+    for (const d of this.pets || []) {
+      d.x += d.vx * dt; d.y += d.vy * dt; d.t -= dt; d.run += RH.hypot(d.vx, d.vy) * dt;
+      if (d.state === 2) { d.vz -= G * dt; d.z = Math.max(0, d.z + d.vz * dt); d.lungeT += dt; }
+    }
+  };
+
+  RH.SMILE = SMILE;
+})(globalThis.RH = globalThis.RH || {});

@@ -34,7 +34,8 @@ Space jump, Left Shift dash, Esc menu, M mute. Gamepads work too.
 **Phones and tablets** get on-screen controls (play sideways): hold and drag on the left to move (a stick opens under your thumb),
 drag on the right to look (or drag from **Fire** to fire and look together), **Aim** toggles the sights, and **Jump**,
 **Dash**, **Reload**, **Switch** and **Use** sit under the right thumb. The buttons rename themselves in tanks, jets and drones.
-The **II** button pauses. Touch aiming gets the same gentle aim help as a gamepad stick. Turned upright, a phone shows a
+Tap either gun slot in the read-out to switch to it. Buttons are at least 48 px, with a little extra hit area and clear gaps; phones
+that can vibrate buzz briefly when you are hit, hit someone, kill or die. Pinch and double-tap zoom are off. The **II** button pauses. Touch aiming gets the same gentle aim help as a gamepad stick. Turned upright, a phone shows a
 "turn your phone" card and a solo match waits.
 
 ## Weapons and loot
@@ -45,12 +46,14 @@ switch slots at any moment, even mid-reload. The Knol-powerblast takes a slot to
 
 What lies on the weapon spots follows a loot rotation that runs in the background (there is no setting for it):
 
-- Every match draws its own roster: the core guns (SMG, AR, shotgun, rifle) always, plus two random casual guns
-  (of launcher, Fles-Beng, Booget Bomb) and two random specials (of ray gun, Stay Connected, Skeleton Gun, Karel,
-  Yaraskyeet). Whatever is left out is an outsider and only turns up now and then.
+- Every match draws its own roster: the core guns (SMG, AR, shotgun, rifle) always, plus two or three random casual guns
+  (of launcher, Fles-Beng, Booget Bomb) and two to four random specials (of ray gun, Stay Connected, Karel,
+  Yaraskyeet, Smile Dog). The Skeleton Gun is a legend of its own: in most rosters, but it turns up far less often than a special.
+  Whatever is left out is an outsider and only turns up now and then.
 - A spot and its copy on the other side of the map always hold the same thing, so neither side is better off.
-- A spot keeps its gun for a few refills in a row, then the gun moves on and the spot draws something else.
-  Strong guns move on sooner.
+- Matches are short, so the opening layout counts most: at least two spots start on a special, and spots try not to
+  start with the same gun.
+- A spot keeps its gun for one or two refills, then the gun moves on and the spot draws something else.
 - Draws are kept fair: every gun in a tier comes round once before any repeats, spots try not to double up,
   and only a few spots may hold a special at once. Refills still come at uneven times and some spots start empty.
 
@@ -87,8 +90,8 @@ The middle of the map leans towards the strong stuff. Medkits and the Knol stay 
   The soul grows back as its wisps spiral in. Left alone, it fidgets: the skull turns to look at you and clacks its jaw,
   the ribs and fingers drum, the loose bones whip round in a ring, or the vertebrae roll one by one. Empty, the eyes go
   dark, the jaw hangs and the loose bones sink.
-  It fires a howling green ghost skull (26 damage, six shots).
-  A hit that does not kill strips the target to the bone for about 1.75 s: the skeleton rattles on its feet, falls into a
+  It fires a howling green ghost skull, fast and hard (70 damage, so a headshot kills outright; eight shots, two a second).
+  A hit that does not kill strips the target to the bone for about 3.2 s: the skeleton rattles on its feet, falls into a
   heap of loose bones, twitches, then pulls itself back together from the feet up, bones spiralling into place and the
   skull hopping on last, and the flesh comes back in a green flash. While they are bones they can do nothing, and nothing
   can hurt them. Their camera pulls out to watch it under a green x-ray wash. A Skeleton Gun kill falls into the heap
@@ -99,6 +102,13 @@ The middle of the map leans towards the strong stuff. Medkits and the Knol stay 
   `KAAAAH!!`: the more A's, the bigger the word and the harder it hits (18 damage for a tap, a one-shot kill after about
   7 seconds, and a long cry knocks the target back). A word that hits bursts apart; a word that misses drops to the
   floor and lies there flapping like a stranded bird before it fades. Six cries.
+- **Smile Dog** (rare special, sick orange-red): not a weapon and it takes no slot. Walk over it and a husky with a
+  far too wide human grin, rows of teeth and pale staring eyes comes to heel for 40 seconds (picking up another
+  resets the clock). It follows you, picks the nearest fighter it can see within about 12 m and goes for them in
+  leaps. The bite is small (6); the bleeding it leaves does the real damage (about 30 over a few seconds, stacking a
+  little), and the leap shoves the victim off their feet. Kills count for the dog's owner; it never bites its owner.
+  Being bitten is a jumpscare: the grinning face fills the screen with a shriek and the view shakes, and while you
+  bleed the screen edge runs red. When its time is up it vanishes in red smoke.
 
 Stay Connected is skinned with the photo in `assets/stay.jpg`, repeated over and over in a 4 x 4 grid.
 Each of its two pistols has a big round eye bulging out of both sides of the slide, in a gold rim with lids that

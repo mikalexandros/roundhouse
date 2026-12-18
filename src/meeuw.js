@@ -549,11 +549,12 @@
       for (const ev of events) {
         if (ev.type !== 'kaahtick' && ev.type !== 'kaahdrop' && ev.type !== 'kaahhit' && !(ev.type === 'shot' && ev.weapon === 'meeuw') && !(ev.type === 'charge' && ev.weapon === 'meeuw')) continue;
         let v = base, pan = 0;
+        this.mf = 0;
         if (ear && ev.x !== undefined && ev.id !== ear.id) {
-          const dx = ev.x - ear.x, dy = ev.y - ear.y, d = Math.hypot(dx, dy);
-          pan = Math.sin(RH.wrapAngle(Math.atan2(dy, dx) - ear.aim)) * 0.8 * Math.min(1, d / 150);
-          v *= 1 / (1 + Math.pow(d / 900, 1.4));
+          const s = RH.spatial(ev, ear, ev.type === 'shot' || ev.type === 'kaahhit' ? 'normal' : 'quiet', game, true);
+          pan = s.pan; v *= s.gain; this.mf = s.mf;
         }
+        if (v <= 0) continue;
         this.wet = 0.2;
         if (ev.type === 'shot') this.squawk(ev.n || 1, v * 0.9, pan, 0);
         else if (ev.type === 'charge') { this.tone(0.06 * v, 0.3, 300, 520, 'triangle', pan, 0, 0.1); this.hiss(0.08 * v, 0.35, 900, 'bandpass', pan, 1.5); }

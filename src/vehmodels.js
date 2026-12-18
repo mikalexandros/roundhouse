@@ -442,6 +442,16 @@
       g.globalCompositeOperation = 'source-over';
     });
   }
+  // Gold fin band of the key livery.
+  function decalGoldBand(w, h) {
+    return painted('goldband' + w + 'x' + h, w, h, (g) => {
+      g.clearRect(0, 0, w, h);
+      g.fillStyle = '#1c1408'; g.fillRect(0, 0, w, h);
+      const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#8a5e18'); q.addColorStop(0.5, '#f2cf72'); q.addColorStop(1, '#8a5e18');
+      g.fillStyle = q; g.fillRect(0, h * 0.14, w, h * 0.72);
+      g.fillStyle = '#1c1408'; for (let x = -h; x < w; x += h * 1.2) { g.beginPath(); g.moveTo(x, h * 0.86); g.lineTo(x + h * 0.4, h * 0.14); g.lineTo(x + h * 0.6, h * 0.14); g.lineTo(x + h * 0.2, h * 0.86); g.fill(); }
+    });
+  }
   // Ejection-seat warning triangle and rescue arrow, as on real canopies.
   function decalWarning() {
     return painted('dwarn', 128, 128, (g, r, n) => {
@@ -558,6 +568,40 @@
         const key = (air ? 'air' : 'ground') + team;
         const pal = CAMO[key];
         return std('camo:' + key, { map: tex('vm-camo-' + key, 512, 512, paintCamo(pal, air)), roughness: air ? 0.55 : 0.78, metalness: air ? 0.18 : 0.12 }, true, air ? 7 : 4.5);
+      },
+      // The 'key' livery: the same camouflage with the player's key pictures scattered over it,
+      // each turned and sized differently, spaced out on a jittered grid (never touching).
+      keyed: (team, air, planar) => {
+        const key = 'air' + team, name = 'vm-camo-keys-' + key;
+        const t = tex(name, 1024, 1024, paintCamo(CAMO[key], true));
+        if (!t.userData.keys) {
+          t.userData.keys = true;
+          const base = document.createElement('canvas'); base.width = base.height = 1024;
+          base.getContext('2d').drawImage(t.image, 0, 0);
+          const draw = () => {
+            const arts = (RH.keyArt || []).filter((im) => im.complete && im.naturalWidth);
+            if (!arts.length) return false;
+            const g = t.image.getContext('2d');
+            g.drawImage(base, 0, 0);
+            let s = 7;
+            const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+            const cells = 5, cw = 1024 / cells;
+            for (let i = 0; i < cells; i++) for (let j = 0; j < cells; j++) {
+              if ((i + j) % 2 && r() < 0.5) continue;            // gaps: a loose scatter, not wallpaper
+              const im = arts[(i * 3 + j) % arts.length];
+              const size = cw * (0.42 + r() * 0.28), k = size / Math.max(im.naturalWidth, im.naturalHeight);
+              const x = (i + 0.5) * cw + (r() - 0.5) * cw * 0.3, y = (j + 0.5) * cw + (r() - 0.5) * cw * 0.3;
+              g.save(); g.translate(x, y); g.rotate(r() * Math.PI * 2); if (r() < 0.5) g.scale(-1, 1);
+              g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 6;
+              g.drawImage(im, -im.naturalWidth * k / 2, -im.naturalHeight * k / 2, im.naturalWidth * k, im.naturalHeight * k);
+              g.restore();
+            }
+            t.needsUpdate = true;
+            return true;
+          };
+          if (!draw()) for (const im of RH.keyArt || []) im.addEventListener('load', draw);
+        }
+        return std((planar ? 'camokeys:' : 'skinkeys:') + key, { map: t, roughness: 0.5, metalness: 0.2 }, planar, planar ? 9 : 7);
       },
       // The jet fuselage keeps its loft UVs so panel lines run along and around it.
       skin: (team) => {
@@ -1566,10 +1610,10 @@
     return pts;
   }
 
-  function jetTemplate(kit, team) {
+  function jetTemplate(kit, team, livery) {
     const THREE = kit.THREE, L = lib(kit), T = teamOf(team);
     const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-    const skin = L.skin(team), camo = L.camo(team, true);
+    const skin = livery === 'key' ? L.keyed(team, true, false) : L.skin(team), camo = livery === 'key' ? L.keyed(team, true, true) : L.camo(team, true);
     const radome = L.flat(team ? 0x6d7468 : 0x9a8a6c, 0.5, 0.1), dark = L.metal('#3c3e40', 0.55, 0.6), steel = L.metal('#9a9c9e', 0.35, 0.8);
     const gearPaint = L.flat(0xd8d8d2, 0.45, 0.2), chrome = L.metal('#d4d8dc', 0.15, 0.95), rubber = L.rubber(), black = L.flat(0x070707, 0.95);
     const nozzleM = L.metal('#7a7670', 0.38, 0.85), glass = L.glass(team ? 0x6a7468 : 0x8a7442, 0.32, 'canopy'), frame = L.flat(0x2a2c2e, 0.5, 0.3);
@@ -1651,7 +1695,8 @@
     // Fin markings: serial, team band at the tip, insignia.
     const serial = team ? 'T-12' : 'A-07';
     const sm = L.decal('jser' + serial, decalText(serial, team ? '#1d2a28' : '#2a241c', 256, 96, { bridges: false, wear: 80 }));
-    const bandM = L.decal('jband' + team, decalBand(team, 256, 64));
+    const key = livery === 'key';
+    const bandM = key ? L.decal('jgold', decalGoldBand(256, 64)) : L.decal('jband' + team, decalBand(team, 256, 64));
     for (const s of [-1, 1]) {
       const yS = 3.0, leS = finLE(yS), chS = leS + 6.35, hS = foilT(0.045, chS, 0.4) + 0.004;
       air.decal(sm, 0.9, 0.34, leS - chS * 0.45, yS, s * hS, s > 0 ? 'z' : '-z');
@@ -1900,9 +1945,9 @@
     return root;
   }
 
-  function jet(kit, team) {
+  function jet(kit, team, livery) {
     team = team ? 1 : 0;
-    const inst = instance(template(kit, 'jet' + team, () => jetTemplate(kit, team)));
+    const inst = instance(template(kit, 'jet' + team + (livery || ''), () => jetTemplate(kit, team, livery)));
     const N = inst.named, root = inst.root;
     const burner = N.burner;
     ownMaterial(burner);

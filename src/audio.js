@@ -6,6 +6,50 @@
   // Sounds a player makes with their own body or gun, heard dead centre by that player.
   const OWN = new Set(['shot', 'step', 'jump', 'land', 'reload', 'dash', 'switch', 'dry', 'charge', 'empty', 'knolready', 'knolhit', 'pickup']);
   // Worth a line-of-sight check: heard through a wall, these go dull.
+  // ---- distance audio: one curve for every world sound ----
+  // ref = distance (units, 40 = 1 m) where a sound is at -6 dB, max = where it is gone.
+  const RANGE = {
+    quiet: { ref: 300, max: 1000 },    // steps, reloads, pickups, charge-ups: ~8 m clear, gone by 25 m
+    normal: { ref: 800, max: 4000 },   // guns: clear to ~25 m, faint at 60 m, gone at 100 m
+    loud: { ref: 1600, max: 12000 },   // explosions, launcher, Knol blast, tank gun: gone at 300 m
+    huge: { ref: 3200, max: 24000 },   // jets, the Leader: carries over the whole base
+  };
+  const QUIET = new Set(['step', 'jump', 'land', 'dash', 'reload', 'switch', 'dry', 'empty', 'pickup', 'charge', 'knolready', 'knolhit', 'clink', 'link', 'bleed', 'hop', 'creak', 'bonk', 'hit', 'death', 'kaahtick', 'kaahdrop', 'smilegrowl']);
+  const LOUD = new Set(['explosion', 'flashbang', 'slate', 'cartcrash', 'vent', 'break']);
+  const LOUDGUN = new Set(['launcher', 'knol', 'rifle', 'shotgun']);
+  function soundClass(ev) {
+    if (!ev) return 'normal';
+    if (ev.type === 'shot') return LOUDGUN.has(ev.weapon) ? 'loud' : 'normal';
+    if (QUIET.has(ev.type)) return 'quiet';
+    if (LOUD.has(ev.type)) return 'loud';
+    return 'normal';
+  }
+  // Loudness 0..1 at distance d: inverse-square-ish near, eased to exactly 0 at max.
+  function falloff(d, cls) {
+    const R = typeof cls === 'object' ? cls : (RANGE[cls] || RANGE.normal);
+    if (d >= R.max) return 0;
+    const k = d / R.max;
+    return (1 / (1 + (d / R.ref) * (d / R.ref))) * (1 - k * k);
+  }
+  // Listener-relative placement for any world position: 3D distance, pan, lowpass, delay.
+  function spatial(src, ear, cls, game, occlude) {
+    const R = typeof cls === 'object' ? cls : (RANGE[cls] || RANGE.normal);
+    const dx = src.x - ear.x, dy = src.y - ear.y, dz = (src.z || 0) - (ear.z || 0);
+    const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    const rel = RH.wrapAngle(Math.atan2(dy, dx) - ear.aim);
+    const side = Math.sin(rel), front = Math.cos(rel);
+    let gain = falloff(d, R);
+    // Far is dull: the lowpass closes from 20 kHz near to ~350 Hz at the edge of hearing.
+    const k = Math.min(1, d / R.max);
+    let mf = d > R.ref * 0.4 ? 20000 * Math.pow(350 / 20000, Math.sqrt(k)) : 0;
+    if (front < 0) { gain *= 1 + 0.3 * front; mf = Math.min(mf || 20000, 4500 + 7000 * (1 + front)); }
+    if (gain > 0 && occlude && game && d > 60 && game.clear3 && !game.clear3(ear.x, ear.y, (ear.z || 0) + RH.EYE, src.x, src.y, (src.z || 0) + 40)) {
+      gain *= 0.4; mf = Math.min(mf || 20000, 900);
+    }
+    if (RH.audioLog) RH.audioLog.push({ type: src.type, cls: typeof cls === 'string' ? cls : 'custom', m: +(d / 40).toFixed(1), gain: +gain.toFixed(4), mf: Math.round(mf) });
+    return { pan: side * 0.85 * Math.min(1, d / 120), gain, mf: mf > 15000 ? 0 : mf, d, delay: Math.min(1.2, d / 40 / 340) };
+  }
+  RH.audioRange = RANGE; RH.soundClass = soundClass; RH.falloff = falloff; RH.spatial = spatial;
   const OCCLUDE = new Set(['shot', 'step', 'land', 'jump', 'reload', 'dash', 'charge', 'explosion', 'dry']);
 
   // No sound rings on for longer than this (seconds), and none is left buzzing or shrill:
@@ -161,29 +205,20 @@
         m.sub.frequency.setTargetAtTime(freq * 0.5, t, 0.05);
         m.beat.frequency.setTargetAtTime(7 + catching * 5 + k * k * 34, t, 0.05);
         m.band.frequency.setTargetAtTime(freq * 7, t, 0.05);
-        m.muffle.frequency.setTargetAtTime(320 + k * 1500, t, 0.05);
-        const mine = ids.includes(p.id);
+                const mine = ids.includes(p.id);
         let pan = RH.clamp(p.x / (width / 2) * 0.7, -0.8, 0.8), far = 1;
-        if (ear && !mine) { const s = this.place(p, ear, null); pan = s.pan; far = s.gain; }
+        let mfar = 0;
+        if (ear && !mine) { const s = this.place(p, ear, game, true, { ref: 320, max: 1400 }); pan = s.pan; far = s.gain; mfar = s.mf; }
         else if (ear) pan = 0;
+        m.muffle.frequency.setTargetAtTime(mfar ? Math.min(320 + k * 1500, mfar) : 320 + k * 1500, t, 0.05);
         m.vol.gain.setTargetAtTime(on ? (mine ? 0.13 : 0.09 * far) * (0.7 + k * 0.5) : 0, t, on ? 0.04 : 0.02);
         if (m.pan) m.pan.pan.setTargetAtTime(pan, t, 0.1);
       }
     }
 
     // Where a sound at (src.x, src.y) sits for the listener: pan, loudness, muffle.
-    place(src, ear, game, occlude) {
-      const dx = src.x - ear.x, dy = src.y - ear.y, d = Math.sqrt(dx * dx + dy * dy);
-      // Right of the facing direction is aim + 90 degrees in sim space.
-      const rel = RH.wrapAngle(Math.atan2(dy, dx) - ear.aim);
-      const side = Math.sin(rel), front = Math.cos(rel);
-      let gain = 1 / (1 + Math.pow(d / 700, 1.3));
-      let mf = d > 300 ? 20000 / (1 + d / 450) : 0;
-      if (front < 0) { gain *= 1 + 0.18 * front; mf = Math.min(mf || 20000, 5200 + 6000 * (1 + front)); }
-      if (occlude && game && d > 60 && !game.clear3(ear.x, ear.y, ear.z + RH.EYE, src.x, src.y, (src.z || 0) + 40)) {
-        gain *= 0.5; mf = Math.min(mf || 20000, 1100);
-      }
-      return { pan: side * 0.85 * Math.min(1, d / 120), gain, mf: mf > 15000 ? 0 : mf, d };
+    place(src, ear, game, occlude, cls) {
+      return spatial(src, ear, cls || soundClass(src), game, occlude);
     }
 
     // Cut the rest of a reload that was interrupted.
@@ -285,13 +320,15 @@
         let v = base;
         this.mf = 0; this.wet = 0.08;
         const own = !!ear && ev.id === ear.id && OWN.has(ev.type);
-        if (ear && !own && ev.x !== undefined && ev.type !== 'hit' && ev.type !== 'death' && ev.type !== 'stir' && ev.type !== 'tremor' && !/^tt/.test(ev.type)) {
+        if (ear && !own && ev.x !== undefined && ev.type !== 'stir' && ev.type !== 'tremor') {
           const s = this.place(ev, ear, game, OCCLUDE.has(ev.type));
           this.pan = s.pan; this.mf = s.mf; v *= s.gain;
         } else this.pan = ear ? 0 : RH.clamp((ev.x || 0) / (width / 2) * 0.7, -0.8, 0.8);
         const pan = this.pan;
         // Interrupted reloads stop making noise.
-        if ((ev.type === 'switch' || ev.type === 'spawn' || ev.type === 'death' || (ev.type === 'pickup' && ev.item !== 'medkit')) && ev.id !== undefined) this.stopReload(ev.id);
+        if ((ev.type === 'switch' || ev.type === 'spawn' || ev.type === 'death' || (ev.type === 'pickup' && ev.item !== 'medkit' && ev.item !== 'smile')) && ev.id !== undefined) this.stopReload(ev.id);
+        // Out of earshot: nothing to play (hits and deaths still give their own confirm sounds).
+        if (v <= 0 && ev.type !== 'hit' && ev.type !== 'death') continue;
 
         if (ev.type === 'shot') {
           this.wet = own ? 0.16 : 0.26;
@@ -300,7 +337,7 @@
         } else if (ev.type === 'charge') {
           if (ev.weapon === 'yeet') { this.tone(0.2 * v, 0.34, 120, 380, 'sawtooth', pan, 0, 0.3); this.hiss(0.12 * v, 0.3, 1400, 'bandpass', pan, 2); }
           else if (ev.weapon === 'knol') { this.tone(0.26 * v, 0.45, 60, 420, 'sawtooth', pan, 0, 0.2); this.tone(0.14 * v, 0.45, 300, 1800, 'triangle', pan, 0, 0.3); }
-          else this.tone(0.16 * v, 0.34, 220, 1300, 'triangle', pan);
+          else if (ev.weapon !== 'meeuw') this.tone(0.16 * v, 0.34, 220, 1300, 'triangle', pan);
         } else if (ev.type === 'reload') {
           const w = RH.WEAPONS[ev.weapon];
           this.stopReload(ev.id);
@@ -427,10 +464,13 @@
           this.tone(0.14 * v, 0.18, 900, 300, 'square', pan); this.tone(0.1 * v, 0.2, 1400, 1300, 'triangle', pan, 0.05);
         } else if (ev.type === 'yeet') {
           this.wet = 0.35;
-          this.tone(0.3 * base, 0.6, 300, 1600, 'sawtooth', pan, 0, 0.04); this.hiss(0.3 * base, 0.5, 2200, 'bandpass', pan, 1);
-        } else if (ev.type === 'hit') this.hit(ev, ear, base, pan);
+          this.tone(0.3 * v, 0.6, 300, 1600, 'sawtooth', pan, 0, 0.04); this.hiss(0.3 * v, 0.5, 2200, 'bandpass', pan, 1);
+        } else if (ev.type === 'hit' && ev.weapon === 'bleed') {
+          // A bleed tick: no thud, just a wet drip for the one bleeding (src/smileview.js does the rest).
+          if (ear && ev.id === ear.id) { this.tone(0.05 * base, 0.08, 900, 300, 'sine', 0); this.hiss(0.04 * base, 0.04, 600, 'lowpass', 0); }
+        } else if (ev.type === 'hit') this.hit(ev, ear, base, pan, v);
         else if (ev.type === 'death') {
-          this.death(ev, ear, base, pan);
+          this.death(ev, ear, base, pan, v);
           // A Skeleton Gun kill: the bones fall and stay down.
           if (ev.weapon === 'bone') for (let i = 0; i < 16; i++) this.bonk(v * (0.9 - i * 0.04), pan, 0.4 + i * 0.03 + Math.random() * 0.04, 900 + Math.random() * 1400);
         }
@@ -468,7 +508,7 @@
       this.mf = 0; this.pan = 0; this.wet = 0.08;
     }
 
-    hit(ev, ear, v, pan) {
+    hit(ev, ear, v, pan, vfar) {
       this.wet = 0.02;
       if (ear && ev.from === ear.id && ev.id !== ear.id) {
         // Confirm tick in your ear; a headshot rings bright and metallic.
@@ -492,11 +532,12 @@
         this.hiss(0.18 * v, 0.07, 700, 'lowpass', 0);
         if (ev.head) this.tone(0.1 * v, 0.3, 3100, 2900, 'sine', 0, 0.01);
       } else {
-        this.tone(0.2 * v, 0.07, 190, 90, 'triangle', pan); this.hiss(0.16 * v, 0.05, 900, 'bandpass', pan, 2);
+        const w = vfar === undefined ? v : vfar; if (w <= 0) return;
+        this.tone(0.2 * w, 0.07, 190, 90, 'triangle', pan); this.hiss(0.16 * w, 0.05, 900, 'bandpass', pan, 2);
       }
     }
 
-    death(ev, ear, v, pan) {
+    death(ev, ear, v, pan, vfar) {
       this.wet = 0.12;
       if (ear && ev.by === ear.id && ev.id !== ear.id) {
         this.mf = 0;
@@ -512,7 +553,8 @@
         this.mf = 900;
         this.tone(0.3 * v, 0.6, 180, 40, 'sawtooth', 0); this.hiss(0.22 * v, 0.5, 400, 'lowpass', 0);
       } else {
-        this.tone(0.32 * v, 0.45, 220, 45, 'sawtooth', pan); this.hiss(0.2 * v, 0.3, 500, 'lowpass', pan);
+        const w = vfar === undefined ? v : vfar; if (w <= 0) return;
+        this.tone(0.32 * w, 0.45, 220, 45, 'sawtooth', pan); this.hiss(0.2 * w, 0.3, 500, 'lowpass', pan);
       }
     }
   }

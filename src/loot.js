@@ -1043,6 +1043,54 @@
       }
       const lever = group(0, 0.094, 0, inner);
       put(new THREE.TorusGeometry(0.019, 0.0015, 6, 28, Math.PI), wire, 0, 0, 0, Math.PI / 2, 0, 0, lever);
+      // Cartoon fire out of the open neck: flat, cel-coloured teardrop tongues (red round orange
+      // round yellow) that lick up, sway, stretch and pinch off on smooth random rhythms, with now
+      // and then a little round puff breaking free and floating off.
+      const flameG = group(0, 0.139, 0, inner);
+      const tear = (() => { const pts = []; for (let i = 0; i <= 14; i++) { const t = i / 14; pts.push(new THREE.Vector2(Math.sin(Math.PI * Math.pow(t, 0.7)) * (1 - t * 0.55) * 0.5, t)); } return new THREE.LatheGeometry(pts, 16); })();
+      const fm = (c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 1, toneMapped: false, depthWrite: false });
+      const FC = [fm(0xff3a12), fm(0xff9a1a), fm(0xffe45a)];
+      const tongues = [];
+      for (let i = 0; i < 6; i++) {
+        const layer = i < 2 ? 0 : i < 4 ? 1 : 2, m = put(tear, FC[layer], 0, 0, 0, 0, 0, 0, flameG);
+        m.renderOrder = 3 + layer;
+        tongues.push({ m, layer, ph: Math.random() * TAU, f: 5 + Math.random() * 6, off: (i % 2 ? 1 : -1) * (0.002 + Math.random() * 0.004), lean: (Math.random() - 0.5) * 0.5 });
+      }
+      const puffG = new THREE.SphereGeometry(0.5, 10, 8), puffs = [];
+      for (let i = 0; i < 5; i++) { const m = put(puffG, fm(i % 2 ? 0xff9a1a : 0xffd24a), 0, 0, 0, 0, 0, 0, flameG); m.visible = false; puffs.push({ m, t: 1, vx: 0, vz: 0, life: 0.5 }); }
+      let fireT = 0, puffIn = 0.3, gust = 0, gustV = 0;
+      const stepFire = (dt, open) => {
+        fireT += dt;
+        // A slow random gust swells and dies the whole fire; the springy follow keeps it smooth.
+        gustV += ((Math.sin(fireT * 1.7) * Math.sin(fireT * 2.9 + 1) - gust) * 30 - gustV * 7) * dt;
+        gust += gustV * dt;
+        const k = open * (0.85 + 0.35 * gust);
+        flameG.visible = k > 0.02;
+        if (!flameG.visible) return;
+        for (const q of tongues) {
+          const w = Math.sin(fireT * q.f + q.ph), w2 = Math.sin(fireT * q.f * 1.73 + q.ph * 2);
+          const size = [1, 0.74, 0.46][q.layer] * k;
+          const h = 0.085 * size * (1 + 0.32 * w + 0.12 * w2), r = 0.03 * size * (1 - 0.18 * w);
+          q.m.scale.set(r, h, r);
+          q.m.position.set(q.off + 0.004 * w2, 0, q.off * 0.6);
+          q.m.rotation.set(0.25 * w2 * size, 0, q.lean + 0.22 * w);
+        }
+        // Puffs: pinch off the tip, rise, drift, shrink.
+        puffIn -= dt;
+        if (puffIn <= 0) {
+          puffIn = 0.12 + Math.random() * 0.35;
+          const p = puffs.find((q) => q.t >= 1);
+          if (p) { p.t = 0; p.life = 0.35 + Math.random() * 0.3; p.vx = (Math.random() - 0.5) * 0.08; p.vz = (Math.random() - 0.5) * 0.08; p.m.position.set(0, 0.07 * k, 0); }
+        }
+        for (const p of puffs) {
+          if (p.t >= 1) { p.m.visible = false; continue; }
+          p.t = Math.min(1, p.t + dt / p.life);
+          p.m.visible = true;
+          p.m.position.x += p.vx * dt; p.m.position.z += p.vz * dt; p.m.position.y += (0.16 + 0.1 * (1 - p.t)) * dt;
+          const sz = 0.018 * k * Math.sin(Math.PI * Math.min(1, p.t * 1.6 + 0.1)) * (1 - p.t * 0.5);
+          p.m.scale.setScalar(Math.max(0.0001, sz));
+        }
+      };
       let lastShot = null, lastDraw = null, slosh = 0, sloshV = 0, prevMove = 0, flick = 1;
       g.userData.muzzle = 0.18;
       g.userData.height = 0.03;
@@ -1076,8 +1124,9 @@
           q.a += dt * 2;
           q.b.position.set(Math.cos(q.a) * q.r, -0.08 + q.y * 0.13, Math.sin(q.a) * q.r);
         }
+        stepFire(dt, open);
       };
-      g.userData.tick(0, {});
+      g.userData.tick(0.016, {});
       RH.models.finish(kit, g, { flat: [label] });
       return g;
     }

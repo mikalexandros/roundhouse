@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b0a09">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -236,10 +236,19 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
 .panel .x:hover { color: var(--paper); }
 .panel .seg, .panel .pick { margin-top: 20px; }
 .pick { display: flex; align-items: center; gap: 12px; }
-.pick > span { width: 96px; flex: none; font: 600 13px/1 var(--ui); letter-spacing: .2em; text-transform: uppercase; color: var(--dim); }
-.pick input[type=range] { flex: 1; accent-color: var(--amber); }
+.pick > span { width: 128px; flex: none; font: 600 13px/1 var(--ui); letter-spacing: .2em; text-transform: uppercase; color: var(--dim); }
+.pick input[type=range] { flex: 1; height: 26px; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: pointer; --v: 50%; }
+.pick input[type=range]:focus { outline: none; }
+.pick input[type=range]::-webkit-slider-runnable-track { height: 6px; background: linear-gradient(90deg, var(--amber) var(--v), rgba(238, 232, 218, .14) var(--v)); }
+.pick input[type=range]::-moz-range-track { height: 6px; background: rgba(238, 232, 218, .14); }
+.pick input[type=range]::-moz-range-progress { height: 6px; background: var(--amber); }
+.pick input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 22px; margin-top: -8px; background: var(--paper); border: 0; border-radius: 0; box-shadow: 0 0 0 2px #12110f, 0 2px 8px rgba(0, 0, 0, .6); transition: background .15s, transform .15s var(--ease); }
+.pick input[type=range]::-moz-range-thumb { width: 12px; height: 22px; background: var(--paper); border: 0; border-radius: 0; box-shadow: 0 0 0 2px #12110f; }
+.pick input[type=range]:hover::-webkit-slider-thumb, .pick input[type=range]:focus-visible::-webkit-slider-thumb { background: var(--amber); transform: scaleY(1.12); }
+.pick input[type=range]:hover::-moz-range-thumb { background: var(--amber); }
+.pick output { font-family: var(--ui); }
 .pick output { font: 700 16px/1 var(--ui); color: var(--paper); }
-.panel .seg > span { width: 96px; margin-right: 0; }
+.panel .seg > span { width: 128px; margin-right: 0; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
 .btn { padding: 15px 24px 14px; font: 800 22px/1 var(--display); letter-spacing: .04em; text-transform: uppercase; color: var(--paper); box-shadow: inset 0 0 0 2px var(--faint); transition: background .15s, box-shadow .15s, transform .15s var(--ease); }
 .btn:hover:not(:disabled) { box-shadow: inset 0 0 0 2px var(--paper); }
@@ -469,6 +478,9 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
     <button type="button" class="x" data-close>Close</button>
     <h2>Settings</h2>
     <label class="pick"><span>Look speed</span><input type="range" class="look" min="0.3" max="2.5" step="0.05" value="1" aria-label="Look speed"></label>
+    <label class="pick"><span>Volume</span><input type="range" class="vol" min="0" max="100" step="1" value="80" aria-label="Volume"></label>
+    <label class="pick"><span>Field of view</span><input type="range" class="fovset" min="80" max="120" step="1" value="100" aria-label="Field of view"></label>
+    <div class="seg" role="group" aria-label="Graphics quality"><span>Quality</span><button type="button" data-gfx="auto">Auto</button><button type="button" data-gfx="low">Low</button><button type="button" data-gfx="medium">Medium</button><button type="button" data-gfx="high">High</button></div>
   </div>
 </div>
 
@@ -484,6 +496,7 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
           <dt>Look</dt><dd>Drag on the right of the screen, or drag from <kbd>Fire</kbd></dd>
           <dt>Fire / aim</dt><dd><kbd>Fire</kbd> · <kbd>Aim</kbd> switches the sights on and off</dd>
           <dt>Buttons</dt><dd><kbd>Jump</kbd> <kbd>Dash</kbd> <kbd>Reload</kbd> <kbd>Switch</kbd> gun · <kbd>Use</kbd> takes a gun or climbs in and out</dd>
+          <dt>Guns</dt><dd>Tap a gun slot in the read-out to switch to it</dd>
           <dt>Pause</dt><dd>The <kbd>II</kbd> button, top right. Play sideways.</dd>
         </dl>
       </section>

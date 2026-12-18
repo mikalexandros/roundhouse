@@ -400,6 +400,10 @@
           gain = ((100 - me.hp) / 100) * 6 - 0.6;
         } else if (k.item === 'knol') {
           gain = RH.hasType(me, 'knol') ? 0 : 3.2;
+        } else if (k.item === 'smile') {
+          // A Smile Dog fights for whoever takes it; one at heel already makes another worth less.
+          const dog = (game.pets || []).find((d) => d.owner === me.id);
+          gain = dog ? (dog.t < 12 ? 1.2 : 0.3) : 2.6;
         } else {
           const w = RH.WEAPONS[k.item];
           const ammo = k.ammo == null ? w.ammo : k.ammo;
@@ -919,7 +923,7 @@
       // Only when both slots are full does taking something cost the gun in hand.
       const full = me.slots[0] && me.slots[1];
       for (const k of this.game.pickups) {
-        if (!full || !k.active || k.gone || k.item === 'medkit' || !me.weapon || me.weapon.type === 'knol' || RH.hasType(me, k.item)) continue;
+        if (!full || !k.active || k.gone || k.item === 'medkit' || k.item === 'smile' || !me.weapon || me.weapon.type === 'knol' || RH.hasType(me, k.item)) continue;
         if (RH.hypot(k.x - me.x, k.y - me.y) > RH.PICK_R) continue;
         const ammo = k.item === 'knol' ? 1 : k.ammo == null ? RH.WEAPONS[k.item].ammo : k.ammo;
         const gain = k.item === 'knol' ? 5 : this.power(k.item, ammo);
