@@ -454,7 +454,9 @@
       const toe = S.ell([0.14, 0.047, s * 0.115], [0.062, 0.042, 0.053], b(0.03));
       const heel = S.ell([-0.052, 0.058, s * 0.11], [0.046, 0.052, 0.046], b(0.03));
       // Sole follows the foot: a grown copy of the boot's lower part, cut flat at the welt.
-      S.grow([foot, toe, heel], 0.006, { mat: MAT.SOLE, reg, k: 0, clip: [[0, 1, 0, 0.03]] });
+      S.grow([foot, toe, heel], 0.007, { mat: MAT.SOLE, reg, k: 0, clip: [[0, 1, 0, 0.03]] });
+      // A stacked heel under the back of the sole, so the boot stands on a heel and a tread.
+      S.box([-0.05, 0.014, s * 0.11], [0.04, 0.014, 0.044], 0.008, { mat: MAT.SOLE, reg, k: 0.004 });
       // Padded collar at the boot top and a tongue with laces.
       S.grow([shaft], 0.005, { mat: MAT.BOOT, reg, k: 0, clip: [[0, 1, 0, 0.29], [0, -1, 0, -0.262]] });
       const zc = s * 0.112;
@@ -593,9 +595,10 @@
     // Knee patches sewn on by hand (not on the rambler's corduroys).
     for (const s of lanky ? [] : [-1, 1]) {
       const reg = s < 0 ? 'LL' : 'LR';
-      const { p, n } = S.surface([0.0, 0.505, s * 0.105], [1, 0, 0]);
-      // A touch proud of the cloth so the trouser leg never shows through it on a bent knee.
-      S.box(vadd(p, vmul(n, 0.001)), [0.0075, id ? 0.05 : 0.058, id ? 0.052 : 0.048], 0.006, { mat: MAT.PATCH, reg, k: 0.003, rot: euler(0, 0, s * 0.06 * (id ? -1 : 1)) });
+      // Cut from the knee's own shape, so the patch wraps round the leg instead of lying flat on it,
+      // a touch proud of the cloth so the trouser never shows through it on a bent knee.
+      const hy = id ? 0.05 : 0.058, hz = id ? 0.05 : 0.046, zc = s * 0.105, y0 = 0.5 + s * 0.004 * (id ? -1 : 1);
+      S.grow(legs[s].slice(3, 7), 0.0042, { mat: MAT.PATCH, reg, k: 0, ck: 0.006, clip: [[0, 1, 0, y0 + hy], [0, -1, 0, -(y0 - hy)], [0, 0, 1, zc + hz], [0, 0, -1, -(zc - hz)], [-1, 0, 0, -0.0]] });
     }
     return S;
   }
