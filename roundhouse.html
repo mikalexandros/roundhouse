@@ -26607,7 +26607,7 @@ void main() {
     const stats = (sm.cacheStats = { build: 0, reuse: 0, skip: 0, area: 0 });
 
     const recs = new Map();
-    let frame = 0, lastBuild = -1e9, cache = null, cacheOk = false, lastMoving = -1, busy = false;
+    let frame = 0, lastBuild = -1e9, cache = null, cacheOk = false, lastMoving = -1, busy = false, off = false;
     const lightSnap = new Float64Array(16 * 3 + 4);
     let lightMap = null;
 
@@ -26628,6 +26628,9 @@ void main() {
       mat.uniforms.map.value = src;
       renderer.setRenderTarget(target);
       renderer.render(quadScene, quadCam);
+      // A device that cannot run these little shaders would leave the map wrong: stop caching there for good.
+      const prog = renderer.properties.get(mat).currentProgram;
+      if (prog && prog.diagnostics && prog.diagnostics.runnable === false) throw new Error('shadow cache shaders do not run here');
     };
 
     const sameM = (a, snap) => {
@@ -26635,8 +26638,19 @@ void main() {
       return true;
     };
     // What else a caster's shadow depends on, kept as plain numbers so the check makes no garbage:
-    // geometry and its edits, instance count and matrices, and the material(s) and their edits.
+    // geometry and its edits, instance count and matrices, the material(s), their edits, which faces they
+    // draw, and for cut-out materials the textures that do the cutting.
     const K = 12;
+    const matHash = (x) => {
+      if (!x) return 0;
+      let h = x.id * 7919 + x.version * 31 + (x.visible ? 1 : 0) + x.side * 3 + (x.shadowSide == null ? 17 : x.shadowSide * 5);
+      if (x.alphaTest > 0 || x.alphaMap) {
+        h = (Math.imul(h, 31) + Math.round(x.alphaTest * 1000)) | 0;
+        if (x.map) h = (Math.imul(h, 31) + x.map.id * 13 + x.map.version) | 0;
+        if (x.alphaMap) h = (Math.imul(h, 31) + x.alphaMap.id * 13 + x.alphaMap.version) | 0;
+      }
+      return h | 0;
+    };
     const stamp = (o, out) => {
       const g = o.geometry, p = g && g.attributes && g.attributes.position, m = o.material;
       out[0] = g ? g.id : -1; out[1] = p ? p.version : -1; out[2] = g && g.index ? g.index.version : -1;
@@ -26645,14 +26659,16 @@ void main() {
       if (Array.isArray(m)) {
         // Several materials: fold them into one number that changes if any of them does.
         let h = m.length;
-        for (const x of m) h = (Math.imul(h, 31) + (x ? x.id * 7919 + x.version * 31 + (x.visible ? 1 : 0) : 0)) | 0;
-        out[7] = -1; out[8] = h; out[9] = 0;
-      } else { out[7] = m ? m.id : -1; out[8] = m ? m.version : -1; out[9] = m && m.visible ? 1 : 0; }
+        for (const x of m) h = (Math.imul(h, 31) + matHash(x)) | 0;
+        out[7] = -1; out[8] = h;
+      } else { out[7] = m ? m.id : -1; out[8] = matHash(m); }
       // Morph targets (the jet's nozzle petals): the weights, rounded far below anything a shadow could show.
       let h = 0;
       const mt = o.morphTargetInfluences;
       if (mt) for (let i = 0; i < mt.length; i++) h = (Math.imul(h, 31) + Math.round(mt[i] * 1e6)) | 0;
-      out[10] = mt ? mt.length : 0; out[11] = h;
+      out[9] = mt ? mt.length : 0; out[10] = h;
+      // Geometry groups decide which faces each material draws.
+      out[11] = g && g.groups ? g.groups.length : 0;
     };
     const tmp = new Float64Array(K);
     const sameStamp = (a) => { for (let i = 0; i < K; i++) if (a[i] !== tmp[i]) return false; return true; };
@@ -26803,7 +26819,7 @@ void main() {
     };
 
     sm.render = function (lights, scene, camera) {
-      if (busy || this.bypassCache) return full.call(this, lights, scene, camera);
+      if (busy || off || this.bypassCache) return full.call(this, lights, scene, camera);
       if (this.enabled === false || (this.autoUpdate === false && this.needsUpdate === false) || !lights.length) return full.call(this, lights, scene, camera);
       const light = lights[0];
       const plain = lights.length === 1 && light.isDirectionalLight && light.shadow && this.type !== THREE.VSMShadowMap && light.shadow.map;
@@ -26858,6 +26874,8 @@ void main() {
         }
       } catch (err) {
         console.error(err);
+        // Whatever went wrong, the plain way from now on.
+        off = true;
         cacheOk = false;
         drawn = 'all';
         renderer.clear = clear;
