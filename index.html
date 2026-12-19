@@ -1842,7 +1842,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     ray:      { name: 'Ray gun',  dmg: 85, rate: 0.85,  speed: 0,    pellets: 1, ammo: 7,  life: 0,    kick: 2.8, value: 4.7, ideal: 520, beam: true, charge: 0.4, range: 2600, hip: 0.006, aim: 0, move: 0.012, bloom: 0, punch: 0.055, drift: 0.008, zoom: 0.65, adsTime: 0.2, adsMove: 0.65 },
     // Stay Connected: two linked pistols firing eyeballs in turn. A hit slows and "connects" the target:
     // marked through walls, eyeballs bend towards them, and every third connected hit stuns. Rare.
-    stay:     { name: 'Stay Connected', dmg: 15.5, rate: 0.15, speed: 2500, pellets: 1, ammo: 72, life: 1.0, kick: 1.1, value: 4.4, ideal: 380, gravity: 120, link: 4, slow: 0.9, stun: 0.7, home: 3.2, hip: 0.014, aim: 0.005, move: 0.02, bloom: 0.005, punch: 0.016, drift: 0.006, zoom: 0.8, adsTime: 0.12, adsMove: 0.8, mag: 24, reload: 1.6, head: 1.6, draw: 0.42 },
+    stay:     { name: 'Stay Connected', dmg: 13, rate: 0.17, speed: 2500, pellets: 1, ammo: 72, life: 1.0, kick: 1.1, value: 4.4, ideal: 380, gravity: 120, link: 3, slow: 0.8, stun: 0.45, home: 2.2, hip: 0.014, aim: 0.005, move: 0.02, bloom: 0.005, punch: 0.016, drift: 0.006, zoom: 0.8, adsTime: 0.12, adsMove: 0.8, mag: 24, reload: 1.6, head: 1.6, draw: 0.42 },
     // Fles-Beng: a swing-top bottle, lobbed. Glances off one wall, bursts on the floor, a body or a second wall
     // into a white flash that blinds (and makes you reel) everyone who sees it, the thrower too. Leaves a glare
     // cloud for a moment. No fire, no damage.
@@ -18236,8 +18236,8 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
 </script>
 <script>
 // Karel: a cartoon seagull you hold by its legs. Hold the trigger and it draws breath: the chest
-// puffs, the neck stretches, the beak creeps open and trembles, the eye goes small and mad, and fat
-// 3D letters start pushing out of its beak, one more A every half second. Let go and it screams the
+// puffs, the neck stretches, the beak creeps open and trembles, the eye goes small and mad, and a comic
+// speech balloon grows out of its beak, KAAAH!!, one more A every half second. Let go and it screams the
 // word out as a flying row of chunky cartoon letters, KAAAAH!!. A word that hits bursts apart; a
 // word that misses drops to the floor and lies there flapping like a stranded bird until it fades.
 // Everything is cel-shaded with ink outlines, like the drawing it comes from.
@@ -18342,6 +18342,129 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       letters.push({ pivot, m, ch, i, x: pivot.position.x });
     });
     return { group: gr, letters, h, n };
+  }
+
+  // ---- the cry building up: a comic speech balloon out of the beak ----
+  // One flat, crisp picture that always faces whoever looks at it, so the one holding Karel and
+  // everyone around them read the same thing: KAAAH!! in fat comic letters inside a balloon, one more
+  // A every half second, each A a little bigger than the last. Past three quarters of the breath the
+  // balloon turns into a spiky shout burst and goes hot, because it is about to go off by itself.
+  // The picture is only redrawn when the A count changes; between that it is moved and scaled.
+  const CW = 1024, CH = 640, TAIL = [110, 630], SHOW_A = 7;
+  const isHot = (k) => k >= 0.75;
+  const FONT = "italic 900 {s}px Impact, 'Arial Black', 'Helvetica Neue', sans-serif";
+  function cryBubble(THREE) {
+    const canvas = document.createElement('canvas');
+    canvas.width = CW; canvas.height = CH;
+    const g = canvas.getContext('2d');
+    const tex = new THREE.CanvasTexture(canvas);
+    if ('colorSpace' in tex) tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.SpriteMaterial({ map: tex, color: 0xf0f0f0, transparent: true, depthWrite: false, fog: false, toneMapped: false });
+    const sprite = new THREE.Sprite(mat);
+    sprite.center.set(TAIL[0] / CW, 1 - TAIL[1] / CH);
+    sprite.visible = false;
+    sprite.renderOrder = 20;
+    let drawn = '';
+
+    // The balloon: a soft round speech balloon, or (hot) a jagged burst, and its tail pointing down-left
+    // to the beak. Two separate shapes, so each is filled on its own and the join shows no seam.
+    const balloon = (cx, cy, rx, ry, hot) => {
+      const body = new Path2D();
+      if (hot) {
+        const spikes = 18;
+        for (let i = 0; i <= spikes * 2; i++) {
+          const a = (i / (spikes * 2)) * TAU, out = i % 2 === 0 ? 1.12 + ((i * 7) % 5) * 0.03 : 0.86;
+          const x = cx + Math.cos(a) * rx * out, y = cy + Math.sin(a) * ry * out;
+          i ? body.lineTo(x, y) : body.moveTo(x, y);
+        }
+      } else body.ellipse(cx, cy, rx, ry, 0, 0, TAU);
+      body.closePath();
+      // The tail: a curved wedge from inside the balloon's lower left down to the beak.
+      const tail = new Path2D(), bx = cx - rx * 0.5, by = cy + ry * 0.55;
+      tail.moveTo(bx - 44, by - 30);
+      tail.quadraticCurveTo(bx - 46, by + 50, TAIL[0], TAIL[1] - 8);
+      tail.quadraticCurveTo(bx + 34, by + 34, bx + 60, by - 26);
+      tail.closePath();
+      return [body, tail];
+    };
+
+    function draw(n, hot) {
+      const key = n + (hot ? 'h' : '');
+      if (key === drawn) return;
+      drawn = key;
+      g.clearRect(0, 0, CW, CH);
+      // The letters, laid out first so the balloon can be sized round them. Up to seven A's, each a
+      // little bigger than the last (a shout getting louder); after that the word stays that long and
+      // the whole balloon keeps growing instead (the sprite's scale), so it never turns into a smear.
+      const v = Math.min(n, SHOW_A), base = 84, grow = 0.07;
+      const glyphs = [{ c: 'K', s: base }];
+      for (let i = 0; i < v; i++) glyphs.push({ c: 'A', s: base * (1 + i * grow) });
+      const top = base * (1 + Math.max(0, v - 1) * grow);
+      glyphs.push({ c: 'H', s: top }, { c: '!', s: top * 1.08 }, { c: '!', s: top * 1.08 });
+      let width = 0;
+      for (const L of glyphs) { g.font = FONT.replace('{s}', L.s.toFixed(0)); L.w = g.measureText(L.c).width * 0.92; width += L.w; }
+      const maxW = 600, squeeze = Math.min(1, maxW / width), textW = width * squeeze;
+      // The balloon grows with the word, up to the picture's edge (with room for the burst's spikes).
+      const rx = Math.max(150, textW / 2 + 70), ry = Math.min(150, 80 + top * 0.5), R = 1.3;
+      const cx = clamp(TAIL[0] + rx * 0.62 + 40, 10 + R * rx, CW - 10 - R * rx), cy = Math.max(10 + R * ry, TAIL[1] - ry - 170);
+      // Shadow, ink, paint.
+      const shapes = balloon(cx, cy, rx, ry, hot);
+      g.save();
+      g.translate(10, 12);
+      g.fillStyle = 'rgba(0,0,0,0.35)';
+      for (const sh of shapes) g.fill(sh);
+      g.restore();
+      g.lineJoin = 'round';
+      g.lineWidth = hot ? 20 : 16;
+      g.strokeStyle = '#121212';
+      for (const sh of shapes) g.stroke(sh);
+      if (hot) { g.lineWidth = 9; g.strokeStyle = '#e3261a'; for (const sh of shapes) g.stroke(sh); }
+      const fill = g.createRadialGradient(cx - rx * 0.3, cy - ry * 0.4, 10, cx, cy, Math.max(rx, ry) * 1.1);
+      if (hot) { fill.addColorStop(0, '#ffffff'); fill.addColorStop(0.7, '#fff1c9'); fill.addColorStop(1, '#ffc8a0'); }
+      else { fill.addColorStop(0, '#ffffff'); fill.addColorStop(1, '#e9eef5'); }
+      g.fillStyle = fill;
+      for (const sh of shapes) g.fill(sh);
+      // The word: a dark extruded block behind, a thick ink outline, then a yellow-to-red paint with a shine.
+      g.save();
+      g.translate(cx - textW / 2, cy + top * 0.36);
+      g.scale(squeeze, 1);
+      g.textBaseline = 'alphabetic';
+      let x = 0;
+      const place = [];
+      for (const L of glyphs) { place.push(x); x += L.w; }
+      const each = (fn) => glyphs.forEach((L, i) => { g.font = FONT.replace('{s}', L.s.toFixed(0)); fn(L, place[i]); });
+      for (let d = 9; d >= 1; d -= 2) each((L, px) => { g.fillStyle = L.c === 'K' || L.c === 'A' ? '#8a2a06' : '#5e0d06'; g.fillText(L.c, px + d * 0.8, d); });
+      g.lineWidth = 14;
+      g.strokeStyle = '#121212';
+      each((L, px) => g.strokeText(L.c, px, 0));
+      each((L, px) => {
+        const gr = g.createLinearGradient(0, -L.s * 0.8, 0, 0);
+        if (L.c === 'K' || L.c === 'A') { gr.addColorStop(0, '#fff27a'); gr.addColorStop(0.55, '#ffcf2e'); gr.addColorStop(1, '#f58a14'); }
+        else { gr.addColorStop(0, '#ff8a5c'); gr.addColorStop(0.55, '#ff4b2b'); gr.addColorStop(1, '#c41d0e'); }
+        g.fillStyle = gr;
+        g.fillText(L.c, px, 0);
+      });
+      // A white shine across the top of the letters.
+      g.globalAlpha = 0.55;
+      g.fillStyle = '#ffffff';
+      each((L, px) => { g.save(); g.beginPath(); g.rect(px - 20, -L.s * 0.8, L.w + 40, L.s * 0.16); g.clip(); g.fillText(L.c, px, 0); g.restore(); });
+      g.restore();
+      // Little shout strokes round a hot balloon.
+      if (hot) {
+        g.strokeStyle = '#e3261a';
+        g.lineWidth = 11;
+        g.lineCap = 'round';
+        for (const [a, l] of [[-2.5, 46], [-1.9, 60], [-1.2, 50], [-0.5, 56], [0.15, 44]]) {
+          const r0 = 1.22, r1 = r0 + l / Math.max(rx, ry);
+          g.beginPath();
+          g.moveTo(cx + Math.cos(a) * rx * r0, cy + Math.sin(a) * ry * r0);
+          g.lineTo(cx + Math.cos(a) * rx * r1, cy + Math.sin(a) * ry * r1);
+          g.stroke();
+        }
+      }
+      tex.needsUpdate = true;
+    }
+    return { sprite, draw, mat };
   }
 
   // ---- the gull ----
@@ -18489,10 +18612,10 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       legParts.push({ leg, shin, foot, s });
     }
 
-    // The cry forming: fat little letters pushing out of the beak while it draws breath.
-    const mats = letterMats(THREE, S);
-    const forming = group(0.11, -0.004, 0, head);
-    let formed = null;
+    // The cry forming: a speech balloon whose tail sits on the beak tip (made the first time it is needed).
+    const beakTip = group(0.15, -0.004, 0, head);
+    let cry = null, cryN = 0, cryPop = spring(18, 0.35), cryOut = 0, cryK = 0;
+    const tmpS = new THREE.Vector3();
     g.traverse((o) => { if (o.isMesh && o.material.side !== THREE.BackSide) o.castShadow = true; });
 
     const kick = spring(16, 0.32), flap = spring(10, 0.25), nod = spring(13, 0.4);
@@ -18554,29 +18677,33 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       tail.rotation.z = Math.sin(t * 1.6) * 0.05 + kick.x * 0.08 + swell * 0.12 + Math.sin(t * 30) * tremble * 8;
       g.position.x = -kick.x * 0.012;
       for (const l of legParts) l.shin.rotation.z = -0.04 * swell + Math.sin(t * 60) * tremble * 2;
-      // The forming word: rebuilt each time an A is added, letters wobbling, pushed out of the beak.
-      // Only rebuilt while the A's still add letters (a handful); after that the word just swells,
-      // so it never grows into a long bar sticking out of the beak.
-      const vis = Math.min(n, VIS_A);
-      if (held > 0 && (!formed || formed.n !== vis)) {
-        if (formed) forming.remove(formed.group);
-        formed = wordMesh(THREE, S, mats, vis, 0.014);
-        formed.half = (wordW(vis) * 0.014) / 2;
-        forming.add(formed.group);
+      // The balloon: a pop each time an A comes, a tremble that grows with the breath, and on the
+      // scream it blows up and vanishes as the flying word takes over.
+      if (held > 0 || cryOut > 0) {
+        if (!cry) { cry = cryBubble(THREE); beakTip.add(cry.sprite); }
+        if (held > 0) {
+          if (n !== cryN) { cryPop.v += cryN ? 7 : 12; cryN = n; }
+          cry.draw(n, isHot(k));
+          cryK = k; cryOut = 0.14;
+        } else cryOut = Math.max(0, cryOut - dt);
+        stepSpring(cryPop, dt);
+        const out = held > 0 ? 0 : 1 - cryOut / 0.14;
+        // Grows in from nothing over the first moment of the breath.
+        const intro = held > 0 ? backOut(clamp(held / 0.22, 0, 1)) : 1;
+        // The size it is seen at: in the hands it is sized for the screen, on someone else for the world.
+        // The model's own scale is taken out, so the gull's size never changes the balloon's.
+        beakTip.getWorldScale(tmpS);
+        const size = (st.eye ? 0.26 * (0.8 + 0.4 * cryK) : 2.0 * (0.75 + 0.6 * cryK)) / (tmpS.x || 1);
+        const sc = size * (intro + cryPop.x * 0.06 + out * 0.45) * (1 + (isHot(cryK) ? Math.sin(t * 26) * 0.025 : 0));
+        cry.sprite.scale.set(sc, (sc * CH) / CW, 1);
+        const j = (st.eye ? 0.0012 : 0.01) * (0.2 + cryK * cryK * 2) / (tmpS.x || 1);
+        cry.sprite.position.set((Math.random() - 0.5) * j, (Math.random() - 0.5) * j, 0);
+        cry.mat.opacity = 1 - out;
+        cry.mat.depthTest = !st.eye;
+        cry.sprite.visible = true;
+        if (held <= 0 && cryOut <= 0) { cry.sprite.visible = false; cryN = 0; cryPop.x = cryPop.v = 0; }
       }
       lastN = n;
-      if (held <= 0 && formed) { forming.remove(formed.group); formed = null; }
-      if (formed) {
-        // Floating just off the beak tip, turned so the one holding it reads it, swelling with the breath.
-        const sc = 1 + clamp((n - VIS_A) / 24, 0, 1) * 0.7 + quiver * 0.18;
-        formed.group.position.set(0.012 + formed.half * sc * 0.55, 0.045 + open * 0.01, 0);
-        formed.group.rotation.set(0, -Math.PI / 2 + 0.4, 0.12);
-        formed.group.scale.setScalar(sc);
-        for (const L of formed.letters) {
-          L.pivot.position.y = Math.sin(t * 14 - L.i * 0.8) * 0.004 + shake();
-          L.pivot.rotation.z = Math.sin(t * 22 + L.i * 1.7) * 0.15 * (0.4 + k);
-        }
-      }
     };
     g.userData.tick(0, {});
     // Turned a little so the one holding it sees its face in profile: the eye, the beak, the letters.
@@ -29146,6 +29273,7 @@ void main() {
         const wp = p.weapon && p.weapon.type === vt ? p.weapon : null;
         const st = eye.tickState || (eye.tickState = {});
         st.time = game.time; st.shotAt = p.shotType === vt ? p.shotAt : -9; st.hand = p.hand;
+        st.eye = true;
         st.charge = w.charge && p.charge > 0 ? Math.min(1, p.charge / w.charge) : 0;
         st.hold = w.hold && p.charge > 0 ? p.charge : 0;
         st.ready = w.rate > 1.5 ? 1 - RH.clamp(p.cool / w.rate, 0, 1) : 1;
