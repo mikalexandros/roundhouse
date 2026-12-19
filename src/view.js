@@ -569,7 +569,7 @@
       if (eye.sunDir) eye.key.position.copy(eye.sunDir).applyQuaternion(q);
       const lamps = eye.night && this.world.lamps;
       if (!lamps) return;
-      const p = game.players[eye.id], M = RH.M, x = p.x * M, z = p.y * M, y = (p.z + RH.EYE) * M;
+      const p = game.players[eye.id], M = RH.M, x = p.x * M, z = p.y * M, y = (p.z + RH.eyeOf(p)) * M;
       const d = eye.lampDir || (eye.lampDir = new this.THREE.Vector3());
       d.set(0, 0, 0);
       let sum = 0;
@@ -985,6 +985,36 @@
         eye.landed = 0; eye.fallV = 0;
       }
 
+      // Stances. The eye's height is the sim's (shots leave from it); on top of that each change
+      // moves the head the way a body would, a little differently every time: into a crouch it
+      // sinks a touch past and settles, out of one it lifts; getting down to the floor the view
+      // nods towards it and rolls to one side while the gun goes down with the free hand, and
+      // getting back up it tips back. Crawling rocks the view from shoulder to shoulder.
+      if (p.stanceN !== eye.stanceN) {
+        if (eye.stanceN !== undefined && p.alive) {
+          const from = eye.stance | 0, to = p.stance | 0, r = 0.8 + Math.random() * 0.45, sd = Math.random() < 0.5 ? -1 : 1;
+          if (to === 1 && from === 0) { shove(eye.cl, -0.024 * r); shove(eye.cp, -0.012 * r); shove(eye.cr, sd * 0.014 * r); shove(eye.vb, -0.014 * r); shove(eye.vr, -0.045 * r); }
+          else if (to === 0) { shove(eye.cl, 0.012 * r); shove(eye.cp, 0.008 * r); shove(eye.vb, -0.01 * r); shove(eye.cr, sd * 0.006 * r); }
+          else if (to === 1 && from === 2) { shove(eye.cp, 0.016 * r); shove(eye.cr, sd * 0.012 * r); }
+          eye.lowSide = sd; eye.lowR = r;
+        }
+        eye.stanceN = p.stanceN; eye.stance = p.stance;
+      }
+      {
+        const low = p.alive ? p.low || 0 : 0, u = RH.clamp(low - 1, 0, 1);
+        const moving2 = low > 1 && low < 2 && low !== p.stance;
+        const tw = moving2 ? Math.sin(Math.PI * u) : 0, down = p.stance === 2;
+        eye.lowTw = follow(eye.lowTw || 0, tw, 18, dt);
+        eye.lowDown = down ? 1 : -1;
+        eye.prone = follow(eye.prone || 0, smooth(u), 12, dt);
+        // A thump as the chest meets the floor.
+        const flat = low >= 2 && p.stance === 2;
+        if (flat && !eye.flatHit && p.alive) { const r = eye.lowR || 1; shove(eye.cl, -0.016 * r); shove(eye.cp, -0.014 * r); shove(eye.vb, -0.018 * r); shove(eye.kp, 0.04 * r); }
+        eye.flatHit = flat;
+        const crawlWant = eye.prone > 0.8 && p.ground ? RH.clamp(speed / (RH.SPEED * 0.18), 0, 1) : 0;
+        eye.crawl = follow(eye.crawl || 0, crawlWant, crawlWant > (eye.crawl || 0) ? 6 : 4, dt);
+      }
+
       // Shots: kick in the hands and a separate, smaller rock of the camera.
       if (!game.over && p.alive && p.shotAt !== eye.lastShot && game.time - p.shotAt < 0.12) {
         // Each shot a little different: the push back varies by a few percent either way.
@@ -1011,6 +1041,8 @@
       // Draw / put away: the gun swings up from below with a slight overshoot.
       let low = 1 - backOut(eye.raise);
       if (eye.lower > 0) low = Math.max(low, smooth(eye.lower));
+      // Getting down to the floor or up off it: the gun dips while the free hand takes the weight.
+      if (eye.lowTw > 0.01) low = Math.max(low, 0.42 * eye.lowTw * (eye.lowDown > 0 ? 1 : 0.7));
       // Thrown through the air: the gun drops away until the landing.
       if (p.flyT > 0) low = Math.max(low, Math.sin(Math.PI * Math.min(1, (1 - p.flyT / RH.FLIGHT) * 1.15)) * 0.9);
       const loose = 1 - a * 0.85, still = 1 - a * 0.7;
@@ -1020,14 +1052,18 @@
       // The sight line runs through the middle of the screen for every gun.
       const adsY = -gun.sight, adsZ = ADS[vt].z;
       const dash = eye.dash * (1 - a);
+      // Crawling: the gun is pushed forward and drawn back with each pull of the elbows, and rocks.
+      const cph = Math.PI * 2 * (p.stride || 0), crw = (eye.crawl || 0) * (1 - a * 0.6), pr = eye.prone || 0;
+      const lw0 = 0.012 * Math.sin(cph) * crw, lw1 = -0.008 * Math.abs(Math.cos(cph)) * crw - 0.008 * pr, lw2 = 0.02 * Math.cos(cph) * crw;
+      const lw5 = 0.05 * Math.sin(cph) * crw + 0.035 * pr * (1 - a);
       eye.rig.position.set(
-        hipX * (1 - a) + (eye.sx.x + 0.009 * amp * sway - eye.tilt * 0.007 + 0.0012 * br2 * still) * loose + an[0] + eye.kx.x + 0.04 * low - 0.03 * dash,
-        hipY + (adsY - hipY) * a - 0.012 * arc + (eye.sy.x - 0.011 * amp * dipY + 0.0022 * br * still + eye.air * 0.012 + eye.vb.x) * loose + an[1] + eye.ky.x - 0.26 * low - 0.04 * dash,
-        hipZ + (adsZ - hipZ) * a + (eye.fwd * 0.012 + 0.004 * amp * dipY) * loose + an[2] + eye.kz.x + 0.03 * low + 0.03 * dash);
+        hipX * (1 - a) + (eye.sx.x + 0.009 * amp * sway - eye.tilt * 0.007 + 0.0012 * br2 * still) * loose + an[0] + lw0 + eye.kx.x + 0.04 * low - 0.03 * dash,
+        hipY + (adsY - hipY) * a - 0.012 * arc + (eye.sy.x - 0.011 * amp * dipY + 0.0022 * br * still + eye.air * 0.012 + eye.vb.x) * loose + an[1] + lw1 + eye.ky.x - 0.26 * low - 0.04 * dash,
+        hipZ + (adsZ - hipZ) * a + (eye.fwd * 0.012 + 0.004 * amp * dipY) * loose + an[2] + lw2 + eye.kz.x + 0.03 * low + 0.03 * dash);
       eye.rig.rotation.set(
         0.02 * (1 - a) + (eye.sy.x * 1.4 + eye.vr.x + eye.air * 0.03 + 0.004 * br2 * still - 0.012 * amp * dipY) * loose + an[3] + eye.kp.x - 0.85 * low - 0.16 * dash,
         0.11 * (1 - a) + (eye.sx.x * 1.6 + 0.008 * amp * sway) * loose + an[4] + eye.kyw.x + 0.1 * dash,
-        (eye.sx.x * 1.8 + 0.014 * amp * sway - eye.tilt * 0.05) * loose + an[5] + eye.kr.x + 0.06 * arc + 0.35 * low + 0.42 * dash);
+        (eye.sx.x * 1.8 + 0.014 * amp * sway - eye.tilt * 0.05) * loose + an[5] + lw5 + eye.kr.x + 0.06 * arc + 0.35 * low + 0.42 * dash);
       if (eye.brassDue) { eye.brassDue = 0; if (p.alive && BRASS[vt]) this.ejectBrass(eye, vt, gun, a); }
       this.stepBrass(eye, dt);
       // The arms drop out of the sight picture when aiming; hands follow the reload.
@@ -1101,7 +1137,9 @@
         const sc = eye.scopeZ;
         const bx = (Math.sin(t * 0.9) * 0.0006 + Math.sin(t * 2.3) * 0.00015) * sc;
         const by = (Math.sin(t * 1.3 + 0.4) * 0.0005 + amp * dipY * 0.0008) * sc;
-        cam.position.set(p.x * M, (p.z + RH.EYE) * M - dipY * 0.016 * amp + br * 0.0012 * (1 - a) + eye.cl.x, p.y * M);
+        // Crawling rocks the head from shoulder to shoulder with the elbows.
+        const cph = Math.PI * 2 * (p.stride || 0), crw = eye.crawl || 0, ltw = eye.lowTw || 0;
+        cam.position.set(p.x * M, (p.z + RH.eyeOf(p)) * M - dipY * 0.016 * amp + br * 0.0012 * (1 - a) + eye.cl.x - 0.012 * Math.abs(Math.sin(cph)) * crw, p.y * M);
         // The view rides the recoil; the sights go where the shots will.
         // Dazzled by a Fles-Beng the view reels like a drunk; stunned, it trembles; thrown, it tumbles.
         const reel = Math.min(1, p.blind / 2), tremble = p.stun > 0 ? Math.min(1, p.stun * 3) * 0.012 : 0;
@@ -1114,8 +1152,10 @@
         const dRoll = dz * Math.sin(dbeat) * 0.09, dPitch = dz * Math.abs(Math.sin(dbeat)) * 0.04;
         const fk = p.flyT > 0 ? 1 - p.flyT / RH.FLIGHT : 0;
         const tumble = p.flyT > 0 ? smoother(fk) * Math.PI * 2 : 0;
-        cam.rotation.set(pitch + p.punchP + eye.cp.x + by + jx + rx + Math.sin(Math.PI * fk) * 0.25 - dPitch, eye.yaw - p.punchY + eye.cyw.x + bx + jy + ry,
-          eye.roll * (1 - a) + eye.cr.x + 0.0022 * amp * sway + reel * Math.sin(t * 1.7) * 0.07 + tumble + dRoll);
+        // Getting down the view nods towards the floor; getting up it tips back a little.
+        const lowNod = ltw * (eye.lowDown > 0 ? -0.13 : 0.07) * (eye.lowR || 1), lowRoll = ltw * 0.07 * (eye.lowSide || 1) * (eye.lowR || 1);
+        cam.rotation.set(pitch + p.punchP + eye.cp.x + by + jx + rx + Math.sin(Math.PI * fk) * 0.25 - dPitch + lowNod + 0.006 * Math.cos(cph * 2) * crw, eye.yaw - p.punchY + eye.cyw.x + bx + jy + ry + 0.012 * Math.sin(cph) * crw,
+          eye.roll * (1 - a) + eye.cr.x + 0.0022 * amp * sway + reel * Math.sin(t * 1.7) * 0.07 + tumble + dRoll + lowRoll + 0.022 * Math.sin(cph) * crw * (1 - a * 0.7));
         // Made to dance: the camera pulls out in front so you watch yourself, circles slowly to
         // the beat, and comes back in just before the dance ends. Walls push it closer.
         // Down to the bone (the Skeleton Gun): the same camera pulls out lower and closer, to watch

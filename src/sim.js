@@ -86,6 +86,33 @@
   const GRAVITY = 700;
   const PIT_DEPTH = 140;
 
+  // ---- Stances: standing, crouched, lying flat ---------------------------------
+  // p.stance is where the fighter is headed (0 stand, 1 crouch, 2 prone); p.low follows it on its
+  // own clock (0..2, fractions on the way), so the eye, the shots, the hitboxes and the drawn body
+  // all agree on how low the fighter is at any moment. Tab steps down to the floor and back up,
+  // one stance a press: stand, crouch, prone, crouch, stand.
+  const STANCE_EYE = [64, 48, 14];
+  const STANCE_BODY = [74, 58, 24];
+  const STANCE_SPEED = [1, 0.5, 0.22];
+  // Shots stray less the lower and steadier the body, and the kick climbs less.
+  const STANCE_AIM = [1, 0.8, 0.62];
+  const STANCE_KICK = [1, 0.85, 0.68];
+  // Seconds per step: [stand-crouch, crouch-prone] x [going down, coming up]. Getting up is slower.
+  const STANCE_TIME = [[0.2, 0.26], [0.5, 0.62]];
+  const sstep = (t) => t * t * (3 - 2 * t);
+  function lowLerp(tab, low) {
+    low = low > 0 ? (low < 2 ? low : 2) : 0;
+    const i = low < 1 ? 0 : 1, u = sstep(low - i);
+    return tab[i] + (tab[i + 1] - tab[i]) * u;
+  }
+  const eyeOf = (p) => lowLerp(STANCE_EYE, p.low);
+  const bodyOf = (p) => lowLerp(STANCE_BODY, p.low);
+  // Lying down the sights cannot go far up or down.
+  function pitchLimit(p, q) {
+    const k = RH.clamp((p.low || 0) - 1, 0, 1);
+    return RH.clamp(q || 0, -1.3 + 0.75 * k, 1.3 - 0.4 * k);
+  }
+
   // ---- Hitboxes -------------------------------------------------------------
   // Per-part capsules laid over the same skeleton the fighter model is animated with
   // (RH.skeleton, src/skeleton.js), so what you see is what you hit in every pose.
@@ -112,8 +139,8 @@
     ['forearmR', 'elbowR', 'wristR', 3.1, 'limb'],
   ];
   // Everything above fits inside this upright cylinder around the player (broad phase),
-  // a full running stride with the toe out in front included.
-  const HIT_REACH = 40;
+  // a full running stride with the toe out in front included, and the toes of a fighter lying flat.
+  const HIT_REACH = 46; // lying flat the feet reach furthest
 
   // Joint positions as [x, y, z]; accepts {x,y,z} or arrays from the skeleton module.
   const jx = (j) => (j.x !== undefined ? j.x : j[0]);
@@ -192,7 +219,7 @@
   }
 
   // Player fields the pose depends on; the cached hitboxes are rebuilt when any changes.
-  const HB_KEYS = ['x', 'y', 'z', 'aim', 'pitch', 'walk', 'stride', 'vx', 'vy', 'vz', 'ground', 'ads', 'dashT', 'recoil', 'reload', 'alive'];
+  const HB_KEYS = ['x', 'y', 'z', 'aim', 'pitch', 'walk', 'stride', 'vx', 'vy', 'vz', 'ground', 'ads', 'dashT', 'recoil', 'reload', 'alive', 'low', 'stance', 'stanceN'];
 
   // Damage scale for a part kind; headMult is the weapon's headshot multiplier.
   const partMult = (kind, headMult) => (kind === 'head' ? headMult : kind === 'limb' ? LIMB_MULT : 1);
@@ -220,7 +247,7 @@
     return { d: Math.max(0, bd), part: bo && bo.part };
   }
 
-  const blankInput = () => ({ mx: 0, my: 0, aim: 0, pitch: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false, slot1: false, slot2: false });
+  const blankInput = () => ({ mx: 0, my: 0, aim: 0, pitch: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false, slot1: false, slot2: false, stance: false });
 
   class Game {
     constructor(arena, opts) {
@@ -273,6 +300,7 @@
         slow: 0, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fx1: 0, fy1: 0, lag: 0,
         veh: -1, chute: 0, chuteT: 0, seatT: 0, hitBy: -1, hitByT: -99,
         bleedT: 0, bleedBy: -1, bleedTick: 0,
+        stance: 0, stanceDir: 1, stanceHeld: false, low: 0, stanceN: 0,
       }));
       // Machines to drive and fly (the army base; src/vehicles.js).
       if (this.vehInit) this.vehInit();
@@ -350,7 +378,7 @@
       const speed = Math.min(1, RH.hypot(p.vx, p.vy) / SPEED);
       // Standing still and aimed is where shots go true; the first shot after a pause is the truest.
       const still = speed < 0.2 && p.ground;
-      const base = (w.hip * 0.8 + (w.aim - w.hip * 0.8) * p.ads) * (still && p.shots === 0 ? 0.55 : still ? 0.85 : 1);
+      const base = (w.hip * 0.8 + (w.aim - w.hip * 0.8) * p.ads) * (still && p.shots === 0 ? 0.55 : still ? 0.85 : 1) * lowLerp(STANCE_AIM, p.low);
       // Dazzled by a Fles-Beng: shots reel about.
       const reel = (p.blind > 0 ? Math.min(0.09, p.blind * 0.03) : 0) + (this.hz && this.hz.tremor > 0 ? this.hz.tremorK * 0.018 : 0);
       return base + w.move * 0.75 * Math.pow(speed, 1.3) * (1 - p.ads * 0.45) + (p.ground ? 0 : 0.025) + p.bloom * 0.8 * (1 - p.ads * 0.35) + reel;
@@ -470,6 +498,7 @@
       p.bleedT = 0; p.bleedBy = -1; p.bleedTick = 0;
       p.fireHeld = !!p.input.fire; p.jumpHeld = !!p.input.jump;
       p.veh = -1; p.chute = 0;
+      p.stance = 0; p.stanceDir = 1; p.low = 0; p.stanceHeld = !!p.input.stance;
       p.aim = this.outlook(p.x, p.y); p.pitch = 0;
       p.input.aim = p.aim; p.input.pitch = 0;
       this.emit('spawn', { x: p.x, y: p.y, z: 0, id: p.id });
@@ -569,6 +598,7 @@
       // Driving or flying something: the machine does the moving (src/vehicles.js).
       if (p.veh >= 0 && this.stepRider) {
         this.stepRider(p, dt);
+        p.stance = 0; p.stanceDir = 1; p.low = 0; p.stanceHeld = !!inp.stance;
         p.fireHeld = !!inp.fire; p.jumpHeld = !!inp.jump; p.dashHeld = inp.dash; p.reloadHeld = inp.reload;
         p.cycleHeld = inp.cycle; p.slot1Held = inp.slot1; p.slot2Held = inp.slot2;
         return;
@@ -578,6 +608,7 @@
       if (p.chute && this.stepChute) this.stepChute(p, dt);
       // Thrown by a Yaraskyeet: only the eyes move until the landing.
       if (p.flyT > 0) {
+        p.stance = 0; p.stanceDir = 1; p.low = 0; p.stanceHeld = !!inp.stance;
         p.aim = inp.aim; p.pitch = RH.clamp(inp.pitch || 0, -1.3, 1.3);
         this.fly(p, dt);
         p.swapHeld = inp.swap; p.cycleHeld = inp.cycle; p.slot1Held = inp.slot1; p.slot2Held = inp.slot2;
@@ -593,7 +624,7 @@
       p.flash = Math.max(0, p.flash - dt * 4);
       p.recoil = Math.max(0, p.recoil - dt * 6);
       p.aim = inp.aim;
-      p.pitch = RH.clamp(inp.pitch || 0, -1.3, 1.3);
+      p.pitch = inp.pitch = pitchLimit(p, inp.pitch);
       this.stepHands(p, dt);
       this.move(p, dt);
       this.stepWeapon(p, dt);
@@ -608,13 +639,13 @@
       if (p.veh >= 0) { p.aim = p.input.aim; p.pitch = RH.clamp(p.input.pitch || 0, -1.5, 1.5); return []; }
       const inp = p.input, ev = this.events.length, nz = this.noises.length;
       p.aim = inp.aim;
-      p.pitch = RH.clamp(inp.pitch || 0, -1.3, 1.3);
+      p.pitch = pitchLimit(p, inp.pitch);
       p.dashCd = Math.max(0, p.dashCd - dt);
       p.stun = Math.max(0, p.stun - dt);
       p.dance = Math.max(0, p.dance - dt);
       p.bone = Math.max(0, p.bone - dt);
       p.slow = Math.max(0, p.slow - dt);
-      if (p.flyT > 0) { this.fly(p, dt); this.noises.length = nz; return this.events.splice(ev); }
+      if (p.flyT > 0) { p.stance = 0; p.stanceDir = 1; p.low = 0; this.fly(p, dt); this.noises.length = nz; return this.events.splice(ev); }
       const want = inp.ads && p.dashT <= 0 && p.reload <= 0 && !(p.dance > 0) && !(p.bone > 0);
       p.ads = RH.clamp(p.ads + ((want ? 1 : -1) * dt) / WEAPONS[heldType(p)].adsTime, 0, 1);
       this.move(p, dt);
@@ -633,8 +664,12 @@
       let mx = stunned && !shuffle ? 0 : inp.mx, my = stunned && !shuffle ? 0 : inp.my;
       const ml = RH.hypot(mx, my);
       if (ml > 1) { mx /= ml; my /= ml; }
+      this.stepStance(p, dt, p.dance > 0 || p.bone > 0);
+      // Lying down there is no dash; crouched, a dash comes up out of the crouch.
+      const flat = p.low > 1.05;
+      if (inp.dash && !p.dashHeld && p.dashCd <= 0 && !stunned && !flat && p.stance > 0) { p.stance = 0; p.stanceDir = 1; }
 
-      if (inp.dash && !p.dashHeld && p.dashCd <= 0 && !stunned) {
+      if (inp.dash && !p.dashHeld && p.dashCd <= 0 && !stunned && !flat) {
         const dx = ml > 0.1 ? mx : Math.cos(p.aim);
         const dy = ml > 0.1 ? my : Math.sin(p.aim);
         const l = RH.hypot(dx, dy) || 1;
@@ -649,6 +684,11 @@
       else p.jumpBuf = Math.max(0, p.jumpBuf - dt);
       p.jumpHeld = !!inp.jump;
       p.coyote = p.ground ? COYOTE : Math.max(0, p.coyote - dt);
+      // Jump: crouched, straight up out of it; lying down, it only gets the fighter back on their feet.
+      if (p.jumpBuf > 0 && !stunned && p.stance > 0) {
+        if (flat) p.jumpBuf = 0;
+        p.stance = 0; p.stanceDir = 1;
+      }
       if (p.jumpBuf > 0 && !stunned && (p.ground || (p.coyote > 0 && p.vz <= 0))) {
         p.vz = JUMP; p.ground = false; p.jumpBuf = 0; p.coyote = 0;
         this.emit('jump', { x: p.x, y: p.y, z: p.z, id: p.id });
@@ -662,7 +702,9 @@
         const sp = SPEED * 1.05 + (DASH_SPEED - SPEED * 1.05) * k * k * (3 - 2 * k);
         p.vx = p.dashX * sp; p.vy = p.dashY * sp;
       } else {
-        const slow = (p.charge > 0 ? 0.6 : 1) * (p.slow > 0 ? 0.55 : 1) * (p.dance > 0 ? 0.32 : 1) * (1 - (1 - WEAPONS[heldType(p)].adsMove) * p.ads);
+        // Mid-way between crouch and prone the body is busy getting down or up: barely any way on.
+        const tween = p.low > 1 && p.low < 2 && p.low !== p.stance ? 1 - 0.7 * Math.sin(Math.PI * (p.low - 1)) : 1;
+        const slow = lowLerp(STANCE_SPEED, p.low) * tween * (p.charge > 0 ? 0.6 : 1) * (p.slow > 0 ? 0.55 : 1) * (p.dance > 0 ? 0.32 : 1) * (1 - (1 - WEAPONS[heldType(p)].adsMove) * p.ads);
         const tx = mx * SPEED * slow, ty = my * SPEED * slow;
         // In the air with no keys held, momentum carries; keys steer gently.
         if (p.ground || ml > 0.1) {
@@ -684,13 +726,58 @@
       // Stride phase (0..1) for the shared skeleton, integrated here so the drawn legs and the
       // leg hitboxes step together, and a change of pace never makes the legs jump.
       const amp = Math.min(1.4, RH.hypot(p.vx, p.vy) / SPEED), ga = RH.clamp((amp - 0.35) / 0.6, 0, 1);
-      p.stride = ((p.stride || 0) + moved / (RH.skeleton && RH.skeleton.cycleOf ? RH.skeleton.cycleOf(amp) : 70 + 54 * ga * ga * (3 - 2 * ga))) % 1;
+      p.stride = ((p.stride || 0) + moved / (RH.skeleton && RH.skeleton.cycleOf ? RH.skeleton.cycleOf(amp, p.low) : 70 + 54 * ga * ga * (3 - 2 * ga))) % 1;
       if (p.ground && Math.floor(p.walk / 62) !== before && p.dashT <= 0) {
         // Creeping with the sights up is quieter than running.
         const pace = Math.min(1, moved / Math.max(1e-6, dt) / SPEED);
         this.emit('step', { x: p.x, y: p.y, z: p.z, id: p.id, pace, foot: Math.floor(p.walk / 62) & 1 });
-        this.noise(p.x, p.y, p.id, pace < 0.7 ? 200 : 340);
+        this.noise(p.x, p.y, p.id, p.low > 1.5 ? 110 : pace < 0.7 ? 200 : 340);
       }
+    }
+
+    // Tab: down a stance, or back up one. Standing it goes crouch, then prone; lying down, crouch,
+    // then stand. Getting up needs headroom: under something low the body rises only as far as fits
+    // and comes the rest of the way up once out from under it.
+    stepStance(p, dt, busy) {
+      const inp = p.input;
+      const press = !!inp.stance && !p.stanceHeld;
+      p.stanceHeld = !!inp.stance;
+      if (busy) { p.stance = 0; p.stanceDir = 1; }
+      else if (press && p.ground) {
+        const from = p.stance | 0;
+        const to = from === 0 ? 1 : from === 2 ? 1 : p.stanceDir > 0 ? 2 : 0;
+        if (to === 1) p.stanceDir = from === 0 ? 1 : -1;
+        p.stance = to;
+        p.stanceN = ((p.stanceN | 0) + 1) % 4096;
+        this.emit('stance', { x: p.x, y: p.y, z: p.z, id: p.id, from, to, n: p.stanceN });
+        this.noise(p.x, p.y, p.id, from === 2 || to === 2 ? 240 : 150);
+      }
+      if (p.low === undefined) p.low = 0;
+      let tgt = p.stance | 0;
+      if (tgt < p.low) {
+        const room = this.headroom(p);
+        if (room < Infinity) {
+          while (tgt < 2 && lowLerp(STANCE_BODY, tgt) > room - 2) tgt++;
+          tgt = Math.min(tgt, Math.max(p.low, p.stance));
+        }
+      }
+      if (p.low !== tgt) {
+        const down = tgt > p.low, seg = (down ? p.low : p.low - 1e-6) < 1 ? 0 : 1;
+        const rate = 1 / STANCE_TIME[seg][down ? 0 : 1];
+        p.low = down ? Math.min(tgt, p.low + rate * dt) : Math.max(tgt, p.low - rate * dt);
+      }
+    }
+
+    // Free height over the fighter's feet: the underside of the lowest raised thing above them.
+    headroom(p) {
+      let room = Infinity;
+      const R = RH.PLAYER_R * 0.8;
+      for (const o of this.solids()) {
+        if (o.dead || !(o.base > p.z + 4)) continue;
+        if (RH.circleTouches ? !RH.circleTouches(p.x, p.y, R, o) : !(o.circle ? RH.hypot(p.x - o.x, p.y - o.y) < o.r : RH.pointInPts(p.x, p.y, o.pts))) continue;
+        room = Math.min(room, o.base - p.z);
+      }
+      return room;
     }
 
     // Switching, reloading, sights and recoil settling.
@@ -743,7 +830,7 @@
         meeuw: [1, 1, 0.5, 1, 1.4, 1.2],
       };
       const k = KICK[type] || KICK.pistol, n = p.shots;
-      const steady = (1 - 0.35 * p.ads) * (p.ground ? 1 : 1.25);
+      const steady = (1 - 0.35 * p.ads) * (p.ground ? 1 : 1.25) * lowLerp(STANCE_KICK, p.low);
       const up = n < k[3] ? k[0] : k[1];
       // Before the sway a slight lean right; after it, a slow side to side.
       const side = (n < k[3] ? 0.25 : Math.cos((n - k[3]) * k[4]) * k[2]) + (this.rand() - 0.5) * k[5];
@@ -758,7 +845,7 @@
       let floor = 0, ceiling = Infinity;
       for (const o of this.solids()) {
         if (o.dead) continue;
-        const raised = o.base > 0 && o.base >= p.z + BODY - 8;
+        const raised = o.base > 0 && o.base >= p.z + bodyOf(p) - 8;
         if (!raised && (o.height > p.z + 8 || o.height > 44)) continue;
         const b = o.bbox;
         if (p.x < b[0] || p.x > b[2] || p.y < b[1] || p.y > b[3]) continue;
@@ -769,7 +856,7 @@
       p.vz -= GRAVITY * dt;
       p.z += p.vz * dt;
       // A jump under a lintel stops at its underside.
-      if (p.vz > 0 && p.z + BODY > ceiling) { p.z = ceiling - BODY; p.vz = 0; }
+      if (p.vz > 0 && p.z + bodyOf(p) > ceiling) { p.z = ceiling - bodyOf(p); p.vz = 0; }
       if (p.z <= floor) {
         if (!p.ground && p.vz < -120) {
           this.emit('land', { x: p.x, y: p.y, z: floor, id: p.id, v: -p.vz });
@@ -780,7 +867,7 @@
     }
 
     collide(p) {
-      const R = RH.PLAYER_R;
+      const R = RH.PLAYER_R, top = p.z + bodyOf(p);
       const hw = this.arena.w / 2 - R, hh = this.arena.h / 2 - R;
       for (let pass = 0; pass < 3; pass++) {
         let hit = false;
@@ -788,7 +875,7 @@
           for (let i = 0; i < list.length; i++) {
             const o = list[i];
             // Raised solids only stop a body whose head reaches them.
-            if (o.move && !o.dead && o.height > p.z + 6 && !(o.base >= p.z + BODY) && RH.pushOut(p, R, o)) hit = true;
+            if (o.move && !o.dead && o.height > p.z + 6 && !(o.base >= top) && RH.pushOut(p, R, o)) hit = true;
           }
         }
         if (this.vehPush && this.vehPush(p)) hit = true;
@@ -877,7 +964,7 @@
       p.invuln = 0;
       p.shotAt = this.time;
       p.shotType = type;
-      const eye = p.z + EYE;
+      const eye = p.z + eyeOf(p);
       // Two guns fire in turn, one from each hand.
       // Each barrel is turned in a touch so both meet the sight line at the gun's best range.
       let sx = p.x, sy = p.y, conv = 0;
@@ -916,7 +1003,7 @@
       const n = kaahN(held), spread = this.spreadOf(p);
       p.cool = Math.min(0, p.cool) + w.rate;
       p.recoil = 1; p.invuln = 0; p.shotAt = this.time; p.shotType = 'meeuw';
-      const eye = p.z + EYE;
+      const eye = p.z + eyeOf(p);
       const a = p.aim + p.punchY + (this.rand() - 0.5) * 2 * spread, q = Math.min(1.4, p.pitch + p.punchP + (this.rand() - 0.5) * 2 * spread + 0.02);
       const sp = w.speed * (1 - n * 0.004), ch = Math.cos(q) * sp;
       this.projectiles.push({
@@ -967,7 +1054,7 @@
     }
 
     fireKnol(p, w) {
-      const a = p.aim + p.punchY, q = p.pitch + p.punchP, eye = p.z + EYE;
+      const a = p.aim + p.punchY, q = p.pitch + p.punchP, eye = p.z + eyeOf(p);
       p.cool = 0.5;
       p.recoil = 1;
       p.invuln = 0;
@@ -1067,7 +1154,7 @@
       p.shotAt = this.time; p.shotType = 'ray';
       const yaw = p.aim + p.punchY, up = p.pitch + p.punchP, ch = Math.cos(up);
       const ux = Math.cos(yaw) * ch, uy = Math.sin(yaw) * ch, uz = Math.sin(up);
-      const x1 = p.x, y1 = p.y, z1 = p.z + EYE;
+      const x1 = p.x, y1 = p.y, z1 = p.z + eyeOf(p);
       const ex = x1 + ux * w.range, ey = y1 + uy * w.range, ez = z1 + uz * w.range;
       const skip = new Set();
       let end = 1;
@@ -1296,7 +1383,7 @@
       p.shotAt = this.time; p.shotType = 'yeet';
       const yaw = p.aim + p.punchY, up = p.pitch + p.punchP, ch = Math.cos(up);
       const ux = Math.cos(yaw) * ch, uy = Math.sin(yaw) * ch, uz = Math.sin(up);
-      const x1 = p.x, y1 = p.y, z1 = p.z + EYE;
+      const x1 = p.x, y1 = p.y, z1 = p.z + eyeOf(p);
       const wall = this.raycast3(x1, y1, z1, x1 + ux * w.range, y1 + uy * w.range, z1 + uz * w.range);
       let end = wall ? wall.t * w.range : w.range;
       let caught = false;
@@ -1377,7 +1464,7 @@
       (this.discos || (this.discos = [])).push({ x, y, z: bz, t: w.disco, owner });
       for (const p of this.players) {
         if (!p.alive || p.id === owner || p.flyT > 0 || (this.shielded && this.shielded(p))) continue;
-        const ex = p.x, ey = p.y, ez = p.z + EYE * 0.6;
+        const ex = p.x, ey = p.y, ez = p.z + eyeOf(p) * 0.6;
         const d = Math.sqrt((ex - x) * (ex - x) + (ey - y) * (ey - y) + (ez - bz) * (ez - bz));
         if (d > w.danceR) continue;
         if (d > 40 && !this.clear3(x, y, bz, ex, ey, ez)) continue;
@@ -1407,7 +1494,7 @@
         for (const p of this.players) {
           if (!p.alive || p.id === c.owner || p.dance > 0 || p.flyT > 0 || (this.shielded && this.shielded(p))) continue;
           if (RH.hypot(p.x - c.x, p.y - c.y) > w.danceR * 0.75) continue;
-          if (!this.clear3(c.x, c.y, c.z, p.x, p.y, p.z + EYE * 0.6)) continue;
+          if (!this.clear3(c.x, c.y, c.z, p.x, p.y, p.z + eyeOf(p) * 0.6)) continue;
           this.startDance(p, w.dance + this.rand() * (w.danceMax - w.dance) * 0.5, c.owner);
         }
       }
@@ -1422,7 +1509,7 @@
       (this.clouds || (this.clouds = [])).push({ x, y, z: Math.max(30, z), t: w.cloud, owner });
       for (const p of this.players) {
         if (!p.alive || (this.shielded && this.shielded(p))) continue;
-        const ex = p.x, ey = p.y, ez = p.z + EYE;
+        const ex = p.x, ey = p.y, ez = p.z + eyeOf(p);
         const d = Math.sqrt((ex - x) * (ex - x) + (ey - y) * (ey - y) + (ez - z) * (ez - z));
         if (d > w.flash) continue;
         if (d > 50 && !this.clear3(x, y, z, ex, ey, ez)) continue;
@@ -1617,5 +1704,5 @@
     }
   }
 
-  Object.assign(RH, { kaahReach, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, LOOT, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, PIT_DEPTH, LIMB_MULT, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
+  Object.assign(RH, { kaahReach, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, LOOT, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, PIT_DEPTH, LIMB_MULT, eyeOf, bodyOf, STANCE_EYE, STANCE_BODY, STANCE_SPEED, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
 })(globalThis.RH = globalThis.RH || {});

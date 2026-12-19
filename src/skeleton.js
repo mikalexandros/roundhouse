@@ -36,7 +36,8 @@
   // Gait timing shared with the sim (which integrates p.stride with the same cycle):
   // cycle is the distance of one full stride (two steps), stance the planted fraction.
   // A run has a real flight phase (stance under half), so the legs never split wide.
-  const cycleOf = (amp) => 36 + 94 * smooth(0.25, 0.95, amp);
+  // Lying down the crawl has a slow cycle of its own.
+  const cycleOf = (amp, low) => { const k = clamp((low || 0) - 1, 0, 1); return (36 + 94 * smooth(0.25, 0.95, amp)) * (1 - k) + 74 * k; };
   const stanceOf = (run) => 0.6 - 0.36 * run;
   // The planted foot lands this fraction of the stance ahead of the hip (more travel behind,
   // where the heel peels up and lengthens the leg).
@@ -88,7 +89,7 @@
     d.rel = rel;
     if (Math.abs(rel) > Math.PI * 0.62) rel = wrap(rel + Math.PI);
     d.legYaw = clamp(rel * 0.75, -0.95, 0.95) * d.move;
-    d.cycle = cycleOf(d.amp);
+    d.cycle = cycleOf(d.amp, p.low);
     // The sim integrates the stride phase (p.stride) with this same cycle; older states fall back to walk.
     d.phase = p.stride !== undefined ? p.stride : (((p.walk || 0) / d.cycle) % 1 + 1) % 1;
     d.air = p.ground === false ? 1 : 0;
@@ -123,6 +124,60 @@
     d.danceK = danceK(p);
     d.danceT = d.danceK > 0 ? Math.max(0, (p.danceLen || 0) - p.dance) : 0;
     d.danceM = p.danceMove | 0;
+    stanceShape(d, p);
+    return d;
+  }
+
+  // ---------- stances ----------
+  // A small integer hash, the same on every machine (no Math.sin), for picking variants.
+  const ihash = (a) => {
+    a = (a ^ 61) ^ (a >>> 16); a = (a + (a << 3)) | 0; a ^= a >>> 4;
+    a = Math.imul(a, 0x27d4eb2d); a ^= a >>> 15;
+    return (a >>> 0) / 4294967296;
+  };
+  const vary = (n, id, k) => ihash((n * 7919 + id * 104729 + k * 15485) | 0);
+  const bump = (u, a, b) => { const t = clamp((u - a) / (b - a), 0, 1); return Math.sin(Math.PI * t); };
+  // Getting down to the floor, three ways (progress u 0..1), and back up, two ways (t 0..1).
+  // Each is a set of timings for the parts of the body, so the order things happen in differs:
+  // flat (the torso tips forward), legs (they slide out behind), hips (the pelvis sinks to the
+  // floor), brace (the free hand goes down to the floor), knees (a stop on both knees).
+  const DOWN = [
+    // Hand down first, the body lowered onto it, then the legs go out behind.
+    (u, o) => { o.flat = smooth(0.08, 0.72, u); o.legsBack = smooth(0.35, 1, u); o.hipsDown = smooth(0.3, 0.95, u); o.brace = bump(u, 0.04, 0.82); o.knees = bump(u, 0, 0.6) * 0.45; },
+    // Down onto both knees, then forward onto the hand and out flat.
+    (u, o) => { o.knees = bump(u, 0, 0.78); o.hipsDown = smooth(0.45, 1, u); o.flat = smooth(0.32, 0.9, u); o.legsBack = smooth(0.5, 1, u); o.brace = bump(u, 0.3, 0.9) * 0.85; },
+    // A quick drop: tips straight forward with the legs kicking back at once.
+    (u, o) => { o.flat = smooth(0, 0.58, u); o.legsBack = smooth(0.1, 0.8, u); o.hipsDown = smooth(0.18, 0.82, u); o.brace = bump(u, 0.08, 0.7); o.knees = 0; },
+  ];
+  const UP = [
+    // A push-up: the arms lift the chest, then the legs come in under and the hips rise.
+    (t, o) => { o.flat = 1 - smooth(0.04, 0.62, t); o.brace = bump(t, 0, 0.6); o.legsBack = 1 - smooth(0.28, 0.85, t); o.hipsDown = 1 - smooth(0.35, 1, t); o.knees = bump(t, 0.3, 0.95) * 0.5; },
+    // Knees first: the legs draw up under the body, up onto the knees, then the chest comes up.
+    (t, o) => { o.legsBack = 1 - smooth(0, 0.5, t); o.knees = bump(t, 0, 0.8); o.hipsDown = 1 - smooth(0.25, 0.85, t); o.flat = 1 - smooth(0.3, 0.95, t); o.brace = bump(t, 0.1, 0.72) * 0.6; },
+  ];
+  // Shape drivers from the stance (all 0..1): crouch, kneelK (resting on the right knee in a
+  // crouch, the gait takes it off), flat, legsBack, hipsDown, brace, knees, drawUp (lying, the
+  // right leg drawn up to the side) and lowSide (+1/-1, which way a variant leans).
+  function stanceShape(d, p) {
+    const low = clamp(p.low || 0, 0, 2), n = p.stanceN | 0, id = p.id | 0;
+    const up = (p.stance | 0) < low;
+    d.low = low;
+    d.crouch = smooth(0, 1, Math.min(low, 1));
+    d.flat = d.legsBack = d.hipsDown = d.brace = d.knees = 0;
+    d.kneelK = 0;
+    d.lowSide = vary(n, id, 4) < 0.5 ? -1 : 1;
+    // Which crouch this is: a low squat on both feet, or down on the right knee.
+    const kneel = vary(n, id, 0) < 0.5;
+    if (low <= 1) { d.kneelK = kneel ? smooth(0.55, 1, low) : 0; }
+    else {
+      const u = low - 1;
+      if (p.stance === 2 || p.stance === 1 && !up) DOWN[Math.floor(vary(n, id, 1) * 3) % 3](u, d);
+      else UP[Math.floor(vary(n, id, 2) * 2) % 2](1 - u, d);
+      if (low >= 2) { d.flat = d.legsBack = d.hipsDown = 1; d.brace = d.knees = 0; }
+      // Coming up onto a kneeling crouch, the right knee stays down at the end.
+      if (up && kneel) d.kneelK = 1 - smooth(0, 0.45, u);
+    }
+    d.drawUp = vary(n, id, 3) < 0.55 ? 1 : 0;
     return d;
   }
 
@@ -223,10 +278,14 @@
       // Early swing keeps the rolled-up heel, so the ankle never drops at toe-off.
       roll = 1 - smooth(0, 0.3, t);
     }
-    // Idle: a relaxed shooting stance, right foot back.
-    const idleF = side > 0 ? -4.2 : 2.6, idleR = side * 5.6;
-    const gaitR = side * (4.6 - 1.4 * run);
+    // Idle: a relaxed shooting stance, right foot back; crouched the feet spread a little wider
+    // and the back heel comes up. A crouched walk keeps the feet low and a touch wider.
+    const cr = d.crouch || 0;
+    const idleF = (side > 0 ? -4.2 - 1.6 * cr : 2.6 + 2.4 * cr), idleR = side * (5.6 + 1.2 * cr);
+    const gaitR = side * (4.6 - 1.4 * run + 1.3 * cr);
     let fF = idleF * (1 - m) + off * mf * m, fR = idleR * (1 - m) + (gaitR + off * mr) * m;
+    lift *= 1 - 0.45 * cr;
+    if (side > 0) toePitch += 0.32 * cr * (1 - m);
     let fZ = lift * m;
     // Turn-on-the-spot shuffle: a little lift when the feet re-align.
     if (d.shuffle) fZ += Math.max(0, Math.sin(Math.PI * clamp(d.shuffle * 2 - (side > 0 ? 0 : 1), 0, 1))) * 3;
@@ -256,8 +315,32 @@
       fZ += ((R.footLen - 1) * sp - (R.ankle - 1.2) * (1 - cp)) * k;
       fF += ((R.footLen - 1) * (1 - cp) + (R.ankle - 1.2) * sp) * k;
     }
-    // Rotate by the leg yaw (the leg frame) about the pelvis.
-    const ly = d.legYaw + d.stanceYaw, cy = Math.cos(ly), sy = Math.sin(ly);
+    // Low stances: each pulls the foot to its own spot, blended over what the gait wants.
+    // pole: where the knee points, in the body frame (null keeps the gait's own).
+    const lb = d.legsBack || 0, kn = (d.knees || 0) * (1 - lb), kl = (d.kneelK || 0) * (1 - m) * (1 - lb);
+    let pF = 0, pR = 0, pZ = 0, pw = 0;
+    const blendTo = (k, F, Rr, Z, tp, kf, kr, kz) => {
+      if (k <= 0) return;
+      fF += (F - fF) * k; fR += (Rr - fR) * k; fZ += (Z - fZ) * k; toePitch += (tp - toePitch) * k;
+      pF += kf * k; pR += kr * k; pZ += kz * k; pw += k;
+    };
+    // On one knee: the right knee on the floor with the toes tucked under, the left foot forward.
+    if (side > 0) blendTo(kl, -14, 5.2, 2.6, 1.15, 0.55, 0.12, -0.85);
+    else blendTo(kl, 9.5, -6.5, 0, 0, 1, -0.1, 0.25);
+    // On both knees, toes tucked.
+    blendTo(kn, -12.5, side * 6, 2.4, 1.15, 0.55, side * 0.15, -0.85);
+    // Lying flat on the toes, heels out; often the right leg drawn up to the side. Crawling, the
+    // legs take turns drawing up and pushing back.
+    if (lb > 0) {
+      const crawl = m * (d.hipsDown || 0);
+      const swing = 0.5 + 0.5 * Math.sin(Math.PI * 2 * d.phase + (side > 0 ? 0 : Math.PI));
+      const draw = ((side > 0 ? (d.drawUp || 0) : 0) * (1 - crawl) + swing * crawl * 0.85);
+      const F0 = -37 - 2.5 * Math.cos(Math.PI * 2 * d.phase + (side > 0 ? 0 : Math.PI)) * crawl;
+      const F = F0 + (-22 - F0) * draw, Rr = side * (7.5 + 9.5 * draw), Z = 3 - 3 * draw, tp = 1.45 - 1.2 * draw;
+      blendTo(lb, F, Rr, Z, tp, 0.25 * draw, side * (0.35 + 0.65 * draw), -1 + 0.85 * draw);
+    }
+    // Rotate by the leg yaw (the leg frame) about the pelvis. Lying down the legs go with the body.
+    const ly = (d.legYaw + d.stanceYaw) * (1 - lb), cy = Math.cos(ly), sy = Math.sin(ly);
     const ax = fF * cy - fR * sy, ay = fF * sy + fR * cy;
     set(ankle, ax, ay, R.ankle + fZ);
     // Foot forward axis, toes turned out a little at rest.
@@ -267,11 +350,26 @@
     set(footF[0], cfy * cp, sfy * cp, -sp);
     set(footF[2], 0, 0, 1);
     basisFU(footF, footF[0], set(T[19], sfy * 0 + sp * cfy, sp * sfy, cp));
-    // Knee pole: forward in the leg frame, a touch outwards.
-    set(pole, Math.cos(ly + side * 0.12), Math.sin(ly + side * 0.12), 0.15);
+    // Knee pole: forward in the leg frame, a touch outwards (crouched, the knees open a little more).
+    const po = side * (0.12 + 0.18 * cr);
+    set(pole, Math.cos(ly + po), Math.sin(ly + po), 0.15);
+    if (pw > 0) {
+      const k = Math.min(1, pw), w = 1 / pw;
+      pole[0] += (pF * w - pole[0]) * k; pole[1] += (pR * w - pole[1]) * k; pole[2] += (pZ * w - pole[2]) * k;
+      norm(pole, pole);
+    }
     ik(knee, ankle, hip, ankle, R.thigh, R.shin, pole);
     // Toe from the ankle along the foot.
     place(toe, ankle, footF, R.footLen - 1, 0, -R.ankle + 1.2);
+    // Low stances bend the legs hard: nothing goes through the floor. A toe dug in lifts the
+    // foot; a knee driven under it swings forward and up instead.
+    const dig = 0.7 - toe[2];
+    if (dig > 0) { ankle[2] += dig; toe[2] += dig; ik(knee, ankle, hip, ankle, R.thigh, R.shin, pole); }
+    for (let it = 0; it < 4 && knee[2] < 2.4; it++) {
+      pole[0] += (Math.cos(ly) - pole[0]) * 0.45; pole[1] += (Math.sin(ly) - pole[1]) * 0.45; pole[2] += (0.6 - pole[2]) * 0.45;
+      norm(pole, pole);
+      ik(knee, ankle, hip, ankle, R.thigh, R.shin, pole);
+    }
   }
 
   // ---------- Booget bomb dances ----------
@@ -390,6 +488,12 @@
     const q = d.pitch, m = d.move, run = smooth(0.35, 0.95, d.amp);
     const puff = d.puff || 0, breathe = Math.sin(d.breathe || 0) * (1 + 2.6 * puff);
     const shift = d.shift || 0, ins = d.inspect || 0, swY = d.swayY || 0, swP = d.swayP || 0;
+    // Stance shape (see stanceShape): crouch, kneeling, both knees, lying flat and crawling.
+    const cr = d.crouch || 0, pf = d.flat || 0, lb = d.legsBack || 0, hd = d.hipsDown || 0, kn = d.knees || 0;
+    const kl = (d.kneelK || 0) * (1 - m) * (1 - lb), side0 = d.lowSide || 1;
+    const crawl = lb * hd * m, cph = Math.PI * 2 * d.phase, cs = Math.sin(cph), cc = Math.cos(cph);
+    // Lying down, the run and the sights stop bending the body.
+    const up1 = 1 - Math.max(pf, hd);
 
     // Pelvis: dips at each foot strike when running, lowers in a shooting crouch.
     const ph2 = d.phase * 2 % 1;
@@ -404,19 +508,31 @@
     const stw = Math.sin((d.stunT || 0) * 5.3), stw2 = Math.sin((d.stunT || 0) * 8.1 + 1);
     const bk = (d.blindK || 0) * (1 - dk) * (1 - fl), hk = (d.hurtK || 0) * (1 - dk) * (1 - fl);
     const bsw = Math.sin((d.stunT || 0) * 1.7);
-    const pelvisZ = -2.2 * sk - 0.8 * bk - 1.1 * hk + (DP.lift - DP.pz) * dk + R.pelvis - 0.9 * (1 - d.air) - 1.0 * run * m - 0.6 * d.ads - d.squat + bob - 0.6 * d.air;
+    let pelvisZ = -2.2 * sk - 0.8 * bk - 1.1 * hk + (DP.lift - DP.pz) * dk + R.pelvis - 0.9 * (1 - d.air) - (1.0 * run * m + 0.6 * d.ads) * up1 - d.squat + bob * (1 - 0.55 * cr) - 0.6 * d.air;
+    // Crouched the hips sink over the heels (a little lower still on one knee); on both knees
+    // they sit up over them; lying down the pelvis rests on the floor and sways with the crawl.
+    pelvisZ -= 14.5 * cr + 2.6 * kl;
+    pelvisZ += (2.5 - 0.5 * cr) * kn * (1 - hd);
+    pelvisZ += (7.2 + Math.abs(cs) * 0.8 * crawl - pelvisZ) * hd;
     const swingSide = Math.sin(Math.PI * 2 * d.phase);
     const H = HOLD[d.type] || HOLD.smg;
     // Long guns blade the chest: the left shoulder comes forward to reach the fore-end.
     const tw = d.flinchY + H.twist * (1 - 0.35 * m) * (1 - 0.5 * d.air);
-    frame(FP, d.legYaw * 0.55 + d.stanceYaw * 0.6 + tw * 0.25 + swingSide * 0.12 * m * (1 - d.air) + DP.py * dk, d.lean * 0.45 + d.squat * 0.012, d.roll * 0.3 + swingSide * 0.035 * m + DP.pr * dk + shift * 0.06);
+    frame(FP, (d.legYaw * 0.55 + d.stanceYaw * 0.6 + swingSide * 0.12 * m * (1 - d.air)) * (1 - lb) + tw * 0.25 + DP.py * dk + 0.16 * cs * crawl + 0.12 * kl,
+      d.lean * 0.45 * up1 + d.squat * 0.012 + 0.2 * cr * (1 - kn) - 0.1 * kn + 1.42 * (0.45 * pf + 0.55 * lb),
+      (d.roll * 0.3 + swingSide * 0.035 * m) * up1 + DP.pr * dk + shift * 0.06 + 0.1 * cc * crawl + 0.05 * kl);
     // Weight on one leg: the hips slide over that foot and drop a touch on the free side.
-    const pelvis = set(out.pelvis, 0, shift * 1.3, pelvisZ - Math.abs(shift) * 0.35);
+    // Lying, the pelvis sits back of the feet's spot so the body lies across it.
+    const pelvis = set(out.pelvis, -1.5 * kl - 4 * hd, shift * 1.3 + 1.4 * cs * crawl, pelvisZ - Math.abs(shift) * 0.35);
     // Spine and chest: lean into motion, face the aim, look up and down partly with the back.
     // Dancing, the gun's aim no longer bends the back: the dance does.
     const qb = q * (1 - dk);
-    frame(FS, d.legYaw * 0.2 + tw * 0.55 + (DP.py + DP.cy * 0.4) * dk, d.lean * 0.8 + 0.03 - qb * 0.12 + d.flinchP * 0.6 + DP.cp * 0.4 * dk + 0.1 * sk - 0.25 * fl + 0.06 * bk + 0.07 * hk, d.roll * 0.7 + d.flinchR * 0.6 + (DP.pr + DP.cr * 0.4) * dk + 0.06 * stw * sk - shift * 0.07);
-    frame(FC, tw * (1 - dk) + (DP.py + DP.cy) * dk + swY * 0.3, d.lean + 0.06 - qb * 0.28 + d.flinchP + breathe * 0.01 + d.ads * 0.04 + ins * 0.05 + DP.cp * dk + 0.14 * sk - 0.2 * fl + 0.13 * bk + 0.1 * hk, d.roll + d.flinchR - d.ads * 0.03 + (DP.pr + DP.cr) * dk + 0.1 * stw * sk + 0.08 * bsw * bk + 0.04 * hk - shift * 0.05);
+    // Crouched the back rounds forward over the knees (each crouch a little differently); on both
+    // knees it straightens; lying it tips forward until the chest is propped on the elbows, and
+    // the sights lift the chest. A crawl rolls the shoulders from side to side.
+    const lowLean = cr * (0.2 + 0.06 * side0) * (1 - kn) - 0.12 * kn;
+    frame(FS, (d.legYaw * 0.2) * (1 - lb) + tw * 0.55 + (DP.py + DP.cy * 0.4) * dk - 0.1 * cs * crawl, d.lean * 0.8 * up1 + 0.03 - qb * 0.12 * (1 + pf) + d.flinchP * 0.6 + DP.cp * 0.4 * dk + 0.1 * sk - 0.25 * fl + 0.06 * bk + 0.07 * hk + lowLean + 1.34 * pf, d.roll * 0.7 * up1 + d.flinchR * 0.6 + (DP.pr + DP.cr * 0.4) * dk + 0.06 * stw * sk - shift * 0.07 - 0.08 * cc * crawl);
+    frame(FC, tw * (1 - dk) + (DP.py + DP.cy) * dk + swY * 0.3 - 0.06 * cs * crawl, d.lean * up1 + 0.06 - qb * 0.28 * (1 + 0.6 * pf) + d.flinchP + breathe * 0.01 * (1 - 0.5 * pf) + d.ads * 0.04 * up1 + ins * 0.05 + DP.cp * dk + 0.14 * sk - 0.2 * fl + 0.13 * bk + 0.1 * hk + lowLean * 0.5 + 1.16 * pf, d.roll * up1 + d.flinchR - d.ads * 0.03 + (DP.pr + DP.cr) * dk + 0.1 * stw * sk + 0.08 * bsw * bk + 0.04 * hk - shift * 0.05 - 0.1 * cc * crawl + 0.05 * side0 * (d.brace || 0));
     const chest = place(out.chest, pelvis, FS, 0, 0, R.chest - R.pelvis);
     const neck = place(out.neck, chest, FC, 0.4, 0, R.neck - R.chest + breathe * 0.12);
     // Head follows the aim, cants onto the stock when aiming.
@@ -426,6 +542,12 @@
     // Blinded, the head turns aside from the glare and sways, looking for a way out of it.
     frame(FH, d.flinchY * 0.4 + (d.lookY || 0) * (1 - dk) - ins * 0.12 + (DP.py + DP.cy + DP.hy) * dk + 0.2 * stw2 * sk + (0.45 + 0.25 * bsw) * bk, hp * (1 - dk) + DP.hp * dk, d.ads * 0.12 + d.flinchR * 0.8 + d.cant + DP.hr * dk + 0.25 * stw * sk);
     place(out.head, neck, FH, 0.9, 0.35 * d.ads, R.head - R.neck);
+    // Lying, the chin comes forward off the chest instead of the head sitting straight over the
+    // neck (which would stack it like a periscope).
+    if (pf > 0) {
+      const hh = out.head, fwd = place(T[9], neck, FC, 0, 0.35 * d.ads, 5.4), k = pf * 0.65;
+      hh[0] += (fwd[0] - hh[0]) * k; hh[1] += (fwd[1] - hh[1]) * k; hh[2] += (fwd[2] + 2.6 - hh[2]) * k;
+    }
 
     // Hips and legs.
     for (let si = 0; si < 2; si++) {
@@ -447,10 +569,11 @@
     const fw = Math.PI * 2 * 1.7 * (d.flailT || 0);
     // Inspected, the gun comes in and up and rolls over onto its side to be looked at.
     frame(FA, d.flinchY * 0.4 + 0.25 * Math.sin(fw * 0.6) * fl + swY - ins * 0.35, (-q - kick * 0.09 + rl * 0.35 + swP) * (1 - 0.5 * low) * (1 - fl) + 0.85 * low - (0.9 + 0.5 * Math.sin(fw)) * fl + ins * 0.12, rl * 0.55 + d.flinchR * 0.3 + 0.2 * low + 0.5 * Math.sin(fw * 0.7) * fl - ins * 1.0);
-    const a = d.ads, hp0 = H.hip, ap = H.ads;
-    const of = hp0[0] + (ap[0] - hp0[0]) * a - kick * 1.4 - rl * 3 - 4 * low - 4 * fl - ins * 4;
+    // Lying down the gun is always in the shoulder; the crawl pushes it forward and draws it back.
+    const a = d.ads + (1 - d.ads) * 0.7 * pf, hp0 = H.hip, ap = H.ads;
+    const of = hp0[0] + (ap[0] - hp0[0]) * a - kick * 1.4 - rl * 3 - 4 * low - 4 * fl - ins * 4 + 1.8 * cs * crawl;
     const orr = hp0[1] + (ap[1] - hp0[1]) * a + rl * 1.5 + 1.5 * low - ins * 3;
-    const ou = hp0[2] + (ap[2] - hp0[2]) * a - rl * 5 - 4 * low + 6 * fl + ins * 6.5;
+    const ou = hp0[2] + (ap[2] - hp0[2]) * a - rl * 5 - 4 * low + 6 * fl + ins * 6.5 + 2.8 * pf;
     // The stock rides the shoulder: the grip swings about the right shoulder with the aim.
     const gun = place(out.gun, shR, FA, of, orr, ou);
     copyF(out.gunF, FA);
@@ -507,6 +630,12 @@
       wL[1] += (pouch[1] - wL[1]) * away + (mag[1] - wL[1]) * well;
       wL[2] += (pouch[2] - wL[2]) * away + (mag[2] - wL[2]) * well;
     }
+    // Getting down or up: the free hand goes to the floor to take the weight.
+    const bra = (d.brace || 0) * (1 - dk) * (1 - fl);
+    if (bra > 0) {
+      const tl = set(T[3], 11 + 4 * pf, -8.5 - 1.5 * side0, 1.6 + 3 * (1 - pf));
+      for (let i = 0; i < 3; i++) wL[i] += (tl[i] - wL[i]) * bra;
+    }
     // Thrown: the free hand grabs at the air.
     if (fl > 0 && !(dk > 0)) {
       const tl = place(T[3], chest, FC, 3 + 5 * Math.sin(fw * 1.1), -13 - 2 * Math.cos(fw), 13 + 6 * Math.cos(fw * 1.1));
@@ -540,9 +669,14 @@
     // Elbows: down, out and back.
     const pl = out.elbowPoleL, pr = out.elbowPoleR;
     set(pr, -0.35 * FC[0][0] + 0.55 * FC[1][0] - FC[2][0], -0.35 * FC[0][1] + 0.55 * FC[1][1] - FC[2][1], -0.35 * FC[0][2] + 0.55 * FC[1][2] - FC[2][2]);
+    // Lying, the elbows go down to the floor and a little out instead.
+    if (pf > 0) { pr[0] += (-0.15 - pr[0]) * pf; pr[1] += (0.55 - pr[1]) * pf; pr[2] += (-1 - pr[2]) * pf; }
     norm(pr, pr);
     const lo = H.two ? -0.75 : -0.6;
     set(pl, -0.2 * FC[0][0] + lo * FC[1][0] - FC[2][0], -0.2 * FC[0][1] + lo * FC[1][1] - FC[2][1], -0.2 * FC[0][2] + lo * FC[1][2] - FC[2][2]);
+    if (pf > 0) { pl[0] += (-0.15 - pl[0]) * pf; pl[1] += (-0.6 - pl[1]) * pf; pl[2] += (-1 - pl[2]) * pf; }
+    // A hand on the floor takes the weight with the elbow up and out behind it.
+    if (bra > 0) { pl[0] += (-0.55 - pl[0]) * bra; pl[1] += (-0.7 - pl[1]) * bra; pl[2] += (0.45 - pl[2]) * bra; }
     norm(pl, pl);
     ik(out.elbowR, wR, shR, wR, R.upperArm, R.foreArm, pr);
     ik(out.elbowL, wL, shL, wL, R.upperArm, R.foreArm, pl);
@@ -579,6 +713,6 @@
     return F;
   }
 
-  RH.skeleton = { cycleOf, stanceOf, stanceFor, HAND_A, HAND_B, REST, JOINTS, FRAMES, HOLD, create, drivers, solve, pose, ik, frame, danceK };
+  RH.skeleton = { stanceShape, cycleOf, stanceOf, stanceFor, HAND_A, HAND_B, REST, JOINTS, FRAMES, HOLD, create, drivers, solve, pose, ik, frame, danceK };
   if (typeof module !== 'undefined' && module.exports) module.exports = RH.skeleton;
 })(globalThis.RH = globalThis.RH || {});

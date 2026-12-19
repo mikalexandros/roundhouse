@@ -4,7 +4,7 @@
   'use strict';
 
   // Sounds a player makes with their own body or gun, heard dead centre by that player.
-  const OWN = new Set(['shot', 'step', 'jump', 'land', 'reload', 'dash', 'switch', 'dry', 'charge', 'empty', 'knolready', 'knolhit', 'pickup']);
+  const OWN = new Set(['shot', 'step', 'stance', 'jump', 'land', 'reload', 'dash', 'switch', 'dry', 'charge', 'empty', 'knolready', 'knolhit', 'pickup']);
   // Worth a line-of-sight check: heard through a wall, these go dull.
   // ---- distance audio: one curve for every world sound ----
   // ref = distance (units, 40 = 1 m) where a sound is at -6 dB, max = where it is gone.
@@ -14,7 +14,7 @@
     loud: { ref: 1600, max: 12000 },   // explosions, launcher, Knol blast, tank gun: gone at 300 m
     huge: { ref: 3200, max: 24000 },   // jets, the Leader: carries over the whole base
   };
-  const QUIET = new Set(['step', 'jump', 'land', 'dash', 'reload', 'switch', 'dry', 'empty', 'pickup', 'charge', 'knolready', 'knolhit', 'clink', 'link', 'bleed', 'hop', 'creak', 'bonk', 'hit', 'death', 'kaahtick', 'kaahdrop', 'smilegrowl']);
+  const QUIET = new Set(['step', 'stance', 'jump', 'land', 'dash', 'reload', 'switch', 'dry', 'empty', 'pickup', 'charge', 'knolready', 'knolhit', 'clink', 'link', 'bleed', 'hop', 'creak', 'bonk', 'hit', 'death', 'kaahtick', 'kaahdrop', 'smilegrowl']);
   const LOUD = new Set(['explosion', 'flashbang', 'slate', 'cartcrash', 'vent', 'break']);
   const LOUDGUN = new Set(['launcher', 'knol', 'rifle', 'shotgun']);
   function soundClass(ev) {
@@ -50,7 +50,7 @@
     return { pan: side * 0.85 * Math.min(1, d / 120), gain, mf: mf > 15000 ? 0 : mf, d, delay: Math.min(1.2, d / 40 / 340) };
   }
   RH.audioRange = RANGE; RH.soundClass = soundClass; RH.falloff = falloff; RH.spatial = spatial;
-  const OCCLUDE = new Set(['shot', 'step', 'land', 'jump', 'reload', 'dash', 'charge', 'explosion', 'dry']);
+  const OCCLUDE = new Set(['shot', 'step', 'stance', 'land', 'jump', 'reload', 'dash', 'charge', 'explosion', 'dry']);
 
   // No sound rings on for longer than this (seconds), and none is left buzzing or shrill:
   // long envelopes are cut short, harsh waves are rounded off, the top end is capped.
@@ -501,6 +501,21 @@
           this.tone(0.09 * k, 0.055, 120 * pitch, 55, 'sine', tilt);
           this.hiss(0.075 * k, 0.045, 820 * pitch, 'lowpass', tilt);
           this.hiss(0.03 * k, 0.025, 2600 * pitch, 'bandpass', tilt, 2, 0.012);
+        } else if (ev.type === 'stance') {
+          // Clothes and kit: a swish down or up; lying down a hand slaps the floor, then the body and
+          // its kit land. Every one pitched a little differently.
+          this.wet = 0.02;
+          const k = (own ? 0.5 : 1.1) * v, pt = 0.9 + Math.random() * 0.2, to = ev.to | 0, from = ev.from | 0;
+          this.hiss(0.07 * k, to < from ? 0.16 : 0.12, (to < from ? 1900 : 1400) * pt, 'bandpass', pan, 1.3);
+          if (to === 1 && from === 0) { this.hiss(0.05 * k, 0.05, 700 * pt, 'lowpass', pan, 0, 0.11); this.tone(0.03 * k, 0.05, 110 * pt, 60, 'sine', pan, 0.11); }
+          else if (to === 2) {
+            const at = 0.2 + Math.random() * 0.06;
+            this.hiss(0.06 * k, 0.03, 2300 * pt, 'bandpass', pan, 3, at);
+            this.tone(0.11 * k, 0.15, 88 * pt, 38, 'sine', pan, at + 0.22);
+            this.hiss(0.09 * k, 0.12, 520 * pt, 'lowpass', pan, 0, at + 0.22);
+            this.hiss(0.035 * k, 0.05, 3300 * pt, 'bandpass', pan, 6, at + 0.25);
+          } else if (from === 2) { this.hiss(0.05 * k, 0.06, 2100 * pt, 'bandpass', pan, 3, 0.04); this.hiss(0.04 * k, 0.08, 600 * pt, 'lowpass', pan, 0, 0.3); }
+          else this.hiss(0.03 * k, 0.04, 900 * pt, 'lowpass', pan, 0, 0.12);
         } else if (ev.type === 'ttwarn') for (let i = 0; i < 6; i++) { this.tone(0.14 * v, 0.4, 880, 872, 'sine', 0, i * 0.48); this.tone(0.07 * v, 0.3, 2210, 2200, 'sine', 0, i * 0.48); }
         else if (ev.type === 'ttstart') { this.hiss(0.3 * v, 2.4, 190, 'lowpass', 0); this.tone(0.14 * v, 2.3, 52, 47, 'sawtooth', 0, 0, 0.2); }
         else if (ev.type === 'ttstop') { this.tone(0.3 * v, 0.25, 90, 40, 'square', 0); this.hiss(0.2 * v, 0.15, 800, 'lowpass', 0); }

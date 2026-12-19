@@ -210,7 +210,7 @@
     }
 
     // ---------- input ----------
-    const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyF', 'KeyQ', 'KeyR', 'Semicolon', 'BracketRight', 'Space', 'ShiftLeft', 'ShiftRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'NumpadEnter', 'Comma', 'Period', 'Slash', 'Quote', 'PageUp', 'PageDown', 'Tab']);
+    const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyF', 'KeyQ', 'KeyR', 'Semicolon', 'BracketRight', 'Space', 'ShiftLeft', 'ShiftRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'NumpadEnter', 'Comma', 'Period', 'Slash', 'Quote', 'PageUp', 'PageDown', 'Tab', 'KeyC']);
     window.addEventListener('keydown', (e) => {
       const typing = !!(e.target && e.target.tagName === 'INPUT' && e.target.type !== 'range');
       if (e.code === 'KeyM' && !e.repeat && !typing) toggleSound();
@@ -312,8 +312,10 @@
         if (foe.id === id || !foe.alive) continue;
         const d = RH.hypot(foe.x - me.x, foe.y - me.y);
         if (d > 1500 || d < 1) continue;
-        const eye = me.z + RH.EYE;
-        const chest = [50, 64, 30].find((h) => game.clear3(me.x, me.y, eye, foe.x, foe.y, foe.z + h));
+        const eye = me.z + RH.eyeOf(me);
+        // Heights from the posed body, so a crouched or lying fighter is found where they are.
+        const hc = game.aimOffset(foe, 'chest')[2], hh = game.aimOffset(foe, 'head')[2];
+        const chest = [hc, hh, hc * 0.6].find((h) => game.clear3(me.x, me.y, eye, foe.x, foe.y, foe.z + h));
         if (chest === undefined) continue;
         const w = RH.WEAPONS[game.weaponOf(me)];
         const t = w.speed ? d / w.speed : 0;
@@ -327,7 +329,7 @@
     function humanInput(id, dt) {
       const p = game.players[id], inp = p.input;
       const pad = padFor(id);
-      let fwd = 0, side = 0, turn = 0, fire = false, dash = false, jump = false, swap = false, ads = false, reload = false, cycle = false, slot1 = false, slot2 = false;
+      let fwd = 0, side = 0, turn = 0, fire = false, dash = false, jump = false, swap = false, ads = false, reload = false, cycle = false, slot1 = false, slot2 = false, stance = false;
       // Turning slows as the sights zoom in.
       // In a machine (src/vehicles.js) the look speed is the machine's; jets may look straight up.
       const inVeh = p.veh >= 0 && game.vehLookScale;
@@ -351,6 +353,8 @@
         cycle = held('KeyQ');
         slot1 = held('Digit1', 'Numpad1');
         slot2 = held('Digit2', 'Numpad2');
+        // Tab: crouch, then lie down; again: crouch, then stand. (C works too, as in many games.)
+        stance = held('Tab', 'KeyC');
         if (wheelPending && !cycle) { cycle = true; wheelPending = false; }
         if (mode === '1p' || online()) {
           fwd = fwd || axis(['ArrowDown'], ['ArrowUp']);
@@ -380,6 +384,7 @@
         cycle = cycle || touch.held('cycle');
         slot1 = slot1 || touch.slot(1);
         slot2 = slot2 || touch.slot(2);
+        stance = stance || touch.held('stance');
         const [ldx, ldy] = touch.take();
         if (ldx || ldy) {
           stickAim = true;
@@ -405,6 +410,8 @@
         swap = swap || b(2);
         reload = reload || b(2);
         cycle = cycle || b(3);
+        // Right stick click: down a stance / up a stance.
+        stance = stance || b(11);
       }
 
       if (turn) inp.aim = RH.wrapAngle(inp.aim + turn * 2.9 * fine * dt);
@@ -428,7 +435,7 @@
       inp.my = s * fwd + c * side;
       inp.hullDrive = false;
       inp.fire = fire; inp.dash = dash; inp.jump = jump; inp.swap = swap;
-      inp.ads = ads; inp.reload = reload; inp.cycle = cycle; inp.slot1 = slot1; inp.slot2 = slot2;
+      inp.ads = ads; inp.reload = reload; inp.cycle = cycle; inp.slot1 = slot1; inp.slot2 = slot2; inp.stance = stance;
     }
 
     // ---------- score line ----------
@@ -575,9 +582,9 @@
     // ---------- online ----------
     // Host: each guest's newest controls, fed to its fighter one report per sim step.
     // Guest: its own inputs kept until the host confirms them, snapshots for the other fighters.
-    const EDGES = 0b111111101; // fire, dash, jump, swap, reload, cycle, slot 1, slot 2: a press must never be lost
-    const OWN = new Set(['jump', 'land', 'step', 'dash']);
-    const INTERP = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'walk'];
+    const EDGES = 0b1111111101; // fire, dash, jump, swap, reload, cycle, slot 1, slot 2, stance: a press must never be lost
+    const OWN = new Set(['jump', 'land', 'step', 'dash', 'stance']);
+    const INTERP = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'walk', 'low'];
     // remote.by[seat]: the controls queue of the guest in that seat (host only).
     const remote = { by: {} };
     const guest = { hist: [], seq: 0, snaps: [], events: [], latest: null, err: [0, 0, 0], was: false, view: null };
@@ -588,7 +595,7 @@
       guest.err = [0, 0, 0]; guest.was = false; guest.view = null;
       outbox = []; sendT = 0;
     }
-    const quietInput = (inp) => Object.assign(inp, { mx: 0, my: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false, slot1: false, slot2: false });
+    const quietInput = (inp) => Object.assign(inp, { mx: 0, my: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false, slot1: false, slot2: false, stance: false });
 
     function hostRemoteInput() {
       for (const key of Object.keys(remote.by)) {
