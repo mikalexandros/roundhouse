@@ -1038,6 +1038,7 @@
         const wp = p.weapon && p.weapon.type === vt ? p.weapon : null;
         const st = eye.tickState || (eye.tickState = {});
         st.time = game.time; st.shotAt = p.shotType === vt ? p.shotAt : -9; st.hand = p.hand;
+        st.eye = true;
         st.charge = w.charge && p.charge > 0 ? Math.min(1, p.charge / w.charge) : 0;
         st.hold = w.hold && p.charge > 0 ? p.charge : 0;
         st.ready = w.rate > 1.5 ? 1 - RH.clamp(p.cool / w.rate, 0, 1) : 1;
