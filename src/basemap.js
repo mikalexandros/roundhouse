@@ -444,6 +444,7 @@
       sun.shadow.bias = -0.0003;
       sun.shadow.normalBias = 0.03;
       scene.add(sun);
+      this.sunLight = sun;
     }
 
     makeEnv() {
@@ -1629,35 +1630,49 @@
           fn(x, this.terrain(x, z), z);
         }
       };
+      // Only the few instances that reach into the sun's shadow box can darken anything there; the rest of the
+      // scrub out to the horizon would be drawn into the shadow map every frame for nothing. Each set is split
+      // into two instanced meshes, the same instances in the same places, and only the near one casts.
+      const sun = this.sunLight;
+      sun.updateMatrixWorld(); sun.target.updateMatrixWorld();
+      sun.shadow.updateMatrices(sun);
+      const box = sun.shadow.getFrustum().clone(), ball = new THREE.Sphere();
+      const split = (geo, mat, list, recv) => {
+        if (!geo.boundingSphere) geo.computeBoundingSphere();
+        const near = [], far = [];
+        for (const mx of list) (box.intersectsSphere(ball.copy(geo.boundingSphere).applyMatrix4(mx)) ? near : far).push(mx);
+        for (const [set, cast] of [[near, true], [far, false]]) {
+          if (!set.length) continue;
+          const m = new THREE.InstancedMesh(geo, mat, set.length);
+          set.forEach((mx, i) => m.setMatrixAt(i, mx));
+          m.castShadow = cast; m.receiveShadow = recv;
+          this.scene.add(m);
+        }
+      };
       const inst = (geo, mat, n, rmin, rmax, size) => {
-        const m = new THREE.InstancedMesh(geo, mat, n), d = new THREE.Object3D();
-        let k = 0;
+        const d = new THREE.Object3D(), list = [];
         place(n, rmin, rmax, (x, y, z) => {
           const s = size[0] + r() * (size[1] - size[0]);
           d.position.set(x, y + s * 0.3, z);
           d.rotation.set(r() * 0.3, r() * TAU, r() * 0.3);
           d.scale.set(s * (0.8 + r() * 0.5), s * (0.5 + r() * 0.4), s * (0.8 + r() * 0.5));
-          d.updateMatrix(); m.setMatrixAt(k++, d.matrix);
+          d.updateMatrix(); list.push(d.matrix.clone());
         });
-        m.castShadow = true; m.receiveShadow = true;
-        this.scene.add(m);
+        split(geo, mat, list, true);
       };
       inst(bush, scrub, 1600, 150, 1100, [0.4, 1.2]);
       inst(bush, scrub2, 1100, 150, 1500, [0.5, 1.6]);
       inst(new THREE.DodecahedronGeometry(1, 0), rock, 600, 150, 1500, [0.4, 2.6]);
       // Scattered acacia-like trees: a trunk and a flat crown.
-      const tTrunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.15, 0.25, 1, 6), trunk, 260);
-      const tCrown = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 6), crown, 260);
+      const trunks = [], crowns = [];
       const d = new THREE.Object3D();
-      let k = 0;
       place(260, 160, 1300, (x, y, z) => {
         const h = 3 + r() * 4, s = 2.5 + r() * 3;
-        d.position.set(x, y + h / 2, z); d.rotation.set(0, 0, (r() - 0.5) * 0.2); d.scale.set(1, h, 1); d.updateMatrix(); tTrunk.setMatrixAt(k, d.matrix);
-        d.position.set(x, y + h + 0.3, z); d.rotation.set(0, r() * TAU, 0); d.scale.set(s, s * 0.32, s * (0.8 + r() * 0.3)); d.updateMatrix(); tCrown.setMatrixAt(k, d.matrix);
-        k++;
+        d.position.set(x, y + h / 2, z); d.rotation.set(0, 0, (r() - 0.5) * 0.2); d.scale.set(1, h, 1); d.updateMatrix(); trunks.push(d.matrix.clone());
+        d.position.set(x, y + h + 0.3, z); d.rotation.set(0, r() * TAU, 0); d.scale.set(s, s * 0.32, s * (0.8 + r() * 0.3)); d.updateMatrix(); crowns.push(d.matrix.clone());
       });
-      tTrunk.castShadow = tCrown.castShadow = true;
-      this.scene.add(tTrunk, tCrown);
+      split(new THREE.CylinderGeometry(0.15, 0.25, 1, 6), trunk, trunks, false);
+      split(new THREE.SphereGeometry(1, 10, 6), crown, crowns, false);
       // Access road out of each gate to the horizon.
       const roadM = new THREE.MeshStandardMaterial({ map: this.tex('asphalt', painters.asphalt), color: 0xb0aaa0, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1 });
       roadM.map.repeat.set(1, 1);
@@ -1680,7 +1695,8 @@
     // ---- crates (ammo boxes) and barrels (fuel drums) ----
     makeProps() {
       const THREE = this.THREE, P = this.P;
-      const props = new Map();
+      // Built piece by piece as before, then baked into a few shared meshes (RH.mergeProps): same look, far fewer draws.
+      const props = [];
       const crateM = this.surf('ammocrate', () => {
         const c = canvas(128, 128), g = c.getContext('2d');
         g.fillStyle = '#56603e'; g.fillRect(0, 0, 128, 128);
@@ -1702,8 +1718,7 @@
         g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
         g.position.set(o.x * M, 0, o.y * M);
         g.rotation.y = -(o.a || 0);
-        this.scene.add(g);
-        props.set('c' + Math.round(o.x) + ',' + Math.round(o.y), g);
+        props.push(['c' + Math.round(o.x) + ',' + Math.round(o.y), g]);
       }
       const drums = [0x2f4a3a, 0x8a2a20, 0x2a4a6a, 0x5a5a3a];
       for (const o of this.arena.barrels) {
@@ -1724,10 +1739,9 @@
         g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
         g.position.set(o.x * M, 0, o.y * M);
         g.rotation.y = o.x * 0.37;
-        this.scene.add(g);
-        props.set('b' + Math.round(o.x) + ',' + Math.round(o.y), g);
+        props.push(['b' + Math.round(o.x) + ',' + Math.round(o.y), g]);
       }
-      return props;
+      return RH.mergeProps(THREE, this.scene, props);
     }
 
     sync(game, time) {
