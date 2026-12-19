@@ -1698,5 +1698,5 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     return model;
   }
 
-  RH.body = { RES, GEOS, sculptBody, sculptCollar, sculptHead, sculptHand, fighter, BONES, MAT, HEAD, buildGeometry, frames, bindRecord, Sculpt, mesh };
+  RH.body = { RES, GEOS, sculptBody, sculptCollar, sculptHead, sculptHand, fighter, BONES, MAT, HEAD, buildGeometry, frames, bindRecord, Sculpt, mesh, decimate };
 })(globalThis.RH = globalThis.RH || {});
