@@ -32,7 +32,8 @@
       this.amb = { br: rnd(0, TAU), brP: rnd(4.5, 6.5), wt: 0, wts: 0, wtAt: rnd(2, 6), sacAt: rnd(0.5, 2), sy: 0, sx: 0, puffAt: rnd(5, 12), puffT: -1, twAt: rnd(2, 5), twT: -1, twN: 1, rumAt: rnd(6, 16), rumT: -1, crAt: rnd(1, 3) };
       this.flapPh = [0, 1, 2, 3].map(() => [rnd(0, TAU), rnd(0, TAU), rnd(0.7, 1.3)]);
       this.fid = null; this.fidAt = rnd(2, 5); this.flapK = 1;
-      this.chest = rig.torso.children.find((c) => c.isMesh) || null;
+      this.chest = rig.chest || rig.torso.children.find((c) => c.isMesh) || null;
+      this.chestZ = rig.chest ? 1 : 0.64;
       this.tmpQ = new THREE.Quaternion(); this.tmpV = new THREE.Vector3(); this.tmpM = new THREE.Matrix4();
       this.down = new THREE.Vector3(0, -1, 0);
 
@@ -308,6 +309,7 @@
       rig.root.rotation.set(0, this.yaw, 0);
       this.posture(game, L, dt);
       this.legs();
+      if (rig.sync) rig.sync();
       this.effects(game, L, dt);
       this.things(game, L, dt);
     }
@@ -695,7 +697,7 @@
       rig.pelvis.position.y = 0.95 - pose.crouch;
       rig.pelvis.position.x = pose.px;
       rig.torso.rotation.set(pose.tb + (jitter ? rnd(-jitter, jitter) : 0), pose.tw, pose.tl + (jitter ? rnd(-jitter, jitter) : 0));
-      if (this.chest) this.chest.scale.set(1 + pose.puff, 1 + pose.puff * 0.3, 0.64 * (1 + pose.puff * 1.6));
+      if (this.chest) this.chest.scale.set(1 + pose.puff, 1 + pose.puff * 0.3, this.chestZ * (1 + pose.puff * 1.6));
       rig.root.updateMatrixWorld(true);
 
       const look = this.lookPoint(game, L);

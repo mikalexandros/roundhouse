@@ -1248,152 +1248,25 @@
 
     d_statue(it) {
       const THREE = this.THREE;
-      const bronzeTex = this.tex('bronze', () => pixels(256, 256, (x, y) => {
-        // Dark bronze with verdigris streaks running down from the folds.
-        const n = tile(x, y, 256, 256, 10, 4), st = Math.max(0, NZ.noise(x * 0.12, y * 0.012) - 0.55) * 2.2;
-        const k = 0.75 + n * 0.45;
-        return [92 * k * (1 - st * 0.5) + st * 40, 74 * k * (1 - st * 0.1) + st * 70, 52 * k + st * 55];
-      }));
-      const bronze = new THREE.MeshStandardMaterial({ map: bronzeTex, color: 0x9a8c78, metalness: 0.78, roughness: 0.42, envMapIntensity: 0.9 });
-      const bronzeSide = bronze.clone(); bronzeSide.side = THREE.DoubleSide;
       const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff3010, toneMapped: false });
       const S = 21.5; // figure units are metres of a 1.85 m man
       const root = new THREE.Group();
       root.position.set(it.x * M, this.plinthTop || 13, it.y * M);
       root.scale.setScalar(S);
       this.scene.add(root);
-      const mesh = (geo, parent, x, y, z, rx, ry, rz, mat) => {
-        const m = new THREE.Mesh(geo, mat || bronze);
-        m.position.set(x || 0, y || 0, z || 0);
-        m.rotation.set(rx || 0, ry || 0, rz || 0);
-        m.castShadow = true; m.receiveShadow = true;
-        parent.add(m);
-        return m;
-      };
-      const up = new THREE.Vector3(0, 1, 0);
-      const rod = (parent, a, b, r0, r1, seg) => {
-        const A = new THREE.Vector3(...a), Bv = new THREE.Vector3(...b), d = Bv.clone().sub(A);
-        const m = mesh(new THREE.CylinderGeometry(r1, r0, d.length(), seg || 14), parent);
-        m.position.copy(A).addScaledVector(d, 0.5);
-        m.quaternion.setFromUnitVectors(up, d.normalize());
-        return m;
-      };
-      const ball = (parent, r, x, y, z, sx, sy, sz, mat) => { const m = mesh(new THREE.SphereGeometry(r, 18, 14), parent, x, y, z, 0, 0, 0, mat); m.scale.set(sx || 1, sy || 1, sz || 1); return m; };
-      const lathe = (pts, seg) => new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(p[0], p[1])), seg || 28);
-
-      // Articulated, so he can come down off the plinth and walk: root (between the feet) >
-      // pelvis (hips, coat, belt) > legs (hip > knee > ankle) and torso (waist) > arms, head.
-      const pelvis = new THREE.Group(); pelvis.position.y = 0.95; root.add(pelvis);
-      const legs = [];
-      for (const sx of [-1, 1]) {
-        // Index 0 is his right leg (-x), 1 his left.
-        const hip = new THREE.Group(); hip.position.set(sx * 0.14, 0, 0); pelvis.add(hip);
-        rod(hip, [0, 0.02, 0], [0, -0.46, 0], 0.11, 0.088);
-        const knee = new THREE.Group(); knee.position.y = -0.45; hip.add(knee);
-        ball(knee, 0.088, 0, 0, 0);
-        rod(knee, [0, 0, 0], [0, -0.43, 0], 0.088, 0.08);
-        mesh(new THREE.TorusGeometry(0.088, 0.015, 6, 16), knee, 0, -0.03, 0, Math.PI / 2, 0, 0);
-        const ankle = new THREE.Group(); ankle.position.y = -0.42; knee.add(ankle);
-        mesh(new THREE.BoxGeometry(0.14, 0.1, 0.32), ankle, 0, -0.03, 0.05);
-        ball(ankle, 0.06, 0, -0.01, 0.17, 1, 0.7, 1);
-        mesh(new THREE.BoxGeometry(0.15, 0.025, 0.34), ankle, 0, -0.07, 0.05);
-        legs.push({ hip, knee, ankle, side: sx });
-      }
-      // The greatcoat skirt in four panels: the back two hang from the belt, the front two swing
-      // with the legs so a raised knee lifts the coat instead of punching through it.
-      const coat = [];
-      const skirtPts = [[0.36, -0.65], [0.345, -0.53], [0.31, -0.33], [0.265, -0.13], [0.215, 0.03], [0.2, 0.07]];
-      for (const [phi0, follow] of [[Math.PI / 2, -1], [Math.PI, -1], [0, 1], [-Math.PI / 2, 0]]) {
-        const g = new THREE.Group(); g.position.y = 0.05; pelvis.add(g);
-        const geo = new THREE.LatheGeometry(skirtPts.map((p) => new THREE.Vector2(p[0], p[1] - 0.05)), 10, phi0, Math.PI / 2);
-        const m = mesh(geo, g, 0, 0, 0, 0, 0, 0, bronzeSide); m.scale.set(1.05, 1, 0.8);
-        coat.push({ g, leg: follow, front: phi0 === 0 || phi0 === -Math.PI / 2 });
-      }
-      // phi 0..90 deg is the front-left quarter (+x +z), -90..0 the front-right.
-      coat[2].leg = 1; coat[3].leg = 0;
-      // Belt and buckle, and a sabre hanging at the left hip.
-      const belt = mesh(new THREE.TorusGeometry(0.205, 0.022, 8, 32), pelvis, 0, 0.05, 0, Math.PI / 2, 0, 0); belt.scale.set(1, 0.8, 1);
-      mesh(new THREE.BoxGeometry(0.06, 0.05, 0.02), pelvis, 0, 0.05, 0.17);
-      const sabre = new THREE.Group(); sabre.position.set(0.22, 0.03, 0.02); pelvis.add(sabre);
-      rod(sabre, [0, 0, 0], [0.08, -0.6, -0.22], 0.016, 0.012, 8);
-      mesh(new THREE.TorusGeometry(0.03, 0.008, 6, 12), sabre, -0.005, 0.05, 0.01, 0, 0.3, 0);
-
-      // Everything above the belt turns and bends at the waist.
-      const torso = new THREE.Group(); torso.position.y = 0.05; pelvis.add(torso);
-      const chest = mesh(lathe([[0.2, 0], [0.225, 0.15], [0.245, 0.3], [0.24, 0.4], [0.205, 0.48], [0.09, 0.53], [0.0, 0.535]], 32), torso);
-      chest.scale.set(1, 1, 0.64);
-      for (let i = 0; i < 4; i++) for (const sx of [-1, 1]) ball(torso, 0.012, sx * 0.065, 0.06 + i * 0.09, 0.15 - i * 0.004, 1, 1, 0.6);
-      for (const sx of [-1, 1]) mesh(new THREE.BoxGeometry(0.07, 0.2, 0.02), torso, sx * 0.07, 0.42, 0.135, -0.25, 0, sx * 0.35);
-      for (let i = 0; i < 5; i++) {
-        mesh(new THREE.BoxGeometry(0.022, 0.012, 0.008), torso, 0.06 + i * 0.025, 0.36, 0.152 - i * 0.004);
-        mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.005, 10), torso, 0.06 + i * 0.025, 0.335, 0.152 - i * 0.004, Math.PI / 2, 0, 0);
-      }
-      const sash = mesh(new THREE.TorusGeometry(0.235, 0.012, 4, 32, Math.PI), torso, 0, 0.26, 0, 0, 0, -0.9); sash.scale.set(1, 1, 0.7);
-      for (const sx of [-1, 1]) {
-        mesh(new THREE.BoxGeometry(0.15, 0.025, 0.12), torso, sx * 0.2, 0.49, 0, 0, 0, sx * -0.2);
-        for (let k = 0; k < 6; k++) mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.045, 5), torso, sx * 0.275, 0.46, -0.05 + k * 0.02, 0, 0, sx * 0.3);
-      }
-      mesh(new THREE.CylinderGeometry(0.07, 0.088, 0.08, 18), torso, 0, 0.555, 0.005);
-      // Arms, built hanging straight down from the shoulder and posed by rotation:
-      // shoulder.x < 0 raises the arm forward, shoulder.z swings it out to the side.
-      const arms = [];
-      for (const sx of [-1, 1]) {
-        const shoulder = new THREE.Group(); shoulder.position.set(sx * 0.235, 0.46, 0); torso.add(shoulder);
-        ball(shoulder, 0.075, 0, 0, 0);
-        rod(shoulder, [0, 0, 0], [0, -0.3, 0], 0.07, 0.06);
-        const elbow = new THREE.Group(); elbow.position.y = -0.3; shoulder.add(elbow);
-        ball(elbow, 0.06, 0, 0, 0);
-        rod(elbow, [0, 0, 0], [0, -0.27, 0], 0.058, 0.05);
-        mesh(new THREE.TorusGeometry(0.052, 0.012, 6, 14), elbow, 0, -0.245, 0, Math.PI / 2, 0, 0);
-        const hand = new THREE.Group(); hand.position.y = -0.285; elbow.add(hand);
-        ball(hand, 0.048, 0, -0.045, 0, 0.85, 1.15, 0.8);
-        if (sx < 0) {
-          // The pointing hand: index finger out, thumb along it.
-          rod(hand, [0.012, -0.08, 0.018], [0.016, -0.18, 0.022], 0.013, 0.011, 8);
-          ball(hand, 0.011, 0.016, -0.18, 0.022);
-          rod(hand, [0.04, -0.04, 0], [0.035, -0.09, 0.012], 0.013, 0.011, 8);
-        }
-        const grip = new THREE.Group(); grip.position.y = -0.07; hand.add(grip);
-        arms.push({ shoulder, elbow, hand, grip, side: sx });
-      }
-      // A long cape from the shoulders, blown out to one side.
-      const capeGeo = new THREE.PlaneGeometry(1, 1, 10, 16), cp = capeGeo.attributes.position;
-      for (let i = 0; i < cp.count; i++) {
-        const u = cp.getX(i) + 0.5, v = 0.5 - cp.getY(i); // u across, v down
-        const half = 0.2 + v * 0.26, ang = (u - 0.5) * (2.2 - v * 0.5);
-        const wave = Math.sin(u * 9 + v * 3) * 0.02 * v;
-        const blow = v * v * 0.32;
-        cp.setXYZ(i, Math.sin(ang) * half + blow, 0.5 - v * 1.15, -Math.cos(ang) * half * 0.7 - 0.04 - v * 0.12 + wave);
-      }
-      capeGeo.computeVertexNormals();
-      mesh(capeGeo, torso, 0, 0, 0, 0, 0, 0, bronzeSide);
-
-      // The head: square jaw, heavy brow, moustache, peaked cap. It turns to find you.
-      const head = new THREE.Group(); head.position.set(0, 0.59, 0.01); torso.add(head);
-      ball(head, 0.1, 0, 0.1, 0, 0.95, 1.12, 1.05);
-      ball(head, 0.085, 0, 0.035, 0.022, 1.12, 0.72, 1.0);
-      mesh(new THREE.BoxGeometry(0.13, 0.05, 0.08), head, 0, 0.02, 0.03);
-      mesh(new THREE.BoxGeometry(0.165, 0.026, 0.05), head, 0, 0.132, 0.078, 0.15, 0, 0);
-      mesh(new THREE.ConeGeometry(0.019, 0.055, 8), head, 0, 0.1, 0.105, Math.PI / 2, 0, 0);
-      mesh(new THREE.BoxGeometry(0.095, 0.022, 0.03), head, 0, 0.064, 0.1, 0.1, 0, 0);
-      for (const sx of [-1, 1]) {
-        ball(head, 0.025, sx * 0.095, 0.1, 0, 0.5, 1, 0.8);
-        const eye = ball(head, 0.011, sx * 0.036, 0.113, 0.094, 1.3, 0.7, 0.6, eyeMat);
-        eye.castShadow = false;
-      }
-      mesh(new THREE.CylinderGeometry(0.104, 0.102, 0.05, 24), head, 0, 0.19, 0);
-      const crown = mesh(new THREE.CylinderGeometry(0.135, 0.104, 0.055, 24), head, 0, 0.24, 0.012, 0.1, 0, 0); crown.scale.set(1, 1, 1.1);
-      mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.008, 20, 1, false, -Math.PI / 2, Math.PI), head, 0, 0.17, 0.035, 0.32, 0, 0);
-      mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.008, 12), head, 0, 0.235, 0.135, Math.PI / 2 - 0.1, 0, 0);
-      mesh(new THREE.TorusGeometry(0.1, 0.006, 4, 24, Math.PI), head, 0, 0.192, 0.01, 0, 0, 0);
+      // One skinned bronze figure (src/statue.js), jointed where src/leaderview.js poses him.
+      const R = RH.statue.rig(THREE, root, eyeMat);
+      const { pelvis, legs, coat, torso, arms, head, sabre } = R;
 
       // Where he looks: at whoever is ahead, or failing that whoever is nearest; slowly.
       const self = this;
       let last = 0, aim = 0;
       this.statue = { root, torso, head, eyeMat };
-      this.leaderRig = { root, pelvis, legs, coat, torso, arms, head, eyeMat, sabre, S, plinth: this.plinthTop || 13, x: it.x * M, z: it.y * M };
+      this.leaderRig = { root, pelvis, legs, coat, torso, chest: R.chest, arms, head, eyeMat, sabre, sync: R.sync, S, plinth: this.plinthTop || 13, x: it.x * M, z: it.y * M };
       // Resting pose until something animates him: arm out pointing, left fist at the belt.
       arms[0].shoulder.rotation.set(-1.5, 0, -0.12); arms[1].shoulder.rotation.set(-0.15, 0, 0.35); arms[1].elbow.rotation.set(-1.4, 0, 0);
+      arms[1].hand.scale.set(1.05, 0.86, 1.05);
+      R.sync();
       this.watch = (game, t) => {
         const dt = Math.min(0.1, Math.max(0, t - last)); last = t;
         let best = null, score = -1;

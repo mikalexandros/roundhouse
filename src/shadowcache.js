@@ -115,7 +115,7 @@ void main() {
       let h = 0;
       const mt = o.morphTargetInfluences;
       if (mt) for (let i = 0; i < mt.length; i++) h = (Math.imul(h, 31) + Math.round(mt[i] * 1e6)) | 0;
-      out[9] = mt ? mt.length : 0; out[10] = h;
+      out[9] = mt ? mt.length : 0; out[10] = h ^ (o.userData.pose | 0);
       // Geometry groups decide which faces each material draws.
       out[11] = g && g.groups ? g.groups.length : 0;
     };
@@ -123,7 +123,7 @@ void main() {
     const sameStamp = (a) => { for (let i = 0; i < K; i++) if (a[i] !== tmp[i]) return false; return true; };
 
     // Things whose shadow can change without their matrix, geometry or material changing.
-    const restless = (o) => o.isSkinnedMesh || o.customDepthMaterial || o.isLine || o.isPoints;
+    const restless = (o) => (o.isSkinnedMesh && o.userData.pose === undefined) || o.customDepthMaterial || o.isLine || o.isPoints;
 
     // Walks the scene as the shadow pass does and sorts every caster into still or moving.
     // Returns 'build' (the cache must be rebuilt), 'reuse', or 'skip' (the map already holds the right thing).
@@ -204,11 +204,14 @@ void main() {
     // One caster's patch as [x0, y0, x1, y1], null if it has nothing to draw, or 'all'.
     function bound(o, cam, W, H) {
       // (three.js grows a geometry's bounding sphere to take in its morph targets, so morphs are bounded too.)
-      if (o.isSkinnedMesh || o.isPoints || o.isLine) return 'all';
+      // A skinned caster may say where it reaches (a world-space sphere); otherwise it could be anywhere.
+      const own = o.userData.shadowBall;
+      if ((o.isSkinnedMesh && !own) || o.isPoints || o.isLine) return 'all';
       const g = o.geometry;
-      if (!g.boundingSphere) g.computeBoundingSphere();
-      if (!g.boundingSphere || !isFinite(g.boundingSphere.radius)) return 'all';
-      if (o.isInstancedMesh) {
+      if (!own && !g.boundingSphere) g.computeBoundingSphere();
+      if (own) ball.copy(own);
+      else if (!g.boundingSphere || !isFinite(g.boundingSphere.radius)) return 'all';
+      else if (o.isInstancedMesh) {
         // Instances may have moved since three.js last measured them: measure here without touching the mesh.
         ball.makeEmpty();
         for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, mi); one.copy(g.boundingSphere).applyMatrix4(mi); ball.union(one); }
