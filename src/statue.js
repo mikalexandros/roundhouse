@@ -884,7 +884,7 @@
         const ph = u * 33 + 0.6 + 3.0 * v * u, sf = Math.sin(ph) + 0.28 * Math.sin(2 * ph + 0.5);
         z += fa * (0.05 * sf + 0.012 * Math.sin(u * 61 + 2.1 + v * 4));
         x += fa * 0.024 * Math.cos(ph);
-        y += 0.022 * Math.pow(v, 6) * sf;
+        y += 0.013 * Math.pow(v, 6) * sf;
         z = smin(z, bodyBack(x, y) - 0.02 - 0.06 * fa, 0.06);
         return [x, y, z];
       }, 0.0095, { inward: () => [0, 0, 1] });
