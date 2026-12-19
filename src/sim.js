@@ -18,7 +18,7 @@
     ray:      { name: 'Ray gun',  dmg: 85, rate: 0.85,  speed: 0,    pellets: 1, ammo: 7,  life: 0,    kick: 2.8, value: 4.7, ideal: 520, beam: true, charge: 0.4, range: 2600, hip: 0.006, aim: 0, move: 0.012, bloom: 0, punch: 0.055, drift: 0.008, zoom: 0.65, adsTime: 0.2, adsMove: 0.65 },
     // Stay Connected: two linked pistols firing eyeballs in turn. A hit slows and "connects" the target:
     // marked through walls, eyeballs bend towards them, and every third connected hit stuns. Rare.
-    stay:     { name: 'Stay Connected', dmg: 15.5, rate: 0.15, speed: 2500, pellets: 1, ammo: 72, life: 1.0, kick: 1.1, value: 4.4, ideal: 380, gravity: 120, link: 4, slow: 0.9, stun: 0.7, home: 3.2, hip: 0.014, aim: 0.005, move: 0.02, bloom: 0.005, punch: 0.016, drift: 0.006, zoom: 0.8, adsTime: 0.12, adsMove: 0.8, mag: 24, reload: 1.6, head: 1.6, draw: 0.42 },
+    stay:     { name: 'Stay Connected', dmg: 13, rate: 0.17, speed: 2500, pellets: 1, ammo: 72, life: 1.0, kick: 1.1, value: 4.4, ideal: 380, gravity: 120, link: 3, slow: 0.8, stun: 0.45, home: 2.2, hip: 0.014, aim: 0.005, move: 0.02, bloom: 0.005, punch: 0.016, drift: 0.006, zoom: 0.8, adsTime: 0.12, adsMove: 0.8, mag: 24, reload: 1.6, head: 1.6, draw: 0.42 },
     // Fles-Beng: a swing-top bottle, lobbed. Glances off one wall, bursts on the floor, a body or a second wall
     // into a white flash that blinds (and makes you reel) everyone who sees it, the thrower too. Leaves a glare
     // cloud for a moment. No fire, no damage.
