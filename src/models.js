@@ -1053,8 +1053,8 @@
   // RH.skeleton, holding the same weapon models as before.
   // Returns { root, body, bones, hold, guns, shadow, type, dead, equip(type), pose(p, dt, floor),
   // hit(dx, dy, dmg, head), die(dx, dy), revive() }.
-  function fighter(kit, id) {
-    return RH.body.fighter(kit, id, { look: look(kit), outfit: OUTFIT[id], team: TEAM[id], weapon });
+  function fighter(kit, id, kind) {
+    return RH.body.fighter(kit, id, { look: look(kit), outfit: OUTFIT[id], team: TEAM[id], weapon, kind });
   }
 
   // Finishes for the first-person arms, so they match the fighter's own jacket and gloves.

@@ -113,6 +113,11 @@
     // away), hurt (hurtK: low on health, slowed or bleeding, the body hunches and sinks) and a
     // bleeding bite (clutchK: the free hand pressed to the side).
     d.blindK = 0; d.hurtK = 0; d.clutchK = 0;
+    // Also drawn only, the idle and inertia layer: weight shifted onto one leg (shift -1..1, the
+    // pelvis slides over that foot and the shoulders counter-roll), the head looking about
+    // (lookY, lookP), the gun lagging behind a fast turn of the aim (swayY, swayP), the gun
+    // turned up to be looked over (inspect 0..1) and how hard the chest heaves (puff 0..1).
+    d.shift = 0; d.lookY = 0; d.lookP = 0; d.swayY = 0; d.swayP = 0; d.inspect = 0; d.puff = 0;
     // Caught by a Booget bomb: the time left is the clock, so the dance (and the hitboxes on it)
     // is the same on every screen. k fades it in and out; beat runs about two steps a second.
     d.danceK = danceK(p);
@@ -383,7 +388,8 @@
     out.yaw = d.aim;
     PX = p.x; PY = p.y; PZ = p.z || 0; CA = Math.cos(d.aim); SA = Math.sin(d.aim);
     const q = d.pitch, m = d.move, run = smooth(0.35, 0.95, d.amp);
-    const breathe = Math.sin(d.breathe || 0);
+    const puff = d.puff || 0, breathe = Math.sin(d.breathe || 0) * (1 + 2.6 * puff);
+    const shift = d.shift || 0, ins = d.inspect || 0, swY = d.swayY || 0, swP = d.swayP || 0;
 
     // Pelvis: dips at each foot strike when running, lowers in a shooting crouch.
     const ph2 = d.phase * 2 % 1;
@@ -403,21 +409,22 @@
     const H = HOLD[d.type] || HOLD.smg;
     // Long guns blade the chest: the left shoulder comes forward to reach the fore-end.
     const tw = d.flinchY + H.twist * (1 - 0.35 * m) * (1 - 0.5 * d.air);
-    frame(FP, d.legYaw * 0.55 + d.stanceYaw * 0.6 + tw * 0.25 + swingSide * 0.12 * m * (1 - d.air) + DP.py * dk, d.lean * 0.45 + d.squat * 0.012, d.roll * 0.3 + swingSide * 0.035 * m + DP.pr * dk);
-    const pelvis = set(out.pelvis, 0, 0, pelvisZ);
+    frame(FP, d.legYaw * 0.55 + d.stanceYaw * 0.6 + tw * 0.25 + swingSide * 0.12 * m * (1 - d.air) + DP.py * dk, d.lean * 0.45 + d.squat * 0.012, d.roll * 0.3 + swingSide * 0.035 * m + DP.pr * dk + shift * 0.06);
+    // Weight on one leg: the hips slide over that foot and drop a touch on the free side.
+    const pelvis = set(out.pelvis, 0, shift * 1.3, pelvisZ - Math.abs(shift) * 0.35);
     // Spine and chest: lean into motion, face the aim, look up and down partly with the back.
     // Dancing, the gun's aim no longer bends the back: the dance does.
     const qb = q * (1 - dk);
-    frame(FS, d.legYaw * 0.2 + tw * 0.55 + (DP.py + DP.cy * 0.4) * dk, d.lean * 0.8 + 0.03 - qb * 0.12 + d.flinchP * 0.6 + DP.cp * 0.4 * dk + 0.1 * sk - 0.25 * fl + 0.06 * bk + 0.07 * hk, d.roll * 0.7 + d.flinchR * 0.6 + (DP.pr + DP.cr * 0.4) * dk + 0.06 * stw * sk);
-    frame(FC, tw * (1 - dk) + (DP.py + DP.cy) * dk, d.lean + 0.06 - qb * 0.28 + d.flinchP + breathe * 0.01 + d.ads * 0.04 + DP.cp * dk + 0.14 * sk - 0.2 * fl + 0.13 * bk + 0.1 * hk, d.roll + d.flinchR - d.ads * 0.03 + (DP.pr + DP.cr) * dk + 0.1 * stw * sk + 0.08 * bsw * bk + 0.04 * hk);
+    frame(FS, d.legYaw * 0.2 + tw * 0.55 + (DP.py + DP.cy * 0.4) * dk, d.lean * 0.8 + 0.03 - qb * 0.12 + d.flinchP * 0.6 + DP.cp * 0.4 * dk + 0.1 * sk - 0.25 * fl + 0.06 * bk + 0.07 * hk, d.roll * 0.7 + d.flinchR * 0.6 + (DP.pr + DP.cr * 0.4) * dk + 0.06 * stw * sk - shift * 0.07);
+    frame(FC, tw * (1 - dk) + (DP.py + DP.cy) * dk + swY * 0.3, d.lean + 0.06 - qb * 0.28 + d.flinchP + breathe * 0.01 + d.ads * 0.04 + ins * 0.05 + DP.cp * dk + 0.14 * sk - 0.2 * fl + 0.13 * bk + 0.1 * hk, d.roll + d.flinchR - d.ads * 0.03 + (DP.pr + DP.cr) * dk + 0.1 * stw * sk + 0.08 * bsw * bk + 0.04 * hk - shift * 0.05);
     const chest = place(out.chest, pelvis, FS, 0, 0, R.chest - R.pelvis);
     const neck = place(out.neck, chest, FC, 0.4, 0, R.neck - R.chest + breathe * 0.12);
     // Head follows the aim, cants onto the stock when aiming.
     // Head pitch is absolute (body pitch already applied to the neck); head centre sits above and ahead.
     // Head follows the aim pitch most of the way; the rest is in the back.
-    const hp = -q * 0.9 + d.ads * 0.08 + d.flinchP * 0.6 + (0.3 + 0.15 * stw2) * sk - 0.35 * fl + 0.35 * bk + 0.08 * hk;
+    const hp = -q * 0.9 + (d.lookP || 0) + ins * 0.3 + d.ads * 0.08 + d.flinchP * 0.6 + (0.3 + 0.15 * stw2) * sk - 0.35 * fl + 0.35 * bk + 0.08 * hk;
     // Blinded, the head turns aside from the glare and sways, looking for a way out of it.
-    frame(FH, d.flinchY * 0.4 + (DP.py + DP.cy + DP.hy) * dk + 0.2 * stw2 * sk + (0.45 + 0.25 * bsw) * bk, hp * (1 - dk) + DP.hp * dk, d.ads * 0.12 + d.flinchR * 0.8 + d.cant + DP.hr * dk + 0.25 * stw * sk);
+    frame(FH, d.flinchY * 0.4 + (d.lookY || 0) * (1 - dk) - ins * 0.12 + (DP.py + DP.cy + DP.hy) * dk + 0.2 * stw2 * sk + (0.45 + 0.25 * bsw) * bk, hp * (1 - dk) + DP.hp * dk, d.ads * 0.12 + d.flinchR * 0.8 + d.cant + DP.hr * dk + 0.25 * stw * sk);
     place(out.head, neck, FH, 0.9, 0.35 * d.ads, R.head - R.neck);
 
     // Hips and legs.
@@ -438,11 +445,12 @@
     // Lowered (a weapon switch or a stagger) the muzzle dips and the gun comes in to the body;
     // thrown, the arms wave the gun about.
     const fw = Math.PI * 2 * 1.7 * (d.flailT || 0);
-    frame(FA, d.flinchY * 0.4 + 0.25 * Math.sin(fw * 0.6) * fl, (-q - kick * 0.09 + rl * 0.35) * (1 - 0.5 * low) * (1 - fl) + 0.85 * low - (0.9 + 0.5 * Math.sin(fw)) * fl, rl * 0.55 + d.flinchR * 0.3 + 0.2 * low + 0.5 * Math.sin(fw * 0.7) * fl);
+    // Inspected, the gun comes in and up and rolls over onto its side to be looked at.
+    frame(FA, d.flinchY * 0.4 + 0.25 * Math.sin(fw * 0.6) * fl + swY - ins * 0.35, (-q - kick * 0.09 + rl * 0.35 + swP) * (1 - 0.5 * low) * (1 - fl) + 0.85 * low - (0.9 + 0.5 * Math.sin(fw)) * fl + ins * 0.12, rl * 0.55 + d.flinchR * 0.3 + 0.2 * low + 0.5 * Math.sin(fw * 0.7) * fl - ins * 1.0);
     const a = d.ads, hp0 = H.hip, ap = H.ads;
-    const of = hp0[0] + (ap[0] - hp0[0]) * a - kick * 1.4 - rl * 3 - 4 * low - 4 * fl;
-    const orr = hp0[1] + (ap[1] - hp0[1]) * a + rl * 1.5 + 1.5 * low;
-    const ou = hp0[2] + (ap[2] - hp0[2]) * a - rl * 5 - 4 * low + 6 * fl;
+    const of = hp0[0] + (ap[0] - hp0[0]) * a - kick * 1.4 - rl * 3 - 4 * low - 4 * fl - ins * 4;
+    const orr = hp0[1] + (ap[1] - hp0[1]) * a + rl * 1.5 + 1.5 * low - ins * 3;
+    const ou = hp0[2] + (ap[2] - hp0[2]) * a - rl * 5 - 4 * low + 6 * fl + ins * 6.5;
     // The stock rides the shoulder: the grip swings about the right shoulder with the aim.
     const gun = place(out.gun, shR, FA, of, orr, ou);
     copyF(out.gunF, FA);

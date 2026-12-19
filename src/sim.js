@@ -227,6 +227,12 @@
       opts = opts || {};
       this.arena = arena;
       this.rand = RH.rng(opts.seed || 1234);
+      // Who plays whom: each seat gets one of the three fighters at random every match (its own
+      // dice, so the rest of the match rolls the same; online guests are told the host's roll).
+      {
+        const pick = RH.rng(((opts.seed || 1234) ^ 0x5bd1e995) >>> 0);
+        this.chars = Array.isArray(opts.chars) && opts.chars.length ? opts.chars.map((c) => RH.clamp(c | 0, 0, 2)) : [0, 1, 2, 3].map(() => Math.floor(pick() * 3) % 3);
+      }
       // 2 to 4 fighters, everyone against everyone. The target score grows a little with the crowd.
       const count = RH.clamp(Math.floor(opts.count) || 2, 2, 4);
       this.toWin = opts.sandbox ? 99999 : opts.toWin || toWinFor(count);

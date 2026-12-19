@@ -1074,6 +1074,33 @@
 
   // The rig: joints as bones (the same names and places src/leaderview.js poses), one skinned mesh.
   let made = null;
+
+  // Where the skirt hangs in front of and behind each leg, for the view's cloth: per leg (0 at -x)
+  // and side (front, back), the cloth's angle round the coat panels' pivot (pelvis + 0.05, so figure
+  // y 1.0; 0 straight down, + forward) by distance from the pivot, belt to hem.
+  let clearCache = null;
+  function skirtClear() {
+    if (clearCache) return clearCache;
+    const out = { front: [[], []], back: [[], []], pivot: 1.0 };
+    for (let iv = 1; iv <= 24; iv++) {
+      const v = iv / 24;
+      for (let leg = 0; leg < 2; leg++) {
+        const x0 = leg ? 0.14 : -0.14;
+        let bf = null, bb = null;
+        for (let k = 0; k <= 720; k++) {
+          const fe = FRONT_EDGE + (TAU + 0.25) * k / 720, p = skirtPt(fe, v);
+          const e = Math.abs(p[0] - x0);
+          if (p[2] > 0 && (!bf || e < bf.e)) bf = { e, p };
+          if (p[2] < 0 && (!bb || e < bb.e)) bb = { e, p };
+        }
+        for (const [b, arr] of [[bf, out.front[leg]], [bb, out.back[leg]]]) {
+          const dy = out.pivot - b.p[1];
+          arr.push({ rho: Math.hypot(dy, b.p[2]), th: Math.atan2(b.p[2], dy), w: ss(0.99, 0.72, b.p[1]) });
+        }
+      }
+    }
+    return (clearCache = out);
+  }
   function rig(THREE, root, eyeMat) {
     const B = {};
     const bone = (name, parent, x, y, z) => { const b = new THREE.Bone(); b.name = 'leader-' + name; b.position.set(x || 0, y || 0, z || 0); (parent || root).add(b); B[name] = b; return b; };
@@ -1136,7 +1163,7 @@
       cv.set(0, 1.05, 0).applyMatrix4(root.matrixWorld);
       ball.set(cv, 1.35 * root.scale.x);
     };
-    return { pelvis, legs, coat, torso, chest, arms, head, sabre, mesh, sync, stats: built };
+    return { pelvis, legs, coat, torso, chest, arms, head, sabre, mesh, sync, stats: built, clear: skirtClear() };
   }
 
   RH.statue = { rig, build };

@@ -371,11 +371,12 @@
 
   // ---------- materials of the body ----------
   // Kind of surface detail: 0 cloth, 1 leather, 2 skin, 3 smooth, 4 rubber.
-  const MAT = { SKIN: 0, JACKET: 1, JDARK: 2, BAND: 3, TROUSER: 4, PATCH: 5, BOOT: 6, SOLE: 7, BELT: 8, METAL: 9, GLOVE: 10, LINING: 11, HAIR: 12, CAP: 13, CANVAS: 14, STRAP: 15, SCARF: 16, EYE: 17, LENS: 18, RUBBER: 19, BANDANA: 20, BLANKET: 21, LIP: 22 };
-  const NMAT = 23;
+  const MAT = { SKIN: 0, JACKET: 1, JDARK: 2, BAND: 3, TROUSER: 4, PATCH: 5, BOOT: 6, SOLE: 7, BELT: 8, METAL: 9, GLOVE: 10, LINING: 11, HAIR: 12, CAP: 13, CANVAS: 14, STRAP: 15, SCARF: 16, EYE: 17, LENS: 18, RUBBER: 19, BANDANA: 20, BLANKET: 21, LIP: 22, KNIT: 23 };
+  const NMAT = 24;
 
-  // Four fighters share two cuts of clothing: even ids wear the coat and cap, odd ids the hooded
-  // parka (KIND). What tells them apart is colour: jacket, band, skin, hair, patches, eyes.
+  // Three cuts of clothing: the coat and cap (0), the hooded parka (1) and the rambler's striped
+  // roll-neck jumper, bush hat and spectacles (2). Each match deals every seat one of them at random
+  // (src/sim.js chars); KIND is only the default. Colour tells the seats apart: jacket, band, skin, hair.
   const KIND = (id) => id & 1;
   const PATCHES = ['#6c6650', '#585c5a', '#5a4e6c', '#6a5a2a'];
   const HAIRS = ['#2e2219', '#1b1512', '#6a4a26', '#120e0c'];
@@ -409,6 +410,7 @@
     def(MAT.BANDANA, '#3f4447', 0.97, 0, 0);
     def(MAT.BLANKET, '#5d5f58', 0.98, 0, 0);
     def(MAT.LIP, mul(fit.skin, 0.82), 0.5, 0, 2);
+    def(MAT.KNIT, '#e2d6bc', 0.97, 0, 0, 0.02);
     return P;
   }
 
@@ -416,10 +418,19 @@
   // Head layout shared by the head shapes and the painted face.
   const HEAD = { eyeX: 0.08, eyeY: 1.712, eyeZ: 0.032, eyeR: 0.0125, faceZ: 0.075, faceY0: 1.57, faceY1: 1.80 };
 
+  // Slims shapes across (not along y): the rambler is a lanky one.
+  function thin(prims, f) {
+    for (const p of prims) {
+      if (p.t === 1) p.rv = [p.rv[0] * f, p.rv[1], p.rv[2] * f];
+      else if (p.t === 2) { p.ra *= f; p.rb *= f; }
+    }
+  }
+
   function sculptBody(id, J) {
     const S = new Sculpt(0.012);
     const T = 'T';
-    const hem = id ? 0.8 : 0.845;
+    const lanky = id === 2;
+    const hem = lanky ? 0.885 : id ? 0.8 : 0.845;
     // Trousers: seat and legs.
     S.ell([0.0, 0.955, 0], [0.11, 0.12, 0.17], { mat: MAT.TROUSER, k: 0.03, fold: [0, 1, 0, 0.12] });
     for (const s of [-1, 1]) S.ell([-0.048, 0.9, s * 0.072], [0.072, 0.085, 0.078], { mat: MAT.TROUSER, k: 0.04 });
@@ -450,6 +461,13 @@
       S.grow([foot, toe, shaft], 0.003, { mat: MAT.STRAP, reg, k: 0, clip: [[0, 0, 1, zc + 0.02], [0, 0, -1, -(zc - 0.02)], [-1, 0, 0, -0.01], [1, 0, 0, 0.13], [0, -1, 0, -0.075]] });
     }
 
+    if (lanky) {
+      for (const s of [-1, 1]) {
+        thin(legs[s], 0.9);
+        // Corduroy trousers turned up once over the boots.
+        S.grow(legs[s].slice(6, 8), 0.007, { mat: MAT.TROUSER, reg: s < 0 ? 'LL' : 'LR', k: 0, clip: [[0, 1, 0, 0.335], [0, -1, 0, -0.3]], fold: [1, 0, 0, 0.4] });
+      }
+    }
     // Jacket body: belly, ribcage, chest, back, trapezius, and the skirt down to the hem.
     const jk = (k, fold) => ({ mat: MAT.JACKET, reg: T, k, fold: fold || [0, 1, 0, 0.15] });
     const torso = [];
@@ -461,11 +479,18 @@
       torso.push(S.ell([-0.06, 1.335, s * 0.085], [0.074, 0.13, 0.088], jk(0.05)));
       torso.push(S.cap([-0.022, 1.525, s * 0.03], [-0.016, 1.466, s * 0.172], 0.052, 0.046, jk(0.05)));
     }
-    // Hi-vis band round the body in the team colour.
-    const bandY = id ? [1.205, 1.245] : [1.02, 1.06];
-    S.grow(torso, 0.005, { mat: MAT.BAND, reg: T, k: 0, clip: [[0, 1, 0, bandY[1]], [0, -1, 0, -bandY[0]]] });
-    // Placket down the front.
-    S.grow(torso, 0.004, { mat: MAT.JDARK, reg: T, k: 0, clip: [[0, 0, 1, 0.017], [0, 0, -1, 0.017], [-1, 0, 0, -0.05], [0, 1, 0, 1.47], [0, -1, 0, -hem + 0.002]] });
+    if (lanky) {
+      thin(torso, 0.93);
+      // A knitted jumper: cream stripes round a body in the team colour, a ribbed welt at the hem.
+      for (let y = hem + 0.07; y < 1.43; y += 0.078) S.grow(torso, 0.0032, { mat: MAT.KNIT, reg: T, k: 0, clip: [[0, 1, 0, y + 0.03], [0, -1, 0, -y]] });
+      S.grow(torso, 0.006, { mat: MAT.JDARK, reg: T, k: 0, clip: [[0, 1, 0, hem + 0.04], [0, -1, 0, -hem + 0.001]], fold: [0, 1, 0, 0.9] });
+    } else {
+      // Hi-vis band round the body in the team colour.
+      const bandY = id ? [1.205, 1.245] : [1.02, 1.06];
+      S.grow(torso, 0.005, { mat: MAT.BAND, reg: T, k: 0, clip: [[0, 1, 0, bandY[1]], [0, -1, 0, -bandY[0]]] });
+      // Placket down the front.
+      S.grow(torso, 0.004, { mat: MAT.JDARK, reg: T, k: 0, clip: [[0, 0, 1, 0.017], [0, 0, -1, 0.017], [-1, 0, 0, -0.05], [0, 1, 0, 1.47], [0, -1, 0, -hem + 0.002]] });
+    }
 
     // Sleeves: deltoid, upper arm, elbow, forearm, cuff.
     const arms = { '-1': [], '1': [] };
@@ -482,8 +507,20 @@
       const cuffAt = vsub(W, vmul(d2, 0.03));
       A.push(S.cap(E, cuffAt, 0.048, 0.039, o2(0.04, 0.35)));
       A.push(S.ell(vadd(E, vmul(d2, 0.075)), [0.05, 0.085, 0.047], Object.assign(o2(0.04, 0.3), { rot: alignY(d2, [1, 0, 0]) })));
-      // Rolled cuff (coat) or a knitted storm cuff (parka).
-      S.cap(vsub(W, vmul(d2, id ? 0.07 : 0.085)), cuffAt, id ? 0.044 : 0.049, id ? 0.043 : 0.048, { mat: id ? MAT.JDARK : MAT.LINING, reg, k: 0.004, fold: [d2[0], d2[1], d2[2], 0.6] });
+      if (lanky) {
+        thin(A, 0.9);
+        // Ribbed cuffs, and the stripes carried down the sleeves.
+        S.cap(vsub(W, vmul(d2, 0.075)), cuffAt, 0.041, 0.04, { mat: MAT.JDARK, reg, k: 0.004, fold: [d2[0], d2[1], d2[2], 0.9] });
+        const band = (P0, d, from, to, list) => {
+          const a = vadd(P0, vmul(d, from)), b = vadd(P0, vmul(d, to));
+          S.grow(list, 0.003, { mat: MAT.KNIT, reg, k: 0, clip: [[d[0], d[1], d[2], vdot(d, b)], [-d[0], -d[1], -d[2], -vdot(d, a)]] });
+        };
+        for (const t of [0.07, 0.148, 0.226]) band(Sh, d1, t, t + 0.03, A.slice(0, 4));
+        for (const t of [0.05, 0.128]) band(E, d2, t, t + 0.03, A.slice(4, 6));
+      } else {
+        // Rolled cuff (coat) or a knitted storm cuff (parka).
+        S.cap(vsub(W, vmul(d2, id ? 0.07 : 0.085)), cuffAt, id ? 0.044 : 0.049, id ? 0.043 : 0.048, { mat: id ? MAT.JDARK : MAT.LINING, reg, k: 0.004, fold: [d2[0], d2[1], d2[2], 0.6] });
+      }
       // Armband on one arm: the other side's quickest tell.
       if ((id === 0 && s < 0) || (id === 1 && s > 0)) {
         const a0 = vlerp(Sh, E, 0.42), a1 = vlerp(Sh, E, 0.62);
@@ -514,6 +551,17 @@
       S.box(bagC, [0.1, 0.085, 0.036], 0.022, { mat: MAT.CANVAS, reg: 'R:hips', k: 0.006, rot: euler(0, 0, 0.06) });
       S.box(vadd(bagC, [0, 0.045, -0.034]), [0.102, 0.05, 0.008], 0.006, { mat: MAT.STRAP, reg: 'R:hips', k: 0.002, rot: euler(0, 0, 0.06) });
       S.box(vadd(bagC, [0.0, 0.0, -0.043]), [0.016, 0.012, 0.004], 0.003, { mat: MAT.METAL, reg: 'R:hips', k: 0 });
+    } else if (lanky) {
+      // A small canvas daypack high on the back, a tin mug clipped to it, straps over both shoulders.
+      S.box([-0.19, 1.29, 0], [0.05, 0.13, 0.115], 0.045, { mat: MAT.CANVAS, reg: 'R:chest', k: 0.015, fold: [0, 1, 0, 0.25] });
+      S.box([-0.205, 1.39, 0], [0.042, 0.04, 0.118], 0.03, { mat: MAT.STRAP, reg: 'R:chest', k: 0.006 });
+      S.box([-0.238, 1.25, 0], [0.012, 0.06, 0.07], 0.012, { mat: MAT.CANVAS, reg: 'R:chest', k: 0.01 });
+      const mug = [-0.2, 1.2, 0.13];
+      S.cap(vadd(mug, [0, -0.03, 0]), vadd(mug, [0, 0.03, 0]), 0.026, 0.028, { mat: MAT.METAL, reg: 'R:chest', k: 0.003 });
+      S.tor(vadd(mug, [0, 0, 0.03]), 0.016, 0.0045, { mat: MAT.METAL, reg: 'R:chest', k: 0, rot: euler(Math.PI / 2, 0, 0) });
+      for (const s of [-1, 1]) {
+        S.grow(torso, 0.008, { mat: MAT.STRAP, reg: T, k: 0, clip: [[0, 0, 1, s * 0.1 + 0.016], [0, 0, -1, -(s * 0.1 - 0.016)], [0, -1, 0, -1.12]] });
+      }
     } else {
       // Belt over the parka with a buckle and pouches.
       const belt = S.grow(torso, 0.011, { mat: MAT.BELT, reg: T, k: 0, clip: [[0, 1, 0, 1.075], [0, -1, 0, -1.035]] });
@@ -542,8 +590,8 @@
         S.grow(torso, 0.012, { mat: MAT.STRAP, reg: T, k: 0, clip: [[0, 0, 1, s * 0.105 + 0.021], [0, 0, -1, -(s * 0.105 - 0.021)], [0, -1, 0, -1.1]] });
       }
     }
-    // Knee patches sewn on by hand.
-    for (const s of [-1, 1]) {
+    // Knee patches sewn on by hand (not on the rambler's corduroys).
+    for (const s of lanky ? [] : [-1, 1]) {
       const reg = s < 0 ? 'LL' : 'LR';
       const { p, n } = S.surface([0.0, 0.505, s * 0.105], [1, 0, 0]);
       // A touch proud of the cloth so the trouser leg never shows through it on a bent knee.
@@ -569,6 +617,10 @@
       S.ell([0.09, 1.49, -0.022], [0.03, 0.034, 0.036], { mat: MAT.SCARF, reg: T, k: 0.012 });
       S.cap([0.098, 1.462, -0.025], [0.118, 1.36, -0.05], 0.022, 0.017, { mat: MAT.SCARF, reg: T, k: 0.012, squash: [[1, 0, 0], 0.45], fold: [0, 1, 0, 0.6] });
       S.cap([0.096, 1.462, -0.012], [0.11, 1.39, 0.01], 0.02, 0.016, { mat: MAT.SCARF, reg: T, k: 0.012, squash: [[1, 0, 0], 0.45], fold: [0, 1, 0, 0.6] });
+    } else if (id === 2) {
+      // The jumper's roll neck: a ribbed tube folded over on itself.
+      S.cap([-0.016, 1.45, 0], [-0.02, 1.59, 0], 0.084, 0.078, { mat: MAT.JACKET, reg: T, k: 0, cut: [hole], clip: [top(1.595)], fold: [0, 1, 0, 0.8] });
+      S.tor([-0.018, 1.555, 0], 0.082, 0.02, { mat: MAT.JACKET, reg: T, k: 0.008, cut: [hole], rot: euler(0, 0, 0.12), fold: [0, 1, 0, 0.8] });
     } else {
       S.cap([-0.016, 1.45, 0], [-0.02, 1.62, 0], 0.098, 0.088, { mat: MAT.JDARK, reg: T, k: 0, cut: [hole], clip: [top(1.625)], fold: [0, 1, 0, 0.35] });
       // Zip up the front of the collar and the hood bunched behind the neck.
@@ -626,6 +678,31 @@
       S.ell(bc, [0.074, 0.03, 0.08], { mat: MAT.CAP, reg: R, k: 0.004, rot: euler(0, 0, bt), ck: 0.004, clip: [[-1, 0, 0, -0.045], [bn[0], bn[1], 0, vdot(bn, bc) + 0.0055], [-bn[0], -bn[1], 0, -vdot(bn, bc) + 0.0055]] });
       S.sph([-0.006, 1.845, 0], 0.009, { mat: MAT.CAP, reg: R, k: 0.003 });
       S.box([0.104, 1.792, 0], [0.006, 0.014, 0.022], 0.003, { mat: MAT.BAND, reg: R, k: 0.002, rot: euler(0, 0, 0.42) });
+    } else if (id === 2) {
+      // Tousled hair under a soft bush hat with a band in the team colour; thin rectangular
+      // spectacles; an easy grin.
+      S.ell([-0.014, 1.725, 0], [0.106, 0.112, 0.086], { mat: MAT.HAIR, reg: R, k: 0, clip: [[1, 0, 0, 0.035], [0, -1, 0, -1.645], [0, 1, 0, 1.77]] });
+      for (const s of [-1, 1]) {
+        S.ell([0.028, 1.692, s * 0.077], [0.016, 0.03, 0.009], { mat: MAT.HAIR, reg: R, k: 0.004 });
+        S.ell([-0.06, 1.7, s * 0.06], [0.03, 0.04, 0.03], { mat: MAT.HAIR, reg: R, k: 0.01 });
+      }
+      const dent = S.ell([-0.008, 1.858, 0], [0.012, 0.014, 0.07], { ghost: true, k: 0.012 });
+      const crown = S.cap([-0.008, 1.75, 0], [-0.01, 1.83, 0], 0.099, 0.084, { mat: MAT.CAP, reg: R, k: 0, ck: 0.012, cut: [dent], clip: [[0, -1, 0, -1.752], [0, 1, 0, 1.848]], squash: [[1, 0, 0], 1.06], fold: [0, 1, 0, 0.2] });
+      S.grow([crown], 0.004, { mat: MAT.BAND, reg: R, k: 0, clip: [[0, 1, 0, 1.784], [0, -1, 0, -1.757]] });
+      // The brim: a soft disc drooping a little all round, rolled at its edge.
+      const brimC = [-0.006, 1.76, 0];
+      const brim = S.ell(brimC, [0.168, 0.05, 0.16], { mat: MAT.CAP, reg: R, k: 0.003, ck: 0.004, clip: [[0, 1, 0, 1.766], [0, -1, 0, -1.756]], fold: [1, 0, 0, 0.15] });
+      void brim;
+      S.tor([-0.006, 1.758, 0], 0.158, 0.0055, { mat: MAT.CAP, reg: R, k: 0.003, scale: [1.04, 1] });
+      // Spectacles: two thin oblong frames, a bridge, arms back to the ears.
+      for (const s of [-1, 1]) {
+        const c = [H.eyeX + 0.03, H.eyeY - 0.001, s * (H.eyeZ + 0.002)];
+        const hole = S.box(c, [0.01, 0.0112, 0.0158], 0.005, { ghost: true, k: 0 });
+        S.box(c, [0.0028, 0.0158, 0.0205], 0.006, { mat: MAT.RUBBER, reg: R, k: 0, cut: [hole] });
+        S.cap(vadd(c, [-0.002, 0.007, s * 0.019]), [0.0, H.eyeY + 0.006, s * 0.086], 0.0028, 0.0028, { mat: MAT.RUBBER, reg: R, k: 0.001 });
+      }
+      S.cap([H.eyeX + 0.031, H.eyeY + 0.005, -0.015], [H.eyeX + 0.036, H.eyeY + 0.007, 0], 0.0028, 0.0028, { mat: MAT.RUBBER, reg: R, k: 0.001 });
+      S.cap([H.eyeX + 0.036, H.eyeY + 0.007, 0], [H.eyeX + 0.031, H.eyeY + 0.005, 0.015], 0.0028, 0.0028, { mat: MAT.RUBBER, reg: R, k: 0.001 });
     } else {
       // Hood up, goggles pushed onto the forehead, bandana over the mouth.
       // Solid hood with the face opening cut out; the face shows through the opening.
@@ -992,17 +1069,18 @@
   // The painted face: a skin layer (brows, lash lines, lips, stubble) on the left half and an
   // eye layer (whites, irises) on the right half, both projected from the front.
   const FACES = {};
-  function faceCanvas(id, fit) {
-    if (FACES[id]) return FACES[id];
+  function faceCanvas(id, fit, kind) {
+    if (kind === undefined) kind = KIND(id);
+    const key = id + ':' + kind;
+    if (FACES[key]) return FACES[key];
     const W = 256, c = RH.art.canvas(W * 2, W), g = c.getContext('2d'), H = HEAD;
-    const rnd = RH.rng(SEEDS[id] || SEEDS[KIND(id)]);
-    const kind = KIND(id);
+    const rnd = RH.rng(SEEDS[id] || SEEDS[kind & 1]);
     const P = (z, y) => [(z + H.faceZ) / (2 * H.faceZ) * W, (1 - (y - H.faceY0) / (H.faceY1 - H.faceY0)) * W];
     const S = W / (H.faceY1 - H.faceY0); // pixels per metre (vertical)
     const SZ = W / (2 * H.faceZ);
     g.clearRect(0, 0, W * 2, W);
     // Stubble and beard shadow (coat) or a short dark beard line (parka, mostly hidden).
-    const stub = kind ? 'rgba(20,12,8,' : 'rgba(46,32,22,';
+    const stub = kind === 1 ? 'rgba(20,12,8,' : 'rgba(46,32,22,';
     for (let i = 0; i < 2600; i++) {
       const z = (rnd() - 0.5) * 0.12, y = 1.585 + rnd() * 0.075;
       const fz = Math.abs(z);
@@ -1018,7 +1096,7 @@
     // Lips.
     const [lx, ly] = P(0, 1.6285);
     const lg = g.createRadialGradient(lx, ly, 2, lx, ly, 0.024 * SZ);
-    lg.addColorStop(0, kind ? 'rgba(92,48,40,0.65)' : 'rgba(140,72,62,0.6)');
+    lg.addColorStop(0, kind === 1 ? 'rgba(92,48,40,0.65)' : 'rgba(140,72,62,0.6)');
     lg.addColorStop(1, 'rgba(120,60,50,0)');
     g.fillStyle = lg;
     g.beginPath(); g.ellipse(lx, ly, 0.024 * SZ, 0.0125 * S, 0, 0, Math.PI * 2); g.fill();
@@ -1030,7 +1108,7 @@
         const t = rnd();
         const z = s * (0.012 + t * 0.04), y = 1.7375 + Math.sin(t * Math.PI * 0.9) * 0.0045 - t * 0.002 + (rnd() - 0.5) * 0.0035 * (1 - t * 0.5);
         const [x, yy] = P(z, y);
-        g.strokeStyle = id === 2 ? 'rgba(86,58,32,0.75)' : kind ? 'rgba(18,12,10,0.8)' : 'rgba(52,36,24,0.75)';
+        g.strokeStyle = id === 2 ? 'rgba(86,58,32,0.75)' : kind === 1 ? 'rgba(18,12,10,0.8)' : 'rgba(52,36,24,0.75)';
         g.lineWidth = 1.1;
         g.beginPath(); g.moveTo(x, yy); g.lineTo(x + s * (2 + rnd() * 2), yy - 1 - rnd()); g.stroke();
       }
@@ -1064,18 +1142,18 @@
     for (const s of [-1, 1]) {
       const [cx, cy] = P(s * 0.045, 1.67);
       const cg = g.createRadialGradient(cx, cy, 1, cx, cy, 0.03 * SZ);
-      cg.addColorStop(0, kind ? 'rgba(90,40,30,0.18)' : 'rgba(170,70,55,0.2)'); cg.addColorStop(1, 'rgba(170,70,55,0)');
+      cg.addColorStop(0, kind === 1 ? 'rgba(90,40,30,0.18)' : 'rgba(170,70,55,0.2)'); cg.addColorStop(1, 'rgba(170,70,55,0)');
       g.fillStyle = cg; g.beginPath(); g.arc(cx, cy, 0.03 * SZ, 0, Math.PI * 2); g.fill();
     }
     void fit;
-    FACES[id] = c;
+    FACES[key] = c;
     return c;
   }
 
   // ---------- assembling the fighter mesh ----------
   const GEOS = {};
   // Grid spacing in metres for each part.
-  const RES = { body: 0.0155, collar: 0.0062, head: 0.0058, hand: 0.0052 };
+  const RES = { body: 0.0125, collar: 0.0055, head: 0.0046, hand: 0.0045 };
   // The meshed parts depend only on the cut of the clothes (KIND), so the two fighters that share
   // one are sculpted once; only the colours are packed per fighter.
   const BASES = {};
@@ -1097,24 +1175,27 @@
       pieces.push(pc);
       parts.push({ name, tris: pc.tris.length / 3, ms: Math.round(now() - t) });
     };
-    add('body', sculptBody(id, J), [-0.33, -0.01, -0.68], [0.3, 1.64, 0.68], RES.body, { weigh, keep: 13000 });
+    add('body', sculptBody(id, J), [-0.33, -0.01, -0.68], [0.3, 1.64, 0.68], RES.body, { weigh, keep: 18000 });
     add('collar', sculptCollar(id), [-0.2, 1.4, -0.145], [0.16, 1.68, 0.145], RES.collar, { weigh, keep: 2600 });
     // The head is drawn 6% large, a touch of stylisation that helps it read at range, and sits
     // a little low so the collar hides most of the neck.
     const HS = 1.06, hx = [HS, 0, 0, 0, 0, HS, 0, 0, 0, 0, HS, 0, 0, 1.6 * (1 - HS) - 0.025, 0, 1];
-    add('head', sculptHead(id), [-0.17, 1.47, -0.145], [0.165, 1.87, 0.145], RES.head, { weigh, head: true, keep: 7000, xf: hx });
+    const wide = id === 2 ? 0.05 : 0; // the bush hat's brim
+    add('head', sculptHead(id), [-0.17 - wide, 1.47, -0.145 - wide], [0.165 + wide, 1.87 + wide * 0.4, 0.145 + wide], RES.head, { weigh, head: true, keep: 9000, xf: hx });
     for (const s of [-1, 1]) {
       const m = bindM[s < 0 ? B.hand_L : B.hand_R];
-      add('hand', sculptHand(s, s > 0), [-0.05, -0.08, -0.075], [0.085, 0.135, 0.075], RES.hand, { rigid: s < 0 ? B.hand_L : B.hand_R, xf: m.elements, keep: 1800 });
+      add('hand', sculptHand(s, s > 0), [-0.05, -0.08, -0.075], [0.085, 0.135, 0.075], RES.hand, { rigid: s < 0 ? B.hand_L : B.hand_R, xf: m.elements, keep: 2200 });
     }
     BASES[kind] = { bindM, pieces, parts, ms: (typeof performance !== 'undefined' ? performance.now() : 0) - t0 };
     return BASES[kind];
   }
 
-  function buildGeometry(THREE, id, fit, team) {
-    if (GEOS[id]) return GEOS[id];
+  function buildGeometry(THREE, id, fit, team, kind) {
+    if (kind === undefined) kind = KIND(id);
+    const key = id + ':' + kind;
+    if (GEOS[key]) return GEOS[key];
     const t0 = (typeof performance !== 'undefined' ? performance.now() : 0);
-    const { bindM, pieces, parts } = buildPieces(THREE, KIND(id));
+    const { bindM, pieces, parts } = buildPieces(THREE, kind);
     // Pack.
     const pal = palette(id, fit, team);
     const cols = pal.map((p) => new THREE.Color(p.c));
@@ -1177,16 +1258,16 @@
     geo.setIndex(new THREE.BufferAttribute(index, 1));
     geo.computeBoundingSphere();
     const ms = (typeof performance !== 'undefined' ? performance.now() : 0) - t0;
-    GEOS[id] = { geo, bindM, tris: ni / 3, verts: nv, ms, parts };
-    return GEOS[id];
+    GEOS[key] = { geo, bindM, tris: ni / 3, verts: nv, ms, parts };
+    return GEOS[key];
   }
 
   // ---------- the material ----------
-  function bodyMaterial(THREE, kit, L, id, fit) {
+  function bodyMaterial(THREE, kit, L, id, fit, kind) {
     const detail = new THREE.CanvasTexture(detailCanvas());
     detail.wrapS = detail.wrapT = THREE.RepeatWrapping;
     detail.anisotropy = 4;
-    const face = new THREE.CanvasTexture(faceCanvas(id, fit));
+    const face = new THREE.CanvasTexture(faceCanvas(id, fit, kind));
     face.colorSpace = THREE.SRGBColorSpace;
     face.anisotropy = 4;
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMap: L.env, envMapIntensity: 0.35 });
@@ -1262,12 +1343,13 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
   function fighter(kit, id, opts) {
     const { THREE } = kit;
     const L = opts.look, fit = opts.outfit, team = opts.team;
-    const G = buildGeometry(THREE, id, fit, team);
+    const kind = opts.kind === undefined ? KIND(id) : opts.kind;
+    const G = buildGeometry(THREE, id, fit, team, kind);
     const root = new THREE.Group();
     const bones = BONES.map((n) => { const b = new THREE.Bone(); b.name = n; b.matrixAutoUpdate = false; root.add(b); return b; });
     const inv = G.bindM.map((m) => m.clone().invert());
     const skel = new THREE.Skeleton(bones, inv);
-    const material = bodyMaterial(THREE, kit, L, id, fit);
+    const material = bodyMaterial(THREE, kit, L, id, fit, kind);
     const body = new THREE.SkinnedMesh(G.geo, material);
     body.bind(skel, new THREE.Matrix4());
     body.frustumCulled = false;
@@ -1293,7 +1375,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     const st = { walk: null, feetYaw: null, turning: false, ground: true, vz: 0, fwd: 0, side: 0, squat: 0, squatV: 0, fp: 0, fpV: 0, fr: 0, frV: 0, fy: 0, fyV: 0, init: false };
     const guns = {};
     const model = {
-      root, body, bones, skeleton: skel, hold, guns, shadow, type: null, dead: 0, rec,
+      root, body, bones, skeleton: skel, hold, guns, shadow, type: null, dead: 0, rec, kind, drv: d,
       stats: { tris: G.tris, verts: G.verts, ms: G.ms, parts: G.parts },
     };
     const holdM = new THREE.Matrix4(), tmpM = new THREE.Matrix4();
@@ -1360,6 +1442,66 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         RH.skeleton.ik(rec[K[3]], an, rec[K[2]], LT, R.thigh, R.shin, rec[K[4]]);
         toe[0] += an[0] - x0; toe[1] += an[1] - y0; toe[2] += an[2] - z0;
       }
+    }
+
+    // ---- idle and inertia (drawn only) ----
+    // Springs for the gun lagging behind the aim, a slow weight shift, the head looking about and
+    // the odd look over the gun, plus how winded the fighter is. Each fidget waits for a calm moment
+    // (standing, not shooting, reloading or aiming) and any action cuts it short.
+    const idl = { calm: 0, next: 2 + Math.random() * 4, kind: -1, t: 0, len: 0,
+      shift: 0, shiftV: 0, shiftT: (Math.random() - 0.5) * 1.4, lookY: 0, lookYV: 0, lookP: 0, lookPV: 0,
+      ins: 0, insV: 0, swY: 0, swYV: 0, swP: 0, swPV: 0, puff: 0, aim: null, pitch: 0, seed: Math.random() * 100 };
+    function idle(p, dt, raw, free) {
+      // Inertia: the gun hangs back on a fast turn and swings through a little when it stops.
+      if (idl.aim === null) { idl.aim = d.aim; idl.pitch = d.pitch; }
+      const wy = RH.wrapAngle(d.aim - idl.aim) / Math.max(dt, 1e-3), wp = (d.pitch - idl.pitch) / Math.max(dt, 1e-3);
+      idl.aim = d.aim; idl.pitch = d.pitch;
+      const hold = 1 - 0.7 * (d.ads || 0);
+      idl.swYV -= clamp(wy, -14, 14) * 2.0 * hold * dt;
+      idl.swPV -= clamp(wp, -10, 10) * 1.5 * hold * dt;
+      spring(idl, 'swY', 'swYV', 90, 11, dt); spring(idl, 'swP', 'swPV', 110, 12, dt);
+      d.swayY = clamp(idl.swY, -0.22, 0.22); d.swayP = clamp(idl.swP, -0.16, 0.16);
+      // Winded: builds while running and fades over a few seconds of standing.
+      const run = smooth(0.6, 1.1, d.amp) * (1 - d.air);
+      idl.puff += ((run > 0.2 ? 1 : 0) - idl.puff) * (1 - Math.exp(-(run > 0.2 ? 0.25 : 0.35) * dt));
+      d.puff = idl.puff * (1 - 0.6 * d.move);
+      // Calm: standing still with the gun down.
+      const busy = d.move > 0.15 || d.air > 0.1 || (p.recoil || 0) > 0.02 || p.reload > 0 || (p.ads || 0) > 0.05 || p.charge > 0 || !free || Math.abs(wy) > 2.5;
+      idl.calm = busy ? 0 : idl.calm + dt;
+      if (busy) { idl.kind = -1; idl.next = Math.max(idl.next, 1.5 + Math.random() * 2); }
+      else if (idl.kind < 0 && (idl.next -= dt) <= 0) {
+        // 0: look round, 1: look the gun over, 2: settle onto the other leg.
+        const r = Math.random();
+        idl.kind = r < 0.45 ? 0 : r < 0.72 ? 1 : 2; idl.t = 0;
+        idl.len = idl.kind === 0 ? 2.6 + Math.random() * 1.6 : idl.kind === 1 ? 2.2 : 0.01;
+        if (idl.kind === 2) { idl.shiftT = -Math.sign(idl.shiftT || 1) * (0.55 + Math.random() * 0.45); idl.kind = -1; }
+        idl.dir = Math.random() < 0.5 ? -1 : 1;
+        idl.next = 4 + Math.random() * 6;
+      }
+      let ly = 0, lp = 0, ins = 0;
+      if (idl.kind >= 0) {
+        idl.t += dt;
+        const u = clamp(idl.t / idl.len, 0, 1), env = smooth(0, 0.18, u) * (1 - smooth(0.78, 1, u));
+        if (idl.kind === 0) {
+          // A glance one way, a pause, then across to the other side and back to the front.
+          const sweep = u < 0.45 ? smooth(0.05, 0.3, u) : 1 - 2 * smooth(0.45, 0.75, u);
+          ly = idl.dir * 0.75 * sweep * env; lp = (0.08 + 0.05 * Math.sin(idl.t * 2.1)) * env * -1 + 0.04 * env;
+        } else {
+          ins = env; lp = 0.05 * env;
+        }
+        if (u >= 1) idl.kind = -1;
+      }
+      // Idle weight: settles onto a leg after a while still; any movement brings it back square.
+      const settle = smooth(1.2, 3, idl.calm);
+      const sway = Math.sin(idl.seed + idl.calm * 0.7) * 0.08;
+      const shiftWant = (idl.shiftT + sway) * settle;
+      idl.shiftV += (shiftWant - idl.shift) * 26 * dt; spring(idl, 'shift', 'shiftV', 0, 7, dt);
+      idl.lookYV += (ly - idl.lookY) * 70 * dt; spring(idl, 'lookY', 'lookYV', 0, 13, dt);
+      idl.lookPV += (lp - idl.lookP) * 70 * dt; spring(idl, 'lookP', 'lookPV', 0, 13, dt);
+      idl.insV += (ins - idl.ins) * 60 * dt; spring(idl, 'ins', 'insV', 0, 12, dt);
+      d.shift = clamp(idl.shift, -1, 1); d.lookY = idl.lookY; d.lookP = idl.lookP; d.inspect = clamp(idl.ins, 0, 1);
+      // A slow tilt of the head as the weight settles, so the stance never looks frozen.
+      d.cant = d.shift * 0.06 + Math.sin(idl.seed * 1.3 + idl.calm * 0.45) * 0.03 * settle;
     }
 
     // ---- alive ----
@@ -1489,8 +1631,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       st.clutchK += (clutch - st.clutchK) * ease(clutch ? 6 : 10);
       d.blindK = st.blindK; d.hurtK = st.hurtK; d.clutchK = st.clutchK;
       d.lower = clamp(Math.max(st.lw, 0) + 0.55 * st.stunK + 0.45 * st.blindK, 0, 1);
-      d.breathe = (d.breathe + dt * (1.5 + d.amp * 2.5)) % (Math.PI * 2);
-      d.cant = 0;
+      idle(p, dt, raw, free && !stunned);
+      d.breathe = (d.breathe + dt * (1.5 + d.amp * 2.5 + d.puff * 1.6)) % (Math.PI * 2);
       SP.x = p.x; SP.y = p.y; SP.z = zd;
       RH.skeleton.solve(SP, d, rec);
       lockFeet(dt, ground && st.flail < 0.1);
@@ -1698,5 +1840,5 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     return model;
   }
 
-  RH.body = { RES, GEOS, sculptBody, sculptCollar, sculptHead, sculptHand, fighter, BONES, MAT, HEAD, buildGeometry, frames, bindRecord, Sculpt, mesh, decimate };
+  RH.body = { RES, GEOS, sculptBody, sculptCollar, sculptHead, sculptHand, fighter, BONES, MAT, HEAD, buildGeometry, buildPieces, BASES, frames, bindRecord, Sculpt, mesh, decimate };
 })(globalThis.RH = globalThis.RH || {});

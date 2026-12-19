@@ -307,8 +307,11 @@
       if (L) {
         this.x += (L.x * M - this.x) * k; this.z += (L.y * M - this.z) * k; this.h += (L.z * M - this.h) * k;
         this.yaw += wrap((Math.PI / 2 - L.yaw) - this.yaw) * (1 - Math.exp(-dt * (L.act === 'dormant' ? 30 : 14)));
+        // A heavy man does not march: in the walk the swinging foot is drawn lower than the sim lifts
+        // it (where it lands is untouched), so knees and coat stay sober.
+        const sk = (this.stepK = (this.stepK === undefined ? 1 : this.stepK) + ((L.act === 'walk' ? 0.62 : 1) - (this.stepK === undefined ? 1 : this.stepK)) * Math.min(1, dt * 4));
         L.feet.forEach((f, i) => {
-          const v = this.feet[i], tx = f.x * M, ty = f.z * M, tz = f.y * M;
+          const v = this.feet[i], tx = f.x * M, ty = (L.z + (f.z - L.z) * sk) * M, tz = f.y * M;
           if (!this.seen) v.set(tx, ty, tz); else v.set(v.x + (tx - v.x) * k, v.y + (ty - v.y) * k, v.z + (tz - v.z) * k);
         });
         this.seen = true;
@@ -900,15 +903,85 @@
         leg.ankle.rotation.set(thigh - bend + this.footA[i], 0, -side, 'XYZ');
         leg.thigh = thigh;
       }
-      // Coat: front panels lift with a forward thigh, back panels with a thigh swung back.
-      // On top: a restless flutter, and a flare when he drops or rises fast or swings round.
-      const c = rig.coat, th = rig.legs.map((g) => g.thigh || 0), pv = this.pose.v, tm = this.time;
-      const flare = clamp(Math.abs(pv.crouch || 0) * 0.35 + Math.abs(pv.tw || 0) * 0.06, 0, 0.35);
+      this.cloth(dt);
+    }
+
+    // The coat's four skirt panels as heavy pendulums hung from the belt: they lag behind the body's
+    // starts and stops, swing on after it, flutter, and flare when he drops or spins. The legs push
+    // them: no thigh, knee or boot ever passes through the cloth (each panel is held at least as far
+    // out as the leg needs at every height the skirt covers).
+    cloth(dt) {
+      const rig = this.rig, c = rig.coat, S = rig.S, THREE = this.THREE, tm = this.time;
+      const st = this.clothSt || (this.clothSt = { a: [0, 0, 0, 0], v: [0, 0, 0, 0], last: null, vel: new THREE.Vector3(), tmpA: new THREE.Vector3(), p: new THREE.Vector3(), m: new THREE.Matrix4() });
+      // Pelvis acceleration along his facing, in m/s^2.
+      const pw = rig.pelvis.getWorldPosition(st.tmpA);
+      const fyaw = this.ryaw, fwdX = Math.sin(fyaw), fwdZ = Math.cos(fyaw);
+      let acc = 0;
+      if (st.last && dt > 0) {
+        const vx = (pw.x - st.last.x) / dt, vz = (pw.z - st.last.z) / dt;
+        const ax = (vx - st.vel.x) / dt, az = (vz - st.vel.z) / dt;
+        st.vel.set(vx, 0, vz);
+        acc = clamp(ax * fwdX + az * fwdZ, -40, 40);
+      }
+      st.last = (st.last || new THREE.Vector3()).copy(pw);
+
+      // How far out each panel must hang to clear the legs: front panels (c2 over his left leg, c3
+      // over his right) may swing no further back than this, back panels (c0 left, c1 right) no
+      // further forward.
+      const lim = [-Infinity, -Infinity, Infinity, Infinity]; // c0, c1: at least; c2, c3: at most
+      const clr = rig.clear;
+      if (clr) {
+        const piv = clr.pivot - 0.95; // pivot in pelvis space
+        const at = (arr, rho) => {
+          if (rho <= arr[0].rho) return arr[0];
+          for (let k = 1; k < arr.length; k++) if (rho <= arr[k].rho) { const a = arr[k - 1], b = arr[k], f = (rho - a.rho) / (b.rho - a.rho); return { th: a.th + (b.th - a.th) * f, w: a.w + (b.w - a.w) * f }; }
+          return null; // below the hem
+        };
+        for (let i = 0; i < 2; i++) {
+          const leg = rig.legs[i];
+          leg.hip.updateMatrix(); leg.knee.updateMatrix(); leg.ankle.updateMatrix();
+          const fi = i ? 2 : 3, bi = i ? 0 : 1, F = clr.front[i], B = clr.back[i];
+          for (let k = 1; k <= 14; k++) {
+            // Down the thigh (radius of the breeches) then the shin (the boot's shaft).
+            const onShin = k > 7, u = onShin ? (k - 7) / 7 : k / 7, r = (onShin ? 0.088 : 0.1) - 0.012 * u;
+            st.p.set(0, onShin ? -0.42 * u : -0.45 * u, 0);
+            if (onShin) st.p.applyMatrix4(leg.knee.matrix);
+            st.p.applyMatrix4(leg.hip.matrix);
+            const dy = piv - st.p.y, dz = st.p.z, rho = Math.hypot(dy, dz);
+            if (rho < 0.08) continue;
+            const th = Math.atan2(dz, dy), pad = Math.asin(Math.min(1, r / rho));
+            const f = at(F, rho), b = at(B, rho);
+            // (Cloth turned by a moves through w * a: it is blended with the belt above.)
+            // Just under the belt the coat is stitched to the body and rides up over the thigh like a
+            // real one; the panels answer only for the cloth below that.
+            if (f && f.w > 0.6) lim[fi] = Math.min(lim[fi], (f.th - th - pad) / f.w);
+            if (b && b.w > 0.6) lim[bi] = Math.max(lim[bi], (b.th - th + pad) / b.w);
+          }
+        }
+      }
+
+      // Flutter and flare on top of hanging straight; the front panels lift forward (negative), the
+      // back ones back (positive).
+      const pv = this.pose.v;
+      const flare = clamp(Math.abs(pv.crouch || 0) * 0.35 + Math.abs(pv.tw || 0) * 0.06 + Math.abs(this.ryv || 0) * 0.12, 0, 0.4);
       const fl = (i) => { const p = this.flapPh[i]; return (0.018 * Math.sin(tm * 1.7 * p[2] + p[0]) + 0.012 * Math.sin(tm * 4.3 * p[2] + p[1])) * this.flapK + flare; };
-      c[2].g.rotation.x = -Math.max(0, th[1]) * 0.8 - fl(2); // front-left
-      c[3].g.rotation.x = -Math.max(0, th[0]) * 0.8 - fl(3); // front-right
-      c[0].g.rotation.x = Math.max(0, -th[1]) * 0.7 + fl(0); // back-left
-      c[1].g.rotation.x = Math.max(0, -th[0]) * 0.7 + fl(1); // back-right
+      const L = 0.5 * S, w = 2.6, z = 0.22;
+      const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n;
+      for (let i = 0; i < 4; i++) {
+        const front = i >= 2, target = front ? -fl(i) : fl(i);
+        let a = st.a[i], v = st.v[i];
+        for (let k = 0; k < n; k++) {
+          // Gravity's pull back to the target, light damping, and the push of the body's acceleration
+          // (he lurches forward, the cloth swings back).
+          v += (w * w * (target - a) - 2 * z * w * v + acc / L) * h;
+          a += v * h;
+          if (front && a > Math.max(lim[i], -0.85)) { a = Math.max(lim[i], -0.85); if (v > 0) v *= -0.15; }
+          if (!front && a < Math.min(lim[i], 0.75)) { a = Math.min(lim[i], 0.75); if (v < 0) v *= -0.15; }
+        }
+        a = clamp(a, -1.25, 1.1);
+        st.a[i] = a; st.v[i] = v;
+        c[i].g.rotation.x = st.a[i];
+      }
     }
 
     // The beam and what is in his hand.

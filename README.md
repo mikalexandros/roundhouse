@@ -21,6 +21,12 @@ It is one web page: open `index.html` in a browser.
   - A death to the building, the Leader or your own blast gives the point to whoever hurt you last in the previous 8 seconds;
     with three or more fighters and nobody to credit it costs you a point instead (with two, the other player scores).
 
+Every match deals each fighter one of three characters at random (the same deal on every screen, set by the match
+seed): the scout in a peaked cap and scarf, the parka with a hood, goggles and a backpack, or the rambler, a lanky
+walker in a striped roll-neck, a bush hat and square glasses with a daypack and a tin mug. They differ only in looks:
+the hitboxes are the same. Standing still they shift their weight, look around and look their gun over; after a run
+they are out of breath, and the gun swings a little behind a fast turn.
+
 The start screen rides behind one of the two bots fighting in the yard. **C** opens the controls, **S** the settings
 (look speed).
 
