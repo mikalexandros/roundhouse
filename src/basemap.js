@@ -1262,7 +1262,7 @@
       const self = this;
       let last = 0, aim = 0;
       this.statue = { root, torso, head, eyeMat };
-      this.leaderRig = { root, pelvis, legs, coat, torso, chest: R.chest, arms, head, eyeMat, sabre, sync: R.sync, S, plinth: this.plinthTop || 13, x: it.x * M, z: it.y * M };
+      this.leaderRig = { root, pelvis, legs, coat, torso, chest: R.chest, arms, head, eyeMat, sabre, sync: R.sync, clear: R.clear, S, plinth: this.plinthTop || 13, x: it.x * M, z: it.y * M };
       // Resting pose until something animates him: arm out pointing, left fist at the belt.
       arms[0].shoulder.rotation.set(-1.5, 0, -0.12); arms[1].shoulder.rotation.set(-0.15, 0, 0.35); arms[1].elbow.rotation.set(-1.4, 0, 0);
       arms[1].hand.scale.set(1.05, 0.86, 1.05);

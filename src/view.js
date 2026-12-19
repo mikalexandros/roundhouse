@@ -380,6 +380,8 @@
     prewarm() {
       if (!this.warmList) {
         this.warmList = [];
+        // The three cuts of clothes, so the random character a player is dealt never has to be sculpted mid-match.
+        for (const k of [0, 1, 2]) this.warmList.push(['kind', k]);
         const eye = this.eyes && this.eyes[0];
         if (eye) for (const type of ['pistol', 'smg', 'ar', 'shotgun', 'rifle', 'launcher', 'ray', 'knol', 'stay', 'bottle', 'boogie', 'yeet', 'bone', 'meeuw']) this.warmList.push(['hand', type]);
         for (const item of Object.keys(RH.LABEL || {})) this.warmList.push(['pickup', item], ['pickup', item]);
@@ -388,7 +390,9 @@
       if (!job) return;
       const THREE = this.THREE;
       try {
-        if (job[0] === 'hand') {
+        if (job[0] === 'kind') {
+          RH.body.buildPieces(THREE, job[1]);
+        } else if (job[0] === 'hand') {
           const eye = this.eyes[0], type = job[1];
           if (eye.guns[type]) return;
           eye.guns[type] = this.handGun(eye, type);
@@ -419,6 +423,21 @@
         this.fighters.push(f);
       }
       this.seated = this.fighters.length;
+    }
+
+    // Gives each seat the fighter the match rolled for it (src/sim.js chars), rebuilding a figure
+    // whose character changed. The meshes are made once per character and shared.
+    cast(chars, n) {
+      for (let i = 0; i < n && i < this.fighters.length; i++) {
+        const kind = chars[i] | 0, old = this.fighters[i];
+        if (old.kind === kind) continue;
+        const f = RH.models.fighter(this.world.kit, i, kind);
+        f.root.visible = old.root.visible;
+        this.scene.remove(old.root);
+        if (old.body && old.body.material) old.body.material.dispose();
+        this.scene.add(f.root);
+        this.fighters[i] = f;
+      }
     }
 
     // The player nearest to p among the others, the living first; null when alone.
@@ -1307,6 +1326,7 @@
       if (this.showcase) this.prewarm();
       const count = game.players.length;
       this.seat(count);
+      if (game.chars) this.cast(game.chars, count);
       for (const e of game.events) {
         const eye = this.eyes[e.id];
         if (!eye) continue;
