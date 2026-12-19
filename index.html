@@ -9175,6 +9175,80 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     };
   }
 
+  // Static props (crates, barrels) that only ever appear or vanish: their pieces are baked into one mesh per
+  // material for all of them, so a yard of drums costs a handful of draws instead of hundreds. Each prop gets a
+  // stand-in with a `visible` switch that folds its own vertices away (or back), so worlds keep toggling
+  // `.visible` as before. entries: [key, THREE.Group] pairs, already placed and filled (not added to the scene);
+  // returns Map key -> stand-in (a repeated key keeps the last, as Map.set did).
+  function mergeProps(THREE, scene, entries) {
+    const buckets = new Map();
+    entries.forEach(([, g], key) => {
+      g.updateMatrixWorld(true);
+      g.traverse((m) => {
+        if (!m.isMesh || !m.visible) return;
+        const sig = m.material.uuid + (m.castShadow ? 'c' : '') + (m.receiveShadow ? 'r' : '');
+        let b = buckets.get(sig);
+        if (!b) buckets.set(sig, (b = { mat: m.material, cast: m.castShadow, recv: m.receiveShadow, list: [], n: 0, ni: 0 }));
+        const geo = m.geometry.clone().applyMatrix4(m.matrixWorld);
+        b.list.push({ geo, key });
+      });
+    });
+    const ranges = new Map();
+    for (const b of buckets.values()) {
+      for (const it of b.list) { it.start = b.n; b.n += it.geo.attributes.position.count; b.ni += it.geo.index ? it.geo.index.count : it.geo.attributes.position.count; }
+      const pos = new Float32Array(b.n * 3), nor = new Float32Array(b.n * 3), uv = new Float32Array(b.n * 2);
+      const idx = b.n > 65535 ? new Uint32Array(b.ni) : new Uint16Array(b.ni);
+      let k = 0;
+      for (const it of b.list) {
+        const g = it.geo, c = g.attributes.position.count;
+        pos.set(g.attributes.position.array, it.start * 3);
+        nor.set(g.attributes.normal.array, it.start * 3);
+        if (g.attributes.uv) uv.set(g.attributes.uv.array, it.start * 2);
+        if (g.index) for (let i = 0; i < g.index.count; i++) idx[k++] = g.index.array[i] + it.start;
+        else for (let i = 0; i < c; i++) idx[k++] = it.start + i;
+        g.dispose();
+        let r = ranges.get(it.key);
+        if (!r) ranges.set(it.key, (r = []));
+        r.push({ b, start: it.start, count: c, saved: null });
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      geo.setIndex(new THREE.BufferAttribute(idx, 1));
+      geo.computeBoundingSphere();
+      const mesh = new THREE.Mesh(geo, b.mat);
+      mesh.castShadow = b.cast; mesh.receiveShadow = b.recv;
+      mesh.matrixAutoUpdate = false;
+      scene.add(mesh);
+      b.mesh = mesh;
+      b.list = null;
+    }
+    const out = new Map();
+    entries.forEach(([name], key) => {
+      const rs = ranges.get(key) || [];
+      let shown = true;
+      out.set(name, {
+        get visible() { return shown; },
+        set visible(v) {
+          v = !!v;
+          if (v === shown) return;
+          shown = v;
+          for (const r of rs) {
+            const a = r.b.mesh.geometry.attributes.position, arr = a.array, s = r.start * 3, e = (r.start + r.count) * 3;
+            if (!v) {
+              // Every vertex on one point: the triangles have no area and draw nothing, in sight or in the shadow map.
+              r.saved = arr.slice(s, e);
+              for (let i = s; i < e; i += 3) { arr[i] = arr[s]; arr[i + 1] = arr[s + 1]; arr[i + 2] = arr[s + 2]; }
+            } else if (r.saved) { arr.set(r.saved, s); r.saved = null; }
+            a.needsUpdate = true;
+          }
+        },
+      });
+    });
+    return out;
+  }
+
   // Builders work in the footprint's own frame: x along width w, z along depth d, y up.
   function builders(kit, B) {
     const { THREE, mat, flat, glow, lit, box, cyl } = kit;
@@ -10110,7 +10184,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     }
   }
 
-  Object.assign(RH, { World, M, makeKit, makeBatch });
+  Object.assign(RH, { World, M, makeKit, makeBatch, mergeProps });
 })(globalThis.RH = globalThis.RH || {});
 </script>
 <script>
@@ -13428,6 +13502,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       sun.shadow.bias = -0.0003;
       sun.shadow.normalBias = 0.03;
       scene.add(sun);
+      this.sunLight = sun;
     }
 
     makeEnv() {
@@ -14613,35 +14688,49 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
           fn(x, this.terrain(x, z), z);
         }
       };
+      // Only the few instances that reach into the sun's shadow box can darken anything there; the rest of the
+      // scrub out to the horizon would be drawn into the shadow map every frame for nothing. Each set is split
+      // into two instanced meshes, the same instances in the same places, and only the near one casts.
+      const sun = this.sunLight;
+      sun.updateMatrixWorld(); sun.target.updateMatrixWorld();
+      sun.shadow.updateMatrices(sun);
+      const box = sun.shadow.getFrustum().clone(), ball = new THREE.Sphere();
+      const split = (geo, mat, list, recv) => {
+        if (!geo.boundingSphere) geo.computeBoundingSphere();
+        const near = [], far = [];
+        for (const mx of list) (box.intersectsSphere(ball.copy(geo.boundingSphere).applyMatrix4(mx)) ? near : far).push(mx);
+        for (const [set, cast] of [[near, true], [far, false]]) {
+          if (!set.length) continue;
+          const m = new THREE.InstancedMesh(geo, mat, set.length);
+          set.forEach((mx, i) => m.setMatrixAt(i, mx));
+          m.castShadow = cast; m.receiveShadow = recv;
+          this.scene.add(m);
+        }
+      };
       const inst = (geo, mat, n, rmin, rmax, size) => {
-        const m = new THREE.InstancedMesh(geo, mat, n), d = new THREE.Object3D();
-        let k = 0;
+        const d = new THREE.Object3D(), list = [];
         place(n, rmin, rmax, (x, y, z) => {
           const s = size[0] + r() * (size[1] - size[0]);
           d.position.set(x, y + s * 0.3, z);
           d.rotation.set(r() * 0.3, r() * TAU, r() * 0.3);
           d.scale.set(s * (0.8 + r() * 0.5), s * (0.5 + r() * 0.4), s * (0.8 + r() * 0.5));
-          d.updateMatrix(); m.setMatrixAt(k++, d.matrix);
+          d.updateMatrix(); list.push(d.matrix.clone());
         });
-        m.castShadow = true; m.receiveShadow = true;
-        this.scene.add(m);
+        split(geo, mat, list, true);
       };
       inst(bush, scrub, 1600, 150, 1100, [0.4, 1.2]);
       inst(bush, scrub2, 1100, 150, 1500, [0.5, 1.6]);
       inst(new THREE.DodecahedronGeometry(1, 0), rock, 600, 150, 1500, [0.4, 2.6]);
       // Scattered acacia-like trees: a trunk and a flat crown.
-      const tTrunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.15, 0.25, 1, 6), trunk, 260);
-      const tCrown = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 6), crown, 260);
+      const trunks = [], crowns = [];
       const d = new THREE.Object3D();
-      let k = 0;
       place(260, 160, 1300, (x, y, z) => {
         const h = 3 + r() * 4, s = 2.5 + r() * 3;
-        d.position.set(x, y + h / 2, z); d.rotation.set(0, 0, (r() - 0.5) * 0.2); d.scale.set(1, h, 1); d.updateMatrix(); tTrunk.setMatrixAt(k, d.matrix);
-        d.position.set(x, y + h + 0.3, z); d.rotation.set(0, r() * TAU, 0); d.scale.set(s, s * 0.32, s * (0.8 + r() * 0.3)); d.updateMatrix(); tCrown.setMatrixAt(k, d.matrix);
-        k++;
+        d.position.set(x, y + h / 2, z); d.rotation.set(0, 0, (r() - 0.5) * 0.2); d.scale.set(1, h, 1); d.updateMatrix(); trunks.push(d.matrix.clone());
+        d.position.set(x, y + h + 0.3, z); d.rotation.set(0, r() * TAU, 0); d.scale.set(s, s * 0.32, s * (0.8 + r() * 0.3)); d.updateMatrix(); crowns.push(d.matrix.clone());
       });
-      tTrunk.castShadow = tCrown.castShadow = true;
-      this.scene.add(tTrunk, tCrown);
+      split(new THREE.CylinderGeometry(0.15, 0.25, 1, 6), trunk, trunks, false);
+      split(new THREE.SphereGeometry(1, 10, 6), crown, crowns, false);
       // Access road out of each gate to the horizon.
       const roadM = new THREE.MeshStandardMaterial({ map: this.tex('asphalt', painters.asphalt), color: 0xb0aaa0, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1 });
       roadM.map.repeat.set(1, 1);
@@ -14664,7 +14753,8 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     // ---- crates (ammo boxes) and barrels (fuel drums) ----
     makeProps() {
       const THREE = this.THREE, P = this.P;
-      const props = new Map();
+      // Built piece by piece as before, then baked into a few shared meshes (RH.mergeProps): same look, far fewer draws.
+      const props = [];
       const crateM = this.surf('ammocrate', () => {
         const c = canvas(128, 128), g = c.getContext('2d');
         g.fillStyle = '#56603e'; g.fillRect(0, 0, 128, 128);
@@ -14686,8 +14776,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
         g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
         g.position.set(o.x * M, 0, o.y * M);
         g.rotation.y = -(o.a || 0);
-        this.scene.add(g);
-        props.set('c' + Math.round(o.x) + ',' + Math.round(o.y), g);
+        props.push(['c' + Math.round(o.x) + ',' + Math.round(o.y), g]);
       }
       const drums = [0x2f4a3a, 0x8a2a20, 0x2a4a6a, 0x5a5a3a];
       for (const o of this.arena.barrels) {
@@ -14708,10 +14797,9 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
         g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
         g.position.set(o.x * M, 0, o.y * M);
         g.rotation.y = o.x * 0.37;
-        this.scene.add(g);
-        props.set('b' + Math.round(o.x) + ',' + Math.round(o.y), g);
+        props.push(['b' + Math.round(o.x) + ',' + Math.round(o.y), g]);
       }
-      return props;
+      return RH.mergeProps(THREE, this.scene, props);
     }
 
     sync(game, time) {
@@ -19999,6 +20087,76 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     return g;
   }
 
+  // Bakes a model whose pieces never move against each other into one mesh per material: the same triangles,
+  // normals, UVs and baked shading, drawn in a few calls instead of one per screw. Transparent, hidden or unusual
+  // meshes (morphs, skinning, interleaved data) are left as they are. Only for models nothing animates inside.
+  function compact(kit, root) {
+    const THREE = kit.THREE;
+    root.updateMatrixWorld(true);
+    const inv = root.matrixWorld.clone().invert();
+    const buckets = new Map();
+    const plain = (a) => a && !a.isInterleavedBufferAttribute && a.array instanceof Float32Array;
+    root.traverse((o) => {
+      if (!o.isMesh || o === root || o.isSkinnedMesh || o.isInstancedMesh || !o.visible || o.children.length) return;
+      for (let p = o.parent; p && p !== root; p = p.parent) if (!p.visible) return;
+      const g = o.geometry, mats = [].concat(o.material);
+      if (!g || !g.attributes.position || Object.keys(g.morphAttributes).length) return;
+      if (mats.some((m) => !m || m.transparent || !m.visible)) return;
+      const names = Object.keys(g.attributes).sort();
+      if (!names.every((n) => plain(g.attributes[n]))) return;
+      const sig = [mats.map((m) => m.id).join('+'), names.map((n) => n + g.attributes[n].itemSize).join(','), !!g.index, o.castShadow, o.receiveShadow, o.renderOrder, o.frustumCulled].join('|');
+      let b = buckets.get(sig);
+      if (!b) buckets.set(sig, (b = { material: o.material, multi: Array.isArray(o.material), names, indexed: !!g.index, cast: o.castShadow, recv: o.receiveShadow, order: o.renderOrder, culled: o.frustumCulled, list: [], meshes: [] }));
+      const m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
+      const geo = g.clone().applyMatrix4(m);
+      // A mirrored piece is drawn with flipped winding by three.js; once baked, flip its triangles instead.
+      if (m.determinant() < 0) {
+        if (geo.index) { const a = geo.index.array; for (let i = 0; i + 2 < a.length; i += 3) { const t = a[i + 1]; a[i + 1] = a[i + 2]; a[i + 2] = t; } }
+        else for (const n of names) {
+          const a = geo.attributes[n].array, s = geo.attributes[n].itemSize;
+          for (let v = 0; v + 2 < geo.attributes.position.count; v += 3) for (let c = 0; c < s; c++) { const t = a[(v + 1) * s + c]; a[(v + 1) * s + c] = a[(v + 2) * s + c]; a[(v + 2) * s + c] = t; }
+        }
+      }
+      b.list.push(geo);
+      b.meshes.push(o);
+    });
+    for (const b of buckets.values()) {
+      // A piece with nothing to join stays as it was.
+      if (b.list.length < 2) { for (const geo of b.list) geo.dispose(); b.skip = true; continue; }
+      for (const o of b.meshes) o.parent.remove(o);
+    }
+    for (const b of buckets.values()) {
+      if (b.skip) continue;
+      const geo = new THREE.BufferGeometry();
+      let verts = 0, idx = 0;
+      for (const g of b.list) { verts += g.attributes.position.count; idx += g.index ? g.index.count : 0; }
+      for (const n of b.names) {
+        const s = b.list[0].attributes[n].itemSize, arr = new Float32Array(verts * s);
+        let o = 0;
+        for (const g of b.list) { arr.set(g.attributes[n].array, o); o += g.attributes[n].count * s; }
+        geo.setAttribute(n, new THREE.BufferAttribute(arr, s, b.list[0].attributes[n].normalized));
+      }
+      let vo = 0, io = 0;
+      const index = b.indexed ? (verts > 65535 ? new Uint32Array(idx) : new Uint16Array(idx)) : null;
+      for (const g of b.list) {
+        const n = g.attributes.position.count, cnt = b.indexed ? g.index.count : n, start = b.indexed ? io : vo;
+        if (b.indexed) { const a = g.index.array; for (let i = 0; i < a.length; i++) index[io + i] = a[i] + vo; }
+        if (b.multi) {
+          if (g.groups.length) for (const gr of g.groups) geo.addGroup(start + gr.start, Math.min(gr.count, cnt - gr.start), gr.materialIndex);
+          else geo.addGroup(start, cnt, 0);
+        }
+        vo += n; io += b.indexed ? g.index.count : 0;
+        g.dispose();
+      }
+      if (index) geo.setIndex(new THREE.BufferAttribute(index, 1));
+      geo.computeBoundingSphere();
+      const mesh = new THREE.Mesh(geo, b.material);
+      mesh.castShadow = b.cast; mesh.receiveShadow = b.recv; mesh.renderOrder = b.order; mesh.frustumCulled = b.culled;
+      root.add(mesh);
+    }
+    return root;
+  }
+
   // A pickup on the floor: ring, turning model, name and refill meter.
   function pickup(kit, item) {
     const { THREE } = kit;
@@ -20023,6 +20181,9 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       model.scale.setScalar(power ? 1.6 : item === 'bottle' ? 1.9 : item === 'boogie' ? 1.7 : 1.45);
       model.position.x = -model.userData.muzzle * 0.45;
     }
+    // A plain gun or medkit on its pad turns as one piece: baked into a few meshes, it looks the same for far fewer draws.
+    // Loot that moves inside (eyes, bones, the gull, the dog) keeps its parts.
+    if (!model.userData.animate && !model.userData.tick && !dog) compact(kit, model);
     spin.add(model);
     spin.position.y = 0.72;
     root.add(spin);
@@ -20038,7 +20199,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     return { root, ring, ringMat, fill, spin, halo, tag };
   }
 
-  Object.assign(RH, { TEAM, LABEL, ITEM_COLOR, models: { weapon, fighter, pickup, label, look, profile, scaleUV, armLook, roundBox, ringCyl, finish, detailMaps } });
+  Object.assign(RH, { TEAM, LABEL, ITEM_COLOR, models: { weapon, fighter, pickup, label, look, profile, scaleUV, armLook, roundBox, ringCyl, finish, detailMaps, compact } });
 })(globalThis.RH = globalThis.RH || {});
 </script>
 <script>
@@ -26388,6 +26549,356 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
 })(globalThis.RH = globalThis.RH || {});
 </script>
 <script>
+// Shadow cache: the sun's shadow map without redrawing what has not moved.
+//
+// On the army base the shadow map is redrawn every frame because machines and the Leader move, and that
+// redraw used to send every caster in the world (well over a thousand draws) through the shadow pass again.
+// Here the casters that have stood still for a moment are drawn once into a cached copy of the map; each frame
+// the cache is copied back (colour and depth) and only the casters that are moving are drawn on top. The map
+// that comes out is the same one a full redraw makes: anything that moves, appears, vanishes or changes shape
+// sends the cache to be rebuilt before it is used again.
+//
+// It wraps renderer.shadowMap.render and steps aside (full redraw, as before) whenever the case is not the plain
+// one it handles: one directional light, WebGL2, a depth-packed (not VSM) shadow map.
+(function (RH) {
+  'use strict';
+
+  // Layers used only while drawing the shadow map (cameras never look at them).
+  const L_STATIC = 29, L_MOVING = 30;
+  // Frames a caster must hold still before it joins the cache, and the least frames between rebuilds that only
+  // add newly settled casters (a caster that moves or vanishes forces a rebuild at once).
+  const SETTLE = 40, CALM = 45;
+  // How far (metres, or the same in rotation terms) a cached caster may drift before it counts as moved:
+  // far below one shadow texel, so nothing it draws can differ.
+  const EPS = 1e-5;
+
+  const VS = `in vec3 position;
+void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+  const COPY_FS = `precision highp float;
+precision highp int;
+precision highp sampler2D;
+uniform sampler2D map;
+out highp vec4 outColor;
+void main() { outColor = texelFetch(map, ivec2(gl_FragCoord.xy), 0); }`;
+  // The same unpacking three.js uses for RGBA-packed depth, so the depth buffer gets back what was drawn.
+  const RESTORE_FS = `precision highp float;
+precision highp int;
+precision highp sampler2D;
+uniform sampler2D map;
+out highp vec4 outColor;
+const float UnpackDownscale = 255. / 256.;
+const vec3 PackFactors = vec3(256. * 256. * 256., 256. * 256., 256.);
+const vec4 UnpackFactors = UnpackDownscale / vec4(PackFactors, 1.);
+void main() {
+  vec4 c = texelFetch(map, ivec2(gl_FragCoord.xy), 0);
+  outColor = c;
+  gl_FragDepth = clamp(dot(c, UnpackFactors), 0.0, 1.0);
+}`;
+
+  function install(THREE, renderer) {
+    const sm = renderer.shadowMap;
+    if (!sm || sm.__cached || !renderer.capabilities || !renderer.capabilities.isWebGL2) return null;
+    if (/[?&]noshadowcache\b/.test((globalThis.location && location.search) || '')) return null;
+    const full = sm.render;
+    sm.__cached = true;
+    // shadowMap.bypassCache = true draws the plain way (for checking the cache against it).
+    sm.bypassCache = false;
+    // How often the map was rebuilt, reused with movers on top, or left as it was.
+    const stats = (sm.cacheStats = { build: 0, reuse: 0, skip: 0, area: 0 });
+
+    const recs = new Map();
+    let frame = 0, lastBuild = -1e9, cache = null, cacheOk = false, lastMoving = -1, busy = false, off = false;
+    const lightSnap = new Float64Array(16 * 3 + 4);
+    let lightMap = null;
+
+    const quadGeo = new THREE.BufferGeometry();
+    quadGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+    const mk = (fs, depth) => new THREE.RawShaderMaterial({
+      glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: fs, uniforms: { map: { value: null } },
+      depthTest: depth, depthWrite: depth, depthFunc: THREE.AlwaysDepth, blending: THREE.NoBlending, toneMapped: false,
+    });
+    const copyMat = mk(COPY_FS, false), restoreMat = mk(RESTORE_FS, true);
+    const quad = new THREE.Mesh(quadGeo, copyMat);
+    quad.frustumCulled = false;
+    const quadScene = new THREE.Scene();
+    quadScene.add(quad);
+    const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const blit = (mat, src, target) => {
+      quad.material = mat;
+      mat.uniforms.map.value = src;
+      renderer.setRenderTarget(target);
+      renderer.render(quadScene, quadCam);
+      // A device that cannot run these little shaders would leave the map wrong: stop caching there for good.
+      const prog = renderer.properties.get(mat).currentProgram;
+      if (prog && prog.diagnostics && prog.diagnostics.runnable === false) throw new Error('shadow cache shaders do not run here');
+    };
+
+    const sameM = (a, snap) => {
+      for (let i = 0; i < 16; i++) if (Math.abs(a[i] - snap[i]) > EPS) return false;
+      return true;
+    };
+    // What else a caster's shadow depends on, kept as plain numbers so the check makes no garbage:
+    // geometry and its edits, instance count and matrices, the material(s), their edits, which faces they
+    // draw, and for cut-out materials the textures that do the cutting.
+    const K = 12;
+    const matHash = (x) => {
+      if (!x) return 0;
+      let h = x.id * 7919 + x.version * 31 + (x.visible ? 1 : 0) + x.side * 3 + (x.shadowSide == null ? 17 : x.shadowSide * 5);
+      if (x.alphaTest > 0 || x.alphaMap) {
+        h = (Math.imul(h, 31) + Math.round(x.alphaTest * 1000)) | 0;
+        if (x.map) h = (Math.imul(h, 31) + x.map.id * 13 + x.map.version) | 0;
+        if (x.alphaMap) h = (Math.imul(h, 31) + x.alphaMap.id * 13 + x.alphaMap.version) | 0;
+      }
+      return h | 0;
+    };
+    const stamp = (o, out) => {
+      const g = o.geometry, p = g && g.attributes && g.attributes.position, m = o.material;
+      out[0] = g ? g.id : -1; out[1] = p ? p.version : -1; out[2] = g && g.index ? g.index.version : -1;
+      out[3] = g ? g.drawRange.start : 0; out[4] = g ? g.drawRange.count : 0;
+      out[5] = o.isInstancedMesh ? o.count : -1; out[6] = o.isInstancedMesh ? o.instanceMatrix.version : -1;
+      if (Array.isArray(m)) {
+        // Several materials: fold them into one number that changes if any of them does.
+        let h = m.length;
+        for (const x of m) h = (Math.imul(h, 31) + matHash(x)) | 0;
+        out[7] = -1; out[8] = h;
+      } else { out[7] = m ? m.id : -1; out[8] = matHash(m); }
+      // Morph targets (the jet's nozzle petals): the weights, rounded far below anything a shadow could show.
+      let h = 0;
+      const mt = o.morphTargetInfluences;
+      if (mt) for (let i = 0; i < mt.length; i++) h = (Math.imul(h, 31) + Math.round(mt[i] * 1e6)) | 0;
+      out[9] = mt ? mt.length : 0; out[10] = h;
+      // Geometry groups decide which faces each material draws.
+      out[11] = g && g.groups ? g.groups.length : 0;
+    };
+    const tmp = new Float64Array(K);
+    const sameStamp = (a) => { for (let i = 0; i < K; i++) if (a[i] !== tmp[i]) return false; return true; };
+
+    // Things whose shadow can change without their matrix, geometry or material changing.
+    const restless = (o) => o.isSkinnedMesh || o.customDepthMaterial || o.isLine || o.isPoints;
+
+    // Walks the scene as the shadow pass does and sorts every caster into still or moving.
+    // Returns 'build' (the cache must be rebuilt), 'reuse', or 'skip' (the map already holds the right thing).
+    function classify(scene, camera, light) {
+      frame++;
+      let build = !cacheOk, settled = false, moving = 0;
+      const stack = [scene];
+      while (stack.length) {
+        const o = stack.pop();
+        if (o.visible === false) continue;
+        const ch = o.children;
+        for (let i = ch.length - 1; i >= 0; i--) stack.push(ch[i]);
+        if (!(o.isMesh || o.isLine || o.isPoints) || !o.castShadow) continue;
+        const shown = o.layers.test(camera.layers);
+        let r = recs.get(o);
+        stamp(o, tmp);
+        if (!r) {
+          r = { snap: new Float64Array(16), st: new Float64Array(K), still: 0, cached: false, shown, seen: frame };
+          r.snap.set(o.matrixWorld.elements);
+          r.st.set(tmp);
+          recs.set(o, r);
+        } else {
+          const same = r.shown === shown && sameStamp(r.st) && sameM(o.matrixWorld.elements, r.snap);
+          if (same && !restless(o)) r.still++;
+          else {
+            r.still = 0;
+            r.snap.set(o.matrixWorld.elements);
+            r.st.set(tmp); r.shown = shown;
+            if (r.cached) { r.cached = false; build = true; }
+          }
+        }
+        r.seen = frame;
+        if (!r.cached && r.still >= SETTLE) settled = true;
+        if (!r.cached) moving++;
+        // Bit 0 keeps what the cameras see; the shadow pass looks only at the one bit asked for.
+        const L = o.layers;
+        L.disable(L_STATIC); L.disable(L_MOVING);
+        if (shown) L.enable(r.cached ? L_STATIC : L_MOVING);
+      }
+      // Hidden subtrees and removed objects: anything cached that was not met this time has gone.
+      for (const [o, r] of recs) {
+        if (r.seen === frame) continue;
+        if (r.cached) build = true;
+        o.layers.disable(L_STATIC); o.layers.disable(L_MOVING);
+        recs.delete(o);
+      }
+      // The sun or its shadow box moved: everything is new.
+      const sh = light.shadow;
+      const snapNow = [light.matrixWorld.elements, light.target.matrixWorld.elements, sh.camera.projectionMatrix.elements];
+      let lightSame = lightMap === sh.map;
+      for (let k = 0; k < 3; k++) for (let i = 0; i < 16; i++) { const v = snapNow[k][i]; if (lightSnap[k * 16 + i] !== v) { lightSame = false; lightSnap[k * 16 + i] = v; } }
+      if (lightSnap[48] !== sh.mapSize.x || lightSnap[49] !== sh.mapSize.y || lightSnap[50] !== sh.bias || lightSnap[51] !== sm.type) {
+        lightSame = false; lightSnap[48] = sh.mapSize.x; lightSnap[49] = sh.mapSize.y; lightSnap[50] = sh.bias; lightSnap[51] = sm.type;
+      }
+      if (!lightSame) build = true;
+      lightMap = sh.map;
+      if (!build && settled && frame - lastBuild >= CALM) build = true;
+      if (build) {
+        // Everything that has settled joins the cache in this rebuild.
+        moving = 0;
+        for (const [o, r] of recs) {
+          r.cached = r.still >= SETTLE;
+          if (!r.cached) moving++;
+          const L = o.layers;
+          L.disable(L_STATIC); L.disable(L_MOVING);
+          if (r.shown) L.enable(r.cached ? L_STATIC : L_MOVING);
+        }
+        return 'build';
+      }
+      if (moving === 0 && lastMoving === 0) return 'skip';
+      lastMoving = moving;
+      return 'reuse';
+    }
+
+    // The patch of the map (pixels, GL order) that the moving casters can touch: their bounding spheres seen from
+    // the sun, plus a margin. null when nothing moves; 'all' when a caster's reach cannot be bounded that way.
+    const ball = new THREE.Sphere(), one = new THREE.Sphere(), v = new THREE.Vector3(), mi = new THREE.Matrix4();
+    // One caster's patch as [x0, y0, x1, y1], null if it has nothing to draw, or 'all'.
+    function bound(o, cam, W, H) {
+      // (three.js grows a geometry's bounding sphere to take in its morph targets, so morphs are bounded too.)
+      if (o.isSkinnedMesh || o.isPoints || o.isLine) return 'all';
+      const g = o.geometry;
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      if (!g.boundingSphere || !isFinite(g.boundingSphere.radius)) return 'all';
+      if (o.isInstancedMesh) {
+        // Instances may have moved since three.js last measured them: measure here without touching the mesh.
+        ball.makeEmpty();
+        for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, mi); one.copy(g.boundingSphere).applyMatrix4(mi); ball.union(one); }
+        if (ball.isEmpty()) return null;
+        ball.applyMatrix4(o.matrixWorld);
+      } else ball.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);
+      const e = cam.projectionMatrix.elements;
+      v.copy(ball.center).applyMatrix4(cam.matrixWorldInverse).applyMatrix4(cam.projectionMatrix);
+      const cx = (v.x * 0.5 + 0.5) * W, cy = (v.y * 0.5 + 0.5) * H, rx = ball.radius * Math.abs(e[0]) * W / 2 + 3, ry = ball.radius * Math.abs(e[5]) * H / 2 + 3;
+      if (!isFinite(cx) || !isFinite(cy) || !isFinite(rx) || !isFinite(ry)) return 'all';
+      return [cx - rx, cy - ry, cx + rx, cy + ry];
+    }
+    // Patches as a short list of rectangles: overlapping or nearby ones are joined, and the list is kept short
+    // by joining whichever pair grows least, so a mover in each corner does not mean restoring the whole map.
+    const areaOf = (r) => (r[2] - r[0]) * (r[3] - r[1]);
+    const join = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
+    function addRect(list, r) {
+      for (;;) {
+        let hit = -1;
+        for (let i = 0; i < list.length; i++) { if (areaOf(join(list[i], r)) <= areaOf(list[i]) + areaOf(r)) { hit = i; break; } }
+        if (hit < 0) break;
+        r = join(list[hit], r);
+        list.splice(hit, 1);
+      }
+      list.push(r);
+      while (list.length > 6) {
+        let bi = 0, bj = 1, best = Infinity;
+        for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+          const g = areaOf(join(list[i], list[j])) - areaOf(list[i]) - areaOf(list[j]);
+          if (g < best) { best = g; bi = i; bj = j; }
+        }
+        const m = join(list[bi], list[bj]);
+        list.splice(bj, 1); list.splice(bi, 1);
+        addRect(list, m);
+      }
+      return list;
+    }
+    function reach(light, map) {
+      const cam = light.shadow.camera, W = map.width, H = map.height, list = [];
+      for (const [o, r] of recs) {
+        if (r.cached || !r.shown) continue;
+        const b = bound(o, cam, W, H);
+        if (b === 'all') return 'all';
+        if (!b) continue;
+        const x0 = Math.max(0, Math.floor(b[0])), y0 = Math.max(0, Math.floor(b[1])), x1 = Math.min(W, Math.ceil(b[2])), y1 = Math.min(H, Math.ceil(b[3]));
+        if (x0 < x1 && y0 < y1) addRect(list, [x0, y0, x1, y1]);
+      }
+      return list;
+    }
+    // Where last frame's movers were drawn (still to be wiped), in the same terms.
+    let drawn = 'all';
+    const union = (a, b) => {
+      if (a === 'all' || b === 'all') return 'all';
+      const list = a.slice();
+      for (const r of b) addRect(list, r);
+      return list;
+    };
+
+    sm.render = function (lights, scene, camera) {
+      if (busy || off || this.bypassCache) return full.call(this, lights, scene, camera);
+      if (this.enabled === false || (this.autoUpdate === false && this.needsUpdate === false) || !lights.length) return full.call(this, lights, scene, camera);
+      const light = lights[0];
+      const plain = lights.length === 1 && light.isDirectionalLight && light.shadow && this.type !== THREE.VSMShadowMap && light.shadow.map;
+      if (!plain) { cacheOk = false; return full.call(this, lights, scene, camera); }
+      busy = true;
+      const prevTarget = renderer.getRenderTarget(), prevFace = renderer.getActiveCubeFace(), prevMip = renderer.getActiveMipmapLevel();
+      const mask = camera.layers.mask, clear = renderer.clear, autoReset = renderer.info.autoReset;
+      renderer.info.autoReset = false;
+      try {
+        const mode = classify(scene, camera, light);
+        stats[mode]++;
+        const map = light.shadow.map;
+        if (mode === 'build') {
+          if (!cache || cache.width !== map.width || cache.height !== map.height) {
+            if (cache) cache.dispose();
+            cache = new THREE.WebGLRenderTarget(map.width, map.height, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, generateMipmaps: false });
+          }
+          camera.layers.mask = 1 << L_STATIC;
+          this.needsUpdate = true;
+          full.call(this, lights, scene, camera);
+          blit(copyMat, map.texture, cache);
+          cacheOk = true;
+          lastBuild = frame;
+          lastMoving = -1;
+          drawn = 'all';
+        } else if (mode === 'reuse') {
+          // Only the patch the movers touched last frame or will touch now differs from the cache.
+          const now = reach(light, map), rects = union(drawn, now), total = map.width * map.height;
+          let sum = 0;
+          if (rects !== 'all') for (const r of rects) sum += areaOf(r);
+          if (rects === 'all' || sum > 0.6 * total) {
+            blit(restoreMat, cache.texture, map);
+            stats.area += 1;
+          } else {
+            try {
+              for (const r of rects) {
+                map.scissor.set(r[0], r[1], r[2] - r[0], r[3] - r[1]); map.scissorTest = true;
+                blit(restoreMat, cache.texture, map);
+              }
+            } finally { map.scissorTest = false; }
+            stats.area += sum / total;
+          }
+          drawn = now;
+        }
+        if (mode !== 'skip') {
+          // The moving casters on top, against the depth already there (no clear).
+          renderer.clear = function () {};
+          camera.layers.mask = 1 << L_MOVING;
+          this.needsUpdate = true;
+          full.call(this, lights, scene, camera);
+          if (mode === 'build') drawn = reach(light, map);
+        }
+      } catch (err) {
+        console.error(err);
+        // Whatever went wrong, the plain way from now on.
+        off = true;
+        cacheOk = false;
+        drawn = 'all';
+        renderer.clear = clear;
+        camera.layers.mask = mask;
+        this.needsUpdate = true;
+        full.call(this, lights, scene, camera);
+      } finally {
+        renderer.clear = clear;
+        camera.layers.mask = mask;
+        renderer.info.autoReset = autoReset;
+        this.needsUpdate = false;
+        renderer.setRenderTarget(prevTarget, prevFace, prevMip);
+        busy = false;
+      }
+    };
+    // A new map (setArena) starts from nothing.
+    return { reset() { cacheOk = false; drawn = 'all'; recs.clear(); } };
+  }
+
+  RH.shadowCache = install;
+})(globalThis.RH = globalThis.RH || {});
+</script>
+<script>
 // Cameras, the guns in your own hands and the fly-round behind the menu.
 (function (RH) {
   'use strict';
@@ -26656,6 +27167,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.shadowMap.autoUpdate = false;
       renderer.shadowMap.needsUpdate = true;
+      // Casters that stand still are kept in a cached shadow map; only moving ones are redrawn (src/shadowcache.js).
+      this.shadowCache = RH.shadowCache ? RH.shadowCache(THREE, renderer) : null;
       renderer.autoClear = false;
       // Film-like response so lamp pools roll off instead of clipping; sRGB out.
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -26736,6 +27249,66 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       this.leader = RH.LeaderView && this.world.leaderRig ? new RH.LeaderView(THREE, this.scene, this.world.kit, this.fx, arena, this.world) : null;
       this.haunt = RH.HazardView && (arena.theme || 'roundhouse') === 'roundhouse' && arena.turntable ? new RH.HazardView(THREE, this.scene, this.world.kit, arena, this.world, this.fx) : null;
       this.pickups.clear();
+      // Pickup models made for this world's kit, kept for reuse (see takePickup), and the menu-time warm-up list.
+      this.pickupPool = new Map();
+      this.warmList = null;
+      // Every shader the world can show, the hidden effect pools included, compiled now while the map loads
+      // rather than in the middle of a fight the first time an effect appears.
+      if (this.renderer) {
+        try { this.renderer.compile(this.scene, new THREE.PerspectiveCamera()); } catch (err) { console.error(err); }
+      }
+    }
+
+    // A pickup model for item: one put back earlier if there is one (building a gun can take a tenth of a second,
+    // which showed as a hitch whenever a spot rolled a new one), else a new one.
+    takePickup(item) {
+      const list = this.pickupPool.get(item);
+      const p = list && list.length ? list.pop() : RH.models.pickup(this.world.kit, item);
+      p.item = item;
+      p.spin.rotation.set(0, 0, 0);
+      p.spin.position.y = 0.72;
+      return p;
+    }
+    dropPickup(p) {
+      this.scene.remove(p.root);
+      let list = this.pickupPool.get(p.item);
+      if (!list) this.pickupPool.set(p.item, (list = []));
+      list.push(p);
+    }
+
+    // While the menu is up: build, one per frame, the guns the local player can hold and two pickup models of
+    // every item, and compile their shaders, so none of that work lands mid-match.
+    prewarm() {
+      if (!this.warmList) {
+        this.warmList = [];
+        const eye = this.eyes && this.eyes[0];
+        if (eye) for (const type of ['pistol', 'smg', 'ar', 'shotgun', 'rifle', 'launcher', 'ray', 'knol', 'stay', 'bottle', 'boogie', 'yeet', 'bone', 'meeuw']) this.warmList.push(['hand', type]);
+        for (const item of Object.keys(RH.LABEL || {})) this.warmList.push(['pickup', item], ['pickup', item]);
+      }
+      const job = this.warmList.shift();
+      if (!job) return;
+      const THREE = this.THREE;
+      try {
+        if (job[0] === 'hand') {
+          const eye = this.eyes[0], type = job[1];
+          if (eye.guns[type]) return;
+          eye.guns[type] = this.handGun(eye, type);
+          eye.guns[type].visible = false;
+          eye.rig.add(eye.guns[type]);
+          this.renderer.compile(eye.vm, eye.camera);
+        } else {
+          const item = job[1], list = this.pickupPool.get(item) || [];
+          if (list.length >= 2) return;
+          const p = RH.models.pickup(this.world.kit, item);
+          p.item = item;
+          const tmp = new THREE.Scene();
+          tmp.add(p.root);
+          this.renderer.compile(tmp, new THREE.PerspectiveCamera(), this.scene);
+          tmp.remove(p.root);
+          list.push(p);
+          this.pickupPool.set(item, list);
+        }
+      } catch (err) { console.error(err); }
     }
 
     // Makes sure there are fighters for the first n players (2 to 4).
@@ -26795,6 +27368,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       if (this.scene.environment) this.scene.environment.dispose();
       for (const e of this.eyes) e.vm.environment = null;
       this.scene.clear();
+      if (this.shadowCache) this.shadowCache.reset();
       this.buildWorld(arena);
       this.renderer.shadowMap.needsUpdate = true;
     }
@@ -26984,7 +27558,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     reset() {
       this.fx.clear();
       if (this.boneView) this.boneView.clear();
-      for (const p of this.pickups.values()) this.scene.remove(p.root);
+      for (const p of this.pickups.values()) this.dropPickup(p);
       this.pickups.clear();
       for (const f of this.fighters) f.revive();
       for (const e of this.eyes) {
@@ -27003,10 +27577,9 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         seen.add(k.id);
         let p = this.pickups.get(k.id);
         // A loot spot that rolled something new gets a new model.
-        if (p && p.item !== k.item) { this.scene.remove(p.root); p = null; }
+        if (p && p.item !== k.item) { this.dropPickup(p); p = null; }
         if (!p) {
-          p = RH.models.pickup(this.world.kit, k.item);
-          p.item = k.item;
+          p = this.takePickup(k.item);
           this.scene.add(p.root);
           this.pickups.set(k.id, p);
         }
@@ -27026,7 +27599,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         // Dropped guns blink before they vanish.
         if (k.dropped && k.ttl < 3) p.spin.visible = Math.floor(k.ttl * 6) % 2 === 0;
       }
-      for (const [id, p] of this.pickups) if (!seen.has(id)) { this.scene.remove(p.root); this.pickups.delete(id); }
+      for (const [id, p] of this.pickups) if (!seen.has(id)) { this.dropPickup(p); this.pickups.delete(id); }
     }
 
     // Reload motions, bolt work, the Knol crank and charge tremble, written as offsets into o:
@@ -27632,6 +28205,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       const renderer = this.renderer, M = RH.M;
       this.time += dt;
       this.adapt(ids.length);
+      if (this.showcase) this.prewarm();
       const count = game.players.length;
       this.seat(count);
       for (const e of game.events) {

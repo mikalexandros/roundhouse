@@ -266,6 +266,8 @@
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.shadowMap.autoUpdate = false;
       renderer.shadowMap.needsUpdate = true;
+      // Casters that stand still are kept in a cached shadow map; only moving ones are redrawn (src/shadowcache.js).
+      this.shadowCache = RH.shadowCache ? RH.shadowCache(THREE, renderer) : null;
       renderer.autoClear = false;
       // Film-like response so lamp pools roll off instead of clipping; sRGB out.
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -346,6 +348,66 @@
       this.leader = RH.LeaderView && this.world.leaderRig ? new RH.LeaderView(THREE, this.scene, this.world.kit, this.fx, arena, this.world) : null;
       this.haunt = RH.HazardView && (arena.theme || 'roundhouse') === 'roundhouse' && arena.turntable ? new RH.HazardView(THREE, this.scene, this.world.kit, arena, this.world, this.fx) : null;
       this.pickups.clear();
+      // Pickup models made for this world's kit, kept for reuse (see takePickup), and the menu-time warm-up list.
+      this.pickupPool = new Map();
+      this.warmList = null;
+      // Every shader the world can show, the hidden effect pools included, compiled now while the map loads
+      // rather than in the middle of a fight the first time an effect appears.
+      if (this.renderer) {
+        try { this.renderer.compile(this.scene, new THREE.PerspectiveCamera()); } catch (err) { console.error(err); }
+      }
+    }
+
+    // A pickup model for item: one put back earlier if there is one (building a gun can take a tenth of a second,
+    // which showed as a hitch whenever a spot rolled a new one), else a new one.
+    takePickup(item) {
+      const list = this.pickupPool.get(item);
+      const p = list && list.length ? list.pop() : RH.models.pickup(this.world.kit, item);
+      p.item = item;
+      p.spin.rotation.set(0, 0, 0);
+      p.spin.position.y = 0.72;
+      return p;
+    }
+    dropPickup(p) {
+      this.scene.remove(p.root);
+      let list = this.pickupPool.get(p.item);
+      if (!list) this.pickupPool.set(p.item, (list = []));
+      list.push(p);
+    }
+
+    // While the menu is up: build, one per frame, the guns the local player can hold and two pickup models of
+    // every item, and compile their shaders, so none of that work lands mid-match.
+    prewarm() {
+      if (!this.warmList) {
+        this.warmList = [];
+        const eye = this.eyes && this.eyes[0];
+        if (eye) for (const type of ['pistol', 'smg', 'ar', 'shotgun', 'rifle', 'launcher', 'ray', 'knol', 'stay', 'bottle', 'boogie', 'yeet', 'bone', 'meeuw']) this.warmList.push(['hand', type]);
+        for (const item of Object.keys(RH.LABEL || {})) this.warmList.push(['pickup', item], ['pickup', item]);
+      }
+      const job = this.warmList.shift();
+      if (!job) return;
+      const THREE = this.THREE;
+      try {
+        if (job[0] === 'hand') {
+          const eye = this.eyes[0], type = job[1];
+          if (eye.guns[type]) return;
+          eye.guns[type] = this.handGun(eye, type);
+          eye.guns[type].visible = false;
+          eye.rig.add(eye.guns[type]);
+          this.renderer.compile(eye.vm, eye.camera);
+        } else {
+          const item = job[1], list = this.pickupPool.get(item) || [];
+          if (list.length >= 2) return;
+          const p = RH.models.pickup(this.world.kit, item);
+          p.item = item;
+          const tmp = new THREE.Scene();
+          tmp.add(p.root);
+          this.renderer.compile(tmp, new THREE.PerspectiveCamera(), this.scene);
+          tmp.remove(p.root);
+          list.push(p);
+          this.pickupPool.set(item, list);
+        }
+      } catch (err) { console.error(err); }
     }
 
     // Makes sure there are fighters for the first n players (2 to 4).
@@ -405,6 +467,7 @@
       if (this.scene.environment) this.scene.environment.dispose();
       for (const e of this.eyes) e.vm.environment = null;
       this.scene.clear();
+      if (this.shadowCache) this.shadowCache.reset();
       this.buildWorld(arena);
       this.renderer.shadowMap.needsUpdate = true;
     }
@@ -594,7 +657,7 @@
     reset() {
       this.fx.clear();
       if (this.boneView) this.boneView.clear();
-      for (const p of this.pickups.values()) this.scene.remove(p.root);
+      for (const p of this.pickups.values()) this.dropPickup(p);
       this.pickups.clear();
       for (const f of this.fighters) f.revive();
       for (const e of this.eyes) {
@@ -613,10 +676,9 @@
         seen.add(k.id);
         let p = this.pickups.get(k.id);
         // A loot spot that rolled something new gets a new model.
-        if (p && p.item !== k.item) { this.scene.remove(p.root); p = null; }
+        if (p && p.item !== k.item) { this.dropPickup(p); p = null; }
         if (!p) {
-          p = RH.models.pickup(this.world.kit, k.item);
-          p.item = k.item;
+          p = this.takePickup(k.item);
           this.scene.add(p.root);
           this.pickups.set(k.id, p);
         }
@@ -636,7 +698,7 @@
         // Dropped guns blink before they vanish.
         if (k.dropped && k.ttl < 3) p.spin.visible = Math.floor(k.ttl * 6) % 2 === 0;
       }
-      for (const [id, p] of this.pickups) if (!seen.has(id)) { this.scene.remove(p.root); this.pickups.delete(id); }
+      for (const [id, p] of this.pickups) if (!seen.has(id)) { this.dropPickup(p); this.pickups.delete(id); }
     }
 
     // Reload motions, bolt work, the Knol crank and charge tremble, written as offsets into o:
@@ -1242,6 +1304,7 @@
       const renderer = this.renderer, M = RH.M;
       this.time += dt;
       this.adapt(ids.length);
+      if (this.showcase) this.prewarm();
       const count = game.players.length;
       this.seat(count);
       for (const e of game.events) {

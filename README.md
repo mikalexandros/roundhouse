@@ -188,3 +188,13 @@ He never stands quite still: on the plinth he breathes, shifts his weight, glanc
 ## Building
 
 The page is built from `src/` with Node: `node tools/build.js`. It writes `roundhouse.html` and an identical `index.html`.
+
+### Performance notes
+
+- The sun's shadow map is cached (`src/shadowcache.js`): casters that stand still are drawn into it once, and each
+  frame only the patches touched by moving things (machines, the Leader, fighters) are restored and redrawn. The result
+  is the same map a full redraw makes. `?noshadowcache` turns it off, for comparing.
+- Static crates and barrels on the army base, and plain guns and medkits on their pads, are baked into one mesh per
+  material, so they cost a few draws instead of one per piece. Loot that moves inside keeps its parts.
+- Every shader a map can show is compiled while it loads, pickup models are reused rather than rebuilt, and the guns
+  and pickup models are prepared while the menu is up, so none of that work lands in the middle of a fight.

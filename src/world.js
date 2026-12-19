@@ -136,6 +136,80 @@
     };
   }
 
+  // Static props (crates, barrels) that only ever appear or vanish: their pieces are baked into one mesh per
+  // material for all of them, so a yard of drums costs a handful of draws instead of hundreds. Each prop gets a
+  // stand-in with a `visible` switch that folds its own vertices away (or back), so worlds keep toggling
+  // `.visible` as before. entries: [key, THREE.Group] pairs, already placed and filled (not added to the scene);
+  // returns Map key -> stand-in (a repeated key keeps the last, as Map.set did).
+  function mergeProps(THREE, scene, entries) {
+    const buckets = new Map();
+    entries.forEach(([, g], key) => {
+      g.updateMatrixWorld(true);
+      g.traverse((m) => {
+        if (!m.isMesh || !m.visible) return;
+        const sig = m.material.uuid + (m.castShadow ? 'c' : '') + (m.receiveShadow ? 'r' : '');
+        let b = buckets.get(sig);
+        if (!b) buckets.set(sig, (b = { mat: m.material, cast: m.castShadow, recv: m.receiveShadow, list: [], n: 0, ni: 0 }));
+        const geo = m.geometry.clone().applyMatrix4(m.matrixWorld);
+        b.list.push({ geo, key });
+      });
+    });
+    const ranges = new Map();
+    for (const b of buckets.values()) {
+      for (const it of b.list) { it.start = b.n; b.n += it.geo.attributes.position.count; b.ni += it.geo.index ? it.geo.index.count : it.geo.attributes.position.count; }
+      const pos = new Float32Array(b.n * 3), nor = new Float32Array(b.n * 3), uv = new Float32Array(b.n * 2);
+      const idx = b.n > 65535 ? new Uint32Array(b.ni) : new Uint16Array(b.ni);
+      let k = 0;
+      for (const it of b.list) {
+        const g = it.geo, c = g.attributes.position.count;
+        pos.set(g.attributes.position.array, it.start * 3);
+        nor.set(g.attributes.normal.array, it.start * 3);
+        if (g.attributes.uv) uv.set(g.attributes.uv.array, it.start * 2);
+        if (g.index) for (let i = 0; i < g.index.count; i++) idx[k++] = g.index.array[i] + it.start;
+        else for (let i = 0; i < c; i++) idx[k++] = it.start + i;
+        g.dispose();
+        let r = ranges.get(it.key);
+        if (!r) ranges.set(it.key, (r = []));
+        r.push({ b, start: it.start, count: c, saved: null });
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      geo.setIndex(new THREE.BufferAttribute(idx, 1));
+      geo.computeBoundingSphere();
+      const mesh = new THREE.Mesh(geo, b.mat);
+      mesh.castShadow = b.cast; mesh.receiveShadow = b.recv;
+      mesh.matrixAutoUpdate = false;
+      scene.add(mesh);
+      b.mesh = mesh;
+      b.list = null;
+    }
+    const out = new Map();
+    entries.forEach(([name], key) => {
+      const rs = ranges.get(key) || [];
+      let shown = true;
+      out.set(name, {
+        get visible() { return shown; },
+        set visible(v) {
+          v = !!v;
+          if (v === shown) return;
+          shown = v;
+          for (const r of rs) {
+            const a = r.b.mesh.geometry.attributes.position, arr = a.array, s = r.start * 3, e = (r.start + r.count) * 3;
+            if (!v) {
+              // Every vertex on one point: the triangles have no area and draw nothing, in sight or in the shadow map.
+              r.saved = arr.slice(s, e);
+              for (let i = s; i < e; i += 3) { arr[i] = arr[s]; arr[i + 1] = arr[s + 1]; arr[i + 2] = arr[s + 2]; }
+            } else if (r.saved) { arr.set(r.saved, s); r.saved = null; }
+            a.needsUpdate = true;
+          }
+        },
+      });
+    });
+    return out;
+  }
+
   // Builders work in the footprint's own frame: x along width w, z along depth d, y up.
   function builders(kit, B) {
     const { THREE, mat, flat, glow, lit, box, cyl } = kit;
@@ -1071,5 +1145,5 @@
     }
   }
 
-  Object.assign(RH, { World, M, makeKit, makeBatch });
+  Object.assign(RH, { World, M, makeKit, makeBatch, mergeProps });
 })(globalThis.RH = globalThis.RH || {});

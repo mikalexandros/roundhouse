@@ -1121,6 +1121,76 @@
     return g;
   }
 
+  // Bakes a model whose pieces never move against each other into one mesh per material: the same triangles,
+  // normals, UVs and baked shading, drawn in a few calls instead of one per screw. Transparent, hidden or unusual
+  // meshes (morphs, skinning, interleaved data) are left as they are. Only for models nothing animates inside.
+  function compact(kit, root) {
+    const THREE = kit.THREE;
+    root.updateMatrixWorld(true);
+    const inv = root.matrixWorld.clone().invert();
+    const buckets = new Map();
+    const plain = (a) => a && !a.isInterleavedBufferAttribute && a.array instanceof Float32Array;
+    root.traverse((o) => {
+      if (!o.isMesh || o === root || o.isSkinnedMesh || o.isInstancedMesh || !o.visible || o.children.length) return;
+      for (let p = o.parent; p && p !== root; p = p.parent) if (!p.visible) return;
+      const g = o.geometry, mats = [].concat(o.material);
+      if (!g || !g.attributes.position || Object.keys(g.morphAttributes).length) return;
+      if (mats.some((m) => !m || m.transparent || !m.visible)) return;
+      const names = Object.keys(g.attributes).sort();
+      if (!names.every((n) => plain(g.attributes[n]))) return;
+      const sig = [mats.map((m) => m.id).join('+'), names.map((n) => n + g.attributes[n].itemSize).join(','), !!g.index, o.castShadow, o.receiveShadow, o.renderOrder, o.frustumCulled].join('|');
+      let b = buckets.get(sig);
+      if (!b) buckets.set(sig, (b = { material: o.material, multi: Array.isArray(o.material), names, indexed: !!g.index, cast: o.castShadow, recv: o.receiveShadow, order: o.renderOrder, culled: o.frustumCulled, list: [], meshes: [] }));
+      const m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
+      const geo = g.clone().applyMatrix4(m);
+      // A mirrored piece is drawn with flipped winding by three.js; once baked, flip its triangles instead.
+      if (m.determinant() < 0) {
+        if (geo.index) { const a = geo.index.array; for (let i = 0; i + 2 < a.length; i += 3) { const t = a[i + 1]; a[i + 1] = a[i + 2]; a[i + 2] = t; } }
+        else for (const n of names) {
+          const a = geo.attributes[n].array, s = geo.attributes[n].itemSize;
+          for (let v = 0; v + 2 < geo.attributes.position.count; v += 3) for (let c = 0; c < s; c++) { const t = a[(v + 1) * s + c]; a[(v + 1) * s + c] = a[(v + 2) * s + c]; a[(v + 2) * s + c] = t; }
+        }
+      }
+      b.list.push(geo);
+      b.meshes.push(o);
+    });
+    for (const b of buckets.values()) {
+      // A piece with nothing to join stays as it was.
+      if (b.list.length < 2) { for (const geo of b.list) geo.dispose(); b.skip = true; continue; }
+      for (const o of b.meshes) o.parent.remove(o);
+    }
+    for (const b of buckets.values()) {
+      if (b.skip) continue;
+      const geo = new THREE.BufferGeometry();
+      let verts = 0, idx = 0;
+      for (const g of b.list) { verts += g.attributes.position.count; idx += g.index ? g.index.count : 0; }
+      for (const n of b.names) {
+        const s = b.list[0].attributes[n].itemSize, arr = new Float32Array(verts * s);
+        let o = 0;
+        for (const g of b.list) { arr.set(g.attributes[n].array, o); o += g.attributes[n].count * s; }
+        geo.setAttribute(n, new THREE.BufferAttribute(arr, s, b.list[0].attributes[n].normalized));
+      }
+      let vo = 0, io = 0;
+      const index = b.indexed ? (verts > 65535 ? new Uint32Array(idx) : new Uint16Array(idx)) : null;
+      for (const g of b.list) {
+        const n = g.attributes.position.count, cnt = b.indexed ? g.index.count : n, start = b.indexed ? io : vo;
+        if (b.indexed) { const a = g.index.array; for (let i = 0; i < a.length; i++) index[io + i] = a[i] + vo; }
+        if (b.multi) {
+          if (g.groups.length) for (const gr of g.groups) geo.addGroup(start + gr.start, Math.min(gr.count, cnt - gr.start), gr.materialIndex);
+          else geo.addGroup(start, cnt, 0);
+        }
+        vo += n; io += b.indexed ? g.index.count : 0;
+        g.dispose();
+      }
+      if (index) geo.setIndex(new THREE.BufferAttribute(index, 1));
+      geo.computeBoundingSphere();
+      const mesh = new THREE.Mesh(geo, b.material);
+      mesh.castShadow = b.cast; mesh.receiveShadow = b.recv; mesh.renderOrder = b.order; mesh.frustumCulled = b.culled;
+      root.add(mesh);
+    }
+    return root;
+  }
+
   // A pickup on the floor: ring, turning model, name and refill meter.
   function pickup(kit, item) {
     const { THREE } = kit;
@@ -1145,6 +1215,9 @@
       model.scale.setScalar(power ? 1.6 : item === 'bottle' ? 1.9 : item === 'boogie' ? 1.7 : 1.45);
       model.position.x = -model.userData.muzzle * 0.45;
     }
+    // A plain gun or medkit on its pad turns as one piece: baked into a few meshes, it looks the same for far fewer draws.
+    // Loot that moves inside (eyes, bones, the gull, the dog) keeps its parts.
+    if (!model.userData.animate && !model.userData.tick && !dog) compact(kit, model);
     spin.add(model);
     spin.position.y = 0.72;
     root.add(spin);
@@ -1160,5 +1233,5 @@
     return { root, ring, ringMat, fill, spin, halo, tag };
   }
 
-  Object.assign(RH, { TEAM, LABEL, ITEM_COLOR, models: { weapon, fighter, pickup, label, look, profile, scaleUV, armLook, roundBox, ringCyl, finish, detailMaps } });
+  Object.assign(RH, { TEAM, LABEL, ITEM_COLOR, models: { weapon, fighter, pickup, label, look, profile, scaleUV, armLook, roundBox, ringCyl, finish, detailMaps, compact } });
 })(globalThis.RH = globalThis.RH || {});
