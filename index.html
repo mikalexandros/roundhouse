@@ -495,7 +495,7 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
           <dt>Move</dt><dd>Hold and drag on the left of the screen</dd>
           <dt>Look</dt><dd>Drag on the right of the screen, or drag from <kbd>Fire</kbd></dd>
           <dt>Fire / aim</dt><dd><kbd>Fire</kbd> · <kbd>Aim</kbd> switches the sights on and off</dd>
-          <dt>Buttons</dt><dd><kbd>Jump</kbd> <kbd>Dash</kbd> <kbd>Reload</kbd> <kbd>Switch</kbd> gun · <kbd>Use</kbd> takes a gun or climbs in and out</dd>
+          <dt>Buttons</dt><dd><kbd>Jump</kbd> <kbd>Dash</kbd> <kbd>Reload</kbd> <kbd>Switch</kbd> gun · <kbd>Use</kbd> takes a gun or climbs in and out · <kbd>Duck</kbd> crouch, lie down, crouch, stand</dd>
           <dt>Guns</dt><dd>Tap a gun slot in the read-out to switch to it</dd>
           <dt>Pause</dt><dd>The <kbd>II</kbd> button, top right. Play sideways.</dd>
         </dl>
@@ -509,12 +509,13 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
           <dt>Take gun</dt><dd><kbd>E</kbd></dd>
           <dt>Switch</dt><dd><kbd>Q</kbd> or one flick of the wheel <kbd>1</kbd><kbd>2</kbd></dd>
           <dt>Jump / dash</dt><dd><kbd>Space</kbd> <kbd>L Shift</kbd></dd>
+          <dt>Crouch / lie</dt><dd><kbd>Tab</kbd> or <kbd>C</kbd>: crouch, lie down, crouch, stand</dd>
         </dl>
       </section>
       <section class="span">
         <h3 class="k2">Gamepad · menu</h3>
         <dl>
-          <dt>Pad</dt><dd><kbd>LT</kbd> aim <kbd>RT</kbd> fire <kbd>A</kbd> jump <kbd>B</kbd> dash <kbd>X</kbd> take or reload <kbd>Y</kbd> switch</dd>
+          <dt>Pad</dt><dd><kbd>LT</kbd> aim <kbd>RT</kbd> fire <kbd>A</kbd> jump <kbd>B</kbd> dash <kbd>X</kbd> take or reload <kbd>Y</kbd> switch <kbd>R3</kbd> crouch / lie</dd>
           <dt>Pause</dt><dd><kbd>Esc</kbd> or <kbd>P</kbd> · <kbd>M</kbd> mutes</dd>
         </dl>
       </section>
@@ -866,7 +867,8 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
   // Gait timing shared with the sim (which integrates p.stride with the same cycle):
   // cycle is the distance of one full stride (two steps), stance the planted fraction.
   // A run has a real flight phase (stance under half), so the legs never split wide.
-  const cycleOf = (amp) => 36 + 94 * smooth(0.25, 0.95, amp);
+  // Lying down the crawl has a slow cycle of its own.
+  const cycleOf = (amp, low) => { const k = clamp((low || 0) - 1, 0, 1); return (36 + 94 * smooth(0.25, 0.95, amp)) * (1 - k) + 74 * k; };
   const stanceOf = (run) => 0.6 - 0.36 * run;
   // The planted foot lands this fraction of the stance ahead of the hip (more travel behind,
   // where the heel peels up and lengthens the leg).
@@ -918,7 +920,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     d.rel = rel;
     if (Math.abs(rel) > Math.PI * 0.62) rel = wrap(rel + Math.PI);
     d.legYaw = clamp(rel * 0.75, -0.95, 0.95) * d.move;
-    d.cycle = cycleOf(d.amp);
+    d.cycle = cycleOf(d.amp, p.low);
     // The sim integrates the stride phase (p.stride) with this same cycle; older states fall back to walk.
     d.phase = p.stride !== undefined ? p.stride : (((p.walk || 0) / d.cycle) % 1 + 1) % 1;
     d.air = p.ground === false ? 1 : 0;
@@ -953,6 +955,60 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     d.danceK = danceK(p);
     d.danceT = d.danceK > 0 ? Math.max(0, (p.danceLen || 0) - p.dance) : 0;
     d.danceM = p.danceMove | 0;
+    stanceShape(d, p);
+    return d;
+  }
+
+  // ---------- stances ----------
+  // A small integer hash, the same on every machine (no Math.sin), for picking variants.
+  const ihash = (a) => {
+    a = (a ^ 61) ^ (a >>> 16); a = (a + (a << 3)) | 0; a ^= a >>> 4;
+    a = Math.imul(a, 0x27d4eb2d); a ^= a >>> 15;
+    return (a >>> 0) / 4294967296;
+  };
+  const vary = (n, id, k) => ihash((n * 7919 + id * 104729 + k * 15485) | 0);
+  const bump = (u, a, b) => { const t = clamp((u - a) / (b - a), 0, 1); return Math.sin(Math.PI * t); };
+  // Getting down to the floor, three ways (progress u 0..1), and back up, two ways (t 0..1).
+  // Each is a set of timings for the parts of the body, so the order things happen in differs:
+  // flat (the torso tips forward), legs (they slide out behind), hips (the pelvis sinks to the
+  // floor), brace (the free hand goes down to the floor), knees (a stop on both knees).
+  const DOWN = [
+    // Hand down first, the body lowered onto it, then the legs go out behind.
+    (u, o) => { o.flat = smooth(0.08, 0.72, u); o.legsBack = smooth(0.35, 1, u); o.hipsDown = smooth(0.3, 0.95, u); o.brace = bump(u, 0.04, 0.82); o.knees = bump(u, 0, 0.6) * 0.45; },
+    // Down onto both knees, then forward onto the hand and out flat.
+    (u, o) => { o.knees = bump(u, 0, 0.78); o.hipsDown = smooth(0.45, 1, u); o.flat = smooth(0.32, 0.9, u); o.legsBack = smooth(0.5, 1, u); o.brace = bump(u, 0.3, 0.9) * 0.85; },
+    // A quick drop: tips straight forward with the legs kicking back at once.
+    (u, o) => { o.flat = smooth(0, 0.58, u); o.legsBack = smooth(0.1, 0.8, u); o.hipsDown = smooth(0.18, 0.82, u); o.brace = bump(u, 0.08, 0.7); o.knees = 0; },
+  ];
+  const UP = [
+    // A push-up: the arms lift the chest, then the legs come in under and the hips rise.
+    (t, o) => { o.flat = 1 - smooth(0.04, 0.62, t); o.brace = bump(t, 0, 0.6); o.legsBack = 1 - smooth(0.28, 0.85, t); o.hipsDown = 1 - smooth(0.35, 1, t); o.knees = bump(t, 0.3, 0.95) * 0.5; },
+    // Knees first: the legs draw up under the body, up onto the knees, then the chest comes up.
+    (t, o) => { o.legsBack = 1 - smooth(0, 0.5, t); o.knees = bump(t, 0, 0.8); o.hipsDown = 1 - smooth(0.25, 0.85, t); o.flat = 1 - smooth(0.3, 0.95, t); o.brace = bump(t, 0.1, 0.72) * 0.6; },
+  ];
+  // Shape drivers from the stance (all 0..1): crouch, kneelK (resting on the right knee in a
+  // crouch, the gait takes it off), flat, legsBack, hipsDown, brace, knees, drawUp (lying, the
+  // right leg drawn up to the side) and lowSide (+1/-1, which way a variant leans).
+  function stanceShape(d, p) {
+    const low = clamp(p.low || 0, 0, 2), n = p.stanceN | 0, id = p.id | 0;
+    const up = (p.stance | 0) < low;
+    d.low = low;
+    d.crouch = smooth(0, 1, Math.min(low, 1));
+    d.flat = d.legsBack = d.hipsDown = d.brace = d.knees = 0;
+    d.kneelK = 0;
+    d.lowSide = vary(n, id, 4) < 0.5 ? -1 : 1;
+    // Which crouch this is: a low squat on both feet, or down on the right knee.
+    const kneel = vary(n, id, 0) < 0.5;
+    if (low <= 1) { d.kneelK = kneel ? smooth(0.55, 1, low) : 0; }
+    else {
+      const u = low - 1;
+      if (p.stance === 2 || p.stance === 1 && !up) DOWN[Math.floor(vary(n, id, 1) * 3) % 3](u, d);
+      else UP[Math.floor(vary(n, id, 2) * 2) % 2](1 - u, d);
+      if (low >= 2) { d.flat = d.legsBack = d.hipsDown = 1; d.brace = d.knees = 0; }
+      // Coming up onto a kneeling crouch, the right knee stays down at the end.
+      if (up && kneel) d.kneelK = 1 - smooth(0, 0.45, u);
+    }
+    d.drawUp = vary(n, id, 3) < 0.55 ? 1 : 0;
     return d;
   }
 
@@ -1053,10 +1109,14 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       // Early swing keeps the rolled-up heel, so the ankle never drops at toe-off.
       roll = 1 - smooth(0, 0.3, t);
     }
-    // Idle: a relaxed shooting stance, right foot back.
-    const idleF = side > 0 ? -4.2 : 2.6, idleR = side * 5.6;
-    const gaitR = side * (4.6 - 1.4 * run);
+    // Idle: a relaxed shooting stance, right foot back; crouched the feet spread a little wider
+    // and the back heel comes up. A crouched walk keeps the feet low and a touch wider.
+    const cr = d.crouch || 0;
+    const idleF = (side > 0 ? -4.2 - 1.6 * cr : 2.6 + 2.4 * cr), idleR = side * (5.6 + 1.2 * cr);
+    const gaitR = side * (4.6 - 1.4 * run + 1.3 * cr);
     let fF = idleF * (1 - m) + off * mf * m, fR = idleR * (1 - m) + (gaitR + off * mr) * m;
+    lift *= 1 - 0.45 * cr;
+    if (side > 0) toePitch += 0.32 * cr * (1 - m);
     let fZ = lift * m;
     // Turn-on-the-spot shuffle: a little lift when the feet re-align.
     if (d.shuffle) fZ += Math.max(0, Math.sin(Math.PI * clamp(d.shuffle * 2 - (side > 0 ? 0 : 1), 0, 1))) * 3;
@@ -1086,8 +1146,32 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       fZ += ((R.footLen - 1) * sp - (R.ankle - 1.2) * (1 - cp)) * k;
       fF += ((R.footLen - 1) * (1 - cp) + (R.ankle - 1.2) * sp) * k;
     }
-    // Rotate by the leg yaw (the leg frame) about the pelvis.
-    const ly = d.legYaw + d.stanceYaw, cy = Math.cos(ly), sy = Math.sin(ly);
+    // Low stances: each pulls the foot to its own spot, blended over what the gait wants.
+    // pole: where the knee points, in the body frame (null keeps the gait's own).
+    const lb = d.legsBack || 0, kn = (d.knees || 0) * (1 - lb), kl = (d.kneelK || 0) * (1 - m) * (1 - lb);
+    let pF = 0, pR = 0, pZ = 0, pw = 0;
+    const blendTo = (k, F, Rr, Z, tp, kf, kr, kz) => {
+      if (k <= 0) return;
+      fF += (F - fF) * k; fR += (Rr - fR) * k; fZ += (Z - fZ) * k; toePitch += (tp - toePitch) * k;
+      pF += kf * k; pR += kr * k; pZ += kz * k; pw += k;
+    };
+    // On one knee: the right knee on the floor with the toes tucked under, the left foot forward.
+    if (side > 0) blendTo(kl, -14, 5.2, 2.6, 1.15, 0.55, 0.12, -0.85);
+    else blendTo(kl, 9.5, -6.5, 0, 0, 1, -0.1, 0.25);
+    // On both knees, toes tucked.
+    blendTo(kn, -12.5, side * 6, 2.4, 1.15, 0.55, side * 0.15, -0.85);
+    // Lying flat on the toes, heels out; often the right leg drawn up to the side. Crawling, the
+    // legs take turns drawing up and pushing back.
+    if (lb > 0) {
+      const crawl = m * (d.hipsDown || 0);
+      const swing = 0.5 + 0.5 * Math.sin(Math.PI * 2 * d.phase + (side > 0 ? 0 : Math.PI));
+      const draw = ((side > 0 ? (d.drawUp || 0) : 0) * (1 - crawl) + swing * crawl * 0.85);
+      const F0 = -37 - 2.5 * Math.cos(Math.PI * 2 * d.phase + (side > 0 ? 0 : Math.PI)) * crawl;
+      const F = F0 + (-22 - F0) * draw, Rr = side * (7.5 + 9.5 * draw), Z = 3 - 3 * draw, tp = 1.45 - 1.2 * draw;
+      blendTo(lb, F, Rr, Z, tp, 0.25 * draw, side * (0.35 + 0.65 * draw), -1 + 0.85 * draw);
+    }
+    // Rotate by the leg yaw (the leg frame) about the pelvis. Lying down the legs go with the body.
+    const ly = (d.legYaw + d.stanceYaw) * (1 - lb), cy = Math.cos(ly), sy = Math.sin(ly);
     const ax = fF * cy - fR * sy, ay = fF * sy + fR * cy;
     set(ankle, ax, ay, R.ankle + fZ);
     // Foot forward axis, toes turned out a little at rest.
@@ -1097,11 +1181,26 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     set(footF[0], cfy * cp, sfy * cp, -sp);
     set(footF[2], 0, 0, 1);
     basisFU(footF, footF[0], set(T[19], sfy * 0 + sp * cfy, sp * sfy, cp));
-    // Knee pole: forward in the leg frame, a touch outwards.
-    set(pole, Math.cos(ly + side * 0.12), Math.sin(ly + side * 0.12), 0.15);
+    // Knee pole: forward in the leg frame, a touch outwards (crouched, the knees open a little more).
+    const po = side * (0.12 + 0.18 * cr);
+    set(pole, Math.cos(ly + po), Math.sin(ly + po), 0.15);
+    if (pw > 0) {
+      const k = Math.min(1, pw), w = 1 / pw;
+      pole[0] += (pF * w - pole[0]) * k; pole[1] += (pR * w - pole[1]) * k; pole[2] += (pZ * w - pole[2]) * k;
+      norm(pole, pole);
+    }
     ik(knee, ankle, hip, ankle, R.thigh, R.shin, pole);
     // Toe from the ankle along the foot.
     place(toe, ankle, footF, R.footLen - 1, 0, -R.ankle + 1.2);
+    // Low stances bend the legs hard: nothing goes through the floor. A toe dug in lifts the
+    // foot; a knee driven under it swings forward and up instead.
+    const dig = 0.7 - toe[2];
+    if (dig > 0) { ankle[2] += dig; toe[2] += dig; ik(knee, ankle, hip, ankle, R.thigh, R.shin, pole); }
+    for (let it = 0; it < 4 && knee[2] < 2.4; it++) {
+      pole[0] += (Math.cos(ly) - pole[0]) * 0.45; pole[1] += (Math.sin(ly) - pole[1]) * 0.45; pole[2] += (0.6 - pole[2]) * 0.45;
+      norm(pole, pole);
+      ik(knee, ankle, hip, ankle, R.thigh, R.shin, pole);
+    }
   }
 
   // ---------- Booget bomb dances ----------
@@ -1220,6 +1319,12 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     const q = d.pitch, m = d.move, run = smooth(0.35, 0.95, d.amp);
     const puff = d.puff || 0, breathe = Math.sin(d.breathe || 0) * (1 + 2.6 * puff);
     const shift = d.shift || 0, ins = d.inspect || 0, swY = d.swayY || 0, swP = d.swayP || 0;
+    // Stance shape (see stanceShape): crouch, kneeling, both knees, lying flat and crawling.
+    const cr = d.crouch || 0, pf = d.flat || 0, lb = d.legsBack || 0, hd = d.hipsDown || 0, kn = d.knees || 0;
+    const kl = (d.kneelK || 0) * (1 - m) * (1 - lb), side0 = d.lowSide || 1;
+    const crawl = lb * hd * m, cph = Math.PI * 2 * d.phase, cs = Math.sin(cph), cc = Math.cos(cph);
+    // Lying down, the run and the sights stop bending the body.
+    const up1 = 1 - Math.max(pf, hd);
 
     // Pelvis: dips at each foot strike when running, lowers in a shooting crouch.
     const ph2 = d.phase * 2 % 1;
@@ -1234,19 +1339,31 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     const stw = Math.sin((d.stunT || 0) * 5.3), stw2 = Math.sin((d.stunT || 0) * 8.1 + 1);
     const bk = (d.blindK || 0) * (1 - dk) * (1 - fl), hk = (d.hurtK || 0) * (1 - dk) * (1 - fl);
     const bsw = Math.sin((d.stunT || 0) * 1.7);
-    const pelvisZ = -2.2 * sk - 0.8 * bk - 1.1 * hk + (DP.lift - DP.pz) * dk + R.pelvis - 0.9 * (1 - d.air) - 1.0 * run * m - 0.6 * d.ads - d.squat + bob - 0.6 * d.air;
+    let pelvisZ = -2.2 * sk - 0.8 * bk - 1.1 * hk + (DP.lift - DP.pz) * dk + R.pelvis - 0.9 * (1 - d.air) - (1.0 * run * m + 0.6 * d.ads) * up1 - d.squat + bob * (1 - 0.55 * cr) - 0.6 * d.air;
+    // Crouched the hips sink over the heels (a little lower still on one knee); on both knees
+    // they sit up over them; lying down the pelvis rests on the floor and sways with the crawl.
+    pelvisZ -= 14.5 * cr + 2.6 * kl;
+    pelvisZ += (2.5 - 0.5 * cr) * kn * (1 - hd);
+    pelvisZ += (7.2 + Math.abs(cs) * 0.8 * crawl - pelvisZ) * hd;
     const swingSide = Math.sin(Math.PI * 2 * d.phase);
     const H = HOLD[d.type] || HOLD.smg;
     // Long guns blade the chest: the left shoulder comes forward to reach the fore-end.
     const tw = d.flinchY + H.twist * (1 - 0.35 * m) * (1 - 0.5 * d.air);
-    frame(FP, d.legYaw * 0.55 + d.stanceYaw * 0.6 + tw * 0.25 + swingSide * 0.12 * m * (1 - d.air) + DP.py * dk, d.lean * 0.45 + d.squat * 0.012, d.roll * 0.3 + swingSide * 0.035 * m + DP.pr * dk + shift * 0.06);
+    frame(FP, (d.legYaw * 0.55 + d.stanceYaw * 0.6 + swingSide * 0.12 * m * (1 - d.air)) * (1 - lb) + tw * 0.25 + DP.py * dk + 0.16 * cs * crawl + 0.12 * kl,
+      d.lean * 0.45 * up1 + d.squat * 0.012 + 0.2 * cr * (1 - kn) - 0.1 * kn + 1.42 * (0.45 * pf + 0.55 * lb),
+      (d.roll * 0.3 + swingSide * 0.035 * m) * up1 + DP.pr * dk + shift * 0.06 + 0.1 * cc * crawl + 0.05 * kl);
     // Weight on one leg: the hips slide over that foot and drop a touch on the free side.
-    const pelvis = set(out.pelvis, 0, shift * 1.3, pelvisZ - Math.abs(shift) * 0.35);
+    // Lying, the pelvis sits back of the feet's spot so the body lies across it.
+    const pelvis = set(out.pelvis, -1.5 * kl - 4 * hd, shift * 1.3 + 1.4 * cs * crawl, pelvisZ - Math.abs(shift) * 0.35);
     // Spine and chest: lean into motion, face the aim, look up and down partly with the back.
     // Dancing, the gun's aim no longer bends the back: the dance does.
     const qb = q * (1 - dk);
-    frame(FS, d.legYaw * 0.2 + tw * 0.55 + (DP.py + DP.cy * 0.4) * dk, d.lean * 0.8 + 0.03 - qb * 0.12 + d.flinchP * 0.6 + DP.cp * 0.4 * dk + 0.1 * sk - 0.25 * fl + 0.06 * bk + 0.07 * hk, d.roll * 0.7 + d.flinchR * 0.6 + (DP.pr + DP.cr * 0.4) * dk + 0.06 * stw * sk - shift * 0.07);
-    frame(FC, tw * (1 - dk) + (DP.py + DP.cy) * dk + swY * 0.3, d.lean + 0.06 - qb * 0.28 + d.flinchP + breathe * 0.01 + d.ads * 0.04 + ins * 0.05 + DP.cp * dk + 0.14 * sk - 0.2 * fl + 0.13 * bk + 0.1 * hk, d.roll + d.flinchR - d.ads * 0.03 + (DP.pr + DP.cr) * dk + 0.1 * stw * sk + 0.08 * bsw * bk + 0.04 * hk - shift * 0.05);
+    // Crouched the back rounds forward over the knees (each crouch a little differently); on both
+    // knees it straightens; lying it tips forward until the chest is propped on the elbows, and
+    // the sights lift the chest. A crawl rolls the shoulders from side to side.
+    const lowLean = cr * (0.2 + 0.06 * side0) * (1 - kn) - 0.12 * kn;
+    frame(FS, (d.legYaw * 0.2) * (1 - lb) + tw * 0.55 + (DP.py + DP.cy * 0.4) * dk - 0.1 * cs * crawl, d.lean * 0.8 * up1 + 0.03 - qb * 0.12 * (1 + pf) + d.flinchP * 0.6 + DP.cp * 0.4 * dk + 0.1 * sk - 0.25 * fl + 0.06 * bk + 0.07 * hk + lowLean + 1.34 * pf, d.roll * 0.7 * up1 + d.flinchR * 0.6 + (DP.pr + DP.cr * 0.4) * dk + 0.06 * stw * sk - shift * 0.07 - 0.08 * cc * crawl);
+    frame(FC, tw * (1 - dk) + (DP.py + DP.cy) * dk + swY * 0.3 - 0.06 * cs * crawl, d.lean * up1 + 0.06 - qb * 0.28 * (1 + 0.6 * pf) + d.flinchP + breathe * 0.01 * (1 - 0.5 * pf) + d.ads * 0.04 * up1 + ins * 0.05 + DP.cp * dk + 0.14 * sk - 0.2 * fl + 0.13 * bk + 0.1 * hk + lowLean * 0.5 + 1.16 * pf, d.roll * up1 + d.flinchR - d.ads * 0.03 + (DP.pr + DP.cr) * dk + 0.1 * stw * sk + 0.08 * bsw * bk + 0.04 * hk - shift * 0.05 - 0.1 * cc * crawl + 0.05 * side0 * (d.brace || 0));
     const chest = place(out.chest, pelvis, FS, 0, 0, R.chest - R.pelvis);
     const neck = place(out.neck, chest, FC, 0.4, 0, R.neck - R.chest + breathe * 0.12);
     // Head follows the aim, cants onto the stock when aiming.
@@ -1256,6 +1373,12 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     // Blinded, the head turns aside from the glare and sways, looking for a way out of it.
     frame(FH, d.flinchY * 0.4 + (d.lookY || 0) * (1 - dk) - ins * 0.12 + (DP.py + DP.cy + DP.hy) * dk + 0.2 * stw2 * sk + (0.45 + 0.25 * bsw) * bk, hp * (1 - dk) + DP.hp * dk, d.ads * 0.12 + d.flinchR * 0.8 + d.cant + DP.hr * dk + 0.25 * stw * sk);
     place(out.head, neck, FH, 0.9, 0.35 * d.ads, R.head - R.neck);
+    // Lying, the chin comes forward off the chest instead of the head sitting straight over the
+    // neck (which would stack it like a periscope).
+    if (pf > 0) {
+      const hh = out.head, fwd = place(T[9], neck, FC, 0, 0.35 * d.ads, 5.4), k = pf * 0.65;
+      hh[0] += (fwd[0] - hh[0]) * k; hh[1] += (fwd[1] - hh[1]) * k; hh[2] += (fwd[2] + 2.6 - hh[2]) * k;
+    }
 
     // Hips and legs.
     for (let si = 0; si < 2; si++) {
@@ -1277,10 +1400,11 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     const fw = Math.PI * 2 * 1.7 * (d.flailT || 0);
     // Inspected, the gun comes in and up and rolls over onto its side to be looked at.
     frame(FA, d.flinchY * 0.4 + 0.25 * Math.sin(fw * 0.6) * fl + swY - ins * 0.35, (-q - kick * 0.09 + rl * 0.35 + swP) * (1 - 0.5 * low) * (1 - fl) + 0.85 * low - (0.9 + 0.5 * Math.sin(fw)) * fl + ins * 0.12, rl * 0.55 + d.flinchR * 0.3 + 0.2 * low + 0.5 * Math.sin(fw * 0.7) * fl - ins * 1.0);
-    const a = d.ads, hp0 = H.hip, ap = H.ads;
-    const of = hp0[0] + (ap[0] - hp0[0]) * a - kick * 1.4 - rl * 3 - 4 * low - 4 * fl - ins * 4;
+    // Lying down the gun is always in the shoulder; the crawl pushes it forward and draws it back.
+    const a = d.ads + (1 - d.ads) * 0.7 * pf, hp0 = H.hip, ap = H.ads;
+    const of = hp0[0] + (ap[0] - hp0[0]) * a - kick * 1.4 - rl * 3 - 4 * low - 4 * fl - ins * 4 + 1.8 * cs * crawl;
     const orr = hp0[1] + (ap[1] - hp0[1]) * a + rl * 1.5 + 1.5 * low - ins * 3;
-    const ou = hp0[2] + (ap[2] - hp0[2]) * a - rl * 5 - 4 * low + 6 * fl + ins * 6.5;
+    const ou = hp0[2] + (ap[2] - hp0[2]) * a - rl * 5 - 4 * low + 6 * fl + ins * 6.5 + 2.8 * pf;
     // The stock rides the shoulder: the grip swings about the right shoulder with the aim.
     const gun = place(out.gun, shR, FA, of, orr, ou);
     copyF(out.gunF, FA);
@@ -1337,6 +1461,12 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       wL[1] += (pouch[1] - wL[1]) * away + (mag[1] - wL[1]) * well;
       wL[2] += (pouch[2] - wL[2]) * away + (mag[2] - wL[2]) * well;
     }
+    // Getting down or up: the free hand goes to the floor to take the weight.
+    const bra = (d.brace || 0) * (1 - dk) * (1 - fl);
+    if (bra > 0) {
+      const tl = set(T[3], 11 + 4 * pf, -8.5 - 1.5 * side0, 1.6 + 3 * (1 - pf));
+      for (let i = 0; i < 3; i++) wL[i] += (tl[i] - wL[i]) * bra;
+    }
     // Thrown: the free hand grabs at the air.
     if (fl > 0 && !(dk > 0)) {
       const tl = place(T[3], chest, FC, 3 + 5 * Math.sin(fw * 1.1), -13 - 2 * Math.cos(fw), 13 + 6 * Math.cos(fw * 1.1));
@@ -1370,9 +1500,14 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     // Elbows: down, out and back.
     const pl = out.elbowPoleL, pr = out.elbowPoleR;
     set(pr, -0.35 * FC[0][0] + 0.55 * FC[1][0] - FC[2][0], -0.35 * FC[0][1] + 0.55 * FC[1][1] - FC[2][1], -0.35 * FC[0][2] + 0.55 * FC[1][2] - FC[2][2]);
+    // Lying, the elbows go down to the floor and a little out instead.
+    if (pf > 0) { pr[0] += (-0.15 - pr[0]) * pf; pr[1] += (0.55 - pr[1]) * pf; pr[2] += (-1 - pr[2]) * pf; }
     norm(pr, pr);
     const lo = H.two ? -0.75 : -0.6;
     set(pl, -0.2 * FC[0][0] + lo * FC[1][0] - FC[2][0], -0.2 * FC[0][1] + lo * FC[1][1] - FC[2][1], -0.2 * FC[0][2] + lo * FC[1][2] - FC[2][2]);
+    if (pf > 0) { pl[0] += (-0.15 - pl[0]) * pf; pl[1] += (-0.6 - pl[1]) * pf; pl[2] += (-1 - pl[2]) * pf; }
+    // A hand on the floor takes the weight with the elbow up and out behind it.
+    if (bra > 0) { pl[0] += (-0.55 - pl[0]) * bra; pl[1] += (-0.7 - pl[1]) * bra; pl[2] += (0.45 - pl[2]) * bra; }
     norm(pl, pl);
     ik(out.elbowR, wR, shR, wR, R.upperArm, R.foreArm, pr);
     ik(out.elbowL, wL, shL, wL, R.upperArm, R.foreArm, pl);
@@ -1409,7 +1544,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     return F;
   }
 
-  RH.skeleton = { cycleOf, stanceOf, stanceFor, HAND_A, HAND_B, REST, JOINTS, FRAMES, HOLD, create, drivers, solve, pose, ik, frame, danceK };
+  RH.skeleton = { stanceShape, cycleOf, stanceOf, stanceFor, HAND_A, HAND_B, REST, JOINTS, FRAMES, HOLD, create, drivers, solve, pose, ik, frame, danceK };
   if (typeof module !== 'undefined' && module.exports) module.exports = RH.skeleton;
 })(globalThis.RH = globalThis.RH || {});
 </script>
@@ -1910,6 +2045,33 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
   const GRAVITY = 700;
   const PIT_DEPTH = 140;
 
+  // ---- Stances: standing, crouched, lying flat ---------------------------------
+  // p.stance is where the fighter is headed (0 stand, 1 crouch, 2 prone); p.low follows it on its
+  // own clock (0..2, fractions on the way), so the eye, the shots, the hitboxes and the drawn body
+  // all agree on how low the fighter is at any moment. Tab steps down to the floor and back up,
+  // one stance a press: stand, crouch, prone, crouch, stand.
+  const STANCE_EYE = [64, 48, 14];
+  const STANCE_BODY = [74, 58, 24];
+  const STANCE_SPEED = [1, 0.5, 0.22];
+  // Shots stray less the lower and steadier the body, and the kick climbs less.
+  const STANCE_AIM = [1, 0.8, 0.62];
+  const STANCE_KICK = [1, 0.85, 0.68];
+  // Seconds per step: [stand-crouch, crouch-prone] x [going down, coming up]. Getting up is slower.
+  const STANCE_TIME = [[0.2, 0.26], [0.5, 0.62]];
+  const sstep = (t) => t * t * (3 - 2 * t);
+  function lowLerp(tab, low) {
+    low = low > 0 ? (low < 2 ? low : 2) : 0;
+    const i = low < 1 ? 0 : 1, u = sstep(low - i);
+    return tab[i] + (tab[i + 1] - tab[i]) * u;
+  }
+  const eyeOf = (p) => lowLerp(STANCE_EYE, p.low);
+  const bodyOf = (p) => lowLerp(STANCE_BODY, p.low);
+  // Lying down the sights cannot go far up or down.
+  function pitchLimit(p, q) {
+    const k = RH.clamp((p.low || 0) - 1, 0, 1);
+    return RH.clamp(q || 0, -1.3 + 0.75 * k, 1.3 - 0.4 * k);
+  }
+
   // ---- Hitboxes -------------------------------------------------------------
   // Per-part capsules laid over the same skeleton the fighter model is animated with
   // (RH.skeleton, src/skeleton.js), so what you see is what you hit in every pose.
@@ -1936,8 +2098,8 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     ['forearmR', 'elbowR', 'wristR', 3.1, 'limb'],
   ];
   // Everything above fits inside this upright cylinder around the player (broad phase),
-  // a full running stride with the toe out in front included.
-  const HIT_REACH = 40;
+  // a full running stride with the toe out in front included, and the toes of a fighter lying flat.
+  const HIT_REACH = 46; // lying flat the feet reach furthest
 
   // Joint positions as [x, y, z]; accepts {x,y,z} or arrays from the skeleton module.
   const jx = (j) => (j.x !== undefined ? j.x : j[0]);
@@ -2016,7 +2178,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
   }
 
   // Player fields the pose depends on; the cached hitboxes are rebuilt when any changes.
-  const HB_KEYS = ['x', 'y', 'z', 'aim', 'pitch', 'walk', 'stride', 'vx', 'vy', 'vz', 'ground', 'ads', 'dashT', 'recoil', 'reload', 'alive'];
+  const HB_KEYS = ['x', 'y', 'z', 'aim', 'pitch', 'walk', 'stride', 'vx', 'vy', 'vz', 'ground', 'ads', 'dashT', 'recoil', 'reload', 'alive', 'low', 'stance', 'stanceN'];
 
   // Damage scale for a part kind; headMult is the weapon's headshot multiplier.
   const partMult = (kind, headMult) => (kind === 'head' ? headMult : kind === 'limb' ? LIMB_MULT : 1);
@@ -2044,7 +2206,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     return { d: Math.max(0, bd), part: bo && bo.part };
   }
 
-  const blankInput = () => ({ mx: 0, my: 0, aim: 0, pitch: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false, slot1: false, slot2: false });
+  const blankInput = () => ({ mx: 0, my: 0, aim: 0, pitch: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false, slot1: false, slot2: false, stance: false });
 
   class Game {
     constructor(arena, opts) {
@@ -2097,6 +2259,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
         slow: 0, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fx1: 0, fy1: 0, lag: 0,
         veh: -1, chute: 0, chuteT: 0, seatT: 0, hitBy: -1, hitByT: -99,
         bleedT: 0, bleedBy: -1, bleedTick: 0,
+        stance: 0, stanceDir: 1, stanceHeld: false, low: 0, stanceN: 0,
       }));
       // Machines to drive and fly (the army base; src/vehicles.js).
       if (this.vehInit) this.vehInit();
@@ -2174,7 +2337,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       const speed = Math.min(1, RH.hypot(p.vx, p.vy) / SPEED);
       // Standing still and aimed is where shots go true; the first shot after a pause is the truest.
       const still = speed < 0.2 && p.ground;
-      const base = (w.hip * 0.8 + (w.aim - w.hip * 0.8) * p.ads) * (still && p.shots === 0 ? 0.55 : still ? 0.85 : 1);
+      const base = (w.hip * 0.8 + (w.aim - w.hip * 0.8) * p.ads) * (still && p.shots === 0 ? 0.55 : still ? 0.85 : 1) * lowLerp(STANCE_AIM, p.low);
       // Dazzled by a Fles-Beng: shots reel about.
       const reel = (p.blind > 0 ? Math.min(0.09, p.blind * 0.03) : 0) + (this.hz && this.hz.tremor > 0 ? this.hz.tremorK * 0.018 : 0);
       return base + w.move * 0.75 * Math.pow(speed, 1.3) * (1 - p.ads * 0.45) + (p.ground ? 0 : 0.025) + p.bloom * 0.8 * (1 - p.ads * 0.35) + reel;
@@ -2294,6 +2457,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       p.bleedT = 0; p.bleedBy = -1; p.bleedTick = 0;
       p.fireHeld = !!p.input.fire; p.jumpHeld = !!p.input.jump;
       p.veh = -1; p.chute = 0;
+      p.stance = 0; p.stanceDir = 1; p.low = 0; p.stanceHeld = !!p.input.stance;
       p.aim = this.outlook(p.x, p.y); p.pitch = 0;
       p.input.aim = p.aim; p.input.pitch = 0;
       this.emit('spawn', { x: p.x, y: p.y, z: 0, id: p.id });
@@ -2393,6 +2557,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       // Driving or flying something: the machine does the moving (src/vehicles.js).
       if (p.veh >= 0 && this.stepRider) {
         this.stepRider(p, dt);
+        p.stance = 0; p.stanceDir = 1; p.low = 0; p.stanceHeld = !!inp.stance;
         p.fireHeld = !!inp.fire; p.jumpHeld = !!inp.jump; p.dashHeld = inp.dash; p.reloadHeld = inp.reload;
         p.cycleHeld = inp.cycle; p.slot1Held = inp.slot1; p.slot2Held = inp.slot2;
         return;
@@ -2402,6 +2567,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       if (p.chute && this.stepChute) this.stepChute(p, dt);
       // Thrown by a Yaraskyeet: only the eyes move until the landing.
       if (p.flyT > 0) {
+        p.stance = 0; p.stanceDir = 1; p.low = 0; p.stanceHeld = !!inp.stance;
         p.aim = inp.aim; p.pitch = RH.clamp(inp.pitch || 0, -1.3, 1.3);
         this.fly(p, dt);
         p.swapHeld = inp.swap; p.cycleHeld = inp.cycle; p.slot1Held = inp.slot1; p.slot2Held = inp.slot2;
@@ -2417,7 +2583,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       p.flash = Math.max(0, p.flash - dt * 4);
       p.recoil = Math.max(0, p.recoil - dt * 6);
       p.aim = inp.aim;
-      p.pitch = RH.clamp(inp.pitch || 0, -1.3, 1.3);
+      p.pitch = inp.pitch = pitchLimit(p, inp.pitch);
       this.stepHands(p, dt);
       this.move(p, dt);
       this.stepWeapon(p, dt);
@@ -2432,13 +2598,13 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       if (p.veh >= 0) { p.aim = p.input.aim; p.pitch = RH.clamp(p.input.pitch || 0, -1.5, 1.5); return []; }
       const inp = p.input, ev = this.events.length, nz = this.noises.length;
       p.aim = inp.aim;
-      p.pitch = RH.clamp(inp.pitch || 0, -1.3, 1.3);
+      p.pitch = pitchLimit(p, inp.pitch);
       p.dashCd = Math.max(0, p.dashCd - dt);
       p.stun = Math.max(0, p.stun - dt);
       p.dance = Math.max(0, p.dance - dt);
       p.bone = Math.max(0, p.bone - dt);
       p.slow = Math.max(0, p.slow - dt);
-      if (p.flyT > 0) { this.fly(p, dt); this.noises.length = nz; return this.events.splice(ev); }
+      if (p.flyT > 0) { p.stance = 0; p.stanceDir = 1; p.low = 0; this.fly(p, dt); this.noises.length = nz; return this.events.splice(ev); }
       const want = inp.ads && p.dashT <= 0 && p.reload <= 0 && !(p.dance > 0) && !(p.bone > 0);
       p.ads = RH.clamp(p.ads + ((want ? 1 : -1) * dt) / WEAPONS[heldType(p)].adsTime, 0, 1);
       this.move(p, dt);
@@ -2457,8 +2623,12 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       let mx = stunned && !shuffle ? 0 : inp.mx, my = stunned && !shuffle ? 0 : inp.my;
       const ml = RH.hypot(mx, my);
       if (ml > 1) { mx /= ml; my /= ml; }
+      this.stepStance(p, dt, p.dance > 0 || p.bone > 0);
+      // Lying down there is no dash; crouched, a dash comes up out of the crouch.
+      const flat = p.low > 1.05;
+      if (inp.dash && !p.dashHeld && p.dashCd <= 0 && !stunned && !flat && p.stance > 0) { p.stance = 0; p.stanceDir = 1; }
 
-      if (inp.dash && !p.dashHeld && p.dashCd <= 0 && !stunned) {
+      if (inp.dash && !p.dashHeld && p.dashCd <= 0 && !stunned && !flat) {
         const dx = ml > 0.1 ? mx : Math.cos(p.aim);
         const dy = ml > 0.1 ? my : Math.sin(p.aim);
         const l = RH.hypot(dx, dy) || 1;
@@ -2473,6 +2643,11 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       else p.jumpBuf = Math.max(0, p.jumpBuf - dt);
       p.jumpHeld = !!inp.jump;
       p.coyote = p.ground ? COYOTE : Math.max(0, p.coyote - dt);
+      // Jump: crouched, straight up out of it; lying down, it only gets the fighter back on their feet.
+      if (p.jumpBuf > 0 && !stunned && p.stance > 0) {
+        if (flat) p.jumpBuf = 0;
+        p.stance = 0; p.stanceDir = 1;
+      }
       if (p.jumpBuf > 0 && !stunned && (p.ground || (p.coyote > 0 && p.vz <= 0))) {
         p.vz = JUMP; p.ground = false; p.jumpBuf = 0; p.coyote = 0;
         this.emit('jump', { x: p.x, y: p.y, z: p.z, id: p.id });
@@ -2486,7 +2661,9 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
         const sp = SPEED * 1.05 + (DASH_SPEED - SPEED * 1.05) * k * k * (3 - 2 * k);
         p.vx = p.dashX * sp; p.vy = p.dashY * sp;
       } else {
-        const slow = (p.charge > 0 ? 0.6 : 1) * (p.slow > 0 ? 0.55 : 1) * (p.dance > 0 ? 0.32 : 1) * (1 - (1 - WEAPONS[heldType(p)].adsMove) * p.ads);
+        // Mid-way between crouch and prone the body is busy getting down or up: barely any way on.
+        const tween = p.low > 1 && p.low < 2 && p.low !== p.stance ? 1 - 0.7 * Math.sin(Math.PI * (p.low - 1)) : 1;
+        const slow = lowLerp(STANCE_SPEED, p.low) * tween * (p.charge > 0 ? 0.6 : 1) * (p.slow > 0 ? 0.55 : 1) * (p.dance > 0 ? 0.32 : 1) * (1 - (1 - WEAPONS[heldType(p)].adsMove) * p.ads);
         const tx = mx * SPEED * slow, ty = my * SPEED * slow;
         // In the air with no keys held, momentum carries; keys steer gently.
         if (p.ground || ml > 0.1) {
@@ -2508,13 +2685,58 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       // Stride phase (0..1) for the shared skeleton, integrated here so the drawn legs and the
       // leg hitboxes step together, and a change of pace never makes the legs jump.
       const amp = Math.min(1.4, RH.hypot(p.vx, p.vy) / SPEED), ga = RH.clamp((amp - 0.35) / 0.6, 0, 1);
-      p.stride = ((p.stride || 0) + moved / (RH.skeleton && RH.skeleton.cycleOf ? RH.skeleton.cycleOf(amp) : 70 + 54 * ga * ga * (3 - 2 * ga))) % 1;
+      p.stride = ((p.stride || 0) + moved / (RH.skeleton && RH.skeleton.cycleOf ? RH.skeleton.cycleOf(amp, p.low) : 70 + 54 * ga * ga * (3 - 2 * ga))) % 1;
       if (p.ground && Math.floor(p.walk / 62) !== before && p.dashT <= 0) {
         // Creeping with the sights up is quieter than running.
         const pace = Math.min(1, moved / Math.max(1e-6, dt) / SPEED);
         this.emit('step', { x: p.x, y: p.y, z: p.z, id: p.id, pace, foot: Math.floor(p.walk / 62) & 1 });
-        this.noise(p.x, p.y, p.id, pace < 0.7 ? 200 : 340);
+        this.noise(p.x, p.y, p.id, p.low > 1.5 ? 110 : pace < 0.7 ? 200 : 340);
       }
+    }
+
+    // Tab: down a stance, or back up one. Standing it goes crouch, then prone; lying down, crouch,
+    // then stand. Getting up needs headroom: under something low the body rises only as far as fits
+    // and comes the rest of the way up once out from under it.
+    stepStance(p, dt, busy) {
+      const inp = p.input;
+      const press = !!inp.stance && !p.stanceHeld;
+      p.stanceHeld = !!inp.stance;
+      if (busy) { p.stance = 0; p.stanceDir = 1; }
+      else if (press && p.ground) {
+        const from = p.stance | 0;
+        const to = from === 0 ? 1 : from === 2 ? 1 : p.stanceDir > 0 ? 2 : 0;
+        if (to === 1) p.stanceDir = from === 0 ? 1 : -1;
+        p.stance = to;
+        p.stanceN = ((p.stanceN | 0) + 1) % 4096;
+        this.emit('stance', { x: p.x, y: p.y, z: p.z, id: p.id, from, to, n: p.stanceN });
+        this.noise(p.x, p.y, p.id, from === 2 || to === 2 ? 240 : 150);
+      }
+      if (p.low === undefined) p.low = 0;
+      let tgt = p.stance | 0;
+      if (tgt < p.low) {
+        const room = this.headroom(p);
+        if (room < Infinity) {
+          while (tgt < 2 && lowLerp(STANCE_BODY, tgt) > room - 2) tgt++;
+          tgt = Math.min(tgt, Math.max(p.low, p.stance));
+        }
+      }
+      if (p.low !== tgt) {
+        const down = tgt > p.low, seg = (down ? p.low : p.low - 1e-6) < 1 ? 0 : 1;
+        const rate = 1 / STANCE_TIME[seg][down ? 0 : 1];
+        p.low = down ? Math.min(tgt, p.low + rate * dt) : Math.max(tgt, p.low - rate * dt);
+      }
+    }
+
+    // Free height over the fighter's feet: the underside of the lowest raised thing above them.
+    headroom(p) {
+      let room = Infinity;
+      const R = RH.PLAYER_R * 0.8;
+      for (const o of this.solids()) {
+        if (o.dead || !(o.base > p.z + 4)) continue;
+        if (RH.circleTouches ? !RH.circleTouches(p.x, p.y, R, o) : !(o.circle ? RH.hypot(p.x - o.x, p.y - o.y) < o.r : RH.pointInPts(p.x, p.y, o.pts))) continue;
+        room = Math.min(room, o.base - p.z);
+      }
+      return room;
     }
 
     // Switching, reloading, sights and recoil settling.
@@ -2567,7 +2789,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
         meeuw: [1, 1, 0.5, 1, 1.4, 1.2],
       };
       const k = KICK[type] || KICK.pistol, n = p.shots;
-      const steady = (1 - 0.35 * p.ads) * (p.ground ? 1 : 1.25);
+      const steady = (1 - 0.35 * p.ads) * (p.ground ? 1 : 1.25) * lowLerp(STANCE_KICK, p.low);
       const up = n < k[3] ? k[0] : k[1];
       // Before the sway a slight lean right; after it, a slow side to side.
       const side = (n < k[3] ? 0.25 : Math.cos((n - k[3]) * k[4]) * k[2]) + (this.rand() - 0.5) * k[5];
@@ -2582,7 +2804,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       let floor = 0, ceiling = Infinity;
       for (const o of this.solids()) {
         if (o.dead) continue;
-        const raised = o.base > 0 && o.base >= p.z + BODY - 8;
+        const raised = o.base > 0 && o.base >= p.z + bodyOf(p) - 8;
         if (!raised && (o.height > p.z + 8 || o.height > 44)) continue;
         const b = o.bbox;
         if (p.x < b[0] || p.x > b[2] || p.y < b[1] || p.y > b[3]) continue;
@@ -2593,7 +2815,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       p.vz -= GRAVITY * dt;
       p.z += p.vz * dt;
       // A jump under a lintel stops at its underside.
-      if (p.vz > 0 && p.z + BODY > ceiling) { p.z = ceiling - BODY; p.vz = 0; }
+      if (p.vz > 0 && p.z + bodyOf(p) > ceiling) { p.z = ceiling - bodyOf(p); p.vz = 0; }
       if (p.z <= floor) {
         if (!p.ground && p.vz < -120) {
           this.emit('land', { x: p.x, y: p.y, z: floor, id: p.id, v: -p.vz });
@@ -2604,7 +2826,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     }
 
     collide(p) {
-      const R = RH.PLAYER_R;
+      const R = RH.PLAYER_R, top = p.z + bodyOf(p);
       const hw = this.arena.w / 2 - R, hh = this.arena.h / 2 - R;
       for (let pass = 0; pass < 3; pass++) {
         let hit = false;
@@ -2612,7 +2834,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
           for (let i = 0; i < list.length; i++) {
             const o = list[i];
             // Raised solids only stop a body whose head reaches them.
-            if (o.move && !o.dead && o.height > p.z + 6 && !(o.base >= p.z + BODY) && RH.pushOut(p, R, o)) hit = true;
+            if (o.move && !o.dead && o.height > p.z + 6 && !(o.base >= top) && RH.pushOut(p, R, o)) hit = true;
           }
         }
         if (this.vehPush && this.vehPush(p)) hit = true;
@@ -2701,7 +2923,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       p.invuln = 0;
       p.shotAt = this.time;
       p.shotType = type;
-      const eye = p.z + EYE;
+      const eye = p.z + eyeOf(p);
       // Two guns fire in turn, one from each hand.
       // Each barrel is turned in a touch so both meet the sight line at the gun's best range.
       let sx = p.x, sy = p.y, conv = 0;
@@ -2740,7 +2962,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       const n = kaahN(held), spread = this.spreadOf(p);
       p.cool = Math.min(0, p.cool) + w.rate;
       p.recoil = 1; p.invuln = 0; p.shotAt = this.time; p.shotType = 'meeuw';
-      const eye = p.z + EYE;
+      const eye = p.z + eyeOf(p);
       const a = p.aim + p.punchY + (this.rand() - 0.5) * 2 * spread, q = Math.min(1.4, p.pitch + p.punchP + (this.rand() - 0.5) * 2 * spread + 0.02);
       const sp = w.speed * (1 - n * 0.004), ch = Math.cos(q) * sp;
       this.projectiles.push({
@@ -2791,7 +3013,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     }
 
     fireKnol(p, w) {
-      const a = p.aim + p.punchY, q = p.pitch + p.punchP, eye = p.z + EYE;
+      const a = p.aim + p.punchY, q = p.pitch + p.punchP, eye = p.z + eyeOf(p);
       p.cool = 0.5;
       p.recoil = 1;
       p.invuln = 0;
@@ -2891,7 +3113,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       p.shotAt = this.time; p.shotType = 'ray';
       const yaw = p.aim + p.punchY, up = p.pitch + p.punchP, ch = Math.cos(up);
       const ux = Math.cos(yaw) * ch, uy = Math.sin(yaw) * ch, uz = Math.sin(up);
-      const x1 = p.x, y1 = p.y, z1 = p.z + EYE;
+      const x1 = p.x, y1 = p.y, z1 = p.z + eyeOf(p);
       const ex = x1 + ux * w.range, ey = y1 + uy * w.range, ez = z1 + uz * w.range;
       const skip = new Set();
       let end = 1;
@@ -3120,7 +3342,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       p.shotAt = this.time; p.shotType = 'yeet';
       const yaw = p.aim + p.punchY, up = p.pitch + p.punchP, ch = Math.cos(up);
       const ux = Math.cos(yaw) * ch, uy = Math.sin(yaw) * ch, uz = Math.sin(up);
-      const x1 = p.x, y1 = p.y, z1 = p.z + EYE;
+      const x1 = p.x, y1 = p.y, z1 = p.z + eyeOf(p);
       const wall = this.raycast3(x1, y1, z1, x1 + ux * w.range, y1 + uy * w.range, z1 + uz * w.range);
       let end = wall ? wall.t * w.range : w.range;
       let caught = false;
@@ -3201,7 +3423,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       (this.discos || (this.discos = [])).push({ x, y, z: bz, t: w.disco, owner });
       for (const p of this.players) {
         if (!p.alive || p.id === owner || p.flyT > 0 || (this.shielded && this.shielded(p))) continue;
-        const ex = p.x, ey = p.y, ez = p.z + EYE * 0.6;
+        const ex = p.x, ey = p.y, ez = p.z + eyeOf(p) * 0.6;
         const d = Math.sqrt((ex - x) * (ex - x) + (ey - y) * (ey - y) + (ez - bz) * (ez - bz));
         if (d > w.danceR) continue;
         if (d > 40 && !this.clear3(x, y, bz, ex, ey, ez)) continue;
@@ -3231,7 +3453,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
         for (const p of this.players) {
           if (!p.alive || p.id === c.owner || p.dance > 0 || p.flyT > 0 || (this.shielded && this.shielded(p))) continue;
           if (RH.hypot(p.x - c.x, p.y - c.y) > w.danceR * 0.75) continue;
-          if (!this.clear3(c.x, c.y, c.z, p.x, p.y, p.z + EYE * 0.6)) continue;
+          if (!this.clear3(c.x, c.y, c.z, p.x, p.y, p.z + eyeOf(p) * 0.6)) continue;
           this.startDance(p, w.dance + this.rand() * (w.danceMax - w.dance) * 0.5, c.owner);
         }
       }
@@ -3246,7 +3468,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       (this.clouds || (this.clouds = [])).push({ x, y, z: Math.max(30, z), t: w.cloud, owner });
       for (const p of this.players) {
         if (!p.alive || (this.shielded && this.shielded(p))) continue;
-        const ex = p.x, ey = p.y, ez = p.z + EYE;
+        const ex = p.x, ey = p.y, ez = p.z + eyeOf(p);
         const d = Math.sqrt((ex - x) * (ex - x) + (ey - y) * (ey - y) + (ez - z) * (ez - z));
         if (d > w.flash) continue;
         if (d > 50 && !this.clear3(x, y, z, ex, ey, ez)) continue;
@@ -3441,7 +3663,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
     }
   }
 
-  Object.assign(RH, { kaahReach, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, LOOT, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, PIT_DEPTH, LIMB_MULT, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
+  Object.assign(RH, { kaahReach, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, LOOT, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, PIT_DEPTH, LIMB_MULT, eyeOf, bodyOf, STANCE_EYE, STANCE_BODY, STANCE_SPEED, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
 })(globalThis.RH = globalThis.RH || {});
 </script>
 <script>
@@ -5529,9 +5751,11 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
       const game = this.game, skill = this.skill;
       const dx = foe.x - me.x, dy = foe.y - me.y, d = RH.hypot(dx, dy);
       const off = Math.abs(RH.wrapAngle(Math.atan2(dy, dx) - me.aim));
-      const eye = me.z + RH.EYE;
+      const eye = me.z + RH.eyeOf(me);
+      // Head and chest of the posed body: a fighter down behind cover is out of sight.
+      const hz = foe.alive ? game.aimOffset(foe, 'head')[2] : 62, cz = foe.alive ? game.aimOffset(foe, 'chest')[2] * 0.75 : 36;
       return (d < 150 || off < (skill.fov * DEG) / 2) &&
-        (game.clear3(me.x, me.y, eye, foe.x, foe.y, foe.z + 62) || game.clear3(me.x, me.y, eye, foe.x, foe.y, foe.z + 36));
+        (game.clear3(me.x, me.y, eye, foe.x, foe.y, foe.z + hz) || game.clear3(me.x, me.y, eye, foe.x, foe.y, foe.z + cz));
     }
 
     // Choose who to fight. With one opponent that is simply them. With several, stick with the
@@ -6481,7 +6705,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
 
     aimAt(me, x, y, z, dt) {
       const d = RH.hypot(x - me.x, y - me.y) || 1;
-      return this.turnToward(me, Math.atan2(y - me.y, x - me.x), Math.atan2(z - (me.z + RH.EYE), d), dt);
+      return this.turnToward(me, Math.atan2(y - me.y, x - me.x), Math.atan2(z - (me.z + RH.eyeOf(me)), d), dt);
     }
 
     shoot(me, foe, seen, see, move, dt) {
@@ -6533,7 +6757,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
         return;
       }
 
-      const eye = me.z + RH.EYE;
+      const eye = me.z + RH.eyeOf(me);
       if (!see) {
         if (type === 'launcher' && skill.tricks && seen.age < 2) {
           const p = this.splashSpot(me, seen);
@@ -6627,7 +6851,7 @@ globalThis.RH.LOAD_SHOTS = {"roundhouse":"data:image/jpeg;base64,/9j//gAQTGF2YzY
         if (b.dead || RH.hypot(b.x - seen.x, b.y - seen.y) > 105) continue;
         const d = RH.hypot(b.x - me.x, b.y - me.y);
         if (d < 200) continue;
-        const k = 1 - 18 / d, eye = me.z + RH.EYE;
+        const k = 1 - 18 / d, eye = me.z + RH.eyeOf(me);
         if (!this.game.clear3(me.x, me.y, eye, me.x + (b.x - me.x) * k, me.y + (b.y - me.y) * k, eye + (24 - eye) * k)) continue;
         return b;
       }
@@ -23966,6 +24190,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     shadow.position.y = 0.015;
     root.add(shadow);
 
+    const STANCE_DRV = ['crouch', 'kneelK', 'flat', 'legsBack', 'hipsDown', 'brace', 'knees', 'low'];
     const mats = bones.map((b) => b.matrix);
     const rec = RH.skeleton.create();
     const raw = {}, d = { phase: 0, breathe: Math.random() * 6 };
@@ -24096,7 +24321,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       idl.lookYV += (ly - idl.lookY) * 70 * dt; spring(idl, 'lookY', 'lookYV', 0, 13, dt);
       idl.lookPV += (lp - idl.lookP) * 70 * dt; spring(idl, 'lookP', 'lookPV', 0, 13, dt);
       idl.insV += (ins - idl.ins) * 60 * dt; spring(idl, 'ins', 'insV', 0, 12, dt);
-      d.shift = clamp(idl.shift, -1, 1); d.lookY = idl.lookY; d.lookP = idl.lookP; d.inspect = clamp(idl.ins, 0, 1);
+      d.shift = clamp(idl.shift, -1, 1) * (1 - 0.6 * (d.crouch || 0)) * (1 - (d.legsBack || 0)); d.lookY = idl.lookY; d.lookP = idl.lookP; d.inspect = clamp(idl.ins, 0, 1);
       // A slow tilt of the head as the weight settles, so the stance never looks frozen.
       d.cant = d.shift * 0.06 + Math.sin(idl.seed * 1.3 + idl.calm * 0.45) * 0.03 * settle;
     }
@@ -24134,6 +24359,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         st.aim = raw.aim; st.pitch = raw.pitch; st.z = pz; st.dash = raw.dash; st.flail = 0; st.flailT = 0; st.stunK = 0; st.stunT = 0; st.blindK = 0; st.hurtK = 0; st.clutchK = 0;
         st.lw = 0; st.lwV = 0; st.fk = 0; st.fkV = 0; st.lastSwitchBody = p.switchAt;
         Object.assign(d, raw, { phase: d.phase || 0, breathe: d.breathe || 0 });
+        st.stanceN = p.stanceN; st.stance = p.stance; st.flatHit = (raw.hipsDown || 0) > 0.9;
       }
       // The drawn body damps towards the sim (never past it): the aim, so a bot's snap turn or
       // a jittery remote aim reads as a fast turn instead of a pop, and the height on steps and
@@ -24167,7 +24393,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       const legT = clamp(rel * 0.75, -0.95, 0.95) * d.move;
       d.legYaw = (d.legYaw || 0) + (legT - (d.legYaw || 0)) * ease(10);
       // Same stride length as the sim integrates p.stride with, so planted feet stay put.
-      d.cycle = p.stride !== undefined ? raw.cycle : RH.skeleton.cycleOf(d.amp);
+      d.cycle = p.stride !== undefined ? raw.cycle : RH.skeleton.cycleOf(d.amp, p.low);
       const dw = Math.max(0, (p.walk || 0) - st.walk);
       st.walk = p.walk || 0;
       // Stride phase from the sim (p.stride), so the legs match the leg hitboxes exactly.
@@ -24190,6 +24416,24 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         } else d.shuffle = 0;
       }
       d.stanceYaw = RH.wrapAngle(st.feetYaw - d.aim - d.legYaw) * (1 - d.move);
+      // Stances: the shape eases after the sim's (a quick change of mind never pops the body), and
+      // each change gets some weight of its own: dropping into a crouch sinks a little past it and
+      // comes back, coming up out of one gives a small lift, lying down ends with the chest
+      // settling onto the floor. Each one a little different.
+      const sE = ease(15), sE2 = ease(22);
+      for (const k of STANCE_DRV) d[k] = (d[k] || 0) + ((raw[k] || 0) - (d[k] || 0)) * (k === 'crouch' || k === 'hipsDown' ? sE2 : sE);
+      d.drawUp += ((raw.drawUp || 0) - (d.drawUp || 0)) * ease(4);
+      d.lowSide = raw.lowSide;
+      if (p.stanceN !== st.stanceN) {
+        const from = st.stance | 0, to = p.stance | 0, r = 0.75 + Math.random() * 0.5;
+        if (to === 1 && from === 0) { st.squatV += 30 * r; st.fpV += 0.5 * r; st.fyV += (Math.random() - 0.5) * 1.2; }
+        else if (to === 0) { st.squatV -= 13 * r; st.fpV -= 0.35 * r; }
+        else if (to === 1 && from === 2) st.fyV += (Math.random() - 0.5) * 1.4;
+        st.stanceN = p.stanceN; st.stance = p.stance;
+      }
+      const flatNow = (raw.hipsDown || 0) > 0.9 && p.stance === 2;
+      if (flatNow && !st.flatHit) { const r = 0.7 + Math.random() * 0.6; st.fpV += 2.2 * r; st.frV += (Math.random() - 0.5) * 1.6; st.fkV = (st.fkV || 0) + 3 * r; }
+      st.flatHit = flatNow;
       // Landing squash, and a stretch through the legs on take-off.
       const ground = p.ground !== false;
       if (ground && !st.ground) st.squatV += clamp(-st.vz / 600, 0, 1.2) * 55;
@@ -24227,12 +24471,12 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       const clutch = free && p.bleedT > 0 && !(p.reload > 0) && (p.recoil || 0) < 0.05 ? 0.85 : 0;
       st.clutchK += (clutch - st.clutchK) * ease(clutch ? 6 : 10);
       d.blindK = st.blindK; d.hurtK = st.hurtK; d.clutchK = st.clutchK;
-      d.lower = clamp(Math.max(st.lw, 0) + 0.55 * st.stunK + 0.45 * st.blindK, 0, 1);
+      d.lower = clamp(Math.max(st.lw, 0) + 0.55 * st.stunK + 0.45 * st.blindK + 0.6 * (d.brace || 0) + 0.35 * (d.knees || 0), 0, 1);
       idle(p, dt, raw, free && !stunned);
       d.breathe = (d.breathe + dt * (1.5 + d.amp * 2.5 + d.puff * 1.6)) % (Math.PI * 2);
       SP.x = p.x; SP.y = p.y; SP.z = zd;
       RH.skeleton.solve(SP, d, rec);
-      lockFeet(dt, ground && st.flail < 0.1);
+      lockFeet(dt, ground && st.flail < 0.1 && (d.legsBack || 0) < 0.15 && (d.knees || 0) < 0.2 && (d.kneelK || 0) * (1 - d.move) < 0.3);
       setBones(p.x, p.y, zd);
       placeGun(p.x, p.y, zd);
       shadow.position.y = floor * M - root.position.y + 0.015;
@@ -25911,7 +26155,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         // A muzzle flash is not drawn for its own shooter's eye: the gun in hand has its own.
         s.onBeforeRender = (r, sc, cam) => {
           const o = slot.owner;
-          const mine = o && Math.abs(cam.position.x - o.x * RH.M) < 0.6 && Math.abs(cam.position.z - o.y * RH.M) < 0.6 && Math.abs(cam.position.y - (o.z + RH.EYE) * RH.M) < 0.6;
+          const mine = o && Math.abs(cam.position.x - o.x * RH.M) < 0.6 && Math.abs(cam.position.z - o.y * RH.M) < 0.6 && Math.abs(cam.position.y - (o.z + RH.eyeOf(o)) * RH.M) < 0.6;
           s.material.opacity = mine ? 0 : slot.op;
         };
         this.sprites.push(slot);
@@ -26056,7 +26300,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       const side = 0.16 * (1 - p.ads), drop = 0.14 - 0.07 * p.ads;
       return new this.THREE.Vector3(
         p.x * M + c * cq * 0.6 - s * side,
-        (p.z + RH.EYE) * M + sq * 0.6 - drop,
+        (p.z + RH.eyeOf(p)) * M + sq * 0.6 - drop,
         p.y * M + s * cq * 0.6 + c * side);
     }
 
@@ -28677,7 +28921,7 @@ void main() {
       if (eye.sunDir) eye.key.position.copy(eye.sunDir).applyQuaternion(q);
       const lamps = eye.night && this.world.lamps;
       if (!lamps) return;
-      const p = game.players[eye.id], M = RH.M, x = p.x * M, z = p.y * M, y = (p.z + RH.EYE) * M;
+      const p = game.players[eye.id], M = RH.M, x = p.x * M, z = p.y * M, y = (p.z + RH.eyeOf(p)) * M;
       const d = eye.lampDir || (eye.lampDir = new this.THREE.Vector3());
       d.set(0, 0, 0);
       let sum = 0;
@@ -29093,6 +29337,36 @@ void main() {
         eye.landed = 0; eye.fallV = 0;
       }
 
+      // Stances. The eye's height is the sim's (shots leave from it); on top of that each change
+      // moves the head the way a body would, a little differently every time: into a crouch it
+      // sinks a touch past and settles, out of one it lifts; getting down to the floor the view
+      // nods towards it and rolls to one side while the gun goes down with the free hand, and
+      // getting back up it tips back. Crawling rocks the view from shoulder to shoulder.
+      if (p.stanceN !== eye.stanceN) {
+        if (eye.stanceN !== undefined && p.alive) {
+          const from = eye.stance | 0, to = p.stance | 0, r = 0.8 + Math.random() * 0.45, sd = Math.random() < 0.5 ? -1 : 1;
+          if (to === 1 && from === 0) { shove(eye.cl, -0.024 * r); shove(eye.cp, -0.012 * r); shove(eye.cr, sd * 0.014 * r); shove(eye.vb, -0.014 * r); shove(eye.vr, -0.045 * r); }
+          else if (to === 0) { shove(eye.cl, 0.012 * r); shove(eye.cp, 0.008 * r); shove(eye.vb, -0.01 * r); shove(eye.cr, sd * 0.006 * r); }
+          else if (to === 1 && from === 2) { shove(eye.cp, 0.016 * r); shove(eye.cr, sd * 0.012 * r); }
+          eye.lowSide = sd; eye.lowR = r;
+        }
+        eye.stanceN = p.stanceN; eye.stance = p.stance;
+      }
+      {
+        const low = p.alive ? p.low || 0 : 0, u = RH.clamp(low - 1, 0, 1);
+        const moving2 = low > 1 && low < 2 && low !== p.stance;
+        const tw = moving2 ? Math.sin(Math.PI * u) : 0, down = p.stance === 2;
+        eye.lowTw = follow(eye.lowTw || 0, tw, 18, dt);
+        eye.lowDown = down ? 1 : -1;
+        eye.prone = follow(eye.prone || 0, smooth(u), 12, dt);
+        // A thump as the chest meets the floor.
+        const flat = low >= 2 && p.stance === 2;
+        if (flat && !eye.flatHit && p.alive) { const r = eye.lowR || 1; shove(eye.cl, -0.016 * r); shove(eye.cp, -0.014 * r); shove(eye.vb, -0.018 * r); shove(eye.kp, 0.04 * r); }
+        eye.flatHit = flat;
+        const crawlWant = eye.prone > 0.8 && p.ground ? RH.clamp(speed / (RH.SPEED * 0.18), 0, 1) : 0;
+        eye.crawl = follow(eye.crawl || 0, crawlWant, crawlWant > (eye.crawl || 0) ? 6 : 4, dt);
+      }
+
       // Shots: kick in the hands and a separate, smaller rock of the camera.
       if (!game.over && p.alive && p.shotAt !== eye.lastShot && game.time - p.shotAt < 0.12) {
         // Each shot a little different: the push back varies by a few percent either way.
@@ -29119,6 +29393,8 @@ void main() {
       // Draw / put away: the gun swings up from below with a slight overshoot.
       let low = 1 - backOut(eye.raise);
       if (eye.lower > 0) low = Math.max(low, smooth(eye.lower));
+      // Getting down to the floor or up off it: the gun dips while the free hand takes the weight.
+      if (eye.lowTw > 0.01) low = Math.max(low, 0.42 * eye.lowTw * (eye.lowDown > 0 ? 1 : 0.7));
       // Thrown through the air: the gun drops away until the landing.
       if (p.flyT > 0) low = Math.max(low, Math.sin(Math.PI * Math.min(1, (1 - p.flyT / RH.FLIGHT) * 1.15)) * 0.9);
       const loose = 1 - a * 0.85, still = 1 - a * 0.7;
@@ -29128,14 +29404,18 @@ void main() {
       // The sight line runs through the middle of the screen for every gun.
       const adsY = -gun.sight, adsZ = ADS[vt].z;
       const dash = eye.dash * (1 - a);
+      // Crawling: the gun is pushed forward and drawn back with each pull of the elbows, and rocks.
+      const cph = Math.PI * 2 * (p.stride || 0), crw = (eye.crawl || 0) * (1 - a * 0.6), pr = eye.prone || 0;
+      const lw0 = 0.012 * Math.sin(cph) * crw, lw1 = -0.008 * Math.abs(Math.cos(cph)) * crw - 0.008 * pr, lw2 = 0.02 * Math.cos(cph) * crw;
+      const lw5 = 0.05 * Math.sin(cph) * crw + 0.035 * pr * (1 - a);
       eye.rig.position.set(
-        hipX * (1 - a) + (eye.sx.x + 0.009 * amp * sway - eye.tilt * 0.007 + 0.0012 * br2 * still) * loose + an[0] + eye.kx.x + 0.04 * low - 0.03 * dash,
-        hipY + (adsY - hipY) * a - 0.012 * arc + (eye.sy.x - 0.011 * amp * dipY + 0.0022 * br * still + eye.air * 0.012 + eye.vb.x) * loose + an[1] + eye.ky.x - 0.26 * low - 0.04 * dash,
-        hipZ + (adsZ - hipZ) * a + (eye.fwd * 0.012 + 0.004 * amp * dipY) * loose + an[2] + eye.kz.x + 0.03 * low + 0.03 * dash);
+        hipX * (1 - a) + (eye.sx.x + 0.009 * amp * sway - eye.tilt * 0.007 + 0.0012 * br2 * still) * loose + an[0] + lw0 + eye.kx.x + 0.04 * low - 0.03 * dash,
+        hipY + (adsY - hipY) * a - 0.012 * arc + (eye.sy.x - 0.011 * amp * dipY + 0.0022 * br * still + eye.air * 0.012 + eye.vb.x) * loose + an[1] + lw1 + eye.ky.x - 0.26 * low - 0.04 * dash,
+        hipZ + (adsZ - hipZ) * a + (eye.fwd * 0.012 + 0.004 * amp * dipY) * loose + an[2] + lw2 + eye.kz.x + 0.03 * low + 0.03 * dash);
       eye.rig.rotation.set(
         0.02 * (1 - a) + (eye.sy.x * 1.4 + eye.vr.x + eye.air * 0.03 + 0.004 * br2 * still - 0.012 * amp * dipY) * loose + an[3] + eye.kp.x - 0.85 * low - 0.16 * dash,
         0.11 * (1 - a) + (eye.sx.x * 1.6 + 0.008 * amp * sway) * loose + an[4] + eye.kyw.x + 0.1 * dash,
-        (eye.sx.x * 1.8 + 0.014 * amp * sway - eye.tilt * 0.05) * loose + an[5] + eye.kr.x + 0.06 * arc + 0.35 * low + 0.42 * dash);
+        (eye.sx.x * 1.8 + 0.014 * amp * sway - eye.tilt * 0.05) * loose + an[5] + lw5 + eye.kr.x + 0.06 * arc + 0.35 * low + 0.42 * dash);
       if (eye.brassDue) { eye.brassDue = 0; if (p.alive && BRASS[vt]) this.ejectBrass(eye, vt, gun, a); }
       this.stepBrass(eye, dt);
       // The arms drop out of the sight picture when aiming; hands follow the reload.
@@ -29208,7 +29488,9 @@ void main() {
         const sc = eye.scopeZ;
         const bx = (Math.sin(t * 0.9) * 0.0006 + Math.sin(t * 2.3) * 0.00015) * sc;
         const by = (Math.sin(t * 1.3 + 0.4) * 0.0005 + amp * dipY * 0.0008) * sc;
-        cam.position.set(p.x * M, (p.z + RH.EYE) * M - dipY * 0.016 * amp + br * 0.0012 * (1 - a) + eye.cl.x, p.y * M);
+        // Crawling rocks the head from shoulder to shoulder with the elbows.
+        const cph = Math.PI * 2 * (p.stride || 0), crw = eye.crawl || 0, ltw = eye.lowTw || 0;
+        cam.position.set(p.x * M, (p.z + RH.eyeOf(p)) * M - dipY * 0.016 * amp + br * 0.0012 * (1 - a) + eye.cl.x - 0.012 * Math.abs(Math.sin(cph)) * crw, p.y * M);
         // The view rides the recoil; the sights go where the shots will.
         // Dazzled by a Fles-Beng the view reels like a drunk; stunned, it trembles; thrown, it tumbles.
         const reel = Math.min(1, p.blind / 2), tremble = p.stun > 0 ? Math.min(1, p.stun * 3) * 0.012 : 0;
@@ -29221,8 +29503,10 @@ void main() {
         const dRoll = dz * Math.sin(dbeat) * 0.09, dPitch = dz * Math.abs(Math.sin(dbeat)) * 0.04;
         const fk = p.flyT > 0 ? 1 - p.flyT / RH.FLIGHT : 0;
         const tumble = p.flyT > 0 ? smoother(fk) * Math.PI * 2 : 0;
-        cam.rotation.set(pitch + p.punchP + eye.cp.x + by + jx + rx + Math.sin(Math.PI * fk) * 0.25 - dPitch, eye.yaw - p.punchY + eye.cyw.x + bx + jy + ry,
-          eye.roll * (1 - a) + eye.cr.x + 0.0022 * amp * sway + reel * Math.sin(t * 1.7) * 0.07 + tumble + dRoll);
+        // Getting down the view nods towards the floor; getting up it tips back a little.
+        const lowNod = ltw * (eye.lowDown > 0 ? -0.13 : 0.07) * (eye.lowR || 1), lowRoll = ltw * 0.07 * (eye.lowSide || 1) * (eye.lowR || 1);
+        cam.rotation.set(pitch + p.punchP + eye.cp.x + by + jx + rx + Math.sin(Math.PI * fk) * 0.25 - dPitch + lowNod + 0.006 * Math.cos(cph * 2) * crw, eye.yaw - p.punchY + eye.cyw.x + bx + jy + ry + 0.012 * Math.sin(cph) * crw,
+          eye.roll * (1 - a) + eye.cr.x + 0.0022 * amp * sway + reel * Math.sin(t * 1.7) * 0.07 + tumble + dRoll + lowRoll + 0.022 * Math.sin(cph) * crw * (1 - a * 0.7));
         // Made to dance: the camera pulls out in front so you watch yourself, circles slowly to
         // the beat, and comes back in just before the dance ends. Walls push it closer.
         // Down to the bone (the Skeleton Gun): the same camera pulls out lower and closer, to watch
@@ -31976,7 +32260,7 @@ void main() {
   'use strict';
 
   // Sounds a player makes with their own body or gun, heard dead centre by that player.
-  const OWN = new Set(['shot', 'step', 'jump', 'land', 'reload', 'dash', 'switch', 'dry', 'charge', 'empty', 'knolready', 'knolhit', 'pickup']);
+  const OWN = new Set(['shot', 'step', 'stance', 'jump', 'land', 'reload', 'dash', 'switch', 'dry', 'charge', 'empty', 'knolready', 'knolhit', 'pickup']);
   // Worth a line-of-sight check: heard through a wall, these go dull.
   // ---- distance audio: one curve for every world sound ----
   // ref = distance (units, 40 = 1 m) where a sound is at -6 dB, max = where it is gone.
@@ -31986,7 +32270,7 @@ void main() {
     loud: { ref: 1600, max: 12000 },   // explosions, launcher, Knol blast, tank gun: gone at 300 m
     huge: { ref: 3200, max: 24000 },   // jets, the Leader: carries over the whole base
   };
-  const QUIET = new Set(['step', 'jump', 'land', 'dash', 'reload', 'switch', 'dry', 'empty', 'pickup', 'charge', 'knolready', 'knolhit', 'clink', 'link', 'bleed', 'hop', 'creak', 'bonk', 'hit', 'death', 'kaahtick', 'kaahdrop', 'smilegrowl']);
+  const QUIET = new Set(['step', 'stance', 'jump', 'land', 'dash', 'reload', 'switch', 'dry', 'empty', 'pickup', 'charge', 'knolready', 'knolhit', 'clink', 'link', 'bleed', 'hop', 'creak', 'bonk', 'hit', 'death', 'kaahtick', 'kaahdrop', 'smilegrowl']);
   const LOUD = new Set(['explosion', 'flashbang', 'slate', 'cartcrash', 'vent', 'break']);
   const LOUDGUN = new Set(['launcher', 'knol', 'rifle', 'shotgun']);
   function soundClass(ev) {
@@ -32022,7 +32306,7 @@ void main() {
     return { pan: side * 0.85 * Math.min(1, d / 120), gain, mf: mf > 15000 ? 0 : mf, d, delay: Math.min(1.2, d / 40 / 340) };
   }
   RH.audioRange = RANGE; RH.soundClass = soundClass; RH.falloff = falloff; RH.spatial = spatial;
-  const OCCLUDE = new Set(['shot', 'step', 'land', 'jump', 'reload', 'dash', 'charge', 'explosion', 'dry']);
+  const OCCLUDE = new Set(['shot', 'step', 'stance', 'land', 'jump', 'reload', 'dash', 'charge', 'explosion', 'dry']);
 
   // No sound rings on for longer than this (seconds), and none is left buzzing or shrill:
   // long envelopes are cut short, harsh waves are rounded off, the top end is capped.
@@ -32473,6 +32757,21 @@ void main() {
           this.tone(0.09 * k, 0.055, 120 * pitch, 55, 'sine', tilt);
           this.hiss(0.075 * k, 0.045, 820 * pitch, 'lowpass', tilt);
           this.hiss(0.03 * k, 0.025, 2600 * pitch, 'bandpass', tilt, 2, 0.012);
+        } else if (ev.type === 'stance') {
+          // Clothes and kit: a swish down or up; lying down a hand slaps the floor, then the body and
+          // its kit land. Every one pitched a little differently.
+          this.wet = 0.02;
+          const k = (own ? 0.5 : 1.1) * v, pt = 0.9 + Math.random() * 0.2, to = ev.to | 0, from = ev.from | 0;
+          this.hiss(0.07 * k, to < from ? 0.16 : 0.12, (to < from ? 1900 : 1400) * pt, 'bandpass', pan, 1.3);
+          if (to === 1 && from === 0) { this.hiss(0.05 * k, 0.05, 700 * pt, 'lowpass', pan, 0, 0.11); this.tone(0.03 * k, 0.05, 110 * pt, 60, 'sine', pan, 0.11); }
+          else if (to === 2) {
+            const at = 0.2 + Math.random() * 0.06;
+            this.hiss(0.06 * k, 0.03, 2300 * pt, 'bandpass', pan, 3, at);
+            this.tone(0.11 * k, 0.15, 88 * pt, 38, 'sine', pan, at + 0.22);
+            this.hiss(0.09 * k, 0.12, 520 * pt, 'lowpass', pan, 0, at + 0.22);
+            this.hiss(0.035 * k, 0.05, 3300 * pt, 'bandpass', pan, 6, at + 0.25);
+          } else if (from === 2) { this.hiss(0.05 * k, 0.06, 2100 * pt, 'bandpass', pan, 3, 0.04); this.hiss(0.04 * k, 0.08, 600 * pt, 'lowpass', pan, 0, 0.3); }
+          else this.hiss(0.03 * k, 0.04, 900 * pt, 'lowpass', pan, 0, 0.12);
         } else if (ev.type === 'ttwarn') for (let i = 0; i < 6; i++) { this.tone(0.14 * v, 0.4, 880, 872, 'sine', 0, i * 0.48); this.tone(0.07 * v, 0.3, 2210, 2200, 'sine', 0, i * 0.48); }
         else if (ev.type === 'ttstart') { this.hiss(0.3 * v, 2.4, 190, 'lowpass', 0); this.tone(0.14 * v, 2.3, 52, 47, 'sawtooth', 0, 0, 0.2); }
         else if (ev.type === 'ttstop') { this.tone(0.3 * v, 0.25, 90, 40, 'square', 0); this.hiss(0.2 * v, 0.15, 800, 'lowpass', 0); }
@@ -35389,9 +35688,9 @@ void main() {
   const P_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'aim', 'pitch', 'hp', 'alive', 'respawn', 'score', 'cool', 'charge', 'dashT', 'dashCd', 'dashX', 'dashY', 'invuln', 'ground',
     'ads', 'bloom', 'punchP', 'punchY', 'shots', 'reload', 'pistolMag', 'blaster', 'blastCool', 'blastTotal', 'walk', 'stride', 'recoil', 'flash', 'lastHit', 'shotAt', 'shotType',
     'lastHitHead', 'fireBuf', 'semiArmed', 'jumpBuf', 'coyote', 'fireHeld', 'jumpHeld', 'dashHeld', 'swapHeld', 'reloadHeld', 'cycleHeld', 'rewarded', 'stun', 'blind', 'dance', 'danceLen', 'danceMove', 'bone', 'boneLen', 'hand',
-    'active', 'switchAt', 'slot1Held', 'slot2Held', 'slow', 'linkT', 'linkBy', 'linkHits', 'flyT', 'fx0', 'fy0', 'fx1', 'fy1', 'veh', 'chute', 'chuteT', 'bleedT', 'bleedBy'];
+    'active', 'switchAt', 'slot1Held', 'slot2Held', 'slow', 'linkT', 'linkBy', 'linkHits', 'flyT', 'fx0', 'fy0', 'fx1', 'fy1', 'veh', 'chute', 'chuteT', 'bleedT', 'bleedBy', 'stance', 'stanceDir', 'stanceHeld', 'low', 'stanceN'];
   // Movement fields replayed by the guest's prediction.
-  const MOVE_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'aim', 'pitch', 'walk', 'stride', 'ground', 'dashT', 'dashCd', 'dashX', 'dashY', 'dashHeld', 'jumpBuf', 'jumpHeld', 'coyote', 'ads', 'flyT'];
+  const MOVE_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'aim', 'pitch', 'walk', 'stride', 'ground', 'dashT', 'dashCd', 'dashX', 'dashY', 'dashHeld', 'jumpBuf', 'jumpHeld', 'coyote', 'ads', 'flyT', 'stance', 'stanceDir', 'stanceHeld', 'low', 'stanceN'];
   const r3 = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 1000) / 1000 : v);
 
   // acks[seat]: the newest control report of that seat's guest that the host has applied.
@@ -35441,7 +35740,7 @@ void main() {
   }
 
   // Guest controls: buttons packed into one number.
-  const BUTTONS = ['fire', 'ads', 'dash', 'jump', 'swap', 'reload', 'cycle', 'slot1', 'slot2'];
+  const BUTTONS = ['fire', 'ads', 'dash', 'jump', 'swap', 'reload', 'cycle', 'slot1', 'slot2', 'stance'];
   const packButtons = (inp) => BUTTONS.reduce((n, k, i) => n | (inp[k] ? 1 << i : 0), 0);
   const unpackButtons = (n, inp) => { BUTTONS.forEach((k, i) => { inp[k] = !!(n & (1 << i)); }); return inp; };
 
@@ -35567,16 +35866,17 @@ html.touchui .pane .slots div b { top: 9px; }
     ['dash', 'Dash', 276, 112, 56],
     ['cycle', 'Switch', 180, 238, 56],
     ['swap', 'Use', 72, 290, 56],
+    ['stance', 'Duck', 272, 198, 56],
   ];
   // How far in from the right edge the buttons reach (the furthest one's outer edge), in design pixels.
   const REACH = 276 + 28;
-  const LABEL = { fire: 'Fire', ads: 'Aim', jump: 'Jump', reload: 'Reload', dash: 'Dash', cycle: 'Switch', swap: 'Use' };
+  const LABEL = { fire: 'Fire', ads: 'Aim', jump: 'Jump', reload: 'Reload', dash: 'Dash', cycle: 'Switch', swap: 'Use', stance: 'Duck' };
   // What the buttons do inside a machine (src/vehicles.js); null is a button that does nothing there.
   const MACHINE = {
-    tank: { ads: 'Sight', cycle: 'Gun', dash: 'Smoke', jump: null, reload: null },
-    jet: { ads: 'Missile', jump: 'Bomb', dash: 'Flares', swap: 'Eject', cycle: null, reload: null },
-    drone: { ads: 'Strike', jump: 'Up', dash: 'Down', cycle: 'Grenade', reload: 'Dive' },
-    tel: { ads: 'Set up', jump: null, dash: null, cycle: null, reload: null },
+    tank: { ads: 'Sight', cycle: 'Gun', dash: 'Smoke', jump: null, reload: null, stance: null },
+    jet: { ads: 'Missile', jump: 'Bomb', dash: 'Flares', swap: 'Eject', cycle: null, reload: null, stance: null },
+    drone: { ads: 'Strike', jump: 'Up', dash: 'Down', cycle: 'Grenade', reload: 'Dive', stance: null },
+    tel: { ads: 'Set up', jump: null, dash: null, cycle: null, reload: null, stance: null },
   };
   // Sights are held on foot and in a tank; in the others the button is a one-off command.
   const MOMENTARY = new Set(['jet', 'drone', 'tel']);
@@ -36121,7 +36421,7 @@ html.touchui .pane .slots div b { top: 9px; }
     }
 
     // ---------- input ----------
-    const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyF', 'KeyQ', 'KeyR', 'Semicolon', 'BracketRight', 'Space', 'ShiftLeft', 'ShiftRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'NumpadEnter', 'Comma', 'Period', 'Slash', 'Quote', 'PageUp', 'PageDown', 'Tab']);
+    const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyF', 'KeyQ', 'KeyR', 'Semicolon', 'BracketRight', 'Space', 'ShiftLeft', 'ShiftRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'NumpadEnter', 'Comma', 'Period', 'Slash', 'Quote', 'PageUp', 'PageDown', 'Tab', 'KeyC']);
     window.addEventListener('keydown', (e) => {
       const typing = !!(e.target && e.target.tagName === 'INPUT' && e.target.type !== 'range');
       if (e.code === 'KeyM' && !e.repeat && !typing) toggleSound();
@@ -36223,8 +36523,10 @@ html.touchui .pane .slots div b { top: 9px; }
         if (foe.id === id || !foe.alive) continue;
         const d = RH.hypot(foe.x - me.x, foe.y - me.y);
         if (d > 1500 || d < 1) continue;
-        const eye = me.z + RH.EYE;
-        const chest = [50, 64, 30].find((h) => game.clear3(me.x, me.y, eye, foe.x, foe.y, foe.z + h));
+        const eye = me.z + RH.eyeOf(me);
+        // Heights from the posed body, so a crouched or lying fighter is found where they are.
+        const hc = game.aimOffset(foe, 'chest')[2], hh = game.aimOffset(foe, 'head')[2];
+        const chest = [hc, hh, hc * 0.6].find((h) => game.clear3(me.x, me.y, eye, foe.x, foe.y, foe.z + h));
         if (chest === undefined) continue;
         const w = RH.WEAPONS[game.weaponOf(me)];
         const t = w.speed ? d / w.speed : 0;
@@ -36238,7 +36540,7 @@ html.touchui .pane .slots div b { top: 9px; }
     function humanInput(id, dt) {
       const p = game.players[id], inp = p.input;
       const pad = padFor(id);
-      let fwd = 0, side = 0, turn = 0, fire = false, dash = false, jump = false, swap = false, ads = false, reload = false, cycle = false, slot1 = false, slot2 = false;
+      let fwd = 0, side = 0, turn = 0, fire = false, dash = false, jump = false, swap = false, ads = false, reload = false, cycle = false, slot1 = false, slot2 = false, stance = false;
       // Turning slows as the sights zoom in.
       // In a machine (src/vehicles.js) the look speed is the machine's; jets may look straight up.
       const inVeh = p.veh >= 0 && game.vehLookScale;
@@ -36262,6 +36564,8 @@ html.touchui .pane .slots div b { top: 9px; }
         cycle = held('KeyQ');
         slot1 = held('Digit1', 'Numpad1');
         slot2 = held('Digit2', 'Numpad2');
+        // Tab: crouch, then lie down; again: crouch, then stand. (C works too, as in many games.)
+        stance = held('Tab', 'KeyC');
         if (wheelPending && !cycle) { cycle = true; wheelPending = false; }
         if (mode === '1p' || online()) {
           fwd = fwd || axis(['ArrowDown'], ['ArrowUp']);
@@ -36291,6 +36595,7 @@ html.touchui .pane .slots div b { top: 9px; }
         cycle = cycle || touch.held('cycle');
         slot1 = slot1 || touch.slot(1);
         slot2 = slot2 || touch.slot(2);
+        stance = stance || touch.held('stance');
         const [ldx, ldy] = touch.take();
         if (ldx || ldy) {
           stickAim = true;
@@ -36316,6 +36621,8 @@ html.touchui .pane .slots div b { top: 9px; }
         swap = swap || b(2);
         reload = reload || b(2);
         cycle = cycle || b(3);
+        // Right stick click: down a stance / up a stance.
+        stance = stance || b(11);
       }
 
       if (turn) inp.aim = RH.wrapAngle(inp.aim + turn * 2.9 * fine * dt);
@@ -36339,7 +36646,7 @@ html.touchui .pane .slots div b { top: 9px; }
       inp.my = s * fwd + c * side;
       inp.hullDrive = false;
       inp.fire = fire; inp.dash = dash; inp.jump = jump; inp.swap = swap;
-      inp.ads = ads; inp.reload = reload; inp.cycle = cycle; inp.slot1 = slot1; inp.slot2 = slot2;
+      inp.ads = ads; inp.reload = reload; inp.cycle = cycle; inp.slot1 = slot1; inp.slot2 = slot2; inp.stance = stance;
     }
 
     // ---------- score line ----------
@@ -36486,9 +36793,9 @@ html.touchui .pane .slots div b { top: 9px; }
     // ---------- online ----------
     // Host: each guest's newest controls, fed to its fighter one report per sim step.
     // Guest: its own inputs kept until the host confirms them, snapshots for the other fighters.
-    const EDGES = 0b111111101; // fire, dash, jump, swap, reload, cycle, slot 1, slot 2: a press must never be lost
-    const OWN = new Set(['jump', 'land', 'step', 'dash']);
-    const INTERP = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'walk'];
+    const EDGES = 0b1111111101; // fire, dash, jump, swap, reload, cycle, slot 1, slot 2, stance: a press must never be lost
+    const OWN = new Set(['jump', 'land', 'step', 'dash', 'stance']);
+    const INTERP = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'walk', 'low'];
     // remote.by[seat]: the controls queue of the guest in that seat (host only).
     const remote = { by: {} };
     const guest = { hist: [], seq: 0, snaps: [], events: [], latest: null, err: [0, 0, 0], was: false, view: null };
@@ -36499,7 +36806,7 @@ html.touchui .pane .slots div b { top: 9px; }
       guest.err = [0, 0, 0]; guest.was = false; guest.view = null;
       outbox = []; sendT = 0;
     }
-    const quietInput = (inp) => Object.assign(inp, { mx: 0, my: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false, slot1: false, slot2: false });
+    const quietInput = (inp) => Object.assign(inp, { mx: 0, my: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false, slot1: false, slot2: false, stance: false });
 
     function hostRemoteInput() {
       for (const key of Object.keys(remote.by)) {

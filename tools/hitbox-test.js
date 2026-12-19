@@ -162,8 +162,57 @@ for (const pose of poses) {
   }
 }
 
+// 2b. Low stances: crouched (squatting or on one knee), lying flat (legs straight or one drawn
+// up), crawling, and every step of getting down and back up. The hitboxes follow the body down.
+{
+  const low = [];
+  for (let n = 0; n < 6; n++) {
+    low.push({ name: `crouch n${n}`, stance: 1, low: 1, stanceN: n, top: [44, 58] });
+    low.push({ name: `crouch walk n${n}`, stance: 1, low: 1, stanceN: n, vx: 140, stride: n / 6, top: [44, 60] });
+    low.push({ name: `prone n${n}`, stance: 2, low: 2, stanceN: n, top: [14, 28], weapon: n % 2 ? { type: 'rifle', ammo: 5, mag: 5 } : null });
+    low.push({ name: `crawl n${n}`, stance: 2, low: 2, stanceN: n, vx: 62, stride: n / 6, top: [14, 30] });
+    for (let k = 1; k < 10; k++) {
+      low.push({ name: `down n${n} ${k}`, stance: 2, low: 1 + k / 10, stanceN: n, top: [14, 62] });
+      low.push({ name: `up n${n} ${k}`, stance: 1, low: 1 + k / 10, stanceN: n, top: [14, 62] });
+    }
+  }
+  for (const pose of low) {
+    Object.assign(p, base, { stance: 0, low: 0, stanceN: 0 }, pose);
+    const boxes = game.hitboxes(p);
+    const top = Math.max(...boxes.map((o) => Math.max(o.az, o.bz) + o.r));
+    check(top > p.z + pose.top[0] && top < p.z + pose.top[1], `${pose.name}: top of hitboxes at ${(top - p.z).toFixed(1)}`);
+    const bottom = Math.min(...boxes.map((o) => Math.min(o.az, o.bz) - o.r));
+    check(bottom > p.z - 3.5, `${pose.name}: hitboxes ${(p.z - bottom).toFixed(1)} under the floor`);
+    for (const o of boxes) for (const [x, y] of [[o.ax, o.ay], [o.bx, o.by]]) maxReach = Math.max(maxReach, Math.hypot(x - p.x, y - p.y) + o.r);
+    // Over the head misses; the eye is inside the head.
+    lineMiss2(pose, p, top - p.z + 0.6);
+    const head = boxes[0], eye = RH.eyeOf(p);
+    check(Math.abs(head.az - p.z - eye) < (p.low % 1 ? 30 : 4), `${pose.name}: eye ${eye.toFixed(1)} vs head ${(head.az - p.z).toFixed(1)}`);
+    const rand = RH.rng(5);
+    for (let k = 0; k < 60; k++) {
+      const o = boxes[Math.floor(rand() * boxes.length)];
+      const t = [(o.ax + o.bx) / 2 + (rand() - 0.5) * 14, (o.ay + o.by) / 2 + (rand() - 0.5) * 14, (o.az + o.bz) / 2 + (rand() - 0.5) * 8];
+      const a = rand() * Math.PI * 2, el = (rand() - 0.3) * 0.6;
+      const dir = [Math.cos(a) * Math.cos(el), Math.sin(a) * Math.cos(el), Math.sin(el)];
+      const s0 = [t[0] - dir[0] * 300, t[1] - dir[1] * 300, t[2] - dir[2] * 300], e0 = [t[0] + dir[0] * 300, t[1] + dir[1] * 300, t[2] + dir[2] * 300];
+      const clear = rayClearance(boxes, s0[0], s0[1], s0[2], e0[0], e0[1], e0[2]);
+      if (Math.abs(clear) < 0.15) continue;
+      const h = game.bodyHit(p, s0[0], s0[1], s0[2], e0[0], e0[1], e0[2], 0);
+      check(!!h === clear < 0, `${pose.name}: ray ${k} clearance ${clear.toFixed(2)} but ${h ? 'hit ' + h.part : 'missed'}`);
+    }
+  }
+  console.log(`low stances: ${low.length} poses`);
+}
+function lineMiss2(pose, q, h) {
+  for (const a of [0, Math.PI / 2]) {
+    const c = Math.cos(q.aim + a), s = Math.sin(q.aim + a);
+    const hit = game.bodyHit(q, q.x - c * 200, q.y - s * 200, q.z + h, q.x + c * 200, q.y + s * 200, q.z + h, 0);
+    check(!hit, `${pose.name}: shot over the top hit ${hit && hit.part}`);
+  }
+}
+
 // 3. Dead players and the reach of the broad phase.
-Object.assign(p, base);
+Object.assign(p, base, { stance: 0, low: 0, stanceN: 0 });
 const boxes = game.hitboxes(p);
 check(maxReach < RH.HIT_REACH, `broad phase reach ${maxReach.toFixed(1)} exceeds HIT_REACH ${RH.HIT_REACH}`);
 console.log(`widest reach from the feet over all poses: ${maxReach.toFixed(1)} (broad phase ${RH.HIT_REACH})`);

@@ -35,11 +35,22 @@ Ultra-wide screens (21:9, 32:9) are handled automatically: the sideways field of
 far corners. Tall screens get slightly larger read-outs.
 
 Controls: WASD move, mouse look, click or F fire, right click aim, R reload, E take a gun, Q / mouse wheel / 1 / 2 switch weapon slot,
-Space jump, Left Shift dash, Esc menu, M mute. Gamepads work too.
+Space jump, Left Shift dash, Tab (or C) crouch / lie down, Esc menu, M mute. Gamepads work too (right stick click is crouch / lie down).
+
+**Crouching and lying down**: Tab steps down one stance a press and then back up: stand, crouch, lie flat, crouch,
+stand (so from lying flat it takes two presses to stand, and the other way round). Crouched you move at half pace,
+lying flat you crawl; the lower you are the less your shots stray and the less the gun climbs, and a fighter down behind
+low cover is out of sight. Lying down the sights cannot go far up or down. Jump comes straight up out of a crouch;
+lying down, Space just gets you back on your feet. Dash works from a crouch (it brings you up) but not lying down.
+Under something low you only get up as far as fits. The eye, the shots and the hitboxes all follow the body down.
+Every change is animated and varies: a crouch is a low squat or down on one knee, getting down to the floor goes
+hand first, via both knees or as a quick drop, getting up is a push-up or knees first; lying flat one leg is often
+drawn up, and crawling the legs and shoulders work in turn. In first person the view sinks and settles, nods towards
+the floor and rolls as you go down, and rocks from shoulder to shoulder as you crawl.
 
 **Phones and tablets** get on-screen controls (play sideways): hold and drag on the left to move (a stick opens under your thumb),
 drag on the right to look (or drag from **Fire** to fire and look together), **Aim** toggles the sights, and **Jump**,
-**Dash**, **Reload**, **Switch** and **Use** sit under the right thumb. The buttons rename themselves in tanks, jets and drones.
+**Dash**, **Reload**, **Switch**, **Use** and **Duck** (crouch / lie down) sit under the right thumb. The buttons rename themselves in tanks, jets and drones.
 Tap either gun slot in the read-out to switch to it. Buttons are at least 48 px, with a little extra hit area and clear gaps; phones
 that can vibrate buzz briefly when you are hit, hit someone, kill or die. Pinch and double-tap zoom are off. The **II** button pauses. Touch aiming gets the same gentle aim help as a gamepad stick. Turned upright, a phone shows a
 "turn your phone" card and a solo match waits.

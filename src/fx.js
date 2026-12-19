@@ -296,7 +296,7 @@
         // A muzzle flash is not drawn for its own shooter's eye: the gun in hand has its own.
         s.onBeforeRender = (r, sc, cam) => {
           const o = slot.owner;
-          const mine = o && Math.abs(cam.position.x - o.x * RH.M) < 0.6 && Math.abs(cam.position.z - o.y * RH.M) < 0.6 && Math.abs(cam.position.y - (o.z + RH.EYE) * RH.M) < 0.6;
+          const mine = o && Math.abs(cam.position.x - o.x * RH.M) < 0.6 && Math.abs(cam.position.z - o.y * RH.M) < 0.6 && Math.abs(cam.position.y - (o.z + RH.eyeOf(o)) * RH.M) < 0.6;
           s.material.opacity = mine ? 0 : slot.op;
         };
         this.sprites.push(slot);
@@ -441,7 +441,7 @@
       const side = 0.16 * (1 - p.ads), drop = 0.14 - 0.07 * p.ads;
       return new this.THREE.Vector3(
         p.x * M + c * cq * 0.6 - s * side,
-        (p.z + RH.EYE) * M + sq * 0.6 - drop,
+        (p.z + RH.eyeOf(p)) * M + sq * 0.6 - drop,
         p.y * M + s * cq * 0.6 + c * side);
     }
 

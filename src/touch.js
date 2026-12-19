@@ -80,16 +80,17 @@ html.touchui .pane .slots div b { top: 9px; }
     ['dash', 'Dash', 276, 112, 56],
     ['cycle', 'Switch', 180, 238, 56],
     ['swap', 'Use', 72, 290, 56],
+    ['stance', 'Duck', 272, 198, 56],
   ];
   // How far in from the right edge the buttons reach (the furthest one's outer edge), in design pixels.
   const REACH = 276 + 28;
-  const LABEL = { fire: 'Fire', ads: 'Aim', jump: 'Jump', reload: 'Reload', dash: 'Dash', cycle: 'Switch', swap: 'Use' };
+  const LABEL = { fire: 'Fire', ads: 'Aim', jump: 'Jump', reload: 'Reload', dash: 'Dash', cycle: 'Switch', swap: 'Use', stance: 'Duck' };
   // What the buttons do inside a machine (src/vehicles.js); null is a button that does nothing there.
   const MACHINE = {
-    tank: { ads: 'Sight', cycle: 'Gun', dash: 'Smoke', jump: null, reload: null },
-    jet: { ads: 'Missile', jump: 'Bomb', dash: 'Flares', swap: 'Eject', cycle: null, reload: null },
-    drone: { ads: 'Strike', jump: 'Up', dash: 'Down', cycle: 'Grenade', reload: 'Dive' },
-    tel: { ads: 'Set up', jump: null, dash: null, cycle: null, reload: null },
+    tank: { ads: 'Sight', cycle: 'Gun', dash: 'Smoke', jump: null, reload: null, stance: null },
+    jet: { ads: 'Missile', jump: 'Bomb', dash: 'Flares', swap: 'Eject', cycle: null, reload: null, stance: null },
+    drone: { ads: 'Strike', jump: 'Up', dash: 'Down', cycle: 'Grenade', reload: 'Dive', stance: null },
+    tel: { ads: 'Set up', jump: null, dash: null, cycle: null, reload: null, stance: null },
   };
   // Sights are held on foot and in a tank; in the others the button is a one-off command.
   const MOMENTARY = new Set(['jet', 'drone', 'tel']);

@@ -134,9 +134,11 @@
       const game = this.game, skill = this.skill;
       const dx = foe.x - me.x, dy = foe.y - me.y, d = RH.hypot(dx, dy);
       const off = Math.abs(RH.wrapAngle(Math.atan2(dy, dx) - me.aim));
-      const eye = me.z + RH.EYE;
+      const eye = me.z + RH.eyeOf(me);
+      // Head and chest of the posed body: a fighter down behind cover is out of sight.
+      const hz = foe.alive ? game.aimOffset(foe, 'head')[2] : 62, cz = foe.alive ? game.aimOffset(foe, 'chest')[2] * 0.75 : 36;
       return (d < 150 || off < (skill.fov * DEG) / 2) &&
-        (game.clear3(me.x, me.y, eye, foe.x, foe.y, foe.z + 62) || game.clear3(me.x, me.y, eye, foe.x, foe.y, foe.z + 36));
+        (game.clear3(me.x, me.y, eye, foe.x, foe.y, foe.z + hz) || game.clear3(me.x, me.y, eye, foe.x, foe.y, foe.z + cz));
     }
 
     // Choose who to fight. With one opponent that is simply them. With several, stick with the
@@ -1086,7 +1088,7 @@
 
     aimAt(me, x, y, z, dt) {
       const d = RH.hypot(x - me.x, y - me.y) || 1;
-      return this.turnToward(me, Math.atan2(y - me.y, x - me.x), Math.atan2(z - (me.z + RH.EYE), d), dt);
+      return this.turnToward(me, Math.atan2(y - me.y, x - me.x), Math.atan2(z - (me.z + RH.eyeOf(me)), d), dt);
     }
 
     shoot(me, foe, seen, see, move, dt) {
@@ -1138,7 +1140,7 @@
         return;
       }
 
-      const eye = me.z + RH.EYE;
+      const eye = me.z + RH.eyeOf(me);
       if (!see) {
         if (type === 'launcher' && skill.tricks && seen.age < 2) {
           const p = this.splashSpot(me, seen);
@@ -1232,7 +1234,7 @@
         if (b.dead || RH.hypot(b.x - seen.x, b.y - seen.y) > 105) continue;
         const d = RH.hypot(b.x - me.x, b.y - me.y);
         if (d < 200) continue;
-        const k = 1 - 18 / d, eye = me.z + RH.EYE;
+        const k = 1 - 18 / d, eye = me.z + RH.eyeOf(me);
         if (!this.game.clear3(me.x, me.y, eye, me.x + (b.x - me.x) * k, me.y + (b.y - me.y) * k, eye + (24 - eye) * k)) continue;
         return b;
       }

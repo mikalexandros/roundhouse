@@ -1372,6 +1372,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     shadow.position.y = 0.015;
     root.add(shadow);
 
+    const STANCE_DRV = ['crouch', 'kneelK', 'flat', 'legsBack', 'hipsDown', 'brace', 'knees', 'low'];
     const mats = bones.map((b) => b.matrix);
     const rec = RH.skeleton.create();
     const raw = {}, d = { phase: 0, breathe: Math.random() * 6 };
@@ -1502,7 +1503,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       idl.lookYV += (ly - idl.lookY) * 70 * dt; spring(idl, 'lookY', 'lookYV', 0, 13, dt);
       idl.lookPV += (lp - idl.lookP) * 70 * dt; spring(idl, 'lookP', 'lookPV', 0, 13, dt);
       idl.insV += (ins - idl.ins) * 60 * dt; spring(idl, 'ins', 'insV', 0, 12, dt);
-      d.shift = clamp(idl.shift, -1, 1); d.lookY = idl.lookY; d.lookP = idl.lookP; d.inspect = clamp(idl.ins, 0, 1);
+      d.shift = clamp(idl.shift, -1, 1) * (1 - 0.6 * (d.crouch || 0)) * (1 - (d.legsBack || 0)); d.lookY = idl.lookY; d.lookP = idl.lookP; d.inspect = clamp(idl.ins, 0, 1);
       // A slow tilt of the head as the weight settles, so the stance never looks frozen.
       d.cant = d.shift * 0.06 + Math.sin(idl.seed * 1.3 + idl.calm * 0.45) * 0.03 * settle;
     }
@@ -1540,6 +1541,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         st.aim = raw.aim; st.pitch = raw.pitch; st.z = pz; st.dash = raw.dash; st.flail = 0; st.flailT = 0; st.stunK = 0; st.stunT = 0; st.blindK = 0; st.hurtK = 0; st.clutchK = 0;
         st.lw = 0; st.lwV = 0; st.fk = 0; st.fkV = 0; st.lastSwitchBody = p.switchAt;
         Object.assign(d, raw, { phase: d.phase || 0, breathe: d.breathe || 0 });
+        st.stanceN = p.stanceN; st.stance = p.stance; st.flatHit = (raw.hipsDown || 0) > 0.9;
       }
       // The drawn body damps towards the sim (never past it): the aim, so a bot's snap turn or
       // a jittery remote aim reads as a fast turn instead of a pop, and the height on steps and
@@ -1573,7 +1575,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       const legT = clamp(rel * 0.75, -0.95, 0.95) * d.move;
       d.legYaw = (d.legYaw || 0) + (legT - (d.legYaw || 0)) * ease(10);
       // Same stride length as the sim integrates p.stride with, so planted feet stay put.
-      d.cycle = p.stride !== undefined ? raw.cycle : RH.skeleton.cycleOf(d.amp);
+      d.cycle = p.stride !== undefined ? raw.cycle : RH.skeleton.cycleOf(d.amp, p.low);
       const dw = Math.max(0, (p.walk || 0) - st.walk);
       st.walk = p.walk || 0;
       // Stride phase from the sim (p.stride), so the legs match the leg hitboxes exactly.
@@ -1596,6 +1598,24 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         } else d.shuffle = 0;
       }
       d.stanceYaw = RH.wrapAngle(st.feetYaw - d.aim - d.legYaw) * (1 - d.move);
+      // Stances: the shape eases after the sim's (a quick change of mind never pops the body), and
+      // each change gets some weight of its own: dropping into a crouch sinks a little past it and
+      // comes back, coming up out of one gives a small lift, lying down ends with the chest
+      // settling onto the floor. Each one a little different.
+      const sE = ease(15), sE2 = ease(22);
+      for (const k of STANCE_DRV) d[k] = (d[k] || 0) + ((raw[k] || 0) - (d[k] || 0)) * (k === 'crouch' || k === 'hipsDown' ? sE2 : sE);
+      d.drawUp += ((raw.drawUp || 0) - (d.drawUp || 0)) * ease(4);
+      d.lowSide = raw.lowSide;
+      if (p.stanceN !== st.stanceN) {
+        const from = st.stance | 0, to = p.stance | 0, r = 0.75 + Math.random() * 0.5;
+        if (to === 1 && from === 0) { st.squatV += 30 * r; st.fpV += 0.5 * r; st.fyV += (Math.random() - 0.5) * 1.2; }
+        else if (to === 0) { st.squatV -= 13 * r; st.fpV -= 0.35 * r; }
+        else if (to === 1 && from === 2) st.fyV += (Math.random() - 0.5) * 1.4;
+        st.stanceN = p.stanceN; st.stance = p.stance;
+      }
+      const flatNow = (raw.hipsDown || 0) > 0.9 && p.stance === 2;
+      if (flatNow && !st.flatHit) { const r = 0.7 + Math.random() * 0.6; st.fpV += 2.2 * r; st.frV += (Math.random() - 0.5) * 1.6; st.fkV = (st.fkV || 0) + 3 * r; }
+      st.flatHit = flatNow;
       // Landing squash, and a stretch through the legs on take-off.
       const ground = p.ground !== false;
       if (ground && !st.ground) st.squatV += clamp(-st.vz / 600, 0, 1.2) * 55;
@@ -1633,12 +1653,12 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       const clutch = free && p.bleedT > 0 && !(p.reload > 0) && (p.recoil || 0) < 0.05 ? 0.85 : 0;
       st.clutchK += (clutch - st.clutchK) * ease(clutch ? 6 : 10);
       d.blindK = st.blindK; d.hurtK = st.hurtK; d.clutchK = st.clutchK;
-      d.lower = clamp(Math.max(st.lw, 0) + 0.55 * st.stunK + 0.45 * st.blindK, 0, 1);
+      d.lower = clamp(Math.max(st.lw, 0) + 0.55 * st.stunK + 0.45 * st.blindK + 0.6 * (d.brace || 0) + 0.35 * (d.knees || 0), 0, 1);
       idle(p, dt, raw, free && !stunned);
       d.breathe = (d.breathe + dt * (1.5 + d.amp * 2.5 + d.puff * 1.6)) % (Math.PI * 2);
       SP.x = p.x; SP.y = p.y; SP.z = zd;
       RH.skeleton.solve(SP, d, rec);
-      lockFeet(dt, ground && st.flail < 0.1);
+      lockFeet(dt, ground && st.flail < 0.1 && (d.legsBack || 0) < 0.15 && (d.knees || 0) < 0.2 && (d.kneelK || 0) * (1 - d.move) < 0.3);
       setBones(p.x, p.y, zd);
       placeGun(p.x, p.y, zd);
       shadow.position.y = floor * M - root.position.y + 0.015;
