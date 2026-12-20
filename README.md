@@ -41,7 +41,10 @@ Space jump, Left Shift dash, Tab (or C) crouch / lie down, Esc menu, M mute. Gam
 stand (so from lying flat it takes two presses to stand, and the other way round). Crouched you move at half pace,
 lying flat you crawl; the lower you are the less your shots stray and the less the gun climbs, and a fighter down behind
 low cover is out of sight. Lying down the sights cannot go far up or down. Jump comes straight up out of a crouch;
-lying down, Space just gets you back on your feet. Dash works from a crouch (it brings you up) but not lying down.
+lying down, Space just gets you back on your feet. A jump goes about 80 up (2 m), so you can get onto anything up
+to that height: crates, coal heaps, earth banks, cars, boat hulls, tall dunes, counters and wardrobes. Taller things
+(walls, containers, hesco barriers, machines) stop you from the side, but whatever you come down onto from above you
+can stand on: wall tops, containers, the pier deck, roofs. Dash works from a crouch (it brings you up) but not lying down.
 Under something low you only get up as far as fits. The eye, the shots and the hitboxes all follow the body down.
 Every change is animated and varies: a crouch is a low squat or down on one knee, getting down to the floor goes
 hand first, via both knees or as a quick drop, getting up is a push-up or knees first; lying flat one leg is often
@@ -61,10 +64,15 @@ You carry two weapon slots. An empty slot is the sidearm. Walking over a gun fil
 with both full, E trades the gun in your hand for it. Q, the mouse wheel (one flick is one switch, however fast it spins) or 1 and 2
 switch slots at any moment, even mid-reload. The Knol-powerblast takes a slot too.
 
+Walls, roofs and everything drawn solid stop shots: every gun, beam, thrown item and blast. Shots start at your eyes,
+so pressed against a wall you hit the wall, and a rocket fired into it bursts on your side. A bullet's slack round
+a body, the width of a Karel word and a blast's reach never carry round or through a wall. In the beach house the
+chairs, the toilet and basin and the twin-tub stop bullets and sight but not your feet.
+
 What lies on the weapon spots follows a loot rotation that runs in the background (there is no setting for it):
 
 - Every match draws its own roster: the core guns (SMG, AR, shotgun, rifle) always, plus two or three random casual guns
-  (of launcher, Fles-Beng, Booget Bomb) and two to four random specials (of ray gun, Stay Connected, Karel,
+  (of launcher, Fles-Beng, Booget Bomb, Spring Boots) and two to four random specials (of ray gun, Stay Connected, Karel,
   Yaraskyeet, Smile Dog). The Skeleton Gun is a legend of its own: in most rosters, but it turns up far less often than a special.
   Whatever is left out is an outsider and only turns up now and then.
 - A spot and its copy on the other side of the map always hold the same thing, so neither side is better off.
@@ -117,9 +125,9 @@ The middle of the map leans towards the strong stuff. Medkits and the Knol stay 
   draws breath: the chest puffs, the neck stretches, the beak trembles open and fat 3D letters push out of it, one more
   A every half second, up to 15 seconds. Let go and it screams the word out as a row of chunky, bevelled cartoon letters,
   `KAAAAH!!`: the more A's, the bigger the word and the harder it hits (23 damage for a tap, a one-shot kill after about
-  5.5 seconds, and a long cry knocks the target back). The word hits as wide as it is drawn. A word that hits bursts apart;
+  5.5 seconds, and a long cry knocks the target back). The word hits as wide as it is drawn, but not through a wall. A word that hits bursts apart;
   a word that misses drops to the floor and lies there flapping like a stranded bird for 7 seconds: anyone but the one who
-  screamed it who steps on or brushes the letters takes small, quick nips (2 damage every 0.12 s). Six cries.
+  screamed it who steps on or brushes the letters (the row stops at a wall) takes small, quick nips (2 damage every 0.12 s). Six cries.
 - **Smile Dog** (rare special, sick orange-red): not a weapon and it takes no slot. Walk over it and a husky with a
   far too wide human grin, rows of teeth and pale staring eyes comes to heel for 40 seconds (picking up another
   resets the clock). It follows you, picks the nearest fighter it can see within about 12 m and goes for them in
@@ -127,6 +135,14 @@ The middle of the map leans towards the strong stuff. Medkits and the Knol stay 
   little), and the leap shoves the victim off their feet. Kills count for the dog's owner; it never bites its owner.
   Being bitten is a jumpscare: the grinning face fills the screen with a shriek and the view shakes, and while you
   bleed the screen edge runs red. When its time is up it vanishes in red smoke.
+- **Spring Boots** (casual, violet): not a weapon and it takes no slot. A pair of laced leather boots on fat steel
+  coils with a violet glow inside, a little glowing wing on each ankle; on the spot the coils keep bouncing. Walk over
+  them for one charge (one at a time; a box above your weapon slots shows it). Press jump again while in the air (not
+  while dropping fast, so a jump pressed just before landing stays a normal one) and the charge goes on a big second jump with a violet shock ring under your feet: about 193 up from wherever you are,
+  273 if you use it at the top of a normal jump. That is enough for the beach house roof (132 at the walls, 249 at
+  the ridge), the boathouses, the lifeguard hut, the base's halls (236) and the boxcars and cabins in the roundhouse.
+  You can walk on the pitched roofs, up and down the slope, and climb out through the hole in the beach house roof.
+  One use: once spent it is gone, and it is lost when you die.
 
 Stay Connected is skinned with the photo in `assets/stay.jpg`, repeated over and over in a 4 x 4 grid.
 Each of its two pistols has a big round eye bulging out of both sides of the slide, in a gold rim with lids that

@@ -70,6 +70,7 @@
     const u = cross(v.f, r); norm(u);
     v.r = r; v.u = u;
   }
+  const BODY_MID = 40;
   const dirOf = (aim, pitch) => [Math.cos(aim) * Math.cos(pitch), Math.sin(aim) * Math.cos(pitch), Math.sin(pitch)];
 
   // Segment (local) against an axis-aligned box centred at c with half sizes h: entry t or -1.
@@ -642,7 +643,7 @@
     if (inp.fire && v.cool <= 0 && v.ammo > 0) {
       v.cool = k.gunRate; v.ammo--; v.fired = this.time; v.firedType = 'dgun';
       const m = [v.x + dir[0] * 20, v.y + dir[1] * 20, v.z - 10 + dir[2] * 20];
-      this.vlaunch('dgun', m[0], m[1], m[2], dir, ORD.dgun.speed, v, p.id, 0.012);
+      this.vlaunch('dgun', m[0], m[1], m[2], this.airAssist(v, p, m, dir, 'dgun', null), ORD.dgun.speed, v, p.id, 0.012);
       this.emit('vfire', { x: m[0], y: m[1], z: m[2], vid: v.id, id: p.id, weapon: 'dgun', dx: dir[0], dy: dir[1], dz: dir[2] });
       this.noise(v.x, v.y, p.id, 900);
     }
@@ -891,7 +892,7 @@
       v.cool = k.gunRate; v.ammo--; v.fired = this.time; v.firedType = 'cannon';
       v.gunHeat = Math.min(1, v.gunHeat + 0.012);
       const m = this.jetPoint(v, 300, 22, 52);
-      this.vlaunch('cannon', m[0], m[1], m[2], v.f, ORD.cannon.speed, v, p.id, 0.0035 + v.gunHeat * 0.004, [v.vx, v.vy, v.vz]);
+      this.vlaunch('cannon', m[0], m[1], m[2], this.airAssist(v, p, m, v.f, 'cannon', [v.vx, v.vy, v.vz]), ORD.cannon.speed, v, p.id, 0.0035 + v.gunHeat * 0.004, [v.vx, v.vy, v.vz]);
       this.emit('vfire', { x: m[0], y: m[1], z: m[2], vid: v.id, id: p.id, weapon: 'cannon', dx: v.f[0], dy: v.f[1], dz: v.f[2] });
       this.noise(v.x, v.y, p.id, 2600);
     }
@@ -928,6 +929,42 @@
       this.noise(v.x, v.y, p.id, 900);
     }
   };
+  // A quiet helping hand for the guns fired from the air (jet cannon, drone gun). A shot that leaves within a
+  // small cone of an enemy machine or body is turned most of the way onto it, led for both sides' motion.
+  // Nothing is shown and nothing locks: aim near enough and the stream simply finds it a little more often.
+  const ASSIST = { cannon: { cone: 0.035, pull: 0.8 }, dgun: { cone: 0.045, pull: 0.75 } };
+  P.airAssist = function (v, p, m, dir, type, inherit) {
+    const a = ASSIST[type], def = ORD[type];
+    if (!a) return dir;
+    const iv = inherit || [0, 0, 0];
+    const fwd = def.speed + dot(iv, dir);
+    const range = fwd * def.life;
+    let best = null, bc = a.cone;
+    const consider = (x, y, z, vx, vy, vz) => {
+      let dx = x - m[0], dy = y - m[1], dz = z - m[2];
+      const d0 = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      if (d0 < 60 || d0 > range) return;
+      // Lead: the round carries the shooter's own velocity, so only the difference matters.
+      const t = d0 / Math.max(1000, fwd);
+      dx += (vx - iv[0]) * t; dy += (vy - iv[1]) * t; dz += (vz - iv[2]) * t;
+      const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
+      const ang = Math.acos(RH.clamp((dx * dir[0] + dy * dir[1] + dz * dir[2]) / d, -1, 1));
+      if (ang >= bc) return;
+      if (!this.clear3(m[0], m[1], m[2], x, y, z)) return;
+      bc = ang; best = [dx / d, dy / d, dz / d];
+    };
+    for (const o of this.vehicles) {
+      if (o === v || !o.alive || o.driver < 0 || o.driver === p.id) continue;
+      consider(o.x, o.y, o.z + (o.kind === 'drone' ? 0 : o.kind === 'jet' ? 70 : 50), o.vx || 0, o.vy || 0, o.vz || 0);
+    }
+    for (const t of this.players) {
+      if (t.id === p.id || !t.alive || this.shielded(t)) continue;
+      consider(t.x, t.y, t.z + BODY_MID, t.vx || 0, t.vy || 0, t.vz || 0);
+    }
+    if (!best) return dir;
+    return norm([dir[0] + (best[0] - dir[0]) * a.pull, dir[1] + (best[1] - dir[1]) * a.pull, dir[2] + (best[2] - dir[2]) * a.pull]);
+  };
+
   // A point on the jet: f metres-in-units forward, l to the right, h above the wheels' origin.
   P.jetPoint = function (v, f, l, h) {
     return [v.x + v.f[0] * f + v.r[0] * l + v.u[0] * h, v.y + v.f[1] * f + v.r[1] * l + v.u[1] * h, v.z + v.f[2] * f + v.r[2] * l + v.u[2] * h];
@@ -1082,9 +1119,10 @@
     if (!this.vehicles) return null;
     let best = null;
     const dx = x2 - x1, dy = y2 - y1, dz = z2 - z1;
-    const pad = inflate || 0;
     for (const v of this.vehicles) {
       if (!v.alive || v.id === skip) continue;
+      // Shots at what flies get a little hidden slack round it (the HUD's own probe passes 0 and gets none).
+      const pad = !inflate ? 0 : inflate + (v.kind === 'drone' ? 8 : v.kind === 'jet' && !v.ground ? 12 : 0);
       const mx = Math.min(x1, x2) - 400, Mx = Math.max(x1, x2) + 400, my = Math.min(y1, y2) - 400, My = Math.max(y1, y2) + 400;
       if (v.x < mx || v.x > Mx || v.y < my || v.y > My) continue;
       let t = -1;
@@ -1166,7 +1204,7 @@
       if (!p.alive || this.shielded(p)) continue;
       const near = RH.hitboxDist(this.hitboxes(p), x, y, z), d = near.d;
       if (d > r) continue;
-      if (d > 30 && !this.clear3(x, y, z + 4, p.x, p.y, p.z + 40)) continue;
+      if (d > 4 && !this.clear3(x, y, z + 4, p.x, p.y, p.z + 40) && !this.clear3(x, y, z + 4, p.x, p.y, p.z + RH.eyeOf(p)) && !this.clear3(x, y, z + 4, near.x, near.y, near.z)) continue;
       const k = 1 - 0.7 * (d / r), dx = p.x - x, dy = p.y - y, fl = RH.hypot(dx, dy) || 1;
       p.vx += dx / fl * 520 * k; p.vy += dy / fl * 520 * k; p.vz += 220 * k; p.ground = false;
       const own = p.id === owner ? 0.5 : 1;

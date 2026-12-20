@@ -11,9 +11,9 @@
     { main: '#f2d23a', coat: '#a88a1a', dark: '#5c4a0c' },
   ];
 
-  const LABEL = { knol: 'KNOL-POWERBLAST', smg: 'SMG', ar: 'AR', shotgun: 'SHOTGUN', rifle: 'RIFLE', launcher: 'LAUNCHER', ray: 'RAY GUN', medkit: 'MEDKIT', pistol: 'SIDEARM', stay: 'STAY CONNECTED', bottle: 'FLES-BENG', boogie: 'BOOGET BOMB', yeet: 'YARASKYEET', bone: 'SKELETON GUN', meeuw: 'KAREL', smile: 'SMILE DOG' };
+  const LABEL = { knol: 'KNOL-POWERBLAST', smg: 'SMG', ar: 'AR', shotgun: 'SHOTGUN', rifle: 'RIFLE', launcher: 'LAUNCHER', ray: 'RAY GUN', medkit: 'MEDKIT', pistol: 'SIDEARM', stay: 'STAY CONNECTED', bottle: 'FLES-BENG', boogie: 'BOOGET BOMB', yeet: 'YARASKYEET', bone: 'SKELETON GUN', meeuw: 'KAREL', smile: 'SMILE DOG', boots: 'SPRING BOOTS' };
   // Pickup colours: the rare ones stand out.
-  const ITEM_COLOR = { ray: '#c6ff4f', knol: '#ff4a3c', stay: '#ffde3a', yeet: '#5fd8ff', bottle: '#f4f4ff', boogie: '#ff3ad8', bone: '#9cff7a', meeuw: '#ffc22e', smile: '#ff5a2a' };
+  const ITEM_COLOR = { ray: '#c6ff4f', knol: '#ff4a3c', stay: '#ffde3a', yeet: '#5fd8ff', bottle: '#f4f4ff', boogie: '#ff3ad8', bone: '#9cff7a', meeuw: '#ffc22e', smile: '#ff5a2a', boots: '#b48cff' };
 
   // ---------- painted textures ----------
   // Small tiles painted once and shared. They wrap, so UVs can be in metres.
@@ -1121,6 +1121,85 @@
     return g;
   }
 
+  // Spring Boots: a pair of laced leather boots, each standing on a fat steel coil with a violet glow
+  // inside it, a little glowing wing on the outer ankle and a glowing cuff. On the pad the coils keep
+  // bouncing (userData.tick), so the pickup reads as "jump" from across the yard.
+  function springBoots(kit) {
+    const { THREE } = kit;
+    const L = look(kit);
+    const g = new THREE.Group(), inner = new THREE.Group();
+    const hide = L.leather('#6a3f27'), sole = L.grip('#242120'), steel = L.metal('#c2bfcc', 0.28, 0.85), lace = L.cloth('#e9e1c9');
+    const glow = L.std('bootglow', { color: 0x2c1c48, emissive: 0xb48cff, emissiveIntensity: 1.3, roughness: 0.4, metalness: 0.1 });
+    const wingMat = L.std('bootwing', { color: 0xe6dcff, emissive: 0x8a5cff, emissiveIntensity: 0.9, roughness: 0.5, metalness: 0, side: THREE.DoubleSide });
+    const add = (parent, geo, mat, x, y, z, rx, ry, rz) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      m.rotation.set(rx || 0, ry || 0, rz || 0);
+      parent.add(m);
+      return m;
+    };
+    const COIL_H = 0.09, coilPts = [];
+    for (let i = 0; i <= 96; i++) {
+      const u = i / 96, a = u * 4.5 * TAU;
+      coilPts.push(new THREE.Vector3(Math.cos(a) * 0.034, u * COIL_H, Math.sin(a) * 0.034));
+    }
+    const coilCurve = new THREE.CatmullRomCurve3(coilPts);
+    // A feather-edged wing: three rounded lobes sweeping back.
+    const wing = new THREE.Shape();
+    wing.moveTo(0, 0);
+    wing.quadraticCurveTo(-0.02, 0.07, -0.085, 0.085);
+    wing.quadraticCurveTo(-0.07, 0.06, -0.095, 0.055);
+    wing.quadraticCurveTo(-0.07, 0.035, -0.09, 0.022);
+    wing.quadraticCurveTo(-0.055, 0.012, -0.06, -0.004);
+    wing.quadraticCurveTo(-0.03, 0.004, 0, 0);
+    const parts = [];
+    for (const s of [-1, 1]) {
+      const foot = new THREE.Group();
+      foot.position.set(s * 0.068, 0, s * 0.02);
+      foot.rotation.y = s * 0.12;
+      inner.add(foot);
+      // The spring: a foot plate, the coil and the glow inside it.
+      add(foot, ringCyl(kit, 0.045, 0.047, 0.012, 24), steel, 0, 0.006, 0.03);
+      const spring = new THREE.Group();
+      spring.position.set(0, 0.012, 0.03);
+      foot.add(spring);
+      // Each piece gets its own geometry: finish() bakes shading into it.
+      add(spring, new THREE.TubeGeometry(coilCurve, 160, 0.0055, 8, false), steel, 0, 0, 0);
+      add(spring, ringCyl(kit, 0.017, 0.017, COIL_H, 16), glow, 0, COIL_H / 2, 0);
+      // The boot rides on top of the spring.
+      const boot = new THREE.Group();
+      boot.position.y = 0.012 + COIL_H;
+      foot.add(boot);
+      add(boot, roundBox(kit, 0.1, 0.026, 0.27, 0.1, 0.01), sole, 0, 0.013, 0.025);
+      add(boot, roundBox(kit, 0.094, 0.1, 0.14, 0.1, 0.03), hide, 0, 0.075, -0.035);
+      add(boot, roundBox(kit, 0.09, 0.062, 0.13, 0.1, 0.028), hide, 0, 0.056, 0.085);
+      add(boot, roundBox(kit, 0.096, 0.03, 0.05, 0.1, 0.012), L.leather('#4e2d1b'), 0, 0.04, 0.14);
+      add(boot, ringCyl(kit, 0.05, 0.047, 0.11, 22), hide, 0, 0.17, -0.045);
+      add(boot, new THREE.TorusGeometry(0.05, 0.0075, 10, 28), glow, 0, 0.228, -0.045, Math.PI / 2);
+      for (let i = 0; i < 4; i++) add(boot, roundBox(kit, 0.052, 0.006, 0.008, 0.1, 0.002), lace, 0, 0.1 + i * 0.03, 0.006 - i * 0.004, 0.25);
+      // Turned so the lobes sweep back towards the heel, on the outer side of the ankle.
+      add(boot, new THREE.ExtrudeGeometry(wing, { depth: 0.004, bevelEnabled: false }), wingMat, s * (s > 0 ? 0.052 : 0.048), 0.15, -0.03, 0, -Math.PI / 2, 0);
+      parts.push({ spring, boot, s });
+    }
+    inner.position.y = -0.15;
+    g.add(inner);
+    let t = 0;
+    g.userData.tick = (dt) => {
+      t += dt || 0;
+      for (const q of parts) {
+        // Each coil squashes and springs back on its own beat, the boot riding it.
+        const k = 0.72 + 0.28 * Math.abs(Math.sin(t * 3.2 + (q.s > 0 ? 0 : 1.3)));
+        q.spring.scale.y = k;
+        q.boot.position.y = 0.012 + COIL_H * k;
+      }
+      glow.emissiveIntensity = 1.1 + 0.4 * Math.sin(t * 5);
+    };
+    // After the tick is set, so the finished material copies follow the glow pulse.
+    finish(kit, g, { flat: [glow, wingMat] });
+    g.userData.tick(0);
+    return g;
+  }
+
   // Bakes a model whose pieces never move against each other into one mesh per material: the same triangles,
   // normals, UVs and baked shading, drawn in a few calls instead of one per screw. Transparent, hidden or unusual
   // meshes (morphs, skinning, interleaved data) are left as they are. Only for models nothing animates inside.
@@ -1195,7 +1274,7 @@
   function pickup(kit, item) {
     const { THREE } = kit;
     const root = new THREE.Group();
-    const ray = item === 'ray' || item === 'stay' || item === 'yeet' || item === 'bone' || item === 'meeuw' || item === 'smile';
+    const ray = item === 'ray' || item === 'stay' || item === 'yeet' || item === 'bone' || item === 'meeuw' || item === 'smile' || item === 'boots';
     const hue = ITEM_COLOR[item];
     const ringMat = new THREE.MeshBasicMaterial({ map: kit.texture(item === 'knol' ? RH.knol.badge() : item === 'yeet' ? RH.loot.wolfBadge() : RH.art.pad(ray, hue)), transparent: true, depthWrite: false, opacity: 0.9 });
     const ring = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), ringMat);
@@ -1209,9 +1288,11 @@
     const spin = new THREE.Group();
     // Smile Dog sits on its pad, not a gun: its model lives in src/smileview.js.
     const dog = item === 'smile' && RH.smile;
-    const model = item === 'medkit' ? medkit(kit) : dog ? RH.smile.pickupModel(kit) : weapon(kit, item);
+    const boots = item === 'boots';
+    const model = item === 'medkit' ? medkit(kit) : dog ? RH.smile.pickupModel(kit) : boots ? springBoots(kit) : weapon(kit, item);
     const power = item === 'knol';
-    if (item !== 'medkit' && !dog) {
+    if (boots) model.scale.setScalar(1.3);
+    else if (item !== 'medkit' && !dog) {
       model.scale.setScalar(power ? 1.6 : item === 'bottle' ? 1.9 : item === 'boogie' ? 1.7 : 1.45);
       model.position.x = -model.userData.muzzle * 0.45;
     }
@@ -1233,5 +1314,5 @@
     return { root, ring, ringMat, fill, spin, halo, tag };
   }
 
-  Object.assign(RH, { TEAM, LABEL, ITEM_COLOR, models: { weapon, fighter, pickup, label, look, profile, scaleUV, armLook, roundBox, ringCyl, finish, detailMaps, compact } });
+  Object.assign(RH, { TEAM, LABEL, ITEM_COLOR, models: { weapon, springBoots, fighter, pickup, label, look, profile, scaleUV, armLook, roundBox, ringCyl, finish, detailMaps, compact } });
 })(globalThis.RH = globalThis.RH || {});

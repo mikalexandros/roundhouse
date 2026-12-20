@@ -11,7 +11,8 @@
   const CELL = 20;
 
   // Heights in units (40 = 1 m). Eye level is 64: anything lower can be seen and shot over.
-  // A player can stand on anything 44 or lower (jump onto it); base lifts a solid off the floor
+  // A player can jump onto anything 80 or lower (sim.js STAND_H); taller things are walls from the side
+  // but can be stood on once reached from above. Base lifts a solid off the floor
   // so it can be walked and shot under (a body is 74 tall).
   const KINDS = {
     brick:    { move: true, height: 128 },
@@ -34,7 +35,7 @@
     lintel:   { move: true, height: 132, base: 100 },
     // Beach house.
     plank:    { move: true, height: 132 }, // timber house wall
-    stone:    { move: true, height: 48 },  // low sea wall: cover to shoot over, too high to climb
+    stone:    { move: true, height: 48 },  // low sea wall: cover to shoot over, can be jumped onto
     dune:     { move: true, height: 40 },  // sand bank, can be jumped onto
     boat:     { move: true, height: 34 },  // upturned rowboat, can be jumped onto
     hull:     { move: true, height: 70 },  // beached boat hull, chest-high cover
@@ -175,6 +176,14 @@
     });
     both(half.spawns, (it, x, y, a, side) => spawns.push({ x, y, side }));
     both(half.pickups, (it, x, y, a, side) => pickups.push({ x, y, item: it.item, side }));
+    // Shot blockers: things drawn solid that stop bullets and sight lines but do not block walking
+    // (chairs, a toilet, a washing machine). Each is a solid with its own height (and base).
+    const shots = [];
+    both(half.shots, (it, x, y, a, side) => {
+      const kind = KINDS[it.kind] ? it.kind : 'low';
+      if (it.r) shots.push(makeCircle(kind, x, y, it.r, shape(it, side)));
+      else shots.push(makeRect(kind, x, y, it.w, it.h, a, shape(it, side)));
+    });
     both(half.decor, (it, x, y, a, side) => decor.push(Object.assign({}, it, { x, y, a, side, flip: mirror && side === 1 })));
     // Machines that can be driven or flown (the army base): where each waits and which side it is on.
     const vehicles = [];
@@ -206,11 +215,51 @@
     return {
       name: layout.name || 'Roundhouse', title: layout.title || layout.name || 'Roundhouse', theme,
       symmetry: mirror ? 'mirror' : 'rotate', w, h, turntable: tt, layout,
-      statics: bounds.concat(statics), crates, barrels, lamps, spawns, pickups, decor, deckCover,
-      tracks: layout.tracks || [], floors: layout.floors || [], vehicles,
+      statics: bounds.concat(statics), shots, crates, barrels, lamps, spawns, pickups, decor, deckCover,
+      tracks: layout.tracks || [], floors: layout.floors || [], vehicles, roofs: roofsOf(layout),
       // Where things in the air may go (jets, drones, missiles); the fence otherwise.
       air: layout.air ? { w: layout.air.w, h: layout.air.h, ceiling: layout.air.ceiling } : null,
     };
+  }
+
+  // Pitched roofs that are drawn but are no solids: thin sheets that stop shots (sim.js), and walkable surfaces for
+  // feet that get up there (Spring Boots). Each is a box x0..x1, y0..y1 whose top runs straight from h0
+  // at y0 to h1 at y1, minus an optional hole. The numbers follow the drawn roofs in src/beach.js. The
+  // walkable part stops at the wall line, where the roof is already above the 132-high wall tops, so
+  // the walls never push a body off the roof and nobody hugging a wall bumps their head on the eave.
+  // gables: the x of the end walls, whose triangles over the 132-high wall stop a body (sim.js collide).
+  function roofsOf(layout) {
+    const out = [], b = layout.beach;
+    if (b && b.house) {
+      // Main gable: eave 134.4 at the walls, pitch 0.5 rad, ridge east-west (249 at the top).
+      const hs = b.house, eave = 134.4, t = Math.tan(0.5);
+      const ry = (hs.n + hs.s) / 2, ridge = eave + (t * (hs.s - hs.n)) / 2;
+      const hole = b.roofHole || null;
+      const gables = [-hs.x, hs.x];
+      out.push({ x0: -hs.x, x1: hs.x, y0: hs.n, y1: ry, h0: eave, h1: ridge, hole, gables });
+      out.push({ x0: -hs.x, x1: hs.x, y0: ry, y1: hs.s, h0: ridge, h1: eave, hole, gables });
+      // The veranda's lean-to (no walls under it, only posts), from just under the eave down to its front beam.
+      if (hs.veranda) out.push({ x0: -hs.x - 8, x1: hs.x + 8, y0: hs.s, y1: hs.veranda + 6, h0: 129.6, h1: 104.8, hole: null });
+    }
+    for (const f of layout.floors || []) {
+      if (f.kind !== 'boathouse') continue;
+      // Boathouse gable: eave 134, pitch 0.42, ridge east-west; 136.7 at the walls, 168 at the ridge.
+      const t = Math.tan(0.42), edge = 134 + t * 6, ridge = 134 + t * (f.h / 2 + 6);
+      for (const sx of [-1, 1]) {
+        const x0 = sx * f.x - f.w / 2, x1 = sx * f.x + f.w / 2;
+        out.push({ x0, x1, y0: f.y - f.h / 2, y1: f.y, h0: edge, h1: ridge, hole: null, gables: [x0, x1] });
+        out.push({ x0, x1, y0: f.y, y1: f.y + f.h / 2, h0: ridge, h1: edge, hole: null, gables: [x0, x1] });
+      }
+    }
+    return out;
+  }
+
+  // Height of a roof's top over (x, y), or null off it (or over its hole).
+  function roofTop(r, x, y) {
+    if (x < r.x0 || x > r.x1 || y < r.y0 || y > r.y1) return null;
+    const h = r.hole;
+    if (h && x > h.x0 && x < h.x1 && y > h.y0 && y < h.y1) return null;
+    return r.h0 + ((r.h1 - r.h0) * (y - r.y0)) / (r.y1 - r.y0);
   }
 
   function deckObstacles(arena, angle) {
@@ -251,5 +300,5 @@
     return true;
   }
 
-  Object.assign(RH, { W, H, PLAYER_R, CELL, KINDS, buildArena: build, deckObstacles, onDeck, pitPush, makeRect, makeCircle, eachSide, eachCopy });
+  Object.assign(RH, { W, H, PLAYER_R, CELL, KINDS, buildArena: build, roofsOf, roofTop, deckObstacles, onDeck, pitPush, makeRect, makeCircle, eachSide, eachCopy });
 })(globalThis.RH = globalThis.RH || {});

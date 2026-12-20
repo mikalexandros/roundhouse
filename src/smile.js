@@ -10,7 +10,7 @@
   const P = RH.Game.prototype;
   const LIFE = 40;          // seconds a dog stays
   const SIGHT = 480;        // 12 m: how far it notices a victim
-  const RUN = 360;          // a bit quicker than a fighter
+  const RUN = 335;          // a bit quicker than a fighter (7% slower than it was)
   const LUNGE_R = 250;      // leaps from this close
   const LUNGE_T = 0.42;     // seconds in the air
   const LUNGE_CD = 1.6;     // between leaps
@@ -30,11 +30,15 @@
     let floor = 0;
     for (const o of this.solids()) {
       if (o.dead || o.base > 0) continue;
-      if (o.height > z + 20 || o.height > 44) continue;
+      if (o.height > z + 20 || (o.height > RH.STAND_H && z < o.height - 1)) continue;
       const b = o.bbox;
       if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) continue;
       if (!(o.circle ? RH.hypot(x - o.x, y - o.y) < o.r : RH.pointInPts(x, y, o.pts))) continue;
       floor = Math.max(floor, o.height);
+    }
+    for (const r of this.roofs || []) {
+      const top = RH.roofTop(r, x, y);
+      if (top !== null && z >= top - 20) floor = Math.max(floor, top);
     }
     return floor;
   };
