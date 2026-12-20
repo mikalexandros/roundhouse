@@ -10,7 +10,7 @@
   const P = RH.Game.prototype;
   const LIFE = 40;          // seconds a dog stays
   const SIGHT = 480;        // 12 m: how far it notices a victim
-  const RUN = 360;          // a bit quicker than a fighter
+  const RUN = 335;          // a bit quicker than a fighter (7% slower than it was)
   const LUNGE_R = 250;      // leaps from this close
   const LUNGE_T = 0.42;     // seconds in the air
   const LUNGE_CD = 1.6;     // between leaps
