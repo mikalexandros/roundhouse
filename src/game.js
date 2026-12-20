@@ -13,19 +13,31 @@
     set(k, v) { try { localStorage.setItem('roundhouse.' + k, v); } catch (e) { /* private window */ } },
   };
 
+  // One arena and nav grid per map, built the first time the map is picked (the first one while the
+  // start-up screen shows, so the bar can move on between the steps).
+  const layouts = RH.LAYOUTS || { roundhouse: RH.LAYOUT };
+  const maps = {};
+  const mapData = (name) => {
+    if (!maps[name]) { const a = RH.buildArena(layouts[name]); maps[name] = { arena: a, nav: new RH.Nav(a) }; }
+    return maps[name];
+  };
+  // ?map=beach picks the map for this visit only, for testing.
+  const firstMap = (saved) => [new URLSearchParams(location.search).get('map'), saved && saved.map, store.get('map', 'roundhouse')].find((m) => m && layouts[m]) || 'roundhouse';
+  // Runs fn once the screen has shown what was just put up: two frames on, or a moment later in a
+  // background tab, which gets no frames at all.
+  const afterPaint = (fn) => {
+    let done = false;
+    const go = () => { if (!done) { done = true; fn(); } };
+    requestAnimationFrame(() => requestAnimationFrame(go));
+    setTimeout(go, 300);
+  };
+  const bootStep = (f, label) => { if (RH.bootStep) RH.bootStep(f, label); };
+
   function start(saved) {
-    if (!window.THREE) { fail('The 3D library did not load. Reload the page.'); return; }
+    if (!window.THREE) { fail('The 3D library did not load. Check the connection and reload the page.'); return; }
     const canvas = $('view');
     const params = new URLSearchParams(location.search);
-    // One arena and nav grid per map, built the first time the map is picked.
-    const layouts = RH.LAYOUTS || { roundhouse: RH.LAYOUT };
-    const maps = {};
-    const mapData = (name) => {
-      if (!maps[name]) { const a = RH.buildArena(layouts[name]); maps[name] = { arena: a, nav: new RH.Nav(a) }; }
-      return maps[name];
-    };
-    // ?map=beach picks the map for this visit only, for testing.
-    let mapName = [params.get('map'), saved && saved.map, store.get('map', 'roundhouse')].find((m) => m && layouts[m]) || 'roundhouse';
+    let mapName = firstMap(saved);
     let arena = mapData(mapName).arena, nav = mapData(mapName).nav;
     let view;
     try { view = new RH.View(canvas, arena); } catch (e) { console.error(e); fail('This browser could not start 3D graphics.'); return; }
@@ -191,11 +203,15 @@
     }
 
     function play(m) {
+      if (busyRunning) return;
       sound.wake();
-      newGame(m);
-      show('play');
+      // The pointer lock and full screen need the click itself, so they are asked for before the wait.
       lock();
       wide();
+      hold(m === '1p' && sandbox ? 'Opening the sandbox' : 'Setting up the match', () => {
+        newGame(m);
+        show('play');
+      });
     }
     function resume() { show('play'); lock(); }
     function toMenu(why) {
@@ -204,9 +220,11 @@
       endHosting();
       $('notice').textContent = typeof why === 'string' ? why : '';
       $('notice').hidden = typeof why !== 'string' || !why;
-      newGame('attract');
-      show('menu');
-      $('one').focus();
+      hold('Back to the yard', () => {
+        newGame('attract');
+        show('menu');
+        $('one').focus();
+      });
     }
 
     // ---------- input ----------
@@ -943,7 +961,12 @@
     };
     let loadTurn = 0, loadShown = 0, waiting = null;
     const loadEl = $('load');
-    const afterPaint = (fn) => requestAnimationFrame(() => requestAnimationFrame(fn));
+    // The bar on the loading screen, put straight to f (no slide back from a full bar).
+    const loadBar = (f) => {
+      const bar = $('loadbar');
+      if (!bar) return;
+      bar.style.transition = 'none'; bar.style.transform = `scaleX(${f})`; void bar.offsetWidth; bar.style.transition = '';
+    };
     function setMap(name, quiet, then) {
       if (!layouts[name]) return;
       choose('map', name);
@@ -963,12 +986,25 @@
       $('loadshot').style.animation = 'none'; void $('loadshot').offsetWidth; $('loadshot').style.animation = '';
       $('loadname').textContent = title;
       $('loadline').textContent = lines[Math.floor(Math.random() * lines.length)];
+      if (RH.bootDone) RH.bootDone();
+      $('loadkicker').textContent = 'Next map';
+      $('loadstep').textContent = maps[name] ? 'Building' : 'Laying the track';
       if (loadEl.hidden || loadEl.classList.contains('out')) loadShown = performance.now();
       loadEl.hidden = false;
       loadEl.classList.remove('out');
+      loadBar(0.12);
+      $('loadbar').style.transform = 'scaleX(0.3)';
       afterPaint(() => {
         // A later pick while this one waited takes over.
         if (turn !== loadTurn) return;
+        if (!maps[name]) {
+          mapData(name);
+          $('loadstep').textContent = 'Raising the buildings';
+          $('loadbar').style.transform = 'scaleX(0.55)';
+          afterPaint(() => { if (turn === loadTurn) build(); });
+        } else build();
+      });
+      const build = () => {
         const d = mapData(name);
         arena = d.arena; nav = d.nav;
         view.setArena(arena);
@@ -979,11 +1015,40 @@
         for (const fn of done) fn();
         // The first frames of the new map compile its shaders; lift the screen once they are drawn,
         // and leave it up long enough to read.
+        $('loadstep').textContent = 'Lighting the lamps';
+        $('loadbar').style.transform = 'scaleX(0.9)';
         afterPaint(() => setTimeout(() => {
           if (turn !== loadTurn) return;
+          $('loadbar').style.transform = 'scaleX(1)';
           loadEl.classList.add('out');
           setTimeout(() => { if (turn === loadTurn) loadEl.hidden = true; }, 400);
         }, Math.max(0, 900 - (performance.now() - loadShown))));
+      };
+    }
+
+    // A click that builds a match (Solo, Rematch, Leave match) holds the page up for a moment, longer on a slow
+    // computer. The card goes up first and the work runs once it is on screen; it only fades in (by CSS, so
+    // even through the freeze) when the work takes long enough to notice.
+    let busyTurn = 0, busyRunning = false;
+    function hold(label, fn) {
+      // Already waiting on one: this one runs straight away (a guest dropped back to the menu mid-start).
+      if (busyRunning) { fn(); return; }
+      busyRunning = true;
+      const turn = ++busyTurn, el = $('busy');
+      $('busytext').textContent = label;
+      $('busytip').textContent = RH.TIPS ? RH.TIPS[Math.floor(Math.random() * RH.TIPS.length)] : '';
+      el.classList.remove('out');
+      el.hidden = false;
+      el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+      afterPaint(() => {
+        try { fn(); } catch (e) { console.error(e); }
+        busyRunning = false;
+        // The new match's first frames are the slow part (shaders); lift the card once they are drawn.
+        afterPaint(() => {
+          if (turn !== busyTurn) return;
+          el.classList.add('out');
+          setTimeout(() => { if (turn === busyTurn) el.hidden = true; }, 220);
+        });
       });
     }
     for (const b of document.querySelectorAll('[data-map]')) b.addEventListener('click', () => setMap(b.dataset.map));
@@ -1353,9 +1418,21 @@
       if (invited) { openOnline(); $('code').value = invited; $('code').closest('details').open = true; joinRoom(invited); }
     }
     requestAnimationFrame(frame);
+    // The first frames compile the rest of the shaders; the start-up screen lifts once they are drawn
+    // (unless a map pick has taken the screen over meanwhile).
+    bootStep(0.92, 'Lighting the lamps');
+    afterPaint(() => setTimeout(() => {
+      if (RH.bootDone) RH.bootDone();
+      if (loadTurn) return;
+      loadEl.classList.add('out');
+      setTimeout(() => { if (!loadTurn) loadEl.hidden = true; }, 400);
+    }, 250));
   }
 
   function fail(message) {
+    if (RH.bootDone) RH.bootDone();
+    const load = $('load');
+    if (load) load.hidden = true;
     const note = $('fail');
     note.textContent = message;
     note.hidden = false;
@@ -1368,7 +1445,16 @@
         // The marks are painted onto the Knol-powerblast and the loot, so load them first.
         const pics = [['LOGO', RH.LOGO_URL], ['WOLF', RH.WOLF_URL], ['STAY', RH.STAY_URL]].filter((e) => e[1]);
         let left = pics.length;
-        const next = () => { if (--left <= 0) start(data || {}); };
+        const next = () => {
+          if (--left > 0) return;
+          if (!window.THREE) { start(data || {}); return; }
+          bootStep(0.64, 'Laying the track');
+          afterPaint(() => {
+            try { mapData(firstMap(data || {})); } catch (e) { console.error(e); }
+            bootStep(0.76, 'Raising the buildings');
+            afterPaint(() => start(data || {}));
+          });
+        };
         if (!left) { left = 1; next(); }
         for (const [key, url] of pics) {
           const img = new Image();

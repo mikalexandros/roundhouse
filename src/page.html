@@ -408,12 +408,42 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
 #load p { margin-top: 14px; max-width: 34em; font: 500 clamp(14px, 1.5vw, 17px)/1.35 var(--body); color: rgba(238, 232, 218, .78); }
 #load .turn { display: flex; align-items: center; gap: 12px; font: 600 13px/1 var(--ui); letter-spacing: .2em; text-transform: uppercase; color: var(--dim); white-space: nowrap; }
 #load .turn svg { width: 34px; height: 34px; color: var(--signal); animation: spin 1.6s linear infinite; will-change: transform; }
+#load .shot.next { opacity: 0; transition: opacity 1.6s ease; }
+#load .shot.next.on { opacity: 1; }
+#load .words p { transition: opacity .35s ease; }
+#load .words p.swap { opacity: 0; }
+#load .words { flex: 1; min-width: 0; }
+#load .turn { flex: none; }
+#load .bar { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; height: 4px; overflow: hidden; background: rgba(238, 232, 218, .08); }
+#load .bar i { position: absolute; inset: 0; background: var(--signal); transform-origin: 0 50%; transform: scaleX(.02); transition: transform .8s var(--ease); will-change: transform; }
+#load .bar b { position: absolute; top: 0; bottom: 0; left: 0; width: 30%; background: linear-gradient(90deg, transparent, rgba(255, 220, 160, .55), transparent); animation: ld-sweep 1.8s ease-in-out infinite; will-change: transform; }
+@keyframes ld-sweep { from { transform: translateX(-110%); } to { transform: translateX(380%); } }
+#load .slow { position: absolute; z-index: 1; left: clamp(20px, 6vw, 88px); right: clamp(20px, 6vw, 88px); top: clamp(16px, 4vh, 40px); font: 600 13px/1.3 var(--ui); letter-spacing: .08em; color: var(--amber); }
+/* A click that builds a match: a small card that only fades in when the work is slow enough to notice. */
+#busy { position: fixed; inset: 0; z-index: 45; display: grid; place-items: center; background: rgba(11, 10, 9, .55); cursor: progress; opacity: 0; animation: busy-in .25s ease .18s forwards; will-change: opacity; }
+#busy.out { animation: none; opacity: 0; transition: opacity .2s ease; pointer-events: none; }
+@keyframes busy-in { to { opacity: 1; } }
+#busy .box { display: flex; align-items: center; gap: 16px; max-width: min(520px, 86vw); padding: 18px 22px; background: var(--iron); border: 1px solid var(--faint); }
+#busy svg { flex: none; width: 38px; height: 38px; color: var(--signal); animation: spin 1.6s linear infinite; will-change: transform; }
+#busy b { display: block; font: 800 22px/1 var(--display); letter-spacing: .04em; text-transform: uppercase; color: var(--enamel); }
+#busy span { display: block; margin-top: 6px; font: 500 14px/1.3 var(--body); color: var(--dim); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01s !important; animation-delay: 0s !important; transition-duration: .01s !important; }
 }
 </style>
 </head>
 <body>
+<div id="load" class="boot" role="status" aria-live="polite">
+  <div class="shot" id="loadshot"></div>
+  <div class="shot next" id="loadshot2"></div>
+  <div class="card">
+    <div class="words"><small id="loadkicker">Starting up</small><h2 id="loadname">Roundhouse</h2><p id="loadline">Everyone against everyone. First to seven kills wins.</p></div>
+    <div class="turn"><svg viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3"><path d="M50 2v14M50 84v14M2 50h14M84 50h14M16 16l10 10M74 74l10 10M84 16L74 26M26 74L16 84"/><circle cx="50" cy="50" r="33"/></g><rect x="18" y="45" width="64" height="10" fill="currentColor"/><circle cx="50" cy="50" r="4" fill="#0b0a09"/></svg><span id="loadstep">Loading</span></div>
+  </div>
+  <div class="bar" aria-hidden="true"><i id="loadbar"></i><b></b></div>
+  <p class="slow" id="loadslow" hidden>Still working. A slower computer can take a minute the first time; it gets quicker after that.</p>
+</div>
+<!--BOOT-->
 <canvas id="view" aria-label="Arena"></canvas>
 
 <div id="hud" hidden>
@@ -582,12 +612,8 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
   <div class="actions"><button type="button" class="btn go" id="rematch">Rematch</button><button type="button" class="btn" id="home">Menu</button></div>
 </div>
 
-<div id="load" hidden role="status" aria-live="polite">
-  <div class="shot" id="loadshot"></div>
-  <div class="card">
-    <div><small>Next map</small><h2 id="loadname">Roundhouse</h2><p id="loadline"></p></div>
-    <div class="turn"><svg viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3"><path d="M50 2v14M50 84v14M2 50h14M84 50h14M16 16l10 10M74 74l10 10M84 16L74 26M26 74L16 84"/><circle cx="50" cy="50" r="33"/></g><rect x="18" y="45" width="64" height="10" fill="currentColor"/><circle cx="50" cy="50" r="4" fill="#0b0a09"/></svg>Loading</div>
-  </div>
+<div id="busy" hidden role="status" aria-live="polite">
+  <div class="box"><svg viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3"><path d="M50 2v14M50 84v14M2 50h14M84 50h14M16 16l10 10M74 74l10 10M84 16L74 26M26 74L16 84"/><circle cx="50" cy="50" r="33"/></g><rect x="18" y="45" width="64" height="10" fill="currentColor"/><circle cx="50" cy="50" r="4" fill="#0b0a09"/></svg><div><b id="busytext">Getting ready</b><span id="busytip"></span></div></div>
 </div>
 
 <p id="fail" hidden></p>
