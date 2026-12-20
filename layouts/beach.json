@@ -137,6 +137,15 @@
     "label": "small"
    },
    {
+    "kind": "header",
+    "x": -110,
+    "y": -320,
+    "w": 40,
+    "h": 12,
+    "a": 0,
+    "label": "small"
+   },
+   {
     "kind": "plank",
     "x": -65,
     "y": -320,
@@ -748,7 +757,8 @@
     "w": 40,
     "h": 40,
     "a": 16,
-    "label": "armchair"
+    "label": "armchair",
+    "height": 34
    },
    {
     "kind": "furniture",
@@ -766,7 +776,8 @@
     "w": 100,
     "h": 34,
     "a": 0,
-    "label": "tub"
+    "label": "tub",
+    "height": 24
    },
    {
     "kind": "stone",
@@ -869,6 +880,84 @@
     "w": 150,
     "h": 70,
     "a": -15
+   }
+  ],
+  "shots": [
+   {
+    "kind": "low",
+    "x": -271.2,
+    "y": -36.3,
+    "solo": true,
+    "w": 17,
+    "h": 17,
+    "height": 39,
+    "a": 3
+   },
+   {
+    "kind": "low",
+    "x": -213,
+    "y": -33.2,
+    "solo": true,
+    "w": 17,
+    "h": 17,
+    "height": 39,
+    "a": 3
+   },
+   {
+    "kind": "low",
+    "x": -275,
+    "y": 37.2,
+    "solo": true,
+    "w": 17,
+    "h": 17,
+    "height": 39,
+    "a": 3
+   },
+   {
+    "kind": "low",
+    "x": 262.5,
+    "y": -43,
+    "solo": true,
+    "r": 12,
+    "height": 33
+   },
+   {
+    "kind": "low",
+    "x": 230.8,
+    "y": 48.8,
+    "solo": true,
+    "r": 12,
+    "height": 33
+   },
+   {
+    "kind": "low",
+    "x": -68.4,
+    "y": -249,
+    "solo": true,
+    "w": 17,
+    "h": 16,
+    "height": 32,
+    "a": 0
+   },
+   {
+    "kind": "low",
+    "x": -158,
+    "y": -239.8,
+    "solo": true,
+    "w": 16,
+    "h": 20,
+    "height": 36,
+    "a": 0
+   },
+   {
+    "kind": "low",
+    "x": 130,
+    "y": -297,
+    "solo": true,
+    "w": 55,
+    "h": 54,
+    "height": 34,
+    "a": 180
    }
   ],
   "crates": [

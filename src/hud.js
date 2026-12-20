@@ -59,6 +59,10 @@
 .pane .slots div.flash { animation: slotflash .35s ease-out; }
 @keyframes slotflash { 0% { background-color: rgba(255,240,200,.5); } 100% { background-color: transparent; } }
 .pane .chip { display: none; }
+.pane .boost { zoom: var(--hs, 1); position: absolute; right: calc(12px + var(--ix, 0px)); bottom: 150px; padding: 4px 10px 5px 8px; background: var(--iron); border-bottom: 2px solid #b48cff; color: #e8defc; font: 700 13px/1 var(--ui); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; pointer-events: none; opacity: 0; transform: translateY(6px); transition: opacity .15s, transform .2s cubic-bezier(.3,1.6,.5,1); }
+.pane .boost b { color: #b48cff; margin-right: 6px; text-shadow: 0 0 6px #b48cff; }
+.pane .boost.on { opacity: 1; transform: none; }
+.pane.narrow .boost { bottom: 130px; }
 `;
   let styled = false;
   function addStyle() {
@@ -184,6 +188,10 @@
         const feed = el('feed', node);
         // The two weapon slots: what each holds, which is in hand, how full it is.
         const slots = el('slots', node);
+        // Spring Boots: shows while the one air jump is still to spend.
+        const boost = el('boost', node);
+        el('', boost, 'b').textContent = '⇈';
+        el('', boost, 'span').textContent = 'Spring Boots · air jump';
         const slotEls = [0, 1].map((i) => {
           const d = el('', slots);
           el('', d, 'b').textContent = String(i + 1);
@@ -193,7 +201,7 @@
         });
         return {
           id: info.id, name: info.name, swapKey: info.swapKey, switchKey: info.switchKey, switchNote: info.switchNote, touch: !!info.touch, useHint: false, scope, reserve, chip, node, vig, blind, stun, disco, danceTag, xray, boneTag, cross, mark, arcs: [], arcRoot: arcs, nums, numbers: [], map, g: map.getContext('2d'), banner, bannerTop, bannerSub, prompt, hpn, bar, dash, count, gun, hurt: 0, markT: 0, bannerT: 0, toast: '', toastT: 0,
-          ammo, reloadBar, feed, slotEls, lastSwitch: -9, lines: [], markDur: 0.2, markKind: '', gap: 8, kick: 0, hot: 0, state: {},
+          ammo, reloadBar, feed, slotEls, boost, lastSwitch: -9, lines: [], markDur: 0.2, markKind: '', gap: 8, kick: 0, hot: 0, state: {},
         };
       });
     }
@@ -288,7 +296,7 @@
             else if (e.by === pane.id) this.banner(pane, e.self ? 'Free point' : 'Kill', e.head ? 'Headshot' : weapon, 1.4);
           } else if (e.type === 'pickup' && e.id === pane.id) {
             const mine = game.players[pane.id], inHand = mine.weapon && mine.weapon.type === e.item;
-            pane.toast = e.item === 'smile' ? `${RH.LABEL.smile}  ·  at heel 40s` : e.item === 'medkit' || inHand ? RH.LABEL[e.item] : `${RH.LABEL[e.item]}  ·  ${pane.switchNote || pane.switchKey + ' / wheel to switch'}`;
+            pane.toast = e.item === 'smile' ? `${RH.LABEL.smile}  ·  at heel 40s` : e.item === 'boots' ? `${RH.LABEL.boots}  ·  jump again in the air` : e.item === 'medkit' || inHand ? RH.LABEL[e.item] : `${RH.LABEL[e.item]}  ·  ${pane.switchNote || pane.switchKey + ' / wheel to switch'}`;
             pane.toastT = inHand ? 1.1 : 2.2;
           } else if (e.type === 'knolhit' && e.id === pane.id) {
             pane.toast = 'Blast landed  ·  recharge 5s';
@@ -389,6 +397,7 @@
           s.d.style.color = me.active === i ? '' : RH.ITEM_COLOR[t] ? RH.ITEM_COLOR[t] + 'aa' : '';
           s.d.classList.toggle('on', me.active === i);
         });
+        pane.boost.classList.toggle('on', !!(me.alive && me.boost > 0));
         if (me.switchAt !== pane.lastSwitch) {
           pane.lastSwitch = me.switchAt;
           const s = pane.slotEls[me.active];
@@ -481,7 +490,7 @@
         // Both slots full: E trades the gun in hand.
         if (me.alive && me.slots && me.slots[0] && me.slots[1]) {
           for (const k of game.pickups) {
-            if (!k.active || k.gone || k.item === 'medkit' || k.item === 'smile' || RH.hasType(me, k.item)) continue;
+            if (!k.active || k.gone || k.item === 'medkit' || k.item === 'smile' || k.item === 'boots' || RH.hasType(me, k.item)) continue;
             if (RH.hypot(k.x - me.x, k.y - me.y) > RH.PICK_R) continue;
             prompt = `${pane.swapKey}  Take ${RH.LABEL[k.item]}  ·  drops ${RH.LABEL[me.weapon.type] || ''}`;
             pane.useHint = true;
@@ -512,7 +521,7 @@
       for (const p of game.pickups) {
         if (!p.active || p.gone) continue;
         g.fillStyle = p.item === 'knol' ? '#ff2a1c' : p.item === 'medkit' ? '#ff5a48' : RH.ITEM_COLOR[p.item] || '#ffd27a';
-        const s = p.item === 'ray' || p.item === 'knol' || p.item === 'stay' || p.item === 'yeet' || p.item === 'bone' || p.item === 'meeuw' || p.item === 'smile' ? 8 : 5;
+        const s = p.item === 'ray' || p.item === 'knol' || p.item === 'stay' || p.item === 'yeet' || p.item === 'bone' || p.item === 'meeuw' || p.item === 'smile' || p.item === 'boots' ? 8 : 5;
         g.fillRect(p.x * k - s / 2, p.y * k - s / 2, s, s);
       }
       // Firing gives your position away.

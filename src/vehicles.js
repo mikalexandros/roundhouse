@@ -1166,7 +1166,7 @@
       if (!p.alive || this.shielded(p)) continue;
       const near = RH.hitboxDist(this.hitboxes(p), x, y, z), d = near.d;
       if (d > r) continue;
-      if (d > 30 && !this.clear3(x, y, z + 4, p.x, p.y, p.z + 40)) continue;
+      if (d > 4 && !this.clear3(x, y, z + 4, p.x, p.y, p.z + 40) && !this.clear3(x, y, z + 4, p.x, p.y, p.z + RH.eyeOf(p)) && !this.clear3(x, y, z + 4, near.x, near.y, near.z)) continue;
       const k = 1 - 0.7 * (d / r), dx = p.x - x, dy = p.y - y, fl = RH.hypot(dx, dy) || 1;
       p.vx += dx / fl * 520 * k; p.vy += dy / fl * 520 * k; p.vz += 220 * k; p.ground = false;
       const own = p.id === owner ? 0.5 : 1;

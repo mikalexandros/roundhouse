@@ -10,6 +10,8 @@ const path = require('path');
 
 const n = (v) => Math.round(v * 10) / 10;
 const walls = [], low = [], crates = [], barrels = [], spawns = [], pickups = [], decor = [], floors = [];
+// shots: drawn things that stop bullets and sight but not feet (see arena.js).
+const shots = [];
 
 const rect = (list, kind, x, y, w, h, a = 0, more) => list.push(Object.assign({ kind, x: n(x), y: n(y), w: n(w), h: n(h), a: n(a) }, more));
 const circ = (list, kind, x, y, r, more) => list.push(Object.assign({ kind, x: n(x), y: n(y), r }, more));
@@ -34,7 +36,7 @@ function run(kind, along, at, s, e, openings, t = WALL_T) {
     piece(walls, kind, cur, o.a);
     const label = o.type;
     if (o.type === 'window') { piece(low, 'sill', o.a, o.b, { height: 24, label }); piece(walls, 'header', o.a, o.b, { label }); }
-    else if (o.type === 'small') piece(walls, 'sill', o.a, o.b, { height: 62, label });
+    else if (o.type === 'small') { piece(walls, 'sill', o.a, o.b, { height: 62, label }); piece(walls, 'header', o.a, o.b, { label }); }
     else if (o.type !== 'open') piece(walls, 'header', o.a, o.b, { label });
     cur = o.b;
   }
@@ -75,10 +77,28 @@ rect(low, 'counter', -382, -30, 24, 130, 0, { label: 'kitchen' });     // sink a
 rect(walls, 'cabinet', -382, 72, 24, 28, 0, { label: 'fridge' });       // fridge | tall bookcase
 rect(low, 'table', -244, 2, 104, 64, 3, { label: 'dining' });          // laid for four | card table with a jigsaw
 rect(low, 'low', 0, 0, 76, 40, 0, { solo: true, label: 'coffee' });        // 64 clear of the hearth so nobody wedges between
-rect(low, 'furniture', -109, -66, 40, 40, 16, { label: 'armchair' });    // tight to the wall: no pocket a body can wedge into
+rect(low, 'furniture', -109, -66, 40, 40, 16, { label: 'armchair', height: 34 }); // as tall as its back; tight to the wall: no pocket a body can wedge into
 rect(low, 'furniture', -364, -248, 60, 84, 0, { label: 'bed' });         // foot to the hall wall; the gap behind is too tight to enter         // double bed, unmade | child's bed
 rect(walls, 'cabinet', -188, -290, 24, 36, 180, { label: 'wardrobe' });
-rect(low, 'low', -110, -297, 100, 34, 0, { label: 'tub' });              // bath | chest freezer
+rect(low, 'low', -110, -297, 100, 34, 0, { label: 'tub', height: 24 }); // bath (to its rim) | twin-tub
+
+// What beach.js draws beside the furniture solids, as shot blockers. lx, lz: metres in the
+// furniture's own frame (x along its w, z along its h), as beach.js places them; east: the
+// mirrored copy only, where that side draws something else.
+function beside(fx, fy, fa, lx, lz, east, more) {
+  const a = fa * Math.PI / 180;
+  const x = fx + (lx * Math.cos(a) - lz * Math.sin(a)) * 40, y = fy + (lx * Math.sin(a) + lz * Math.cos(a)) * 40;
+  const it = Object.assign({ kind: 'low', x: n(east ? -x : x), y: n(y), solo: true }, more);
+  if (it.w) it.a = n(east ? 180 - fa : fa);
+  shots.push(it);
+}
+// Dining chairs (the fallen one lies flat) | two wicker chairs at the card table.
+for (const [lx, lz] of [[-0.728, -0.92], [0.728, -0.92], [-0.728, 0.92]]) beside(-244, 2, 3, lx, lz, false, { w: 17, h: 17, height: 39 });
+for (const [lx, lz] of [[-0.52, -1.1], [0.39, 1.15]]) beside(-244, 2, 3, lx, lz, true, { r: 12, height: 33 });
+// Toilet and basin beside the bath | the twin-tub, taller and deeper than the freezer's solid.
+beside(-110, -297, 0, 1.04, 1.2, false, { w: 17, h: 16, height: 32 });
+beside(-110, -297, 0, -1.2, 1.43, false, { w: 16, h: 20, height: 36 });
+beside(-110, -297, 0, -0.5, 0, true, { w: 55, h: 54, height: 34 });
 
 // ---------------------------------------------------------------------------
 // THE BEACH (south). Sea wall, the pier on the centre line, lifeguard tower, boats, rocks.
@@ -204,7 +224,7 @@ const layout = {
   symmetry: 'mirror',
   size: { w: 2400, h: 1500 },
   knol: [{ x: -608, y: -584 }],
-  half: { walls, low, crates, barrels, lamps: [], spawns, pickups, decor },
+  half: { walls, low, shots, crates, barrels, lamps: [], spawns, pickups, decor },
   floors,
   // Free-form data only the beach world reads.
   // shore: sim y where the water starts. rooms: which room each part of the house is (west half;

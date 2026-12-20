@@ -326,7 +326,7 @@
         } else this.pan = ear ? 0 : RH.clamp((ev.x || 0) / (width / 2) * 0.7, -0.8, 0.8);
         const pan = this.pan;
         // Interrupted reloads stop making noise.
-        if ((ev.type === 'switch' || ev.type === 'spawn' || ev.type === 'death' || (ev.type === 'pickup' && ev.item !== 'medkit' && ev.item !== 'smile')) && ev.id !== undefined) this.stopReload(ev.id);
+        if ((ev.type === 'switch' || ev.type === 'spawn' || ev.type === 'death' || (ev.type === 'pickup' && ev.item !== 'medkit' && ev.item !== 'smile' && ev.item !== 'boots')) && ev.id !== undefined) this.stopReload(ev.id);
         // Out of earshot: nothing to play (hits and deaths still give their own confirm sounds).
         if (v <= 0 && ev.type !== 'hit' && ev.type !== 'death') continue;
 
@@ -480,9 +480,21 @@
           else if (ev.kind === 'crate') { this.hiss(0.11 * v, 0.05, 760, 'bandpass', pan, 3); this.tone(0.05 * v, 0.04, 240, 150, 'triangle', pan); }
           else { this.hiss(0.08 * v, 0.04, 3000, 'bandpass', pan, 3); this.hiss(0.05 * v, 0.07, 900, 'lowpass', pan, 0, 0.01); }
         } else if (ev.type === 'break') { this.hiss(0.35 * v, 0.2, 1100, 'bandpass', pan, 1); this.tone(0.14 * v, 0.1, 170, 60, 'square', pan); this.hiss(0.12 * v, 0.06, 2400, 'bandpass', pan, 4, 0.08); }
+        else if (ev.type === 'pickup' && ev.item === 'boots') {
+          // Spring Boots: a rising two-note chime over a soft coil twang.
+          this.tone(0.08 * v, 0.18, 330, 520, 'triangle', pan); this.tone(0.07 * v, 0.22, 660, 990, 'sine', pan, 0.08); this.hiss(0.08 * v, 0.06, 3000, 'bandpass', pan, 6, 0.08);
+        }
         else if (ev.type === 'pickup') { this.hiss(0.16 * v, 0.04, 2400, 'bandpass', pan, 8); this.hiss(0.16 * v, 0.05, 1600, 'bandpass', pan, 8, 0.07); this.tone(0.07 * v, 0.1, 620, 640, 'triangle', pan, 0.1); }
         else if (ev.type === 'empty') { this.hiss(0.14 * v, 0.03, 3200, 'bandpass', pan, 10); this.hiss(0.1 * v, 0.03, 2400, 'bandpass', pan, 10, 0.06); }
         else if (ev.type === 'dash') { this.hiss(0.18 * v, 0.2, 1300, 'bandpass', pan, 0.8); this.hiss(0.06 * v, 0.12, 400, 'lowpass', pan); }
+        else if (ev.type === 'jump' && ev.boost) {
+          // The Spring Boots firing: a coil's boing sweeping up, and a rush of air.
+          this.wet = 0;
+          this.tone((own ? 0.12 : 0.16) * v, 0.32, 180, 720, 'triangle', pan, 0, 0.004);
+          this.tone((own ? 0.05 : 0.07) * v, 0.24, 90, 360, 'sine', pan);
+          this.hiss((own ? 0.1 : 0.14) * v, 0.3, 900, 'bandpass', pan, 0.7);
+          this.hiss((own ? 0.04 : 0.06) * v, 0.1, 4200, 'bandpass', pan, 4, 0.04);
+        }
         else if (ev.type === 'jump') { this.wet = 0; this.hiss((own ? 0.05 : 0.1) * v, 0.08, 1100, 'bandpass', pan, 1); this.tone((own ? 0.04 : 0.07) * v, 0.05, 120, 70, 'sine', pan); }
         else if (ev.type === 'land') {
           // Heavier the further the drop.

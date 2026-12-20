@@ -2,7 +2,8 @@
 //
 // Every match draws its own roster:
 //   - the core guns (SMG, AR, shotgun, rifle) are always in it, the backbone of every match;
-//   - casual extras, picked at random (two or three of launcher / Fles-Beng / Booget Bomb);
+//   - casual extras, picked at random (two or three of launcher / Fles-Beng / Booget Bomb / Spring Boots,
+//     the last not a gun but one big double jump, see src/sim.js);
 //   - specials, picked at random (two to four of ray gun / Stay Connected / Karel / Yaraskyeet / Smile Dog,
 //     the last not a gun at all but a dog at heel for 40 s, see src/smile.js);
 //   - the Skeleton Gun is a legend of its own: in most matches' rosters, but drawn far less often than a special;
@@ -24,7 +25,7 @@
 
   const TIERS = {
     core: ['smg', 'ar', 'shotgun', 'rifle'],
-    casual: ['launcher', 'bottle', 'boogie'],
+    casual: ['launcher', 'bottle', 'boogie', 'boots'],
     special: ['ray', 'stay', 'meeuw', 'yeet', 'smile'],
     legend: ['bone'],
   };

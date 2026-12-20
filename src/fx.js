@@ -439,10 +439,15 @@
       const M = RH.M, c = Math.cos(p.aim), s = Math.sin(p.aim), cq = Math.cos(p.pitch), sq = Math.sin(p.pitch);
       // The gun moves to the middle when aiming.
       const side = 0.16 * (1 - p.ads), drop = 0.14 - 0.07 * p.ads;
-      return new this.THREE.Vector3(
-        p.x * M + c * cq * 0.6 - s * side,
-        (p.z + RH.eyeOf(p)) * M + sq * 0.6 - drop,
-        p.y * M + s * cq * 0.6 + c * side);
+      let ox = c * cq * 0.6 - s * side, oy = sq * 0.6 - drop, oz = s * cq * 0.6 + c * side;
+      // Up against a wall the muzzle would poke out the far side: pull it back to this side,
+      // so a shot never seems to start beyond the wall.
+      const g = this.game, eye = p.z + RH.eyeOf(p);
+      if (g && g.raycast3) {
+        const h = g.raycast3(p.x, p.y, eye, p.x + ox / M, p.y + oz / M, eye + oy / M);
+        if (h) { const k = Math.max(0, h.t - 0.15); ox *= k; oy *= k; oz *= k; }
+      }
+      return new this.THREE.Vector3(p.x * M + ox, eye * M + oy, p.y * M + oz);
     }
 
     // sharp: a muzzle pulse that peaks at once and drops away fast, with a flicker.
@@ -701,6 +706,7 @@
 
     consume(game) {
       const M = RH.M;
+      this.game = game;
       for (const e of game.events) {
         const x = (e.x || 0) * M, y = (e.z || 0) * M, z = (e.y || 0) * M;
         if (e.type === 'shot') {
@@ -897,7 +903,17 @@
           this.burst(this.smoke, x, 0.8, z, 30, 4, { color: 0x8a6238, size: 0.13, end: 0.09, life: 0.9, gravity: 11, floor: true });
           this.burst(this.smoke, x, 0.7, z, 8, 1.2, { color: 0x8c8274, size: 0.5, end: 1.6, life: 1.2, alpha: 0.4, drag: 2, soft: true });
         } else if (e.type === 'pickup' || e.type === 'restock') {
-          this.burst(this.glows, x, 0.7, z, 14, 1.6, { color: e.item === 'ray' ? 0xc6ff4f : e.item === 'smile' ? 0xff5a2a : 0xffd890, size: 0.06, life: 0.45, drag: 3 });
+          this.burst(this.glows, x, 0.7, z, 14, 1.6, { color: e.item === 'ray' ? 0xc6ff4f : e.item === 'smile' ? 0xff5a2a : e.item === 'boots' ? 0xb48cff : 0xffd890, size: 0.06, life: 0.45, drag: 3 });
+        } else if (e.type === 'jump' && e.boost) {
+          // Spring Boots: a violet shock ring kicked out under the feet, sparks flung down and out, a puff of air.
+          this.wave(x, y + 0.02, z, 1.6, 0.4, null, 0xb48cff);
+          this.wave(x, y + 0.04, z, 0.9, 0.28, null, 0xffffff);
+          this.light(x, y + 0.2, z, 0xa070ff, 50, 0.3);
+          for (let i = 0; i < 24; i++) {
+            const a = (i / 24) * TAU, v = rnd(2.2, 3.4);
+            this.glows.add(x + Math.cos(a) * 0.2, y + 0.05, z + Math.sin(a) * 0.2, Math.cos(a) * v, rnd(-1.6, -0.4), Math.sin(a) * v, { color: i % 3 ? 0xb48cff : 0xffffff, size: 0.07, end: 0.01, life: 0.45, drag: 3 });
+          }
+          for (let i = 0; i < 8; i++) this.smoke.add(x + rnd(-0.2, 0.2), y + 0.05, z + rnd(-0.2, 0.2), rnd(-0.9, 0.9), rnd(-0.6, -0.1), rnd(-0.9, 0.9), { color: 0xd8d0f0, size: 0.18, end: 0.7, life: 0.55, alpha: 0.25, drag: 2.5, soft: true });
         } else if (e.type === 'dash' || e.type === 'land') {
           for (let i = 0; i < 9; i++) this.smoke.add(x + rnd(-0.3, 0.3), y + 0.08, z + rnd(-0.3, 0.3), rnd(-0.8, 0.8) - (e.dx || 0), rnd(0.1, 0.4), rnd(-0.8, 0.8) - (e.dy || 0), { color: 0x6c645a, size: 0.2, end: 0.8, life: 0.7, alpha: 0.3, drag: 2, soft: true });
         }
@@ -1038,6 +1054,7 @@
 
     update(game, dt) {
       const M = RH.M;
+      this.game = game;
       let used = 0, rocket = 0, ball = 0;
       const lootUsed = { stay: 0, bottle: 0, boogie: 0, yeet: 0, bone: 0 };
       this.time = (this.time || 0) + dt;

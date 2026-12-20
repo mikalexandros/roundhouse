@@ -521,9 +521,12 @@
       // The word lies across the line of flight, readable for the one who screamed it.
       const side = { x: -fdir.y, y: fdir.x };
       const x0 = e.x + (e.nx || 0) * 8, y0 = e.y + (e.ny || 0) * 8;
+      // The sim stops the row at a wall (e.lo..e.hi along it): letters past it pile up on this side.
+      const lo = e.lo !== undefined ? e.lo : -Infinity, hi = e.hi !== undefined ? e.hi : Infinity;
       const parts = w.letters.map((L) => {
+        const at = RH.clamp(L.x / M, lo, hi);
         const p = {
-          ch: L.ch, x: x0 + (side.x * L.x) / M, y: y0 + (side.y * L.x) / M, z: e.z + rnd(-6, 6),
+          ch: L.ch, x: x0 + side.x * at, y: y0 + side.y * at, z: e.z + rnd(-6, 6),
           vx: (burst ? rnd(-1, 1) * 420 + fdir.x * 200 : rnd(-60, 60) - fdir.x * 40) + (e.nx || 0) * 120,
           vy: (burst ? rnd(-1, 1) * 420 + fdir.y * 200 : rnd(-60, 60) - fdir.y * 40) + (e.ny || 0) * 120,
           vz: burst ? rnd(150, 420) : rnd(20, 120),

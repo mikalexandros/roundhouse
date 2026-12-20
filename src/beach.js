@@ -1227,7 +1227,8 @@
       for (const o of a.statics) {
         if (o.bound) continue;
         if (o.kind === 'plank' || o.kind === 'shack') this.wall(o);
-        else if (o.kind === 'header' || (o.kind === 'sill' && o.label === 'small')) this.opening(o);
+        // A small high window is drawn once, from its head (its sill is a solid of its own).
+        else if (o.kind === 'header') this.opening(o);
       }
 
       // Exterior trim: corner boards, a skirt of lattice where the house sits on its low stilts.
@@ -1318,7 +1319,8 @@
       };
 
       if (label === 'window' || label === 'small') {
-        const y0 = (label === 'small' ? 62 : 24) * M, y1 = 100 * M;
+        // The head starts at 104, where the solid above the opening does, so no bullet slips through drawn wall.
+        const y0 = (label === 'small' ? 62 : 24) * M, y1 = 104 * M;
         slabs(0, y0);
         slabs(y1, top);
         casing(y0, y1, true);

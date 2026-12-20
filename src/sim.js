@@ -41,11 +41,11 @@
     meeuw:    { name: 'Karel', dmg: 21.85, rate: 0.5, speed: 3100, pellets: 1, ammo: 6, life: 2.4, kick: 1.6, value: 4.3, ideal: 520, hold: 15, gravity: 100, hip: 0.006, aim: 0.002, move: 0.02, bloom: 0, punch: 0.05, drift: 0.008, zoom: 0.78, adsTime: 0.16, adsMove: 0.6, head: 1.4, draw: 0.55 },
     knol:     { name: 'Knol-powerblast', dmg: 95, rate: 8, hitRate: 5, speed: 2300, pellets: 1, ammo: Infinity, life: 1.8, kick: 4.6, value: 5, ideal: 420, rocket: true, charge: 0.45, splash: 80, radius: 175, hip: 0.006, aim: 0, move: 0.01, bloom: 0, punch: 0.17, drift: 0.02, zoom: 0.7, adsTime: 0.2, adsMove: 0.65 },
   };
-  const RESPAWN = { smg: 9, ar: 11, shotgun: 11, rifle: 14, launcher: 22, ray: 30, medkit: 16, knol: 20, stay: 30, bottle: 14, yeet: 34, boogie: 18, bone: 48, meeuw: 28, smile: 36 };
+  const RESPAWN = { smg: 9, ar: 11, shotgun: 11, rifle: 14, launcher: 22, ray: 30, medkit: 16, knol: 20, stay: 30, bottle: 14, yeet: 34, boogie: 18, bone: 48, meeuw: 28, smile: 36, boots: 20 };
   // Which gun lies on a weapon spot is decided by the match's loot rotation (src/rotation.js): a roster
   // drawn per match, mirrored spots stocked alike, guns that stay put for a few refills and then move on.
   // LOOT stays as the rough overall weights, for anyone reading them.
-  const LOOT = [['smg', 24], ['ar', 20], ['shotgun', 20], ['rifle', 15], ['launcher', 10], ['bottle', 12], ['boogie', 8], ['ray', 7], ['stay', 4], ['bone', 3], ['meeuw', 4], ['yeet', 3], ['smile', 3]];
+  const LOOT = [['smg', 24], ['ar', 20], ['shotgun', 20], ['rifle', 15], ['launcher', 10], ['bottle', 12], ['boogie', 8], ['ray', 7], ['stay', 4], ['bone', 3], ['meeuw', 4], ['yeet', 3], ['smile', 3], ['boots', 8]];
   const BLIND_MAX = 3.2;
   // Two slots: each holds a weapon or nothing (nothing = the sidearm). p.weapon is the slot in hand.
   const heldType = (p) => (p.weapon ? p.weapon.type : 'pistol');
@@ -82,8 +82,15 @@
   const PICK_R = 38;
   const EYE = 64;
   const BODY = 74;
-  const JUMP = 240;
+  // A jump peaks at JUMP^2 / (2 GRAVITY) = 80.2: just over STAND_H, so anything up to 80 high (a coal
+  // heap, an earth bank, a car, a tall dune, a boat hull) can be jumped onto; taller things are walls.
+  const JUMP = 335;
   const GRAVITY = 700;
+  const STAND_H = 80;
+  // Spring Boots: the second jump in the air sets the climb to this, good for 520^2 / 1400 = 193 more.
+  // Used at the top of a normal jump that is 273 up: over the beach house ridge (249) and the base's
+  // hall roof (236); used straight off the floor still 193, over any wall top (132) onto a roof.
+  const BOOST_JUMP = 520;
   const PIT_DEPTH = 140;
 
   // ---- Stances: standing, crouched, lying flat ---------------------------------
@@ -140,6 +147,7 @@
   ];
   // Everything above fits inside this upright cylinder around the player (broad phase),
   // a full running stride with the toe out in front included, and the toes of a fighter lying flat.
+  const NO_SHOTS = [];
   const HIT_REACH = 46; // lying flat the feet reach furthest
 
   // Joint positions as [x, y, z]; accepts {x,y,z} or arrays from the skeleton module.
@@ -226,12 +234,28 @@
 
   // Nearest capsule a segment enters: {t, part, kind, x, y, z} or null.
   // inflate grows every capsule (projectile radius). Broad phase: the upright reach cylinder.
-  function hitboxRay(p, boxes, x1, y1, z1, x2, y2, z2, inflate) {
+  // game, when given, keeps a shot's slack from reaching through a wall: a part that is only grazed
+  // (the path misses the part itself) counts only if nothing solid stands between the path and it.
+  function hitboxRay(p, boxes, x1, y1, z1, x2, y2, z2, inflate, game) {
     const dx = x2 - x1, dy = y2 - y1, dz = z2 - z1;
     let best = null, bt = Infinity;
     for (const o of boxes) {
       const t = RH.segCapsule(x1, y1, z1, dx, dy, dz, o.ax, o.ay, o.az, o.bx, o.by, o.bz, o.r + inflate);
-      if (t >= 0 && t < bt) { bt = t; best = o; }
+      if (!(t >= 0 && t < bt)) continue;
+      if (game && inflate > 0) {
+        const px = x1 + dx * t, py = y1 + dy * t, pz = z1 + dz * t;
+        const ex = o.bx - o.ax, ey = o.by - o.ay, ez = o.bz - o.az, ee = ex * ex + ey * ey + ez * ez;
+        const u = ee > 1e-9 ? RH.clamp(((px - o.ax) * ex + (py - o.ay) * ey + (pz - o.az) * ez) / ee, 0, 1) : 0;
+        const qx = o.ax + ex * u - px, qy = o.ay + ey * u - py, qz = o.az + ez * u - pz;
+        const d = Math.sqrt(qx * qx + qy * qy + qz * qz);
+        if (d > o.r) {
+          // To the skin of the part, on the side facing the path.
+          const k = (d - o.r) / d;
+          const w = game.raycast3(px, py, pz, px + qx * k, py + qy * k, pz + qz * k);
+          if (w && w.t < 0.999) continue;
+        }
+      }
+      bt = t; best = o;
     }
     if (!best) return null;
     return { t: bt, part: best.part, kind: best.kind, head: best.kind === 'head', x: x1 + dx * bt, y: y1 + dy * bt, z: z1 + dz * bt };
@@ -244,7 +268,8 @@
       const d = Math.sqrt(RH.pointSegDist2(x, y, z, o.ax, o.ay, o.az, o.bx, o.by, o.bz)) - o.r;
       if (d < bd) { bd = d; bo = o; }
     }
-    return { d: Math.max(0, bd), part: bo && bo.part };
+    // Also the middle of that part, so a blast can check nothing solid is in the way.
+    return { d: Math.max(0, bd), part: bo && bo.part, x: bo ? (bo.ax + bo.bx) / 2 : x, y: bo ? (bo.ay + bo.by) / 2 : y, z: bo ? (bo.az + bo.bz) / 2 : z };
   }
 
   const blankInput = () => ({ mx: 0, my: 0, aim: 0, pitch: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false, slot1: false, slot2: false, stance: false });
@@ -291,13 +316,14 @@
       // A map without a table keeps an idle one that never turns, so readers need no checks.
       this.turntable = { angle: 0, from: 0, to: 0, state: 'idle', t: arena.turntable ? arena.turntable.period : Infinity, turns: 0 };
       this.deck = RH.deckObstacles(arena, 0);
+      this.roofs = arena.roofs || [];
       this.players = Array.from({ length: count }, (_, id) => ({
         id, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, aim: 0, pitch: 0, hp: 100, alive: false, respawn: 0, score: 0,
         weapon: null, cool: 0, charge: 0, dashT: 0, dashCd: 0, dashX: 0, dashY: 0, invuln: 0, ground: true,
         swapHeld: false, dashHeld: false, jumpHeld: false, reloadHeld: false, cycleHeld: false, ads: 0, bloom: 0, punchP: 0, punchY: 0, shots: 0, reload: 0, pistolMag: 12, blaster: false, blastCool: 0, blastTotal: 8, rewarded: false, walk: 0, stride: 0, recoil: 0, flash: 0, lastHit: -9, shotAt: -9, input: blankInput(),
         fireHeld: false, fireBuf: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null, stun: 0, blind: 0, hand: 0, dance: 0, danceLen: 0, danceMove: 0, bone: 0, boneLen: 0,
         slots: [null, null], active: 0, switchAt: -9, slot1Held: false, slot2Held: false,
-        slow: 0, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fx1: 0, fy1: 0, lag: 0,
+        slow: 0, boost: 0, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fx1: 0, fy1: 0, lag: 0,
         veh: -1, chute: 0, chuteT: 0, seatT: 0, hitBy: -1, hitByT: -99,
         bleedT: 0, bleedBy: -1, bleedTick: 0,
         stance: 0, stanceDir: 1, stanceHeld: false, low: 0, stanceN: 0,
@@ -319,7 +345,7 @@
       // A gallery in rows by kind, nearest row first: the core guns, the casual ones, the specials.
       const rows = [
         ['smg', 'ar', 'shotgun', 'rifle', 'medkit'],
-        ['launcher', 'bottle', 'boogie', 'knol'],
+        ['launcher', 'bottle', 'boogie', 'boots', 'knol'],
         ['ray', 'stay', 'meeuw', 'yeet', 'bone', 'smile'],
       ];
       const GAP = 120, ROW = 130, NEAR = 190, MIN = 100;
@@ -405,25 +431,41 @@
     raycast3(x1, y1, z1, x2, y2, z2, skip) {
       let best = null;
       const dz = z2 - z1;
-      const lists = [this.solids(), this.deck];
-      for (let l = 0; l < 2; l++) {
+      // Shot blockers (arena.shots) stop lines of fire and sight but never feet.
+      const lists = [this.solids(), this.deck, this.arena.shots || NO_SHOTS];
+      for (let l = 0; l < 3; l++) {
         const list = lists[l];
         for (let i = 0; i < list.length; i++) {
           const o = list[i];
           if (o.dead || (skip && skip.has(o))) continue;
           const h = RH.segHit(x1, y1, x2, y2, o);
-          if (!h || (best && h.t >= best.t)) continue;
+          if (!h) continue;
           const z = z1 + dz * h.t, lo = o.base > 0 ? o.base : -Infinity;
-          if (z <= o.height && z >= lo) { best = { t: h.t, nx: h.nx, ny: h.ny, o }; continue; }
-          // Passing over or under: a falling line can still land on the top, a rising one
-          // can strike the underside of something raised (a lintel).
+          let c = z <= o.height && z >= lo ? { t: h.t, nx: h.nx, ny: h.ny, o } : null;
+          // Through the top or the bottom: a falling line can land on the top, a rising one can
+          // strike the underside of something raised (a lintel). Checked even when a side is hit:
+          // a line that starts above the thing (a long step) meets the top before the far side.
           const face = dz < 0 ? o.height : dz > 0 && o.base > 0 ? o.base : null;
-          if (face === null) continue;
-          const t = (face - z1) / dz;
-          if (t < 0 || t > 1 || (best && t >= best.t)) continue;
-          const px = x1 + (x2 - x1) * t, py = y1 + (y2 - y1) * t;
-          if (o.circle ? RH.hypot(px - o.x, py - o.y) <= o.r : RH.pointInPts(px, py, o.pts)) best = { t, nx: 0, ny: 0, o, top: dz < 0, under: dz > 0 };
+          if (face !== null) {
+            const t = (face - z1) / dz;
+            if (t >= 0 && t <= 1 && (!c || t < c.t)) {
+              const px = x1 + (x2 - x1) * t, py = y1 + (y2 - y1) * t;
+              if (o.circle ? RH.hypot(px - o.x, py - o.y) <= o.r : RH.pointInPts(px, py, o.pts)) c = { t, nx: 0, ny: 0, o, top: dz < 0, under: dz > 0 };
+            }
+          }
+          if (c && (!best || c.t < best.t)) best = c;
         }
+      }
+      // Pitched roofs are thin sheets: a line through one stops on it, from above (top) or below.
+      const roofs = this.roofs || NO_SHOTS;
+      for (let i = 0; i < roofs.length; i++) {
+        const r = roofs[i], k = (r.h1 - r.h0) / (r.y1 - r.y0), dy = y2 - y1;
+        const f0 = z1 - (r.h0 + k * (y1 - r.y0)), fd = dz - k * dy;
+        if (fd > -1e-9 && fd < 1e-9) continue;
+        const t = -f0 / fd;
+        if (t < 0 || t > 1 || (best && t >= best.t)) continue;
+        if (RH.roofTop(r, x1 + (x2 - x1) * t, y1 + dy * t) === null) continue;
+        best = { t, nx: 0, ny: 0, o: null, roof: r, top: f0 > 0, under: f0 <= 0 };
       }
       if (dz < 0) {
         const level = this.floorBelow(x2, y2);
@@ -490,7 +532,7 @@
       }
       p.x = spot.x; p.y = spot.y; p.z = 0; p.vx = p.vy = p.vz = 0; p.ground = true;
       p.hp = 100; p.alive = true; p.weapon = null; p.slots = [null, null]; p.active = 0; p.cool = 0.2; p.charge = 0;
-      p.slow = 0; p.linkT = 0; p.linkBy = -1; p.linkHits = 0; p.flyT = 0;
+      p.slow = 0; p.boost = 0; p.linkT = 0; p.linkBy = -1; p.linkHits = 0; p.flyT = 0;
       p.dashT = 0; p.dashCd = 0; p.invuln = 1.4; p.flash = 0; p.recoil = 0;
       p.ads = 0; p.bloom = 0; p.punchP = 0; p.punchY = 0; p.shots = 0; p.reload = 0; p.pistolMag = WEAPONS.pistol.mag;
       p.blaster = false; p.blastCool = 0; p.blastTotal = 8;
@@ -680,7 +722,8 @@
       }
       p.dashHeld = inp.dash;
 
-      if (inp.jump && !p.jumpHeld) p.jumpBuf = JUMP_BUFFER;
+      const jumpPress = !!inp.jump && !p.jumpHeld;
+      if (jumpPress) p.jumpBuf = JUMP_BUFFER;
       else p.jumpBuf = Math.max(0, p.jumpBuf - dt);
       p.jumpHeld = !!inp.jump;
       p.coyote = p.ground ? COYOTE : Math.max(0, p.coyote - dt);
@@ -693,6 +736,12 @@
         p.vz = JUMP; p.ground = false; p.jumpBuf = 0; p.coyote = 0;
         this.emit('jump', { x: p.x, y: p.y, z: p.z, id: p.id });
         this.noise(p.x, p.y, p.id, 420);
+      } else if (jumpPress && p.boost > 0 && !p.ground && p.vz > -240 && !stunned && !flat && !p.chute) {
+        // Spring Boots: a fresh press in the air spends the one charge on a big second jump. Not when
+        // dropping fast: a press just before landing (a normal jump, buffered) must not waste it.
+        p.boost = 0; p.vz = BOOST_JUMP; p.jumpBuf = 0; p.coyote = 0;
+        this.emit('jump', { x: p.x, y: p.y, z: p.z, id: p.id, boost: true });
+        this.noise(p.x, p.y, p.id, 640);
       }
 
       if (p.dashT > 0) {
@@ -840,18 +889,30 @@
       p.shots++;
     }
 
-    // Low cover can be jumped onto; everything taller is a wall.
+    // Anything up to STAND_H high can be jumped onto; taller things are walls from the side but floors
+    // from above: feet within 6 of the top (where collide stops pushing) land on it (a wall
+    // top, a container, a roof reached with the Spring Boots).
     fall(p, dt) {
       let floor = 0, ceiling = Infinity;
       for (const o of this.solids()) {
         if (o.dead) continue;
         const raised = o.base > 0 && o.base >= p.z + bodyOf(p) - 8;
-        if (!raised && (o.height > p.z + 8 || o.height > 44)) continue;
+        if (!raised && (o.height > p.z + 8 || (o.height > STAND_H && p.z < o.height - 6))) continue;
         const b = o.bbox;
         if (p.x < b[0] || p.x > b[2] || p.y < b[1] || p.y > b[3]) continue;
         if (!(o.circle ? RH.hypot(p.x - o.x, p.y - o.y) < o.r : RH.pointInPts(p.x, p.y, o.pts))) continue;
         if (raised) ceiling = Math.min(ceiling, o.base);
         else floor = Math.max(floor, o.height);
+      }
+      let slope = false;
+      // Pitched roofs (the beach house, the boathouses): a floor for feet on, over or just into the slope
+      // (walking or jumping up it), a ceiling for anyone well under it (so nobody hops up through it from a
+      // wardrobe); a body that rises in past the edge nearly level with it passes on and lands on top.
+      for (const r of this.roofs) {
+        const top = RH.roofTop(r, p.x, p.y);
+        if (top === null) continue;
+        if (p.z >= top - 20) { if (top >= floor) { floor = top; slope = true; } }
+        else if (p.z <= top - 34) ceiling = Math.min(ceiling, top - 4);
       }
       p.vz -= GRAVITY * dt;
       p.z += p.vz * dt;
@@ -863,6 +924,9 @@
           this.noise(p.x, p.y, p.id, 380);
         }
         p.z = floor; p.vz = 0; p.ground = true;
+      } else if (slope && p.ground && p.vz <= 0 && p.z - floor <= 8) {
+        // Walking down a roof the feet keep to the slope instead of hopping down it.
+        p.z = floor; p.vz = 0;
       } else if (p.z > floor + 1) p.ground = false;
     }
 
@@ -878,12 +942,28 @@
             if (o.move && !o.dead && o.height > p.z + 6 && !(o.base >= top) && RH.pushOut(p, R, o)) hit = true;
           }
         }
+        for (const r of this.roofs) if (r.gables && this.gablePush(p, r, R, top)) hit = true;
         if (this.vehPush && this.vehPush(p)) hit = true;
         if (RH.pitPush(this.arena.turntable, p, this.turntable.angle)) hit = true;
         p.x = RH.clamp(p.x, -hw, hw);
         p.y = RH.clamp(p.y, -hh, hh);
         if (!hit) break;
       }
+    }
+
+    // The triangle of a roof's end wall above the 132-high wall itself: a wall for a body up there that
+    // is not yet over the roof (rising past a gable with the Spring Boots, or inside under the rafters).
+    gablePush(p, r, R, top) {
+      if (p.y < r.y0 || p.y > r.y1 || top <= 132) return false;
+      const t = r.h0 + ((r.h1 - r.h0) * (p.y - r.y0)) / (r.y1 - r.y0);
+      if (p.z >= t - 20) return false;
+      for (const gx of r.gables) {
+        const d = p.x - gx;
+        if (Math.abs(d) >= R) continue;
+        p.x = gx + (d < 0 ? -R : R);
+        return true;
+      }
+      return false;
     }
 
     separatePlayers() {
@@ -1144,7 +1224,7 @@
       if (!h) return null;
       const top = t.z + BODY + 6 + inflate, bottom = t.z - 3 - inflate;
       if ((z1 > top && z2 > top) || (z1 < bottom && z2 < bottom)) return null;
-      return hitboxRay(t, this.hitboxes(t), x1, y1, z1, x2, y2, z2, inflate);
+      return hitboxRay(t, this.hitboxes(t), x1, y1, z1, x2, y2, z2, inflate, this);
     }
 
     fireBeam(p, w) {
@@ -1264,9 +1344,10 @@
         } else if (b.type === 'meeuw') {
           // A hit word bursts into flying letters; a miss drops to the floor and lies there flapping.
           if (hit.player || hit.veh) this.emit('kaahhit', { x: hx, y: hy, z: hz, n: b.n, a: Math.atan2(b.vy, b.vx), id: hit.player ? hit.player.id : -1 });
-          else this.dropKaah({ x: hx, y: hy, z: hz, n: b.n, a: Math.atan2(b.vy, b.vx), nx: hit.nx || 0, ny: hit.ny || 0, up: !hit.o || !!hit.top }, b.owner);
+          // Under a roof the word drops from just below it, so it falls to the floor inside, not onto the roof.
+          else this.dropKaah({ x: hx, y: hy, z: hit.under && hit.roof ? hz - 10 : hz, n: b.n, a: Math.atan2(b.vy, b.vx), nx: hit.nx || 0, ny: hit.ny || 0, up: hit.roof ? !!hit.top : !hit.o || !!hit.top }, b.owner);
         } else if (!hit.player) {
-          this.emit('impact', { x: hx, y: hy, z: hz, nx: hit.nx || 0, ny: hit.ny || 0, up: hit.veh ? false : !hit.o || hit.top, kind: hit.veh ? 'vehicle' : hit.o ? hit.o.kind : 'floor', deck: !!(hit.o && hit.o.deck) });
+          this.emit('impact', { x: hx, y: hy, z: hz, nx: hit.nx || 0, ny: hit.ny || 0, up: hit.veh ? false : hit.roof ? !!hit.top : !hit.o || hit.top, kind: hit.veh ? 'vehicle' : hit.o ? hit.o.kind : hit.roof ? 'plank' : 'floor', deck: !!(hit.o && hit.o.deck) });
         }
       }
     }
@@ -1282,7 +1363,9 @@
         // Distance to the nearest part of the body, not to its middle.
         const near = hitboxDist(this.hitboxes(p), x, y, z), d = near.d;
         if (d > radius) continue;
-        if (d > 22 && !this.clear3(x, y, z + 2, p.x, p.y, p.z + 40)) continue;
+        // A wall between the blast and the body shields it, however close (only a blast right on
+        // the skin skips the check). Seen if the middle of the body, the head or the nearest part is.
+        if (d > 4 && !this.clear3(x, y, z + 2, p.x, p.y, p.z + 40) && !this.clear3(x, y, z + 2, p.x, p.y, p.z + eyeOf(p)) && !this.clear3(x, y, z + 2, near.x, near.y, near.z)) continue;
         const k = 1 - 0.65 * (d / radius);
         p.vx += (dx / flat) * (power ? 900 : 420) * k; p.vy += (dy / flat) * (power ? 900 : 420) * k;
         p.vz += (power ? 260 : 170) * k; p.ground = false;
@@ -1306,11 +1389,18 @@
     // was drawn. Anyone but the one who screamed it who steps on or brushes the letters is nipped.
     dropKaah(e, owner) {
       e.life = KAAH_FLOOR.life;
-      this.emit('kaahdrop', e);
       const x = e.x + (e.nx || 0) * 8, y = e.y + (e.ny || 0) * 8;
       const down = this.raycast3(x, y, e.z + 4, x, y, e.z - 3000);
       const z = down ? e.z + 4 - 3004 * down.t : this.floorBelow(x, y);
-      (this.kaahs || (this.kaahs = [])).push({ x, y, z, a: e.a, half: kaahReach(e.n), t: KAAH_FLOOR.life, tick: 0, owner });
+      // The row stops at the first wall either way: no letters (and no bites) on the far side.
+      const half = kaahReach(e.n), sx = -Math.sin(e.a), sy = Math.cos(e.a);
+      const reach = (dir) => {
+        const h = this.raycast3(x, y, z + 8, x + sx * half * dir, y + sy * half * dir, z + 8);
+        return h ? Math.max(0, h.t * half - 6) : half;
+      };
+      e.lo = -reach(-1); e.hi = reach(1);
+      this.emit('kaahdrop', e);
+      (this.kaahs || (this.kaahs = [])).push({ x, y, z, a: e.a, half, lo: e.lo, hi: e.hi, t: KAAH_FLOOR.life, tick: 0, owner });
     }
 
     stepKaahs(dt) {
@@ -1328,8 +1418,9 @@
         for (const p of this.players) {
           if (!p.alive || p.id === k.owner || p.flyT > 0 || p.veh >= 0 || p.z > k.z + 34 || p.z < k.z - 20) continue;
           const rx = p.x - k.x, ry = p.y - k.y;
-          const along = RH.clamp(rx * sx + ry * sy, -k.half, k.half);
+          const along = RH.clamp(rx * sx + ry * sy, k.lo, k.hi);
           if (RH.hypot(rx - sx * along, ry - sy * along) > RH.PLAYER_R + KAAH_FLOOR.r) continue;
+          if (!this.clear3(k.x + sx * along, k.y + sy * along, k.z + 8, p.x, p.y, p.z + 8)) continue;
           this.hurt(p, KAAH_FLOOR.dmg, k.owner, 0, 0, 'kaahfloor', false, { part: 'torso', x: p.x, y: p.y, z: p.z + 12 });
         }
       }
@@ -1467,7 +1558,7 @@
         const ex = p.x, ey = p.y, ez = p.z + eyeOf(p) * 0.6;
         const d = Math.sqrt((ex - x) * (ex - x) + (ey - y) * (ey - y) + (ez - bz) * (ez - bz));
         if (d > w.danceR) continue;
-        if (d > 40 && !this.clear3(x, y, bz, ex, ey, ez)) continue;
+        if (d > 8 && !this.clear3(x, y, bz, ex, ey, ez)) continue;
         this.startDance(p, w.dance + this.rand() * (w.danceMax - w.dance), owner);
       }
     }
@@ -1512,7 +1603,7 @@
         const ex = p.x, ey = p.y, ez = p.z + eyeOf(p);
         const d = Math.sqrt((ex - x) * (ex - x) + (ey - y) * (ey - y) + (ez - z) * (ez - z));
         if (d > w.flash) continue;
-        if (d > 50 && !this.clear3(x, y, z, ex, ey, ez)) continue;
+        if (d > 8 && !this.clear3(x, y, z, ex, ey, ez)) continue;
         // Looking towards it: full flash. Facing away still catches some of it.
         const fx = (x - ex) / (d || 1), fy = (y - ey) / (d || 1);
         const facing = Math.cos(p.aim) * fx + Math.sin(p.aim) * fy;
@@ -1581,7 +1672,7 @@
       }
       p.chute = 0;
       p.alive = false;
-      p.charge = 0; p.reload = 0; p.ads = 0;
+      p.charge = 0; p.reload = 0; p.ads = 0; p.boost = 0;
       p.respawn = RESPAWN_TIME;
       // The gun in hand falls; the Knol never does.
       if (p.weapon && p.weapon.ammo > 0 && p.weapon.type !== 'knol') this.drop(p.x, p.y, p.weapon);
@@ -1622,6 +1713,13 @@
         if (k.item === 'medkit') {
           if (p.hp >= 100) continue;
           p.hp = Math.min(100, p.hp + 50);
+          this.take(k, p);
+          continue;
+        }
+        // Spring Boots: no slot, one charge of a big second jump in the air. One at a time.
+        if (k.item === 'boots') {
+          if (p.boost > 0) continue;
+          p.boost = 1;
           this.take(k, p);
           continue;
         }
@@ -1704,5 +1802,5 @@
     }
   }
 
-  Object.assign(RH, { kaahReach, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, LOOT, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, PIT_DEPTH, LIMB_MULT, eyeOf, bodyOf, STANCE_EYE, STANCE_BODY, STANCE_SPEED, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
+  Object.assign(RH, { kaahReach, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, LOOT, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, STAND_H, BOOST_JUMP, PIT_DEPTH, LIMB_MULT, eyeOf, bodyOf, STANCE_EYE, STANCE_BODY, STANCE_SPEED, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
 })(globalThis.RH = globalThis.RH || {});

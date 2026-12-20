@@ -380,6 +380,8 @@
       if (see && skill.hop && me.ground && RH.hypot(seen.x - me.x, seen.y - me.y) < 330 && this.rand() < dt * 0.6 * skill.hop) inp.jump = true;
       // On a long run with nothing about, the odd hop, as people do.
       if (!seen.alive && me.ground && RH.hypot(move[0], move[1]) > 0.8 && this.rand() < dt * 0.1 * (0.4 + skill.hop)) inp.jump = true;
+      // Spring Boots: now and then, at the top of a hop in a fight, the charge goes on a vault over the other's aim.
+      if (me.boost > 0 && see && !me.ground && !me.jumpHeld && Math.abs(me.vz) < 60 && this.rand() < dt * 3 * (0.3 + (skill.hop || 0))) inp.jump = true;
 
       this.shoot(me, foe, seen, see, move, dt);
       this.useSwap(me);
@@ -662,6 +664,9 @@
           gain = ((100 - hp) / 100) * 6 - 0.6;
         } else if (k.item === 'knol') {
           gain = RH.hasType(me, 'knol') ? 0 : 3.2;
+        } else if (k.item === 'boots') {
+          // Spring Boots: one charge at a time, so worth the walk only without one.
+          gain = me.boost > 0 ? 0 : 1.1;
         } else if (k.item === 'smile') {
           // A Smile Dog fights for whoever takes it; one at heel already makes another worth less.
           const dog = (game.pets || []).find((d) => d.owner === me.id);
@@ -1271,7 +1276,7 @@
         const heldP = held.type === 'knol' ? Infinity : this.power(held.type, held.ammo);
         const otherP = other && other.type !== 'knol' ? this.power(other.type, other.ammo) : Infinity;
         for (const k of this.game.pickups) {
-          if (!k.active || k.gone || k.item === 'medkit' || k.item === 'smile' || RH.hasType(me, k.item)) continue;
+          if (!k.active || k.gone || k.item === 'medkit' || k.item === 'smile' || k.item === 'boots' || RH.hasType(me, k.item)) continue;
           if (RH.hypot(k.x - me.x, k.y - me.y) > RH.PICK_R) continue;
           const gain = k.item === 'knol' ? 5 : this.power(k.item, k.ammo == null ? RH.WEAPONS[k.item].ammo : k.ammo);
           if (gain > heldP + 0.25) want = true;
