@@ -23,11 +23,16 @@ const shots = {};
 for (const m of MAPS) if (fs.existsSync(path.join(root, `assets/load-${m}.jpg`))) shots[m] = dataUrl(`assets/load-${m}.jpg`);
 const files = ['geom', 'skeleton', 'arena', 'rotation', 'sim', 'hazards', 'vehicles', 'nav', 'bot', 'vehbot', 'leader', 'smile', 'art', 'world', 'beach', 'basemap', 'props', 'knol', 'loot', 'meeuw', 'models', 'keyart', 'vehmodels', 'body', 'statue', 'fx', 'haunt', 'bones', 'shadowcache', 'view', 'vehview', 'hud', 'vehhud', 'audio', 'vehaudio', 'smileview', 'leaderview', 'net', 'wheel', 'touch', 'game'];
 const code = files.map((f) => read(`src/${f}.js`));
-const data = `(globalThis.RH = globalThis.RH || {}).LAYOUTS = ${JSON.stringify(layouts).replace(/</g, '\\u003c')};\nglobalThis.RH.LAYOUT = globalThis.RH.LAYOUTS.roundhouse;\nglobalThis.RH.LOGO_URL = 'data:image/png;base64,${fs.readFileSync(path.join(root, 'assets/kp.png')).toString('base64')}';\nglobalThis.RH.WOLF_URL = '${dataUrl('assets/wolf.png')}';\nglobalThis.RH.STAY_URL = '${stayFile ? dataUrl(stayFile) : ''}';\nglobalThis.RH.LOAD_SHOTS = ${JSON.stringify(shots)};`;
-const scripts = [data, ...code].map((s) => `<script>\n${s}</script>`).join('\n');
-const html = read('src/page.html').replace('<!--SCRIPTS-->', () => scripts);
+const data = `(globalThis.RH = globalThis.RH || {}).LAYOUTS = ${JSON.stringify(layouts).replace(/</g, '\\u003c')};\nglobalThis.RH.LAYOUT = globalThis.RH.LAYOUTS.roundhouse;\nglobalThis.RH.LOGO_URL = 'data:image/png;base64,${fs.readFileSync(path.join(root, 'assets/kp.png')).toString('base64')}';\nglobalThis.RH.WOLF_URL = '${dataUrl('assets/wolf.png')}';\nglobalThis.RH.STAY_URL = '${stayFile ? dataUrl(stayFile) : ''}';`;
+// Between the parts a one-line script moves the loading bar on (the browser can paint between scripts).
+const step = (i, n, label) => `<script>globalThis.RH && RH.bootStep && RH.bootStep(${(0.1 + 0.5 * i / n).toFixed(3)}${label ? `, ${JSON.stringify(label)}` : ''})</script>`;
+const LABELS = { geom: 'Reading the rules', sim: 'Loading the rules', bot: 'Training the bots', art: 'Mixing the paint', world: 'Drawing the yard', beach: 'Drawing the beach', basemap: 'Drawing the base', models: 'Carving the guns', body: 'Dressing the fighters', fx: 'Packing the sparks', audio: 'Tuning the sound', game: 'Almost there' };
+const scripts = [`<script>\n${data}</script>`, step(0, 1, 'Unpacking')].concat(code.map((s, i) => `<script>\n${s}</script>\n${step(i + 1, code.length, LABELS[files[i + 1]])}`)).join('\n');
+// The loading screen's own script, with the map stills, runs before anything else.
+const boot = `<script>\n(globalThis.RH = globalThis.RH || {}).LOAD_SHOTS = ${JSON.stringify(shots)};\n${read('src/boot.js')}</script>`;
+const html = read('src/page.html').replace('<!--BOOT-->', () => boot).replace('<!--SCRIPTS-->', () => scripts);
 // Parsing each script here catches syntax errors before the page is published.
-code.forEach((s, i) => { try { new Function(s); } catch (e) { console.error(`src/${files[i]}.js: ${e.message}`); process.exit(1); } });
+[read('src/boot.js')].concat(code).forEach((s, i) => { try { new Function(s); } catch (e) { console.error(`src/${i ? files[i - 1] : 'boot'}.js: ${e.message}`); process.exit(1); } });
 fs.writeFileSync(path.join(root, outFile), html);
 // GitHub Pages serves index.html at the site root.
 if (outFile === 'roundhouse.html') fs.writeFileSync(path.join(root, 'index.html'), html);
