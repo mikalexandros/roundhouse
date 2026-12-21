@@ -406,6 +406,31 @@
     };
   }
 
+  // Sawn timber with no joints in it. age: how silvered, split and dirty it has got (0..1).
+  function timber(base, age) {
+    return (g, r, S, h) => {
+      const fib = noise(S, 2, 56, r, 4), band = noise(S, 2, 9, r, 3), wx = noise(S, 4, 5, r, 4);
+      box(g, 0, 0, S, S, rgb(base));
+      box(h, 0, 0, S, S, '#909090');
+      pixels(g, S, (d, i) => {
+        scale(d, i, 0.62 + fib[i] * 0.5 + band[i] * 0.28);
+        mixTo(d, i, [112, 106, 95], smooth(0.42, 0.8, wx[i]) * age * 0.75);
+        if (fib[i] < 0.34) mixTo(d, i, [30, 21, 14], (0.34 - fib[i]) * 2.6);
+      });
+      pixels(h, S, (d, i) => { const v = 90 + fib[i] * 130, o = i * 4; d[o] = d[o + 1] = d[o + 2] = v; });
+      for (let k = 0; k < 5; k++) {
+        // Knots, the grain parting round them.
+        const x = r() * S, y = r() * S, q = 3 + r() * 5;
+        g.save(); g.translate(x, y); g.scale(1.9, 1);
+        for (let j = 4; j > 0; j--) ring(g, 0, 0, q + j * 2.2, 'rgba(44,28,16,.22)', 1.2);
+        disc(g, 0, 0, q, 'rgba(50,30,17,.8)'); disc(g, 0, 0, q * 0.45, 'rgba(24,14,8,.7)');
+        g.restore();
+      }
+      for (let k = 0; k < 4 + age * 10; k++) { const x = r() * S, y = r() * S, n = 6 + r() * 12, st = k + 7; wander(g, RH.rng(st), x, y, 0, n, 8, 0.12, 'rgba(14,9,6,.7)', 0.8 + r()); wander(h, RH.rng(st), x, y, 0, n, 8, 0.12, '#303030', 1.4); }
+      grain(g, r, S, 500, ['rgba(0,0,0,.2)', 'rgba(210,190,150,.12)'], 9, 1);
+    };
+  }
+
   // Riveted plate. base: paint, rust: how far it has gone (0..1).
   function metal(base, rust, plates) {
     return (g, r, S, h) => {
@@ -485,6 +510,10 @@
         if (e > 0) mixTo(d, i, [196, 190, 176], e * 0.35);
       });
     },
+    // Solid timber, the grain along u: for boards, posts and sleepers cut one at a time (src/stock.js).
+    pine: timber([152, 122, 84], 0.5),
+    pineDark: timber([104, 78, 52], 0.4),
+    sleeper: timber([64, 50, 40], 0.75),
     plankRed: planks([128, 44, 30], [96, 78, 60]),
     plankBrown: planks(null, [86, 66, 48]),
     plankGreen: planks([66, 84, 62], [96, 82, 64]),
@@ -671,6 +700,9 @@
   const FINISH = {
     brick: { size: 512, rough: 0.92, bump: 1.4 },
     arch: { size: 512, rough: 0.88, bump: 1.2 },
+    pine: { size: 256, rough: 0.86, bump: 1.1 },
+    pineDark: { size: 256, rough: 0.84, bump: 1.1 },
+    sleeper: { size: 256, rough: 0.92, bump: 1.6 },
     plankRed: { size: 512, rough: 0.86, bump: 1.6 },
     plankBrown: { size: 512, rough: 0.9, bump: 1.6 },
     plankGreen: { size: 512, rough: 0.86, bump: 1.6 },
@@ -831,16 +863,30 @@
 
   // hue: optional colour for a special item's pad.
   function pad(ray, hue) {
-    const c = canvas(256, 256), g = c.getContext('2d');
+    // Painted ring on the floor, stencilled: a heavy outer band with notches, a dial of ticks, chevrons pointing in,
+    // the paint scuffed where people have run across it.
+    const S = 512, m = S / 2, c = canvas(S, S), g = c.getContext('2d'), r = RH.rng(ray ? 91 : 90);
     const col = hue || (ray ? '#c6ff4f' : '#e8dfc4');
-    ring(g, 128, 128, 112, col, 10);
-    g.globalAlpha = 0.5;
-    ring(g, 128, 128, 92, col, 3);
+    const gr = g.createRadialGradient(m, m, 90, m, m, 230);
+    g.globalAlpha = 0.28; gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, col); g.fillStyle = gr; g.beginPath(); g.arc(m, m, 218, 0, TAU); g.fill();
     g.globalAlpha = 1;
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * TAU;
-      line(g, 128 + Math.cos(a) * 94, 128 + Math.sin(a) * 94, 128 + Math.cos(a) * 110, 128 + Math.sin(a) * 110, col, 7);
+    ring(g, m, m, 226, col, 15);
+    g.globalAlpha = 0.75; ring(g, m, m, 210, col, 3);
+    g.globalAlpha = 0.55; ring(g, m, m, 178, col, 4);
+    g.globalAlpha = 0.95;
+    for (let i = 0; i < 72; i++) {
+      const a = (i / 72) * TAU, big = i % 6 === 0;
+      line(g, m + Math.cos(a) * (big ? 186 : 197), m + Math.sin(a) * (big ? 186 : 197), m + Math.cos(a) * 208, m + Math.sin(a) * 208, col, big ? 11 : 3);
     }
+    for (let i = 0; i < 4; i++) {
+      g.save(); g.translate(m, m); g.rotate((i / 4) * TAU + TAU / 8);
+      for (const k of [0, 1]) { g.globalAlpha = 0.9 - k * 0.4; g.lineWidth = 9; g.strokeStyle = col; g.beginPath(); g.moveTo(-20, -164 + k * 20); g.lineTo(0, -148 + k * 20); g.lineTo(20, -164 + k * 20); g.stroke(); }
+      g.restore();
+    }
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i < 520; i++) { const a = r() * TAU, d = 140 + r() * 96; g.fillStyle = `rgba(0,0,0,${0.12 + r() * 0.5})`; g.save(); g.translate(m + Math.cos(a) * d, m + Math.sin(a) * d); g.rotate(r() * 3); g.fillRect(0, 0, 2 + r() * 13, 0.8 + r() * 2.4); g.restore(); }
+    g.globalCompositeOperation = 'source-over';
     return c;
   }
 
@@ -887,6 +933,9 @@
           '  diffuseColor.rgb *= 1.0 + (wthrK - 0.5) * ' + f(o.amp * 2) + ';',
           '  float lift = (vWthr.y - ' + f(o.y0) + ') / ' + f(o.gh) + ';',
           '  wthrG = clamp((1.0 - smoothstep(0.0, 1.0, lift + (n2 - 0.5) * 0.5)) * (0.55 + n1 * 0.9), 0.0, 1.0);',
+          // Close up the painted tile runs out of pixels: a fine grain takes over, gone again before it could shimmer.
+          '  vec2 gq = q * ' + f(34 / o.scale) + '; float gf = clamp(1.0 - max(fwidth(gq.x), fwidth(gq.y)) * 1.1, 0.0, 1.0);',
+          '  if (gf > 0.0) diffuseColor.rgb *= 1.0 + ((wthrV(gq) * 0.55 + wthrV(gq * 2.7 + 5.3) * 0.45) - 0.5) * 0.34 * gf;',
           '  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(' + o.tint.map(f).join(',') + '), wthrG * ' + f(o.grime) + '); }',
         ].join('\n'))
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * (1.0 + (wthrK - 0.5) * ' + f(o.rough * 2) + ') - wthrG * ' + f(o.grime * 0.12) + ', 0.04, 1.0);');
@@ -897,11 +946,92 @@
     return material;
   }
 
+  // Plain one-colour materials (iron, painted trim, rubber) get a surface of their own in the shader: broad
+  // uneven tone, rain streaks down upright faces, dust on top ones, fine grain and small knocks that show the
+  // stuff underneath, and a roughness that follows them. It lives in the object's own space, so moving parts
+  // carry it along, and every such material shares one of two programs (metal or not).
+  function detail(material) {
+    if (!material || !material.isMeshStandardMaterial || material.map || material.transparent || material.userData.weathered || material.userData.detailed) return material;
+    if (material.roughness < 0.15 || material.vertexColors || material.normalMap) return material;
+    const metal = material.metalness >= 0.3;
+    const prev = material.onBeforeCompile, prevKey = material.customProgramCacheKey;
+    material.userData.detailed = true;
+    material.onBeforeCompile = (sh, renderer) => {
+      if (prev) prev.call(material, sh, renderer);
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vWthr; varying vec3 vWthrN;')
+        .replace('#include <project_vertex>', [
+          '#include <project_vertex>',
+          '{ vec4 wq = vec4(transformed, 1.0); vec3 wn = objectNormal;',
+          '#ifdef USE_INSTANCING',
+          '  wq = instanceMatrix * wq; wn = mat3(instanceMatrix) * wn;',
+          '#endif',
+          '  vWthr = wq.xyz; vWthrN = wn; }',
+        ].join('\n'));
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vWthrN;\n' + WEATHER_GLSL)
+        .replace('#include <map_fragment>', [
+          '#include <map_fragment>',
+          'float dtlK, dtlC = 0.0;',
+          '{ vec3 dn = abs(normalize(vWthrN));',
+          // The plane the face lies closest to.
+          '  vec2 q = dn.y > 0.7 ? vWthr.xz : dn.x > dn.z ? vWthr.zy : vWthr.xy;',
+          '  float up = smoothstep(0.6, 0.95, normalize(vWthrN).y);',
+          '  float n1 = wthrV(q * 2.6 + 11.0) * 0.6 + wthrV(q * 7.3 + 3.0) * 0.4;',
+          '  float st = dn.y > 0.7 ? 0.5 : wthrV(vec2(q.x * 21.0, q.y * 1.7) + 5.0);',
+          '  dtlK = n1 * 0.62 + st * 0.38;',
+          '  diffuseColor.rgb *= 0.86 + dtlK * 0.3;',
+          '  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.8 + vec3(0.03, 0.026, 0.02), up * n1 * 0.6);',
+          '  vec2 gq = q * 60.0; float gf = clamp(1.0 - max(fwidth(gq.x), fwidth(gq.y)) * 1.1, 0.0, 1.0);',
+          '  if (gf > 0.0) {',
+          '    float g1 = wthrV(gq), g2 = wthrV(gq * 0.43 + 9.0);',
+          '    diffuseColor.rgb *= 1.0 + (g1 - 0.5) * 0.2 * gf;',
+          '    dtlC = smoothstep(0.8, 0.86, g2 * 0.8 + n1 * 0.32) * gf;',
+          metal ? '    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.095, 0.045) + diffuseColor.rgb * 0.25, dtlC * 0.55);'
+            : '    diffuseColor.rgb *= 1.0 - dtlC * 0.35;',
+          '  } }',
+        ].join('\n'))
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * (0.8 + dtlK * 0.4) + dtlC * 0.2, 0.05, 1.0);');
+    };
+    const key = 'dtl' + (metal ? 'm' : 'd');
+    material.customProgramCacheKey = () => (prevKey ? prevKey.call(material) : '') + key;
+    material.needsUpdate = true;
+    return material;
+  }
+
+  // Leaves and grass on crossed cards, whose normals point up like the ground's: three.js turns a normal round on
+  // the back of a card, which lit half of every clump from below and left it black. Both sides now light alike.
+  function leafLight(material) {
+    const prev = material.onBeforeCompile, prevKey = material.customProgramCacheKey;
+    material.onBeforeCompile = (sh, renderer) => {
+      if (prev) prev.call(material, sh, renderer);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n  normal *= faceDirection;\n#endif');
+    };
+    material.customProgramCacheKey = () => (prevKey ? prevKey.call(material) : '') + 'leaf';
+    material.userData.detailed = true;
+    return material;
+  }
+
+  // Consignment marks for the crates: stencilled by hand and half rubbed off.
+  function consign() {
+    const c = canvas(256, 128), g = c.getContext('2d'), r = RH.rng(512);
+    g.fillStyle = 'rgba(22,16,11,.86)'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = `800 40px ${STENCIL}`; g.fillText('L.M.S. STORES', 128, 40, 236);
+    g.font = `800 26px ${STENCIL}`; g.fillText('SPARES  No 4   2 CWT', 128, 82, 230);
+    g.fillStyle = 'rgba(120,30,20,.8)'; for (const x of [24, 232]) poly(g, [[x, 100], [x - 10, 116], [x + 10, 116]], 'rgba(120,30,20,.8)');
+    g.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(0,0,0,${0.2 + r() * 0.8})`; g.fillRect(r() * 256, r() * 128, 1 + r() * 7, 0.6 + r() * 1.6); }
+    return c;
+  }
+
   // How each yard surface weathers (see weather); missing means left alone.
   const WEATHERING = {
     brick: { amp: 0.17, scale: 0.28, grime: 0.5, gh: 1.4, tint: [0.55, 0.5, 0.46], rough: 0.12 },
     arch: { amp: 0.12, scale: 0.28, grime: 0.3, gh: 1.4 },
     concrete: { amp: 0.16, scale: 0.4, grime: 0.42, gh: 0.9, tint: [0.6, 0.58, 0.52] },
+    pine: { amp: 0.14, scale: 0.6, grime: 0.35, gh: 0.6, tint: [0.6, 0.52, 0.44] },
+    pineDark: { amp: 0.14, scale: 0.6, grime: 0.3, gh: 0.6, tint: [0.6, 0.52, 0.44] },
+    sleeper: { amp: 0.16, scale: 0.6, grime: 0.3, gh: 0.5, tint: [0.6, 0.52, 0.44] },
     plankRed: { amp: 0.15, scale: 0.45, grime: 0.42, gh: 1.0, tint: [0.55, 0.48, 0.42] },
     plankBrown: { amp: 0.15, scale: 0.45, grime: 0.36, gh: 0.9, tint: [0.6, 0.52, 0.44] },
     plankGreen: { amp: 0.15, scale: 0.45, grime: 0.42, gh: 1.0, tint: [0.55, 0.5, 0.42] },
@@ -917,5 +1047,5 @@
   };
   const weathering = (name) => WEATHERING[name] || null;
 
-  Object.assign(RH, { STENCIL, art: { weather, weathering, canvas, ground, surface, surfaceBump, finish, sign, puff, smoke, flash, weeds, blob, pad, mirrored, noise, disc, ring, box, line, poly } });
+  Object.assign(RH, { STENCIL, art: { weather, weathering, detail, leafLight, consign, canvas, ground, surface, surfaceBump, finish, sign, puff, smoke, flash, weeds, blob, pad, mirrored, noise, disc, ring, box, line, poly } });
 })(globalThis.RH = globalThis.RH || {});

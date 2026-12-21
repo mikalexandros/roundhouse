@@ -2834,6 +2834,13 @@
           const F = this.frame(o.x, o.y, o.x < 0 ? -Math.PI / 2 : Math.PI / 2);
           F.box(this.col(0x2a3a6a, 0.5), 0, 0, 0, 68, 54, 130);
           F.box(Mt.chrome, 0, 27.3, 90, 60, 1, 30);
+          // Chrome corners and kick rail, a ribbed roof with a rounded sign box, bulbs along it, coin slots and a mirror.
+          for (const e of [-1, 1]) for (const f of [-1, 1]) F.geo(this.kit.cyl(0.03, 0.03, 130 * M, 10), Mt.chrome, e * 34, f * 27, 65);
+          for (const z of [3, 127]) { F.box(Mt.chrome, 0, 27.2, z - 2, 66, 0.8, 4); for (const e of [-1, 1]) F.box(Mt.chrome, e * 34.2, 0, z - 2, 0.8, 52, 4); }
+          F.box(this.col(0xd8c89a, 0.6), 0, 20, 130, 58, 12, 9); F.box(Mt.chrome, 0, 20, 138.6, 60, 14, 1.2);
+          for (let k = 0; k < 9; k++) F.geo(new THREE.SphereGeometry(0.028, 10, 8), this.col(k % 3 ? 0xe8dcc0 : 0x5a5248, 0.3), -26 + k * 6.5, 26.6, 134.5);
+          for (const e of [-1, 1]) for (const z of [32, 82]) { F.box(this.col(0x1c2850, 0.55), e * 34.3, 0, z - 17, 0.6, 42, 38); }
+          F.box(this.col(0xaab4b8, 0.12, 0.6), 29, 27.9, 86, 8, 0.3, 14); F.geo(this.kit.cyl(0.022, 0.022, 0.02, 14), this.col(0xb02020, 0.4), 29, 28.1, 64, 0, Math.PI / 2);
           // Curtain doorway on the open side, half torn off its rail.
           const cur = new THREE.PlaneGeometry(26 * M, 100 * M, 26, 1), cp = cur.attributes.position;
           for (let i = 0; i < cp.count; i++) cp.setZ(i, Math.sin(cp.getX(i) * 44) * 0.022);
@@ -3920,13 +3927,30 @@
           // A shopping trolley, a wire basket on castors.
           const F = this.frame(d.x, d.y, (d.a || 0) * Math.PI / 180);
           const wire = Mt.chrome, w = 22, l = 36;
-          for (let k = 0; k <= 6; k++) F.box(wire, -l / 2 + k * (l / 6), 0, 30, 0.6, w, 0.6);
-          for (let k = 0; k <= 4; k++) F.box(wire, 0, -w / 2 + k * (w / 4), 30, l, 0.6, 0.6);
-          for (const e of [-1, 1]) { F.box(wire, 0, e * w / 2, 30, l, 0.6, 26); F.box(wire, -l / 2, 0, 30, 0.6, w, 26); F.box(wire, l / 2 + 3, 0, 30, 0.6, w, 30); }
-          for (const ex of [-1, 1]) for (const ey of [-1, 1]) { F.box(wire, ex * l * 0.4, ey * w * 0.4, 4, 1, 1, 26); F.geo(this.kit.cyl(0.04, 0.04, 0.02, 8), Mt.black, ex * l * 0.4, ey * w * 0.4, 2, 0, 0, Math.PI / 2); }
-          F.geo(this.kit.cyl(0.015, 0.015, 0.55, 6), this.col(0xb82020, 0.5), l / 2 + 6, 0, 60, 0, Math.PI / 2);
-          // Somebody's belongings: a bag, a blanket.
-          F.box(this.col(0x3a4a3a, 0.9), 0, 0, 31, 26, 16, 14);
+          // Real wires: a basket that tapers to the front, its rim, chassis, castors in their forks, a child seat flap.
+          const S = RH.stock(this.kit), rod = (m, p, q, R) => S.pipe(B, m, [p[0] * M, p[1] * M, p[2] * M], [q[0] * M, q[1] * M, q[2] * M], R, { flange: false });
+          B.at(d.x * M, d.y * M, -((d.a || 0) * Math.PI) / 180);
+          const at = (u, v, h) => { const k = 1 - (1 - u) * 0.18, dn = 28 + (1 - u) * 3; return [-l / 2 + u * (l + 3), dn + h * (58 - dn), v * (w / 2) * k * (0.86 + h * 0.14)]; };
+          for (let k = 0; k <= 9; k++) { const h = k / 9; for (const v of [-1, 1]) rod(wire, at(0, v, h), at(1, v, h), k === 9 ? 0.009 : 0.0045); if (k % 9 === 0 || k < 9) { rod(wire, at(0, -1, h), at(0, 1, h), k === 9 ? 0.009 : 0.0045); rod(wire, at(1, -1, h), at(1, 1, h), k === 9 ? 0.009 : 0.0045); } }
+          for (let k = 0; k <= 12; k++) { const u = k / 12; for (const v of [-1, 1]) rod(wire, at(u, v, 0), at(u, v, 1), 0.0035); rod(wire, at(u, -1, 0), at(u, 1, 0), 0.0035); }
+          for (let k = 1; k < 7; k++) { const v = -1 + (k * 2) / 7; rod(wire, at(0, v, 0), at(0, v, 1), 0.0035); rod(wire, at(1, v, 0), at(1, v, 1), 0.0035); rod(wire, at(0, v, 0), at(1, v, 0), 0.0035); }
+          for (const v of [-1, 1]) {
+            const z = v * w * 0.42;
+            rod(Mt.steel, [l / 2, 58, z], [l / 2 - 4, 8, z], 0.013); rod(Mt.steel, [l / 2 - 4, 8, z], [-l * 0.44, 8, z * 0.8], 0.013); rod(Mt.steel, [-l * 0.3, 8, z * 0.82], [-l * 0.1, 28, z * 0.9], 0.011);
+            rod(Mt.steel, [l / 2, 58, z], [l / 2 + 7, 62, z], 0.012);
+            for (const [x, zz] of [[l / 2 - 5, z], [-l * 0.42, z * 0.8]]) {
+              B.add(S.turn([[0.018, -0.016], [0.058, -0.016], [0.062, -0.01], [0.062, 0.01], [0.058, 0.016], [0.018, 0.016]], 18), Mt.black, x * M, 0.062, zz * M, Math.PI / 2, 0, 0);
+              B.add(this.kit.cyl(0.02, 0.02, 0.045, 10), Mt.chrome, x * M, 0.062, zz * M, Math.PI / 2, 0, 0);
+              for (const e of [-1, 1]) B.add(this.kit.box(0.035, 0.12, 0.006), Mt.steel, x * M, 0.12, zz * M + e * 0.025);
+              B.add(this.kit.box(0.05, 0.012, 0.06), Mt.steel, x * M, 0.182, zz * M);
+            }
+          }
+          B.add(this.kit.cyl(0.017, 0.017, 0.5, 12), this.col(0xb82020, 0.5), (l / 2 + 7) * M, 62 * M, 0, Math.PI / 2, 0, 0);
+          B.add(this.kit.box(0.02, 0.09, 0.2), this.col(0xb82020, 0.5), (l / 2 + 2.5) * M, 52 * M, 0, 0, 0, -0.1);
+          // Somebody's belongings: a tied bag, a rolled blanket.
+          B.add(S.sack(2), this.col(0x3a4a3a, 0.9), -0.12, 0.92, 0.02, 0, 0.4, 0, 0.44, 0.34, 0.34);
+          B.add(this.kit.cyl(0.085, 0.085, 0.42, 16), this.col(0x7a4a3a, 1), 0.27, 0.86, 0, Math.PI / 2, 0, 0); for (const e of [-1, 1]) B.add(new THREE.TorusGeometry(0.087, 0.006, 6, 20), this.col(0xb8a888, 0.95), 0.27, 0.86, e * 0.11);
+          B.at(0, 0, 0);
         }
         if (d.kind === 'ropes') {
           // Brass stanchions in a line with velvet ropes swagged between them; one post down.
@@ -3952,19 +3976,40 @@
         }
         if (d.kind === 'bin') {
           this.at(B, this.kit.cyl(0.2, 0.17, 0.8, 14, 1, true), this.col(0x2a3a2a, 0.5, 0.4, { side: THREE.DoubleSide }), d.x, d.y, 16);
-          this.at(B, this.kit.cyl(0.21, 0.21, 0.05, 14), Mt.brass, d.x, d.y, 32);
+          // Swing-top: beaded lid with its flap, brass bands, a scuffed skirt, a painted crown plate.
+          const S = RH.stock(this.kit), lidM = this.col(0x2a3a2a, 0.5, 0.4);
+          this.at(B, S.turn([[0.212, 0], [0.214, 0.03], [0.205, 0.05], [0.19, 0.09], [0.15, 0.15], [0.09, 0.19], [0.03, 0.2], [0, 0.2]], 24), lidM, d.x, d.y, 31.5);
+          this.at(B, S.turn([[0.205, -0.03], [0.222, -0.025], [0.222, 0.02], [0.205, 0.026]], 24), Mt.brass, d.x, d.y, 32);
+          this.at(B, S.turn([[0.172, 0], [0.185, 0.005], [0.187, 0.05], [0.176, 0.056]], 24), Mt.brass, d.x, d.y, 0.2);
+          this.at(B, new THREE.SphereGeometry(0.024, 12, 8), Mt.brass, d.x, d.y, 40);
+          this.at(B, this.kit.box(0.2, 0.1, 0.012), Mt.brass, d.x, d.y + 7.0, 34.6, 0, -0.5);
+          this.at(B, this.kit.cyl(0.085, 0.085, 0.012, 20), Mt.brass, d.x, d.y + 7.6, 19, 0, Math.PI / 2);
           for (let k = 0; k < 6; k++) this.drop(B, this.crumpleGeo(), k % 2 ? this.sheetMat() : this.col(0xb8a888, 0.95), d.x + 12 + r() * 20, d.y + (r() - 0.5) * 20, r() * 3, r() * 3, r() * 3, 1.2 + r() * 0.6);
         }
         if (d.kind === 'plant') {
           // A great urn with a palm that died in it: grey fronds drooping to the floor.
-          this.at(B, this.kit.cyl(0.32, 0.2, 0.6, 16), this.col(0x6a5a4a, 0.6), d.x, d.y, 12);
-          this.at(B, this.kit.cyl(0.34, 0.34, 0.05, 16), Mt.gilt, d.x, d.y, 24);
+          const S = RH.stock(this.kit);
+          this.at(B, S.turn([[0.22, 0], [0.22, 0.05], [0.16, 0.08], [0.13, 0.12], [0.2, 0.2], [0.29, 0.33], [0.32, 0.46], [0.3, 0.55], [0.31, 0.6], [0.27, 0.6], [0.26, 0.56]], 28), this.col(0x6a5a4a, 0.6), d.x, d.y, 0);
+          this.at(B, S.turn([[0.3, 0], [0.34, 0.012], [0.345, 0.04], [0.32, 0.055], [0.27, 0.05]], 28), Mt.gilt, d.x, d.y, 23); this.at(B, new THREE.TorusGeometry(0.318, 0.012, 8, 32), Mt.gilt, d.x, d.y, 17.5, 0, Math.PI / 2);
+          this.at(B, new THREE.CircleGeometry(0.27, 24), Mt.soot, d.x, d.y, 23.2, 0, -Math.PI / 2);
+          for (const e of [-1, 1]) this.at(B, new THREE.TorusGeometry(0.07, 0.016, 8, 18), Mt.gilt, d.x + e * 13.2, d.y, 14);
           this.at(B, this.kit.cyl(0.03, 0.05, 1.0, 6), this.col(0x5a4a36, 0.95), d.x, d.y, 44);
           for (let k = 0; k < 7; k++) {
             const a = (k / 7) * TAU + r(), len = 0.9 + r() * 0.5, droop = 0.6 + r() * 1.2;
             const pts = [];
             for (let i = 0; i <= 5; i++) { const t = i / 5; pts.push(new THREE.Vector3(d.x * M + Math.cos(a) * len * t, (64 * M) + 0.3 * t - droop * t * t, d.y * M + Math.sin(a) * len * t)); }
-            this.put(B, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 6, 0.04, 3, false), this.col(0x7a7058, 0.95), 0, 0, 0, 0, 0, 0, 1, 0.4, 1);
+            const dead = this.col(0x7a7058, 0.95, 0, { side: THREE.DoubleSide }), spine = new THREE.CatmullRomCurve3(pts);
+            this.put(B, new THREE.TubeGeometry(spine, 10, 0.009, 5, false), dead, 0, 0, 0);
+            // Leaflets hanging from the rib, shorter to the tip, many gone.
+            const pos = [], uv = [];
+            for (let i = 1; i < 22; i++) for (const e of [-1, 1]) {
+              if (r() < 0.22) continue;
+              const t = i / 22, q = spine.getPoint(t), n = 0.26 * Math.sin(Math.min(1, t * 1.6 + 0.2) * Math.PI * 0.62) * (0.7 + r() * 0.4), sx = -Math.sin(a) * e, sz = Math.cos(a) * e, fx = Math.cos(a), fz = Math.sin(a), sag = 0.5 + r() * 0.5;
+              const tip = [q.x + (sx * 0.75 + fx * 0.6) * n, q.y - n * sag, q.z + (sz * 0.75 + fz * 0.6) * n];
+              pos.push(q.x - fx * 0.013, q.y, q.z - fz * 0.013, q.x + fx * 0.013, q.y, q.z + fz * 0.013, ...tip); uv.push(0, 0, 1, 0, 0.5, 1);
+            }
+            const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); lg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); lg.computeVertexNormals();
+            this.put(B, lg, dead, 0, 0, 0);
           }
         }
         if (d.kind === 'puddle') {
@@ -4831,43 +4876,47 @@
     // ---------------------------------------------------------------------------------------------
     // Crates (tea chests of film and junk) and barrels (oil drums from the boiler room).
     // ---------------------------------------------------------------------------------------------
+    // Stencil on the packing cases, worn through.
+    stampCanvas() {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 150;
+      const g = c.getContext('2d'), r = RH.rng(77);
+      g.fillStyle = 'rgba(26,14,8,.9)'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = '800 62px "Arial Narrow", Impact, Arial'; g.fillText('MAJESTIC', 256, 48, 480);
+      g.font = '800 40px "Arial Narrow", Impact, Arial'; g.fillText('FRAGILE · THIS WAY UP', 256, 110, 490);
+      g.globalCompositeOperation = 'destination-out';
+      for (let i = 0; i < 1500; i++) { g.fillStyle = `rgba(0,0,0,${0.3 + r() * 0.7})`; g.fillRect(r() * 512, r() * 150, 2 + r() * 12, 0.8 + r() * 1.8); }
+      return c;
+    }
     makeProps() {
       const THREE = this.THREE, Mt = this.M;
       const props = [];
-      const wood = this.surf('crateWood', 'boards', [44, 0x8a6a44, { n: 4 }], { bump: 1 });
-      const stencil = this.canvasMat(signCanvas('MAJESTIC · FRAGILE', '#8a6a44', '#2a1a0e', { w: 512, h: 128, size: 50 }), { rough: 0.9 });
-      for (const o of this.arena.crates) {
-        const g = new THREE.Group(), s = o.w * M, h = o.height * M;
-        const b = new THREE.Mesh(this.kit.box(s, h, s, 0.6), wood);
-        b.position.y = h / 2;
-        g.add(b);
-        for (const e of [-1, 1]) for (const f of [-1, 1]) { const st = new THREE.Mesh(this.kit.box(0.05, h + 0.01, 0.05), Mt.woodDark); st.position.set(e * s / 2, h / 2, f * s / 2); g.add(st); }
-        const lab = new THREE.Mesh(new THREE.PlaneGeometry(s * 0.8, s * 0.2), stencil);
-        lab.position.set(0, h * 0.6, s / 2 + 0.003);
-        g.add(lab);
-        g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+      const S = RH.stock(this.kit), ply = [0x8a6a44, 0x7a5a3a, 0x967650].map((c, i) => this.surf('crateWood' + i, 'boards', [44 + i, c, { n: 1 }], { bump: 1 })), gloom = this.col(0x0e0a07, 1);
+      const stencil = this.canvasMat(this.stampCanvas(), { rough: 0.9, transparent: true });
+      stencil.depthWrite = false; stencil.polygonOffset = true; stencil.polygonOffsetFactor = -2;
+      this.arena.crates.forEach((o, k) => {
+        const s = o.w * M, h = o.height * M, r = RH.rng(k * 31 + 7), two = h > 1.1;
+        const g = RH.stockPiece(this.kit, (B) => {
+          B.at(0, 0, 0);
+          // A slatted case, or a bigger one with a smaller on top; film cans left on the lid.
+          const parts = two ? [[s, h * 0.58, 0, 0], [s * 0.86, h * 0.42 - 0.012, h * 0.58 + 0.012, 0.12]] : [[s, h - 0.03, 0, 0]];
+          parts.forEach(([w, hh, y, ry], i) => {
+            S.crate(B, w, hh, w, { wood: ply[(k + i) % 3], frame: ply[(k + i + 1) % 3], iron: Mt.iron, dark: gloom, r, y, ry, brace: i === 0 && k % 2 === 0, gaps: true });
+            for (const a of [0, Math.PI]) B.add(new THREE.PlaneGeometry(w * 0.68, w * 0.2), stencil, Math.sin(a + ry) * (w / 2 - 0.024), y + hh * (k % 2 === 0 && i === 0 ? 0.8 : 0.5), Math.cos(a + ry) * (w / 2 - 0.024), 0, a + ry);
+          });
+        });
         g.position.set(o.x * M, 0, o.y * M);
         g.rotation.y = -o.a;
+        g.traverse((m) => { if (m.isMesh && m.material === stencil) m.castShadow = false; });
         props.push(['c' + Math.round(o.x) + ',' + Math.round(o.y), g]);
-      }
-      const drum = this.col(0x2a4a5a, 0.55, 0.45);
-      for (const o of this.arena.barrels) {
-        const g = new THREE.Group(), R = o.r * M, h = o.height * M;
-        const body = new THREE.Mesh(this.kit.cyl(R, R, h, 18, 1), drum);
-        body.position.y = h / 2;
-        g.add(body);
-        for (const y of [0.04, h * 0.33, h * 0.66, h - 0.02]) {
-          const band = new THREE.Mesh(new THREE.TorusGeometry(R + 0.005, 0.018, 6, 20), Mt.rust);
-          band.rotation.x = Math.PI / 2; band.position.y = y;
-          g.add(band);
-        }
-        const lid = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.98, R * 0.98, 0.01, 18), Mt.rust);
-        lid.position.y = h; g.add(lid);
-        g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+      });
+      const drum = [this.col(0x2a4a5a, 0.55, 0.45), this.col(0x5a3226, 0.6, 0.4), this.col(0x44503a, 0.6, 0.4)];
+      this.arena.barrels.forEach((o, k) => {
+        const R = o.r * M, h = o.height * M;
+        const g = RH.stockPiece(this.kit, (B) => { B.at(0, 0, 0); S.drum(B, R, h, { shell: drum[k % 3], lid: Mt.rust, trim: Mt.iron, seed: k, band: k % 2 ? null : this.col(0xb8a468, 0.75) }); });
         g.position.set(o.x * M, 0, o.y * M);
         g.rotation.y = o.x * 0.37;
         props.push(['b' + Math.round(o.x) + ',' + Math.round(o.y), g]);
-      }
+      });
       return RH.mergeProps(THREE, this.scene, props);
     }
 

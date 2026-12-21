@@ -878,8 +878,15 @@
       G.add(new THREE.PlaneGeometry(1.2, 1.2), diamond, 0, h * 0.55, R + 0.02);
       G.add(new THREE.PlaneGeometry(1.2, 1.2), diamond, 0, h * 0.55, -R - 0.02, 0, Math.PI, 0);
       // Pipework to the ground.
-      B.add(new THREE.CylinderGeometry(0.12, 0.12, 2.4, 10), P.steel, -R - 0.6, 0.3, 0, 0, 0, Math.PI / 2);
-      B.add(new THREE.CylinderGeometry(0.18, 0.18, 0.3, 10), P.red, -R - 1.6, 0.3, 0, 0, 0, Math.PI / 2);
+      const S = RH.stock(this.kit);
+      S.pipe(B, P.steel, [-R + 0.1, 0.3, 0], [-R - 1.4, 0.3, 0], 0.12); S.pipe(B, P.red, [-R - 1.4, 0.3, 0], [-R - 1.8, 0.3, 0], 0.14);
+      for (const x of [-R - 1.38, -R - 1.82]) S.bolts(B, P.dark, x, 0.3, 0, 0.18, 8, 'x', x < -R - 1.5 ? -1 : 1);
+      B.add(new THREE.CylinderGeometry(0.03, 0.03, 0.4, 8), P.steel, -R - 1.6, 0.6, 0); S.handwheel(B, P.red, -R - 1.6, 0.8, 0, 0.17, Math.PI / 2, 0);
+      // Weld seams up the plates, a manhole near the foot, a gauge.
+      for (let k = 0; k < 4; k++) for (let j = 0; j < 6; j++) { const a = ((j + (k % 2) * 0.5) / 6) * TAU; B.add(this.kit.box(0.02, h / 4 - 0.1, 0.03), shell, Math.cos(a) * (R + 0.004), (h * (k + 0.5)) / 4, Math.sin(a) * (R + 0.004), 0, -a); }
+      const ma = 2.2, mx = Math.cos(ma), mz = Math.sin(ma);
+      B.add(new THREE.CylinderGeometry(0.32, 0.32, 0.16, 20), P.steel, mx * R, 0.75, mz * R, 0, -ma, Math.PI / 2);
+      for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; B.add(S.bolt, P.dark, mx * (R + 0.09) - mz * Math.cos(a) * 0.27, 0.75 + Math.sin(a) * 0.27, mz * (R + 0.09) + mx * Math.cos(a) * 0.27, 0, -ma, -Math.PI / 2, 1.6, 1.6, 1.6); }
     }
     // Earth berm: a long mound with sloped sides.
     k_berm(o) {
@@ -927,26 +934,106 @@
       B.add(new this.THREE.CylinderGeometry(0.05, 0.05, d * 1.1, 8), P.steel, -w * 0.2, h * 0.8, 0, Math.PI / 2, 0, 0);
     }
     k_counter(o) {
-      const { w, d, h } = this.dims(o), P = this.P, B = this.B, kit = this.kit;
-      B.add(kit.box(w, h - 0.06, d), this.col(0x5a5f5c, 0.6, 0.4), 0, (h - 0.06) / 2, 0);
-      B.add(kit.box(w + 0.05, 0.06, d + 0.05), P.wood, 0, h - 0.03, 0);
-      B.add(kit.box(0.5, 0.3, 0.3), this.col(0xb02a22, 0.5), -w * 0.3, h + 0.15, 0);
+      // Workshop cabinet: drawers one side and doors the other, a timber top, a toolbox, a vice and oil cans on it.
+      const THREE = this.THREE, { w, d, h } = this.dims(o), P = this.P, kit = this.kit, S = RH.stock(kit), r = RH.rng(Math.abs(Math.round(o.x + o.y)) + 3);
+      const long = w >= d, L = long ? w : d, D = long ? d : w, body = this.col(0x5a5f5c, 0.6, 0.4), B0 = this.B;
+      const B = B0;
+      if (!long) { // standing along z: the plain cabinet with its edges and handles
+        B0.add(kit.box(w, h - 0.06, d), body, 0, (h - 0.06) / 2, 0); B0.add(kit.box(w + 0.05, 0.06, d + 0.05), P.wood, 0, h - 0.03, 0);
+        const m = Math.max(2, Math.round(d / 0.7));
+        for (const s of [-1, 1]) for (let i = 0; i < m; i++) { const z = -d / 2 + ((i + 0.5) * d) / m; B0.add(kit.box(0.02, h * 0.74, d / m - 0.05), body, s * (w / 2 + 0.006), h * 0.48, z); B0.add(kit.box(0.03, 0.12, 0.025), P.steel, s * (w / 2 + 0.025), h * 0.62, z + (d / m) * 0.36); }
+        return;
+      }
+      B.add(kit.box(L - 0.04, 0.09, D - 0.08), P.dark, 0, 0.045, 0);
+      B.add(kit.box(L, h - 0.15, D), body, 0, 0.09 + (h - 0.15) / 2, 0);
+      const nb = Math.max(3, Math.round(D / 0.2));
+      for (let i = 0; i < nb; i++) B.add(kit.box(L + 0.05, 0.06, (D + 0.05) / nb - 0.005), P.wood, 0, h - 0.03 + (r() - 0.5) * 0.004, ((i + 0.5) / nb - 0.5) * (D + 0.05));
+      const n = Math.max(2, Math.round(L / 0.65)), cw = (L - 0.06) / n;
+      for (const s of [-1, 1]) for (let i = 0; i < n; i++) {
+        const x = -L / 2 + 0.03 + (i + 0.5) * cw, z = s * (D / 2 + 0.006), H = h - 0.24;
+        if ((i + (s > 0 ? 0 : 1)) % 2) {
+          B.add(kit.box(cw - 0.04, H, 0.024), body, x, 0.13 + H / 2, z);
+          B.add(kit.box(0.022, 0.14, 0.03), P.steel, x + cw * 0.36, 0.13 + H * 0.6, z + s * 0.024);
+          for (let k = 0; k < 4; k++) B.add(kit.box(cw * 0.4, 0.016, 0.02), P.dark, x, 0.24 + k * 0.035, z + s * 0.01, s * 0.5);
+        } else for (let k = 0; k < 4; k++) {
+          B.add(kit.box(cw - 0.04, H / 4 - 0.018, 0.024), body, x, 0.13 + (k + 0.5) * (H / 4), z + (k === 2 ? s * 0.03 : 0));
+          B.add(kit.box(cw * 0.42, 0.022, 0.03), P.steel, x, 0.13 + (k + 0.62) * (H / 4), z + s * (k === 2 ? 0.054 : 0.024));
+        }
+      }
+      // Toolbox with a lid, tray and handle.
+      const tx = -L * 0.3, red = this.col(0xb02a22, 0.5);
+      B.add(kit.box(0.5, 0.2, 0.26), red, tx, h + 0.1, 0); B.add(kit.box(0.51, 0.07, 0.27), red, tx, h + 0.235, 0);
+      B.add(kit.box(0.46, 0.012, 0.27), P.dark, tx, h + 0.198, 0);
+      for (const e of [-1, 1]) { B.add(kit.box(0.04, 0.06, 0.02), P.steel, tx + e * 0.15, h + 0.2, 0.14); B.add(kit.box(0.02, 0.05, 0.03), P.steel, tx + e * 0.1, h + 0.29, 0); }
+      B.add(new THREE.CylinderGeometry(0.012, 0.012, 0.22, 8), P.dark, tx, h + 0.315, 0, 0, 0, Math.PI / 2);
+      // Vice, a rag, cans.
+      const vx = L * 0.33;
+      B.add(kit.box(0.14, 0.04, 0.18), P.dark, vx, h + 0.02, 0.02); B.add(kit.box(0.1, 0.12, 0.09), P.steel, vx, h + 0.09, -0.02); B.add(kit.box(0.15, 0.05, 0.035), P.steel, vx, h + 0.15, 0.03); B.add(kit.box(0.15, 0.1, 0.035), P.steel, vx, h + 0.125, 0.09);
+      S.pipe(B, P.steel, [vx, h + 0.08, 0], [vx, h + 0.08, 0.2], 0.013, { flange: false }); S.pipe(B, P.steel, [vx - 0.08, h + 0.08, 0.2], [vx + 0.08, h + 0.08, 0.2], 0.007, { flange: false });
+      B.add(new THREE.CylinderGeometry(0.05, 0.05, 0.15, 14), P.yellow, L * 0.1, h + 0.075, -D * 0.22); B.add(new THREE.CylinderGeometry(0.05, 0.05, 0.12, 14), P.steel, L * 0.1 + 0.13, h + 0.06, -D * 0.18);
+      B.add(kit.box(0.22, 0.014, 0.03), P.steel, 0, h + 0.007, D * 0.14, 0, 0.6);
     }
     k_bench(o) {
-      const { w, d, h } = this.dims(o), P = this.P, B = this.B, kit = this.kit;
-      B.add(kit.box(w, 0.06, d), P.wood, 0, h, 0);
-      for (const s of [-1, 1]) B.add(kit.box(0.08, h, d * 0.8), P.steel, s * (w / 2 - 0.2), h / 2, 0);
+      // Folding camp table: boards in a steel edge, crossed legs with stretchers, a mess tin, mugs and a map left on it.
+      const THREE = this.THREE, { w, d, h } = this.dims(o), P = this.P, B0 = this.B, kit = this.kit, S = RH.stock(kit);
+      const long = w >= d, L = long ? w : d, D = long ? d : w, q = long ? 0 : Math.PI / 2;
+      const put = (g, m, x, y, z, ry) => B0.add(g, m, long ? x : z, y, long ? z : -x, 0, q + (ry || 0));
+      const bar = (a, b, R) => S.pipe(B0, P.steel, long ? a : [a[2], a[1], -a[0]], long ? b : [b[2], b[1], -b[0]], R, { flange: false });
+      const n = Math.max(2, Math.round(D / 0.18));
+      for (let i = 0; i < n; i++) put(kit.box(L - 0.03, 0.045, D / n - 0.008), P.wood, 0, h, ((i + 0.5) / n - 0.5) * D);
+      for (const s of [-1, 1]) {
+        put(kit.box(L, 0.05, 0.02), P.steel, 0, h - 0.004, s * (D / 2 + 0.004)); put(kit.box(0.02, 0.05, D), P.steel, s * L / 2, h - 0.004, 0);
+        const x = s * (L / 2 - 0.22);
+        for (const e of [-1, 1]) bar([x, 0.01, e * D * 0.42], [x, h - 0.02, -e * D * 0.38], 0.02);
+        for (const e of [-1, 1]) put(kit.box(0.05, 0.02, 0.07), P.dark, x, 0.01, e * D * 0.42);
+        bar([x - s * 0.02, h * 0.5, 0], [0, h - 0.03, 0], 0.013);
+      }
+      bar([-L / 2 + 0.22, h * 0.5, 0], [L / 2 - 0.22, h * 0.5, 0], 0.013);
+      put(kit.box(0.2, 0.06, 0.13), P.steel, L * 0.22, h + 0.052, D * 0.1, 0.4);
+      for (const e of [0, 1]) put(new THREE.CylinderGeometry(0.038, 0.035, 0.085, 14), e ? P.olive : P.steel, L * 0.08 + e * 0.1, h + 0.065, -D * 0.2 + e * 0.07);
+      put(kit.box(0.42, 0.003, 0.3), this.col(0xcfc7a4, 0.95), -L * 0.2, h + 0.026, 0, 0.15);
     }
     k_generator(o) {
       const { w, d, h } = this.dims(o);
       this.genset(w, d, h);
     }
     genset(w, d, h) {
-      const P = this.P, B = this.B, kit = this.kit, THREE = this.THREE;
-      B.add(kit.box(w, 0.2, d), P.steel, 0, 0.1, 0);
-      B.add(kit.box(w * 0.95, h - 0.25, d * 0.9, 1), P.olive, 0, 0.2 + (h - 0.25) / 2, 0);
-      B.add(new THREE.CylinderGeometry(0.08, 0.08, 0.5, 8), P.dark, w * 0.3, h + 0.2, d * 0.2);
-      B.add(kit.box(0.05, h * 0.5, d * 0.6), this.surf('grille', () => painters.corrugated(0x2a2c28), { rough: 0.7, metal: 0.5 }), w * 0.48, h * 0.5, 0);
+      const P = this.P, B = this.B, kit = this.kit, S = RH.stock(kit), skid = 0.2, bh = h - skid - 0.1, y = skid + bh / 2;
+      const grille = this.surf('grille', () => painters.corrugated(0x2a2c28), { rough: 0.7, metal: 0.5 });
+      // Skid with fork pockets, the canopy with its panel seams, doors, hinges and louvres, a drip rail and a lid.
+      for (const s of [-1, 1]) B.add(kit.box(w, 0.16, 0.12), P.steel, 0, 0.08, s * (d / 2 - 0.07));
+      for (const s of [-1, 1]) B.add(kit.box(0.14, 0.14, d - 0.1), P.dark, s * w * 0.28, 0.09, 0);
+      B.add(kit.box(w * 0.99, 0.05, d * 0.98), P.dark, 0, skid - 0.02, 0);
+      B.add(kit.box(w * 0.95, bh, d * 0.9, 1), P.olive, 0, y, 0);
+      B.add(kit.box(w * 0.98, 0.07, d * 0.95), P.olive, 0, h - 0.09, 0);
+      B.add(kit.box(w * 0.9, 0.05, d * 0.85), P.olive, 0, h - 0.035, 0);
+      const n = Math.max(2, Math.round(w / 0.75)), dw = (w * 0.9) / n;
+      for (const s of [-1, 1]) {
+        const z = s * (d * 0.45 + 0.008);
+        for (let i = 0; i < n; i++) {
+          const x = -w * 0.45 + (i + 0.5) * dw;
+          B.add(kit.box(dw - 0.035, bh * 0.9, 0.03), P.olive, x, y, z);
+          for (const e of [-1, 1]) B.add(kit.box(0.03, 0.09, 0.02), P.dark, x - dw / 2 + 0.05, y + e * bh * 0.32, z + s * 0.02);
+          B.add(kit.box(0.035, 0.11, 0.03), P.steel, x + dw / 2 - 0.08, y, z + s * 0.022);
+          if (i === n - 1) {
+            // Control panel: a dark plate with gauges, breakers, lamps and an emergency stop.
+            B.add(kit.box(dw * 0.62, bh * 0.36, 0.02), P.dark, x, y + bh * 0.2, z + s * 0.018);
+            for (const e of [-1, 1]) S.gauge(B, x + e * dw * 0.17, y + bh * 0.27, z + s * 0.03, 0.055, s > 0 ? 0 : Math.PI, P.steel);
+            for (let k = 0; k < 4; k++) B.add(kit.box(0.025, 0.045, 0.02), k ? P.steel : P.red, x - dw * 0.2 + k * 0.06, y + bh * 0.1, z + s * 0.035);
+            B.add(new this.THREE.CylinderGeometry(0.028, 0.028, 0.03, 12), P.red, x + dw * 0.2, y + bh * 0.1, z + s * 0.035, Math.PI / 2);
+          } else for (let k = 0; k < 6; k++) B.add(kit.box(dw * 0.66, 0.03, 0.035), P.dark, x, y - bh * 0.32 + k * 0.055, z + s * 0.018, s * 0.6);
+        }
+        B.add(kit.box(0.03, bh * 0.72, d * 0.66), grille, s * w * 0.48, y, 0);
+        for (let k = 0; k < 7; k++) B.add(kit.box(0.045, 0.025, d * 0.68), P.dark, s * w * 0.485, y - bh * 0.3 + k * bh * 0.1, 0, 0, 0, -s * 0.5);
+        // Lifting eyes on the roof.
+        B.add(new this.THREE.TorusGeometry(0.05, 0.014, 6, 14), P.steel, s * w * 0.34, h + 0.03, 0);
+      }
+      // Exhaust: a silencer lying on the roof, the pipe up with a rain flap; the filler cap.
+      B.add(new this.THREE.CylinderGeometry(0.1, 0.1, w * 0.34, 16), P.dark, w * 0.12, h + 0.1, d * 0.22, 0, 0, Math.PI / 2);
+      for (const e of [-1, 1]) B.add(new this.THREE.CylinderGeometry(0.108, 0.108, 0.03, 16), P.steel, w * 0.12 + e * w * 0.12, h + 0.1, d * 0.22, 0, 0, Math.PI / 2);
+      S.pipe(B, P.dark, [w * 0.3, h + 0.1, d * 0.22], [w * 0.3, h + 0.5, d * 0.22], 0.05, { trim: P.steel });
+      B.add(new this.THREE.CylinderGeometry(0.06, 0.06, 0.012, 12), P.steel, w * 0.3 + 0.02, h + 0.53, d * 0.22, 0, 0, -0.5);
+      B.add(new this.THREE.CylinderGeometry(0.06, 0.065, 0.05, 14), P.red, -w * 0.3, h + 0.01, -d * 0.2);
     }
     // Shipping containers: corrugated sides, door end with locking bars, corner castings.
     k_container(o, r) { this.container(o, r, 1); }
@@ -1036,9 +1123,17 @@
       const prof = [[-D / 2, 0], [D / 2, 0], [D / 2, 0.08], [D * 0.3, 0.3], [D * 0.18, h], [-D * 0.18, h], [-D * 0.3, 0.3], [-D / 2, 0.08]];
       const s = new THREE.Shape(); prof.forEach((p, i) => (i ? s.lineTo(p[0], p[1]) : s.moveTo(p[0], p[1])));
       const n = Math.max(1, Math.round(L / 2));
+      const at = (g, m, u, y, v) => B.add(g, m, long ? u : v, y, long ? -v : u, 0, long ? 0 : -Math.PI / 2);
       for (let i = 0; i < n; i++) {
-        const g = new THREE.ExtrudeGeometry(s, { depth: L / n - 0.05, bevelEnabled: false });
-        g.translate(0, 0, -L / 2 + i * (L / n));
+        const g = new THREE.ExtrudeGeometry(s, { depth: L / n - 0.05 - 0.03, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.012, bevelOffset: -0.012, bevelSegments: 2 });
+        g.translate(0, 0, -L / 2 + i * (L / n) + 0.015);
+        // Reflectors, lifting loops of rebar, and a pin joining each block to the next.
+        const mid = -L / 2 + (i + 0.5) * (L / n);
+        for (const e of [-1, 1]) {
+          at(this.kit.box(0.14, 0.05, 0.015), this.col(0xd8781c, 0.35), mid + e * L / n * 0.3, h * 0.72, e * (D * 0.2 + 0.006));
+          at(new THREE.TorusGeometry(0.045, 0.01, 6, 12, Math.PI), P.steel, mid + e * L / n * 0.28, h - 0.004, 0);
+        }
+        if (i) { at(new THREE.CylinderGeometry(0.02, 0.02, h * 0.72, 8), P.steel, mid - L / n / 2 - 0.022, h * 0.42, 0); }
         const uv = g.attributes.uv, pos = g.attributes.position;
         for (let k = 0; k < pos.count; k++) uv.setXY(k, pos.getZ(k) / 2, pos.getY(k) / 2);
         B.add(g, i % 2 ? P.concrete : this.surf('jerseyStripe', () => painters.concrete(0xb8b4a8), { rough: 0.9 }), 0, 0, 0, 0, long ? Math.PI / 2 : 0, 0);
@@ -1051,23 +1146,12 @@
       this.bags(long ? w : d, long ? d : w, h, 0, 0, 0, long ? 0 : Math.PI / 2, r);
     }
     // One unit bag: a box pinched at the ends and edges, puffed in the middle.
-    bagGeo() {
-      if (this._bag) return this._bag;
-      const g = new this.THREE.BoxGeometry(1, 1, 1, 2, 1, 2), pos = g.attributes.position;
-      for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-        const ex = Math.abs(x) * 2, ez = Math.abs(z) * 2;
-        const puff = 1 - 0.45 * Math.max(ex * ex, ez * ez * 0.6);
-        pos.setXYZ(i, x * (1 - 0.1 * Math.abs(y) * 2), y * puff, z * (1 - 0.18 * Math.abs(y) * 2));
-      }
-      g.computeVertexNormals();
-      return (this._bag = g);
-    }
+    bagGeo(k) { return RH.stock(this.kit).sack(k || 0, true); }
     // Fills a wall of length L (x), depth D (z) and height H with bags, centred on (x, y0, z), turned by yaw.
     bags(L, D, H, x, y0, z, yaw, r, opt) {
-      const THREE = this.THREE, B = this.B, geo = this.bagGeo();
+      const THREE = this.THREE, B = this.B;
       if (!this._bagMats) this._bagMats = [0xa8946a, 0x9c8a64, 0xb09c74].map((c) => this.surf('sack' + c, () => painters.sackcloth(c), { rough: 1 }));
-      const mats = this._bagMats, rnd = r || Math.random;
+      const mats = this._bagMats, rnd = r || Math.random, bend = [0, 1, 2, 3].map((k) => this.bagGeo(k));
       const rows = Math.max(1, Math.round(H / 0.15)), bh = H / rows;
       const nD = Math.max(1, Math.round(D / 0.4)), bd = D / nD;
       const c = Math.cos(yaw), s = Math.sin(yaw);
@@ -1083,7 +1167,7 @@
           for (let i = 0; i < n; i++) {
             const xx = start + i * bl;
             const lx = xx + (rnd() - 0.5) * 0.04, lz = zs + (rnd() - 0.5) * 0.03, ly = y0 + bh * (k + 0.5) - bh * 0.06;
-            B.add(geo, mats[Math.floor(rnd() * mats.length)], x + lx * c + lz * s, ly, z - lx * s + lz * c,
+            B.add(bend[(i + k * 3 + j) & 3], mats[Math.floor(rnd() * mats.length)], x + lx * c + lz * s, ly, z - lx * s + lz * c,
               (rnd() - 0.5) * 0.06, yaw + (rnd() - 0.5) * 0.08, (rnd() - 0.5) * 0.05, bl * 0.97, bh * 1.12, bd * 0.96);
           }
         }
@@ -1306,6 +1390,9 @@
     d_windsock(it) {
       const THREE = this.THREE, P = this.P;
       this.B.add(new THREE.CylinderGeometry(0.05, 0.07, 6, 12), P.white, 0, 3, 0);
+      this.B.add(RH.stock(this.kit).turn([[0.24, 0], [0.24, 0.05], [0.12, 0.09], [0.1, 0.4], [0.075, 0.44]], 16), P.steel, 0, 0, 0);
+      RH.stock(this.kit).bolts(this.B, P.dark, 0, 0.056, 0, 0.19, 6, 'y');
+      for (const y of [1.6, 3.2, 4.8]) this.B.add(new THREE.CylinderGeometry(0.075, 0.078, 0.5, 12), this.col(0xe8601c, 0.8), 0, y, 0);
       // The sock: alternating orange and white rings that stream and flutter.
       const g = new THREE.Group();
       g.position.set(it.x * M, 6, it.y * M);
@@ -1328,6 +1415,11 @@
       const THREE = this.THREE, P = this.P;
       const sign = this.surf('rsign' + it.text, () => painters.sign(it.text || 'A1', '#141414', '#f2c21c', 128, 64), { rough: 0.6 });
       this.B.add(new THREE.BoxGeometry(1.4, 0.75, 0.2), P.dark, 0, 0.6, 0);
+      // Frame, frangible legs on their plates, and the lamp hood.
+      for (const s of [-1, 1]) {
+        this.B.add(new THREE.BoxGeometry(1.46, 0.045, 0.245), P.steel, 0, 0.6 + s * 0.365, 0); this.B.add(new THREE.BoxGeometry(0.045, 0.75, 0.245), P.steel, s * 0.71, 0.6, 0);
+        this.B.add(new THREE.CylinderGeometry(0.035, 0.035, 0.26, 10), P.yellow, s * 0.5, 0.12, 0); this.B.add(new THREE.CylinderGeometry(0.1, 0.11, 0.03, 14), P.steel, s * 0.5, 0.015, 0);
+      }
       this.G.add(new THREE.PlaneGeometry(1.3, 0.65), sign, 0, 0.6, 0.112);
       this.G.add(new THREE.PlaneGeometry(1.3, 0.65), sign, 0, 0.6, -0.112, 0, Math.PI, 0);
     }
@@ -1352,12 +1444,23 @@
     d_tirestack(it, r) {
       const THREE = this.THREE, P = this.P;
       const n = 3 + Math.floor(r() * 3);
-      for (let i = 0; i < n; i++) this.B.add(new THREE.TorusGeometry(0.38, 0.14, 8, 16), P.rubber, (r() - 0.5) * 0.08, 0.14 + i * 0.27, (r() - 0.5) * 0.08, Math.PI / 2, 0, 0);
+      const S = RH.stock(this.kit);
+      // Square-shouldered tyres with a lugged tread.
+      const tyre = S.turn([[0.29, 0.02], [0.33, 0], [0.45, 0.005], [0.5, 0.035], [0.515, 0.075], [0.515, 0.185], [0.5, 0.225], [0.45, 0.255], [0.33, 0.26], [0.29, 0.24], [0.27, 0.13], [0.29, 0.02]], 28);
+      for (let i = 0; i < n; i++) {
+        const x = (r() - 0.5) * 0.08, z = (r() - 0.5) * 0.08, y = i * 0.262, a0 = r();
+        this.B.add(tyre, P.rubber, x, y, z);
+        for (let k = 0; k < 22; k++) { const a = a0 + (k / 22) * TAU; for (const e of [-1, 1]) this.B.add(this.kit.box(0.022, 0.085, 0.055), P.rubber, x + Math.cos(a + e * 0.07) * 0.515, y + 0.13 + e * 0.05, z + Math.sin(a + e * 0.07) * 0.515, 0, -a); }
+      }
     }
     d_generator() { this.genset(1.6, 1, 1.4); }
     d_satdish(it) {
       const THREE = this.THREE, P = this.P;
-      this.B.add(new THREE.CylinderGeometry(0.08, 0.12, 1.4, 8), P.steel, 0, 0.7, 0);
+      const S = RH.stock(this.kit);
+      this.B.add(S.turn([[0.3, 0], [0.3, 0.05], [0.14, 0.08], [0.11, 0.3], [0.085, 1.4], [0.12, 1.42], [0.12, 1.55], [0, 1.6]], 16), P.steel, 0, 0, 0);
+      S.bolts(this.B, P.dark, 0, 0.056, 0, 0.24, 6, 'y');
+      this.B.add(this.kit.box(0.34, 0.42, 0.2), P.olive, 0, 0.75, -0.17); this.B.add(this.kit.box(0.1, 0.3, 0.3), P.dark, 0, 1.68, 0.0, 0.5);
+      S.pipe(this.B, P.dark, [0.1, 0.9, -0.12], [0.06, 1.5, -0.05], 0.012, { flange: false });
       this.B.add(new THREE.SphereGeometry(1.0, 20, 8, 0, TAU, 0, 0.6), this.col(0xe2e0d8, 0.5, 0, { side: THREE.DoubleSide }), 0, 2.2, 0.2, -2.1, 0, 0);
       this.B.add(new THREE.CylinderGeometry(0.02, 0.02, 1, 4), P.steel, 0, 2.0, 0.8, 0.9, 0, 0);
     }
@@ -1365,8 +1468,16 @@
       const THREE = this.THREE, P = this.P;
       this.B.add(new THREE.CylinderGeometry(0.08, 0.14, 7, 14), P.steel, 0, 3.5, 0);
       this.B.add(new THREE.BoxGeometry(1.4, 0.1, 0.1), P.steel, 0, 7, 0);
+      const S = RH.stock(this.kit);
+      this.B.add(S.turn([[0.28, 0], [0.28, 0.05], [0.16, 0.08], [0.15, 0.35]], 16), P.steel, 0, 0, 0); S.bolts(this.B, P.dark, 0, 0.056, 0, 0.23, 6, 'y');
+      this.B.add(this.kit.box(0.2, 0.34, 0.12), P.olive, 0, 1.3, 0.16); this.B.add(this.kit.box(0.05, 0.02, 0.02), P.steel, 0.05, 1.3, 0.225);
+      for (let y = 2.2; y < 6.8; y += 0.4) this.B.add(new THREE.CylinderGeometry(0.012, 0.012, 0.36, 6), P.steel, 0, y, 0, 0, 0, Math.PI / 2);
       for (const s of [-0.45, 0.45]) {
         this.B.add(new THREE.BoxGeometry(0.4, 0.35, 0.2), P.dark, s, 7.1, 0.12, -0.4, 0, 0);
+        // Yoke, cooling fins behind, a visor over the glass.
+        for (const e of [-1, 1]) this.B.add(new THREE.BoxGeometry(0.03, 0.26, 0.06), P.steel, s + e * 0.225, 7.08, 0.1);
+        for (let k = 0; k < 5; k++) this.B.add(new THREE.BoxGeometry(0.03, 0.3, 0.09), P.dark, s - 0.14 + k * 0.07, 7.05, 0.0, -0.4);
+        this.B.add(new THREE.BoxGeometry(0.42, 0.02, 0.16), P.dark, s, 7.32, 0.27, -0.25);
         // Lens 1 cm proud of the tilted housing's face (it sat almost in it and flickered far off).
         this.G.add(new THREE.PlaneGeometry(0.34, 0.28), this.glow(0xfff2d0), s, 7.1 + 0.11 * Math.sin(0.4), 0.12 + 0.11 * Math.cos(0.4), -0.4, 0, 0);
       }
@@ -1392,6 +1503,10 @@
       const THREE = this.THREE, P = this.P;
       const tall = it.big ? 10 : 6;
       this.B.add(new THREE.CylinderGeometry(0.05, 0.08, tall, 12), P.white, 0, tall / 2, 0);
+      const S = RH.stock(this.kit);
+      this.B.add(S.turn([[0.42, 0], [0.42, 0.1], [0.3, 0.13], [0.3, 0.22], [0.13, 0.25], [0.12, 0.4], [0.085, 0.45]], 20), P.concrete, 0, 0, 0);
+      // Halyard and its cleat.
+      S.pipe(this.B, P.dark, [0.1, 1.2, 0], [0.075, tall - 0.05, 0], 0.005, { flange: false }); this.B.add(this.kit.box(0.03, 0.16, 0.03), P.steel, 0.095, 1.2, 0);
       this.B.add(new THREE.SphereGeometry(0.1, 8, 6), P.yellow, 0, tall + 0.05, 0);
       // The cloth: a plane whose vertices wave, in the side's colour (or neutral at the centre).
       const team = it.side === undefined || it.solo ? null : (RH.TEAM || [])[it.side];
@@ -1430,7 +1545,16 @@
       // A rotating surveillance radar on a short trailer.
       const THREE = this.THREE, P = this.P;
       this.B.add(new THREE.BoxGeometry(3, 1, 1.8), P.olive, 0, 0.9, 0);
-      for (const s of [-1, 1]) this.B.add(new THREE.CylinderGeometry(0.4, 0.4, 0.3, 14), P.rubber, -0.6, 0.4, s * 0.95, Math.PI / 2, 0, 0);
+      const S = RH.stock(this.kit);
+      for (const s of [-1, 1]) {
+        this.B.add(S.turn([[0.2, -0.14], [0.37, -0.15], [0.4, -0.11], [0.4, 0.11], [0.37, 0.15], [0.2, 0.14]], 24), P.rubber, -0.6, 0.4, s * 0.95, Math.PI / 2, 0, 0);
+        this.B.add(new THREE.CylinderGeometry(0.21, 0.21, 0.2, 18), P.olive, -0.6, 0.4, s * 0.98, Math.PI / 2); S.bolts(this.B, P.steel, -0.6, 0.4, s * 1.085, 0.12, 6, 'z', s);
+        this.B.add(new THREE.BoxGeometry(1.1, 0.05, 0.4), P.olive, -0.6, 0.86, s * 1.02);
+        // Doors with louvres, corner jacks.
+        for (const x of [-0.95, 0.1, 1.0]) { this.B.add(new THREE.BoxGeometry(0.8, 0.44, 0.03), P.olive, x, 1.12, s * 0.905); this.B.add(new THREE.BoxGeometry(0.12, 0.03, 0.03), P.steel, x + 0.28, 1.12, s * 0.93); for (let k = 0; k < 4; k++) this.B.add(new THREE.BoxGeometry(0.4, 0.02, 0.03), P.dark, x - 0.1, 1.02 + k * 0.05, s * 0.922, s * 0.5); }
+        for (const x of [-1.4, 1.4]) { this.B.add(new THREE.CylinderGeometry(0.035, 0.035, 0.9, 10), P.steel, x, 0.5, s * 0.96); this.B.add(new THREE.CylinderGeometry(0.13, 0.14, 0.04, 14), P.dark, x, 0.02, s * 0.96); }
+      }
+      S.pipe(this.B, P.steel, [1.5, 0.5, 0.3], [2.3, 0.45, 0], 0.035, { flange: false }); S.pipe(this.B, P.steel, [1.5, 0.5, -0.3], [2.3, 0.45, 0], 0.035, { flange: false });
       this.B.add(new THREE.CylinderGeometry(0.15, 0.2, 1.2, 10), P.steel, 0.6, 2, 0);
       const g = new THREE.Group();
       g.position.set(it.x * M, 2.7, it.y * M);
@@ -1439,6 +1563,12 @@
       const feed = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.06, 0.06), P.steel);
       feed.position.set(0.5, 0.2, 0);
       g.add(dish, feed);
+      // Ribs behind the reflector, slots across its face, and the head it turns on.
+      const add = (geo, m, x, y, z, rz) => { const q = new THREE.Mesh(this.kit.chamfer(geo) || geo, m); q.position.set(x, y, z); q.rotation.z = rz || 0; q.castShadow = true; g.add(q); };
+      for (let k = -3; k <= 3; k++) add(new THREE.BoxGeometry(0.12, 0.96, 0.05), P.steel, -0.09, -0.045, k * 0.52, 0.25);
+      for (let k = -2; k <= 2; k++) add(new THREE.BoxGeometry(0.02, 0.05, 3.5), P.dark, 0.255 - k * 0.045, 0.04 + k * 0.17, 0, 0.25);
+      add(new THREE.CylinderGeometry(0.24, 0.28, 0.3, 16), P.olive, 0, -0.5, 0);
+      add(new THREE.BoxGeometry(0.12, 0.22, 0.5), P.dark, 0.82, 0.2, 0);
       this.scene.add(g);
       const sp = 1.2 + (it.x > 0 ? 0.3 : 0);
       this.anim.push((t) => { g.rotation.y = t * sp; });
@@ -1446,6 +1576,10 @@
     d_streetlight(it) {
       const THREE = this.THREE, P = this.P;
       this.B.add(new THREE.CylinderGeometry(0.06, 0.1, 6, 14), P.steel, 0, 3, 0);
+      const S = RH.stock(this.kit);
+      this.B.add(S.turn([[0.22, 0], [0.22, 0.04], [0.135, 0.07], [0.125, 0.75], [0.1, 0.8]], 16), P.steel, 0, 0, 0); S.bolts(this.B, P.dark, 0, 0.046, 0, 0.18, 4, 'y');
+      this.B.add(this.kit.box(0.09, 0.3, 0.02), P.dark, 0, 0.45, 0.125);
+      S.pipe(this.B, P.steel, [0, 5.4, 0], [0.55, 5.97, 0], 0.02, { flange: false });
       this.B.add(new THREE.BoxGeometry(1.2, 0.06, 0.06), P.steel, 0.55, 6, 0);
       this.B.add(new THREE.BoxGeometry(0.5, 0.12, 0.25), P.dark, 1.1, 5.95, 0);
       this.G.add(new THREE.PlaneGeometry(0.42, 0.2), this.col(0xe8e4d0, 0.3, 0, { emissive: 0x2a2820 }), 1.1, 5.88, 0, Math.PI / 2, 0, 0);
@@ -1570,46 +1704,55 @@
       const THREE = this.THREE, P = this.P;
       // Built piece by piece as before, then baked into a few shared meshes (RH.mergeProps): same look, far fewer draws.
       const props = [];
-      const crateM = this.surf('ammocrate', () => {
-        const c = canvas(128, 128), g = c.getContext('2d');
-        g.fillStyle = '#56603e'; g.fillRect(0, 0, 128, 128);
-        for (let i = 0; i < 6; i++) { g.fillStyle = `rgba(0,0,0,${0.05 + (i % 2) * 0.06})`; g.fillRect(0, i * 22, 128, 2); }
-        g.strokeStyle = '#3a4028'; g.lineWidth = 8; g.strokeRect(4, 4, 120, 120);
-        g.fillStyle = '#e8e0b8'; g.font = 'bold 18px "Arial Narrow", Arial'; g.textAlign = 'center'; g.fillText('CTG 7.62MM', 64, 60); g.fillText('LOT 44-17', 64, 84);
+      const S = RH.stock(this.kit), drab = [this.col(0x4c5636, 0.62, 0.3), this.col(0x565c3c, 0.66, 0.25), this.col(0x434d34, 0.62, 0.3)];
+      const stamp = this.surf('ammostamp', () => {
+        const c = canvas(256, 80), g = c.getContext('2d'), r = RH.rng(9);
+        g.fillStyle = '#e0c23a'; g.textAlign = 'center'; g.font = 'bold 30px "Arial Narrow", Arial';
+        g.fillText('200 CTG 7.62MM', 128, 34); g.font = 'bold 22px "Arial Narrow", Arial'; g.fillText('LOT 44-17  LINKED', 128, 64);
+        g.globalCompositeOperation = 'destination-out';
+        for (let i = 0; i < 260; i++) { g.fillStyle = 'rgba(0,0,0,.8)'; g.fillRect(r() * 256, r() * 80, 1 + r() * 7, 1 + r()); }
         return c;
-      }, { rough: 0.85 });
+      }, { alpha: true, rough: 0.8, polygonOffset: true });
+      const wood = this.kit.mat('pine'), woodD = this.kit.mat('pineDark'), gloom = this.col(0x0c0b08, 1);
       for (const o of this.arena.crates) {
-        const g = new THREE.Group(), s = o.w * M, h = o.height * M, r = RH.rng(Math.round(o.x * 7 + o.y));
-        const n = Math.max(1, Math.round(h / 0.62));
-        for (let i = 0; i < n; i++) {
-          const box = new THREE.Mesh(new THREE.BoxGeometry(s * (0.94 + r() * 0.06), h / n - 0.02, s * (0.94 + r() * 0.06)), crateM);
-          box.position.set((r() - 0.5) * 0.06, (i + 0.5) * (h / n), (r() - 0.5) * 0.06);
-          box.rotation.y = (r() - 0.5) * 0.2;
-          g.add(box);
-          for (const sd of [-1, 1]) { const hdl = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.04, 0.04), P.dark); hdl.position.set(0, (i + 0.6) * (h / n), sd * s * 0.5); g.add(hdl); }
-        }
-        g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+        const s = o.w * M, h = o.height * M, r = RH.rng(Math.round(o.x * 7 + o.y) + 5), ph = 0.13, layers = Math.max(1, Math.round((h - ph) / 0.42)), lh = (h - ph) / layers;
+        // Ammunition cans stacked on a small pallet, a wooden case among them now and then, held by a strap.
+        const g = RH.stockPiece(this.kit, (B) => {
+          B.at(0, 0, 0);
+          for (let i = 0; i < 5; i++) B.add(S.board(s, 0.028, s / 5 - 0.03, r), woodD, 0, ph - 0.014, (i - 2) * (s / 5));
+          for (const x of [-1, 0, 1]) B.add(S.board(s, 0.075, 0.09, r), woodD, x * (s / 2 - 0.05), 0.0615, 0, 0, Math.PI / 2);
+          for (const z of [-1, 0, 1]) B.add(S.board(s, 0.024, 0.1, r), woodD, 0, 0.012, z * (s / 2 - 0.06));
+          const box = layers > 1 ? Math.floor(r() * layers) : -1;
+          for (let k = 0; k < layers; k++) {
+            const y = ph + k * lh;
+            if (k === box) { S.crate(B, s * 0.93, lh - 0.012, s * 0.93, { wood, frame: wood, iron: P.dark, dark: gloom, r, y, brace: false, ry: (r() - 0.5) * 0.08 }); continue; }
+            const n = Math.max(2, Math.round(s / 0.3)), dz = (s * 0.94) / n, turn = k % 2 ? Math.PI / 2 : 0;
+            for (let i = 0; i < n; i++) {
+              const u = ((i + 0.5) / n - 0.5) * s * 0.94;
+              S.ammoCan(B, s * (0.9 + r() * 0.04), lh - 0.045, dz - 0.018, { paint: drab[Math.floor(r() * 3)], dark: P.dark, label: stamp, x: turn ? u : 0, z: turn ? 0 : u, y, ry: turn + (r() - 0.5) * 0.03 });
+            }
+          }
+        });
         g.position.set(o.x * M, 0, o.y * M);
         g.rotation.y = -(o.a || 0);
         props.push(['c' + Math.round(o.x) + ',' + Math.round(o.y), g]);
       }
       const drums = [0x2f4a3a, 0x8a2a20, 0x2a4a6a, 0x5a5a3a];
+      const flame = this.surf('flamsign', () => {
+        const c = canvas(128, 128), g = c.getContext('2d');
+        g.translate(64, 64); g.rotate(Math.PI / 4); g.fillStyle = '#c23a22'; g.fillRect(-42, -42, 84, 84); g.strokeStyle = '#efe6d2'; g.lineWidth = 4; g.strokeRect(-36, -36, 72, 72);
+        g.rotate(-Math.PI / 4); g.fillStyle = '#efe6d2'; g.beginPath(); g.moveTo(0, -34); g.quadraticCurveTo(24, -4, 12, 14); g.quadraticCurveTo(0, 24, -12, 14); g.quadraticCurveTo(-24, -2, -6, -12); g.closePath(); g.fill();
+        g.font = 'bold 15px Arial'; g.textAlign = 'center'; g.fillText('3', 0, 40);
+        return c;
+      }, { alpha: true, polygonOffset: true });
       for (const o of this.arena.barrels) {
-        const g = new THREE.Group(), R = o.r * M, h = o.height * M;
-        const c = drums[Math.abs(Math.round(o.x + o.y)) % drums.length];
-        const drum = this.col(c, 0.55, 0.4);
-        const body = new THREE.Mesh(new THREE.CylinderGeometry(R, R, h, 20), drum);
-        body.position.y = h / 2;
-        g.add(body);
-        for (const y of [0.03, h * 0.33, h * 0.66, h - 0.02]) {
-          const band = new THREE.Mesh(new THREE.TorusGeometry(R + 0.005, 0.016, 6, 20), P.steel);
-          band.rotation.x = Math.PI / 2; band.position.y = y; g.add(band);
-        }
-        const lid = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.98, R * 0.98, 0.01, 20), drum);
-        lid.position.y = h; g.add(lid);
-        const bung = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.03, 8), P.steel);
-        bung.position.set(R * 0.5, h + 0.015, 0); g.add(bung);
-        g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+        const R = o.r * M, h = o.height * M, k = Math.abs(Math.round(o.x + o.y));
+        const drum = this.col(drums[k % drums.length], 0.55, 0.4);
+        const g = RH.stockPiece(this.kit, (B) => {
+          B.at(0, 0, 0);
+          S.drum(B, R, h, { shell: drum, trim: P.steel, seed: k, band: k % 3 ? null : this.col(0xc9c2a8, 0.7) });
+          B.add(new THREE.CylinderGeometry(R * 0.985, R * 0.985, h * 0.24, 10, 1, true, -0.42, 0.84), flame, 0, h * 0.82, 0);
+        });
         g.position.set(o.x * M, 0, o.y * M);
         g.rotation.y = o.x * 0.37;
         props.push(['b' + Math.round(o.x) + ',' + Math.round(o.y), g]);
