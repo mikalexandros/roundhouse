@@ -696,7 +696,32 @@
         if (fn) { this.at(o); fn.call(this, o, r); }
         else if (!o.circle && o.pts) { this.at(o); this.k_brick(o, r); }
       }
+      this.ladders();
       this.B.at(0, 0, 0); this.G.at(0, 0, 0);
+    }
+    // Every ladder that can be climbed (src/arena.js laddersOf, src/sim.js climb), where the sim has it:
+    // two rails from the floor to just over the top, where they bend over to the edge as grab handles,
+    // a rung every 0.3 m (the sim's climb cycle steps two at a time), stand-offs to the wall and, up a
+    // fuel tank, a safety cage from head height.
+    ladders() {
+      const THREE = this.THREE, P = this.P, B = this.B;
+      for (const L of this.arena.ladders || []) {
+        B.at(L.x * M, L.y * M, Math.atan2(L.nx, L.ny));
+        const top = L.top * M, face = L.face * M, hw = (L.half + 0.5) * M, rail = top + 0.95;
+        for (const sx of [-1, 1]) {
+          B.add(new THREE.BoxGeometry(0.055, rail, 0.06), P.steel, sx * hw, rail / 2, 0);
+          // Over the top: the rail bends back to the edge.
+          B.add(new THREE.BoxGeometry(0.055, 0.055, face + 0.06), P.steel, sx * hw, rail - 0.03, -face / 2);
+          B.add(new THREE.BoxGeometry(0.05, 0.95, 0.05), P.steel, sx * hw, top + 0.47, -face + 0.02);
+          // Stand-offs bolted to the wall.
+          for (let y = 0.9; y < top - 0.3; y += 1.8) B.add(new THREE.BoxGeometry(0.04, 0.05, face), P.steel, sx * hw, y, -face / 2);
+        }
+        for (let y = 0.3; y < top - 0.05; y += 0.3) B.add(new THREE.CylinderGeometry(0.017, 0.017, hw * 2, 6), P.steel, 0, y, 0, 0, 0, Math.PI / 2);
+        if (L.kind === 'fueltank') {
+          for (let y = 2.2; y < rail; y += 0.9) B.add(new THREE.TorusGeometry(0.42, 0.018, 4, 14, Math.PI), P.steel, 0, y, 0.12, Math.PI / 2, 0, 0);
+          for (const a of [0.35, Math.PI / 2, Math.PI - 0.35]) B.add(new THREE.BoxGeometry(0.03, rail - 2.2, 0.03), P.steel, Math.cos(a) * 0.42, 2.2 + (rail - 2.2) / 2, 0.12 + Math.sin(a) * 0.42);
+        }
+      }
     }
     dims(o) { return { w: (o.w || 2 * o.r) * M, d: (o.h || 2 * o.r) * M, h: o.height * M, y0: (o.base || 0) * M }; }
 
@@ -863,12 +888,7 @@
       B.add(new THREE.SphereGeometry(R, 32, 8, 0, TAU, 0, 0.35), shell, 0, h - R * Math.cos(0.35), 0);
       B.add(new THREE.TorusGeometry(R, 0.03, 4, 32), P.yellow, 0, h + 0.9, 0, Math.PI / 2, 0, 0);
       for (let i = 0; i < 20; i++) { const a = (i / 20) * TAU; B.add(new THREE.CylinderGeometry(0.02, 0.02, 0.9, 4), P.yellow, Math.cos(a) * R, h + 0.45, Math.sin(a) * R); }
-      // Caged ladder up one side.
-      const lx = R + 0.25;
-      B.add(new THREE.BoxGeometry(0.05, h, 0.05), P.steel, lx, h / 2, -0.25);
-      B.add(new THREE.BoxGeometry(0.05, h, 0.05), P.steel, lx, h / 2, 0.25);
-      for (let y = 0.3; y < h; y += 0.35) B.add(new THREE.BoxGeometry(0.03, 0.03, 0.5), P.steel, lx, y, 0);
-      for (let y = 2.2; y < h; y += 0.9) B.add(new THREE.TorusGeometry(0.4, 0.02, 4, 12, Math.PI), P.steel, lx + 0.15, y, 0, Math.PI / 2, 0, -Math.PI / 2);
+      // The caged ladder up one side is drawn with the others (ladders(), from arena.ladders).
       const diamond = this.surf('fuelsign', () => {
         const c = canvas(128, 128), g = c.getContext('2d');
         g.translate(64, 64); g.rotate(Math.PI / 4); g.fillStyle = '#c8281e'; g.fillRect(-40, -40, 80, 80); g.strokeStyle = '#fff'; g.lineWidth = 5; g.strokeRect(-34, -34, 68, 68);
@@ -1109,10 +1129,7 @@
       }
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) B.add(kit.box(0.1, 2.4, 0.1), P.wood, sx * w / 2, deck + 1.2, sz * d / 2);
       B.add(kit.box(w + 0.8, 0.08, d + 0.8, 1.5), P.tinGreen, 0, h - 0.1, 0, 0.08, 0, 0);
-      // Ladder.
-      B.add(kit.box(0.05, deck, 0.05), P.steel, -0.25, deck / 2, d / 2 + 0.3);
-      B.add(kit.box(0.05, deck, 0.05), P.steel, 0.25, deck / 2, d / 2 + 0.3);
-      for (let y = 0.3; y < deck; y += 0.3) B.add(kit.box(0.5, 0.03, 0.03), P.steel, 0, y, d / 2 + 0.3);
+      // Its ladder is drawn with the others (ladders(), from arena.ladders), up to the roof.
       // Searchlight that sweeps slowly.
       const THREEg = new THREE.Group();
       const sl = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 0.4, 12), P.dark);

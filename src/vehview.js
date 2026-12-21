@@ -917,7 +917,7 @@
         this.reticle.scale.set(r, 1, r);
         this.reticle.rotation.y = -this.time * 0.4;
         const inRange = true;
-        this.reticle.userData.ring.material.color.setHex(v.loaded ? 0x40ff70 : 0xffb030);
+        this.reticle.userData.ring.material.color.setHex(v.lock >= 0 ? 0xff3a2a : v.loaded ? 0x40ff70 : 0xffb030);
       } else this.reticle.visible = false;
       // Hide the cockpit glass/pilot of your own jet? The chase cam shows the whole jet, so no.
     }

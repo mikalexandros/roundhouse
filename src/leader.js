@@ -35,8 +35,9 @@
   const QUAKE = { load: 0.9, g: 2200, apex: 260, n: 3, gap: 0.55, speed: 1000, reach: 2800, band: 70 };
   QUAKE.vz = Math.sqrt(2 * QUAKE.g * QUAKE.apex);
   QUAKE.fly = 2 * QUAKE.vz / QUAKE.g;
-  // Thrown by a Yaraskyeet (once a minute): a huge tumbling arc, a crash on his back, and he gets up again.
-  const YEET = { fly: 2.6, T: 5.2, h: 1500, dist: 3400, every: 60, reach: 2600, wide: 430 };
+  // Thrown by a Yaraskyeet (every howl that catches him, no wait): a huge tumbling arc, a crash on his back,
+  // and he gets up again. Once he has come down he can be thrown again straight off his back.
+  const YEET = { fly: 2.6, T: 5.2, h: 1500, dist: 3400, reach: 2600, wide: 430 };
   // And the fissure: a fist into the ground, and a line of eruptions tearing toward his prey.
   const FISSURE = { at: 1.0, delay: 0.6, speed: 1500, width: 115, min: 1300, max: 3600 };
 
@@ -276,16 +277,16 @@
   };
 
   // ---- thrown by a Yaraskyeet ----
-  // The howl (src/sim.js fireHowl) asks: is he in the cone, and has a minute passed since the last throw?
+  // The howl (src/sim.js fireHowl) asks: is he in the cone? There is no cooldown: every howl that catches
+  // him throws him (in the air he is out of reach until he lands).
   P.leaderYeet = function (p, x1, y1, ux, uy) {
     if (!this.leaderOn() || this.guest) return false;
     const L = this.leader;
-    if (!L || L.act === 'dormant' || L.act === 'wake' || L.act === 'yeeted' || this.time < (L.yeetAt || 0)) return false;
+    if (!L || L.act === 'dormant' || L.act === 'wake' || (L.act === 'yeeted' && L.t < YEET.fly)) return false;
     const h = RH.hypot(ux, uy);
     if (h < 0.2) return false;
     const hx = ux / h, hy = uy / h, rx = L.x - x1, ry = L.y - y1, along = rx * hx + ry * hy;
     if (along < 0 || along > YEET.reach || Math.abs(-rx * hy + ry * hx) > YEET.wide) return false;
-    L.yeetAt = this.time + YEET.every;
     // Away along the howl, kept inside the base; too short a throw goes to the far side instead.
     const hw = this.arena.w / 2 - 700, hh = this.arena.h / 2 - 700;
     let tx = RH.clamp(L.x + hx * YEET.dist, -hw, hw), ty = RH.clamp(L.y + hy * YEET.dist, -hh, hh);

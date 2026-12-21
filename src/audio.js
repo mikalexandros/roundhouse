@@ -4,7 +4,7 @@
   'use strict';
 
   // Sounds a player makes with their own body or gun, heard dead centre by that player.
-  const OWN = new Set(['shot', 'step', 'stance', 'jump', 'land', 'reload', 'dash', 'switch', 'dry', 'charge', 'empty', 'knolready', 'knolhit', 'pickup']);
+  const OWN = new Set(['shot', 'step', 'rung', 'stance', 'jump', 'land', 'reload', 'dash', 'switch', 'dry', 'charge', 'empty', 'knolready', 'knolhit', 'pickup']);
   // Worth a line-of-sight check: heard through a wall, these go dull.
   // ---- distance audio: one curve for every world sound ----
   // ref = distance (units, 40 = 1 m) where a sound is at -6 dB, max = where it is gone.
@@ -14,7 +14,7 @@
     loud: { ref: 1600, max: 12000 },   // explosions, launcher, Knol blast, tank gun: gone at 300 m
     huge: { ref: 3200, max: 24000 },   // jets, the Leader: carries over the whole base
   };
-  const QUIET = new Set(['step', 'stance', 'jump', 'land', 'dash', 'reload', 'switch', 'dry', 'empty', 'pickup', 'charge', 'knolready', 'knolhit', 'clink', 'link', 'bleed', 'hop', 'creak', 'bonk', 'hit', 'death', 'kaahtick', 'kaahdrop', 'smilegrowl']);
+  const QUIET = new Set(['step', 'rung', 'stance', 'jump', 'land', 'dash', 'reload', 'switch', 'dry', 'empty', 'pickup', 'charge', 'knolready', 'knolhit', 'clink', 'link', 'bleed', 'hop', 'creak', 'bonk', 'hit', 'death', 'kaahtick', 'kaahdrop', 'smilegrowl']);
   const LOUD = new Set(['explosion', 'flashbang', 'slate', 'cartcrash', 'vent', 'break']);
   const LOUDGUN = new Set(['launcher', 'knol', 'rifle', 'shotgun']);
   function soundClass(ev) {
@@ -50,7 +50,7 @@
     return { pan: side * 0.85 * Math.min(1, d / 120), gain, mf: mf > 15000 ? 0 : mf, d, delay: Math.min(1.2, d / 40 / 340) };
   }
   RH.audioRange = RANGE; RH.soundClass = soundClass; RH.falloff = falloff; RH.spatial = spatial;
-  const OCCLUDE = new Set(['shot', 'step', 'stance', 'land', 'jump', 'reload', 'dash', 'charge', 'explosion', 'dry']);
+  const OCCLUDE = new Set(['shot', 'step', 'rung', 'stance', 'land', 'jump', 'reload', 'dash', 'charge', 'explosion', 'dry']);
 
   // No sound rings on for longer than this (seconds), and none is left buzzing or shrill:
   // long envelopes are cut short, harsh waves are rounded off, the top end is capped.
@@ -550,6 +550,17 @@
           this.tone(0.09 * k, 0.055, 120 * pitch, 55, 'sine', tilt);
           this.hiss(0.075 * k, 0.045, 820 * pitch, 'lowpass', tilt);
           this.hiss(0.03 * k, 0.025, 2600 * pitch, 'bandpass', tilt, 2, 0.012);
+        } else if (ev.type === 'rung') {
+          // A ladder: the ring of a steel rung under a boot or a glove; taking hold is a firmer clank,
+          // sliding down a hiss of gloves on the rails.
+          this.wet = 0.04;
+          const k = (own ? 0.45 : 1.2) * v, pitch = 1 + (Math.random() - 0.5) * 0.16, tilt = own ? (Math.random() - 0.5) * 0.2 : pan;
+          if (ev.slide) this.hiss(0.05 * k, 0.12, 3400 * pitch, 'bandpass', tilt, 3);
+          else {
+            this.tone((ev.grab ? 0.08 : 0.05) * k, 0.05, 210 * pitch, 120, 'triangle', tilt);
+            this.tone((ev.grab ? 0.05 : 0.032) * k, ev.grab ? 0.3 : 0.18, 1480 * pitch, 1440 * pitch, 'sine', tilt, 0.004);
+            this.hiss(0.03 * k, 0.03, 4200 * pitch, 'bandpass', tilt, 2);
+          }
         } else if (ev.type === 'stance') {
           // Clothes and kit: a swish down or up; lying down a hand slaps the floor, then the body and
           // its kit land. Every one pitched a little differently.

@@ -8,6 +8,7 @@
     ['4.2', 'New map: Cinema', ['New map: the Majestic, an abandoned cinema, all indoors', 'Two screens, a balcony with a projection booth, a grand lobby and back rooms', 'Raked rows of seats to hide behind and jump over', 'The power comes and goes: lights, arcades and a film on the big screen', 'Pigeons scatter at gunfire, the chandelier swings, bullets hole the screens']],
     ['4.1', 'New minimap, lighter online', ['Minimap rebuilt: square, closer, turns with you', 'Fighters show on it only nearby, or when they give themselves away', 'Online matches send a quarter of the data', 'Fighters and the Leader off screen cost nothing to draw', 'New loading stills that keep turning while the game loads', 'Wider, roomier updates list']],
     ['4.0', 'Jetpack & sky loot', ['New: jetpack. Hold jump in the air, 30 s of fuel', 'Flyers show on the map, shots from the air hit 25% softer and stray more', 'Strong guns lie on roofs and wagons: reach them with Spring Boots or a jetpack', 'Threat switch only shows on its own map', 'Updates list (this)', 'Fix: no more beeping after a crash']],
+    ['3.9', 'Ladders and a quicker launcher', ['New: climb the ladders on the Army base, just walk into one', 'Missile launcher: click to target, click again to launch the moment it is up', 'Missile launcher: lock on to a fighter near the reticle, the missile follows them', 'Missile launcher: quicker set-up, reload and flight', 'Yaraskyeet: throw the Leader as often as you like, free of ammo', 'Kill feed: one blast is one line, no repeats']],
     ['3.8', 'Balance, dash, Leader wave 4', ['SMG stronger, one-shot guns softer', 'Smoother dash', 'Leader: real leap, 4th wave with quake and fissure', 'Bots in online rooms', 'Leader and Yard on/off', 'Yaraskyeet: launch yourself, throw the Leader', 'Fix: jet sound after a crash']],
     ['3.7', 'Spring Boots', ['New: Spring Boots, one air jump', '5% less damage on all guns', 'Shots stop at walls', 'Higher jump']],
     ['3.6.1', 'Air aim, loading', ['Aim help for jets and drones', 'Loading screens instead of black']],
@@ -394,6 +395,10 @@
       const inVeh = p.veh >= 0 && game.vehLookScale;
       const fine = inVeh ? game.vehLookScale(p) : 1 + (RH.WEAPONS[game.weaponOf(p)].zoom - 1) * p.ads;
       const pmax = inVeh ? 1.5 : 1.25;
+      // On a launcher's strike map the look controls move the reticle over the ground (below).
+      const telV = inVeh && game.vehOf ? game.vehOf(p) : null;
+      const telMode = !!(telV && telV.kind === 'tel' && telV.mode && game.telRange);
+      const a0 = inp.aim, q0 = inp.pitch;
       if (id === 0 || online()) {
         fwd = axis(['KeyS'], ['KeyW']);
         side = axis(['KeyA'], ['KeyD']);
@@ -489,6 +494,23 @@
         }
       }
 
+      // Strike map: the reticle slides over the ground at the same speed whatever the range (in bearing and
+      // range it raced at long range and crawled close in), the way the mouse, stick or drag goes on screen,
+      // and the movement keys (or the move stick) pan it too. It still travels as a bearing and a range.
+      if (telMode) {
+        const daim = RH.wrapAngle(inp.aim - a0), dq = inp.pitch - q0;
+        const r0 = game.telRange(q0), fx = Math.cos(a0), fy = Math.sin(a0);
+        const gain = 4200 + 0.2 * r0, pan = (3200 + 0.25 * r0) * dt;
+        const along = dq * gain + fwd * pan, across = daim * gain + side * pan;
+        const k = RH.VEH.tel;
+        let tx = fx * r0 + fx * along - fy * across, ty = fy * r0 + fy * along + fx * across;
+        let d = RH.hypot(tx, ty);
+        if (d < 1) { tx = fx; ty = fy; d = 1; }
+        const dc = RH.clamp(d, k.minR, k.maxR);
+        inp.aim = Math.atan2(ty, tx);
+        inp.pitch = game.telPitchFor(dc);
+        fwd = side = 0;
+      }
       const c = Math.cos(inp.aim), s = Math.sin(inp.aim);
       inp.mx = c * fwd - s * side;
       inp.my = s * fwd + c * side;
@@ -642,7 +664,7 @@
     // Host: each guest's newest controls, fed to its fighter one report per sim step.
     // Guest: its own inputs kept until the host confirms them, snapshots for the other fighters.
     const EDGES = 0b1111111101; // fire, dash, jump, swap, reload, cycle, slot 1, slot 2, stance: a press must never be lost
-    const OWN = new Set(['jump', 'land', 'step', 'dash', 'stance']);
+    const OWN = new Set(['jump', 'land', 'step', 'dash', 'stance', 'rung']);
     const INTERP = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'walk', 'low'];
     // remote.by[seat]: the controls queue of the guest in that seat (host only).
     const remote = { by: {} };

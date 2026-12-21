@@ -1469,7 +1469,7 @@
           const me = game.players[pane.id];
           // A new wave shows on the wave bar under the score, not as a banner.
           if (e.type === 'lyeet') {
-            if (e.from === pane.id) this.banner(pane, 'Yeeted', 'The Leader flies · again in a minute', 2);
+            if (e.from === pane.id) this.banner(pane, 'Yeeted', 'The Leader flies · throw him again', 2);
             else { pane.toast = 'The Leader is thrown across the base'; pane.toastT = 2; }
           } else if (e.type === 'lcatch' && e.id === pane.id) this.banner(pane, 'Caught', 'He tore your jet out of the sky', 2);
           else if (e.type === 'lact' && me && me.alive && game.leader.target === pane.id) {

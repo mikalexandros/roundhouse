@@ -1182,7 +1182,122 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     d.danceT = d.danceK > 0 ? Math.max(0, (p.danceLen || 0) - p.dance) : 0;
     d.danceM = p.danceMove | 0;
     stanceShape(d, p);
+    // On a ladder (src/sim.js climb): climb 0..1 blends in the climbing body, which faces the ladder
+    // (climbYaw) whatever the aim; climbPh is the hand-over-hand cycle, one full cycle every 48 climbed
+    // (four rungs), taken from the height so a planted hand or foot stays on its rung; mantle 0..1 is
+    // how far over the top (1 = up on it), on the way over or on the way down onto the rungs.
+    const on = p.ladder >= 0 && !(p.veh >= 0);
+    const mt = on && p.mantle > 0 ? (p.mantleDir > 0 ? p.mantle : 1 - p.mantle) : 0;
+    d.mantle = mt;
+    d.climb = on ? 1 - smooth(0.72, 1, mt) : 0;
+    d.climbYaw = p.ladderYaw || 0;
+    d.climbTop = p.ladderTop || 0;
+    d.climbPh = ((((p.z || 0) + 8) / 48) % 1 + 1) % 1;
+    d.climbV = on ? clamp(Math.abs(p.vz || 0) / 120, 0, 1) : 0;
+    if (on) d.air = 0;
     return d;
+  }
+
+  // ---------- climbing ----------
+  const CL = create();
+  const FGc = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  // The whole body on a ladder, in the record o (world space). Hands and feet go hand over hand:
+  // the right hand with the left foot, then the left hand with the right foot. A planted limb slides
+  // down in the body's frame exactly as fast as the body climbs, so it holds its rung in the world;
+  // the free one lifts off its rung, comes in a little and reaches two rungs higher.
+  function solveClimb(p, d, o) {
+    const R = REST;
+    o.alive = true;
+    const yaw = d.climbYaw || 0;
+    o.yaw = yaw;
+    PX = p.x; PY = p.y; PZ = p.z || 0; CA = Math.cos(yaw); SA = Math.sin(yaw);
+    const ph = d.climbPh || 0, mv = d.climbV || 0, mt = d.mantle || 0, TAU = Math.PI * 2;
+    const sw = Math.sin(TAU * ph), topRel = (d.climbTop || 0) - PZ;
+    // Over the top: the hands go onto it, the chest leans out over the edge, a knee comes up.
+    const hm = smooth(0, 0.22, mt) * (1 - smooth(0.85, 1, mt)), lean = Math.sin(Math.PI * Math.min(1, mt * 1.15));
+    frame(FP, 0.07 * sw, 0.06 + 0.25 * lean, 0.035 * sw * (0.4 + 0.6 * mv));
+    const pelvis = set(o.pelvis, 0.6 + 3 * lean, 0.5 * sw * mv, 37.5 - 0.8 * Math.abs(Math.cos(TAU * ph)) * mv + 2 * lean);
+    frame(FS, -0.05 * sw, 0.1 + 0.35 * lean, 0.04 * sw);
+    const look = clamp(wrap((d.aim || 0) - yaw), -1.25, 1.25), q = clamp(d.pitch || 0, -1.1, 1.2);
+    frame(FC, -0.09 * sw + 0.12 * look, 0.15 - 0.1 * q + 0.4 * lean, 0.06 * sw);
+    const chest = place(o.chest, pelvis, FS, 0, 0, R.chest - R.pelvis);
+    const neck = place(o.neck, chest, FC, 0.4, 0, R.neck - R.chest);
+    frame(FH, look - 0.12 * look, -q * 0.85 - 0.15 * lean, 0.05 * sw);
+    place(o.head, neck, FH, 0.9, 0, R.head - R.neck);
+    // Legs: the balls of the feet on the rungs, knees out a little.
+    for (let si = 0; si < 2; si++) {
+      const side = si ? 1 : -1, L = side < 0;
+      const hip = place(L ? o.hipL : o.hipR, pelvis, FP, 0, side * R.hipSide, R.hip - R.pelvis);
+      const f = (ph + (side > 0 ? 0.5 : 0)) % 1;
+      let zf, ff;
+      if (f < 0.5) { zf = 20 - 48 * f; ff = 10.5; }
+      else { const k = (f - 0.5) * 2, e = k * k * (3 - 2 * k); zf = -4 + 24 * e; ff = 10.5 - 5 * Math.sin(Math.PI * k); }
+      // Over the top: the right knee comes up onto the edge, the left leg pushes.
+      const kk = side > 0 ? smooth(0.3, 0.75, mt) * (1 - smooth(0.9, 1, mt)) : 0;
+      zf += (Math.min(topRel + 2, 40) - zf) * kk; ff += (15 - ff) * kk;
+      const ankle = set(L ? o.ankleL : o.ankleR, ff, side * 4.8, R.ankle + zf);
+      const F = L ? o.footLF : o.footRF;
+      set(F[0], 0.99, 0, -0.12); set(F[2], 0, 0, 1);
+      basisFU(F, F[0], set(T[19], 0.12, 0, 0.99));
+      const pole = set(L ? o.kneePoleL : o.kneePoleR, 1, side * 0.35, 0.25);
+      norm(pole, pole);
+      ik(L ? o.kneeL : o.kneeR, ankle, hip, ankle, R.thigh, R.shin, pole);
+      place(L ? o.toeL : o.toeR, ankle, F, R.footLen - 1, 0, -R.ankle + 1.2);
+    }
+    // Arms: the fists round the rungs, the right hand with the left foot.
+    place(o.clavL, chest, FC, 0.6, -1.4, 7.6);
+    place(o.clavR, chest, FC, 0.6, 1.4, 7.6);
+    const shL = place(o.shoulderL, chest, FC, -0.4, -R.shoulderSide, R.shoulder - R.chest);
+    const shR = place(o.shoulderR, chest, FC, -0.4, R.shoulderSide, R.shoulder - R.chest);
+    for (let si = 0; si < 2; si++) {
+      const side = si ? 1 : -1, L = side < 0;
+      const f = (ph + (side > 0 ? 0 : 0.5)) % 1;
+      let zh, fh;
+      if (f < 0.5) { zh = 70 - 48 * f; fh = 14.5; }
+      else { const k = (f - 0.5) * 2, e = k * k * (3 - 2 * k); zh = 46 + 24 * e; fh = 14.5 - 5 * Math.sin(Math.PI * k); }
+      let hx = fh, hy = side * 7.5;
+      // Over the top: both hands flat on it, pushing down as the body comes up past them.
+      if (hm > 0) { zh += (topRel + 3 - zh) * hm; hx += (15 + 6 * mt - hx) * hm; hy += (side * 9.5 - hy) * hm; }
+      const fist = set(T[2], hx, hy, zh);
+      const H = L ? o.handLF : o.handRF;
+      // Palm towards the ladder and a little down; the fist's axis runs along the rung.
+      set(T[0], 0.9, 0, -0.35 - 0.6 * hm);
+      set(T[1], 0, side > 0 ? 1 : -1, 0);
+      handFrame(H, T[0], T[1]);
+      const wr = place(L ? o.wristL : o.wristR, fist, H, -HAND_A, -HAND_B, 0);
+      const pole = set(L ? o.elbowPoleL : o.elbowPoleR, -0.35, side * 0.9, -0.55);
+      norm(pole, pole);
+      ik(L ? o.elbowL : o.elbowR, wr, L ? shL : shR, wr, R.upperArm, R.foreArm, pole);
+    }
+    // The gun slung across the back, muzzle up over the left shoulder.
+    place(o.gun, chest, FC, -7.5, 3.5, -3);
+    set(T[3], -0.05, -0.42, 0.9);
+    // basisFU keeps the up axis exact: the gun's top faces out from the back, its barrel up and left.
+    basisFU(FGc, T[3], set(T[4], -1, 0, 0));
+    copyF(o.gunF, FGc);
+    copyF(o.pelvisF, FP); copyF(o.torsoF, FC); copyF(o.headF, FH);
+    for (const n of JOINTS) toWorld(o[n]);
+    for (const n of FRAMES) { const F = o[n]; dirWorld(F[0]); dirWorld(F[1]); dirWorld(F[2]); }
+    for (const n of POLES) dirWorld(o[n]);
+    return o;
+  }
+  // out moves k of the way to the climbing body (joints, frames and poles; frames are kept unit length).
+  function blendClimb(p, d, out, k) {
+    solveClimb(p, d, CL);
+    const lerpV = (a, b) => { a[0] += (b[0] - a[0]) * k; a[1] += (b[1] - a[1]) * k; a[2] += (b[2] - a[2]) * k; };
+    for (const n of JOINTS) lerpV(out[n], CL[n]);
+    for (const n of FRAMES) {
+      const F = out[n], G = CL[n];
+      // Keep each frame square and as handed as it was (the hand frames are left-handed).
+      const h = dot(cross(T[5], F[0], F[1]), F[2]) < 0 ? -1 : 1;
+      for (let i = 0; i < 3; i++) { lerpV(F[i], G[i]); norm(F[i], F[i]); }
+      cross(F[2], F[0], F[1]); norm(F[2], F[2]);
+      if (h < 0) set(F[2], -F[2][0], -F[2][1], -F[2][2]);
+      cross(F[1], F[2], F[0]); norm(F[1], F[1]);
+      if (h < 0) set(F[1], -F[1][0], -F[1][1], -F[1][2]);
+    }
+    for (const n of POLES) { lerpV(out[n], CL[n]); norm(out[n], out[n]); }
+    if (k > 0.5) out.yaw = CL.yaw;
   }
 
   // ---------- stances ----------
@@ -1766,6 +1881,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     for (const n of JOINTS) toWorld(out[n]);
     for (const n of FRAMES) { const F = out[n]; dirWorld(F[0]); dirWorld(F[1]); dirWorld(F[2]); }
     for (const n of POLES) dirWorld(out[n]);
+    if (d.climb > 0.001) blendClimb(p, d, out, Math.min(1, d.climb));
     return out;
   }
 
@@ -1890,6 +2006,30 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   };
 
   const DEG = Math.PI / 180;
+
+  // Ladders: where a fighter who walks into the rungs climbs (src/sim.js climb). The ladder goes up the
+  // first side of the obstacle (in this order, in its own frame: +h, -h, +w, -w for a box; +x, -x, +y,
+  // -y for a round one) with room to stand in front of it and walk up to it; it runs from the floor to
+  // the obstacle's top. face: how far the rungs stand off the wall. src/basemap.js draws them from this list.
+  const LADDER_KINDS = { wtower: 20, fueltank: 10 };
+  function laddersOf(statics) {
+    const out = [];
+    for (const o of statics) {
+      const face = LADDER_KINDS[o.kind];
+      if (!face) continue;
+      const a = o.circle ? 0 : o.a || 0, c = Math.cos(a), s = Math.sin(a);
+      const sides = o.circle ? [[1, 0, o.r], [-1, 0, o.r], [0, 1, o.r], [0, -1, o.r]] : [[0, 1, o.h / 2], [0, -1, o.h / 2], [1, 0, o.w / 2], [-1, 0, o.w / 2]];
+      const clear = (x, y) => !statics.some((q) => q !== o && !q.bound && q.height > 6 && RH.circleTouches(x, y, 24, q));
+      let pick = null;
+      for (const [lx, lz, d] of sides) {
+        const nx = lx * c - lz * s, ny = lx * s + lz * c, x = o.x + nx * (d + face), y = o.y + ny * (d + face);
+        if (clear(x + nx * 15, y + ny * 15) && clear(x + nx * 55, y + ny * 55)) { pick = { x, y, nx, ny }; break; }
+      }
+      if (!pick) continue;
+      out.push(Object.assign(pick, { z0: 0, top: o.height, face, half: 12, kind: o.kind }));
+    }
+    return out;
+  }
 
   function makeRect(kind, x, y, w, h, a, extra) {
     const o = Object.assign({ kind, x, y, w, h, a, pts: RH.rectPts(x, y, w, h, a) }, KINDS[kind], extra);
@@ -2022,7 +2162,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     return {
       name: layout.name || 'Roundhouse', title: layout.title || layout.name || 'Roundhouse', theme,
       symmetry: mirror ? 'mirror' : 'rotate', w, h, turntable: tt, layout,
-      statics: bounds.concat(statics), shots, crates, barrels, lamps, spawns, pickups, decor, deckCover,
+      statics: bounds.concat(statics), shots, crates, barrels, lamps, spawns, pickups, decor, deckCover, ladders: laddersOf(statics),
       tracks: layout.tracks || [], floors: layout.floors || [], vehicles, roofs: roofsOf(layout),
       // Where things in the air may go (jets, drones, missiles); the fence otherwise.
       air: layout.air ? { w: layout.air.w, h: layout.air.h, ceiling: layout.air.ceiling } : null,
@@ -2345,6 +2485,13 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   const toWinFor = (n) => (n >= 4 ? 10 : n === 3 ? 9 : 7);
   const FLIGHT = 1.45; // seconds a Yaraskyeet throw lasts
   const FLIGHT_H = 560; // how high the arc goes
+  // Ladders (arena.ladders). Walk into the rungs and you are on them: up and down with the keys
+  // (looking well down, forward climbs down), hold crouch to slide, jump to push off backwards, a
+  // strafe steps off to the side. At the top you climb over onto it; walking off the top over a
+  // ladder takes you onto it. stand: how far the body hangs in front of the rungs; reach: how far
+  // out a body can be and still take hold; over: how far in past the rungs a climb over ends.
+  const LADDER = { up: 135, down: 200, slide: 520, stand: 15, reach: 32, over: 36, rung: 12, topOut: 44, mantle: 0.5, mount: 0.42 };
+  const smoothK = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
   const SPEED = 285;
   const ACCEL = 2600;
@@ -2608,6 +2755,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       this.turntable = { angle: 0, from: 0, to: 0, state: 'idle', t: arena.turntable ? arena.turntable.period : Infinity, turns: 0 };
       this.deck = RH.deckObstacles(arena, 0);
       this.roofs = arena.roofs || [];
+      this.ladders = arena.ladders || [];
       this.players = Array.from({ length: count }, (_, id) => ({
         id, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, aim: 0, pitch: 0, hp: 100, alive: false, respawn: 0, score: 0,
         weapon: null, cool: 0, charge: 0, dashT: 0, dashCd: 0, dashX: 0, dashY: 0, invuln: 0, ground: true,
@@ -2618,6 +2766,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         veh: -1, chute: 0, chuteT: 0, seatT: 0, hitBy: -1, hitByT: -99,
         bleedT: 0, bleedBy: -1, bleedTick: 0,
         stance: 0, stanceDir: 1, stanceHeld: false, low: 0, stanceN: 0,
+        ladder: -1, ladderYaw: 0, ladderTop: 0, ladderCd: 0, mantle: 0, mantleDir: 0, mtx0: 0, mty0: 0, mtz0: 0, mtx1: 0, mty1: 0, mtz1: 0,
       }));
       // Machines to drive and fly (the army base; src/vehicles.js).
       if (this.vehInit) this.vehInit();
@@ -2884,6 +3033,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       p.bleedT = 0; p.bleedBy = -1; p.bleedTick = 0;
       p.fireHeld = !!p.input.fire; p.jumpHeld = !!p.input.jump;
       p.veh = -1; p.chute = 0;
+      p.ladder = -1; p.mantle = 0; p.mantleDir = 0; p.ladderCd = 0;
       p.stance = 0; p.stanceDir = 1; p.low = 0; p.stanceHeld = !!p.input.stance;
       p.aim = this.outlook(p.x, p.y); p.pitch = 0;
       p.input.aim = p.aim; p.input.pitch = 0;
@@ -3013,7 +3163,9 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       p.pitch = inp.pitch = pitchLimit(p, inp.pitch);
       this.stepHands(p, dt);
       this.move(p, dt);
-      this.stepWeapon(p, dt);
+      // Both hands on the rungs: nothing is fired (a wind-up or a breath drawn is let go).
+      if (p.ladder >= 0) { p.charge = 0; p.fireBuf = 0; }
+      else this.stepWeapon(p, dt);
       this.stepPickups(p);
       p.swapHeld = inp.swap;
     }
@@ -3032,7 +3184,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       p.bone = Math.max(0, p.bone - dt);
       p.slow = Math.max(0, p.slow - dt);
       if (p.flyT > 0) { p.stance = 0; p.stanceDir = 1; p.low = 0; this.fly(p, dt); this.noises.length = nz; return this.events.splice(ev); }
-      const want = inp.ads && p.dashT <= 0 && p.reload <= 0 && !(p.dance > 0) && !(p.bone > 0);
+      const want = inp.ads && p.dashT <= 0 && p.reload <= 0 && !(p.dance > 0) && !(p.bone > 0) && !(p.ladder >= 0);
       p.ads = RH.clamp(p.ads + ((want ? 1 : -1) * dt) / WEAPONS[heldType(p)].adsTime, 0, 1);
       this.move(p, dt);
       this.noises.length = nz;
@@ -3050,6 +3202,8 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       let mx = stunned && !shuffle ? 0 : inp.mx, my = stunned && !shuffle ? 0 : inp.my;
       const ml = RH.hypot(mx, my);
       if (ml > 1) { mx /= ml; my /= ml; }
+      p.ladderCd = Math.max(0, (p.ladderCd || 0) - dt);
+      if (p.ladder >= 0) { this.climb(p, dt, mx, my, stunned); return; }
       this.stepStance(p, dt, p.dance > 0 || p.bone > 0);
       // Lying down there is no dash; crouched, a dash comes up out of the crouch.
       const flat = p.low > 1.05;
@@ -3141,6 +3295,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       p.y += p.vy * dt;
       this.collide(p);
       this.fall(p, dt);
+      if (this.ladders.length && !stunned && this.grabLadder(p, mx, my, ml)) return;
       const moved = RH.hypot(p.x - ox, p.y - oy);
       const before = Math.floor(p.walk / 62);
       p.walk += moved;
@@ -3153,6 +3308,131 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         const pace = Math.min(1, moved / Math.max(1e-6, dt) / SPEED);
         this.emit('step', { x: p.x, y: p.y, z: p.z, id: p.id, pace, foot: Math.floor(p.walk / 62) & 1 });
         this.noise(p.x, p.y, p.id, p.low > 1.5 ? 110 : pace < 0.7 ? 200 : 340);
+      }
+    }
+
+    // Takes hold of a ladder the fighter walks into: from the floor or the air in front of the rungs, or
+    // from the top, walking off its edge over the ladder (then a short climb over onto the rungs).
+    grabLadder(p, mx, my, ml) {
+      if (ml < 0.3 || p.ladderCd > 0 || p.veh >= 0 || p.flyT > 0 || p.chute || p.low > 1.05 || p.dance > 0 || p.bone > 0) return false;
+      for (let i = 0; i < this.ladders.length; i++) {
+        const L = this.ladders[i], rx = p.x - L.x, ry = p.y - L.y;
+        if (rx > 90 || rx < -90 || ry > 90 || ry < -90) continue;
+        const tx = -L.ny, ty = L.nx, lat = rx * tx + ry * ty, out = rx * L.nx + ry * L.ny;
+        if (lat > L.half + 8 || lat < -L.half - 8) continue;
+        const toward = -(mx * L.nx + my * L.ny) / Math.max(ml, 1e-6);
+        if (out > -4 && out < LADDER.reach && p.z >= L.z0 - 1 && p.z < L.top - LADDER.topOut - 6 && toward > 0.5 && p.vz < 260) {
+          this.takeLadder(p, i);
+          if (p.jetOn) { p.jetOn = false; this.emit('jetoff', { x: p.x, y: p.y, z: p.z, id: p.id }); }
+          p.vz = 0;
+          return true;
+        }
+        if (p.ground && Math.abs(p.z - L.top) < 3 && out < -L.face + 4 && out > -L.face - 34 && toward < -0.6) {
+          this.takeLadder(p, i);
+          p.mantle = 1e-4; p.mantleDir = -1;
+          p.mtx0 = p.x; p.mty0 = p.y; p.mtz0 = p.z;
+          p.mtx1 = L.x + tx * RH.clamp(lat, -4, 4) + L.nx * LADDER.stand; p.mty1 = L.y + ty * RH.clamp(lat, -4, 4) + L.ny * LADDER.stand; p.mtz1 = L.top - LADDER.topOut - 14;
+          return true;
+        }
+      }
+      return false;
+    }
+
+    takeLadder(p, i) {
+      const L = this.ladders[i];
+      p.ladder = i; p.ladderYaw = Math.atan2(-L.ny, -L.nx); p.ladderTop = L.top;
+      p.vx = p.vy = 0; p.dashT = 0; p.ground = false; p.coyote = 0; p.jumpBuf = 0;
+      p.stance = 0; p.stanceDir = 1; p.charge = 0;
+      this.emit('rung', { x: p.x, y: p.y, z: p.z + 40, id: p.id, grab: true });
+      this.noise(p.x, p.y, p.id, 260);
+    }
+
+    leaveLadder(p, cd) {
+      p.ladder = -1; p.mantle = 0; p.mantleDir = 0; p.ladderCd = cd;
+    }
+
+    // On a ladder: hands and feet on the rungs, the body held in front of them, no gravity.
+    climb(p, dt, mx, my, stunned) {
+      const inp = p.input, L = this.ladders[p.ladder];
+      const jumpPress = !!inp.jump && !p.jumpHeld;
+      p.jumpHeld = !!inp.jump; p.dashHeld = inp.dash; p.jumpBuf = 0; p.stanceHeld = !!inp.stance;
+      p.stance = 0; p.stanceDir = 1; p.low = Math.max(0, (p.low || 0) - dt * 4); p.dashT = 0; p.coyote = 0;
+      if (!L || !p.alive || p.veh >= 0) { this.leaveLadder(p, 0.3); return; }
+      const tx = -L.ny, ty = L.nx;
+      // Climbing over the top (mantleDir 1) or down onto the rungs from it (-1): a set move.
+      if (p.mantle > 0) {
+        const z0 = p.z;
+        p.mantle = Math.min(1, p.mantle + dt / (p.mantleDir > 0 ? LADDER.mantle : LADDER.mount));
+        const u = p.mantle;
+        const hk = p.mantleDir > 0 ? smoothK(0.4, 1, u) : smoothK(0, 0.55, u), zk = p.mantleDir > 0 ? smoothK(0, 0.62, u) : smoothK(0.3, 1, u);
+        p.x = p.mtx0 + (p.mtx1 - p.mtx0) * hk; p.y = p.mty0 + (p.mty1 - p.mty0) * hk; p.z = p.mtz0 + (p.mtz1 - p.mtz0) * zk;
+        p.vx = p.vy = 0; p.vz = (p.z - z0) / Math.max(dt, 1e-4); p.ground = false;
+        if (u >= 1) {
+          p.mantle = 0; p.vz = 0;
+          if (p.mantleDir > 0) {
+            this.leaveLadder(p, 0.35);
+            p.z = p.mtz1; p.ground = true;
+            this.emit('land', { x: p.x, y: p.y, z: p.z, id: p.id, v: 160 });
+          }
+          p.mantleDir = 0;
+        }
+        return;
+      }
+      // A blast or a shove since the last step knocks the fighter off.
+      if (p.vx * p.vx + p.vy * p.vy > 300 * 300) { this.leaveLadder(p, 0.6); p.ground = false; return; }
+      const rx = p.x - L.x, ry = p.y - L.y;
+      const lat = rx * tx + ry * ty, out = rx * L.nx + ry * L.ny;
+      const into = -(mx * L.nx + my * L.ny), side = mx * tx + my * ty;
+      // Jump: push off backwards. A strafe with no climbing in it: step off to the side.
+      if (jumpPress && !stunned) {
+        this.leaveLadder(p, 0.5);
+        p.vx = L.nx * 250 + tx * side * 120; p.vy = L.ny * 250 + ty * side * 120; p.vz = 240; p.ground = false;
+        this.emit('jump', { x: p.x, y: p.y, z: p.z, id: p.id });
+        this.noise(p.x, p.y, p.id, 420);
+        return;
+      }
+      if (!stunned && Math.abs(side) > 0.7 && Math.abs(into) < 0.45) {
+        this.leaveLadder(p, 0.45);
+        p.vx = tx * side * 170 + L.nx * 60; p.vy = ty * side * 170 + L.ny * 60; p.vz = 0; p.ground = false;
+        return;
+      }
+      // Up or down: forward climbs (down, when looking well down), back climbs down; crouch held slides.
+      let want = 0;
+      if (!stunned) {
+        const v = into * (p.pitch < -0.6 && into > 0 ? -1 : 1);
+        want = v > 0 ? v * LADDER.up : v * LADDER.down;
+        if (inp.stance) want = -LADDER.slide;
+      }
+      p.vz += (want - p.vz) * Math.min(1, dt * (want < -LADDER.down ? 6 : 14));
+      const z0 = p.z;
+      p.z += p.vz * dt;
+      // Held in the line in front of the rungs.
+      const k = Math.min(1, dt * 14), nl = lat * (1 - k), no = out + (LADDER.stand - out) * k;
+      p.x = L.x + tx * nl + L.nx * no; p.y = L.y + ty * nl + L.ny * no;
+      p.vx = p.vy = 0; p.ground = false;
+      // A rung under each hand and foot as it passes: the clank of the climb.
+      if (Math.floor(z0 / (LADDER.rung * 2)) !== Math.floor(p.z / (LADDER.rung * 2))) {
+        this.emit('rung', { x: p.x, y: p.y, z: p.z + 40, id: p.id, slide: p.vz < -LADDER.down - 40 });
+        this.noise(p.x, p.y, p.id, 200);
+      }
+      // The floor: off and standing.
+      if (p.z <= L.z0) {
+        p.z = L.z0;
+        if (p.vz < 0) {
+          const hard = p.vz < -300;
+          this.leaveLadder(p, 0.35);
+          p.ground = true; p.vz = 0;
+          if (hard) this.emit('land', { x: p.x, y: p.y, z: p.z, id: p.id, v: 300 });
+          return;
+        }
+      }
+      // The top: over onto it.
+      if (p.z >= L.top - LADDER.topOut && p.vz > 0) {
+        p.z = Math.min(p.z, L.top - LADDER.topOut + 4);
+        p.mantle = 1e-4; p.mantleDir = 1;
+        p.mtx0 = p.x; p.mty0 = p.y; p.mtz0 = p.z;
+        p.mtx1 = L.x - L.nx * LADDER.over + tx * RH.clamp(nl, -6, 6); p.mty1 = L.y - L.ny * LADDER.over + ty * RH.clamp(nl, -6, 6); p.mtz1 = L.top;
+        this.emit('rung', { x: p.x, y: p.y, z: p.z + 40, id: p.id, grab: true });
       }
     }
 
@@ -3223,7 +3503,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
           else if (!p.weapon) p.pistolMag = WEAPONS.pistol.mag;
         }
       }
-      const want = inp.ads && p.dashT <= 0 && p.reload <= 0 && !(p.dance > 0) && !(p.bone > 0);
+      const want = inp.ads && p.dashT <= 0 && p.reload <= 0 && !(p.dance > 0) && !(p.bone > 0) && !(p.ladder >= 0);
       p.ads = RH.clamp(p.ads + ((want ? 1 : -1) * dt) / w.adsTime, 0, 1);
       p.bloom *= Math.exp(-dt * 7);
       // The sights hold up while firing, then come back down; the change of pace is eased over
@@ -3870,13 +4150,17 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       }
       for (const t of hits) if (this.hurt(t, w.dmg, p.id, ux, uy, 'yeet', false, null) && t.alive) this.launch(t, p.id);
       // Aimed down at your own feet with nobody in the cone: it throws you, unhurt, to the far side.
-      if (!caught && up < -0.8 && p.alive && !(p.veh >= 0)) { end = Math.min(end, 60); p.selfFly = true; this.launch(p, p.id); }
-      // The Leader on the Army base can be thrown too, once a minute.
-      else if (!caught && this.leaderYeet && this.leaderYeet(p, x1, y1, ux, uy)) caught = true;
+      const self = !caught && up < -0.8 && p.alive && !(p.veh >= 0);
+      if (self) { end = Math.min(end, 60); p.selfFly = true; this.launch(p, p.id); }
+      // The Leader on the Army base can be thrown too, as often as the howl catches him: those howls
+      // cost no charge, so the statue can be thrown for as long as you like.
+      let free = false;
+      if (!caught && !self && this.leaderYeet && this.leaderYeet(p, x1, y1, ux, uy)) caught = free = true;
       this.emit('howl', { x: x1, y: y1, z: z1, x2: x1 + ux * end, y2: y1 + uy * end, z2: z1 + uz * end, id: p.id, hit: caught });
       this.emit('shot', { x: x1, y: y1, z: z1, a: yaw, q: up, id: p.id, weapon: 'yeet' });
       this.noise(p.x, p.y, p.id, 2100);
       this.punch(p, 'yeet', w);
+      if (free) return;
       if (p.weapon) p.weapon.mag--;
       if (p.weapon && --p.weapon.ammo <= 0) this.emptied(p);
     }
@@ -3896,6 +4180,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       t.fx0 = t.x; t.fy0 = t.y; t.fx1 = best.x; t.fy1 = best.y;
       t.flyT = FLIGHT;
       t.charge = 0; t.reload = 0; t.ads = 0; t.dashT = 0; t.ground = false;
+      t.ladder = -1; t.mantle = 0; t.mantleDir = 0;
       this.emit('yeet', { x: t.x, y: t.y, z: t.z, x2: best.x, y2: best.y, id: t.id, from: owner });
       this.noise(t.x, t.y, owner, 1800);
     }
@@ -4062,6 +4347,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       // The gun in hand falls; the Knol never does.
       if (p.weapon && p.weapon.ammo > 0 && p.weapon.type !== 'knol') this.drop(p.x, p.y, p.weapon, p.z);
       p.weapon = null; p.slots = [null, null]; p.blaster = false; p.flyT = 0;
+      p.ladder = -1; p.mantle = 0; p.mantleDir = 0;
       // Blowing yourself up gives the point away: to the other player, or in a crowd to whoever
       // hurt you last (within 8 s). With nobody to credit, the fall costs you a point instead.
       const self = from === p.id || !this.players[from];
@@ -4215,7 +4501,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     }
   }
 
-  Object.assign(RH, { kaahReach, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, LOOT, SKY_LOOT, JET_FUEL, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, STAND_H, BOOST_JUMP, PIT_DEPTH, LIMB_MULT, eyeOf, bodyOf, STANCE_EYE, STANCE_BODY, STANCE_SPEED, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
+  Object.assign(RH, { LADDER, kaahReach, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, LOOT, SKY_LOOT, JET_FUEL, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, STAND_H, BOOST_JUMP, PIT_DEPTH, LIMB_MULT, eyeOf, bodyOf, STANCE_EYE, STANCE_BODY, STANCE_SPEED, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
 })(globalThis.RH = globalThis.RH || {});
 </script>
 <script>globalThis.RH && RH.bootStep && RH.bootStep(0.157)</script>
@@ -4693,7 +4979,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     // A quadcopter flown from a tablet: the pilot's body stays where it was.
     drone: { hp: 45, reach: 130, speed: 560, climb: 360, battery: 90, gunRate: 0.1, ammo: 150, grenades: 3, r: 22, circles: [[0, 0, 22]] },
     // An eight-wheeled launcher with one ballistic missile on its erector.
-    tel: { hp: 650, len: 440, wid: 122, top: 140, maxF: 330, maxB: 150, accel: 150, brake: 420, turn: 0.55, reach: 260, reload: 30, erect: 2.6, minR: 900, maxR: 16000,
+    tel: { hp: 650, len: 440, wid: 122, top: 140, maxF: 330, maxB: 150, accel: 150, brake: 420, turn: 0.55, reach: 260, reload: 22, rig: 0.55, erect: 1.15, minR: 900, maxR: 16000, lockR: 560,
       circles: [[-150, 0, 62], [0, 0, 62], [150, 0, 62]], seatZ: 110 },
   };
   const RESPAWN = { tank: 30, jet: 40, drone: 20, tel: 45 };
@@ -4794,7 +5080,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       orthoFrame(v);
     }
     if (v.kind === 'drone') Object.assign(v, { cam: h.a, camP: -0.25, battery: KIND.drone.battery, ammo: KIND.drone.ammo, grenades: KIND.drone.grenades, rotor: 0, docked: true, home: h, auto: '', striking: 0, strike: null, sx: 0, sy: 0, sz: 0, strikeT: 0 });
-    if (v.kind === 'tel') Object.assign(v, { mode: 0, erect: 0, rig: 0, loaded: true, reload: 0, tx: h.x + Math.cos(h.a) * 2000, ty: h.y + Math.sin(h.a) * 2000, steer: 0, missile: -1 });
+    if (v.kind === 'tel') Object.assign(v, { mode: 0, erect: 0, rig: 0, loaded: true, reload: 0, lock: -1, queued: false, tx: h.x + Math.cos(h.a) * 2000, ty: h.y + Math.sin(h.a) * 2000, steer: 0, missile: -1 });
   };
 
   // ---- Who is where ---------------------------------------------------------------------------
@@ -5156,18 +5442,27 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   };
 
   // ---- Missile launcher -------------------------------------------------------------------------
+  // Right click (or a click while driving) stops and opens the strike map. A click there launches;
+  // clicked while the jacks and the erector are still going up, the launch waits and goes the moment
+  // the missile stands ready. A fighter near the reticle is locked (v.lock): the missile then tracks
+  // them through boost and midcourse, and only holds its aim point once it dives (the warning goes
+  // out then, so the target still has a chance to run). Without a lock the reticle steers it.
   P.stepTel = function (v, inp, p, dt) {
     const k = KIND.tel;
     if (!v.loaded) { v.reload -= dt; if (v.reload <= 0) { v.loaded = true; v.reload = 0; this.emit('vreload', { x: v.x, y: v.y, z: 60, vid: v.id, id: v.driver }); } }
-    if (p && edge(p, 'ads', 'vehAdsHeld')) {
+    const fireEdge = edge(p, 'fire', 'vehFireHeld');
+    const open = p && !v.mode && fireEdge;
+    if (p && (edge(p, 'ads', 'vehAdsHeld') || open)) {
       v.mode = v.mode ? 0 : 1;
+      v.queued = false;
       if (v.mode) { p.input.aim = p.aim = Math.atan2(v.ty - v.y, v.tx - v.x); p.input.pitch = p.pitch = this.telPitchFor(RH.hypot(v.tx - v.x, v.ty - v.y)); }
       this.emit('vmode', { x: v.x, y: v.y, z: 60, vid: v.id, id: p.id, mode: v.mode });
     }
     const targeting = !!p && v.mode === 1;
+    if (!targeting) { v.queued = false; v.lock = -1; }
     // Jacks down and missile up while targeting; folded away to drive.
     const up = targeting && v.loaded;
-    v.rig = RH.clamp(v.rig + (targeting ? dt : -dt) / 1.2, 0, 1);
+    v.rig = RH.clamp(v.rig + (targeting ? dt : -dt) / k.rig, 0, 1);
     v.erect = RH.clamp(v.erect + (up && v.rig >= 1 ? dt : -dt * 1.4) / k.erect, 0, 1);
     const [fwd, side] = targeting || v.rig > 0 ? [0, 0] : this.driveIntent(v, k, inp, true, dt);
     v.steer += (side - v.steer) * Math.min(1, dt * 5);
@@ -5177,15 +5472,35 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       v.tx = RH.clamp(v.x + Math.cos(inp.aim) * r, -this.airBox.hw + 200, this.airBox.hw - 200);
       v.ty = RH.clamp(v.y + Math.sin(inp.aim) * r, -this.airBox.hh + 200, this.airBox.hh - 200);
     }
-    // A missile in flight follows the reticle: terminal guidance by the crew.
+    // Lock: the fighter nearest the reticle, within reach of it.
+    if (targeting) {
+      let best = -1, bd = k.lockR;
+      for (const q of this.players) {
+        if (q.id === p.id || !q.alive) continue;
+        const d = RH.hypot(q.x - v.tx, q.y - v.ty);
+        if (d < bd) { bd = d; best = q.id; }
+      }
+      // Once a locked missile is up, the lock holds even if the target runs out from under the
+      // reticle; laying the reticle on someone else moves it.
+      const held = v.lock >= 0 && v.missile >= 0 && this.players[v.lock] && this.players[v.lock].alive;
+      if (best !== v.lock && best >= 0) this.emit('tellock', { x: v.x, y: v.y, z: 60, vid: v.id, id: p.id, target: best });
+      if (best >= 0 || !held) v.lock = best;
+    }
+    // A missile in flight follows the reticle or the lock: terminal guidance by the crew.
     const m = v.missile >= 0 ? this.ord.find((o) => o.id === v.missile) : null;
     if (!m) v.missile = -1;
-    else if (targeting) { m.gx = v.tx; m.gy = v.ty; }
-    if (targeting && edge(p, 'fire', 'vehFireHeld') && v.loaded && v.erect >= 1 && !m) this.launchIcbm(v, p);
+    else if (targeting) {
+      m.lock = v.lock;
+      if (v.lock < 0) { m.gx = v.tx; m.gy = v.ty; }
+    }
+    if (targeting && fireEdge && !open && !m && v.loaded) v.queued = true;
+    if (targeting && v.queued && v.loaded && v.erect >= 1 && !m) { v.queued = false; this.launchIcbm(v, p); }
   };
   // Up and down with the mouse sets the range, left and right the bearing.
   P.telRange = (pitch) => KIND.tel.minR + (KIND.tel.maxR - KIND.tel.minR) * RH.clamp((pitch + 1.25) / 2.5, 0, 1);
   P.telPitchFor = (r) => RH.clamp((r - KIND.tel.minR) / (KIND.tel.maxR - KIND.tel.minR), 0, 1) * 2.5 - 1.25;
+  // Seconds from launch to impact over a ground distance.
+  P.telFlight = (d) => 4.2 + d / 2600;
   P.telBase = function (v) {
     // The missile stands on the pad at the rear of the truck.
     return [v.x - Math.cos(v.yaw) * 200, v.y - Math.sin(v.yaw) * 200, 120];
@@ -5196,7 +5511,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     const d = RH.hypot(v.tx - b[0], v.ty - b[1]);
     const o = {
       id: this.ordId++, type: 'icbm', x: b[0], y: b[1], z: b[2] + 180, vx: 0, vy: 0, vz: 0, owner: p.id, vid: v.id, life: 40, born: this.time,
-      sx: b[0], sy: b[1], sz: b[2] + 180, gx: v.tx, gy: v.ty, tx: v.tx, ty: v.ty, t: 0, T: 7.5 + d / 1500, apex: 5200 + d * 0.15, hp: 80, phase: 'boost',
+      sx: b[0], sy: b[1], sz: b[2] + 180, gx: v.tx, gy: v.ty, tx: v.tx, ty: v.ty, t: 0, T: this.telFlight(d), apex: 4200 + d * 0.13, hp: 80, phase: 'boost', lock: v.lock >= 0 ? v.lock : -1,
     };
     this.ord.push(o);
     v.missile = o.id; v.loaded = false; v.reload = KIND.tel.reload; v.fired = this.time; v.firedType = 'icbm'; v.recoil = 1;
@@ -5754,11 +6069,19 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   // Boost straight up, then a high arc onto wherever the crew's reticle is.
   P.stepIcbm = function (o, dt) {
     o.t += dt;
-    const boost = 1.4;
+    const boost = 0.9;
     const px = o.x, py = o.y, pz = o.z;
-    // The aim point moves towards the reticle at a limited rate.
+    // Locked on: until the dive the aim point rides the target, led a little by how fast they go.
+    const dive = o.t > boost && (o.t - boost) / Math.max(0.1, o.T - boost) > 0.6;
+    const q = o.lock >= 0 ? this.players[o.lock] : null;
+    if (q && !q.alive) o.lock = -1;
+    else if (q && !dive) {
+      const lead = Math.min(1.5, Math.max(0, o.T - o.t)) * 0.5;
+      o.gx = q.x + (q.vx || 0) * lead; o.gy = q.y + (q.vy || 0) * lead;
+    }
+    // The aim point moves towards the reticle (or the lock) at a limited rate.
     const gd = RH.hypot(o.gx - o.tx, o.gy - o.ty);
-    if (gd > 1) { const m = Math.min(gd, 900 * dt); o.tx += (o.gx - o.tx) / gd * m; o.ty += (o.gy - o.ty) / gd * m; }
+    if (gd > 1) { const m = Math.min(gd, 2000 * dt); o.tx += (o.gx - o.tx) / gd * m; o.ty += (o.gy - o.ty) / gd * m; }
     if (o.t < boost) {
       const k = o.t / boost;
       o.x = o.sx; o.y = o.sy; o.z = o.sz + 1400 * k * k;
@@ -5944,7 +6267,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     tank: ['tur', 'gun', 'weapon', 'heat', 'overheat', 'smokeCd', 'trackL', 'trackR', 'turnRate', 'accel'],
     jet: ['throttle', 'burner', 'gear', 'ammo', 'missiles', 'bombs', 'flares', 'lock', 'lockT', 'lockKind', 'roll', 'g', 'stall', 'out', 'ail', 'elev', 'rud', 'pitchRate', 'rollRate', 'yawRate'],
     drone: ['cam', 'camP', 'battery', 'ammo', 'grenades', 'rotor', 'docked', 'auto', 'signal', 'striking', 'sx', 'sy', 'sz', 'strikeT'],
-    tel: ['mode', 'erect', 'rig', 'loaded', 'reload', 'tx', 'ty', 'steer', 'missile', 'turnRate', 'accel'],
+    tel: ['mode', 'erect', 'rig', 'loaded', 'reload', 'tx', 'ty', 'steer', 'missile', 'turnRate', 'accel', 'lock', 'queued'],
   };
   P.vehPack = function () {
     if (!this.vehicles || !this.vehicles.length) return null;
@@ -7834,7 +8157,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       if (!tgt || (!inRange && !m) || (!v.loaded && !m)) { if (st.t - (st.modeT || 0) > 1) { this.press('ads'); st.modeT = st.t; } setDrive(inp, 0, 0); return; }
       // Lay the reticle on the target (leading a moving one by the flight time), and keep
       // steering the missile after launch.
-      const flight = m ? Math.max(0.5, (m.T || 10) - (m.t || 0)) : 7.5 + d / 1500;
+      const flight = m ? Math.max(0.5, (m.T || 10) - (m.t || 0)) : game.telFlight(d);
       const lead = Math.min(flight, 6) * 0.6 * this.skill.lead;
       const tx = tgt.x + (tgt.vx || 0) * lead, ty = tgt.y + (tgt.vy || 0) * lead;
       inp.aim = Math.atan2(ty - v.y, tx - v.x);
@@ -7996,8 +8319,9 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   const QUAKE = { load: 0.9, g: 2200, apex: 260, n: 3, gap: 0.55, speed: 1000, reach: 2800, band: 70 };
   QUAKE.vz = Math.sqrt(2 * QUAKE.g * QUAKE.apex);
   QUAKE.fly = 2 * QUAKE.vz / QUAKE.g;
-  // Thrown by a Yaraskyeet (once a minute): a huge tumbling arc, a crash on his back, and he gets up again.
-  const YEET = { fly: 2.6, T: 5.2, h: 1500, dist: 3400, every: 60, reach: 2600, wide: 430 };
+  // Thrown by a Yaraskyeet (every howl that catches him, no wait): a huge tumbling arc, a crash on his back,
+  // and he gets up again. Once he has come down he can be thrown again straight off his back.
+  const YEET = { fly: 2.6, T: 5.2, h: 1500, dist: 3400, reach: 2600, wide: 430 };
   // And the fissure: a fist into the ground, and a line of eruptions tearing toward his prey.
   const FISSURE = { at: 1.0, delay: 0.6, speed: 1500, width: 115, min: 1300, max: 3600 };
 
@@ -8237,16 +8561,16 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   };
 
   // ---- thrown by a Yaraskyeet ----
-  // The howl (src/sim.js fireHowl) asks: is he in the cone, and has a minute passed since the last throw?
+  // The howl (src/sim.js fireHowl) asks: is he in the cone? There is no cooldown: every howl that catches
+  // him throws him (in the air he is out of reach until he lands).
   P.leaderYeet = function (p, x1, y1, ux, uy) {
     if (!this.leaderOn() || this.guest) return false;
     const L = this.leader;
-    if (!L || L.act === 'dormant' || L.act === 'wake' || L.act === 'yeeted' || this.time < (L.yeetAt || 0)) return false;
+    if (!L || L.act === 'dormant' || L.act === 'wake' || (L.act === 'yeeted' && L.t < YEET.fly)) return false;
     const h = RH.hypot(ux, uy);
     if (h < 0.2) return false;
     const hx = ux / h, hy = uy / h, rx = L.x - x1, ry = L.y - y1, along = rx * hx + ry * hy;
     if (along < 0 || along > YEET.reach || Math.abs(-rx * hy + ry * hx) > YEET.wide) return false;
-    L.yeetAt = this.time + YEET.every;
     // Away along the howl, kept inside the base; too short a throw goes to the far side instead.
     const hw = this.arena.w / 2 - 700, hh = this.arena.h / 2 - 700;
     let tx = RH.clamp(L.x + hx * YEET.dist, -hw, hw), ty = RH.clamp(L.y + hy * YEET.dist, -hh, hh);
@@ -19954,7 +20278,32 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         if (fn) { this.at(o); fn.call(this, o, r); }
         else if (!o.circle && o.pts) { this.at(o); this.k_brick(o, r); }
       }
+      this.ladders();
       this.B.at(0, 0, 0); this.G.at(0, 0, 0);
+    }
+    // Every ladder that can be climbed (src/arena.js laddersOf, src/sim.js climb), where the sim has it:
+    // two rails from the floor to just over the top, where they bend over to the edge as grab handles,
+    // a rung every 0.3 m (the sim's climb cycle steps two at a time), stand-offs to the wall and, up a
+    // fuel tank, a safety cage from head height.
+    ladders() {
+      const THREE = this.THREE, P = this.P, B = this.B;
+      for (const L of this.arena.ladders || []) {
+        B.at(L.x * M, L.y * M, Math.atan2(L.nx, L.ny));
+        const top = L.top * M, face = L.face * M, hw = (L.half + 0.5) * M, rail = top + 0.95;
+        for (const sx of [-1, 1]) {
+          B.add(new THREE.BoxGeometry(0.055, rail, 0.06), P.steel, sx * hw, rail / 2, 0);
+          // Over the top: the rail bends back to the edge.
+          B.add(new THREE.BoxGeometry(0.055, 0.055, face + 0.06), P.steel, sx * hw, rail - 0.03, -face / 2);
+          B.add(new THREE.BoxGeometry(0.05, 0.95, 0.05), P.steel, sx * hw, top + 0.47, -face + 0.02);
+          // Stand-offs bolted to the wall.
+          for (let y = 0.9; y < top - 0.3; y += 1.8) B.add(new THREE.BoxGeometry(0.04, 0.05, face), P.steel, sx * hw, y, -face / 2);
+        }
+        for (let y = 0.3; y < top - 0.05; y += 0.3) B.add(new THREE.CylinderGeometry(0.017, 0.017, hw * 2, 6), P.steel, 0, y, 0, 0, 0, Math.PI / 2);
+        if (L.kind === 'fueltank') {
+          for (let y = 2.2; y < rail; y += 0.9) B.add(new THREE.TorusGeometry(0.42, 0.018, 4, 14, Math.PI), P.steel, 0, y, 0.12, Math.PI / 2, 0, 0);
+          for (const a of [0.35, Math.PI / 2, Math.PI - 0.35]) B.add(new THREE.BoxGeometry(0.03, rail - 2.2, 0.03), P.steel, Math.cos(a) * 0.42, 2.2 + (rail - 2.2) / 2, 0.12 + Math.sin(a) * 0.42);
+        }
+      }
     }
     dims(o) { return { w: (o.w || 2 * o.r) * M, d: (o.h || 2 * o.r) * M, h: o.height * M, y0: (o.base || 0) * M }; }
 
@@ -20121,12 +20470,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       B.add(new THREE.SphereGeometry(R, 32, 8, 0, TAU, 0, 0.35), shell, 0, h - R * Math.cos(0.35), 0);
       B.add(new THREE.TorusGeometry(R, 0.03, 4, 32), P.yellow, 0, h + 0.9, 0, Math.PI / 2, 0, 0);
       for (let i = 0; i < 20; i++) { const a = (i / 20) * TAU; B.add(new THREE.CylinderGeometry(0.02, 0.02, 0.9, 4), P.yellow, Math.cos(a) * R, h + 0.45, Math.sin(a) * R); }
-      // Caged ladder up one side.
-      const lx = R + 0.25;
-      B.add(new THREE.BoxGeometry(0.05, h, 0.05), P.steel, lx, h / 2, -0.25);
-      B.add(new THREE.BoxGeometry(0.05, h, 0.05), P.steel, lx, h / 2, 0.25);
-      for (let y = 0.3; y < h; y += 0.35) B.add(new THREE.BoxGeometry(0.03, 0.03, 0.5), P.steel, lx, y, 0);
-      for (let y = 2.2; y < h; y += 0.9) B.add(new THREE.TorusGeometry(0.4, 0.02, 4, 12, Math.PI), P.steel, lx + 0.15, y, 0, Math.PI / 2, 0, -Math.PI / 2);
+      // The caged ladder up one side is drawn with the others (ladders(), from arena.ladders).
       const diamond = this.surf('fuelsign', () => {
         const c = canvas(128, 128), g = c.getContext('2d');
         g.translate(64, 64); g.rotate(Math.PI / 4); g.fillStyle = '#c8281e'; g.fillRect(-40, -40, 80, 80); g.strokeStyle = '#fff'; g.lineWidth = 5; g.strokeRect(-34, -34, 68, 68);
@@ -20367,10 +20711,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       }
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) B.add(kit.box(0.1, 2.4, 0.1), P.wood, sx * w / 2, deck + 1.2, sz * d / 2);
       B.add(kit.box(w + 0.8, 0.08, d + 0.8, 1.5), P.tinGreen, 0, h - 0.1, 0, 0.08, 0, 0);
-      // Ladder.
-      B.add(kit.box(0.05, deck, 0.05), P.steel, -0.25, deck / 2, d / 2 + 0.3);
-      B.add(kit.box(0.05, deck, 0.05), P.steel, 0.25, deck / 2, d / 2 + 0.3);
-      for (let y = 0.3; y < deck; y += 0.3) B.add(kit.box(0.5, 0.03, 0.03), P.steel, 0, y, d / 2 + 0.3);
+      // Its ladder is drawn with the others (ladders(), from arena.ladders), up to the roof.
       // Searchlight that sweeps slowly.
       const THREEg = new THREE.Group();
       const sl = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 0.4, 12), P.dark);
@@ -30884,6 +31225,11 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       const zd = st.z;
       root.position.set(p.x * M, zd * M, p.y * M);
       d.aim = st.aim; d.pitch = st.pitch; d.ads = raw.ads; d.recoil = raw.recoil; d.reload = raw.reload; d.type = raw.type; d.vz = raw.vz; d.danceK = raw.danceK; d.danceT = raw.danceT;
+      // On a ladder: the climbing body eases in and out over a tenth of a second or so; the hand-over-hand
+      // cycle and the climb over the top come straight from the sim (so the hands keep to the rungs).
+      st.climb = (st.climb || 0) + ((raw.climb || 0) - (st.climb || 0)) * ease(raw.climb > (st.climb || 0) ? 14 : 10);
+      if (st.climb < 0.002 && !raw.climb) st.climb = 0;
+      d.climb = st.climb; d.climbYaw = raw.climbYaw; d.climbTop = raw.climbTop; d.climbPh = raw.climbPh; d.climbV = raw.climbV; d.mantle = raw.mantle;
       // Velocity drivers, eased in the world (so turning the aim never drags the stride
       // direction round with it); the lean also feels acceleration.
       const pf = st.fwd, ps = st.side;
@@ -35506,6 +35852,77 @@ void main() {
       eye.cp.w = eye.cyw.w = 14 + r.w * 0.35;
     }
 
+    // First person on a ladder: both arms out to the rungs, hand over hand, from the same climbing body
+    // the others see (src/skeleton.js solveClimb). Drawn in the gun's own scene, turned so the hands
+    // stay on the ladder while the view looks about.
+    climbHands(eye, p, dt) {
+      const k = eye.climbK || 0;
+      if (k < 0.01 || !p.alive) { if (eye.climbArms) eye.climbArms.visible = false; return; }
+      const THREE = this.THREE;
+      if (!eye.climbArms) {
+        const kit = this.world.kit, team = RH.TEAM[eye.id];
+        const coat = kit.flat(new THREE.Color(team.coat).getHex(), 0x100604), glove = kit.flat(0x2e2117, 0x080503), trim = kit.glow(new THREE.Color(team.main).getHex());
+        const g = new THREE.Group();
+        g.rotation.order = 'XYZ';
+        const limb = (r, mat) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.08, 1, 12, 1), mat); g.add(m); return m; };
+        g.userData.sides = [0, 1].map(() => {
+          const fore = limb(0.03, coat), upper = limb(0.05, coat);
+          const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.033, 0.008, 6, 16), trim);
+          const fist = new THREE.Mesh(new THREE.SphereGeometry(0.034, 12, 10), glove);
+          fist.scale.set(1.05, 0.85, 1.25);
+          const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), coat);
+          // Forearms only, as with the gun hands: the upper arm would sweep past the lens.
+          upper.visible = elbow.visible = false;
+          g.add(cuff, fist, elbow);
+          return { fore, upper, cuff, fist, elbow };
+        });
+        eye.vm.add(g);
+        eye.climbArms = g;
+        eye.climbRec = RH.skeleton.create();
+        eye.climbV = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(0, 1, 0), new THREE.Vector3(), new THREE.Vector3(0, 0, 1)];
+      }
+      const g = eye.climbArms, rec = eye.climbRec, V = eye.climbV;
+      // The pose with the full climb in it, whatever the blend: the arms slide in from below instead.
+      if (!(p.ladder >= 0)) { g.visible = false; return; }
+      RH.skeleton.pose(p, rec);
+      const yaw = p.ladderYaw || 0, ca = Math.cos(yaw), sa = Math.sin(yaw), ez = (p.z || 0) + RH.eyeOf(p);
+      // World sim units to ladder space (metres, x right, y up, -z ahead), the eye at the origin.
+      const toL = (v, j) => { const dx = j[0] - p.x, dy = j[1] - p.y; return v.set((-dx * sa + dy * ca) / 40, (j[2] - ez) / 40, -(dx * ca + dy * sa) / 40); };
+      const drop = (1 - Math.min(1, k * 1.15)) * 0.35;
+      // The arms are drawn with the narrower gun camera: squeeze them by the ratio of the two lenses
+      // so the gloves land on the rungs the world camera shows.
+      const fovK = Math.tan(eye.vmCam.fov * Math.PI / 360) / Math.tan(eye.camera.fov * Math.PI / 360);
+      const seg = (m, a, b) => {
+        V[3].subVectors(b, a);
+        const len = V[3].length() || 1e-3;
+        m.position.addVectors(a, b).multiplyScalar(0.5);
+        m.scale.set(1, len, 1);
+        m.quaternion.setFromUnitVectors(V[4], V[3].multiplyScalar(1 / len));
+      };
+      for (let si = 0; si < 2; si++) {
+        const L = si === 0, S = g.userData.sides[si];
+        const w = rec[L ? 'wristL' : 'wristR'], H = rec[L ? 'handLF' : 'handRF'];
+        const fistW = [w[0] + H[0][0] * RH.skeleton.HAND_A + H[1][0] * RH.skeleton.HAND_B, w[1] + H[0][1] * RH.skeleton.HAND_A + H[1][1] * RH.skeleton.HAND_B, w[2] + H[0][2] * RH.skeleton.HAND_A + H[1][2] * RH.skeleton.HAND_B];
+        const F = toL(V[0], fistW), W = toL(V[1], w), E = toL(V[2], rec[L ? 'elbowL' : 'elbowR']);
+        const Sh = toL(V[5], rec[L ? 'shoulderL' : 'shoulderR']);
+        // Then drawn a little narrower, lower and further out than true, so the reaching glove reads
+        // near the middle of the view and not lost at its edge.
+        for (const v of [F, W, E, Sh]) { v.x *= fovK * 0.8; v.y = v.y * fovK * 0.72 - 0.03 - drop; v.z *= 1.3; }
+        S.fist.position.copy(F);
+        S.fist.quaternion.setFromUnitVectors(V[4], V[3].subVectors(F, W).normalize());
+        S.cuff.position.copy(W).lerp(E, 0.12);
+        S.cuff.quaternion.setFromUnitVectors(V[6], V[3].subVectors(E, W).normalize());
+        // The forearm fades out of view toward the elbow, before it reaches the lens.
+        seg(S.fore, W, V[2].lerp(W, 0.15));
+        S.elbow.position.copy(E);
+        seg(S.upper, E, Sh);
+      }
+      // Turned from the ladder's frame into the view's.
+      const pitch = p.input.pitch + p.punchP;
+      g.rotation.set(-pitch, RH.wrapAngle(p.input.aim - yaw), 0);
+      g.visible = true;
+    }
+
     // Weapon plus the two forearms holding it.
     handGun(eye, type) {
       const THREE = this.THREE, kit = this.world.kit;
@@ -35971,6 +36388,13 @@ void main() {
       if (eye.lowTw > 0.01) low = Math.max(low, 0.42 * eye.lowTw * (eye.lowDown > 0 ? 1 : 0.7));
       // Thrown through the air: the gun drops away until the landing.
       if (p.flyT > 0) low = Math.max(low, Math.sin(Math.PI * Math.min(1, (1 - p.flyT / RH.FLIGHT) * 1.15)) * 0.9);
+      // On a ladder: the gun goes over the shoulder and both hands take the rungs (climbHands below).
+      const onLadder = p.alive && p.ladder >= 0;
+      eye.climbK = follow(eye.climbK || 0, onLadder ? 1 : 0, onLadder ? 11 : 7, dt);
+      if (eye.climbK > 0.001) low = Math.max(low, Math.min(1, eye.climbK * 1.25));
+      // Once it has dropped out of sight on a ladder it is put away, hands and all.
+      eye.rig.visible = eye.climbK < 0.8;
+      this.climbHands(eye, p, dt);
       const loose = 1 - a * 0.85, still = 1 - a * 0.7;
       const br = Math.sin(t * 1.7), br2 = Math.sin(t * 0.85 + 1.3), arc = Math.sin(Math.PI * a);
       const small = vt === 'pistol' || vt === 'stay' || vt === 'bottle' || vt === 'boogie';
@@ -36084,8 +36508,16 @@ void main() {
         const tumble = p.flyT > 0 ? smoother(fk) * Math.PI * 2 : 0;
         // Getting down the view nods towards the floor; getting up it tips back a little.
         const lowNod = ltw * (eye.lowDown > 0 ? -0.13 : 0.07) * (eye.lowR || 1), lowRoll = ltw * 0.07 * (eye.lowSide || 1) * (eye.lowR || 1);
-        cam.rotation.set(pitch + p.punchP + eye.cp.x + by + jx + rx + Math.sin(Math.PI * fk) * 0.25 - dPitch + lowNod + 0.006 * Math.cos(cph * 2) * crw, eye.yaw - p.punchY + eye.cyw.x + bx + jy + ry + 0.012 * Math.sin(cph) * crw,
-          eye.roll * (1 - a) + eye.cr.x + 0.0022 * amp * sway + reel * Math.sin(t * 1.7) * 0.07 + tumble + dRoll + lowRoll + 0.022 * Math.sin(cph) * crw * (1 - a * 0.7));
+        // Climbing: the head rocks from hand to hand and dips with each pull; over the top it nods
+        // forward as the chest goes over the edge, and back up as the legs come under.
+        const ck = eye.climbK || 0, cmv = p.ladder >= 0 ? RH.clamp(Math.abs(p.vz) / 120, 0, 1) : 0;
+        const cph2 = Math.PI * 2 * ((((p.z || 0) + 8) / 48) % 1);
+        const mOver = p.ladder >= 0 && p.mantle > 0 ? Math.sin(Math.PI * p.mantle) : 0;
+        eye.climbMv = follow(eye.climbMv || 0, cmv, 8, dt);
+        cam.position.y -= ck * (0.014 * Math.abs(Math.sin(cph2)) * eye.climbMv + 0.05 * mOver);
+        const climbRoll = ck * 0.03 * Math.sin(cph2) * eye.climbMv, climbNod = -0.2 * mOver * ck + ck * 0.01 * Math.cos(cph2 * 2) * eye.climbMv;
+        cam.rotation.set(pitch + p.punchP + eye.cp.x + by + jx + rx + Math.sin(Math.PI * fk) * 0.25 - dPitch + lowNod + climbNod + 0.006 * Math.cos(cph * 2) * crw, eye.yaw - p.punchY + eye.cyw.x + bx + jy + ry + 0.012 * Math.sin(cph) * crw,
+          eye.roll * (1 - a) + eye.cr.x + 0.0022 * amp * sway + reel * Math.sin(t * 1.7) * 0.07 + tumble + dRoll + lowRoll + climbRoll + 0.022 * Math.sin(cph) * crw * (1 - a * 0.7));
         // Made to dance: the camera pulls out in front so you watch yourself, circles slowly to
         // the beat, and comes back in just before the dance ends. Walls push it closer.
         // Down to the bone (the Skeleton Gun): the same camera pulls out lower and closer, to watch
@@ -37372,7 +37804,7 @@ void main() {
         this.reticle.scale.set(r, 1, r);
         this.reticle.rotation.y = -this.time * 0.4;
         const inRange = true;
-        this.reticle.userData.ring.material.color.setHex(v.loaded ? 0x40ff70 : 0xffb030);
+        this.reticle.userData.ring.material.color.setHex(v.lock >= 0 ? 0xff3a2a : v.loaded ? 0x40ff70 : 0xffb030);
       } else this.reticle.visible = false;
       // Hide the cockpit glass/pilot of your own jet? The chase cam shows the whole jet, so no.
     }
@@ -37967,7 +38399,30 @@ void main() {
     }
 
     // One line in the kill feed: killer, weapon, victim. Own kills and deaths stand out.
+    // One blast that takes several fighters at once (a ballistic missile, a rocket into a crowd, a
+    // wreck going up) is one line, killer and weapon once and the victims after it, with a count,
+    // instead of a line each that would push everything else out of the four the feed holds.
+    // The same death reported twice (it can reach a screen by two ways) is shown once.
     feedLine(pane, e, names, weapon) {
+      const now = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+      const seen = pane.feedSeen || (pane.feedSeen = new Map());
+      const key = e.id + '|' + e.by + '|' + weapon;
+      if (seen.get(key) > now - 1.5) return;
+      seen.set(key, now);
+      if (seen.size > 32) for (const [k, t] of seen) if (t < now - 1.5) seen.delete(k);
+      const g = pane.feedGroup;
+      if (!e.self && e.by >= 0 && g && g.by === e.by && g.weapon === weapon && now - g.t < 0.9 && g.entry.t > 0 && pane.lines.includes(g.entry)) {
+        const plus = el('', null, 'em'); plus.textContent = '+';
+        g.line.insertBefore(plus, g.count);
+        const b = el('t' + e.id, null, 'b'); b.textContent = names[e.id] || '';
+        g.line.insertBefore(b, g.count);
+        g.n++; g.t = now;
+        g.count.textContent = '×' + g.n;
+        g.count.style.display = '';
+        g.entry.t = 5;
+        if (e.by === pane.id || e.id === pane.id) g.line.className = 'mine';
+        return;
+      }
       const line = el('', null);
       const who = (id) => { const b = el('t' + id, line, 'b'); b.textContent = names[id] || ''; };
       if (e.self || !(e.by >= 0)) {
@@ -37981,7 +38436,14 @@ void main() {
       }
       if (e.by === pane.id || e.id === pane.id) line.className = 'mine';
       pane.feed.appendChild(line);
-      pane.lines.push({ node: line, t: 5 });
+      const entry = { node: line, t: 5 };
+      pane.lines.push(entry);
+      if (!e.self && e.by >= 0) {
+        const count = el('hs', line, 'em');
+        count.style.display = 'none';
+        count.style.padding = '0 0 0 6px';
+        pane.feedGroup = { by: e.by, weapon, t: now, n: 1, line, count, entry };
+      } else pane.feedGroup = null;
       while (pane.lines.length > 4) pane.lines.shift().node.remove();
     }
 
@@ -38987,7 +39449,9 @@ void main() {
     const k = RH.VEH.tel;
     const cx = W / 2, cy = H / 2;
     const missile = (game.ord || []).find((o) => o.type === 'icbm' && o.id === v.missile);
-    const state = v.erect >= 1 && v.loaded ? 'READY' : !v.loaded ? 'RELOAD ' + Math.ceil(v.reload || 0) + 's' : v.rig < 1 ? 'OUTRIGGERS ' + Math.round((v.rig || 0) * 100) + '%' : 'ERECTING ' + Math.round((v.erect || 0) * 100) + '%';
+    const state0 = v.erect >= 1 && v.loaded ? 'READY' : !v.loaded ? 'RELOAD ' + Math.ceil(v.reload || 0) + 's' : v.rig < 1 ? 'OUTRIGGERS ' + Math.round((v.rig || 0) * 100) + '%' : 'ERECTING ' + Math.round((v.erect || 0) * 100) + '%';
+    const state = v.queued && state0 !== 'READY' ? 'LAUNCH QUEUED · ' + state0 : state0;
+    const locked = v.lock >= 0 ? game.players[v.lock] : null;
     if (v.mode) {
       g.save();
       // Thermal-ish tint and a coordinate grid over the strike view.
@@ -38998,8 +39462,23 @@ void main() {
       for (let x = (cx % step) - Math.ceil(inset / step) * step; x < W + inset; x += step) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
       for (let y = (cy % step); y < H; y += step) { g.beginPath(); g.moveTo(-inset, y); g.lineTo(W + inset, y); g.stroke(); }
       const p = project(c, v.tx, v.ty, 0);
+      // Lock: corner brackets that close in on the locked fighter, pulsing.
+      if (locked && locked.alive) {
+        const lp = project(c, locked.x, locked.y, 40);
+        if (lp) {
+          const pulse = 0.5 + 0.5 * Math.sin((game.time || 0) * 10), b = 22 + 6 * pulse, e = 9;
+          g.strokeStyle = RED; g.lineWidth = 2.5;
+          g.beginPath();
+          for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+            g.moveTo(lp.x + sx * b, lp.y + sy * (b - e)); g.lineTo(lp.x + sx * b, lp.y + sy * b); g.lineTo(lp.x + sx * (b - e), lp.y + sy * b);
+          }
+          g.stroke();
+          if (p && !missile) { g.setLineDash([4, 5]); g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(lp.x, lp.y); g.stroke(); g.setLineDash([]); }
+          label(c, 'LOCK', lp.x, lp.y - b - 8, RED, 'center', 12);
+        }
+      }
       if (p && !missile) {
-        g.strokeStyle = GREEN; g.lineWidth = 2;
+        g.strokeStyle = locked ? RED : GREEN; g.lineWidth = 2;
         g.beginPath(); g.moveTo(p.x - 40, p.y); g.lineTo(p.x - 10, p.y); g.moveTo(p.x + 10, p.y); g.lineTo(p.x + 40, p.y); g.moveTo(p.x, p.y - 40); g.lineTo(p.x, p.y - 10); g.moveTo(p.x, p.y + 10); g.lineTo(p.x, p.y + 40); g.stroke();
       }
       const range = Math.hypot(v.tx - v.x, v.ty - v.y);
@@ -39008,7 +39487,7 @@ void main() {
       label(c, 'RNG ' + (range / 40 / 1000).toFixed(2) + ' km', 30, 66, GREEN, 'left', 14);
       label(c, 'BRG ' + String(Math.round(heading(brg))).padStart(3, '0') + ' ' + compassName(brg), 30, 86, GREEN, 'left', 14);
       label(c, 'MIN ' + (k.minR / 40 / 1000).toFixed(2) + ' · MAX ' + (k.maxR / 40 / 1000).toFixed(2) + ' km', 30, 106, 'rgba(125,255,154,.7)', 'left', 11);
-      const flight = 7.5 + range / 1500;
+      const flight = game.telFlight ? game.telFlight(range) : 4.2 + range / 2600;
       label(c, 'TOF ' + flight.toFixed(1) + ' s', 30, 126, GREEN, 'left', 14);
       // Who is in the ring right now.
       const r = RH.ORD.icbm.r;
@@ -39019,18 +39498,19 @@ void main() {
       if (missile) {
         const left = Math.max(0, (missile.T || flight) - (missile.t || 0));
         label(c, 'IMPACT IN ' + left.toFixed(1) + ' s', cx, 60, RED, 'center', 22);
-        label(c, missile.phase === 'boost' ? 'BOOST' : left < 2.5 ? 'TERMINAL' : 'MIDCOURSE', cx, 88, AMBER, 'center', 14);
+        label(c, (missile.phase === 'boost' ? 'BOOST' : missile.phase === 'terminal' ? 'TERMINAL' : 'MIDCOURSE') + (locked && missile.phase !== 'terminal' ? ' · TRACKING LOCK' : ''), cx, 88, AMBER, 'center', 14);
       } else {
         label(c, state, cx, H - 70, state === 'READY' ? GREEN : AMBER, 'center', 20);
-        label(c, c.pane.touch ? (state === 'READY' ? 'Fire to launch  ·  Set up to go back to driving' : 'Drag to aim  ·  up and down sets range') : state === 'READY' ? 'Click to launch  ·  right click back to driving' : 'Mouse aims  ·  up and down sets range', cx, H - 44, 'rgba(125,255,154,.75)', 'center', 12);
-        if (foeIn || machines) label(c, (foeIn ? 'TARGET IN RING' : '') + (machines ? (foeIn ? ' · ' : '') + machines + ' VEHICLE' + (machines > 1 ? 'S' : '') : ''), cx, 60, RED, 'center', 16);
+        label(c, c.pane.touch ? (state === 'READY' ? 'Fire to launch  ·  drag or stick moves the reticle  ·  Set up to drive' : 'Fire now: it launches the moment it is up  ·  drag moves the reticle') : state === 'READY' ? 'Click to launch  ·  mouse or WASD moves the reticle  ·  right click to drive' : 'Click now: it launches the moment it is up  ·  mouse or WASD moves the reticle', cx, H - 44, 'rgba(125,255,154,.75)', 'center', 12);
+        if (locked) label(c, 'LOCKED ON  ·  the missile tracks them until it dives', cx, 60, RED, 'center', 16);
+        else if (foeIn || machines) label(c, (foeIn ? 'TARGET IN RING' : '') + (machines ? (foeIn ? ' · ' : '') + machines + ' VEHICLE' + (machines > 1 ? 'S' : '') : ''), cx, 60, RED, 'center', 16);
       }
       g.restore();
     } else {
       label(c, 'MISSILE LAUNCHER', W - 20, H - 120 * c.scale, WHITE, 'right', 16);
       label(c, v.loaded ? 'MISSILE ON RAIL' : 'RELOADING ' + Math.ceil(v.reload || 0) + 's', W - 20, H - 96 * c.scale, v.loaded ? '#9fe07a' : AMBER, 'right', 13);
       if (!v.loaded) bar(c, W - 20 - 160 * c.scale, H - 86 * c.scale, 160 * c.scale, 6, 1 - (v.reload || 0) / k.reload, AMBER);
-      label(c, c.pane.touch ? 'Set up: stop and open targeting' : 'Right click: stop and open targeting', W - 20, H - 66 * c.scale, '#bfb49c', 'right', 11);
+      label(c, c.pane.touch ? 'Set up or Fire: stop and open targeting' : 'Click or right click: stop and open targeting', W - 20, H - 66 * c.scale, '#bfb49c', 'right', 11);
       label(c, Math.round(Math.abs(v.speed) * KMH) + ' km/h', W - 20, H - 44 * c.scale, WHITE, 'right', 14);
       if (missile) label(c, 'MISSILE IN FLIGHT', W / 2, 60, AMBER, 'center', 16);
     }
@@ -39048,7 +39528,7 @@ void main() {
   'use strict';
 
   // Sounds a player makes with their own body or gun, heard dead centre by that player.
-  const OWN = new Set(['shot', 'step', 'stance', 'jump', 'land', 'reload', 'dash', 'switch', 'dry', 'charge', 'empty', 'knolready', 'knolhit', 'pickup']);
+  const OWN = new Set(['shot', 'step', 'rung', 'stance', 'jump', 'land', 'reload', 'dash', 'switch', 'dry', 'charge', 'empty', 'knolready', 'knolhit', 'pickup']);
   // Worth a line-of-sight check: heard through a wall, these go dull.
   // ---- distance audio: one curve for every world sound ----
   // ref = distance (units, 40 = 1 m) where a sound is at -6 dB, max = where it is gone.
@@ -39058,7 +39538,7 @@ void main() {
     loud: { ref: 1600, max: 12000 },   // explosions, launcher, Knol blast, tank gun: gone at 300 m
     huge: { ref: 3200, max: 24000 },   // jets, the Leader: carries over the whole base
   };
-  const QUIET = new Set(['step', 'stance', 'jump', 'land', 'dash', 'reload', 'switch', 'dry', 'empty', 'pickup', 'charge', 'knolready', 'knolhit', 'clink', 'link', 'bleed', 'hop', 'creak', 'bonk', 'hit', 'death', 'kaahtick', 'kaahdrop', 'smilegrowl']);
+  const QUIET = new Set(['step', 'rung', 'stance', 'jump', 'land', 'dash', 'reload', 'switch', 'dry', 'empty', 'pickup', 'charge', 'knolready', 'knolhit', 'clink', 'link', 'bleed', 'hop', 'creak', 'bonk', 'hit', 'death', 'kaahtick', 'kaahdrop', 'smilegrowl']);
   const LOUD = new Set(['explosion', 'flashbang', 'slate', 'cartcrash', 'vent', 'break']);
   const LOUDGUN = new Set(['launcher', 'knol', 'rifle', 'shotgun']);
   function soundClass(ev) {
@@ -39094,7 +39574,7 @@ void main() {
     return { pan: side * 0.85 * Math.min(1, d / 120), gain, mf: mf > 15000 ? 0 : mf, d, delay: Math.min(1.2, d / 40 / 340) };
   }
   RH.audioRange = RANGE; RH.soundClass = soundClass; RH.falloff = falloff; RH.spatial = spatial;
-  const OCCLUDE = new Set(['shot', 'step', 'stance', 'land', 'jump', 'reload', 'dash', 'charge', 'explosion', 'dry']);
+  const OCCLUDE = new Set(['shot', 'step', 'rung', 'stance', 'land', 'jump', 'reload', 'dash', 'charge', 'explosion', 'dry']);
 
   // No sound rings on for longer than this (seconds), and none is left buzzing or shrill:
   // long envelopes are cut short, harsh waves are rounded off, the top end is capped.
@@ -39594,6 +40074,17 @@ void main() {
           this.tone(0.09 * k, 0.055, 120 * pitch, 55, 'sine', tilt);
           this.hiss(0.075 * k, 0.045, 820 * pitch, 'lowpass', tilt);
           this.hiss(0.03 * k, 0.025, 2600 * pitch, 'bandpass', tilt, 2, 0.012);
+        } else if (ev.type === 'rung') {
+          // A ladder: the ring of a steel rung under a boot or a glove; taking hold is a firmer clank,
+          // sliding down a hiss of gloves on the rails.
+          this.wet = 0.04;
+          const k = (own ? 0.45 : 1.2) * v, pitch = 1 + (Math.random() - 0.5) * 0.16, tilt = own ? (Math.random() - 0.5) * 0.2 : pan;
+          if (ev.slide) this.hiss(0.05 * k, 0.12, 3400 * pitch, 'bandpass', tilt, 3);
+          else {
+            this.tone((ev.grab ? 0.08 : 0.05) * k, 0.05, 210 * pitch, 120, 'triangle', tilt);
+            this.tone((ev.grab ? 0.05 : 0.032) * k, ev.grab ? 0.3 : 0.18, 1480 * pitch, 1440 * pitch, 'sine', tilt, 0.004);
+            this.hiss(0.03 * k, 0.03, 4200 * pitch, 'bandpass', tilt, 2);
+          }
         } else if (ev.type === 'stance') {
           // Clothes and kit: a swish down or up; lying down a hand slaps the floor, then the body and
           // its kit land. Every one pitched a little differently.
@@ -39993,6 +40484,7 @@ void main() {
     voverheat(ev, v, pan) { this.hiss(0.2 * v, 0.8, 5000, 'highpass', pan); },
     vreload(ev, v, pan, delay, own) { if (own) { this.tone(0.15, 0.06, 500, 380, 'square', 0); this.hiss(0.2, 0.1, 1400, 'bandpass', 0, 2, 0.08); } },
     vmode(ev, v, pan, delay, own) { if (own) this.tone(0.12, 0.1, ev.mode ? 700 : 500, ev.mode ? 1000 : 350, 'sine', 0); },
+    tellock(ev, v, pan, delay, own) { if (own) { this.tone(0.14, 0.07, 1250, 1250, 'square', 0); this.tone(0.14, 0.07, 1650, 1650, 'square', 0, 0.09); } },
     vtakeoff(ev, v, pan) { this.hiss(0.1 * v, 0.3, 300, 'lowpass', pan); },
     vland(ev, v, pan) { this.hiss(0.35 * v, 0.35, 1800, 'bandpass', pan, 1.2); this.tone(0.15 * v, 0.2, 90, 50, 'sine', pan); },
     vbump(ev, v, pan) { this.tone(0.35 * v, 0.3, 80, 35, 'sine', pan); this.hiss(0.3 * v, 0.2, 900, 'lowpass', pan); },
@@ -42493,7 +42985,7 @@ void main() {
           const me = game.players[pane.id];
           // A new wave shows on the wave bar under the score, not as a banner.
           if (e.type === 'lyeet') {
-            if (e.from === pane.id) this.banner(pane, 'Yeeted', 'The Leader flies · again in a minute', 2);
+            if (e.from === pane.id) this.banner(pane, 'Yeeted', 'The Leader flies · throw him again', 2);
             else { pane.toast = 'The Leader is thrown across the base'; pane.toastT = 2; }
           } else if (e.type === 'lcatch' && e.id === pane.id) this.banner(pane, 'Caught', 'He tore your jet out of the sky', 2);
           else if (e.type === 'lact' && me && me.alive && game.leader.target === pane.id) {
@@ -42835,9 +43327,11 @@ void main() {
   const P_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'aim', 'pitch', 'hp', 'alive', 'respawn', 'score', 'cool', 'charge', 'dashT', 'dashCd', 'dashX', 'dashY', 'invuln', 'ground',
     'ads', 'bloom', 'punchP', 'punchY', 'shots', 'reload', 'pistolMag', 'blaster', 'blastCool', 'blastTotal', 'walk', 'stride', 'recoil', 'flash', 'lastHit', 'shotAt', 'shotType',
     'lastHitHead', 'fireBuf', 'semiArmed', 'jumpBuf', 'coyote', 'fireHeld', 'jumpHeld', 'dashHeld', 'swapHeld', 'reloadHeld', 'cycleHeld', 'rewarded', 'stun', 'blind', 'dance', 'danceLen', 'danceMove', 'bone', 'boneLen', 'hand',
-    'active', 'switchAt', 'slot1Held', 'slot2Held', 'slow', 'linkT', 'linkBy', 'linkHits', 'flyT', 'fx0', 'fy0', 'fx1', 'fy1', 'veh', 'chute', 'chuteT', 'bleedT', 'bleedBy', 'stance', 'stanceDir', 'stanceHeld', 'low', 'stanceN', 'boost', 'jet', 'jetOn'];
+    'active', 'switchAt', 'slot1Held', 'slot2Held', 'slow', 'linkT', 'linkBy', 'linkHits', 'flyT', 'fx0', 'fy0', 'fx1', 'fy1', 'veh', 'chute', 'chuteT', 'bleedT', 'bleedBy', 'stance', 'stanceDir', 'stanceHeld', 'low', 'stanceN', 'boost', 'jet', 'jetOn',
+    'ladder', 'ladderYaw', 'ladderTop', 'ladderCd', 'mantle', 'mantleDir', 'mtx0', 'mty0', 'mtz0', 'mtx1', 'mty1', 'mtz1'];
   // Movement fields replayed by the guest's prediction.
-  const MOVE_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'aim', 'pitch', 'walk', 'stride', 'ground', 'dashT', 'dashCd', 'dashX', 'dashY', 'dashHeld', 'jumpBuf', 'jumpHeld', 'coyote', 'ads', 'flyT', 'stance', 'stanceDir', 'stanceHeld', 'low', 'stanceN', 'boost', 'jet', 'jetOn', 'jetPuff'];
+  const MOVE_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'aim', 'pitch', 'walk', 'stride', 'ground', 'dashT', 'dashCd', 'dashX', 'dashY', 'dashHeld', 'jumpBuf', 'jumpHeld', 'coyote', 'ads', 'flyT', 'stance', 'stanceDir', 'stanceHeld', 'low', 'stanceN', 'boost', 'jet', 'jetOn', 'jetPuff',
+    'ladder', 'ladderYaw', 'ladderTop', 'ladderCd', 'mantle', 'mantleDir', 'mtx0', 'mty0', 'mtz0', 'mtx1', 'mty1', 'mtz1'];
   const r3 = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 1000) / 1000 : v);
 
   // acks[seat]: the newest control report of that seat's guest that the host has applied.
@@ -43400,6 +43894,7 @@ html.touchui .pane .slots div b { top: 9px; }
     ['4.2', 'New map: Cinema', ['New map: the Majestic, an abandoned cinema, all indoors', 'Two screens, a balcony with a projection booth, a grand lobby and back rooms', 'Raked rows of seats to hide behind and jump over', 'The power comes and goes: lights, arcades and a film on the big screen', 'Pigeons scatter at gunfire, the chandelier swings, bullets hole the screens']],
     ['4.1', 'New minimap, lighter online', ['Minimap rebuilt: square, closer, turns with you', 'Fighters show on it only nearby, or when they give themselves away', 'Online matches send a quarter of the data', 'Fighters and the Leader off screen cost nothing to draw', 'New loading stills that keep turning while the game loads', 'Wider, roomier updates list']],
     ['4.0', 'Jetpack & sky loot', ['New: jetpack. Hold jump in the air, 30 s of fuel', 'Flyers show on the map, shots from the air hit 25% softer and stray more', 'Strong guns lie on roofs and wagons: reach them with Spring Boots or a jetpack', 'Threat switch only shows on its own map', 'Updates list (this)', 'Fix: no more beeping after a crash']],
+    ['3.9', 'Ladders and a quicker launcher', ['New: climb the ladders on the Army base, just walk into one', 'Missile launcher: click to target, click again to launch the moment it is up', 'Missile launcher: lock on to a fighter near the reticle, the missile follows them', 'Missile launcher: quicker set-up, reload and flight', 'Yaraskyeet: throw the Leader as often as you like, free of ammo', 'Kill feed: one blast is one line, no repeats']],
     ['3.8', 'Balance, dash, Leader wave 4', ['SMG stronger, one-shot guns softer', 'Smoother dash', 'Leader: real leap, 4th wave with quake and fissure', 'Bots in online rooms', 'Leader and Yard on/off', 'Yaraskyeet: launch yourself, throw the Leader', 'Fix: jet sound after a crash']],
     ['3.7', 'Spring Boots', ['New: Spring Boots, one air jump', '5% less damage on all guns', 'Shots stop at walls', 'Higher jump']],
     ['3.6.1', 'Air aim, loading', ['Aim help for jets and drones', 'Loading screens instead of black']],
@@ -43786,6 +44281,10 @@ html.touchui .pane .slots div b { top: 9px; }
       const inVeh = p.veh >= 0 && game.vehLookScale;
       const fine = inVeh ? game.vehLookScale(p) : 1 + (RH.WEAPONS[game.weaponOf(p)].zoom - 1) * p.ads;
       const pmax = inVeh ? 1.5 : 1.25;
+      // On a launcher's strike map the look controls move the reticle over the ground (below).
+      const telV = inVeh && game.vehOf ? game.vehOf(p) : null;
+      const telMode = !!(telV && telV.kind === 'tel' && telV.mode && game.telRange);
+      const a0 = inp.aim, q0 = inp.pitch;
       if (id === 0 || online()) {
         fwd = axis(['KeyS'], ['KeyW']);
         side = axis(['KeyA'], ['KeyD']);
@@ -43881,6 +44380,23 @@ html.touchui .pane .slots div b { top: 9px; }
         }
       }
 
+      // Strike map: the reticle slides over the ground at the same speed whatever the range (in bearing and
+      // range it raced at long range and crawled close in), the way the mouse, stick or drag goes on screen,
+      // and the movement keys (or the move stick) pan it too. It still travels as a bearing and a range.
+      if (telMode) {
+        const daim = RH.wrapAngle(inp.aim - a0), dq = inp.pitch - q0;
+        const r0 = game.telRange(q0), fx = Math.cos(a0), fy = Math.sin(a0);
+        const gain = 4200 + 0.2 * r0, pan = (3200 + 0.25 * r0) * dt;
+        const along = dq * gain + fwd * pan, across = daim * gain + side * pan;
+        const k = RH.VEH.tel;
+        let tx = fx * r0 + fx * along - fy * across, ty = fy * r0 + fy * along + fx * across;
+        let d = RH.hypot(tx, ty);
+        if (d < 1) { tx = fx; ty = fy; d = 1; }
+        const dc = RH.clamp(d, k.minR, k.maxR);
+        inp.aim = Math.atan2(ty, tx);
+        inp.pitch = game.telPitchFor(dc);
+        fwd = side = 0;
+      }
       const c = Math.cos(inp.aim), s = Math.sin(inp.aim);
       inp.mx = c * fwd - s * side;
       inp.my = s * fwd + c * side;
@@ -44034,7 +44550,7 @@ html.touchui .pane .slots div b { top: 9px; }
     // Host: each guest's newest controls, fed to its fighter one report per sim step.
     // Guest: its own inputs kept until the host confirms them, snapshots for the other fighters.
     const EDGES = 0b1111111101; // fire, dash, jump, swap, reload, cycle, slot 1, slot 2, stance: a press must never be lost
-    const OWN = new Set(['jump', 'land', 'step', 'dash', 'stance']);
+    const OWN = new Set(['jump', 'land', 'step', 'dash', 'stance', 'rung']);
     const INTERP = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'walk', 'low'];
     // remote.by[seat]: the controls queue of the guest in that seat (host only).
     const remote = { by: {} };

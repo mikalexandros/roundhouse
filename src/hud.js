@@ -434,7 +434,30 @@
     }
 
     // One line in the kill feed: killer, weapon, victim. Own kills and deaths stand out.
+    // One blast that takes several fighters at once (a ballistic missile, a rocket into a crowd, a
+    // wreck going up) is one line, killer and weapon once and the victims after it, with a count,
+    // instead of a line each that would push everything else out of the four the feed holds.
+    // The same death reported twice (it can reach a screen by two ways) is shown once.
     feedLine(pane, e, names, weapon) {
+      const now = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+      const seen = pane.feedSeen || (pane.feedSeen = new Map());
+      const key = e.id + '|' + e.by + '|' + weapon;
+      if (seen.get(key) > now - 1.5) return;
+      seen.set(key, now);
+      if (seen.size > 32) for (const [k, t] of seen) if (t < now - 1.5) seen.delete(k);
+      const g = pane.feedGroup;
+      if (!e.self && e.by >= 0 && g && g.by === e.by && g.weapon === weapon && now - g.t < 0.9 && g.entry.t > 0 && pane.lines.includes(g.entry)) {
+        const plus = el('', null, 'em'); plus.textContent = '+';
+        g.line.insertBefore(plus, g.count);
+        const b = el('t' + e.id, null, 'b'); b.textContent = names[e.id] || '';
+        g.line.insertBefore(b, g.count);
+        g.n++; g.t = now;
+        g.count.textContent = '×' + g.n;
+        g.count.style.display = '';
+        g.entry.t = 5;
+        if (e.by === pane.id || e.id === pane.id) g.line.className = 'mine';
+        return;
+      }
       const line = el('', null);
       const who = (id) => { const b = el('t' + id, line, 'b'); b.textContent = names[id] || ''; };
       if (e.self || !(e.by >= 0)) {
@@ -448,7 +471,14 @@
       }
       if (e.by === pane.id || e.id === pane.id) line.className = 'mine';
       pane.feed.appendChild(line);
-      pane.lines.push({ node: line, t: 5 });
+      const entry = { node: line, t: 5 };
+      pane.lines.push(entry);
+      if (!e.self && e.by >= 0) {
+        const count = el('hs', line, 'em');
+        count.style.display = 'none';
+        count.style.padding = '0 0 0 6px';
+        pane.feedGroup = { by: e.by, weapon, t: now, n: 1, line, count, entry };
+      } else pane.feedGroup = null;
       while (pane.lines.length > 4) pane.lines.shift().node.remove();
     }
 

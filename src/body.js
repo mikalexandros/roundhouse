@@ -1555,6 +1555,11 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       const zd = st.z;
       root.position.set(p.x * M, zd * M, p.y * M);
       d.aim = st.aim; d.pitch = st.pitch; d.ads = raw.ads; d.recoil = raw.recoil; d.reload = raw.reload; d.type = raw.type; d.vz = raw.vz; d.danceK = raw.danceK; d.danceT = raw.danceT;
+      // On a ladder: the climbing body eases in and out over a tenth of a second or so; the hand-over-hand
+      // cycle and the climb over the top come straight from the sim (so the hands keep to the rungs).
+      st.climb = (st.climb || 0) + ((raw.climb || 0) - (st.climb || 0)) * ease(raw.climb > (st.climb || 0) ? 14 : 10);
+      if (st.climb < 0.002 && !raw.climb) st.climb = 0;
+      d.climb = st.climb; d.climbYaw = raw.climbYaw; d.climbTop = raw.climbTop; d.climbPh = raw.climbPh; d.climbV = raw.climbV; d.mantle = raw.mantle;
       // Velocity drivers, eased in the world (so turning the aim never drags the stride
       // direction round with it); the lean also feels acceleration.
       const pf = st.fwd, ps = st.side;

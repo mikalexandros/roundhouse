@@ -104,6 +104,30 @@
 
   const DEG = Math.PI / 180;
 
+  // Ladders: where a fighter who walks into the rungs climbs (src/sim.js climb). The ladder goes up the
+  // first side of the obstacle (in this order, in its own frame: +h, -h, +w, -w for a box; +x, -x, +y,
+  // -y for a round one) with room to stand in front of it and walk up to it; it runs from the floor to
+  // the obstacle's top. face: how far the rungs stand off the wall. src/basemap.js draws them from this list.
+  const LADDER_KINDS = { wtower: 20, fueltank: 10 };
+  function laddersOf(statics) {
+    const out = [];
+    for (const o of statics) {
+      const face = LADDER_KINDS[o.kind];
+      if (!face) continue;
+      const a = o.circle ? 0 : o.a || 0, c = Math.cos(a), s = Math.sin(a);
+      const sides = o.circle ? [[1, 0, o.r], [-1, 0, o.r], [0, 1, o.r], [0, -1, o.r]] : [[0, 1, o.h / 2], [0, -1, o.h / 2], [1, 0, o.w / 2], [-1, 0, o.w / 2]];
+      const clear = (x, y) => !statics.some((q) => q !== o && !q.bound && q.height > 6 && RH.circleTouches(x, y, 24, q));
+      let pick = null;
+      for (const [lx, lz, d] of sides) {
+        const nx = lx * c - lz * s, ny = lx * s + lz * c, x = o.x + nx * (d + face), y = o.y + ny * (d + face);
+        if (clear(x + nx * 15, y + ny * 15) && clear(x + nx * 55, y + ny * 55)) { pick = { x, y, nx, ny }; break; }
+      }
+      if (!pick) continue;
+      out.push(Object.assign(pick, { z0: 0, top: o.height, face, half: 12, kind: o.kind }));
+    }
+    return out;
+  }
+
   function makeRect(kind, x, y, w, h, a, extra) {
     const o = Object.assign({ kind, x, y, w, h, a, pts: RH.rectPts(x, y, w, h, a) }, KINDS[kind], extra);
     o.bbox = RH.bboxOf(o);
@@ -235,7 +259,7 @@
     return {
       name: layout.name || 'Roundhouse', title: layout.title || layout.name || 'Roundhouse', theme,
       symmetry: mirror ? 'mirror' : 'rotate', w, h, turntable: tt, layout,
-      statics: bounds.concat(statics), shots, crates, barrels, lamps, spawns, pickups, decor, deckCover,
+      statics: bounds.concat(statics), shots, crates, barrels, lamps, spawns, pickups, decor, deckCover, ladders: laddersOf(statics),
       tracks: layout.tracks || [], floors: layout.floors || [], vehicles, roofs: roofsOf(layout),
       // Where things in the air may go (jets, drones, missiles); the fence otherwise.
       air: layout.air ? { w: layout.air.w, h: layout.air.h, ceiling: layout.air.ceiling } : null,

@@ -133,7 +133,122 @@
     d.danceT = d.danceK > 0 ? Math.max(0, (p.danceLen || 0) - p.dance) : 0;
     d.danceM = p.danceMove | 0;
     stanceShape(d, p);
+    // On a ladder (src/sim.js climb): climb 0..1 blends in the climbing body, which faces the ladder
+    // (climbYaw) whatever the aim; climbPh is the hand-over-hand cycle, one full cycle every 48 climbed
+    // (four rungs), taken from the height so a planted hand or foot stays on its rung; mantle 0..1 is
+    // how far over the top (1 = up on it), on the way over or on the way down onto the rungs.
+    const on = p.ladder >= 0 && !(p.veh >= 0);
+    const mt = on && p.mantle > 0 ? (p.mantleDir > 0 ? p.mantle : 1 - p.mantle) : 0;
+    d.mantle = mt;
+    d.climb = on ? 1 - smooth(0.72, 1, mt) : 0;
+    d.climbYaw = p.ladderYaw || 0;
+    d.climbTop = p.ladderTop || 0;
+    d.climbPh = ((((p.z || 0) + 8) / 48) % 1 + 1) % 1;
+    d.climbV = on ? clamp(Math.abs(p.vz || 0) / 120, 0, 1) : 0;
+    if (on) d.air = 0;
     return d;
+  }
+
+  // ---------- climbing ----------
+  const CL = create();
+  const FGc = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  // The whole body on a ladder, in the record o (world space). Hands and feet go hand over hand:
+  // the right hand with the left foot, then the left hand with the right foot. A planted limb slides
+  // down in the body's frame exactly as fast as the body climbs, so it holds its rung in the world;
+  // the free one lifts off its rung, comes in a little and reaches two rungs higher.
+  function solveClimb(p, d, o) {
+    const R = REST;
+    o.alive = true;
+    const yaw = d.climbYaw || 0;
+    o.yaw = yaw;
+    PX = p.x; PY = p.y; PZ = p.z || 0; CA = Math.cos(yaw); SA = Math.sin(yaw);
+    const ph = d.climbPh || 0, mv = d.climbV || 0, mt = d.mantle || 0, TAU = Math.PI * 2;
+    const sw = Math.sin(TAU * ph), topRel = (d.climbTop || 0) - PZ;
+    // Over the top: the hands go onto it, the chest leans out over the edge, a knee comes up.
+    const hm = smooth(0, 0.22, mt) * (1 - smooth(0.85, 1, mt)), lean = Math.sin(Math.PI * Math.min(1, mt * 1.15));
+    frame(FP, 0.07 * sw, 0.06 + 0.25 * lean, 0.035 * sw * (0.4 + 0.6 * mv));
+    const pelvis = set(o.pelvis, 0.6 + 3 * lean, 0.5 * sw * mv, 37.5 - 0.8 * Math.abs(Math.cos(TAU * ph)) * mv + 2 * lean);
+    frame(FS, -0.05 * sw, 0.1 + 0.35 * lean, 0.04 * sw);
+    const look = clamp(wrap((d.aim || 0) - yaw), -1.25, 1.25), q = clamp(d.pitch || 0, -1.1, 1.2);
+    frame(FC, -0.09 * sw + 0.12 * look, 0.15 - 0.1 * q + 0.4 * lean, 0.06 * sw);
+    const chest = place(o.chest, pelvis, FS, 0, 0, R.chest - R.pelvis);
+    const neck = place(o.neck, chest, FC, 0.4, 0, R.neck - R.chest);
+    frame(FH, look - 0.12 * look, -q * 0.85 - 0.15 * lean, 0.05 * sw);
+    place(o.head, neck, FH, 0.9, 0, R.head - R.neck);
+    // Legs: the balls of the feet on the rungs, knees out a little.
+    for (let si = 0; si < 2; si++) {
+      const side = si ? 1 : -1, L = side < 0;
+      const hip = place(L ? o.hipL : o.hipR, pelvis, FP, 0, side * R.hipSide, R.hip - R.pelvis);
+      const f = (ph + (side > 0 ? 0.5 : 0)) % 1;
+      let zf, ff;
+      if (f < 0.5) { zf = 20 - 48 * f; ff = 10.5; }
+      else { const k = (f - 0.5) * 2, e = k * k * (3 - 2 * k); zf = -4 + 24 * e; ff = 10.5 - 5 * Math.sin(Math.PI * k); }
+      // Over the top: the right knee comes up onto the edge, the left leg pushes.
+      const kk = side > 0 ? smooth(0.3, 0.75, mt) * (1 - smooth(0.9, 1, mt)) : 0;
+      zf += (Math.min(topRel + 2, 40) - zf) * kk; ff += (15 - ff) * kk;
+      const ankle = set(L ? o.ankleL : o.ankleR, ff, side * 4.8, R.ankle + zf);
+      const F = L ? o.footLF : o.footRF;
+      set(F[0], 0.99, 0, -0.12); set(F[2], 0, 0, 1);
+      basisFU(F, F[0], set(T[19], 0.12, 0, 0.99));
+      const pole = set(L ? o.kneePoleL : o.kneePoleR, 1, side * 0.35, 0.25);
+      norm(pole, pole);
+      ik(L ? o.kneeL : o.kneeR, ankle, hip, ankle, R.thigh, R.shin, pole);
+      place(L ? o.toeL : o.toeR, ankle, F, R.footLen - 1, 0, -R.ankle + 1.2);
+    }
+    // Arms: the fists round the rungs, the right hand with the left foot.
+    place(o.clavL, chest, FC, 0.6, -1.4, 7.6);
+    place(o.clavR, chest, FC, 0.6, 1.4, 7.6);
+    const shL = place(o.shoulderL, chest, FC, -0.4, -R.shoulderSide, R.shoulder - R.chest);
+    const shR = place(o.shoulderR, chest, FC, -0.4, R.shoulderSide, R.shoulder - R.chest);
+    for (let si = 0; si < 2; si++) {
+      const side = si ? 1 : -1, L = side < 0;
+      const f = (ph + (side > 0 ? 0 : 0.5)) % 1;
+      let zh, fh;
+      if (f < 0.5) { zh = 70 - 48 * f; fh = 14.5; }
+      else { const k = (f - 0.5) * 2, e = k * k * (3 - 2 * k); zh = 46 + 24 * e; fh = 14.5 - 5 * Math.sin(Math.PI * k); }
+      let hx = fh, hy = side * 7.5;
+      // Over the top: both hands flat on it, pushing down as the body comes up past them.
+      if (hm > 0) { zh += (topRel + 3 - zh) * hm; hx += (15 + 6 * mt - hx) * hm; hy += (side * 9.5 - hy) * hm; }
+      const fist = set(T[2], hx, hy, zh);
+      const H = L ? o.handLF : o.handRF;
+      // Palm towards the ladder and a little down; the fist's axis runs along the rung.
+      set(T[0], 0.9, 0, -0.35 - 0.6 * hm);
+      set(T[1], 0, side > 0 ? 1 : -1, 0);
+      handFrame(H, T[0], T[1]);
+      const wr = place(L ? o.wristL : o.wristR, fist, H, -HAND_A, -HAND_B, 0);
+      const pole = set(L ? o.elbowPoleL : o.elbowPoleR, -0.35, side * 0.9, -0.55);
+      norm(pole, pole);
+      ik(L ? o.elbowL : o.elbowR, wr, L ? shL : shR, wr, R.upperArm, R.foreArm, pole);
+    }
+    // The gun slung across the back, muzzle up over the left shoulder.
+    place(o.gun, chest, FC, -7.5, 3.5, -3);
+    set(T[3], -0.05, -0.42, 0.9);
+    // basisFU keeps the up axis exact: the gun's top faces out from the back, its barrel up and left.
+    basisFU(FGc, T[3], set(T[4], -1, 0, 0));
+    copyF(o.gunF, FGc);
+    copyF(o.pelvisF, FP); copyF(o.torsoF, FC); copyF(o.headF, FH);
+    for (const n of JOINTS) toWorld(o[n]);
+    for (const n of FRAMES) { const F = o[n]; dirWorld(F[0]); dirWorld(F[1]); dirWorld(F[2]); }
+    for (const n of POLES) dirWorld(o[n]);
+    return o;
+  }
+  // out moves k of the way to the climbing body (joints, frames and poles; frames are kept unit length).
+  function blendClimb(p, d, out, k) {
+    solveClimb(p, d, CL);
+    const lerpV = (a, b) => { a[0] += (b[0] - a[0]) * k; a[1] += (b[1] - a[1]) * k; a[2] += (b[2] - a[2]) * k; };
+    for (const n of JOINTS) lerpV(out[n], CL[n]);
+    for (const n of FRAMES) {
+      const F = out[n], G = CL[n];
+      // Keep each frame square and as handed as it was (the hand frames are left-handed).
+      const h = dot(cross(T[5], F[0], F[1]), F[2]) < 0 ? -1 : 1;
+      for (let i = 0; i < 3; i++) { lerpV(F[i], G[i]); norm(F[i], F[i]); }
+      cross(F[2], F[0], F[1]); norm(F[2], F[2]);
+      if (h < 0) set(F[2], -F[2][0], -F[2][1], -F[2][2]);
+      cross(F[1], F[2], F[0]); norm(F[1], F[1]);
+      if (h < 0) set(F[1], -F[1][0], -F[1][1], -F[1][2]);
+    }
+    for (const n of POLES) { lerpV(out[n], CL[n]); norm(out[n], out[n]); }
+    if (k > 0.5) out.yaw = CL.yaw;
   }
 
   // ---------- stances ----------
@@ -717,6 +832,7 @@
     for (const n of JOINTS) toWorld(out[n]);
     for (const n of FRAMES) { const F = out[n]; dirWorld(F[0]); dirWorld(F[1]); dirWorld(F[2]); }
     for (const n of POLES) dirWorld(out[n]);
+    if (d.climb > 0.001) blendClimb(p, d, out, Math.min(1, d.climb));
     return out;
   }
 

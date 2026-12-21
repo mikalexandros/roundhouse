@@ -239,7 +239,7 @@
       if (!tgt || (!inRange && !m) || (!v.loaded && !m)) { if (st.t - (st.modeT || 0) > 1) { this.press('ads'); st.modeT = st.t; } setDrive(inp, 0, 0); return; }
       // Lay the reticle on the target (leading a moving one by the flight time), and keep
       // steering the missile after launch.
-      const flight = m ? Math.max(0.5, (m.T || 10) - (m.t || 0)) : 7.5 + d / 1500;
+      const flight = m ? Math.max(0.5, (m.T || 10) - (m.t || 0)) : game.telFlight(d);
       const lead = Math.min(flight, 6) * 0.6 * this.skill.lead;
       const tx = tgt.x + (tgt.vx || 0) * lead, ty = tgt.y + (tgt.vy || 0) * lead;
       inp.aim = Math.atan2(ty - v.y, tx - v.x);

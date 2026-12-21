@@ -609,6 +609,77 @@
       eye.cp.w = eye.cyw.w = 14 + r.w * 0.35;
     }
 
+    // First person on a ladder: both arms out to the rungs, hand over hand, from the same climbing body
+    // the others see (src/skeleton.js solveClimb). Drawn in the gun's own scene, turned so the hands
+    // stay on the ladder while the view looks about.
+    climbHands(eye, p, dt) {
+      const k = eye.climbK || 0;
+      if (k < 0.01 || !p.alive) { if (eye.climbArms) eye.climbArms.visible = false; return; }
+      const THREE = this.THREE;
+      if (!eye.climbArms) {
+        const kit = this.world.kit, team = RH.TEAM[eye.id];
+        const coat = kit.flat(new THREE.Color(team.coat).getHex(), 0x100604), glove = kit.flat(0x2e2117, 0x080503), trim = kit.glow(new THREE.Color(team.main).getHex());
+        const g = new THREE.Group();
+        g.rotation.order = 'XYZ';
+        const limb = (r, mat) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.08, 1, 12, 1), mat); g.add(m); return m; };
+        g.userData.sides = [0, 1].map(() => {
+          const fore = limb(0.03, coat), upper = limb(0.05, coat);
+          const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.033, 0.008, 6, 16), trim);
+          const fist = new THREE.Mesh(new THREE.SphereGeometry(0.034, 12, 10), glove);
+          fist.scale.set(1.05, 0.85, 1.25);
+          const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), coat);
+          // Forearms only, as with the gun hands: the upper arm would sweep past the lens.
+          upper.visible = elbow.visible = false;
+          g.add(cuff, fist, elbow);
+          return { fore, upper, cuff, fist, elbow };
+        });
+        eye.vm.add(g);
+        eye.climbArms = g;
+        eye.climbRec = RH.skeleton.create();
+        eye.climbV = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(0, 1, 0), new THREE.Vector3(), new THREE.Vector3(0, 0, 1)];
+      }
+      const g = eye.climbArms, rec = eye.climbRec, V = eye.climbV;
+      // The pose with the full climb in it, whatever the blend: the arms slide in from below instead.
+      if (!(p.ladder >= 0)) { g.visible = false; return; }
+      RH.skeleton.pose(p, rec);
+      const yaw = p.ladderYaw || 0, ca = Math.cos(yaw), sa = Math.sin(yaw), ez = (p.z || 0) + RH.eyeOf(p);
+      // World sim units to ladder space (metres, x right, y up, -z ahead), the eye at the origin.
+      const toL = (v, j) => { const dx = j[0] - p.x, dy = j[1] - p.y; return v.set((-dx * sa + dy * ca) / 40, (j[2] - ez) / 40, -(dx * ca + dy * sa) / 40); };
+      const drop = (1 - Math.min(1, k * 1.15)) * 0.35;
+      // The arms are drawn with the narrower gun camera: squeeze them by the ratio of the two lenses
+      // so the gloves land on the rungs the world camera shows.
+      const fovK = Math.tan(eye.vmCam.fov * Math.PI / 360) / Math.tan(eye.camera.fov * Math.PI / 360);
+      const seg = (m, a, b) => {
+        V[3].subVectors(b, a);
+        const len = V[3].length() || 1e-3;
+        m.position.addVectors(a, b).multiplyScalar(0.5);
+        m.scale.set(1, len, 1);
+        m.quaternion.setFromUnitVectors(V[4], V[3].multiplyScalar(1 / len));
+      };
+      for (let si = 0; si < 2; si++) {
+        const L = si === 0, S = g.userData.sides[si];
+        const w = rec[L ? 'wristL' : 'wristR'], H = rec[L ? 'handLF' : 'handRF'];
+        const fistW = [w[0] + H[0][0] * RH.skeleton.HAND_A + H[1][0] * RH.skeleton.HAND_B, w[1] + H[0][1] * RH.skeleton.HAND_A + H[1][1] * RH.skeleton.HAND_B, w[2] + H[0][2] * RH.skeleton.HAND_A + H[1][2] * RH.skeleton.HAND_B];
+        const F = toL(V[0], fistW), W = toL(V[1], w), E = toL(V[2], rec[L ? 'elbowL' : 'elbowR']);
+        const Sh = toL(V[5], rec[L ? 'shoulderL' : 'shoulderR']);
+        // Then drawn a little narrower, lower and further out than true, so the reaching glove reads
+        // near the middle of the view and not lost at its edge.
+        for (const v of [F, W, E, Sh]) { v.x *= fovK * 0.8; v.y = v.y * fovK * 0.72 - 0.03 - drop; v.z *= 1.3; }
+        S.fist.position.copy(F);
+        S.fist.quaternion.setFromUnitVectors(V[4], V[3].subVectors(F, W).normalize());
+        S.cuff.position.copy(W).lerp(E, 0.12);
+        S.cuff.quaternion.setFromUnitVectors(V[6], V[3].subVectors(E, W).normalize());
+        // The forearm fades out of view toward the elbow, before it reaches the lens.
+        seg(S.fore, W, V[2].lerp(W, 0.15));
+        S.elbow.position.copy(E);
+        seg(S.upper, E, Sh);
+      }
+      // Turned from the ladder's frame into the view's.
+      const pitch = p.input.pitch + p.punchP;
+      g.rotation.set(-pitch, RH.wrapAngle(p.input.aim - yaw), 0);
+      g.visible = true;
+    }
+
     // Weapon plus the two forearms holding it.
     handGun(eye, type) {
       const THREE = this.THREE, kit = this.world.kit;
@@ -1074,6 +1145,13 @@
       if (eye.lowTw > 0.01) low = Math.max(low, 0.42 * eye.lowTw * (eye.lowDown > 0 ? 1 : 0.7));
       // Thrown through the air: the gun drops away until the landing.
       if (p.flyT > 0) low = Math.max(low, Math.sin(Math.PI * Math.min(1, (1 - p.flyT / RH.FLIGHT) * 1.15)) * 0.9);
+      // On a ladder: the gun goes over the shoulder and both hands take the rungs (climbHands below).
+      const onLadder = p.alive && p.ladder >= 0;
+      eye.climbK = follow(eye.climbK || 0, onLadder ? 1 : 0, onLadder ? 11 : 7, dt);
+      if (eye.climbK > 0.001) low = Math.max(low, Math.min(1, eye.climbK * 1.25));
+      // Once it has dropped out of sight on a ladder it is put away, hands and all.
+      eye.rig.visible = eye.climbK < 0.8;
+      this.climbHands(eye, p, dt);
       const loose = 1 - a * 0.85, still = 1 - a * 0.7;
       const br = Math.sin(t * 1.7), br2 = Math.sin(t * 0.85 + 1.3), arc = Math.sin(Math.PI * a);
       const small = vt === 'pistol' || vt === 'stay' || vt === 'bottle' || vt === 'boogie';
@@ -1187,8 +1265,16 @@
         const tumble = p.flyT > 0 ? smoother(fk) * Math.PI * 2 : 0;
         // Getting down the view nods towards the floor; getting up it tips back a little.
         const lowNod = ltw * (eye.lowDown > 0 ? -0.13 : 0.07) * (eye.lowR || 1), lowRoll = ltw * 0.07 * (eye.lowSide || 1) * (eye.lowR || 1);
-        cam.rotation.set(pitch + p.punchP + eye.cp.x + by + jx + rx + Math.sin(Math.PI * fk) * 0.25 - dPitch + lowNod + 0.006 * Math.cos(cph * 2) * crw, eye.yaw - p.punchY + eye.cyw.x + bx + jy + ry + 0.012 * Math.sin(cph) * crw,
-          eye.roll * (1 - a) + eye.cr.x + 0.0022 * amp * sway + reel * Math.sin(t * 1.7) * 0.07 + tumble + dRoll + lowRoll + 0.022 * Math.sin(cph) * crw * (1 - a * 0.7));
+        // Climbing: the head rocks from hand to hand and dips with each pull; over the top it nods
+        // forward as the chest goes over the edge, and back up as the legs come under.
+        const ck = eye.climbK || 0, cmv = p.ladder >= 0 ? RH.clamp(Math.abs(p.vz) / 120, 0, 1) : 0;
+        const cph2 = Math.PI * 2 * ((((p.z || 0) + 8) / 48) % 1);
+        const mOver = p.ladder >= 0 && p.mantle > 0 ? Math.sin(Math.PI * p.mantle) : 0;
+        eye.climbMv = follow(eye.climbMv || 0, cmv, 8, dt);
+        cam.position.y -= ck * (0.014 * Math.abs(Math.sin(cph2)) * eye.climbMv + 0.05 * mOver);
+        const climbRoll = ck * 0.03 * Math.sin(cph2) * eye.climbMv, climbNod = -0.2 * mOver * ck + ck * 0.01 * Math.cos(cph2 * 2) * eye.climbMv;
+        cam.rotation.set(pitch + p.punchP + eye.cp.x + by + jx + rx + Math.sin(Math.PI * fk) * 0.25 - dPitch + lowNod + climbNod + 0.006 * Math.cos(cph * 2) * crw, eye.yaw - p.punchY + eye.cyw.x + bx + jy + ry + 0.012 * Math.sin(cph) * crw,
+          eye.roll * (1 - a) + eye.cr.x + 0.0022 * amp * sway + reel * Math.sin(t * 1.7) * 0.07 + tumble + dRoll + lowRoll + climbRoll + 0.022 * Math.sin(cph) * crw * (1 - a * 0.7));
         // Made to dance: the camera pulls out in front so you watch yourself, circles slowly to
         // the beat, and comes back in just before the dance ends. Walls push it closer.
         // Down to the bone (the Skeleton Gun): the same camera pulls out lower and closer, to watch
