@@ -602,73 +602,81 @@
   };
 
   // ---------------------------------------------------------------------------------------------
-  // Pictures: posters for films that never were, signs, the menu board.
+  // Pictures: what is left in the poster cases, signs, the menu board.
   // ---------------------------------------------------------------------------------------------
-  const FILMS = [
-    { t: 'THE LAST REEL', s: 'Some stories end. This one stops.', bg: [16, 14, 20], fg: [232, 196, 120], art: 'reel' },
-    { t: 'MIDNIGHT FERRY', s: 'One crossing. No return ticket.', bg: [12, 28, 46], fg: [240, 222, 170], art: 'ferry' },
-    { t: 'ORBITAL HEARTS', s: 'Love at escape velocity.', bg: [40, 10, 44], fg: [255, 150, 200], art: 'planet' },
-    { t: 'THE BRASS LANTERN', s: 'A light in every window but one.', bg: [36, 22, 10], fg: [255, 200, 110], art: 'lantern' },
-    { t: 'GOODBYE, MARISOL', s: 'Summer was never going to last.', bg: [210, 120, 70], fg: [40, 20, 30], art: 'sun' },
-    { t: 'PAPER TIGERS', s: 'They roar. They fold.', bg: [200, 60, 40], fg: [250, 236, 200], art: 'tiger' },
-    { t: 'SEVEN WINTERS', s: 'The snow remembers everything.', bg: [180, 200, 214], fg: [30, 40, 60], art: 'peaks' },
-    { t: 'THE QUIET DETECTIVE', s: 'He never asked twice.', bg: [20, 20, 22], fg: [230, 50, 40], art: 'hat' },
-    { t: 'SUMMER OF THE COMET', s: 'Look up. Make a wish. Run.', bg: [20, 24, 60], fg: [255, 210, 90], art: 'comet' },
-    { t: 'NIGHT SHIFT AT THE AQUARIUM', s: 'Something is tapping the glass.', bg: [10, 50, 60], fg: [140, 240, 230], art: 'fish' },
-    { t: 'BIG SKY SALOON', s: 'Leave your guns at the door.', bg: [196, 140, 70], fg: [50, 24, 12], art: 'cactus' },
-    { t: 'CATHEDRAL OF CATS', s: 'Nine lives. One prayer.', bg: [60, 30, 70], fg: [250, 220, 140], art: 'cat' },
-  ];
-  function posterCanvas(film, seed, w, h) {
+  // What is left in the poster cases years after the last bill went up. Nothing to read: 'empty' is the
+  // backing board with the torn corners and tape of every bill it held; 'bleached' a bill the sun has
+  // taken back to cyan ghosts, folded in quarters like all of them were, the credit block a smear of
+  // marks; 'torn' layer on layer of bills ripped down to scraps.
+  function caseCanvas(seed, kind, w, h) {
     w = w || 256; h = h || 384;
-    const c = canvas(w, h), g = c.getContext('2d'), r = RH.rng(seed), F = film;
-    const grd = g.createLinearGradient(0, 0, 0, h);
-    grd.addColorStop(0, rgb(F.bg.map((q) => q * 1.3))); grd.addColorStop(1, rgb(F.bg.map((q) => q * 0.6)));
-    g.fillStyle = grd; g.fillRect(0, 0, w, h);
-    g.save(); g.translate(w / 2, h * 0.42);
-    g.fillStyle = rgb(F.fg); g.strokeStyle = rgb(F.fg); g.lineWidth = 4;
-    const art = F.art;
-    if (art === 'reel') { for (let i = 0; i < 2; i++) { g.beginPath(); g.arc(0, 0, 70 - i * 6, 0, TAU); g.stroke(); } for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(Math.cos(i * 1.047) * 40, Math.sin(i * 1.047) * 40, 15, 0, TAU); g.fill(); } g.beginPath(); g.moveTo(70, 0); g.bezierCurveTo(110, 60, 60, 120, 100, 170); g.lineWidth = 10; g.stroke(); }
-    else if (art === 'ferry') { g.beginPath(); g.arc(50, -60, 26, 0, TAU); g.fill(); g.fillStyle = rgb(F.bg.map((q) => q * 0.5)); g.fillRect(-90, 40, 180, 80); g.fillStyle = rgb(F.fg); g.beginPath(); g.moveTo(-70, 30); g.lineTo(70, 30); g.lineTo(50, 50); g.lineTo(-60, 50); g.fill(); g.fillRect(-30, 6, 50, 24); g.fillRect(0, -14, 8, 20); for (let i = 0; i < 4; i++) { g.beginPath(); for (let x = -110; x <= 110; x += 10) g.lineTo(x, 60 + i * 16 + Math.sin(x * 0.08 + i) * 4); g.lineWidth = 2; g.stroke(); } }
-    else if (art === 'planet') { g.beginPath(); g.arc(0, 0, 54, 0, TAU); g.fill(); g.beginPath(); g.ellipse(0, 0, 100, 22, -0.3, 0, TAU); g.lineWidth = 5; g.stroke(); for (let i = 0; i < 40; i++) { g.fillRect((r() - 0.5) * w, (r() - 0.7) * h * 0.8, 2, 2); } }
-    else if (art === 'lantern') { g.fillRect(-6, -90, 12, 20); g.beginPath(); g.moveTo(-40, -70); g.lineTo(40, -70); g.lineTo(30, 50); g.lineTo(-30, 50); g.closePath(); g.lineWidth = 5; g.stroke(); const rg = g.createRadialGradient(0, -10, 2, 0, -10, 90); rg.addColorStop(0, rgb([255, 240, 200], 0.9)); rg.addColorStop(1, rgb(F.fg, 0)); g.fillStyle = rg; g.beginPath(); g.arc(0, -10, 90, 0, TAU); g.fill(); }
-    else if (art === 'sun') { g.beginPath(); g.arc(0, 20, 70, Math.PI, 0); g.fill(); for (let i = 0; i < 5; i++) g.fillRect(-120, 30 + i * 14, 240, 5); }
-    else if (art === 'tiger') { g.beginPath(); g.moveTo(-70, 60); g.lineTo(-40, -50); g.lineTo(0, -10); g.lineTo(40, -50); g.lineTo(70, 60); g.closePath(); g.fill(); g.fillStyle = rgb(F.bg); for (let i = 0; i < 5; i++) g.fillRect(-50 + i * 22, -10 + (i % 2) * 20, 8, 50); g.beginPath(); g.arc(-22, 0, 7, 0, TAU); g.arc(22, 0, 7, 0, TAU); g.fill(); }
-    else if (art === 'peaks') { g.beginPath(); g.moveTo(-130, 90); g.lineTo(-50, -40); g.lineTo(-10, 20); g.lineTo(40, -80); g.lineTo(130, 90); g.fill(); g.fillStyle = rgb([255, 255, 255]); g.beginPath(); g.moveTo(40, -80); g.lineTo(20, -48); g.lineTo(60, -48); g.fill(); for (let i = 0; i < 50; i++) g.fillRect((r() - 0.5) * w, (r() - 0.6) * h, 2, 2); }
-    else if (art === 'hat') { g.beginPath(); g.ellipse(0, 20, 90, 18, 0, 0, TAU); g.fill(); g.fillRect(-46, -50, 92, 70); g.fillStyle = rgb(F.bg.map((q) => q * 2 + 30)); g.fillRect(-46, 0, 92, 10); g.fillStyle = rgb([200, 200, 200], 0.5); g.beginPath(); g.moveTo(-200, -200); g.lineTo(200, 120); g.lineTo(200, 160); g.fill(); }
-    else if (art === 'comet') { g.beginPath(); g.arc(40, -40, 14, 0, TAU); g.fill(); const lg = g.createLinearGradient(40, -40, -110, 80); lg.addColorStop(0, rgb(F.fg, 0.9)); lg.addColorStop(1, rgb(F.fg, 0)); g.strokeStyle = lg; g.lineWidth = 22; g.beginPath(); g.moveTo(40, -40); g.lineTo(-110, 80); g.stroke(); for (let i = 0; i < 60; i++) { g.fillStyle = rgb([255, 255, 255], r()); g.fillRect((r() - 0.5) * w, (r() - 0.6) * h, 2, 2); } }
-    else if (art === 'fish') { for (let i = 0; i < 6; i++) { const x = (r() - 0.5) * 160, y = (r() - 0.5) * 140, s = 10 + r() * 18; g.beginPath(); g.ellipse(x, y, s * 1.6, s * 0.7, 0, 0, TAU); g.moveTo(x - s * 1.4, y); g.lineTo(x - s * 2.4, y - s * 0.7); g.lineTo(x - s * 2.4, y + s * 0.7); g.fill(); } g.fillStyle = rgb([0, 0, 0], 0.7); g.beginPath(); g.ellipse(0, 40, 26, 40, 0, 0, TAU); g.fill(); }
-    else if (art === 'cactus') { g.fillRect(-12, -60, 24, 140); g.fillRect(-46, -20, 16, 50); g.fillRect(-46, 14, 40, 14); g.fillRect(30, -40, 16, 50); g.fillRect(8, 0, 38, 14); g.beginPath(); g.arc(70, -80, 24, 0, TAU); g.fill(); }
-    else if (art === 'cat') { g.beginPath(); g.moveTo(-50, 80); g.quadraticCurveTo(-60, -10, -30, -40); g.lineTo(-34, -80); g.lineTo(-8, -52); g.lineTo(8, -52); g.lineTo(34, -80); g.lineTo(30, -40); g.quadraticCurveTo(60, -10, 50, 80); g.fill(); g.fillStyle = rgb([250, 230, 120]); g.beginPath(); g.ellipse(-14, -22, 6, 9, 0, 0, TAU); g.ellipse(14, -22, 6, 9, 0, 0, TAU); g.fill(); g.strokeStyle = rgb(F.fg); g.beginPath(); g.moveTo(-100, 90); g.lineTo(-100, -40); g.arc(0, -40, 100, Math.PI, 0); g.lineTo(100, 90); g.lineWidth = 3; g.stroke(); }
-    g.restore();
-    // Title, split to fit.
-    g.fillStyle = rgb(F.fg); g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-    const words = F.t.split(' '), lines = [];
-    let cur = '';
-    for (const wd of words) { const t = cur ? cur + ' ' + wd : wd; if (t.length > 11 && cur) { lines.push(cur); cur = wd; } else cur = t; }
-    lines.push(cur);
-    const fs = Math.min(44, Math.floor(w * 1.55 / Math.max(...lines.map((l) => l.length)) ));
-    g.font = `900 ${fs}px Impact, 'Arial Narrow', sans-serif`;
-    lines.forEach((l, i) => g.fillText(l, w / 2, h * 0.74 + i * fs * 0.95));
-    g.font = `italic 600 ${Math.round(w / 22)}px Georgia, serif`;
-    g.globalAlpha = 0.85; g.fillText(F.s, w / 2, h * 0.68); g.globalAlpha = 1;
-    // Credit block.
-    g.font = `500 ${Math.round(w / 40)}px 'Arial Narrow', Arial, sans-serif`;
-    g.globalAlpha = 0.6;
-    for (let i = 0; i < 3; i++) g.fillText('A MAJESTIC PICTURE  ·  IN GLORIOUS COLOUR  ·  NOW SHOWING', w / 2, h * 0.93 + i * 9);
-    g.globalAlpha = 1;
-    // Age: faded, foxed, water-stained, torn at a corner, pin holes.
-    const nz = makeNoise(seed + 9);
+    const c = canvas(w, h), g = c.getContext('2d'), r = RH.rng(seed), nz = makeNoise(seed + 3);
+    const board = [[58, 30, 28], [28, 26, 30], [70, 54, 40]][seed % 3];
+    g.fillStyle = rgb(board); g.fillRect(0, 0, w, h);
+    const tornPoly = (pts) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); };
+    const ragged = (x0, y0, x1, y1, n) => { const o = []; for (let i = 0; i <= n; i++) { const t = i / n; o.push([x0 + (x1 - x0) * t + (r() - 0.5) * 7, y0 + (y1 - y0) * t + (r() - 0.5) * 7]); } return o; };
+    const halftone = (x0, y0, x1, y1, ink, s) => {
+      for (let y = y0; y < y1; y += s) for (let x = x0 + ((y / s) & 1 ? s / 2 : 0); x < x1; x += s) {
+        const v = nz.fbm(x / w * 2.2, y / h * 2.2, 2, 4), d = smooth(0.35, 0.75, v) * s * 0.55;
+        if (d > 0.3) { g.fillStyle = ink; g.beginPath(); g.arc(x, y, d, 0, TAU); g.fill(); }
+      }
+    };
+    const bill = (x0, y0, x1, y1) => {
+      // A bleached print: posterised pale cyan where the picture was, a band of ghost blocks where the
+      // title was, rows of tiny marks for the credits.
+      g.fillStyle = '#d9dcd2'; g.fillRect(x0, y0, x1 - x0, y1 - y0);
+      halftone(x0, y0, x1, y0 + (y1 - y0) * 0.66, 'rgba(110,150,160,.55)', 5);
+      g.save(); if ('filter' in g) g.filter = 'blur(2px)';
+      g.fillStyle = 'rgba(120,140,150,.35)';
+      let x = x0 + 14; const ty = y0 + (y1 - y0) * 0.7;
+      while (x < x1 - 20) { const bw = 8 + r() * 22; g.fillRect(x, ty, bw, 26); x += bw + 4 + r() * 4; }
+      g.restore();
+      g.fillStyle = 'rgba(90,100,110,.35)';
+      for (let row = 0; row < 5; row++) { let xx = x0 + 24; const yy = y1 - 34 + row * 5; while (xx < x1 - 24) { const mw = 2 + r() * 6; g.fillRect(xx, yy, mw, 2.4); xx += mw + 1.5 + (r() < 0.1 ? 5 : 0); } }
+      // Fold lines: halves across, thirds down.
+      g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect((x0 + x1) / 2 - 1, y0, 2, y1 - y0);
+      g.fillStyle = 'rgba(0,0,0,.08)'; for (const t of [1 / 3, 2 / 3]) g.fillRect(x0, y0 + (y1 - y0) * t, x1 - x0, 1.5);
+    };
+    if (kind === 'bleached') {
+      bill(6, 6, w - 6, h - 6);
+      // A corner torn off to the board, the paper's white core showing at the tear.
+      const tc = r() < 0.5;
+      g.save(); g.globalCompositeOperation = 'destination-out';
+      tornPoly([[tc ? w : 0, h], ...ragged(tc ? w - 70 : 70, h, tc ? w : 0, h - 110, 8)]); g.fill(); g.restore();
+      g.globalCompositeOperation = 'destination-over'; g.fillStyle = rgb(board); g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over';
+    } else if (kind === 'torn') {
+      // Scraps of three bills, one over another, torn down; glue streaks over the board.
+      for (let k = 0; k < 7; k++) {
+        const x = r() * w, y = r() * h, s = 40 + r() * 90, pts = [];
+        for (let i = 0; i < 9; i++) { const t = (i / 9) * TAU, rr = s * (0.5 + r() * 0.6); pts.push([x + Math.cos(t) * rr, y + Math.sin(t) * rr]); }
+        g.save(); tornPoly(pts); g.clip();
+        const tone = [['#cfd2c6', 'rgba(150,80,80,.5)'], ['#d8cfae', 'rgba(60,60,70,.5)'], ['#c8d6d8', 'rgba(70,120,140,.5)']][k % 3];
+        g.fillStyle = tone[0]; g.fillRect(0, 0, w, h); halftone(0, 0, w, h, tone[1], 4 + (k % 2) * 2);
+        g.restore();
+        g.strokeStyle = 'rgba(240,236,224,.9)'; g.lineWidth = 2; tornPoly(pts); g.stroke();
+      }
+      g.strokeStyle = 'rgba(200,190,160,.18)'; g.lineWidth = 10;
+      for (let k = 0; k < 6; k++) { g.beginPath(); const x = r() * w; g.moveTo(x, 0); g.bezierCurveTo(x + 30, h / 3, x - 30, h / 2, x + 10, h); g.stroke(); }
+    } else {
+      // The margin the sun reached is a shade lighter than where the bill hung.
+      g.fillStyle = 'rgba(255,240,220,.07)'; g.fillRect(0, 0, w, 10); g.fillRect(0, h - 10, w, 10); g.fillRect(0, 0, 10, h); g.fillRect(w - 10, 0, 10, h);
+      for (const [cx, cy, sx, sy] of [[10, 10, 1, 1], [w - 10, 10, -1, 1], [10, h - 10, 1, -1], [w - 10, h - 10, -1, -1]]) {
+        if (r() < 0.2) continue;
+        const a = 18 + r() * 26, b = 18 + r() * 26;
+        g.fillStyle = '#d6d6cc'; tornPoly([[cx - sx * 4, cy - sy * 4], ...ragged(cx + sx * a, cy - sy * 4, cx - sx * 4, cy + sy * b, 5)]); g.fill();
+        g.fillStyle = '#9a9a98'; g.fillRect(cx + sx * 5 - 3, cy + sy * 5 - 1, 7, 2);
+      }
+    }
+    // Tape strips gone amber, drawing-pin holes.
+    for (let k = 0; k < 4 + r() * 5; k++) { g.save(); g.translate(r() * w, r() * h); g.rotate((r() - 0.5) * 1.2); g.fillStyle = 'rgba(200,160,80,.32)'; g.fillRect(-14, -5, 28, 10); g.restore(); }
+    for (let k = 0; k < 14; k++) { g.fillStyle = 'rgba(10,8,6,.7)'; g.beginPath(); g.arc(r() * w, r() * h, 1.2, 0, TAU); g.fill(); }
     return grade(c, (x, y, col) => {
-      const f = nz.fbm(x / w * 3, y / h * 3, 3, 4);
-      const fade = 0.25 + f * 0.25;
-      col[0] = col[0] * (1 - fade) + 200 * fade; col[1] = col[1] * (1 - fade) + 186 * fade; col[2] = col[2] * (1 - fade) + 150 * fade;
-      const stain = nz.fbm(x / w * 2 + 4, y / h * 2, 2, 4);
-      if (stain > 0.6) { const t = Math.min(1, (stain - 0.6) * 3); col[0] *= 1 - t * 0.3; col[1] *= 1 - t * 0.4; col[2] *= 1 - t * 0.55; }
-      if (Math.abs(stain - 0.6) < 0.006) { col[0] *= 0.6; col[1] *= 0.5; col[2] *= 0.4; }
-      if ((x + y * 0.3) % 37 < 0.6 && nz.noise(x * 0.1, y, 64) > 0.5) { col[0] *= 0.85; col[1] *= 0.85; col[2] *= 0.85; }
+      const f = nz.fbm(x / w * 3, y / h * 3, 3, 4), st = nz.fbm(x / w * 2 + 4, y / h * 2, 2, 4);
+      const k = 0.86 + f * 0.2; col[0] *= k; col[1] *= k; col[2] *= k;
+      if (st > 0.62) { const t = Math.min(1, (st - 0.62) * 3); col[0] *= 1 - t * 0.25; col[1] *= 1 - t * 0.32; col[2] *= 1 - t * 0.45; }
+      if (Math.abs(st - 0.62) < 0.005) { col[0] *= 0.7; col[1] *= 0.62; col[2] *= 0.52; }
     }).map;
   }
-
   // Lit sign text: a canvas with transparent ground; the world draws it twice (dark tube / lit glow).
   function neonCanvas(text, opt) {
     opt = opt || {};
@@ -688,6 +696,156 @@
     return c;
   }
 
+  // Street work on the walls, painted the way writers paint, not the way a sign-writer letters a slogan:
+  //  tag    a fast handstyle signature: slanted, joined, one even marker line, overspray, a drip or two
+  //  throw  a bubble throw-up: black outline round the whole piece, a colour line, a silver or white fill
+  //  paste  a wheatpaste: a posterised eye printed in black on cheap paper, one word on a red bar, torn
+  //  bird   a stencilled pigeon with the bridges of the stencil left in, overspray round it
+  //  stick  a cluster of slap stickers by a door frame, half peeled
+  // The names are made up, the way writers' names are: short, hard letters.
+  function streetCanvas(kind, seed, word, color) {
+    const r = RH.rng(seed);
+    const sans = "'Arial Black', 'Helvetica Neue', Arial, sans-serif";
+    if (kind === 'tag') {
+      const c = canvas(1024, 384), g = c.getContext('2d');
+      const chars = [...word], lw = 7 + r() * 4;
+      g.lineCap = 'round'; g.lineJoin = 'round';
+      const pass = (blur, alpha, width) => {
+        g.save();
+        g.globalAlpha = alpha; g.strokeStyle = color; g.lineWidth = width; g.shadowColor = color; g.shadowBlur = blur;
+        g.setTransform(1, 0, -0.38, 1, 120, 0);
+        let x = 90;
+        chars.forEach((ch, i) => {
+          const sz = (i === 0 ? 250 : 170 + Math.sin(i * 2.1 + seed) * 30);
+          g.save();
+          g.translate(x, 270 - (i === 0 ? 20 : Math.sin(i * 1.7 + seed) * 18));
+          g.rotate((Math.sin(i * 3.3 + seed) * 0.12));
+          g.scale(0.62, 1);
+          g.font = `700 ${sz}px ${sans}`;
+          g.strokeText(ch, 0, 0);
+          g.restore();
+          x += sz * 0.42;
+        });
+        // The swoosh: off the last letter, under the name, and a flick back up.
+        g.beginPath(); g.moveTo(x - 20, 250); g.bezierCurveTo(x + 60, 330, 120, 360, 30, 300); g.quadraticCurveTo(10, 285, 40, 270); g.stroke();
+        g.restore();
+      };
+      pass(18, 0.25, lw * 2.4);
+      pass(2, 0.95, lw);
+      g.strokeStyle = color; g.lineWidth = 2.2; g.globalAlpha = 0.8;
+      for (let i = 0, n = 1 + Math.floor(r() * 3); i < n; i++) { const x = 180 + r() * 600, y = 280 + r() * 30; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 3, y + 20 + r() * 60); g.stroke(); g.beginPath(); g.arc(x, y + 22 + 30, 2, 0, TAU); }
+      g.globalAlpha = 1;
+      return c;
+    }
+    if (kind === 'throw') {
+      const c = canvas(1024, 512), g = c.getContext('2d');
+      const chars = [...word], sz = 330, step = 820 / chars.length;
+      g.lineJoin = 'round'; g.lineCap = 'round';
+      g.font = `900 ${sz}px ${sans}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const place = (i) => { g.setTransform(1, 0, 0, 1, 0, 0); g.translate(100 + step * (i + 0.5), 270 + Math.sin(i * 2.3 + seed) * 22); g.rotate(Math.sin(i * 1.9 + seed) * 0.14); g.scale(1.05 + Math.sin(i + seed) * 0.08, 0.95); };
+      const fill = color === 'chrome' ? '#d6d8d6' : '#ece8de', line = color === 'chrome' ? '#1d4fa8' : color;
+      // Shadow block offset down-right, then the outline, the colour line, the fill (one piece, not letters).
+      for (let i = 0; i < chars.length; i++) { place(i); g.translate(16, 14); g.strokeStyle = '#121212'; g.lineWidth = 70; g.strokeText(chars[i], 0, 0); g.fillStyle = '#121212'; g.fillText(chars[i], 0, 0); }
+      for (let i = 0; i < chars.length; i++) { place(i); g.strokeStyle = '#121212'; g.lineWidth = 70; g.strokeText(chars[i], 0, 0); }
+      for (let i = 0; i < chars.length; i++) { place(i); g.strokeStyle = line; g.lineWidth = 50; g.strokeText(chars[i], 0, 0); }
+      for (let i = 0; i < chars.length; i++) {
+        place(i); g.strokeStyle = fill; g.lineWidth = 28; g.strokeText(chars[i], 0, 0); g.fillStyle = fill; g.fillText(chars[i], 0, 0);
+        if (color === 'chrome') { const gr = g.createLinearGradient(0, -sz / 2, 0, sz / 2); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.55, 'rgba(120,130,140,.55)'); gr.addColorStop(0.6, 'rgba(255,255,255,.2)'); g.fillStyle = gr; g.fillText(chars[i], 0, 0); }
+      }
+      // Shine: short white dashes on the top-left of each letter, quickly done.
+      g.strokeStyle = '#fff'; g.lineWidth = 9;
+      for (let i = 0; i < chars.length; i++) { place(i); g.beginPath(); g.moveTo(-sz * 0.22, -sz * 0.24); g.lineTo(-sz * 0.12, -sz * 0.3); g.stroke(); g.beginPath(); g.arc(-sz * 0.04, -sz * 0.31, 4, 0, TAU); g.stroke(); }
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      // Drips from the bottom of the outline.
+      g.strokeStyle = '#121212'; g.lineWidth = 4;
+      for (let i = 0; i < 6; i++) { const x = 140 + r() * 760, y = 400 + r() * 20; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 20 + r() * 70); g.stroke(); }
+      // Where the paint ran thin, the wall shows through.
+      g.globalCompositeOperation = 'destination-out';
+      for (let i = 0; i < 900; i++) { g.globalAlpha = r() * 0.35; g.fillRect(r() * 1024, r() * 512, 2 + r() * 4, 2 + r() * 4); }
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+      return c;
+    }
+    if (kind === 'paste') {
+      const c = canvas(512, 720), g = c.getContext('2d');
+      // The torn outline: ragged edges, a strip gone from one corner.
+      const edge = [];
+      const rag = (x0, y0, x1, y1, n, amp) => { for (let i = 0; i < n; i++) { const t = i / n; edge.push([x0 + (x1 - x0) * t + (r() - 0.5) * amp, y0 + (y1 - y0) * t + (r() - 0.5) * amp]); } };
+      const cut = 90 + r() * 120;
+      rag(14, 14, 498, 10, 30, 8); rag(500, 12, 494, 560, 30, 8); rag(494, 560, 498 - cut * 0.4, 700, 8, 20); rag(498 - cut, 706, 16, 700, 30, 10); rag(16, 700, 12, 14, 30, 8);
+      g.beginPath(); edge.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.save(); g.clip();
+      g.fillStyle = '#e2ddd0'; g.fillRect(0, 0, 512, 720);
+      // Paste wrinkles: soft long creases.
+      for (let i = 0; i < 14; i++) { const y = r() * 720; const gr = g.createLinearGradient(0, y - 8, 0, y + 8); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.5, `rgba(60,50,40,${0.05 + r() * 0.08})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.save(); g.translate(256, y); g.rotate((r() - 0.5) * 0.5); g.translate(-256, -y); g.fillStyle = gr; g.fillRect(-50, y - 8, 612, 16); g.restore(); }
+      // The eye, posterised to three tones: lids, the iris, the hard catchlight, lashes, the brow.
+      g.save(); g.translate(256, 250);
+      g.fillStyle = '#141414';
+      g.beginPath(); g.moveTo(-200, -120); g.quadraticCurveTo(-40, -190, 190, -140); g.lineTo(200, -112); g.quadraticCurveTo(-30, -150, -196, -96); g.fill();
+      g.beginPath(); g.moveTo(-210, 10); g.bezierCurveTo(-120, -110, 120, -120, 214, 0); g.bezierCurveTo(110, 96, -110, 100, -210, 10); g.closePath(); g.fill();
+      g.fillStyle = '#e2ddd0'; g.beginPath(); g.moveTo(-180, 12); g.bezierCurveTo(-100, -80, 100, -88, 186, 4); g.bezierCurveTo(100, 74, -100, 80, -180, 12); g.fill();
+      g.fillStyle = '#8a8478'; g.beginPath(); g.moveTo(-180, 12); g.bezierCurveTo(-100, -80, 100, -88, 186, 4); g.bezierCurveTo(100, -30, -100, -40, -180, 12); g.fill();
+      g.fillStyle = '#141414'; g.beginPath(); g.arc(10, 2, 80, 0, TAU); g.fill();
+      g.fillStyle = '#4a4640'; g.beginPath(); g.arc(10, 2, 60, 0, TAU); g.fill();
+      g.fillStyle = '#141414'; g.beginPath(); g.arc(10, 2, 30, 0, TAU); g.fill();
+      g.fillStyle = '#e2ddd0'; g.beginPath(); g.ellipse(-20, -28, 18, 13, -0.5, 0, TAU); g.fill();
+      g.strokeStyle = '#141414'; g.lineWidth = 7; g.lineCap = 'round';
+      for (let i = 0; i < 9; i++) { const t = i / 8, x = -150 + t * 300, y = 70 - Math.sin(t * Math.PI) * 6; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 10 + t * 20, y + 26); g.stroke(); }
+      g.restore();
+      // One word on the red bar, the way a print shop sets it.
+      g.fillStyle = '#b8211c'; g.fillRect(0, 470, 512, 150);
+      g.fillStyle = '#efe9da'; g.font = `900 ${word.length > 6 ? 100 : 128}px ${sans}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.save(); g.translate(256, 548); g.scale(Math.min(1, 470 / g.measureText(word).width), 1); g.fillText(word, 0, 0); g.restore();
+      // Halftone grain and weather: rain streaks, the print rubbed back to the wall in places.
+      for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(20,18,16,${r() * 0.12})`; g.fillRect(r() * 512, r() * 720, 2, 2); }
+      for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(120,100,70,${0.04 + r() * 0.06})`; g.fillRect(r() * 512, 0, 2 + r() * 6, 720); }
+      g.globalCompositeOperation = 'destination-out';
+      for (let i = 0; i < 6; i++) { g.beginPath(); g.ellipse(r() * 512, r() * 720, 10 + r() * 40, 6 + r() * 20, r() * 3, 0, TAU); g.globalAlpha = 0.6 + r() * 0.4; g.fill(); }
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+      g.restore();
+      return c;
+    }
+    if (kind === 'bird') {
+      const c = canvas(512, 512), g = c.getContext('2d');
+      const shape = () => {
+        g.beginPath(); g.ellipse(250, 300, 120, 78, -0.25, 0, TAU);                  // body
+        g.moveTo(370, 200); g.arc(340, 200, 44, 0, TAU);                              // head
+        g.moveTo(380, 195); g.lineTo(430, 210); g.lineTo(382, 218);                   // beak
+        g.moveTo(150, 290); g.lineTo(40, 360); g.lineTo(70, 380); g.lineTo(170, 340); // tail
+        g.moveTo(300, 240); g.quadraticCurveTo(230, 250, 300, 268);                   // chest
+      };
+      g.fillStyle = color; g.globalAlpha = 0.18; g.filter = 'blur(14px)'; shape(); g.fill(); g.filter = 'none';
+      g.globalAlpha = 0.95; shape(); g.fill();
+      g.lineWidth = 8; g.strokeStyle = color; g.beginPath(); g.moveTo(240, 370); g.lineTo(226, 440); g.lineTo(206, 448); g.moveTo(226, 440); g.lineTo(240, 452); g.moveTo(280, 366); g.lineTo(286, 440); g.lineTo(266, 450); g.moveTo(286, 440); g.lineTo(300, 452); g.stroke();
+      // Bridges: the stencil card's ties across the wing and round the eye.
+      g.globalCompositeOperation = 'destination-out';
+      g.lineWidth = 7; g.beginPath(); g.moveTo(170, 280); g.quadraticCurveTo(250, 240, 330, 300); g.moveTo(190, 320); g.quadraticCurveTo(250, 300, 320, 340); g.stroke();
+      g.beginPath(); g.arc(350, 190, 9, 0, TAU); g.fill();
+      g.globalCompositeOperation = 'source-over';
+      // Over-spray mist at the card's edge.
+      g.fillStyle = color;
+      for (let i = 0; i < 1600; i++) { const a = r() * TAU, d = 150 + r() * 120; g.globalAlpha = r() * 0.25; g.fillRect(256 + Math.cos(a) * d, 290 + Math.sin(a) * d * 0.8, 2, 2); }
+      g.globalAlpha = 1;
+      return c;
+    }
+    // Stickers: small rectangles slapped on by different hands, some half peeled to the white glue.
+    const c = canvas(512, 512), g = c.getContext('2d');
+    const papers = ['#e8e4d8', '#d8c24a', '#c43a2a', '#2a2a2a', '#3a6ab0', '#e8e4d8'];
+    for (let i = 0; i < 11; i++) {
+      const w = 90 + r() * 90, h = 50 + r() * 70, x = 60 + r() * 330, y = 60 + r() * 360;
+      g.save(); g.translate(x, y); g.rotate((r() - 0.5) * 0.9);
+      const bg = papers[Math.floor(r() * papers.length)], dark = bg === '#2a2a2a' || bg === '#c43a2a' || bg === '#3a6ab0';
+      g.fillStyle = bg; g.fillRect(-w / 2, -h / 2, w, h);
+      g.fillStyle = dark ? '#efe9da' : '#1a1a1a'; g.strokeStyle = g.fillStyle;
+      const k = Math.floor(r() * 4);
+      if (k === 0) { g.font = `900 ${h * 0.55}px ${sans}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(['VLK', 'ORNO', 'KSM', 'ZEPH', 'TYBO', 'JUBE'][Math.floor(r() * 6)], 0, 2, w * 0.86); }
+      if (k === 1) { g.lineWidth = 3; g.beginPath(); g.arc(0, 0, h * 0.34, 0, TAU); g.stroke(); g.fillRect(-h * 0.14, -h * 0.08, 5, 5); g.fillRect(h * 0.08, -h * 0.08, 5, 5); g.fillRect(-h * 0.12, h * 0.12, h * 0.24, 3); }
+      if (k === 2) { g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); for (let j = 0; j < 4; j++) { g.moveTo(-w * 0.38, -h * 0.25 + j * h * 0.16); g.lineTo(-w * 0.38 + w * (0.3 + r() * 0.45), -h * 0.25 + j * h * 0.16); } g.stroke(); }
+      if (k === 3) { g.lineWidth = 5; g.lineJoin = 'round'; g.beginPath(); g.moveTo(-w * 0.35, h * 0.2); g.lineTo(-w * 0.1, -h * 0.25); g.lineTo(w * 0.1, h * 0.1); g.lineTo(w * 0.35, -h * 0.25); g.stroke(); }
+      if (r() < 0.45) { g.fillStyle = 'rgba(236,232,220,.9)'; g.beginPath(); g.moveTo(w / 2, -h / 2); g.lineTo(w / 2 - w * (0.2 + r() * 0.4), -h / 2); g.lineTo(w / 2, -h / 2 + h * (0.3 + r() * 0.5)); g.fill(); }
+      g.restore();
+    }
+    for (let i = 0; i < 1500; i++) { g.fillStyle = `rgba(40,32,24,${r() * 0.12})`; g.fillRect(r() * 512, r() * 512, 2, 2); }
+    return c;
+  }
   // Flat sign: boxed lettering (EXIT, SCREEN 1, room doors).
   function signCanvas(text, bg, fg, opt) {
     opt = opt || {};
@@ -824,6 +982,8 @@
       this.texCache = new Map();
       this.mats = new Map();
       this.anim = [];
+      this.faces = [];         // dressed wall faces, for wallDress: {a, b, nx, ny, top, st, room}
+      this.used = [];          // spots on the walls already taken: [x, y, radius] (sim)
       this.toggles = [];        // things that light up with the power: { set(k) }
       this.swingers = [];       // hanging things a shot can set swinging
       this.sunDir = new THREE.Vector3(0.36, 0.86, 0.36).normalize();
@@ -861,6 +1021,7 @@
       this.backOfHouse();
       this.southRooms();
       this.furnishings();
+      this.wallDress();
       B.build(scene); G.build(scene, false);
       this.dynamics();
       B.build(scene); G.build(scene, false);
@@ -1374,6 +1535,7 @@
     dressFace(a, b, nx, ny, z0, top, st, trim, crown) {
       const THREE = this.THREE, Mt = this.M, B = this.B;
       const L = Math.hypot(b[0] - a[0], b[1] - a[1]), ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      if (trim && z0 === 0) { const mx = (a[0] + b[0]) / 2 + nx * 14, my = (a[1] + b[1]) / 2 + ny * 14; this.faces.push({ a, b, nx, ny, top, st, room: this.roomAt(mx, my) }); }
       const fAt = (t) => Math.max(0, this.floorAt(a[0] + (b[0] - a[0]) * t + nx * 8, a[1] + (b[1] - a[1]) * t + ny * 8));
       let n = 1;
       if (L > 24) { for (const t of [0.02, 0.25, 0.5, 0.75, 0.98]) if (Math.abs(fAt(t) - fAt(0.5)) > 2) { n = Math.ceil(L / 11.5); break; } }
@@ -1811,6 +1973,7 @@
     }
     // A flat picture on a wall face: centre (x, y), z0..z1 in sim units, facing the direction a (0 = facing +y).
     picture(B, mat, x, y, z0, z1, w, a) {
+      this.used.push([x, y, w / 2]);
       const g = new this.THREE.PlaneGeometry(w * M, (z1 - z0) * M);
       this.put(B, g, mat, x * M, (z0 + z1) / 2 * M, y * M, 0, -(a || 0), 0);
     }
@@ -1826,7 +1989,8 @@
     }
     // A framed film poster on a wall (facing a), lit from inside when glowing (a lightbox case).
     poster(x, y, z, a, film, seed, lightbox) {
-      const c = posterCanvas(FILMS[film % FILMS.length], seed, 256, 384);
+      const c = caseCanvas(seed, ['bleached', 'empty', 'torn'][film % 3], 256, 384);
+      this.used.push([x, y, 36]);
       const mat = this.canvasMat(c, { rough: 0.55, emissive: lightbox });
       const F = this.frame(x, y, a);
       F.box(lightbox ? this.M.brass : this.M.woodDark, 0, 0.4, z - 4, 64, 3, 92);
@@ -2051,7 +2215,9 @@
     reels(x, y, z, n, seed) {
       const THREE = this.THREE, r = RH.rng(seed), can = this.kit.cyl(0.19, 0.19, 0.04, 18);
       const tin = this.col(0x8a8a86, 0.4, 0.7);
-      for (let i = 0; i < n; i++) this.at(this.B, can, i % 3 ? tin : this.M.rust, x + (r() - 0.5) * 20, y + (r() - 0.5) * 20, z + 1 + i * 1.7, 0, (r() - 0.5) * 0.15);
+      const loose = Math.min(2, n - 2);
+      for (let i = 0; i < n - loose; i++) this.at(this.B, can, i % 3 ? tin : this.M.rust, x + (r() - 0.5) * 2.4, y + (r() - 0.5) * 2.4, z + 0.8 + i * 1.62, r() * 3);
+      for (let i = 0; i < loose; i++) { const a = r() * TAU, d = 16 + r() * 8; this.at(this.B, can, tin, x + Math.cos(a) * d, y + Math.sin(a) * d, z + 0.8 + i * 1.62, r() * 3); }
       const pts = [];
       for (let i = 0; i < 9; i++) pts.push(new THREE.Vector3((x + 10 + i * 6) * M, (z + 0.3) * M, (y + Math.sin(i) * 6) * M));
       const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.006, 3, false);
@@ -2081,6 +2247,7 @@
     }
     // A green running-man exit sign (glows dimly always: its battery has outlived everything else).
     exit(x, y, z, a) {
+      this.used.push([x, y, 16]);
       if (!this.exitMat) {
         const c = signCanvas('EXIT', '#0b4a2a', '#c8ffd8', { w: 256, h: 96, font: "800 64px 'Arial Narrow', Arial, sans-serif" });
         this.exitMat = this.canvasMat(c, { basic: true });
@@ -2724,7 +2891,7 @@
           // Nails, a notice.
           if (y === 60) F.geo(new THREE.PlaneGeometry(0.5, 0.7), this.canvasMat(this.noticeCanvas()), 0, 3.3, 70);
           // Mail and leaflets drifted against the doors.
-          for (let k = 0; k < 18; k++) F.geo(this.kit.box(0.2, 0.004, 0.13), this.M.paper, (r() - 0.5) * 100, 6 + r() * 30, 0.3 + k * 0.08, r() * 3);
+          for (let k = 0; k < 18; k++) { const [px, py] = F.P((r() - 0.5) * 100, 8 + r() * r() * 34); this.drop(this.B, this.sheetGeo(k), this.sheetMat(), px, py, 0, r() * TAU, 0, 0.7 + r() * 0.3, 0.05 + k * 0.03); }
         }
       }
       // Velvet-rope queue lines (decor ropes) and the posters' "coming soon" cases along the foyer walls.
@@ -2853,9 +3020,14 @@
       const c = canvas(256, 360), g = c.getContext('2d');
       g.fillStyle = '#e8e0c8'; g.fillRect(0, 0, 256, 360);
       g.fillStyle = '#2a1a10'; g.textAlign = 'center';
-      g.font = "900 38px Impact, 'Arial Narrow', sans-serif"; g.fillText('CLOSED', 128, 60);
-      g.font = "600 17px Georgia, serif";
-      ['The Majestic is closed', 'until further notice.', '', 'Thank you for', 'sixty-one years', 'of picture-going.', '', '— The Management'].forEach((l, i) => g.fillText(l, 128, 110 + i * 26));
+      g.font = "900 34px 'Arial Narrow', Arial, sans-serif"; g.fillText('NOTICE', 128, 54);
+      g.fillRect(28, 66, 200, 2);
+      // Typed lines, too faded and small to read, a reference number, a stamp.
+      const rn = RH.rng(5);
+      g.fillStyle = 'rgba(42,26,16,.55)';
+      for (let row = 0; row < 14; row++) { let x = 30; const y = 92 + row * 13, end = row % 5 === 4 ? 120 + rn() * 60 : 226; while (x < end) { const mw = 3 + rn() * 9; g.fillRect(x, y, mw, 3); x += mw + 2.5; } }
+      g.strokeStyle = 'rgba(150,40,40,.5)'; g.lineWidth = 3; g.beginPath(); g.arc(70, 300, 30, 0, TAU); g.stroke(); g.beginPath(); g.arc(70, 300, 22, 0, TAU); g.stroke();
+      g.fillStyle = '#2a1a10';
       g.fillStyle = 'rgba(90,60,30,.35)'; g.beginPath(); g.ellipse(190, 300, 60, 40, 0.3, 0, TAU); g.fill();
       g.fillStyle = '#b8b0a0'; g.fillRect(118, 8, 20, 8);
       return c;
@@ -2893,6 +3065,61 @@
       return out;
     }
     // A shape turned on a lathe: the profile as [radius, height] pairs in metres, from the bottom up.
+    // Turns of a thing lying about: tilt (rx), yaw (ry, last) and roll (rz), as a quaternion.
+    lie(rx, ry, rz) {
+      const THREE = this.THREE;
+      return new THREE.Quaternion().setFromEuler(new THREE.Euler(rx || 0, ry || 0, rz || 0, 'YXZ'));
+    }
+    // How far below its origin a geometry reaches once scaled and turned (metres): what rests it on a floor.
+    reach(geo, q, sc) {
+      const P = geo.attributes.position, v = this._rv || (this._rv = new this.THREE.Vector3());
+      let lo = Infinity;
+      for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); v.set(v.x * sc[0], v.y * sc[1], v.z * sc[2]).applyQuaternion(q); if (v.y < lo) lo = v.y; }
+      return lo;
+    }
+    // Lays a geometry down at (x, y) so its lowest point just meets the floor (or the height z, sim).
+    drop(B, geo, mat, x, y, rx, ry, rz, s, z) {
+      const THREE = this.THREE, sc = typeof s === 'number' ? [s, s, s] : s || [1, 1, 1], q = this.lie(rx, ry, rz);
+      const fz = (z === undefined ? this.floorAt(x, y) : z) * M, e = new THREE.Euler().setFromQuaternion(q, 'XYZ');
+      this.put(B, geo, mat, x * M, fz - this.reach(geo, q, sc) + 0.0015, y * M, e.x, e.y, e.z, sc[0], sc[1], sc[2]);
+    }
+    restMatrix(geo, x, y, z, q, sc) {
+      const THREE = this.THREE;
+      return new THREE.Matrix4().compose(new THREE.Vector3(x * M, z * M - this.reach(geo, q, sc) + 0.0015, y * M), q, new THREE.Vector3(sc[0], sc[1], sc[2]));
+    }
+    // A sheet of paper, curled a little at the edges (three variants), and the typed page on it.
+    sheetGeo(k) {
+      const THREE = this.THREE, key = '_sheet' + (k % 3);
+      if (this[key]) return this[key];
+      const g = new THREE.PlaneGeometry(0.21, 0.297, 6, 6), P = g.attributes.position, r = RH.rng(31 + k % 3);
+      const cx = 0.6 + r() * 0.8, cy = 0.3 + r() * 0.8;
+      for (let i = 0; i < P.count; i++) { const x = P.getX(i) / 0.105, y = P.getY(i) / 0.1485; P.setZ(i, 0.006 * cx * x * x + 0.004 * cy * Math.max(0, y) * y + (k % 3 === 2 ? 0.01 * Math.max(0, x + y - 1) : 0)); }
+      g.rotateX(-Math.PI / 2);
+      g.computeVertexNormals();
+      return (this[key] = g);
+    }
+    sheetMat() {
+      if (this._sheetMat) return this._sheetMat;
+      const c = canvas(128, 180), g = c.getContext('2d'), r = RH.rng(77);
+      g.fillStyle = '#d8d0bc'; g.fillRect(0, 0, 128, 180);
+      g.fillStyle = 'rgba(40,36,30,.35)';
+      for (let row = 0; row < 22; row++) { let x = 14; const y = 16 + row * 7, end = row % 6 === 5 ? 60 : 114; while (x < end) { const w = 2 + r() * 6; g.fillRect(x, y, w, 1.6); x += w + 1.6; } }
+      g.fillStyle = 'rgba(120,90,50,.18)'; g.beginPath(); g.ellipse(90, 140, 30, 22, 0.4, 0, TAU); g.fill();
+      return (this._sheetMat = this.canvasMat(c, { rough: 0.95, side: true }));
+    }
+    // A ball of screwed-up paper.
+    crumpleGeo() {
+      if (this._crumple) return this._crumple;
+      const THREE = this.THREE, g = new THREE.IcosahedronGeometry(0.035, 1), P = g.attributes.position, r = RH.rng(12);
+      const seen = new Map();
+      for (let i = 0; i < P.count; i++) {
+        const key = P.getX(i).toFixed(4) + P.getY(i).toFixed(4) + P.getZ(i).toFixed(4);
+        let k = seen.get(key); if (k === undefined) { k = 0.65 + r() * 0.55; seen.set(key, k); }
+        P.setXYZ(i, P.getX(i) * k, P.getY(i) * k * 0.85, P.getZ(i) * k);
+      }
+      g.computeVertexNormals();
+      return (this._crumple = g);
+    }
     lathe(profile, seg) {
       const THREE = this.THREE;
       return new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(Math.max(0.0001, r), y)), seg || 16);
@@ -2929,6 +3156,7 @@
     }
     // A cast-iron column radiator against a wall (facing a), with its feed pipe and wheel valve.
     radiator(x, y, a, n) {
+      this.used.push([x, y, n * 1.3 + 6]);
       const F = this.frame(x, y, a), Mt = this.M, iron = this.col(0x8a8474, 0.6, 0.3);
       const sec = this._radSec || (this._radSec = this.slab(0.055, 0.2, 0.72, 0.027));
       const w = n * 2.6;
@@ -2941,6 +3169,7 @@
     }
     // A fire extinguisher on its wall bracket, under its sign.
     extinguisher(x, y, a) {
+      this.used.push([x, y, 14]);
       const F = this.frame(x, y, a), Mt = this.M, red = this.col(0x9a1c18, 0.4, 0.2);
       F.geo(this.lathe([[0, 0], [0.07, 0.005], [0.075, 0.03], [0.075, 0.42], [0.06, 0.48], [0.025, 0.51], [0.025, 0.54]], 14), red, 0, 4.5, 34);
       F.geo(this.kit.box(0.07, 0.025, 0.05), Mt.black, 0, 4.5, 56.2);
@@ -2974,6 +3203,7 @@
     }
     // A big station clock on a wall, stopped.
     wallClock(x, y, z, a) {
+      this.used.push([x, y, 24]);
       const F = this.frame(x, y, a), THREE = this.THREE, Mt = this.M;
       F.geo(this.kit.cyl(0.42, 0.42, 0.07, 32), Mt.woodDark, 0, 1.4, z, 0, Math.PI / 2);
       F.geo(new THREE.TorusGeometry(0.385, 0.03, 8, 36), Mt.brass, 0, 2.8, z);
@@ -2982,6 +3212,7 @@
     }
     // A coin telephone under its hood, the receiver left hanging.
     payphone(x, y, a) {
+      this.used.push([x, y, 24]);
       const F = this.frame(x, y, a), Mt = this.M, THREE = this.THREE, blk = this.col(0x161616, 0.4, 0.3);
       F.box(Mt.steel, 0, 9, 96, 34, 18, 1.5);
       for (const e of [-1, 1]) F.box(Mt.steel, e * 17, 9, 50, 1.5, 18, 47);
@@ -3139,7 +3370,8 @@
           this.chair(o.x + 4, o.y + 40, 0, Math.PI + 0.3, false);
           // Papers everywhere.
           const r = RH.rng(12);
-          for (let k = 0; k < 30; k++) this.at(B, this.kit.box(0.21, 0.003, 0.3), Mt.paper, o.x + (r() - 0.5) * 240, o.y + (r() - 0.5) * 160, 0.2 + (k % 4) * 0.08, r() * 3);
+          for (let k = 0; k < 30; k++) this.drop(B, this.sheetGeo(k), this.sheetMat(), o.x + (r() - 0.5) * 240, o.y + (r() - 0.5) * 160, 0, r() * TAU, 0, 1, 0.05 + (k % 5) * 0.03);
+          for (let k = 0; k < 5; k++) this.drop(B, this.crumpleGeo(), this.sheetMat(), o.x + (r() - 0.5) * 200, o.y + (r() - 0.5) * 140, r() * 3, r() * 3, r() * 3, 1.4);
           // Wall calendar stuck on a month long gone, a framed photo of the opening night.
           this.picture(B, this.canvasMat(this.calendarCanvas()), o.x, -679.5, 130, 172, 30, 0);
           this.picture(B, this.canvasMat(this.photoCanvas(3)), o.x - 80, -679.5, 120, 160, 52, 0);
@@ -3273,7 +3505,7 @@
           if (r() < 0.2) continue;
           const n = 1 + Math.floor(r() * 5);
           for (let k = 0; k < n; k++) F.geo(can, r() < 0.15 ? red : tin, x + (r() - 0.5) * 2, (r() - 0.5) * 4, z + 1.2 + k * 1.7, 0, (r() - 0.5) * 0.06);
-          if (r() < 0.12) F.geo(can, tin, x + 8, dep / 2 + 8, 0.6, 0, 1.2, 0.3);
+          if (l === 0 && r() < 0.25) F.geo(can, tin, x + 8 + (r() - 0.5) * 6, dep / 2 + 10 + r() * 8, 0.8, r() * 3);
         }
       }
     }
@@ -3286,8 +3518,8 @@
         const shape = new THREE.Shape(); // simple: a slab with the letter painted on
         const mat = new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(c), color: 0xc82020, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.5 });
         mat.map.colorSpace = THREE.SRGBColorSpace;
-        const a = r() * 3, flat = r() < 0.7;
-        this.at(B, new THREE.PlaneGeometry(0.55, 0.55), mat, x + (r() - 0.5) * 90, y + (r() - 0.5) * 60, flat ? 0.4 + i * 0.1 : 12, a, flat ? -Math.PI / 2 : -0.3);
+        const a = r() * 3, lx = x + (r() - 0.5) * 90, ly = y + (r() - 0.5) * 60;
+        this.at(B, new THREE.PlaneGeometry(0.55, 0.55), mat, lx, ly, this.floorAt(lx, ly) + 0.15 + i * 0.06, a, -Math.PI / 2);
       });
     }
     forklift(o) {
@@ -3520,7 +3752,7 @@
         if (d.kind !== 'party') continue;
         const s = d.x < 0 ? -1 : 1;
         if (d.theme === 'birthday') {
-          const ban = this.canvasMat(this.bannerCanvas('HAPPY 9th BIRTHDAY, SAMMY!', ['#e83a5a', '#f0c030', '#30a0e0', '#40c070']), { side: true, alphaTest: 0.4, transparent: true });
+          const ban = this.canvasMat(this.bannerCanvas('HAPPY BIRTHDAY', ['#e83a5a', '#f0c030', '#30a0e0', '#40c070']), { side: true, alphaTest: 0.4, transparent: true });
           this.picture(B, ban, d.x, 536 + 4, 150, 186, 360, 0);
           // Balloons: shrivelled on the floor, a cluster still tied to a chair (gone soft, hanging low on
           // their strings), one stuck against the ceiling all these years.
@@ -3553,7 +3785,7 @@
           // Drawings the children did that afternoon, taped along the wall.
           for (let k = 0; k < 6; k++) this.picture(B, this.canvasMat(this.drawingCanvas(k)), d.x - 150 + k * 60, 536 + 2, 96 + (k % 2) * 6, 128 + (k % 2) * 6, 24, 0);
         } else {
-          const ban = this.canvasMat(this.bannerCanvas('MIDNIGHT  MONSTER  MARATHON', ['#1a1a1a', '#e07a20']), { side: true, alphaTest: 0.4, transparent: true });
+          const ban = this.canvasMat(this.bannerCanvas('________________', ['#1a1a1a', '#e07a20']), { side: true, alphaTest: 0.4, transparent: true });
           this.picture(B, ban, d.x, 536 + 4, 150, 186, 360, 0);
           // Jack-o'-lanterns, long rotted to husks, and a cardboard coffin.
           for (let k = 0; k < 3; k++) {
@@ -3619,10 +3851,11 @@
       const c = canvas(1024, 112), g = c.getContext('2d');
       const n = text.length, w = 1024 / n;
       [...text].forEach((ch, i) => {
-        if (ch === ' ') return;
+
         const x = i * w, sag = Math.sin((i / n) * Math.PI) * 14;
         g.fillStyle = cols[i % cols.length];
         g.beginPath(); g.moveTo(x + 2, 6 + sag); g.lineTo(x + w - 2, 6 + sag); g.lineTo(x + w / 2, 104 + sag * 0.5); g.closePath(); g.fill();
+        if (ch === ' ' || ch === '_') return;
         g.fillStyle = '#fff'; g.font = `900 ${Math.round(w * 0.9)}px Impact, 'Arial Narrow', sans-serif`; g.textAlign = 'center';
         g.fillText(ch, x + w / 2, 50 + sag);
       });
@@ -3641,11 +3874,11 @@
         if (o.label === 'standee' && o.kind === 'standee') {
           // A cardboard standee: the poster on a board, a title header cut to shape, a strut behind.
           const F = this.frame(o.x, o.y, o.a), r = RH.rng(Math.round(o.x + o.y * 3));
-          const pm = this.canvasMat(posterCanvas(FILMS[film++ % FILMS.length], 900 + film, 256, 384), { rough: 0.8 });
+          const pm = this.canvasMat(caseCanvas(900 + film++, 'bleached', 256, 384), { rough: 0.8 });
           const lean = (r() - 0.5) * 0.12;
           F.geo(this.kit.box(1.4, 2.1, 0.02), Mt.card, 0, 0, 42 + 5, 0, lean);
           F.geo(new THREE.PlaneGeometry(1.36, 2.06), pm, 0, -0.6, 47, 0, lean, 0);
-          F.geo(new THREE.PlaneGeometry(1.36, 2.06), pm, 0, 0.6, 47, Math.PI, -lean, 0);
+          F.geo(new THREE.PlaneGeometry(1.36, 2.06), Mt.card, 0, 0.6, 47, Math.PI, -lean, 0);
           F.geo(this.kit.box(0.02, 1.6, 0.5), Mt.card, 0, 6, 32, 0, -0.35);
           F.box(Mt.card, 0, 0, 0, 56, 10, 4);
         }
@@ -3661,7 +3894,10 @@
             const z = Math.max(0, 26 * (1 - (d / R) * (d / R))) * 0.8;
             this.at(B, this.kit.box(sz, sz * 0.3, sz * 0.8), r() < 0.7 ? Mt.plasterCeil : Mt.coffer, o.x + Math.cos(a) * d, o.y + Math.sin(a) * d, z, r() * 3, (r() - 0.5) * 0.8, (r() - 0.5) * 0.8);
           }
-          for (let i = 0; i < 10; i++) this.at(B, this.kit.box(1.0 + r(), 0.025, 0.05), Mt.lath, o.x + (r() - 0.5) * R, o.y + (r() - 0.5) * R, 10 + r() * 14, r() * 3, (r() - 0.5) * 0.4, (r() - 0.5) * 0.4);
+          for (let i = 0; i < 10; i++) {
+            const lx = (r() - 0.5) * R, ly = (r() - 0.5) * R, e = (lx / R) ** 2 + (ly / (R * 0.85)) ** 2;
+            this.at(B, this.kit.box(1.0 + r(), 0.025, 0.05), Mt.lath, o.x + lx, o.y + ly, 26 * 0.82 * Math.sqrt(Math.max(0, 1 - e)) + 0.6, r() * 3, (r() - 0.5) * 0.3, (r() - 0.5) * 0.3);
+          }
         }
         if (o.label === 'speaker') {
           const F = this.frame(o.x, o.y, Math.PI);
@@ -3717,7 +3953,7 @@
         if (d.kind === 'bin') {
           this.at(B, this.kit.cyl(0.2, 0.17, 0.8, 14, 1, true), this.col(0x2a3a2a, 0.5, 0.4, { side: THREE.DoubleSide }), d.x, d.y, 16);
           this.at(B, this.kit.cyl(0.21, 0.21, 0.05, 14), Mt.brass, d.x, d.y, 32);
-          for (let k = 0; k < 6; k++) this.at(B, this.kit.box(0.12, 0.08, 0.1), k % 2 ? Mt.paper : this.col(0xc02020, 0.7), d.x + 12 + r() * 20, d.y + (r() - 0.5) * 20, 1.5, r() * 3, r(), r());
+          for (let k = 0; k < 6; k++) this.drop(B, this.crumpleGeo(), k % 2 ? this.sheetMat() : this.col(0xb8a888, 0.95), d.x + 12 + r() * 20, d.y + (r() - 0.5) * 20, r() * 3, r() * 3, r() * 3, 1.2 + r() * 0.6);
         }
         if (d.kind === 'plant') {
           // A great urn with a palm that died in it: grey fronds drooping to the floor.
@@ -3764,29 +4000,240 @@
           this.put(G, g, web, 0, 0, 0);
         }
       }
-      // Graffiti in the back corridors and on the boarded side of the foyer.
-      const tags = [['WHO TURNED OFF THE LIGHTS', '#d8d8d0', -1450, -391.5, 0], ['SAMMY WAS HERE', '#e04a7a', -1100, 519.5, Math.PI], ['THE END?', '#e8e0b0', -636.5, -540, Math.PI / 2], ['NO REFUNDS', '#60c0e0', -1450, 519.5, Math.PI], ['KEEP OUT', '#e03020', -1110, -391.5, 0]];
-      for (const [text, color, x, y, a] of tags) {
-        const c = this.graffiti(text, color);
-        const m = this.canvasMat(c, { transparent: true, rough: 0.9 });
+      // Street work: kids and writers got in through the loading bay and the foyer boards and worked
+      // their way through the back corridors. Names, a few throw-ups, wheatpastes, a stencil, stickers.
+      const PI = Math.PI, H = PI / 2, sf = (x, y) => this.floorAt(x, y);
+      const pieces = [
+        // [kind, word, colour, x, y, a, z above the floor, width]
+        ['throw', 'ORNO', 'chrome', -1450, -391.5, 0, 26, 220], ['tag', 'KASM', '#e8e4da', -1120, -391.5, 0, 76, 130], ['paste', 'WATCH', '', -850, -391.5, 0, 92, 58],
+        ['throw', 'VELK', '#d23a2a', 1450, -391.5, 0, 26, 220], ['tag', 'ZEPH', '#e8e4da', 1110, -391.5, 0, 70, 130], ['paste', 'SILENCE', '', 850, -391.5, 0, 92, 58],
+        ['tag', 'TYBO', '#1c1c1c', -1450, 519.5, PI, 64, 120], ['throw', 'JUBE', '#2a8a5a', -1050, 519.5, PI, 30, 200], ['stick', '', '', -778, 519.5, PI, 108, 34],
+        ['tag', 'KASM', '#c8302a', 1450, 519.5, PI, 70, 120], ['throw', 'ORNO', '#e0a020', 1050, 519.5, PI, 30, 200], ['stick', '', '', 778, 519.5, PI, 112, 34],
+        ['paste', 'SIT DOWN', '', -1250, 408.5, 0, 92, 58], ['bird', '', '#151515', -700, 408.5, 0, 34, 50],
+        ['paste', 'WATCH', '', 1250, 408.5, 0, 96, 58], ['bird', '', '#e8e4da', 1100, 408.5, 0, 30, 50],
+        ['tag', 'VELK', '#e8e4da', -636.5, -540, H, 72, 110], ['throw', 'KASM', '#7a3ab0', -759.5, -800, -H, 34, 180],
+        ['tag', 'ORNO', '#151515', 636.5, -540, -H, 72, 110], ['throw', 'ZEPH', 'chrome', 759.5, -800, H, 34, 180],
+        ['tag', 'JUBE', '#151515', -1595.8, -120, -H, 46, 96], ['stick', '', '', -1595.8, 60, -H, 64, 34], ['paste', 'SILENCE', '', -1595.8, 240, -H, 40, 50],
+        ['throw', 'TYBO', '#2a6ab0', 1595.8, 60, H, 22, 104], ['tag', 'ZEPH', '#d23a2a', 1595.8, 240, H, 52, 96],
+        ['throw', 'VELK', '#151515', -980, -988.8, 0, 66, 180], ['throw', 'JUBE', '#c03070', 980, -988.8, 0, 66, 180],
+        ['paste', 'SILENCE', '', -420, -263.5, 0, 104, 54], ['tag', 'TYBO', '#e8e4da', 470, -263.5, 0, 70, 110],
+      ];
+      pieces.forEach(([kind, word, color, x, y, a, dz, w], i) => {
+        const c = streetCanvas(kind, 300 + i * 17, word, color);
+        const m = this.canvasMat(c, { transparent: true, rough: kind === 'paste' ? 0.7 : 0.9 });
         m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2;
-        this.picture(G, m, x, y, 50, 50 + 140 * c.height / c.width, 140, a);
+        const z0 = sf(x - Math.sin(a) * 20, y + Math.cos(a) * 20) + dz;
+        this.picture(G, m, x, y, z0, z0 + w * c.height / c.width, w, a);
+      });
+    }
+    // ---------------------------------------------------------------------------------------------
+    // What is on the walls between the big pieces: the services a building needs (sockets, conduit,
+    // fuse boxes, vents, extinguishers, the council's notices) and what people left (a print gone
+    // crooked, a cork board, a paler patch where a frame hung). Each room gets the things it would have.
+    // ---------------------------------------------------------------------------------------------
+    wallDress() {
+      const THREE = this.THREE, Mt = this.M, B = this.B, G = this.G, r = RH.rng(5150);
+      const W = {
+        corridor: { socket: 3, conduit: 2, ghost: 1, fuse: 1, vent: 2, notice: 1, smoke: 1, ext: 1, none: 3 },
+        passage2: { socket: 2, conduit: 1, vent: 1, smoke: 1, ext: 1, none: 3 },
+        stairs1: { socket: 1, conduit: 1, ghost: 1, vent: 1, smoke: 1, none: 3 },
+        office: { socket: 3, print: 2, ghost: 2, notice: 2, vent: 1, none: 1 },
+        boiler: { conduit: 3, fuse: 2, vent: 1, smoke: 1, socket: 1, ext: 1, none: 1 },
+        vault: { conduit: 2, fuse: 1, vent: 1, smoke: 2, ext: 1, none: 2 },
+        bay: { conduit: 3, fuse: 2, vent: 1, socket: 1, ext: 1, none: 2 },
+        lobby: { ghost: 3, print: 1, socket: 2, vent: 1, none: 4 },
+        party: { print: 2, ghost: 3, socket: 2, notice: 1, none: 2 },
+        restroom: { tiles: 4, vent: 1, none: 2 },
+        screen1: { socket: 1, vent: 1, none: 8 },
+      };
+      const solids = this.arena.statics.filter((o) => !o.bound && !['cwall', 'lintel', 'ledge', 'parapet'].includes(o.kind));
+      const blocked = (x, y, R) => {
+        for (const [ux, uy, ur] of this.used) if (Math.hypot(ux - x, uy - y) < ur + R + 6) return true;
+        for (const o of solids) { const b = o.bbox; if (x > b[0] - R && x < b[2] + R && y > b[1] - R && y < b[3] + R) return true; }
+        return false;
+      };
+      const pick = (w) => { let t = 0; for (const k in w) t += w[k]; let v = r() * t; for (const k in w) { v -= w[k]; if (v <= 0) return k; } return 'none'; };
+      const plate = this.col(0xd8d2c0, 0.5), grey = this.col(0x7a7c78, 0.5, 0.4), cork = this.col(0x8a6a44, 0.95);
+      const ghostMat = this.ghostMat || (this.ghostMat = (() => {
+        const c = canvas(64, 64), g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 64);
+        g.fillStyle = 'rgba(255,246,224,.16)'; g.fillRect(4, 4, 56, 56);
+        g.fillStyle = 'rgba(255,246,224,.08)'; g.fillRect(1, 1, 62, 62);
+        gr.addColorStop(0, 'rgba(60,40,20,.18)'); gr.addColorStop(0.08, 'rgba(60,40,20,0)'); g.fillStyle = gr; g.fillRect(4, 4, 56, 56);
+        const m = this.canvasMat(c, { transparent: true, rough: 0.9 }); m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2; return m;
+      })());
+      const hazard = this.hazardMat || (this.hazardMat = (() => {
+        const c = canvas(128, 112), g = c.getContext('2d');
+        g.fillStyle = '#e8c020'; g.strokeStyle = '#111'; g.lineWidth = 8; g.lineJoin = 'round';
+        g.beginPath(); g.moveTo(64, 8); g.lineTo(122, 106); g.lineTo(6, 106); g.closePath(); g.fill(); g.stroke();
+        g.fillStyle = '#111'; g.beginPath(); g.moveTo(70, 32); g.lineTo(48, 72); g.lineTo(64, 72); g.lineTo(56, 98); g.lineTo(82, 58); g.lineTo(66, 58); g.lineTo(74, 32); g.fill();
+        return this.canvasMat(c, { transparent: true, alphaTest: 0.5, rough: 0.5 });
+      })());
+      const smoke = this.smokeMat || (this.smokeMat = this.canvasMat(signCanvas('NO SMOKING', '#ece6d8', '#a8201c', { w: 256, h: 96, size: 40, border: '#a8201c' }), { rough: 0.5 }));
+      const tileMat = this.col(0xd8d6cc, 0.35), glue = this.glueMat || (this.glueMat = (() => {
+        const c = canvas(96, 64), g = c.getContext('2d');
+        g.fillStyle = '#8a8270'; g.fillRect(0, 0, 96, 64);
+        g.strokeStyle = 'rgba(50,44,36,.45)'; g.lineWidth = 2;
+        for (let y = 3; y < 64; y += 6) { g.beginPath(); for (let x = 0; x <= 96; x += 8) g.lineTo(x, y + Math.sin(x * 0.2 + y) * 1.5); g.stroke(); }
+        g.fillStyle = '#d0cec4'; for (let k = 0; k < 4; k++) g.fillRect(k * 24, 0, 1.5, 64); g.fillRect(0, 31, 96, 1.5);
+        return this.canvasMat(c, { rough: 0.95 });
+      })());
+      let prints = 0;
+      for (const f of this.faces) {
+        const w = W[f.room];
+        if (!w) continue;
+        const L = Math.hypot(f.b[0] - f.a[0], f.b[1] - f.a[1]);
+        if (L < 80) continue;
+        const ux = (f.b[0] - f.a[0]) / L, uy = (f.b[1] - f.a[1]) / L, a = Math.atan2(-f.nx, f.ny);
+        for (let t = 30 + r() * 70; t < L - 30; t += 90 + r() * 160) {
+          const kind = pick(w);
+          if (kind === 'none') continue;
+          const x = f.a[0] + ux * t, y = f.a[1] + uy * t;
+          const fl = Math.max(0, this.floorAt(x + f.nx * 10, y + f.ny * 10)), lowZ = fl + (f.st.lowH || 0) / M;
+          const off = f.st.panels ? 1.4 : f.st.lowH ? 0.3 : 0;
+          const R = { socket: 6, conduit: 8, ghost: 32, print: 32, fuse: 18, vent: 18, notice: 42, smoke: 12, ext: 14, tiles: 16 }[kind];
+          if (blocked(x + f.nx * 8, y + f.ny * 8, R)) continue;
+          const F = this.frame(x, y, a);
+          if (kind === 'socket') {
+            const two = r() < 0.6, wd = two ? 6.8 : 3.4, z = fl + 12;
+            F.box(plate, 0, off + 0.2, z, wd, 0.4, 3.4);
+            for (const s of two ? [-1.7, 1.7] : [0]) { F.box(Mt.black, s - 0.6, off + 0.45, z + 1.6, 0.25, 0.1, 0.6); F.box(Mt.black, s + 0.6, off + 0.45, z + 1.6, 0.25, 0.1, 0.6); F.box(Mt.black, s, off + 0.45, z + 0.7, 0.25, 0.1, 0.6); }
+            if (r() < 0.3) F.box(plate, two ? 2 : 1, off + 0.6, z + 2.2, 0.6, 0.4, 0.8);
+          } else if (kind === 'conduit') {
+            const z0 = fl + 44 + r() * 30, top = f.top - 1, P = F.P(0, 0.9);
+            this.pipe(B, Mt.steel, [[P[0], P[1], z0 + 8], [P[0], P[1], top]], 0.01, 6);
+            for (let z = z0 + 30; z < top - 10; z += 44) F.box(Mt.steel, 0, 0.5, z, 3, 1.4, 0.9);
+            F.box(grey, 0, 0.6, z0, 6, 2.6, 8);
+            F.box(Mt.black, 0, 2.1, z0 + 3, 1.2, 1.4, 2.2);
+          } else if (kind === 'fuse') {
+            if (f.top < fl + 180) continue;
+            const z = fl + 104;
+            F.box(grey, 0, 1, z, 28, 7, 38);
+            F.box(this.col(0x5a5c5a, 0.6, 0.4), 0, 4.6, z + 1, 26.6, 0.4, 35.6);
+            F.box(Mt.steel, 11, 5, z + 17, 1.2, 1.4, 4);
+            F.geo(new THREE.PlaneGeometry(0.22, 0.19), hazard, 0, 5.2, z + 26);
+            const P = F.P(0, 3);
+            this.pipe(B, Mt.steel, [[P[0], P[1], z + 38], [P[0], P[1], f.top - 1]], 0.014, 6);
+            const Q = F.P(-9, 3);
+            this.pipe(B, Mt.steel, [[Q[0], Q[1], z + 38], [Q[0], Q[1], f.top - 1]], 0.01, 6);
+          } else if (kind === 'vent') {
+            const high = r() < 0.5 && f.top > fl + 120, z = high ? f.top - 34 : fl + 10;
+            F.box(this.col(0x8a8a80, 0.6, 0.3), 0, off + 0.2, z, 30, 0.6, 16);
+            F.box(Mt.black, 0, off + 0.35, z + 1.5, 26, 0.4, 13);
+            for (let k = 0; k < 6; k++) F.box(this.col(0x7a7a70, 0.6, 0.3), 0, off + 0.9, z + 2.6 + k * 2, 26, 0.6, 0.8);
+          } else if (kind === 'smoke') {
+            if (f.top < fl + 170) continue;
+            F.geo(new THREE.PlaneGeometry(0.42, 0.16), smoke, 0, off + 0.25, fl + 150);
+          } else if (kind === 'ext') {
+            if (fl > 0 || this.floorAt(x + f.nx * 20 + ux * 20, y + f.ny * 20 + uy * 20) > 0) continue;
+            this.extinguisher(x + f.nx * off, y + f.ny * off, a);
+          } else if (kind === 'ghost' || kind === 'print') {
+            const z = Math.max(lowZ + 30, fl + 90 + r() * 30), wd = 28 + r() * 30, ht = wd * (0.7 + r() * 0.6);
+            if (z + ht / 2 > f.top - 20) continue;
+            const ly = f.st.lowH && z - ht / 2 < lowZ + 2 ? off : 0;
+            if (kind === 'ghost' || prints > 10) {
+              F.geo(new THREE.PlaneGeometry(wd * M, ht * M), ghostMat, 0, ly + 0.15, z, 0, 0, 0, G);
+              F.geo(this.kit.cyl(0.003, 0.003, 0.03, 4), Mt.iron, 0, ly + 0.6, z + ht / 2 + 4, 0, Math.PI / 2);
+            } else {
+              prints++;
+              const roll = (r() - 0.5) * 0.14, frm = r() < 0.5 ? Mt.woodDark : this.col(0x9a8a6a, 0.5, 0.3);
+              F.geo(this.kit.box((wd + 4) * M, (ht + 4) * M, 0.022), frm, 0, ly + 0.5, z, 0, 0, roll);
+              F.geo(new THREE.PlaneGeometry(wd * M, ht * M), this.canvasMat(this.printCanvas(70 + prints * 13)), 0, ly + 1.05, z, 0, 0, roll);
+              F.geo(new THREE.PlaneGeometry(wd * M, ht * M), Mt.glass, 0, ly + 1.15, z, 0, 0, roll, G);
+              if (r() < 0.5) F.geo(new THREE.PlaneGeometry((wd + 2) * M, (ht + 2) * M), ghostMat, (r() - 0.5) * 6, ly + 0.15, z + 3, 0, 0, 0, G);
+            }
+          } else if (kind === 'notice') {
+            const z = fl + 100;
+            if (z + 54 > f.top - 10) continue;
+            F.box(cork, 0, off + 0.2, z, 76, 1.4, 52);
+            for (const [lx, zz, ww, hh] of [[0, z - 1, 78, 2], [0, z + 51, 78, 2]]) F.box(Mt.woodMid, lx, off + 0.4, zz, ww, 1.6, hh);
+            for (const e of [-1, 1]) F.box(Mt.woodMid, e * 38, off + 0.4, z, 2, 1.6, 53);
+            const n = 3 + Math.floor(r() * 4);
+            for (let k = 0; k < n; k++) {
+              const lx = -28 + (k / Math.max(1, n - 1)) * 56 + (r() - 0.5) * 6, zz = z + 16 + r() * 22, rz = (r() - 0.5) * 0.3;
+              F.geo(new THREE.PlaneGeometry(0.21 * 0.8, 0.297 * 0.8), this.sheetMat(), lx, off + 1.7 + k * 0.05, zz, 0, 0, rz);
+              F.geo(this.kit.cyl(0.006, 0.006, 0.01, 6), this.col([0xb02020, 0x2050a0, 0xe0c020, 0xe8e8e8][k % 4], 0.4), lx, off + 2.1, zz + 4.6, 0, Math.PI / 2);
+            }
+          } else if (kind === 'tiles') {
+            const z = fl + 22 + r() * 30;
+            if (z + 12 > lowZ) continue;
+            F.geo(new THREE.PlaneGeometry(0.6, 0.4), glue, 0, 0.12, z);
+            for (let k = 0; k < 3 + Math.floor(r() * 3); k++) {
+              const [px, py] = F.P((r() - 0.5) * 30, 5 + r() * 22), half = r() < 0.4;
+              this.drop(B, this.kit.box(0.15, 0.008, half ? 0.08 : 0.15), tileMat, px, py, (r() - 0.5) * 0.2, r() * TAU, (r() - 0.5) * 0.2, 1);
+            }
+          }
+          this.used.push([x, y, R]);
+        }
       }
     }
+    // A cheap framed print: a faded landscape off a print shop's rack, the mount gone yellow.
+    printCanvas(seed) {
+      const c = canvas(128, 160), g = c.getContext('2d'), r = RH.rng(seed);
+      const pal = [['#b8b8a0', '#8a9a7a', '#5a6a4a', '#3a4a3a'], ['#c8b090', '#a08060', '#6a5a4a', '#4a3a2a'], ['#a8b8c0', '#7a8a90', '#4a5a60', '#2a3a40']][seed % 3];
+      g.fillStyle = '#e0d6b8'; g.fillRect(0, 0, 128, 160);
+      g.save(); g.beginPath(); g.rect(14, 14, 100, 132); g.clip();
+      g.fillStyle = pal[0]; g.fillRect(14, 14, 100, 132);
+      let hz = 70 + r() * 30;
+      for (let k = 1; k < 4; k++) {
+        g.fillStyle = pal[k]; g.beginPath(); g.moveTo(14, 160);
+        for (let x = 14; x <= 114; x += 4) g.lineTo(x, hz + Math.sin(x * (0.03 + k * 0.02) + seed) * (12 - k * 2) + (r() - 0.5) * 2);
+        g.lineTo(114, 160); g.fill(); hz += 18 + r() * 10;
+      }
+      if (r() < 0.6) { g.fillStyle = pal[3]; const tx = 30 + r() * 60, ty = hz - 30; g.fillRect(tx, ty, 2, 26); g.beginPath(); g.ellipse(tx + 1, ty, 9, 12, 0, 0, TAU); g.fill(); }
+      g.restore();
+      // Faded by the light from one side, foxed.
+      const gr = g.createLinearGradient(0, 0, 128, 0); gr.addColorStop(0, 'rgba(240,230,200,.35)'); gr.addColorStop(1, 'rgba(240,230,200,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 128, 160);
+      for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(120,90,50,${0.04 + r() * 0.1})`; g.beginPath(); g.arc(r() * 128, r() * 160, 1 + r() * 4, 0, TAU); g.fill(); }
+      return c;
+    }
     litter() {
+      // The last full house left its rubbish where it sat: striped popcorn cartons (some trodden flat, a
+      // spill of corn beside a few), waxed cups with their lids and straws, cups crushed underfoot, ticket
+      // stubs and screwed-up paper. Each instance is laid so its lowest point meets the floor.
       const THREE = this.THREE, r = RH.rng(404);
-      const tub = new THREE.CylinderGeometry(0.07, 0.05, 0.14, 8, 1, true);
-      const cup = new THREE.CylinderGeometry(0.045, 0.035, 0.12, 8);
-      const box = new THREE.BoxGeometry(0.08, 0.02, 0.12);
-      const mats = [this.col(0xc02a2a, 0.8, 0, { side: THREE.DoubleSide }), this.col(0x2a5aa0, 0.6), this.col(0xe0c030, 0.8)];
-      const lists = [[], [], []];
-      const q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(1, 1, 1);
+      const sc = canvas(128, 64), sg = sc.getContext('2d');
+      sg.fillStyle = '#e4dccb'; sg.fillRect(0, 0, 128, 64);
+      sg.fillStyle = '#b8302a'; for (let k = 0; k < 8; k++) sg.fillRect(k * 16, 0, 8, 64);
+      sg.fillStyle = 'rgba(228,220,203,.9)'; sg.fillRect(0, 26, 128, 12);
+      sg.fillStyle = '#b8302a'; for (let k = 0; k < 4; k++) { sg.beginPath(); sg.arc(16 + k * 32, 32, 4, 0, TAU); sg.fill(); }
+      const cc = canvas(64, 64), cg = cc.getContext('2d');
+      cg.fillStyle = '#e8e2d4'; cg.fillRect(0, 0, 64, 64);
+      cg.fillStyle = '#2a4f8a'; cg.fillRect(0, 20, 64, 22); cg.fillStyle = '#e8e2d4'; cg.fillRect(0, 29, 64, 3);
+      const cc2 = canvas(64, 64), cg2 = cc2.getContext('2d');
+      cg2.fillStyle = '#e8e2d4'; cg2.fillRect(0, 0, 64, 64);
+      cg2.fillStyle = '#a82a2a'; cg2.fillRect(0, 18, 64, 26); cg2.fillStyle = '#e8c860'; for (let k = 0; k < 4; k++) cg2.fillRect(k * 16 + 4, 28, 8, 6);
+      const tex = (c) => { const m = this.canvasMat(c, { rough: 0.75, side: true }); return m; };
+      const carton = new THREE.CylinderGeometry(0.075, 0.052, 0.17, 4, 1, true); carton.rotateY(Math.PI / 4);
+      const cup = this.lathe([[0, 0], [0.032, 0], [0.034, 0.004], [0.044, 0.125], [0.048, 0.13], [0.048, 0.138], [0.02, 0.141], [0, 0.141]], 12);
+      const straw = new THREE.CylinderGeometry(0.0035, 0.0035, 0.2, 5); straw.translate(0.012, 0.2, 0);
+      const cupS = merge(THREE, [[cup, new THREE.Matrix4()], [straw, new THREE.Matrix4().makeRotationZ(-0.12)]]);
+      const stub = new THREE.BoxGeometry(0.075, 0.0012, 0.032);
+      const kernel = new THREE.IcosahedronGeometry(0.008, 0);
+      const KINDS = [
+        { geo: carton, mat: tex(sc), w: 0.24 },
+        { geo: cupS, mat: tex(cc), w: 0.12 },
+        { geo: cupS, mat: tex(cc2), w: 0.1 },
+        { geo: cup, mat: tex(cc), w: 0.1, flat: true },
+        { geo: stub, mat: this.col(0xc8b48a, 0.9), w: 0.2 },
+        { geo: this.crumpleGeo(), mat: this.col(0xd2c9b4, 0.95), w: 0.14 },
+      ];
+      const lists = KINDS.map(() => []), corn = [];
       const place = (x, y, z) => {
-        const k = Math.floor(r() * 3), lying = r() < 0.75;
-        e.set(lying ? Math.PI / 2 : 0, r() * TAU, lying ? r() * 0.3 : 0, 'YXZ');
-        q.setFromEuler(e);
-        p.set(x * M, z * M + (lying ? 0.04 : k === 2 ? 0.01 : 0.06), y * M);
-        lists[k].push(new THREE.Matrix4().compose(p, q, s));
+        let pick = r(), k = 0;
+        for (; k < KINDS.length - 1; k++) { pick -= KINDS[k].w; if (pick <= 0) break; }
+        const K = KINDS[k], yaw = r() * TAU;
+        let q, s = [1, 1, 1];
+        if (k === 0) { const lying = r() < 0.75; q = this.lie(lying ? Math.PI / 2 : 0, yaw, lying ? (r() - 0.5) * 0.3 : 0); if (r() < 0.3) s = [1, 1, 0.35]; }
+        else if (k <= 2) { const lying = r() < 0.8; q = this.lie(lying ? Math.PI / 2 : 0, yaw, lying ? r() * TAU : 0); }
+        else if (K.flat) { q = this.lie(Math.PI / 2, yaw, (r() - 0.5) * 0.3); s = [1, 1, 0.28]; }
+        else if (k === 4) q = this.lie((r() - 0.5) * 0.06, yaw, 0);
+        else q = this.lie(r() * TAU, yaw, r() * TAU);
+        lists[k].push(this.restMatrix(K.geo, x, y, z, q, s));
+        if (k === 0 && r() < 0.35) for (let i = 0; i < 6 + r() * 10; i++) {
+          const a = r() * TAU, d = 2 + r() * 9;
+          corn.push(this.restMatrix(kernel, x + Math.cos(a) * d, y + Math.sin(a) * d, z, this.lie(r() * 3, r() * 3, r() * 3), [1, 0.8, 1.1]));
+        }
       };
       for (let i = 0; i < 260; i++) {
         const x = (r() - 0.5) * 1200, y = -1000 + r() * 640;
@@ -3796,14 +4243,15 @@
       for (let i = 0; i < 70; i++) { const x = (r() - 0.5) * 760, y = 540 + r() * 440; place(x, y, this.floorAt(x, y)); }
       for (let i = 0; i < 90; i++) { const x = (r() - 0.5) * 1900, y = -100 + r() * 480; place(x, y, 0); }
       for (let i = 0; i < 50; i++) { const x = (r() - 0.5) * 1200, y = -1000 + r() * 230; place(x, y, this.data.balcony.top); }
-      const geos = [tub, cup, box];
-      lists.forEach((l, k) => {
+      const add = (geo, mat, l, shadow) => {
         if (!l.length) return;
-        const im = new THREE.InstancedMesh(geos[k], mats[k], l.length);
+        const im = new THREE.InstancedMesh(geo, mat, l.length);
         l.forEach((m, i) => im.setMatrixAt(i, m));
-        im.castShadow = false; im.receiveShadow = true;
+        im.castShadow = !!shadow; im.receiveShadow = true;
         this.scene.add(im);
-      });
+      };
+      KINDS.forEach((K, k) => add(K.geo, K.mat, lists[k], k < 4));
+      add(kernel, this.col(0xe8dcb0, 0.9), corn, false);
     }
     webCanvas() {
       const c = canvas(256, 256), g = c.getContext('2d'), r = RH.rng(12);
@@ -3816,23 +4264,6 @@
         g.stroke();
       }
       g.fillStyle = 'rgba(200,200,190,.18)'; g.beginPath(); g.moveTo(0, 0); g.lineTo(120, 10); g.lineTo(10, 120); g.fill();
-      return c;
-    }
-    graffiti(text, color) {
-      const c = canvas(1024, 256), g = c.getContext('2d'), r = RH.rng(text.length * 7);
-      g.font = "900 150px Impact, 'Arial Black', sans-serif";
-      const w = g.measureText(text).width, sc = Math.min(1, 980 / w);
-      g.translate(512, 140); g.rotate((r() - 0.5) * 0.08); g.scale(sc, sc);
-      g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.shadowColor = color; g.shadowBlur = 14;
-      g.lineWidth = 10; g.strokeStyle = color; g.strokeText(text, 0, 0);
-      g.shadowBlur = 0;
-      g.fillStyle = 'rgba(0,0,0,0)';
-      // Drips running down from the letters.
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      g.strokeStyle = color; g.lineWidth = 3;
-      for (let i = 0; i < 18; i++) { const x = 40 + r() * 940, y = 150 + r() * 40; g.globalAlpha = 0.7; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 2, y + 20 + r() * 60); g.stroke(); }
-      g.globalAlpha = 1;
       return c;
     }
 
@@ -4639,5 +5070,5 @@
   }
 
   RH.CinemaWorld = CinemaWorld;
-  RH.cinemaArt = { painters, posterCanvas, FILMS, menuCanvas, neonCanvas, signCanvas };
+  RH.cinemaArt = { painters, caseCanvas, menuCanvas, neonCanvas, signCanvas, streetCanvas };
 })(globalThis.RH = globalThis.RH || {});

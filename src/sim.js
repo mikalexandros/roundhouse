@@ -988,14 +988,18 @@
     // from above: feet within 6 of the top (where collide stops pushing) land on it (a wall
     // top, a container, a roof reached with the Spring Boots).
     fall(p, dt) {
+      const WALK_REACH = 10;
       let floor = 0, ceiling = Infinity;
       for (const o of this.solids()) {
         if (o.dead) continue;
         const raised = o.base > 0 && o.base >= p.z + bodyOf(p) - 8;
         if (!raised && (o.height > p.z + 8 || (o.height > STAND_H && p.z < o.height - 6))) continue;
-        const b = o.bbox;
-        if (p.x < b[0] || p.x > b[2] || p.y < b[1] || p.y > b[3]) continue;
-        if (!(o.circle ? RH.hypot(p.x - o.x, p.y - o.y) < o.r : RH.pointInPts(p.x, p.y, o.pts))) continue;
+        // A floor to walk on (stair treads, raked rows) lifts the feet as soon as they reach its edge: a
+        // tread is shallower than a body is wide, so the next one would stop the body before its middle
+        // was over this one.
+        const b = o.bbox, m = o.walk && !raised ? WALK_REACH : 0;
+        if (p.x < b[0] - m || p.x > b[2] + m || p.y < b[1] - m || p.y > b[3] + m) continue;
+        if (!(o.circle ? RH.hypot(p.x - o.x, p.y - o.y) < o.r : RH.pointInPts(p.x, p.y, o.pts)) && !(m && RH.circleTouches(p.x, p.y, m, o))) continue;
         if (raised) ceiling = Math.min(ceiling, o.base);
         else floor = Math.max(floor, o.height);
       }
