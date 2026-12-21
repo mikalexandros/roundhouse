@@ -314,7 +314,7 @@
       this.pickups = arena.pickups.map((p, i) => {
         // Weapon spots (and the middle spot) are loot spots: the rotation decides what lies there.
         const loot = !!p.center || (p.item !== 'knol' && p.item !== 'medkit' && !!WEAPONS[p.item]);
-        return { id: i, x: p.x, y: p.y, item: p.item, side: p.side, loot, center: !!p.center, active: false, timer: 0, wait: 0, dropped: false, ammo: null };
+        return { id: i, x: p.x, y: p.y, z: p.z || 0, item: p.item, side: p.side, loot, center: !!p.center, active: false, timer: 0, wait: 0, dropped: false, ammo: null };
       });
       this.rotation = new RH.Rotation(this.rand, this.pickups.filter((k) => k.loot));
       for (const k of this.pickups) {
@@ -362,12 +362,14 @@
     placeSky(arena) {
       const mirror = arena.symmetry === 'mirror', big = arena.w > 5000;
       const copy = (q) => (mirror ? { x: -q.x, y: q.y, z: q.z } : { x: -q.x, y: -q.y, z: q.z });
-      const cands = [], roofs = arena.roofs || [];
+      // Indoors a top counts only with a body's room (and some) under the ceiling over it.
+      const cands = [], roofs = (arena.roofs || []).filter((r) => !r.ceiling);
       const covered = (x, y, h, self) => arena.statics.some((o) => o !== self && !o.bound && (o.height || 0) > h - 4 &&
         (o.circle ? RH.hypot(x - o.x, y - o.y) < o.r + 20 : RH.pointInPts(x, y, o.pts)));
       for (const o of arena.statics) {
-        if (o.bound || o.side !== 0 || o.base > 0 || !(o.height > 100 && o.height <= 245)) continue;
+        if (o.bound || o.side !== 0 || o.base > 0 || o.walk || !(o.height > 100 && o.height <= 245)) continue;
         if (o.circle ? o.r < 22 : Math.min(o.w, o.h) < 30) continue;
+        if (RH.ceilingAt(arena, o.x, o.y) - o.height < 96) continue;
         if (covered(o.x, o.y, o.height, o) || roofs.some((r) => RH.roofTop(r, o.x, o.y) !== null)) continue;
         cands.push({ x: o.x, y: o.y, z: o.height, w: o.circle ? o.r * 2 : Math.min(o.w, o.h) });
       }
@@ -1777,7 +1779,7 @@
       p.charge = 0; p.reload = 0; p.ads = 0; p.boost = 0; p.jetOn = false;
       p.respawn = RESPAWN_TIME;
       // The gun in hand falls; the Knol never does.
-      if (p.weapon && p.weapon.ammo > 0 && p.weapon.type !== 'knol') this.drop(p.x, p.y, p.weapon);
+      if (p.weapon && p.weapon.ammo > 0 && p.weapon.type !== 'knol') this.drop(p.x, p.y, p.weapon, p.z);
       p.weapon = null; p.slots = [null, null]; p.blaster = false; p.flyT = 0;
       // Blowing yourself up gives the point away: to the other player, or in a crowd to whoever
       // hurt you last (within 8 s). With nobody to credit, the fall costs you a point instead.
@@ -1799,11 +1801,29 @@
       return true;
     }
 
-    drop(x, y, weapon) {
+    drop(x, y, weapon, z) {
       // Weapons never fall into the pit.
       const q = { x, y };
       RH.pitPush(this.arena.turntable, q, this.turntable.angle);
-      this.pickups.push({ id: this.nextPickupId++, x: q.x, y: q.y, item: weapon.type, ammo: weapon.ammo, mag: weapon.mag, active: true, timer: 0, dropped: true, ttl: 12 });
+      // A gun dropped up on something (a raked row, a balcony, a container) lies on it, not inside it.
+      const gz = z > 0 ? this.floorUnder(q.x, q.y, z) : 0;
+      this.pickups.push({ id: this.nextPickupId++, x: q.x, y: q.y, z: gz, item: weapon.type, ammo: weapon.ammo, mag: weapon.mag, active: true, timer: 0, dropped: true, ttl: 12 });
+    }
+
+    // The highest top under (x, y) at or below height z (a body's feet there would come to rest on it).
+    floorUnder(x, y, z) {
+      let floor = 0;
+      for (const o of this.solids()) {
+        if (o.dead || o.bound || o.height > z + 8) continue;
+        const b = o.bbox;
+        if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) continue;
+        if (o.circle ? RH.hypot(x - o.x, y - o.y) < o.r : RH.pointInPts(x, y, o.pts)) floor = Math.max(floor, o.height);
+      }
+      for (const r of this.roofs) {
+        const top = RH.roofTop(r, x, y);
+        if (top !== null && !r.ceiling && top <= z + 8) floor = Math.max(floor, top);
+      }
+      return floor;
     }
 
     stepPickups(p) {
@@ -1868,7 +1888,7 @@
         if (knol) p.blastCool = 0;
         this.selectSlot(p, p.active);
         this.take(k, p);
-        if (old && old.type !== 'knol') this.drop(p.x, p.y, old);
+        if (old && old.type !== 'knol') this.drop(p.x, p.y, old, p.z);
         break;
       }
     }

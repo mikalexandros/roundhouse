@@ -20,7 +20,7 @@ const solid = arena.statics.concat(arena.crates, arena.barrels);
 
 function walkGrid(angle) {
   const deck = RH.deckObstacles(arena, angle);
-  const obs = solid.concat(deck).filter((o) => o.move && !(o.base >= 74));
+  const obs = solid.concat(deck).filter((o) => o.move && !o.walk && !(o.base >= 74));
   const grid = new Uint8Array(nx * ny);
   for (let j = 0; j < ny; j++) {
     for (let i = 0; i < nx; i++) {
@@ -77,7 +77,7 @@ for (const deg of [0, 45, 90, 135]) {
 
 // Gaps that look like passages but are too narrow to walk through.
 const gapList = [];
-const fixed = arena.statics.filter((o) => !o.bound).concat(arena.crates);
+const fixed = arena.statics.filter((o) => !o.bound && !o.walk && !(o.base >= 74)).concat(arena.crates);
 function outline(o) {
   const pts = [];
   if (o.circle) { for (let a = 0; a < 24; a++) pts.push([o.x + Math.cos(a / 24 * RH.TAU) * o.r, o.y + Math.sin(a / 24 * RH.TAU) * o.r]); return pts; }

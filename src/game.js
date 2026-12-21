@@ -5,6 +5,7 @@
   // Versions: a big update moves the first number, a feature the second, a fix the third.
   // Each entry: version, a short title, then a few very short lines. Newest first.
   RH.CHANGELOG = [
+    ['4.2', 'New map: Cinema', ['New map: the Majestic, an abandoned cinema, all indoors', 'Two screens, a balcony with a projection booth, a grand lobby and back rooms', 'Raked rows of seats to hide behind and jump over', 'The power comes and goes: lights, arcades and a film on the big screen', 'Pigeons scatter at gunfire, the chandelier swings, bullets hole the screens']],
     ['4.1', 'New minimap, lighter online', ['Minimap rebuilt: square, closer, turns with you', 'Fighters show on it only nearby, or when they give themselves away', 'Online matches send a quarter of the data', 'Fighters and the Leader off screen cost nothing to draw', 'New loading stills that keep turning while the game loads', 'Wider, roomier updates list']],
     ['4.0', 'Jetpack & sky loot', ['New: jetpack. Hold jump in the air, 30 s of fuel', 'Flyers show on the map, shots from the air hit 25% softer and stray more', 'Strong guns lie on roofs and wagons: reach them with Spring Boots or a jetpack', 'Threat switch only shows on its own map', 'Updates list (this)', 'Fix: no more beeping after a crash']],
     ['3.8', 'Balance, dash, Leader wave 4', ['SMG stronger, one-shot guns softer', 'Smoother dash', 'Leader: real leap, 4th wave with quake and fissure', 'Bots in online rooms', 'Leader and Yard on/off', 'Yaraskyeet: launch yourself, throw the Leader', 'Fix: jet sound after a crash']],
@@ -1039,6 +1040,12 @@
         'Karel is a cartoon seagull you hold by its legs. Hold the trigger and it draws breath.',
         'The middle of the map leans towards the strong guns.',
       ]],
+      cinema: ['Cinema', [
+        'The Majestic: two screens, a balcony and a lobby nobody has swept since the last show.',
+        'Crouch behind a row of seats and nobody sees you. Jump over the rows, or take the aisles.',
+        'Now and then the power comes back on. Then the projector rolls, and the lights die again.',
+        'The Knol waits on the balcony, up the stairs beside Screen 1.',
+      ]],
       base: ['Army base', [
         'Each side has a jet, two tanks, a drone and a missile launcher. E climbs in or out.',
         "The Leader's statue turns to watch whoever is winning.",
@@ -1301,7 +1308,7 @@
 
     // ---------- online menu ----------
     // The lobby lists every open room live; a click joins. A code still works too.
-    const MAP_LABEL = { roundhouse: 'Roundhouse', beach: 'Beach house', base: 'Army base' };
+    const MAP_LABEL = { roundhouse: 'Roundhouse', beach: 'Beach house', base: 'Army base', cinema: 'Cinema' };
     const NAMES = ['Stoker', 'Shunter', 'Brakeman', 'Fireman', 'Signal', 'Switchman', 'Linesman', 'Driver', 'Guard', 'Ganger'];
     function cleanName(v) { return String(v || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16); }
     let myName = cleanName(store.get('name', '')) || `${NAMES[Math.floor(Math.random() * NAMES.length)]} ${10 + Math.floor(Math.random() * 90)}`;

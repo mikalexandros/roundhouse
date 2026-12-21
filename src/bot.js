@@ -796,8 +796,18 @@
       if (goal.kind === 'item') {
         const k = game.pickups.find((p) => p.id === goal.id);
         if (!k) return [0, 0];
-        const m = this.follow(me, k.x, k.y, this.exposure(me.hp < 60 ? seen : null, skill.flank), dt);
+        let m = this.follow(me, k.x, k.y, this.exposure(me.hp < 60 ? seen : null, skill.flank), dt);
         const left = RH.hypot(k.x - me.x, k.y - me.y);
+        // A spot on top of something: the path ends at its foot, so close in (or once up level with it) go straight for it.
+        if ((k.z || 0) > 40 && left > 6 && left < 200 && (me.z > (k.z || 0) - 24 || (!m[0] && !m[1]))) m = [(k.x - me.x) / left, (k.y - me.y) / left];
+        // No way there from here (a pocket the grid can't see out of): give it up for a while, and nudge loose.
+        if (!m[0] && !m[1] && !this.path && left > RH.PICK_R) {
+          this.banned.set(goal.id, game.time + 4);
+          this.goal = null;
+          const a = this.rand() * RH.TAU;
+          this.unstick = { x: Math.cos(a), y: Math.sin(a), t: 0.35, hop: true };
+          return [0, 0];
+        }
         if (see && skill.peek && left > 140) return this.weave(m);
         if (see && skill.dodge > 0.5 && left > 260 && me.dashCd <= 0 && this.rand() < dt * 1.5) me.input.dash = true;
         return m;

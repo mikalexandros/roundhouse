@@ -30,7 +30,7 @@
   // The stills take turns by CSS alone: one layer per map, each on the same loop, a slot apart. Opacity and
   // transform animations run off the main thread, so the pictures keep changing while a long script holds the
   // page up (the timer below would stall there). Each layer fades in, drifts slowly closer, and hands over.
-  const TITLES = { roundhouse: 'Roundhouse', beach: 'Beach house', base: 'Army base' };
+  const TITLES = { roundhouse: 'Roundhouse', beach: 'Beach house', base: 'Army base', cinema: 'Cinema' };
   const cyc = [];
   if (order.length > 1) {
     const SLOT = 7, FADE = 1.4, n = order.length, P = SLOT * n;

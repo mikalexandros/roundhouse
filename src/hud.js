@@ -94,13 +94,14 @@
   const MM_PX = Math.round(MM * MM_DPR);
   const MM_CY = MM * 0.6;                             // where you sit, from the top
   // How much map the window spans (sim units across), per map: big maps show more.
-  const MM_SPAN = { roundhouse: 1180, beach: 1120, base: 3600 };
+  const MM_SPAN = { roundhouse: 1180, beach: 1120, base: 3600, cinema: 1250 };
   const spanOf = (arena) => MM_SPAN[arena.theme] || Math.max(900, Math.min(arena.w, arena.h) * 0.75);
   // The sensing ring, as a share of the span.
   const MM_SENSE = 0.4;
   const INK = '#0c0a09';
-  const GROUND = { roundhouse: '#1d1a17', beach: '#3b3327', base: '#1e211a' };
-  const FLOOR = { brickfloor: '#2b2521', concrete: '#292825', asphalt: '#222325', house: '#31291f', veranda: '#3a2f22', deck: '#3a2f22' };
+  const GROUND = { roundhouse: '#1d1a17', beach: '#3b3327', base: '#1e211a', cinema: '#1c1818' };
+  const FLOOR = { brickfloor: '#2b2521', concrete: '#292825', asphalt: '#222325', house: '#31291f', veranda: '#3a2f22', deck: '#3a2f22',
+    carpet: '#3a2024', stagewood: '#3b2d20', terrazzo: '#302d29', lino: '#27282a', boards: '#33291f', tile: '#2b302f' };
 
   function mmBase(arena) {
     const span = spanOf(arena), u = MM_PX / span;      // picture pixels per sim unit
@@ -167,7 +168,13 @@
       g.closePath();
     };
     const solids = arena.statics.filter((o) => !o.bound && o.kind !== 'post' && o.kind !== 'statue');
-    const over = solids.filter((o) => o.base >= RH.BODY), standing = solids.filter((o) => !(o.base >= RH.BODY));
+    // Floors to stand on (raked rows, stairs, the stage) are floor, a touch lighter the higher they stand.
+    for (const o of solids) if (o.walk && !(o.base > 0) && o.kind !== 'ledge') {
+      shape(o, 0);
+      g.fillStyle = `rgba(255,236,210,${(0.02 + Math.min(1, o.height / 170) * 0.1).toFixed(3)})`; g.fill();
+      g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = px; g.stroke();
+    }
+    const over = solids.filter((o) => o.base >= RH.BODY), standing = solids.filter((o) => !(o.base >= RH.BODY) && !(o.walk && o.kind !== 'ledge'));
     // Overhead (roofs, lintels, the pier deck): a dashed outline, you walk under them.
     g.strokeStyle = 'rgba(214,200,170,.3)'; g.lineWidth = px; g.setLineDash([4 * px, 3 * px]);
     for (const o of over) { shape(o, 0); g.stroke(); }

@@ -174,7 +174,7 @@
 
   // Which floor patch a point is on, for the right kind of dust.
   function floorKind(arena, x, y) {
-    let kind = arena.theme === 'beach' ? 'sand' : arena.theme === 'base' ? 'berm' : 'ground';
+    let kind = arena.theme === 'beach' ? 'sand' : arena.theme === 'base' ? 'berm' : arena.theme === 'cinema' ? 'concrete' : 'ground';
     if (!RH.eachCopy || !arena.layout) return kind;
     RH.eachCopy(arena.layout, arena.layout.floors || [], (f) => {
       const a = -((f.a || 0) * Math.PI) / 180, dx = x - f.x, dy = y - f.y;
@@ -204,6 +204,12 @@
     berm: [0xb09a72, 0x8a7656, 'sand'], hesco: [0xb09a72, 0x8a7656, 'sand'], gravel: [0x8a8274, 0x6a6458, 'stone'], asphalt: [0x3a3836, 0x2a2826, 'stone'], runway: [0x3a3836, 0x2a2826, 'stone'],
     sandbag: [0xa08e68, 0xb8a47a, 'sand'], dune: [0xcbb68c, 0xd8c49a, 'sand'], ridge: [0xcbb68c, 0xd8c49a, 'sand'],
     sand: [0xcbb68c, 0xd8c49a, 'sand'], ground: [0x4a443c, 0x2c2824, 'ground'],
+    // Cinema: plaster walls, plush and carpet (a soft puff, no chips), the stage's boards, terrazzo and tile.
+    cwall: [0x8a7f72, 0xb0a494, 'stone'], column: [0x9a948a, 0xc8c0b4, 'stone'], rubble: [0x8a8074, 0xa89c8c, 'stone'], ledge: [0x8a7f72, 0xb0a494, 'stone'],
+    tier: [0x4a2a2c, 0x3a1c1e, 'ground'], carpet: [0x4a2a2c, 0x3a1c1e, 'ground'], seats: [0x5a2226, 0x3a1416, 'ground'],
+    stage: DARKWOOD, stagewood: DARKWOOD, step: [0x77726a, 0x55504a, 'stone'], deck: [0x77726a, 0x55504a, 'stone'], parapet: [0x8a7f72, 0xb0a494, 'stone'],
+    kiosk: WOOD, standee: [0x6a5a48, 0x8a7a64, 'wood'], speaker: DARKWOOD, shelf: METAL, stall: METAL, boards: WOOD,
+    terrazzo: [0x8a857a, 0x5a564e, 'stone'], tile: [0x9a9a92, 0x6a6a62, 'stone'], lino: [0x5a5650, 0x3a3834, 'stone'],
   };
   // Bullet holes by class: [colour, opacity, size].
   const HOLE = { metal: [0x0a0a0a, 0.7, 0.07], wood: [0x0c0805, 0.8, 0.1], stone: [0x14100e, 0.75, 0.11], sand: [0x3a2c18, 0.32, 0.22], ground: [0x0a0806, 0.55, 0.13] };

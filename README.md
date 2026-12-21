@@ -1,7 +1,7 @@
 # Roundhouse
 
-A first-person arena shooter in a railway roundhouse yard at night (and a beach house, and an army base full of
-tanks, jets, drones and missile launchers). Up to four fighters, everyone against everyone: first to 7 kills wins
+A first-person arena shooter in a railway roundhouse yard at night (and a beach house, an army base full of
+tanks, jets, drones and missile launchers, and an abandoned picture palace). Up to four fighters, everyone against everyone: first to 7 kills wins
 (9 with three fighters, 10 with four).
 It is one web page: open `index.html` in a browser.
 
@@ -45,7 +45,7 @@ far corners. Tall screens get slightly larger read-outs.
 
 The minimap (top left) is a square window that turns with you: the way you face is up, and you sit a little below
 the middle so more of the way ahead shows. It spans more ground on bigger maps (about 1,200 units across on the
-Roundhouse and the Beach house, 3,600 on the Army base). Other fighters show as arrows in their colour, pointing
+Roundhouse and the Beach house, 1,250 in the Cinema, 3,600 on the Army base). Other fighters show as arrows in their colour, pointing
 where they face, only inside the ring round you; beyond it you only see someone while their shot or jetpack gives
 them away (held at the frame if they are off the window). The map picture is drawn once per map at the exact scale
 the window uses, and the ring, fog and view cone are one more picture made once, so a frame costs two image draws
@@ -258,6 +258,39 @@ off the front of the plinth, tucks his legs in the air and drops fast under heav
 with his fists by the ground (the whole base shakes) and slowly rises out of it.
 
 He never stands quite still: on the plinth he breathes, shifts his weight, glances about and sheds grit off the bronze; on the move he cracks his neck and rolls his shoulders, and between blows he picks a beat, weighted by his mood and never the one he just did: he scans the base, jabs a finger at you, salutes, strikes a pose, beats his chest, laughs, crouches to peer at you, fakes a stomp or a throw, spins round at an explosion, swats at a passing jet, hops and lands so the whole base shakes, kicks a crate or an empty machine aside, or stumbles and catches himself. Every blow comes in two or three variations, with either hand or foot where that matters, wound up, overshot and followed through.
+
+## Cinema
+
+The Majestic, a picture palace on a high street that died around it, shut for years: 80 x 50 m, all of it indoors.
+Two houses, a grand lobby and the rooms behind them, mirrored left and right.
+
+- **Screen 1**, the big house: nine raked rows of tip-up seats rising to the back, a stage with steps up each side,
+  the proscenium with its curtains (one half off its runner), an organ console and a piano under a dust sheet. A
+  **balcony** overhangs the back of the stalls, reached up the long stair corridors either side (or through the
+  raised door from them); behind its last row is the **projection booth**. The best rifle lies in the back aisle,
+  the Knol on the balcony.
+- **Screen 2**, the small house, half fallen in: eight rows, a slashed screen, wall drapes coming down, the back row
+  rotted through with a young tree growing up toward the hole in the roof, and somebody's camp on the stage (their
+  candles are still lit).
+- **The lobby**: concession stand with its menu board, popcorn kettle and drinks fountain, a glass sweets counter,
+  marble columns, a chandelier, arcade cabinets, a claw machine, velvet ropes and cardboard standees for films that
+  never were. **The foyers** either side have the box office, the coat check, a photo booth and the boarded-up
+  entrance doors with daylight between the boards.
+- **Back of house**: the manager's office, the boiler room, the film vault and the loading bay (north); the
+  restrooms and the party rooms (south), joined by service corridors.
+
+Seats are waist-high cover you can jump over (crouch behind them); the aisles are the quick way up and down the rake.
+Holes have been knocked through some walls: climb over the broken sill.
+
+It is never quite still. The power comes and goes on one cycle every screen shares (it runs off the match clock):
+the house lights stutter up, the chandelier and neon come on, the arcades wake, and the projector rolls a reel on the
+big screen (its light floods the stalls) until the film jumps the gate, burns through and the breaker trips again.
+Daylight comes in shafts through the holes in the roof with dust turning in them. Pigeons roost on the proscenium,
+the balcony front and the menu board and scatter at gunfire, out through the roof and back later. The chandelier
+swings when a shot clips it, bullets punch holes in both screens (they stay), water drips into puddles, a torn
+cable in each boiler room sparks, and plaster sifts down where a shot hits the ceiling.
+
+There is no threat on this map yet.
 
 ## Host it on GitHub Pages
 

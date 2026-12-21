@@ -18,7 +18,7 @@
     const cell = w > 5000 ? 20 : 8;
     // Things a body cannot pass: tall enough not to step onto, and not floating over head height.
     // Crates and barrels are left out: they break, hop and roll, so their ground counts as open.
-    const solid = arena.statics.filter((o) => (o.height || 0) > 44 && !((o.base || 0) >= 70));
+    const solid = arena.statics.filter((o) => (o.height || 0) > 44 && !o.walk && !((o.base || 0) >= 70));
     const BK = 160, buckets = new Map();
     const key = (i, j) => i * 100003 + j;
     for (const o of solid) {
@@ -1760,6 +1760,19 @@
     },
   };
 
+  // The cinema: grime along every wall foot, stains, damp, cracks in the lino and litter blown about.
+  THEMES.cinema = function (ctx, world) {
+    wallFeet(ctx, { bounds: true, skip: ['tier', 'step', 'stage', 'seats', 'deck', 'parapet', 'ledge', 'rubble'], width: 0.6 });
+    const inside = (x, y) => ctx.onFloor(x, y) && !(world.floorAt && world.floorAt(x, y) > 0);
+    scatterDecals(ctx, [
+      { name: 'wet', n: 40, size: [0.8, 2.4], alpha: 0.5, where: inside },
+      { name: 'oil2', n: 30, size: [0.6, 1.6], alpha: 0.4, where: inside },
+      { name: 'crack', n: 50, size: [0.8, 2.0], long: 2, alpha: 0.45, where: inside },
+      { name: 'litter', n: 70, size: [0.5, 1.2], alpha: 0.75, where: inside },
+      { name: 'soot', n: 14, size: [1.2, 3.0], alpha: 0.3, where: inside },
+    ]);
+  };
+
   function dress(theme, world) {
     if (!THEMES[theme] || !world || !world.scene) return null;
     const t0 = performance.now();
@@ -1784,6 +1797,7 @@
     const groundAt = theme === 'beach'
       ? (x, y) => (y * M > shoreAt(x * M) - 4.3 ? null : inRoom(x, y) ? 0.026 : 0.004)
       : theme === 'base' ? (x, y) => (Math.abs(x) > arena.w / 2 + 60 || Math.abs(y) > arena.h / 2 + 60 ? (world.terrain ? world.terrain(x * M, y * M) + 0.02 : 0.02) : 0.03)
+        : theme === 'cinema' ? (x, y) => (world.floorAt ? world.floorAt(x, y) * M : 0) + 0.006
         : () => 0.006;
     const ctx = {
       arena, P, L: library(THREE), space, placed: [], extra: [], log: [], mats, r: RH.rng(theme.length * 4099 + 17),
