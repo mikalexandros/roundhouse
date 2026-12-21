@@ -90,9 +90,9 @@
     if (v > tide) set3(c, mixc(c, [c[0] * 0.55, c[1] * 0.52, c[2] * 0.46], (0.55 + nz.noise(x * 0.06, y * 0.06, 64) * 0.4) * t));
     else if (v > tide - 0.012) set3(c, mixc(c, [92, 74, 56], 0.45 * t));
     // (Streaks from the leaks are laid on in world space by the age shader, so they never repeat.)
-    const crack = Math.abs(nz.fbm(x / w * 4 + 9, y / h * 4, 4, 4) - 0.5);
+    const crack = Math.abs(nz.fbm(x / w * 7 + 9, y / h * 7, 7, 5) - 0.5);
     // Hairline cracks, only in patches (contours everywhere read as a map).
-    if (crack < 0.004 * t && nz.fbm(x / w * 2 + 20, y / h * 2, 2, 2) > 0.56) { c[0] *= 0.74; c[1] *= 0.72; c[2] *= 0.7; if (o) o[3] = 0.3; }
+    if (crack < 0.0022 * t && nz.fbm(x / w * 2 + 20, y / h * 2, 2, 2) > 0.6) { c[0] *= 0.86; c[1] *= 0.85; c[2] *= 0.84; if (o) o[3] = 0.36; }
     const n = nz.noise(x * 0.8, y * 0.8, 256);
     c[0] *= 0.94 + n * 0.1; c[1] *= 0.94 + n * 0.1; c[2] *= 0.94 + n * 0.1;
   }
@@ -195,15 +195,30 @@
     },
     // Fluted acoustic fabric panels between gilt bands (the big house's side walls).
     acoustic(seed, base) {
-      const nz = makeNoise(seed), W = 512, H = 512, c = canvas(W, H);
+      const nz = makeNoise(seed), W = 512, H = 512, c = canvas(W, H), g = c.getContext('2d');
       const B = hex(base);
+      g.fillStyle = rgb(B); g.fillRect(0, 0, W, H);
+      // In every bay a stencilled fountain, a shade darker than the cloth: a stepped stem, three arcs
+      // of spray falling either side, a sunburst over it.
+      const S = rgb(B.map((q) => q * 0.72)), S2 = rgb(mixc(B, [176, 140, 80], 0.35));
+      for (let i = 0; i < 4; i++) {
+        g.save(); g.translate(i * 128 + 64, 300);
+        g.fillStyle = S;
+        for (let k = 0; k < 4; k++) g.fillRect(-14 + k * 3, -k * 14, 28 - k * 6, 14);
+        g.strokeStyle = S; g.lineWidth = 4;
+        for (let k = 0; k < 3; k++) for (const e of [-1, 1]) { g.beginPath(); g.moveTo(0, -58); g.quadraticCurveTo(e * (22 + k * 10), -96 - k * 8, e * (34 + k * 9), -20 + k * 10); g.stroke(); }
+        g.strokeStyle = S2; g.lineWidth = 2;
+        for (let k = 0; k < 9; k++) { const t = Math.PI + (k / 8) * Math.PI; g.beginPath(); g.moveTo(Math.cos(t) * 30, -120 + Math.sin(t) * 30); g.lineTo(Math.cos(t) * 46, -120 + Math.sin(t) * 46); g.stroke(); }
+        g.fillStyle = S2; g.beginPath(); g.arc(0, -120, 12, Math.PI, 0); g.fill();
+        g.restore();
+      }
       return grade(c, (x, y, col) => {
         const u = (x % 128) / 128, v = y / H;
         let k;
         if (u < 0.06 || u > 0.94) k = [128, 100, 58].map((q) => q * (0.7 + nz.noise(x * 0.3, y * 0.05, 128) * 0.5));
         else {
           const flute = 0.82 + Math.sin(u * TAU * 6) * 0.08;
-          k = B.map((q) => q * flute * (0.86 + nz.fbm(x / W * 6, y / H * 6, 6, 3) * 0.28));
+          k = [col[0], col[1], col[2]].map((q) => q * flute * (0.88 + nz.fbm(x / W * 6, y / H * 6, 6, 3) * 0.22));
         }
         if (v > 0.495 && v < 0.505) k = k.map((q) => q * 0.6);
         col[0] = k[0]; col[1] = k[1]; col[2] = k[2];
@@ -225,66 +240,119 @@
         col[3] = 0.5 + f * 0.3;
       }, true);
     },
-    // The house carpet: deep claret with gold and teal starbursts and loops, trodden grey in the lanes.
-    carpet(seed, field, a, b) {
+    // The house carpet, woven to a regular repeat as an Axminster would be: style 0 a diamond trellis
+    // with a sunburst medallion in every diamond and a stepped knot where the lines cross (the big
+    // house and the lobby); style 1 overlapping fans in rows (the small house). Trodden grey in the lanes.
+    carpet(seed, field, a, b, style) {
       const nz = makeNoise(seed), W = 512, H = 512, c = canvas(W, H), g = c.getContext('2d');
-      const F = hex(field), A = mixc(hex(a), hex(field), 0.3), Bc = mixc(hex(b), hex(field), 0.35);
+      const F = hex(field), A = mixc(hex(a), F, 0.22), Bc = mixc(hex(b), F, 0.28), D = F.map((q) => q * 0.66), Lt = mixc(F, [228, 206, 160], 0.16);
       g.fillStyle = rgb(F); g.fillRect(0, 0, W, H);
-      g.globalAlpha = 0.8;
-      const r = RH.rng(seed + 1);
-      const star = (x, y, s, col) => {
-        g.save(); g.translate(x, y); g.rotate(r() * TAU);
-        g.fillStyle = rgb(col);
-        g.beginPath();
-        for (let i = 0; i < 16; i++) { const rr = i % 2 ? s * 0.35 : s; const t = (i / 16) * TAU; g.lineTo(Math.cos(t) * rr, Math.sin(t) * rr); }
-        g.closePath(); g.fill(); g.restore();
-      };
-      for (let k = 0; k < 4; k++) {
-        for (let i = 0; i < 9; i++) {
-          const x = r() * W, y = r() * H;
-          for (const ox of [-W, 0, W]) for (const oy of [-H, 0, H]) {
-            if (k === 0) { g.strokeStyle = rgb(A, 0.8); g.lineWidth = 5; g.beginPath(); g.arc(x + ox, y + oy, 26 + (i % 3) * 8, 0, TAU); g.stroke(); }
-            else if (k === 1) star(x + ox, y + oy, 22, Bc);
-            else if (k === 2) star(x + ox, y + oy, 12, A);
-            else { g.fillStyle = rgb(A, 0.9); g.beginPath(); g.arc(x + ox, y + oy, 4, 0, TAU); g.fill(); }
+      if (style === 1) {
+        // Fans: each a nest of rings, every row laid over the one above (the repeat closes on 64 x 32).
+        for (let j = -2; j <= 17; j++) for (let i = -1; i <= 8; i++) {
+          const cx = i * 64 + (j & 1 ? 32 : 0), cy = j * 32;
+          const rings = [[32, Lt], [30, D], [24, Bc], [21, F], [14, A], [11, F], [5, Bc]];
+          for (const [rr, cc] of rings) { g.fillStyle = rgb(cc); g.beginPath(); g.arc(cx, cy, rr, 0, TAU); g.fill(); }
+        }
+      } else {
+        // The trellis: two sets of diagonals, a dark double line.
+        g.lineCap = 'butt';
+        for (const [lw, cc] of [[9, D], [3, mixc(A, F, 0.25)], [1, Lt]]) {
+          g.strokeStyle = rgb(cc); g.lineWidth = lw;
+          for (let k = -4; k <= 8; k++) {
+            g.beginPath(); g.moveTo(k * 128, 0); g.lineTo(k * 128 + 512, 512); g.stroke();
+            g.beginPath(); g.moveTo(k * 128, 0); g.lineTo(k * 128 - 512, 512); g.stroke();
           }
         }
+        for (let m = -1; m <= 8; m++) for (let n = -1; n <= 8; n++) {
+          const x = m * 64, y = n * 64;
+          g.save(); g.translate(x, y);
+          if ((m + n) & 1) {
+            // A fine line round the inside of the diamond.
+            g.strokeStyle = rgb(A, 0.7); g.lineWidth = 1.5;
+            g.beginPath(); g.moveTo(0, -50); g.lineTo(50, 0); g.lineTo(0, 50); g.lineTo(-50, 0); g.closePath(); g.stroke();
+            // The medallion: a ring, sixteen rays, eight petals, a light boss; dots on the axes.
+            g.fillStyle = rgb(D); g.beginPath(); g.arc(0, 0, 27, 0, TAU); g.fill();
+            g.strokeStyle = rgb(A); g.lineWidth = 2.5; g.beginPath(); g.arc(0, 0, 25, 0, TAU); g.stroke();
+            g.strokeStyle = rgb(Bc); g.lineWidth = 1.6;
+            for (let k = 0; k < 16; k++) { const t = (k / 16) * TAU; g.beginPath(); g.moveTo(Math.cos(t) * 8, Math.sin(t) * 8); g.lineTo(Math.cos(t) * 20, Math.sin(t) * 20); g.stroke(); }
+            g.fillStyle = rgb(Bc);
+            for (let k = 0; k < 8; k++) { const t = (k / 8) * TAU + TAU / 16; g.beginPath(); g.ellipse(Math.cos(t) * 32, Math.sin(t) * 32, 6, 2.6, t, 0, TAU); g.fill(); }
+            g.fillStyle = rgb(Lt); g.beginPath(); g.arc(0, 0, 6, 0, TAU); g.fill();
+            g.fillStyle = rgb(A);
+            for (let k = 0; k < 4; k++) { const t = (k / 4) * TAU; g.beginPath(); g.arc(Math.cos(t) * 41, Math.sin(t) * 41, 2.6, 0, TAU); g.fill(); }
+          } else {
+            // Where the lines cross: a stepped square knot.
+            g.rotate(Math.PI / 4);
+            for (const [s, cc] of [[13, D], [10, Bc], [6.5, F], [3.5, A]]) { g.fillStyle = rgb(cc); g.fillRect(-s, -s, 2 * s, 2 * s); }
+          }
+          g.restore();
+        }
       }
-      // Wavy ribbons across.
-      g.strokeStyle = rgb(Bc, 0.6); g.lineWidth = 3;
-      for (let j = 0; j < 4; j++) { g.beginPath(); for (let x = 0; x <= W; x += 8) g.lineTo(x, j * 128 + 64 + Math.sin(x / W * TAU * 2 + j) * 20); g.stroke(); }
-      g.globalAlpha = 1;
+      // A faint abrash: the dye lots of the wool never quite matched, so the field bands across.
+      for (let y = 0; y < H; y += 2) { g.fillStyle = 'rgba(0,0,0,' + (0.03 + 0.03 * Math.sin(y / H * TAU * 3 + seed)) + ')'; g.fillRect(0, y, W, 2); }
       return grade(c, (x, y, col) => {
-        const f = nz.fbm(x / W * 6, y / H * 6, 6, 3), n = nz.noise(x * 1.7, y * 1.7, 256), pile = nz.noise(x * 0.9 + 3, y * 2.6, 256);
-        const k = 0.74 + f * 0.3 + (n - 0.5) * 0.24 + (pile - 0.5) * 0.12;
+        // The pile: tufts in rows (the weave), soft variation, no blotches.
+        const f = nz.fbm(x / W * 6, y / H * 6, 6, 3), n = nz.noise(x * 1.7, y * 1.7, 256), tuft = ((x & 1) ^ (y & 1)) ? 0.97 : 1.03;
+        const k = (0.84 + f * 0.16 + (n - 0.5) * 0.12) * tuft;
         col[0] *= k; col[1] *= k; col[2] *= k;
         // Trodden flat and faded to a brownish grey where the feet went; the pattern half gone there.
-        const worn = smooth(0.48, 0.72, nz.fbm(x / W * 2 + 31, y / H * 2, 2, 4));
+        const worn = smooth(0.52, 0.76, nz.fbm(x / W * 2 + 31, y / H * 2, 2, 4));
         const lum = (col[0] + col[1] + col[2]) / 3;
         set3(col, mixc(col, [lum * 0.85 + 22, lum * 0.78 + 16, lum * 0.7 + 12], worn * 0.6));
         const stain = nz.fbm(x / W * 3 + 11, y / H * 3, 3, 4);
         if (stain > 0.64) { const t = Math.min(1, (stain - 0.64) * 3); col[0] = col[0] * (1 - t * 0.5) + 40 * t * 0.3; col[1] *= 1 - t * 0.45; col[2] *= 1 - t * 0.5; }
-        col[3] = 0.4 + n * 0.3;
+        col[3] = 0.42 + n * 0.12 + (tuft - 1) * 2;
       }, true);
     },
-    // Stage boards: wide planks, scuffed black paint worn to the timber, tape marks.
+    // Floorboards laid properly: each row its own run of planks with butt joints staggered from the next
+    // row, two nail heads by every joint, a hairline gap between rows, the grain running with the plank,
+    // a knot now and then. opt.paint: stage black, worn through to the timber where feet went.
     boards(seed, base, opt) {
       opt = opt || {};
       const nz = makeNoise(seed), W = 512, H = 512, c = canvas(W, H), n = opt.n || 8, bw = H / n;
-      const B = hex(base);
-      return grade(c, (x, y, col) => {
-        const b = Math.floor(y / bw), t = (y % bw) / bw;
-        const off = (b * 173) % W;
-        const grain = nz.fbm(((x + off) % W) / W * 3, y / H * 40, 3, 3);
-        let k = B.map((q) => q * (0.72 + grain * 0.45) * (0.9 + ((b * 37) % 7) * 0.03));
-        if (opt.paint) {
-          const wear = nz.fbm(x / W * 4, y / H * 4, 4, 3);
-          if (wear > 0.42) k = mixc(k, hex(opt.paint), Math.min(1, (wear - 0.42) * 5));
+      const B = hex(base), rr = RH.rng(seed * 7 + 1);
+      // Per row: which plank each x falls in, and how far it is from the nearest joint (wrapping).
+      const rows = [];
+      for (let b = 0; b < n; b++) {
+        const joints = [];
+        let x = rr() * 200;
+        while (x < W - 60) { joints.push(x); x += 150 + rr() * 210; }
+        if (!joints.length) joints.push(0);
+        const seg = new Int16Array(W), dist = new Float32Array(W), knot = [];
+        for (let px = 0; px < W; px++) {
+          let best = 1e9, s = joints.length - 1;
+          for (let k = 0; k < joints.length; k++) {
+            const d = Math.abs(px - joints[k]), dw = Math.min(d, W - d);
+            if (dw < best) best = dw;
+            if (px >= joints[k]) s = k;
+          }
+          seg[px] = s + b * 31; dist[px] = best;
         }
-        if (t < 0.04 || t > 0.97) k = k.map((q) => q * 0.4);
-        if (((x + off) % (W / 2)) < 2) k = k.map((q) => q * 0.5);
+        for (let k = 0; k < joints.length; k++) if (rr() < 0.35) knot.push([(joints[k] + 40 + rr() * 80) % W, b * bw + bw * (0.3 + rr() * 0.4), 3 + rr() * 4]);
+        rows.push({ seg, dist, knot });
+      }
+      return grade(c, (x, y, col) => {
+        const b = Math.min(n - 1, Math.floor(y / bw)), t = (y % bw) / bw, R = rows[b], s = R.seg[x], dj = R.dist[x];
+        // Grain: long streaks, warped round any knot.
+        let wy = 0;
+        for (const [kx, ky, kr] of R.knot) { const dx = x - kx, dy = y - ky, d2 = dx * dx * 0.08 + dy * dy; if (d2 < 900) wy += (kr * 6) / (1 + d2 * 0.05) * Math.sign(dy || 1); }
+        const grain = nz.fbm((x + s * 97) / W * 2.5, (y + wy + s * 13) / H * 46, 3, 4);
+        const ring = 0.5 + 0.5 * Math.sin((y + wy) * 0.9 + grain * 9);
+        let k = B.map((q) => q * (0.7 + grain * 0.36 + ring * 0.08) * (0.88 + ((s * 37) % 9) * 0.03));
+        for (const [kx, ky, kr] of R.knot) { const d = Math.hypot((x - kx) * 0.6, y - ky); if (d < kr) k = k.map((q) => q * (0.45 + d / kr * 0.4)); }
+        if (opt.paint) {
+          const wear = nz.fbm(x / W * 4, y / H * 4, 4, 3) + (grain - 0.5) * 0.15;
+          if (wear > (opt.cover || 0.42)) k = mixc(k, hex(opt.paint), Math.min(1, (wear - (opt.cover || 0.42)) * 5));
+        }
+        const edge = t < 0.03 || t > 0.975, joint = dj < 1.1;
+        if (edge || joint) k = k.map((q) => q * 0.5);
+        else if (t < 0.055 || t > 0.955 || dj < 2.2) k = k.map((q) => q * 0.92);
+        // Two nails by each joint, a third of the way in from each edge.
+        const nail = dj > 5.5 && dj < 7.5 && (Math.abs(t - 0.3) < 0.03 || Math.abs(t - 0.7) < 0.03);
+        if (nail) k = k.map((q) => q * 0.6);
         col[0] = k[0]; col[1] = k[1]; col[2] = k[2];
-        col[3] = t < 0.04 || t > 0.97 ? 0.1 : 0.5 + grain * 0.25;
+        col[3] = edge || joint ? 0.12 : nail ? 0.42 : 0.52 + grain * 0.06;
       }, true);
     },
     // Marble: veined, polished, cracked here and there.
@@ -355,7 +423,10 @@
         if (nz.noise(ti * 0.91, 9, 256) > 0.94 && !grout) k = [70, 66, 60];
         col[0] = k[0]; col[1] = k[1]; col[2] = k[2];
         grime(nz, x, y, W, H, col, opt.grime || 0.6);
-        col[3] = grout ? 0.2 : 0.6;
+        const e = opt.hex ? 9 : Math.min(gx, gy, s - gx, s - gy);
+        const craze = Math.abs(nz.fbm(x / W * 18, y / H * 18, 18, 2) - 0.5) < 0.008;
+        if (craze && !grout) { col[0] *= 0.9; col[1] *= 0.9; col[2] *= 0.88; }
+        col[3] = grout ? 0.15 : 0.36 + smooth(2, 7, e) * 0.28;
       }, true);
     },
     // Vinyl floor tiles, two colours chequered, speckled, worn through in the lanes.
@@ -364,9 +435,14 @@
       const A = hex(a), Bc = hex(b);
       return grade(c, (x, y, col) => {
         const ch = (Math.floor(x / s) + Math.floor(y / s)) % 2;
-        let k = ch ? A : Bc;
+
+        // Marbled through the body of the tile, the streak turned a quarter in every other one.
+        const tu = ch ? x / W : y / H, tv = ch ? y / H : x / W;
+        const wq = nz.fbm(tu * 3 + 7, tv * 3, 3, 3) - 0.5;
+        const ridge = 1 - Math.abs(nz.fbm(tu * 8 + wq * 0.6, tv * 2 + wq, 8, 4) * 2 - 1);
+        let k = mixc(ch ? A : Bc, (ch ? A : Bc).map((q) => q * 1.35 + 18), Math.pow(ridge, 14) * 0.32);
         const sp = nz.noise(x * 0.9, y * 0.9, 256);
-        k = k.map((q) => q * (0.86 + sp * 0.2));
+        k = k.map((q) => q * (0.9 + sp * 0.12));
         if ((x % s) < 1 || (y % s) < 1) k = k.map((q) => q * 0.6);
         const lift = nz.fbm(x / W * 3, y / H * 3, 3, 4);
         if (lift > 0.68) k = mixc(k, [60, 54, 46], 0.8);
@@ -475,17 +551,24 @@
         col[3] = 0.4 + f * 0.4;
       }, true);
     },
-    // Wood veneer panelling (the office), vertical grooves.
+    // Wood veneer, book-matched: leaves 128 px wide, each the mirror of its neighbour, so the figure
+    // meets in chevrons at every joint; a satin varnish gone dull in patches. (The panels' mouldings are
+    // geometry, laid on in dressFace.)
     panel(seed, base) {
       const nz = makeNoise(seed), W = 512, H = 512, c = canvas(W, H);
       const B = hex(base);
       return grade(c, (x, y, col) => {
-        const grain = nz.fbm(x / W * 30, y / H * 2, 30, 3);
-        let k = B.map((q) => q * (0.75 + grain * 0.45));
-        if ((x % 64) < 2) k = k.map((q) => q * 0.4);
+        const u = x % 128, m = Math.abs(u - 63.5), leaf = Math.floor(x / 128) & 1;
+        const flame = nz.fbm(m / W * 5, y / H * 3 - m / W * 3.2, 5, 4);
+        const grain = nz.fbm(m / W * 40 + flame * 0.8, y / H * 1.5, 40, 3);
+        const lines = 0.5 + 0.5 * Math.sin(m * 0.55 + flame * 14);
+        let k = B.map((q) => q * (0.7 + grain * 0.32 + lines * 0.1) * (leaf ? 1.02 : 0.98));
+        if (u < 1 || u > 126) k = k.map((q) => q * 0.86);
+        const satin = nz.fbm(x / W * 2 + 4, y / H * 2, 2, 3);
+        k = k.map((q) => q * (0.92 + satin * 0.14));
         col[0] = k[0]; col[1] = k[1]; col[2] = k[2];
-        grime(nz, x, y, W, H, col, 0.8, col);
-        col[3] = (x % 64) < 2 ? 0.1 : 0.5;
+        grime(nz, x, y, W, H, col, 0.6, col);
+        col[3] = 0.5 + grain * 0.04;
       }, true);
     },
     // Screen 2's walls: black-blue drapes on battens, sun-rotted.
@@ -693,21 +776,39 @@
     return out;
   }
 
+  // Moulding profiles, metres: [out from the wall, up], from the foot at the wall round to the head.
+  const arcPts = (cx, cy, r, a0, a1, n) => { const o = []; for (let i = 0; i <= n; i++) { const t = a0 + (a1 - a0) * (i / n); o.push([cx + Math.cos(t) * r, cy + Math.sin(t) * r]); } return o; };
+  const PROF = {
+    // Skirting: a square plinth, a step, an ogee to the wall.
+    skirt: [[0, 0], [0.024, 0], [0.024, 0.13], [0.03, 0.134], ...arcPts(0.03, 0.15, 0.016, -Math.PI / 2, 0, 3).slice(1), ...arcPts(0.046 - 0.024, 0.166, 0.008, 0, Math.PI / 2, 3).slice(1), [0.016, 0.174], [0.016, 0.18], [0, 0.18]],
+    // Dado rail: a fillet, a bold torus, a fillet.
+    rail: [[0, 0], [0.012, 0], [0.012, 0.012], ...arcPts(0.014, 0.035, 0.022, -Math.PI / 2, Math.PI / 2, 8).map(([d, h]) => [d + 0.004, h]), [0.012, 0.058], [0.012, 0.07], [0, 0.07]],
+    // Bolection: a small raised frame round a panel.
+    bolect: [[0, 0], [0.006, 0], ...arcPts(0.006, 0.017, 0.017, -Math.PI / 2, Math.PI / 2, 6).map(([d, h]) => [d * 0.8 + 0.002, h]), [0, 0.034]],
+    // The raised field of a panel: bevelled up on all sides from the wall (one sweep of the four bevels
+    // drawn as a flattened profile up the panel).
+    field: (h) => [[0, 0], [0.012, 0.035], [0.014, 0.04], [0.014, h - 0.04], [0.012, h - 0.035], [0, h]],
+    // The main cornice (to 40 cm under the ceiling): bed mouldings, a dentil-sized step, a deep cove.
+    cornice: [[0, 0], [0.02, 0], [0.02, 0.03], [0.035, 0.04], [0.035, 0.07], [0.05, 0.075], [0.05, 0.1], ...arcPts(0.05, 0.13, 0.03, -Math.PI / 2, 0, 4).slice(1).map(([d, h]) => [d + 0.01, h]),
+      [0.09, 0.15], [0.1, 0.16], ...arcPts(0.3, 0.16, 0.2, Math.PI, Math.PI / 2, 10).slice(1).map(([d, h]) => [d - 0.1 + 0.1, h + 0.0]), [0.3, 0.37], [0.32, 0.37], [0.32, 0.4], [0, 0.4]],
+    // A plain cove (16 cm) for the lesser rooms.
+    cove: [[0, 0], [0.015, 0], [0.015, 0.02], ...arcPts(0.15, 0.02, 0.135, Math.PI, Math.PI / 2, 8).slice(1), [0.15, 0.16], [0, 0.16]],
+  };
   // How each room dresses its walls: lower band (to lowH metres) and the wall above, rails and skirting.
   const STYLE = {
-    screen1: { low: 'panelDark', lowH: 1.1, high: 'acoustic', rail: 'gilt', skirt: 'woodDark', crown: 'gilt' },
-    lobby: { low: 'panelMahog', lowH: 1.0, high: 'damask', rail: 'gilt', skirt: 'woodDark', crown: 'gilt' },
+    screen1: { low: 'panelDark', lowH: 1.1, high: 'acoustic', rail: 'gilt', skirt: 'woodDark', crown: 'gilt', panels: 'gilt' },
+    lobby: { low: 'panelMahog', lowH: 1.0, high: 'damask', rail: 'gilt', skirt: 'woodDark', crown: 'gilt', panels: 'gilt' },
     foyer: { low: 'marbleGreen', lowH: 1.3, high: 'plasterCream', rail: 'brass', skirt: 'marbleDark', crown: 'plasterCream' },
     screen2: { low: 'drape', lowH: 0, high: 'drape', skirt: 'black' },
-    stairs1: { low: 'plasterMaroon', lowH: 1.0, high: 'plasterCorr', rail: 'woodDark', skirt: 'woodDark' },
-    passage2: { low: 'plasterMaroon', lowH: 1.0, high: 'plasterCorr', rail: 'woodDark', skirt: 'woodDark' },
-    corridor: { low: 'plasterMaroon', lowH: 1.0, high: 'plasterCorr', rail: 'woodDark', skirt: 'woodDark' },
-    office: { low: 'panelTeak', lowH: 1.1, high: 'plasterBeige', rail: 'woodMid', skirt: 'woodMid' },
+    stairs1: { low: 'plasterMaroon', lowH: 1.0, high: 'plasterCorr', rail: 'woodDark', skirt: 'woodDark', crown: 'plasterCorr', cornice: 'small' },
+    passage2: { low: 'plasterMaroon', lowH: 1.0, high: 'plasterCorr', rail: 'woodDark', skirt: 'woodDark', crown: 'plasterCorr', cornice: 'small' },
+    corridor: { low: 'plasterMaroon', lowH: 1.0, high: 'plasterCorr', rail: 'woodDark', skirt: 'woodDark', crown: 'plasterCorr', cornice: 'small' },
+    office: { low: 'panelTeak', lowH: 1.1, high: 'plasterBeige', rail: 'woodMid', skirt: 'woodMid', crown: 'plasterBeige', cornice: 'small', panels: 'woodMid' },
     boiler: { low: 'brickGrey', lowH: 1.2, high: 'brickCream' },
     vault: { low: 'brickGrey', lowH: 1.2, high: 'brickCream' },
     bay: { low: 'brickGrey', lowH: 1.2, high: 'brickCream' },
     restroom: { low: 'tileWhite', lowH: 1.7, high: 'plasterSage', rail: 'tileTrim', skirt: 'tileDark' },
-    party: { low: 'plasterPink', lowH: 1.0, high: 'plasterParty', rail: 'woodWhite', skirt: 'woodWhite' },
+    party: { low: 'plasterPink', lowH: 1.0, high: 'plasterParty', rail: 'woodWhite', skirt: 'woodWhite', crown: 'plasterParty', cornice: 'small' },
   };
 
   class CinemaWorld {
@@ -1002,12 +1103,12 @@
         tileWhite: s('tileWhite', 'tile', [22, 0xd8d6cc], { rough: 0.35 }),
         tileFloor: s('tileFloor', 'tile', [23, 0x9e9a8e, { hex: true, n: 10, grime: 1 }], { rough: 0.5 }),
         carpet: s('carpet', 'carpet', [24, 0x4a0f16, 0xb08a3a, 0x2a6a6a]),
-        carpet2: s('carpet2', 'carpet', [25, 0x16203a, 0x6a3a8a, 0x2a8a9a]),
+        carpet2: s('carpet2', 'carpet', [25, 0x16203a, 0x6a3a8a, 0x2a8a9a, 1]),
         terrazzo: s('terrazzo', 'terrazzo', [26, 0xb0a48e], { rough: 0.45 }),
         lino: s('lino', 'lino', [27, 0x8a6a4a, 0x5a4a3a], { rough: 0.6 }),
         concrete: s('concrete', 'concrete', [28, 0x8a857a]),
-        stageBoards: s('stageBoards', 'boards', [29, 0x6a4a30, { paint: 0x1a1816, n: 10 }]),
-        floorBoards: s('floorBoards', 'boards', [30, 0x8a6a48, { n: 7 }]),
+        stageBoards: s('stageBoards', 'boards', [29, 0x6a4a30, { paint: 0x1a1816, n: 10, cover: 0.34 }]),
+        floorBoards: s('floorBoards', 'boards', [30, 0x8a6a48, { n: 12 }]),
         ceilTile: s('ceilTile', 'ceilTile', [31]),
         coffer: s('coffer', 'coffer', [32], { bump: 3 }),
         sky: s('sky', 'sky', [33]),
@@ -1163,7 +1264,7 @@
         let mat = FLOOR[f.kind];
         if (f.room === 'screen2') mat = Mt.carpet2;
         if (!mat) continue;
-        this.put(B, flatQuad(THREE, f.x0, f.y0, f.x1, f.y1, 0, f.kind === 'carpet' ? 2.4 : 2), mat, 0, 0, 0);
+        this.put(B, flatQuad(THREE, f.x0, f.y0, f.x1, f.y1, 0, f.kind === 'carpet' ? 4.4 : 2), mat, 0, 0, 0);
       }
       // A brass star and the house name set into the foyer terrazzo.
       for (const s of [-1, 1]) {
@@ -1242,6 +1343,34 @@
     // One wall face from a to b (sim), facing (nx, ny), z0..top: the room's lower band and the wall above,
     // skirting, dado rail and cornice. Along a raked floor or a stair the face is cut into short pieces so the
     // band and its rail climb with the floor.
+    // A run of moulding: a profile [[d, h], ...] in metres (d out from the surface, h across the run, from
+    // the bottom at the surface out and round to the top at the surface), swept from O along A for len.
+    // U is the direction of h, N the outward one (three.js axes, unit arrays). Facets flat: crisp arrises.
+    mould(B, mat, prof, O, A, U, N, len) {
+      const THREE = this.THREE, pos = [], nor = [], uv = [];
+      let acc = 0;
+      const P = (d, h, t) => [O[0] + N[0] * d + U[0] * h + A[0] * t, O[1] + N[1] * d + U[1] * h + A[1] * t, O[2] + N[2] * d + U[2] * h + A[2] * t];
+      for (let i = 0; i < prof.length - 1; i++) {
+        const [d0, h0] = prof[i], [d1, h1] = prof[i + 1], sl = Math.hypot(d1 - d0, h1 - h0);
+        if (sl < 1e-6) continue;
+        const nd = (h1 - h0) / sl, nh = -(d1 - d0) / sl;
+        const n = [N[0] * nd + U[0] * nh, N[1] * nd + U[1] * nh, N[2] * nd + U[2] * nh];
+        const a = P(d0, h0, 0), b = P(d1, h1, 0), c = P(d1, h1, len), e = P(d0, h0, len);
+        const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], ac = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+        const cr = [ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2], ab[0] * ac[1] - ab[1] * ac[0]];
+        const flip = cr[0] * n[0] + cr[1] * n[1] + cr[2] * n[2] < 0;
+        const v0 = acc / 0.1, v1 = (acc + sl) / 0.1, u1 = len / 0.5;
+        const tri = flip ? [[a, 0, v0], [c, u1, v1], [b, 0, v1], [a, 0, v0], [e, u1, v0], [c, u1, v1]] : [[a, 0, v0], [b, 0, v1], [c, u1, v1], [a, 0, v0], [c, u1, v1], [e, u1, v0]];
+        for (const [p, u, v] of tri) { pos.push(p[0], p[1], p[2]); nor.push(n[0], n[1], n[2]); uv.push(u, v); }
+        acc += sl;
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      this.put(B, g, mat, 0, 0, 0);
+      g.dispose();
+    }
     dressFace(a, b, nx, ny, z0, top, st, trim, crown) {
       const THREE = this.THREE, Mt = this.M, B = this.B;
       const L = Math.hypot(b[0] - a[0], b[1] - a[1]), ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
@@ -1258,17 +1387,31 @@
           if (top > lowTop) this.put(B, wallQuad(THREE, p[0], p[1], q[0], q[1], lowTop, top, 2.2, u0), Mt[st.high], 0, 0, 0);
         } else this.put(B, wallQuad(THREE, p[0], p[1], q[0], q[1], z0, top, 2.2, u0), Mt[st.high], 0, 0, 0);
         if (!trim) continue;
-        const len = (t1 - t0) * L * M + 0.002, cx = (p[0] + q[0]) / 2 * M + nx * 0.012, cz = (p[1] + q[1]) / 2 * M + ny * 0.012;
-        const strip = (h0, h1, d, mat) => { if (mat) this.put(B, this.kit.box(len, h1 - h0, d), mat, cx + nx * d / 2, (h0 + h1) / 2, cz + ny * d / 2, 0, -ang, 0); };
+        // Skirting with a moulded top, the dado rail, and (on the panelled walls, where the floor is level)
+        // fielded panels framed in a bolection moulding.
+        const len = (t1 - t0) * L * M + 0.002, A3 = [Math.cos(ang), 0, Math.sin(ang)], N3 = [nx, 0, ny], UP = [0, 1, 0];
+        const O = (h, s) => [p[0] * M + nx * 0.003 + A3[0] * (s || 0), h, p[1] * M + ny * 0.003 + A3[2] * (s || 0)];
         const fy = floor * M;
-        if (st.skirt) strip(fy, fy + 0.16, 0.025, Mt[st.skirt]);
-        if (st.rail && st.lowH) strip(fy + st.lowH - 0.03, fy + st.lowH + 0.04, 0.035, Mt[st.rail]);
+        if (st.skirt) this.mould(B, Mt[st.skirt], PROF.skirt, O(fy), A3, UP, N3, len);
+        if (st.rail && st.lowH) this.mould(B, Mt[st.rail], PROF.rail, O(fy + st.lowH - 0.035), A3, UP, N3, len);
+        if (st.panels && n === 1 && len > 0.7 && top > lowTop) {
+          const k = Math.max(1, Math.round((len - 0.16) / 1.15)), gap = 0.12, pw = (len - 0.16 - gap * (k - 1)) / k;
+          const h0 = fy + 0.27, h1 = fy + st.lowH - 0.12, fr = Mt[st.panels];
+          for (let j = 0; j < k; j++) {
+            const s0 = 0.08 + j * (pw + gap);
+            this.mould(B, fr, PROF.bolect, O(h0, s0), A3, UP, N3, pw);
+            this.mould(B, fr, PROF.bolect, O(h1 - 0.034, s0), A3, UP, N3, pw);
+            this.mould(B, fr, PROF.bolect, O(h0, s0 + 0.034), UP, A3.map((q) => -q), N3, h1 - h0);
+            this.mould(B, fr, PROF.bolect, O(h0, s0 + pw), UP, A3.map((q) => -q), N3, h1 - h0);
+            // The raised field inside the frame.
+            const fc = O((h0 + h1) / 2, s0 + pw / 2);
+            this.put(B, this.kit.box(pw - 0.13, h1 - h0 - 0.13, 0.024), Mt[st.low], fc[0], fc[1], fc[2], 0, -ang, 0);
+          }
+        }
       }
       if (trim && crown && st.crown) {
-        const len = L * M, cx = (a[0] + b[0]) / 2 * M + nx * 0.012, cz = (a[1] + b[1]) / 2 * M + ny * 0.012, ct = top * M;
-        const strip = (h0, h1, d, mat) => this.put(B, this.kit.box(len, h1 - h0, d), mat, cx + nx * d / 2, (h0 + h1) / 2, cz + ny * d / 2, 0, -ang, 0);
-        strip(ct - 0.32, ct - 0.18, 0.06, Mt[st.crown]);
-        strip(ct - 0.18, ct, 0.12, Mt[st.crown]);
+        const A3 = [Math.cos(ang), 0, Math.sin(ang)];
+        this.mould(B, Mt[st.crown], st.cornice === 'small' ? PROF.cove : PROF.cornice, [a[0] * M + nx * 0.003, top * M - (st.cornice === 'small' ? 0.16 : 0.4), a[1] * M + ny * 0.003], A3, [0, 1, 0], [nx, 0, ny], L * M);
       }
     }
 
@@ -1396,10 +1539,50 @@
         g2.setAttribute('uv', new THREE.BufferAttribute(U, 2));
         // (x, y) -> (x, h, y) turns the shape's winding over: it already faces down.
         g2.setIndex(new THREE.BufferAttribute(geo.index.array.slice(), 1));
+
         geo.dispose();
         const mesh = new THREE.Mesh(g2, mat);
         mesh.castShadow = true; mesh.receiveShadow = true;
         this.scene.add(mesh);
+        // The lobby's coffers are cut deep: a grid of moulded beams under the painted ceiling, on the
+        // lines of the painted coffers (every 1.6 m), each with an ovolo along both lower arrises and a
+        // gilt bead; a boss where they cross. They stop short of the holes the roof has let through.
+        if (h === H.CL) {
+          const step = 64, deep = 0.2, wide = 0.24, Y = h * M;
+          const blocked = (x0, y0, x1, y1) => this.holes.some((ho) => x1 > ho.x0 - 10 && x0 < ho.x1 + 10 && y1 > ho.y0 - 10 && y0 < ho.y1 + 10);
+          const beam = (x0, y0, x1, y1) => {
+            const alongX = Math.abs(x1 - x0) > Math.abs(y1 - y0), L = (alongX ? x1 - x0 : y1 - y0) * M;
+            const A = alongX ? [1, 0, 0] : [0, 0, 1], S = alongX ? [0, 0, 1] : [1, 0, 0];
+            const mx = (x0 + x1) / 2 * M, mz = (y0 + y1) / 2 * M;
+            this.put(B, alongX ? this.kit.box(L, deep, wide) : this.kit.box(wide, deep, L), Mt.plasterCream, mx, Y - deep / 2, mz);
+            for (const e of [-1, 1]) {
+              const side = S.map((q) => q * e);
+              const O = [x0 * M + side[0] * wide / 2, Y - deep, y0 * M + side[2] * wide / 2];
+              this.mould(B, Mt.gilt, [[0, 0], [0.006, 0], [0.016, 0.006], [0.022, 0.016], [0.022, 0.024], [0.012, 0.034], [0, 0.036]], O, A, [0, 1, 0], side, L);
+            }
+            this.put(B, alongX ? this.kit.box(L, 0.012, 0.04) : this.kit.box(0.04, 0.012, L), Mt.gilt, mx, Y - deep - 0.006, mz);
+          };
+          const gx0 = Math.ceil((c.x0 + 8) / step) * step, gy0 = Math.ceil((c.y0 + 8) / step) * step;
+          for (let y = gy0; y < c.y1 - 8; y += step) {
+            let run = null;
+            for (let x = c.x0; x < c.x1; x += step / 4) {
+              const ok = !blocked(x, y - 6, x + step / 4, y + 6);
+              if (ok && run === null) run = x;
+              if ((!ok || x + step / 4 >= c.x1) && run !== null) { const e = ok ? c.x1 : x; if (e - run > 20) beam(run, y, e, y); run = null; }
+            }
+          }
+          for (let x = gx0; x < c.x1 - 8; x += step) {
+            let run = null;
+            for (let y = c.y0; y < c.y1; y += step / 4) {
+              const ok = !blocked(x - 6, y, x + 6, y + step / 4);
+              if (ok && run === null) run = y;
+              if ((!ok || y + step / 4 >= c.y1) && run !== null) { const e = ok ? c.y1 : y; if (e - run > 20) beam(x, run, x, e); run = null; }
+            }
+          }
+          const boss = this.lathe([[0.09, 0], [0.085, 0.012], [0.06, 0.03], [0.03, 0.045], [0, 0.05]], 16);
+          boss.rotateX(Math.PI);
+          for (let y = gy0; y < c.y1 - 8; y += step) for (let x = gx0; x < c.x1 - 8; x += step) if (!blocked(x - 8, y - 8, x + 8, y + 8)) this.put(B, boss, Mt.gilt, x * M, Y - deep - 0.012, y * M);
+        }
         // Missing tiles in the suspended ceilings: black voids with cables hanging out.
         if (mat === Mt.ceilTile || mat === Mt.black) {
           const r = RH.rng(Math.round(c.x0 * 7 + c.y0 * 3));
@@ -1469,7 +1652,7 @@
         if (o.kind === 'ledge') continue;
         const b = o.bbox, room = this.roomAt(o.x, o.y);
         const top = o.kind === 'stage' ? Mt.stageBoards : room === 'screen2' ? Mt.carpet2 : room === 'stairs1' ? Mt.lino : Mt.carpet;
-        this.put(B, flatQuad(THREE, b[0], b[1], b[2], b[3], o.height, o.kind === 'stage' ? 3 : 2.4), top, 0, 0, 0);
+        this.put(B, flatQuad(THREE, b[0], b[1], b[2], b[3], o.height, o.kind === 'stage' ? 1.6 : top === Mt.lino ? 2.4 : 4.4), top, 0, 0, 0);
         const pts = o.pts;
         for (let i = 0; i < 4; i++) {
           const p = pts[i], q = pts[(i + 1) % 4], L = Math.hypot(q[0] - p[0], q[1] - p[1]);
@@ -1917,7 +2100,7 @@
       const THREE = this.THREE, Mt = this.M, B = this.B, G = this.G, b = this.data.balcony;
       const x0 = -620, x1 = 620;
       // Deck: carpet on top, plaster soffit underneath with recessed downlights, a deep moulded fascia.
-      this.put(B, flatQuad(THREE, x0, b.n, x1, b.s, b.top, 2.4), Mt.carpet, 0, 0, 0);
+      this.put(B, flatQuad(THREE, x0, b.n, x1, b.s, b.top, 4.4), Mt.carpet, 0, 0, 0);
       this.put(B, flatQuad(THREE, x0, b.n, x1, b.s, b.base, 1.5, true), Mt.plasterCeil, 0, 0, 0);
       this.put(B, wallQuad(THREE, x1, b.s, x0, b.s, b.base - 2, b.top, 1), Mt.plasterCream, 0, 0, 0);
       this.cube(B, Mt.gilt, 0, b.s + 2, b.base - 6, 1240, 5, 6);
