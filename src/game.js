@@ -5,6 +5,7 @@
   // Versions: a big update moves the first number, a feature the second, a fix the third.
   // Each entry: version, a short title, then a few very short lines. Newest first.
   RH.CHANGELOG = [
+    ['4.1', 'New minimap, lighter online', ['Minimap rebuilt: square, closer, turns with you', 'Fighters show on it only nearby, or when they give themselves away', 'Online matches send a quarter of the data', 'Fighters and the Leader off screen cost nothing to draw', 'New loading stills that keep turning while the game loads', 'Wider, roomier updates list']],
     ['4.0', 'Jetpack & sky loot', ['New: jetpack. Hold jump in the air, 30 s of fuel', 'Flyers show on the map, shots from the air hit 25% softer and stray more', 'Strong guns lie on roofs and wagons: reach them with Spring Boots or a jetpack', 'Threat switch only shows on its own map', 'Updates list (this)', 'Fix: no more beeping after a crash']],
     ['3.8', 'Balance, dash, Leader wave 4', ['SMG stronger, one-shot guns softer', 'Smoother dash', 'Leader: real leap, 4th wave with quake and fissure', 'Bots in online rooms', 'Leader and Yard on/off', 'Yaraskyeet: launch yourself, throw the Leader', 'Fix: jet sound after a crash']],
     ['3.7', 'Spring Boots', ['New: Spring Boots, one air jump', '5% less damage on all guns', 'Shots stop at walls', 'Higher jump']],
@@ -156,7 +157,7 @@
       names = mode === '1p' ? game.players.map((p) => (p.id === 0 ? 'You' : botCount === 1 ? 'Bot' : 'Bot ' + p.id))
         : cfg.names ? cfg.names.slice(0, count) : ['Bot', 'Bot'];
       resetNet();
-      if (mode === 'host') for (const p of game.players) if (p.id && !bots[p.id]) remote.by[p.id] = { q: [], last: 0, heard: 0, ack: 0 };
+      if (mode === 'host') for (const p of game.players) if (p.id && !bots[p.id]) remote.by[p.id] = { q: [], last: 0, heard: 0, ack: 0, k: 0 };
       view.reset();
       hud.setup(viewIds().map((id) => ({ id, name: names[id], swapKey: touch.enabled ? 'USE' : 'E', switchKey: 'Q', touch: touch.enabled, switchNote: touch.enabled ? 'tap SWITCH to change gun' : '' })));
       buildScore();
@@ -644,11 +645,17 @@
     const INTERP = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'walk', 'low'];
     // remote.by[seat]: the controls queue of the guest in that seat (host only).
     const remote = { by: {} };
-    const guest = { hist: [], seq: 0, snaps: [], events: [], latest: null, err: [0, 0, 0], was: false, view: null };
+    const guest = { hist: [], seq: 0, snaps: [], events: [], latest: null, err: [0, 0, 0], was: false, view: null, ring: [], snapN: 0 };
     let outbox = [], sendT = 0;
+    // Snapshots are numbered (the count never restarts while the page is open) and the last SNAP_KEEP kept on
+    // both sides: the host sends a guest only what changed since the newest one that guest confirmed (k in its
+    // controls), and the guest rebuilds the full snapshot from its copy of that one.
+    const SNAP_KEEP = 64, snapHist = new Array(SNAP_KEEP);
+    let snapNo = 0;
     function resetNet() {
       remote.by = {};
       guest.hist.length = 0; guest.snaps.length = 0; guest.events.length = 0; guest.latest = null;
+      guest.ring = []; guest.snapN = 0;
       guest.err = [0, 0, 0]; guest.was = false; guest.view = null;
       outbox = []; sendT = 0;
     }
@@ -674,7 +681,7 @@
     function guestStep(dt) {
       const p = game.players[mySeat], inp = p.input;
       if (screen === 'play') humanInput(mySeat, dt); else quietInput(inp);
-      const r = { s: ++guest.seq, dt, a: inp.aim, p: inp.pitch, mx: inp.mx, my: inp.my, b: RH.packButtons(inp), vt: guest.view };
+      const r = { s: ++guest.seq, dt, a: inp.aim, p: inp.pitch, mx: inp.mx, my: inp.my, b: RH.packButtons(inp), vt: guest.view, k: guest.snapN };
       guest.hist.push(r);
       if (guest.hist.length > 300) guest.hist.shift();
       // The fast channel can drop a report, so each one also carries the buttons of the three
@@ -759,6 +766,8 @@
           const missed = Math.min(m.s - r.last - 1, 3);
           if (r.last && Array.isArray(m.h)) for (let k = 0; k < missed; k++) m.b |= (m.h[k] | 0) & EDGES;
           r.last = m.s; r.heard = performance.now(); r.q.push(m);
+          // The newest snapshot this guest holds (0: none yet, or it has just started over).
+          r.k = typeof m.k === 'number' ? m.k : 0;
         }
         else if (m.t === 'rematch' && mode === 'host' && game.over) startHosted();
         else if (m.t === 'hello') guestHello(seat, cleanName(m.name));
@@ -770,7 +779,7 @@
             show('play');
             lock();
           });
-        } else if (m.t === 'st' && mode === 'guest') guest.latest = m;
+        } else if ((m.t === 'st' || m.t === 'sd') && mode === 'guest') guestSnapshot(m);
         else if (m.t === 'ev' && mode === 'guest') {
           for (const e of m.e) if (!(e.id === mySeat && OWN.has(e.type))) guest.events.push(e);
           if (guest.events.length > 600) guest.events.splice(0, guest.events.length - 600);
@@ -784,6 +793,40 @@
           shown = '';
         }
       }
+    }
+
+    // Host: one snapshot for every guest, each sent as the change from the newest one that guest has.
+    function hostSnapshot() {
+      const n = ++snapNo;
+      // Exactly what arrives at the other end (numbers rounded, Infinity as null): diffs are taken on this.
+      const s = JSON.parse(JSON.stringify(RH.netSnapshot(game, game.players.map((p) => (remote.by[p.id] ? remote.by[p.id].ack : 0)))));
+      snapHist[n % SNAP_KEEP] = { n, s };
+      for (const g of link.guests) {
+        if (!g.open) continue;
+        const r = remote.by[g.seat], k = r ? r.k : 0, base = k > 0 && n - k < SNAP_KEEP ? snapHist[k % SNAP_KEEP] : null;
+        if (base && base.n === k) link.send({ t: 'sd', n, b: k, d: RH.netDiff(base.s, s) || 0 }, false, g.seat);
+        else link.send(Object.assign({ n }, s), false, g.seat);
+      }
+    }
+
+    // Guest: a snapshot in, whole ('st') or as a change ('sd') from one it already holds.
+    function guestSnapshot(m) {
+      // A host from before numbered snapshots: take it as it is.
+      if (typeof m.n !== 'number') { guest.latest = m; return; }
+      // The fast channel can deliver out of order: one older than what is already in is stale.
+      const n = m.n;
+      if (n <= guest.snapN) return;
+      let s;
+      if (m.t === 'sd') {
+        const base = guest.ring[m.b % SNAP_KEEP];
+        // Its base is gone (it can only be very old): the next one, on a newer base, will do.
+        if (!base || base.n !== m.b) return;
+        s = RH.netPatch(base.s, m.d);
+      } else { s = m; delete s.n; }
+      guest.ring[n % SNAP_KEEP] = { n, s };
+      guest.snapN = n;
+      // The match takes its own copy: the kept one must stay exactly as the host has it.
+      guest.latest = JSON.parse(JSON.stringify(s));
     }
 
     // ---- host: the room and the match ----
@@ -914,7 +957,7 @@
       if (mode === 'host' && link) {
         if (events.length) link.send({ t: 'ev', e: events }, true);
         sendT += real;
-        if (sendT >= 1 / 30) { sendT = Math.min(sendT - 1 / 30, 1 / 30); link.send(RH.netSnapshot(game, game.players.map((p) => (remote.by[p.id] ? remote.by[p.id].ack : 0)))); }
+        if (sendT >= 1 / 30) { sendT = Math.min(sendT - 1 / 30, 1 / 30); hostSnapshot(); }
       }
       if (game.over && (screen === 'play' || (online() && screen === 'pause'))) {
         overAt += real;
@@ -1190,6 +1233,7 @@
     // Updates: the version in the corner, and the list behind it. A dot marks a version not yet opened.
     $('version').textContent = RH.VERSION;
     $('loglist').innerHTML = RH.CHANGELOG.map(([v, title, items]) => `<li><b>v${v}</b><span>${title}</span><ul>${items.map((t) => `<li>${t}</li>`).join('')}</ul></li>`).join('');
+    $('logsub').innerHTML = `Now on <b>${RH.VERSION}</b> · ${RH.CHANGELOG.length} releases`;
     if (store.get('seen') !== RH.VERSION) $('logbtn').classList.add('new');
     $('logbtn').addEventListener('click', () => { openSheet('changelog'); store.set('seen', RH.VERSION); $('logbtn').classList.remove('new'); });
     const SHEET_BTN = { settings: 'setbtn', controls: 'ctlbtn', changelog: 'logbtn' };

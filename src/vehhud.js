@@ -131,58 +131,56 @@
   };
 
   // Plan: machines, missiles in the air and the strike ring.
-  const origPlan = H.plan;
-  H.plan = function (pane, game, me, foe) {
-    origPlan.call(this, pane, game, me, foe);
+  RH.Hud.layers.push(function (pane, game, me, g) {
     if (!game.vehicles || !game.vehicles.length) return;
-    const g = pane.g, a = this.arena;
-    const k = Math.min(264 / a.w, 165 / a.h);
-    g.save();
-    g.translate(132, 82.5);
+    const P = this._vp || (this._vp = {}), Q = this._vq || (this._vq = {});
     for (const v of game.vehicles) {
       const own = v.side === (me.id & 1) || v.driver === me.id;
       // Your side's machines always; the enemy's only when they are moving or just fired.
       const seen = own || (v.driver >= 0 && (Math.abs(v.speed) > 60 || game.time - v.fired < 2)) || !v.alive;
       if (!seen) continue;
-      const x = RH.clamp(v.x * k, -130, 130), y = RH.clamp(v.y * k, -80, 80);
+      this.mapXY(pane, v.x, v.y, P);
+      if (!v.alive && !this.mapIn(P, 4)) continue;
+      this.mapEdge(P, 7);
       g.save();
-      g.translate(x, y);
-      g.rotate(v.yaw || 0);
+      g.translate(P.x, P.y);
+      g.rotate(this.mapAngle(pane, v.yaw || 0));
       g.globalAlpha = v.alive ? 1 : 0.35;
       g.fillStyle = v.driver === me.id ? '#ffffff' : RH.TEAM[v.side] ? RH.TEAM[v.side].main : '#aaa';
       g.strokeStyle = '#0c0a09';
       g.lineWidth = 1.5;
       g.beginPath();
-      if (v.kind === 'jet') { g.moveTo(7, 0); g.lineTo(-5, -6); g.lineTo(-3, 0); g.lineTo(-5, 6); g.closePath(); }
-      else if (v.kind === 'drone') { g.arc(0, 0, 3, 0, TAU); }
-      else if (v.kind === 'tel') { g.rect(-7, -2.5, 14, 5); }
-      else { g.rect(-5, -3.5, 10, 7); g.moveTo(0, 0); g.lineTo(8 * Math.cos(v.tur || 0), 8 * Math.sin(v.tur || 0)); }
+      if (v.kind === 'jet') { g.moveTo(8, 0); g.lineTo(-6, -7); g.lineTo(-3, 0); g.lineTo(-6, 7); g.closePath(); }
+      else if (v.kind === 'drone') { g.arc(0, 0, 3.5, 0, TAU); }
+      else if (v.kind === 'tel') { g.rect(-8, -3, 16, 6); }
+      else { g.rect(-6, -4, 12, 8); g.moveTo(0, 0); g.lineTo(9 * Math.cos(v.tur || 0), 9 * Math.sin(v.tur || 0)); }
       g.stroke(); g.fill();
       g.restore();
     }
     g.globalAlpha = 1;
     for (const o of game.ord || []) {
       if (o.type === 'icbm') {
+        this.mapXY(pane, o.tx, o.ty, P);
         g.strokeStyle = RED; g.lineWidth = 2;
-        const r = (RH.ORD.icbm.r || 660) * k;
-        g.beginPath(); g.arc(o.tx * k, o.ty * k, Math.max(4, r), 0, TAU); g.stroke();
-        g.fillStyle = '#fff';
-        g.fillRect(RH.clamp(o.x * k, -130, 130) - 2, RH.clamp(o.y * k, -80, 80) - 2, 4, 4);
+        g.beginPath(); g.arc(P.x, P.y, Math.max(4, this.mapLen(pane, RH.ORD.icbm.r || 660)), 0, TAU); g.stroke();
+        this.mapXY(pane, o.x, o.y, P); this.mapEdge(P, 3);
+        g.fillStyle = '#fff'; g.fillRect(P.x - 2, P.y - 2, 4, 4);
       } else if (o.type === 'aam' || o.type === 'bomb') {
-        g.fillStyle = '#ffd27a';
-        g.fillRect(RH.clamp(o.x * k, -130, 130) - 1.5, RH.clamp(o.y * k, -80, 80) - 1.5, 3, 3);
+        this.mapXY(pane, o.x, o.y, P);
+        if (!this.mapIn(P, 2)) continue;
+        g.fillStyle = '#ffd27a'; g.fillRect(P.x - 1.5, P.y - 1.5, 3, 3);
       }
     }
     const myV = me.veh >= 0 ? game.vehicles[me.veh] : null;
     if (myV && myV.kind === 'tel' && myV.mode) {
+      this.mapXY(pane, myV.tx, myV.ty, P); this.mapXY(pane, myV.x, myV.y, Q);
       g.strokeStyle = GREEN; g.lineWidth = 1.5;
-      g.beginPath(); g.arc(myV.tx * k, myV.ty * k, Math.max(4, RH.ORD.icbm.r * k), 0, TAU); g.stroke();
+      g.beginPath(); g.arc(P.x, P.y, Math.max(4, this.mapLen(pane, RH.ORD.icbm.r)), 0, TAU); g.stroke();
       g.setLineDash([3, 3]);
-      g.beginPath(); g.moveTo(myV.x * k, myV.y * k); g.lineTo(myV.tx * k, myV.ty * k); g.stroke();
+      g.beginPath(); g.moveTo(Q.x, Q.y); g.lineTo(P.x, P.y); g.stroke();
       g.setLineDash([]);
     }
-    g.restore();
-  };
+  });
 
   // ---- Helpers --------------------------------------------------------------------------------
   const V3 = (c) => (c.tmp3 || (c.tmp3 = new c.view.THREE.Vector3()));

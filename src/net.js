@@ -354,10 +354,41 @@
     if (s.pets && game.petUnpack) game.petUnpack(s.pets);
   }
 
+  // Only what changed: the host sends each guest the difference between this snapshot and the newest one that
+  // guest has confirmed, and the guest rebuilds the whole snapshot from its own copy of that one. Most fields
+  // (weapons, crates, scores, standing machines) hold still from one snapshot to the next, so a typical message
+  // shrinks to a quarter or less and fits in one network packet, where a lost piece no longer loses the lot.
+  // Both sides work on the JSON form (what actually travels), so the rebuilt snapshot is the same, value for value.
+  // A difference is [value] for a replaced value, or an object of the keys (array indexes) that changed inside.
+  function diff(a, b) {
+    if (a === b) return undefined;
+    if (a && b && typeof a === 'object' && typeof b === 'object') {
+      const arr = Array.isArray(a);
+      if (arr === Array.isArray(b) && (!arr || a.length === b.length)) {
+        if (!arr) for (const k in a) if (!(k in b)) return [b];
+        let out = null;
+        for (const k in b) {
+          const d = diff(a[k], b[k]);
+          if (d !== undefined) (out || (out = {}))[k] = d;
+        }
+        return out || undefined;
+      }
+    }
+    return [b];
+  }
+  // The other way: base with difference d laid over it. base is not changed (untouched parts are shared).
+  function patch(a, d) {
+    if (!d) return a;
+    if (Array.isArray(d)) return d[0];
+    const o = Array.isArray(a) ? a.slice() : Object.assign({}, a);
+    for (const k in d) o[k] = patch(a[k], d[k]);
+    return o;
+  }
+
   // Guest controls: buttons packed into one number.
   const BUTTONS = ['fire', 'ads', 'dash', 'jump', 'swap', 'reload', 'cycle', 'slot1', 'slot2', 'stance'];
   const packButtons = (inp) => BUTTONS.reduce((n, k, i) => n | (inp[k] ? 1 << i : 0), 0);
   const unpackButtons = (n, inp) => { BUTTONS.forEach((k, i) => { inp[k] = !!(n & (1 << i)); }); return inp; };
 
-  Object.assign(RH, { NetLink: Link, Lobby, netSnapshot: snapshot, netApply: applySnapshot, NET_MOVE_KEYS: MOVE_KEYS, packButtons, unpackButtons });
+  Object.assign(RH, { NetLink: Link, Lobby, netSnapshot: snapshot, netApply: applySnapshot, netDiff: diff, netPatch: patch, NET_MOVE_KEYS: MOVE_KEYS, packButtons, unpackButtons });
 })(globalThis.RH = globalThis.RH || {});
