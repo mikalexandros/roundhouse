@@ -206,7 +206,8 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
 .mode .live::before { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 7px 1px 0; border-radius: 50%; background: var(--amber); animation: blink 1.6s infinite; }
 #online .count { position: absolute; left: calc(100% + 14px); top: 50%; transform: translateY(-50%); padding: 4px 8px 3px; background: var(--amber); color: var(--ink); font: 700 13px/1 var(--ui); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
 
-.opts { display: flex; flex-wrap: wrap; gap: 14px 40px; animation: rise .5s .4s var(--ease) both; }
+.opts { display: grid; grid-template-columns: repeat(2, max-content); gap: 8px 44px; animation: rise .5s .4s var(--ease) both; }
+.opts .seg > span { min-width: 4.6em; }
 .seg { display: flex; align-items: center; gap: 2px; }
 .seg > span { margin-right: 12px; font: 600 13px/1 var(--ui); letter-spacing: .2em; text-transform: uppercase; color: var(--dim); }
 .seg button { position: relative; padding: 8px 10px 9px; font: 700 17px/1 var(--ui); letter-spacing: .05em; text-transform: uppercase; color: rgba(238, 232, 218, .6); transition: color .15s; }
@@ -316,8 +317,27 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
 .tog:hover svg { transform: translateY(-1px) rotate(-4deg); }
 .tog::before { content: ""; position: absolute; left: 8px; top: 50%; width: 23px; height: 2px; background: var(--signal); transform: rotate(-38deg) scaleX(0); transition: transform .2s var(--ease); pointer-events: none; }
 .tog[aria-pressed="false"]::before { transform: rotate(-38deg) scaleX(1); }
-.tog.na { opacity: .42; }
-.tog.na:hover { opacity: .75; }
+.tog em { font-style: normal; margin-left: 4px; padding: 2px 5px 1px; font-size: 11px; letter-spacing: .12em; background: var(--amber); color: var(--ink); }
+.tog[aria-pressed="false"] em { background: transparent; color: var(--dim); box-shadow: inset 0 0 0 1px var(--faint); }
+.tog[aria-pressed="true"] em::before { content: "On"; }
+.tog[aria-pressed="false"] em::before { content: "Off"; }
+.seg.threats[hidden], .tog[hidden] { display: none; }
+/* Changelog: a small button in the top corner, and a compact list of versions. */
+#logbtn { position: absolute; top: clamp(14px, 3vh, 30px); right: clamp(14px, 3vw, 40px); z-index: 2; display: flex; align-items: center; gap: 8px; padding: 7px 10px 7px 8px; font: 700 13px/1 var(--ui); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); background: rgba(12, 11, 10, .55); box-shadow: inset 0 0 0 1px var(--faint); transition: color .15s, box-shadow .15s; animation: fade .6s .6s both; }
+#logbtn svg { width: 18px; height: 18px; color: var(--amber); }
+#logbtn:hover { color: var(--paper); box-shadow: inset 0 0 0 1px var(--amber); }
+#logbtn.new::after { content: ""; position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--signal); }
+.panel.log { width: min(420px, 100%); padding: 22px 24px 18px; }
+.panel.log h2 { font-size: 34px; }
+.log ol { list-style: none; margin: 14px 0 0; padding: 0 6px 0 0; max-height: min(62vh, 560px); overflow-y: auto; }
+.log li { padding: 9px 0; border-top: 1px solid rgba(238, 232, 218, .08); }
+.log li:first-child { border-top: 0; }
+.log li > b { display: inline-block; min-width: 3.6em; font: 800 15px/1 var(--ui); color: var(--amber); letter-spacing: .04em; }
+.log li > span { font: 700 14px/1.2 var(--ui); letter-spacing: .04em; text-transform: uppercase; color: var(--paper); }
+.log li:first-child > b { color: var(--signal); }
+.log ul { margin: 5px 0 0 3.6em; padding: 0; list-style: none; font: 500 14px/1.35 var(--ui); color: rgba(238, 232, 218, .72); }
+.log ul li { padding: 0 0 0 .9em; border: 0; text-indent: -.9em; }
+.log ul li::before { content: "– "; color: var(--faint); }
 /* Bots in an online room: an open seat can be filled with one, a bot's seat emptied again. */
 .roster li .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .roster li.bot { color: rgba(238, 232, 218, .85); }
@@ -398,7 +418,7 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
   h1 { font-size: 12vw; }
   .wheel { width: 9vw; }
   .modes { margin: 4vh 0; }
-  .opts { gap: 10px 24px; }
+  .opts { gap: 6px 24px; grid-template-columns: max-content; }
 }
 
 @media (max-width: 720px) {
@@ -549,6 +569,7 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
 </svg>
 <div id="menu" class="screen">
   <div class="shade"></div>
+  <button type="button" id="logbtn" aria-label="What's new"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 3.5h9l4 4v13H6z M15 3.5v4h4 M9 11h7 M9 14.5h7 M9 18h4"/></svg><span id="version"></span></button>
   <header style="position: relative">
     <div class="brand">
       <svg class="wheel" viewBox="0 0 100 100" aria-hidden="true">
@@ -581,15 +602,15 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
         <button type="button" data-bots="3">3</button>
       </div>
       <div class="seg" role="group" aria-label="Bot difficulty">
-        <span>Bot</span>
+        <span>Level</span>
         <button type="button" data-skill="easy">Easy</button>
         <button type="button" data-skill="normal">Normal</button>
         <button type="button" data-skill="hard">Hard</button>
       </div>
-      <div class="seg threats" role="group" aria-label="Threats: switch the Leader and the yard's traps on or off">
-        <span>Threats</span>
-        <button type="button" class="tog" data-threat="leader" title="The Leader: the statue on the Army base wakes up and fights"><svg><use href="#i-leader"/></svg>Leader</button>
-        <button type="button" class="tog" data-threat="hazards" title="The yard: the Roundhouse sheds slates, vents steam, swings hooks and sends crates after you"><svg><use href="#i-yard"/></svg>Yard</button>
+      <div class="seg threats" role="group" aria-label="This map's threat: on or off">
+        <span>Threat</span>
+        <button type="button" class="tog" data-threat="leader" title="The Leader: the statue wakes up and fights"><svg><use href="#i-leader"/></svg>Leader<em></em></button>
+        <button type="button" class="tog" data-threat="hazards" title="The yard: slates, steam, hooks and crates come after you"><svg><use href="#i-yard"/></svg>Yard<em></em></button>
       </div>
     </div>
     <p id="notice" role="status" hidden></p>
@@ -611,6 +632,14 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
     <label class="pick"><span>Volume</span><input type="range" class="vol" min="0" max="100" step="1" value="80" aria-label="Volume"></label>
     <label class="pick"><span>Field of view</span><input type="range" class="fovset" min="80" max="120" step="1" value="100" aria-label="Field of view"></label>
     <div class="seg" role="group" aria-label="Graphics quality"><span>Quality</span><button type="button" data-gfx="auto">Auto</button><button type="button" data-gfx="low">Low</button><button type="button" data-gfx="medium">Medium</button><button type="button" data-gfx="high">High</button></div>
+  </div>
+</div>
+
+<div id="changelog" class="screen sheet" hidden>
+  <div class="panel log" role="dialog" aria-label="Updates">
+    <button type="button" class="x" data-close>Close</button>
+    <h2>Updates</h2>
+    <ol id="loglist"></ol>
   </div>
 </div>
 
@@ -688,10 +717,10 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
       <button type="button" data-seats="3">3</button>
       <button type="button" data-seats="4">4</button>
     </div>
-    <div class="seg threats" style="--i:3" role="group" aria-label="Threats: switch the Leader and the yard's traps on or off">
-      <span>Threats</span>
-      <button type="button" class="tog" data-threat="leader" title="The Leader: the statue on the Army base wakes up and fights"><svg><use href="#i-leader"/></svg>Leader</button>
-      <button type="button" class="tog" data-threat="hazards" title="The yard: the Roundhouse sheds slates, vents steam, swings hooks and sends crates after you"><svg><use href="#i-yard"/></svg>Yard</button>
+    <div class="seg threats" style="--i:3" role="group" aria-label="This map's threat: on or off">
+      <span>Threat</span>
+      <button type="button" class="tog" data-threat="leader" title="The Leader: the statue wakes up and fights"><svg><use href="#i-leader"/></svg>Leader<em></em></button>
+      <button type="button" class="tog" data-threat="hazards" title="The yard: slates, steam, hooks and crates come after you"><svg><use href="#i-yard"/></svg>Yard<em></em></button>
     </div>
 
     <div class="actions" id="netactions" style="--i:4"><button type="button" class="btn go" id="quick">Quick match</button><button type="button" class="btn" id="host">Host a room</button></div>
@@ -1064,6 +1093,12 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     const dF = dash && speed > 0.05 ? fwd / speed : 0, dS = dash && speed > 0.05 ? side / speed : 0;
     d.lean = clamp(fwd, -1, 1.4) * 0.22 * (dash ? 0.4 : 1) + dash * 0.24 * dF;
     d.roll = clamp(side, -1.4, 1.4) * 0.07 * (dash ? 0.5 : 1) + dash * 0.1 * dS;
+    // Jetpack burning: a hero's lean into the flight (more the faster forward), a bank into a turn, and
+    // the legs hanging with a slow scissor kick on the fuel's own clock (the same on every screen).
+    d.jet = p.jetOn ? 1 : 0;
+    d.jetT = p.jet || 0;
+    d.lean += d.jet * (0.1 + 0.26 * clamp(fwd, 0, 1.3));
+    d.roll += d.jet * 0.2 * clamp(side, -1, 1);
     d.ads = p.ads || 0;
     d.recoil = p.recoil || 0;
     const type = RH.heldType ? RH.heldType(p) : 'pistol';
@@ -1273,6 +1308,15 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       fR = fR * (1 - d.air) + side * 5 * d.air;
       fZ = fZ * (1 - d.air) + Math.max(1.5, tuck) * d.air;
       toePitch = toePitch * (1 - d.air) + 0.35 * d.air;
+    }
+    // Flying on a jetpack: legs long and together, trailing back with speed, toes pointed, kicking slowly.
+    const jk = (d.jet || 0) * d.air;
+    if (jk > 0) {
+      const w = (d.jetT || 0) * 9 + (side > 0 ? Math.PI : 0), back = clamp(d.fwd || 0, -0.5, 1.3);
+      fF += (-2.5 - 6 * back + Math.sin(w) * 3 - fF) * jk;
+      fR += (side * 3.6 - fR) * jk;
+      fZ += (3 + 2 * back + 1.6 * Math.cos(w) - fZ) * jk;
+      toePitch += (0.95 - toePitch) * jk;
     }
     // Rolling over the ball of the foot: lift the ankle (and pull it back) so the toe stays planted.
     // The ankle arcs up and forwards round the toe as the heel peels off.
@@ -1990,13 +2034,13 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { W, H, PLAYER_R, CELL, KINDS, buildArena: build, roofsOf, roofTop, deckObstacles, onDeck, pitPush, makeRect, makeCircle, eachSide, eachCopy });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.137)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.136)</script>
 <script>
 // The loot rotation: which guns turn up in a match, and where. Runs in the background; there is no setting.
 //
 // Every match draws its own roster:
 //   - the core guns (SMG, AR, shotgun, rifle) are always in it, the backbone of every match;
-//   - casual extras, picked at random (two or three of launcher / Fles-Beng / Booget Bomb / Spring Boots,
+//   - casual extras, picked at random (two or three of launcher / Fles-Beng / Booget Bomb / Spring Boots / jetpack,
 //     the last not a gun but one big double jump, see src/sim.js);
 //   - specials, picked at random (two to four of ray gun / Stay Connected / Karel / Yaraskyeet / Smile Dog,
 //     the last not a gun at all but a dog at heel for 40 s, see src/smile.js);
@@ -2019,7 +2063,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
 
   const TIERS = {
     core: ['smg', 'ar', 'shotgun', 'rifle'],
-    casual: ['launcher', 'bottle', 'boogie', 'boots'],
+    casual: ['launcher', 'bottle', 'boogie', 'boots', 'jetpack'],
     special: ['ray', 'stay', 'meeuw', 'yeet', 'smile'],
     legend: ['bone'],
   };
@@ -2143,7 +2187,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.ROTATION_TIERS = TIERS;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.149, "Loading the rules")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.148, "Loading the rules")</script>
 <script>
 // The match itself: players, weapons, projectiles, pickups and the turntable.
 // No DOM here so matches can run headless. Units: 40 = 1 metre. z is up.
@@ -2188,11 +2232,17 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     meeuw:    { name: 'Karel', dmg: 21.85, rate: 0.5, speed: 3100, pellets: 1, ammo: 6, life: 2.4, kick: 1.6, value: 4.3, ideal: 520, hold: 15, gravity: 100, hip: 0.006, aim: 0.002, move: 0.02, bloom: 0, punch: 0.05, drift: 0.008, zoom: 0.78, adsTime: 0.16, adsMove: 0.6, head: 1.4, draw: 0.55 },
     knol:     { name: 'Knol-powerblast', dmg: 74, rate: 8, hitRate: 5, speed: 2300, pellets: 1, ammo: Infinity, life: 1.8, kick: 4.6, value: 5, ideal: 420, rocket: true, charge: 0.45, splash: 70, radius: 160, hip: 0.006, aim: 0, move: 0.01, bloom: 0, punch: 0.17, drift: 0.02, zoom: 0.7, adsTime: 0.2, adsMove: 0.65 },
   };
-  const RESPAWN = { smg: 9, ar: 11, shotgun: 11, rifle: 14, launcher: 22, ray: 30, medkit: 16, knol: 20, stay: 30, bottle: 14, yeet: 34, boogie: 18, bone: 48, meeuw: 28, smile: 36, boots: 20 };
+  const RESPAWN = { jetpack: 26, smg: 9, ar: 11, shotgun: 11, rifle: 14, launcher: 22, ray: 30, medkit: 16, knol: 20, stay: 30, bottle: 14, yeet: 34, boogie: 18, bone: 48, meeuw: 28, smile: 36, boots: 20 };
   // Which gun lies on a weapon spot is decided by the match's loot rotation (src/rotation.js): a roster
   // drawn per match, mirrored spots stocked alike, guns that stay put for a few refills and then move on.
   // LOOT stays as the rough overall weights, for anyone reading them.
-  const LOOT = [['smg', 24], ['ar', 20], ['shotgun', 20], ['rifle', 15], ['launcher', 10], ['bottle', 12], ['boogie', 8], ['ray', 7], ['stay', 4], ['bone', 3], ['meeuw', 4], ['yeet', 3], ['smile', 3], ['boots', 8]];
+  const LOOT = [['smg', 24], ['ar', 20], ['shotgun', 20], ['rifle', 15], ['launcher', 10], ['bottle', 12], ['boogie', 8], ['ray', 7], ['stay', 4], ['bone', 3], ['meeuw', 4], ['yeet', 3], ['smile', 3], ['boots', 8], ['jetpack', 6]];
+  // Sky spots: loot on high tops (wall heads, roofs, wagons) that takes the Spring Boots or a jetpack to
+  // reach. They hold the strong end: what lies there is drawn from this list, both copies of a pair alike.
+  const SKY_LOOT = [['bone', 3], ['ray', 3], ['knol', 2], ['meeuw', 2], ['yeet', 1], ['stay', 1]];
+  // Jetpack: 30 s of burn, spent only while Space is held in the air. Flying is loud and shown on every
+  // map, shots from it stray more and hit for less, so the sky is a way round, not a safe perch.
+  const JET_FUEL = 30, JET_ACC = 1500, JET_CLIMB = 300, JET_DMG = 0.75, JET_SPREAD = 0.03;
   const BLIND_MAX = 3.2;
   // Two slots: each holds a weapon or nothing (nothing = the sidearm). p.weapon is the slot in hand.
   const heldType = (p) => (p.weapon ? p.weapon.type : 'pistol');
@@ -2467,6 +2517,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         if (k.loot) k.item = k.active ? this.rotation.fill(k) : this.rotation.groups[k.group].item;
       }
       this.nextPickupId = this.pickups.length;
+      this.placeSky(arena);
       // A map without a table keeps an idle one that never turns, so readers need no checks.
       this.turntable = { angle: 0, from: 0, to: 0, state: 'idle', t: arena.turntable ? arena.turntable.period : Infinity, turns: 0 };
       this.deck = RH.deckObstacles(arena, 0);
@@ -2477,7 +2528,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         swapHeld: false, dashHeld: false, jumpHeld: false, reloadHeld: false, cycleHeld: false, ads: 0, bloom: 0, punchP: 0, punchY: 0, shots: 0, reload: 0, pistolMag: 12, blaster: false, blastCool: 0, blastTotal: 8, rewarded: false, walk: 0, stride: 0, recoil: 0, flash: 0, lastHit: -9, shotAt: -9, input: blankInput(),
         fireHeld: false, fireBuf: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null, stun: 0, blind: 0, hand: 0, dance: 0, danceLen: 0, danceMove: 0, bone: 0, boneLen: 0,
         slots: [null, null], active: 0, switchAt: -9, slot1Held: false, slot2Held: false,
-        slow: 0, boost: 0, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fx1: 0, fy1: 0, lag: 0,
+        slow: 0, boost: 0, jet: 0, jetOn: false, jetPuff: 0, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fx1: 0, fy1: 0, lag: 0,
         veh: -1, chute: 0, chuteT: 0, seatT: 0, hitBy: -1, hitByT: -99,
         bleedT: 0, bleedBy: -1, bleedTick: 0,
         stance: 0, stanceDir: 1, stanceHeld: false, low: 0, stanceN: 0,
@@ -2497,12 +2548,60 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       if (this.sandbox) this.stockSandbox();
     }
 
+    // Sky spots: a few high tops on each side (copied to the other side like everything else) get a
+    // loot spot each, out of reach of a plain jump: up to 273 with the Spring Boots, any height with a jetpack.
+    placeSky(arena) {
+      const mirror = arena.symmetry === 'mirror', big = arena.w > 5000;
+      const copy = (q) => (mirror ? { x: -q.x, y: q.y, z: q.z } : { x: -q.x, y: -q.y, z: q.z });
+      const cands = [], roofs = arena.roofs || [];
+      const covered = (x, y, h, self) => arena.statics.some((o) => o !== self && !o.bound && (o.height || 0) > h - 4 &&
+        (o.circle ? RH.hypot(x - o.x, y - o.y) < o.r + 20 : RH.pointInPts(x, y, o.pts)));
+      for (const o of arena.statics) {
+        if (o.bound || o.side !== 0 || o.base > 0 || !(o.height > 100 && o.height <= 245)) continue;
+        if (o.circle ? o.r < 22 : Math.min(o.w, o.h) < 30) continue;
+        if (covered(o.x, o.y, o.height, o) || roofs.some((r) => RH.roofTop(r, o.x, o.y) !== null)) continue;
+        cands.push({ x: o.x, y: o.y, z: o.height, w: o.circle ? o.r * 2 : Math.min(o.w, o.h) });
+      }
+      for (const r of roofs) {
+        const x = r.x0 + (r.x1 - r.x0) * 0.3, y = r.h1 > r.h0 ? r.y1 - 4 : r.y0 + 4;
+        const z = RH.roofTop(r, x, y);
+        if (x < -20 && z !== null && z <= 255) cands.push({ x, y, z, w: 60 });
+      }
+      // Bigger, higher tops first, shuffled a little; spaced apart and clear of their own copy.
+      for (const c of cands) c.score = Math.min(c.w, 120) + c.z * 0.3 + this.rand() * 90;
+      cands.sort((a, b) => b.score - a.score);
+      const want = big ? 4 : 3, gap = big ? 1400 : 380, picked = [];
+      for (const c of cands) {
+        if (picked.length >= want) break;
+        const m = copy(c);
+        if (RH.hypot(c.x - m.x, c.y - m.y) < gap * 0.6) continue;
+        if (picked.some((o) => RH.hypot(o.x - c.x, o.y - c.y) < gap || RH.hypot(o.x - m.x, o.y - m.y) < gap)) continue;
+        picked.push(c);
+      }
+      for (const c of picked) {
+        const item = this.skyItem(), a = this.pickups.length;
+        for (const q of [c, copy(c)]) {
+          this.pickups.push({ id: this.nextPickupId++, x: q.x, y: q.y, z: q.z, sky: true, item, side: q === c ? 0 : 1, loot: false, center: false, active: true, timer: 0, wait: 0, dropped: false, ammo: null });
+        }
+        this.pickups[a].pair = this.pickups[a + 1].id;
+        this.pickups[a + 1].pair = this.pickups[a].id;
+      }
+    }
+
+    skyItem() {
+      let total = 0;
+      for (const [, w] of SKY_LOOT) total += w;
+      let r = this.rand() * total;
+      for (const [it, w] of SKY_LOOT) { r -= w; if (r < 0) return it; }
+      return 'bone';
+    }
+
     stockSandbox() {
       const me = this.players[0];
       // A gallery in rows by kind, nearest row first: the core guns, the casual ones, the specials.
       const rows = [
         ['smg', 'ar', 'shotgun', 'rifle', 'medkit'],
-        ['launcher', 'bottle', 'boogie', 'boots', 'knol'],
+        ['launcher', 'bottle', 'boogie', 'boots', 'jetpack', 'knol'],
         ['ray', 'stay', 'meeuw', 'yeet', 'bone', 'smile'],
       ];
       const GAP = 120, ROW = 130, NEAR = 190, MIN = 100;
@@ -2564,7 +2663,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       const base = (w.hip * 0.8 + (w.aim - w.hip * 0.8) * p.ads) * (still && p.shots === 0 ? 0.55 : still ? 0.85 : 1) * lowLerp(STANCE_AIM, p.low);
       // Dazzled by a Fles-Beng: shots reel about.
       const reel = (p.blind > 0 ? Math.min(0.09, p.blind * 0.03) : 0) + (this.hz && this.hz.tremor > 0 ? this.hz.tremorK * 0.018 : 0);
-      return base + w.move * 0.75 * Math.pow(speed, 1.3) * (1 - p.ads * 0.45) + (p.ground ? 0 : 0.025) + p.bloom * 0.8 * (1 - p.ads * 0.35) + reel;
+      return base + w.move * 0.75 * Math.pow(speed, 1.3) * (1 - p.ads * 0.45) + (p.ground ? 0 : 0.025) + (p.jetOn ? JET_SPREAD : 0) + p.bloom * 0.8 * (1 - p.ads * 0.35) + reel;
     }
 
     startReload(p) {
@@ -2689,7 +2788,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       }
       p.x = spot.x; p.y = spot.y; p.z = 0; p.vx = p.vy = p.vz = 0; p.ground = true;
       p.hp = 100; p.alive = true; p.weapon = null; p.slots = [null, null]; p.active = 0; p.cool = 0.2; p.charge = 0;
-      p.slow = 0; p.boost = 0; p.linkT = 0; p.linkBy = -1; p.linkHits = 0; p.flyT = 0; p.selfFly = false;
+      p.slow = 0; p.boost = 0; p.jet = 0; p.jetOn = false; p.linkT = 0; p.linkBy = -1; p.linkHits = 0; p.flyT = 0; p.selfFly = false;
       p.dashT = 0; p.dashCd = 0; p.invuln = 1.4; p.flash = 0; p.recoil = 0;
       p.ads = 0; p.bloom = 0; p.punchP = 0; p.punchY = 0; p.shots = 0; p.reload = 0; p.pistolMag = WEAPONS.pistol.mag;
       p.blaster = false; p.blastCool = 0; p.blastTotal = 8;
@@ -2902,6 +3001,19 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         this.emit('jump', { x: p.x, y: p.y, z: p.z, id: p.id, boost: true });
         this.noise(p.x, p.y, p.id, 640);
       }
+      // Jetpack: Space held in the air burns fuel and lifts, up to a ceiling over the tallest tops.
+      const jetOn = p.jet > 0 && !!inp.jump && !p.ground && !stunned && !flat && !p.chute && !(p.veh >= 0);
+      if (jetOn !== p.jetOn) this.emit(jetOn ? 'jeton' : 'jetoff', { x: p.x, y: p.y, z: p.z, id: p.id });
+      p.jetOn = jetOn;
+      if (jetOn) {
+        const top = this.arena.w > 5000 ? 900 : 430;
+        p.vz = Math.min(p.z > top ? 0 : JET_CLIMB, p.vz + JET_ACC * dt);
+        p.jet = Math.max(0, p.jet - dt);
+        p.jetPuff -= dt;
+        // Loud: anyone near hears it, and every map shows a flyer.
+        if (p.jetPuff <= 0) { p.jetPuff = 0.25; this.noise(p.x, p.y, p.id, 700); }
+        if (p.jet <= 0) { p.jetOn = false; this.emit('jetout', { x: p.x, y: p.y, z: p.z, id: p.id }); }
+      }
 
       if (p.dashT > 0) {
         // Ease in to the full burst, hold it, then an eased hand-back to running pace (never a hard stop).
@@ -2932,7 +3044,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
           const v2 = p.vx * p.vx + p.vy * p.vy;
           const braking = tx * p.vx + ty * p.vy < 0 || tx * tx + ty * ty < v2 - 1;
           const dx = tx - p.vx, dy = ty - p.vy, d = RH.hypot(dx, dy);
-          const m = (braking ? BRAKE : ACCEL) * (p.ground ? 1 : AIR) * dt;
+          const m = (braking ? BRAKE : ACCEL) * (p.ground ? 1 : p.jetOn ? 0.7 : AIR) * dt;
           if (d <= m) { p.vx = tx; p.vy = ty; } else { p.vx += (dx / d) * m; p.vy += (dy / d) * m; }
         }
       }
@@ -3825,6 +3937,9 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       if (this.sandbox && p.id === 0) return false;
       // Bones cannot be hurt: the skeleton is already as dead as it looks.
       if (p.bone > 0) return false;
+      // Shots from a jetpack in flight hit for less.
+      const flyer = from >= 0 && from !== p.id ? this.players[from] : null;
+      if (flyer && flyer.jetOn && !flyer.ground && !(flyer.veh >= 0) && !(flyer.flyT > 0)) dmg *= JET_DMG;
       p.hp -= dmg;
       p.flash = 1;
       p.lastHit = this.time;
@@ -3850,7 +3965,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       }
       p.chute = 0;
       p.alive = false;
-      p.charge = 0; p.reload = 0; p.ads = 0; p.boost = 0;
+      p.charge = 0; p.reload = 0; p.ads = 0; p.boost = 0; p.jetOn = false;
       p.respawn = RESPAWN_TIME;
       // The gun in hand falls; the Knol never does.
       if (p.weapon && p.weapon.ammo > 0 && p.weapon.type !== 'knol') this.drop(p.x, p.y, p.weapon);
@@ -3887,7 +4002,8 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       for (let i = 0; i < this.pickups.length; i++) {
         const k = this.pickups[i];
         if (!k.active || k.gone) continue;
-        if (RH.hypot(p.x - k.x, p.y - k.y) > PICK_R || p.z > 50) continue;
+        const kz = k.z || 0;
+        if (RH.hypot(p.x - k.x, p.y - k.y) > PICK_R || p.z > kz + 50 || p.z < kz - 30) continue;
         if (k.item === 'medkit') {
           if (p.hp >= 100) continue;
           p.hp = Math.min(100, p.hp + 50);
@@ -3898,6 +4014,13 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         if (k.item === 'boots') {
           if (p.boost > 0) continue;
           p.boost = 1;
+          this.take(k, p);
+          continue;
+        }
+        // Jetpack: no slot, 30 s of flight. One at a time.
+        if (k.item === 'jetpack') {
+          if (p.jet > 0) continue;
+          p.jet = JET_FUEL;
           this.take(k, p);
           continue;
         }
@@ -3946,7 +4069,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       if (k.dropped) k.gone = true;
       // Refills come at uneven times.
       else k.timer = k.wait = k.sandbox ? 0.8 : RESPAWN[k.item] * (0.6 + this.rand() * 0.8);
-      this.emit('pickup', { x: k.x, y: k.y, z: 20, item: k.item, id: p.id });
+      this.emit('pickup', { x: k.x, y: k.y, z: (k.z || 0) + 20, item: k.item, id: p.id });
       this.noise(p.x, p.y, p.id, 480);
     }
 
@@ -3962,7 +4085,9 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
             k.active = true;
             // A loot spot asks the rotation what to hold each time it fills.
             if (k.loot) k.item = this.rotation.fill(k);
-            this.emit('restock', { x: k.x, y: k.y, z: 20, item: k.item });
+            // A sky spot matches its copy if that still lies there, else both draw anew.
+            if (k.sky) { const o = this.pickups.find((q) => q.id === k.pair); k.item = o && o.active ? o.item : this.skyItem(); }
+            this.emit('restock', { x: k.x, y: k.y, z: (k.z || 0) + 20, item: k.item });
           }
         }
       }
@@ -3980,10 +4105,10 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     }
   }
 
-  Object.assign(RH, { kaahReach, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, LOOT, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, STAND_H, BOOST_JUMP, PIT_DEPTH, LIMB_MULT, eyeOf, bodyOf, STANCE_EYE, STANCE_BODY, STANCE_SPEED, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
+  Object.assign(RH, { kaahReach, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, LOOT, SKY_LOOT, JET_FUEL, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, STAND_H, BOOST_JUMP, PIT_DEPTH, LIMB_MULT, eyeOf, bodyOf, STANCE_EYE, STANCE_BODY, STANCE_SPEED, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.161)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.160)</script>
 <script>
 // The roundhouse wakes up. The longer a match runs, the more the building turns on the players:
 // first it trembles and sheds roof slates, then the machines vent scalding steam and runaway
@@ -4433,7 +4558,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { hazardHeat: heatAt, hookBob, HAZARD_NAMES: NAMES, HAZARD_NEED: NEED, HAZARD_STAGES: STAGES, HAZARD_START: START, SLATE_R, CART_HALF, CART_WIDE, HOP_TIME });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.173)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.171)</script>
 <script>
 // Machines on the army base: tanks, fighter jets, drones and ballistic-missile launchers.
 // Anyone on foot can climb into any free machine (E). Host-side simulation, no DOM: runs headless.
@@ -5761,7 +5886,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { VEH: KIND, ORD, VEH_NAMES: NAMES, VEH_ARMOR: ARMOR, VEH_LABEL: LABEL, vehDirOf: dirOf });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.185)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.183)</script>
 <script>
 // Grid navigation: walkability per turntable position (if the map has one), A*, and path smoothing.
 (function (RH) {
@@ -5972,7 +6097,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.Nav = Nav;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.198, "Training the bots")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.195, "Training the bots")</script>
 <script>
 // Computer opponent. It only knows what it has seen, heard or felt,
 // and it plays through the same inputs a person has.
@@ -6359,6 +6484,13 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       // Spring Boots: now and then, at the top of a hop in a fight, the charge goes on a vault over the other's aim.
       if (me.boost > 0 && see && !me.ground && !me.jumpHeld && Math.abs(me.vz) < 60 && this.rand() < dt * 3 * (0.3 + (skill.hop || 0))) inp.jump = true;
 
+      // Jetpack: up to the sky spot it is heading for, and now and then up out of a close fight for a moment.
+      if (me.jet > 0) {
+        const g = this.goal, k = g && g.kind === 'item' ? game.pickups.find((q) => q.id === g.id) : null;
+        if (k && (k.z || 0) > 40 && RH.hypot(k.x - me.x, k.y - me.y) < 160 && me.z < k.z + 30) inp.jump = true;
+        if (see && !(this.jetHop > 0) && this.rand() < dt * 0.25) this.jetHop = 0.5 + this.rand() * 0.9;
+        if (this.jetHop > 0) { this.jetHop -= dt; inp.jump = true; }
+      } else this.jetHop = 0;
       this.shoot(me, foe, seen, see, move, dt);
       this.useSwap(me);
       this.handle(me, seen, see, dt);
@@ -6633,6 +6765,8 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       for (const k of game.pickups) {
         if (k.gone) continue;
         if ((this.banned.get(k.id) || 0) > game.time) continue;
+        // A sky spot is out of reach without fuel to fly up to it; with fuel it is worth the climb.
+        if ((k.z || 0) > 40 && !(me.jet > 3)) continue;
         const travel = this.reach(me.x, me.y, k.x, k.y) / RH.SPEED;
         if (!k.active && !(skill.timers && !k.dropped && k.timer < travel + 1.5)) continue;
         let gain;
@@ -6640,6 +6774,8 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
           gain = ((100 - hp) / 100) * 6 - 0.6;
         } else if (k.item === 'knol') {
           gain = RH.hasType(me, 'knol') ? 0 : 3.2;
+        } else if (k.item === 'jetpack') {
+          gain = me.jet > 0 ? 0 : 1.3;
         } else if (k.item === 'boots') {
           // Spring Boots: one charge at a time, so worth the walk only without one.
           gain = me.boost > 0 ? 0 : 1.1;
@@ -7252,7 +7388,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         const heldP = held.type === 'knol' ? Infinity : this.power(held.type, held.ammo);
         const otherP = other && other.type !== 'knol' ? this.power(other.type, other.ammo) : Infinity;
         for (const k of this.game.pickups) {
-          if (!k.active || k.gone || k.item === 'medkit' || k.item === 'smile' || k.item === 'boots' || RH.hasType(me, k.item)) continue;
+          if (!k.active || k.gone || k.item === 'medkit' || k.item === 'smile' || k.item === 'boots' || k.item === 'jetpack' || RH.hasType(me, k.item)) continue;
           if (RH.hypot(k.x - me.x, k.y - me.y) > RH.PICK_R) continue;
           const gain = k.item === 'knol' ? 5 : this.power(k.item, k.ammo == null ? RH.WEAPONS[k.item].ammo : k.ammo);
           if (gain > heldP + 0.25) want = true;
@@ -7312,7 +7448,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { Bot, SKILLS });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.210)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.207)</script>
 <script>
 // The computer opponent at the army base: walks to a free machine, climbs in, and fights with
 // it — drives a tank and lays the gun with the shell's drop, flies the jet off the runway and
@@ -7678,7 +7814,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.222)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.219)</script>
 <script>
 // The Leader wakes up. On the army base the colossal statue in the middle stirs after a while,
 // steps down off his plinth and goes to war on every player: he stomps across the base (every
@@ -8724,7 +8860,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.234)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.231)</script>
 <script>
 // Smile Dog: a pickup that is not a weapon. Walk over it and a husky with a wide human grin comes to
 // heel for 40 seconds. It trots beside its owner, picks the nearest fighter it can see and goes for
@@ -8950,7 +9086,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.SMILE = SMILE;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.246, "Mixing the paint")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.243, "Mixing the paint")</script>
 <script>
 // Everything painted by code: the ground of the yard and the surface textures.
 // Painters work like a sign writer would: lay the material down, then weather it with noise,
@@ -9874,7 +10010,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { STENCIL, art: { weather, weathering, canvas, ground, surface, surfaceBump, finish, sign, puff, smoke, flash, weeds, blob, pad, mirrored, noise, disc, ring, box, line, poly } });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.259, "Drawing the yard")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.255, "Drawing the yard")</script>
 <script>
 // The 3D yard: ground, pit, turntable, rolling stock, buildings, sheds, lamps and sky.
 (function (RH) {
@@ -11026,7 +11162,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { World, M, makeKit, makeBatch, mergeProps });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.271, "Drawing the beach")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.267, "Drawing the beach")</script>
 <script>
 // The beach house map in broad daylight: a timber house nobody came back to, its beach, pier and road.
 //
@@ -13897,7 +14033,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.BeachWorld = BeachWorld;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.283, "Drawing the base")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.279, "Drawing the base")</script>
 <script>
 // The army base map in late-afternoon sun: two halves of a forward air base facing each other
 // across a central plaza, each with a runway, a hardened aircraft shelter, a control tower,
@@ -15536,7 +15672,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.BaseWorld = BaseWorld;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.295)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.290)</script>
 <script>
 // Small hand-made detail on every map: drums, pallets, sandbags, rope, shells, stains and the soft dark
 // where things meet the floor. None of it changes play. Solid-looking props only stand where a player
@@ -17339,7 +17475,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.props = { dress, makeSpace, THEMES, MODELS };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.307)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.302)</script>
 <script>
 // The Knol-powerblast: a red engine-driven cannon built from the KP mark.
 // The camera held on the open hand is its sight.
@@ -17586,7 +17722,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { knol: { build: knol, logo, badge } });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.320)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.314)</script>
 <script>
 // The rare loot: Stay Connected (double eyeball pistol), Fles-Beng (blinding bottle)
 // and the Yaraskyeet (wolf cannon). Weapons point along +x with the grip at the origin.
@@ -19066,7 +19202,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { loot: { build, projectile, stayPattern, wolf, wolfBadge, eyeMap, boneMap, boneKit } });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.332)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.326)</script>
 <script>
 // Karel: a cartoon seagull you hold by its legs. Hold the trigger and it draws breath: the chest
 // puffs, the neck stretches, the beak creeps open and trembles, the eye goes small and mad, and a comic
@@ -19813,7 +19949,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.344, "Carving the guns")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.338, "Carving the guns")</script>
 <script>
 // Fighters, weapons and the things lying around to be picked up.
 (function (RH) {
@@ -19828,9 +19964,9 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     { main: '#f2d23a', coat: '#a88a1a', dark: '#5c4a0c' },
   ];
 
-  const LABEL = { knol: 'KNOL-POWERBLAST', smg: 'SMG', ar: 'AR', shotgun: 'SHOTGUN', rifle: 'RIFLE', launcher: 'LAUNCHER', ray: 'RAY GUN', medkit: 'MEDKIT', pistol: 'SIDEARM', stay: 'STAY CONNECTED', bottle: 'FLES-BENG', boogie: 'BOOGET BOMB', yeet: 'YARASKYEET', bone: 'SKELETON GUN', meeuw: 'KAREL', smile: 'SMILE DOG', boots: 'SPRING BOOTS' };
+  const LABEL = { knol: 'KNOL-POWERBLAST', smg: 'SMG', ar: 'AR', shotgun: 'SHOTGUN', rifle: 'RIFLE', launcher: 'LAUNCHER', ray: 'RAY GUN', medkit: 'MEDKIT', pistol: 'SIDEARM', stay: 'STAY CONNECTED', bottle: 'FLES-BENG', boogie: 'BOOGET BOMB', yeet: 'YARASKYEET', bone: 'SKELETON GUN', meeuw: 'KAREL', smile: 'SMILE DOG', boots: 'SPRING BOOTS', jetpack: 'JETPACK' };
   // Pickup colours: the rare ones stand out.
-  const ITEM_COLOR = { ray: '#c6ff4f', knol: '#ff4a3c', stay: '#ffde3a', yeet: '#5fd8ff', bottle: '#f4f4ff', boogie: '#ff3ad8', bone: '#9cff7a', meeuw: '#ffc22e', smile: '#ff5a2a', boots: '#b48cff' };
+  const ITEM_COLOR = { ray: '#c6ff4f', knol: '#ff4a3c', stay: '#ffde3a', yeet: '#5fd8ff', bottle: '#f4f4ff', boogie: '#ff3ad8', bone: '#9cff7a', meeuw: '#ffc22e', smile: '#ff5a2a', boots: '#b48cff', jetpack: '#ff8a2a' };
 
   // ---------- painted textures ----------
   // Small tiles painted once and shared. They wrap, so UVs can be in metres.
@@ -21091,7 +21227,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   function pickup(kit, item) {
     const { THREE } = kit;
     const root = new THREE.Group();
-    const ray = item === 'ray' || item === 'stay' || item === 'yeet' || item === 'bone' || item === 'meeuw' || item === 'smile' || item === 'boots';
+    const ray = item === 'ray' || item === 'stay' || item === 'yeet' || item === 'bone' || item === 'meeuw' || item === 'smile' || item === 'boots' || item === 'jetpack';
     const hue = ITEM_COLOR[item];
     const ringMat = new THREE.MeshBasicMaterial({ map: kit.texture(item === 'knol' ? RH.knol.badge() : item === 'yeet' ? RH.loot.wolfBadge() : RH.art.pad(ray, hue)), transparent: true, depthWrite: false, opacity: 0.9 });
     const ring = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), ringMat);
@@ -21105,10 +21241,11 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     const spin = new THREE.Group();
     // Smile Dog sits on its pad, not a gun: its model lives in src/smileview.js.
     const dog = item === 'smile' && RH.smile;
-    const boots = item === 'boots';
-    const model = item === 'medkit' ? medkit(kit) : dog ? RH.smile.pickupModel(kit) : boots ? springBoots(kit) : weapon(kit, item);
+    const boots = item === 'boots', jet = item === 'jetpack' && RH.jetpack;
+    const model = item === 'medkit' ? medkit(kit) : dog ? RH.smile.pickupModel(kit) : boots ? springBoots(kit) : jet ? RH.jetpack.model(kit, true) : weapon(kit, item);
     const power = item === 'knol';
     if (boots) model.scale.setScalar(1.3);
+    else if (jet) model.scale.setScalar(1.25);
     else if (item !== 'medkit' && !dog) {
       model.scale.setScalar(power ? 1.6 : item === 'bottle' ? 1.9 : item === 'boogie' ? 1.7 : 1.45);
       model.position.x = -model.userData.muzzle * 0.45;
@@ -21134,7 +21271,236 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { TEAM, LABEL, ITEM_COLOR, models: { weapon, springBoots, fighter, pickup, label, look, profile, scaleUV, armLook, roundBox, ringCyl, finish, detailMaps, compact } });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.356)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.350)</script>
+<script>
+// The jetpack: a cartoon rocket pack. Twin candy-red tanks with cream bands and chrome domes, a little
+// bulb on each, fins and flared bells, and fat layered cartoon flames (red, orange, yellow, a white core,
+// with tongues licking round the rim) that roar out of the bells while Space is held in the air.
+// model(kit, pickup) builds one (on its pad the pilot flames just flicker); JetView straps one on the
+// back of every fighter who carries fuel and drives the flames and a trail of cartoon smoke puffs.
+// Model axes: x forward (out of the wearer's chest), y up, z right; metres.
+(function (RH) {
+  'use strict';
+
+  const TAU = Math.PI * 2;
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+
+  // A flame, nozzle at the origin, licking down -y: wide and domed at the top, wavy sides, a point below.
+  function flameGeo(THREE, R, L) {
+    const pts = [];
+    for (let i = 0; i <= 18; i++) {
+      const t = i / 18, y = -L * (1 - t);
+      const r = R * Math.pow(t, 0.75) * (1 + 0.14 * Math.sin(t * 11));
+      pts.push(new THREE.Vector2(Math.max(0.0005, r), y));
+    }
+    pts.push(new THREE.Vector2(R * 0.75, R * 0.3), new THREE.Vector2(0.0005, R * 0.45));
+    return new THREE.LatheGeometry(pts, 14);
+  }
+
+  function model(kit, pickup) {
+    const { THREE } = kit;
+    const g = new THREE.Group();
+    const std = (color, rough, metal, extra) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: rough, metalness: metal }, extra));
+    const red = std(0xe2402a, 0.38, 0.15), cream = std(0xf3e3bd, 0.55, 0.05), chrome = std(0xdfe3ea, 0.18, 0.95);
+    const dark = std(0x2b2624, 0.6, 0.4), strap = std(0x3b2b20, 0.85, 0), fin = std(0xff8a2a, 0.45, 0.1);
+    const bulb = std(0xffe27a, 0.3, 0, { emissive: 0xffc23a, emissiveIntensity: 1.4 });
+    const add = (geo, mat, x, y, z, rx, ry, rz, parent) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      m.rotation.set(rx || 0, ry || 0, rz || 0);
+      (parent || g).add(m);
+      return m;
+    };
+    // Backplate between the tanks, with the harness buckle.
+    add(new THREE.BoxGeometry(0.06, 0.3, 0.12), dark, -0.02, 0.01, 0);
+    add(new THREE.CylinderGeometry(0.03, 0.03, 0.02, 16), chrome, 0.012, 0.06, 0, 0, 0, Math.PI / 2);
+    // Tank profile: a rounded rocket body, bulging a touch in the middle.
+    const prof = [];
+    for (let i = 0; i <= 16; i++) {
+      const t = i / 16, y = -0.16 + 0.32 * t;
+      prof.push(new THREE.Vector2(0.07 * (0.82 + 0.18 * Math.sin(Math.PI * t)), y));
+    }
+    const tankGeo = new THREE.LatheGeometry(prof, 22);
+    const nozzles = [];
+    for (const s of [-1, 1]) {
+      const z = s * 0.085, x = -0.075;
+      add(tankGeo, red, x, 0, z);
+      // Cream bands, chrome rims.
+      for (const y of [0.075, -0.07]) add(new THREE.CylinderGeometry(0.0725, 0.0725, 0.03, 22), cream, x, y, z);
+      add(new THREE.TorusGeometry(0.058, 0.008, 8, 22), chrome, x, -0.16, z, Math.PI / 2);
+      // Dome and bulb on top.
+      add(new THREE.SphereGeometry(0.058, 20, 10, 0, TAU, 0, Math.PI / 2), chrome, x, 0.16, z);
+      add(new THREE.SphereGeometry(0.018, 12, 8), bulb, x, 0.222, z);
+      // Fin on the outer side, swept back.
+      const sh = new THREE.Shape();
+      sh.moveTo(0, 0); sh.quadraticCurveTo(0.05, -0.02, 0.07, -0.11); sh.lineTo(0.02, -0.085); sh.lineTo(0, -0.07); sh.closePath();
+      const fg = new THREE.ExtrudeGeometry(sh, { depth: 0.012, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 2 });
+      fg.translate(0, 0, -0.006);
+      const f = add(fg, fin, x, -0.06, z + s * 0.06, 0, s > 0 ? -Math.PI / 2 : Math.PI / 2, 0);
+      f.scale.set(1, 1, 1);
+      // A flared bell under the tank.
+      const bell = [new THREE.Vector2(0.032, 0), new THREE.Vector2(0.036, -0.02), new THREE.Vector2(0.05, -0.05), new THREE.Vector2(0.056, -0.058), new THREE.Vector2(0.05, -0.058), new THREE.Vector2(0.03, -0.022)];
+      add(new THREE.LatheGeometry(bell, 18), dark, x, -0.16, z);
+      const noz = new THREE.Group();
+      noz.position.set(x, -0.22, z);
+      g.add(noz);
+      nozzles.push(noz);
+    }
+    // Shoulder straps over the top and down the front (worn only).
+    if (!pickup) {
+      for (const s of [-1, 1]) {
+        const t = add(new THREE.TorusGeometry(0.11, 0.012, 6, 16, Math.PI * 0.9), strap, 0.06, 0.13, s * 0.1, 0, 0, -Math.PI * 0.05);
+        t.scale.set(1, 1.15, 0.5);
+      }
+    }
+    // Flames: layered teardrops, tongues round the rim, and a soft glow, per bell.
+    const flames = [];
+    // All see-through and drawn outside-in without writing depth, so each inner layer shows over the one round it.
+    const mat = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, toneMapped: false });
+    const layers = [[0.06, 0.26, mat(0xff3a12, 0.9)], [0.047, 0.2, mat(0xff8a12, 0.95)], [0.033, 0.14, mat(0xffd22a, 1)], [0.018, 0.075, mat(0xfffbe6, 1)]];
+    const geos = layers.map(([R, L]) => flameGeo(THREE, R, L));
+    const tongueGeo = flameGeo(THREE, 0.02, 0.11), tongueMat = mat(0xffa21a, 0.9);
+    const glowMat = new THREE.SpriteMaterial({ map: kit.texture(RH.art.puff(false)), color: 0xff8a2a, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending });
+    for (const noz of nozzles) {
+      const fl = new THREE.Group();
+      noz.add(fl);
+      const parts = layers.map((l, i) => { const m = new THREE.Mesh(geos[i], l[2]); m.renderOrder = 5 + i; fl.add(m); return m; });
+      const tongues = [];
+      for (let i = 0; i < 4; i++) {
+        const tg = new THREE.Mesh(tongueGeo, tongueMat);
+        const a = (i / 4) * TAU + 0.4;
+        tg.position.set(Math.cos(a) * 0.03, 0, Math.sin(a) * 0.03);
+        tg.rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35);
+        tg.renderOrder = 5;
+        fl.add(tg);
+        tongues.push(tg);
+      }
+      const glow = new THREE.Sprite(glowMat);
+      glow.position.y = -0.08;
+      fl.add(glow);
+      flames.push({ fl, parts, tongues, glow, k: 0.6, ph: Math.random() * 10 });
+    }
+    g.userData.flames = flames;
+    g.userData.nozzles = nozzles;
+    g.userData.level = pickup ? 0.3 : 0;
+    // Flicker: each frame every layer stretches and wobbles on its own beat; level 0..1 is how hard it burns.
+    g.userData.tick = (dt, o) => {
+      const t = (o && o.time) || 0, lv = g.userData.level;
+      for (const f of flames) {
+        f.k += (0.8 + Math.random() * 0.5 - f.k) * Math.min(1, dt * 30);
+        const on = lv > 0.02;
+        f.fl.visible = on;
+        if (!on) continue;
+        const len = lv * f.k, wide = 0.7 + 0.55 * lv;
+        f.fl.scale.set(wide, 0.35 + len * 1.05, wide);
+        f.parts.forEach((m, i) => { m.scale.set(1 + 0.08 * Math.sin(t * (23 + i * 7) + f.ph), 1 + 0.18 * Math.sin(t * (31 + i * 5) + f.ph * 2), 1); });
+        f.tongues.forEach((m, i) => {
+          const w = Math.sin(t * (19 + i * 6) + f.ph + i);
+          m.scale.set(1, 0.6 + 0.6 * (0.5 + 0.5 * w), 1);
+          m.visible = lv > 0.4;
+        });
+        f.glow.scale.setScalar(0.25 + 0.35 * lv * f.k);
+        f.glow.material.opacity = 0.35 + 0.35 * lv;
+      }
+    };
+    return g;
+  }
+
+  // Worn jetpacks and their smoke.
+  class JetView {
+    constructor(THREE, scene, kit) {
+      this.THREE = THREE; this.scene = scene; this.kit = kit;
+      this.packs = [];
+      this.puffs = [];
+      this.puffMat = new THREE.SpriteMaterial({ map: kit.texture(RH.art.puff(false)), color: 0xf2ece2, transparent: true, opacity: 0.8, depthWrite: false });
+      for (let i = 0; i < 48; i++) {
+        const s = new THREE.Sprite(this.puffMat.clone());
+        s.visible = false;
+        scene.add(s);
+        this.puffs.push({ s, t: 1, life: 1, vx: 0, vy: 0, vz: 0 });
+      }
+      this.next = 0;
+      this.tmp = new THREE.Vector3();
+      this.m = new THREE.Matrix4();
+    }
+
+    pack(i) {
+      if (!this.packs[i]) {
+        const g = model(this.kit, false);
+        g.scale.setScalar(1.15);
+        this.packs[i] = { g, parent: null, level: 0, emit: 0 };
+      }
+      return this.packs[i];
+    }
+
+    update(game, fighters, time, dt) {
+      const M = RH.M;
+      for (let i = 0; i < fighters.length; i++) {
+        const f = fighters[i], p = game.players[i];
+        const wear = !!(p && p.alive && p.jet > 0 && f && f.rec && f.rec.alive && !(p.veh >= 0));
+        if (!wear && !this.packs[i]) continue;
+        const k = this.pack(i), g = k.g;
+        if (k.parent !== f.root) { if (k.parent) k.parent.remove(g); f.root.add(g); k.parent = f.root; }
+        g.visible = wear;
+        if (!wear) { k.level = 0; continue; }
+        // On the back: behind the chest, along the torso frame (sim x fwd, y right, z up -> three x, z, y).
+        const r = f.rec, F = r.torsoF, c = r.chest, root = f.root.position;
+        const fx = F[0], ry = F[1], up = F[2];
+        const e = this.m.elements;
+        e[0] = fx[0]; e[1] = fx[2]; e[2] = fx[1]; e[3] = 0;
+        e[4] = up[0]; e[5] = up[2]; e[6] = up[1]; e[7] = 0;
+        e[8] = ry[0]; e[9] = ry[2]; e[10] = ry[1]; e[11] = 0;
+        const bx = c[0] - fx[0] * 6.2 + up[0] * 2, by = c[1] - fx[1] * 6.2 + up[1] * 2, bz = c[2] - fx[2] * 6.2 + up[2] * 2;
+        e[12] = bx * M - root.x; e[13] = bz * M - root.y; e[14] = by * M - root.z; e[15] = 1;
+        this.m.decompose(g.position, g.quaternion, this.tmp);
+        g.scale.setScalar(1.15);
+        // Flames: a roar while burning, a small pilot flame while carried.
+        const want = p.jetOn ? 1 : 0.12;
+        k.level += (want - k.level) * Math.min(1, dt * (p.jetOn ? 14 : 6));
+        g.userData.level = k.level;
+        g.userData.tick(dt, { time });
+        // Cartoon smoke puffs out of each bell while burning.
+        if (p.jetOn) {
+          k.emit -= dt;
+          if (k.emit <= 0) {
+            k.emit = 0.035;
+            g.updateMatrixWorld(true);
+            for (const n of g.userData.nozzles) {
+              n.getWorldPosition(this.tmp);
+              const q = this.puffs[this.next++ % this.puffs.length];
+              q.s.position.copy(this.tmp);
+              q.t = 0; q.life = 0.55 + Math.random() * 0.35;
+              q.vx = (Math.random() - 0.5) * 0.6 - p.vx * M * 0.15; q.vz = (Math.random() - 0.5) * 0.6 - p.vy * M * 0.15; q.vy = -2.2 - Math.random();
+              q.s.visible = true;
+            }
+          }
+        }
+      }
+      for (const q of this.puffs) {
+        if (!q.s.visible) continue;
+        q.t += dt;
+        const u = q.t / q.life;
+        if (u >= 1) { q.s.visible = false; continue; }
+        q.vy *= 1 - Math.min(1, dt * 3);
+        q.s.position.x += q.vx * dt; q.s.position.y = Math.max(0.1, q.s.position.y + q.vy * dt); q.s.position.z += q.vz * dt;
+        q.s.scale.setScalar(0.15 + 0.6 * Math.sqrt(u));
+        // Hot and orange at first, then white smoke that fades.
+        const hot = clamp(1 - u * 4, 0, 1);
+        q.s.material.color.setRGB(0.95, 0.92 - 0.35 * hot, 0.88 - 0.7 * hot);
+        q.s.material.opacity = 0.75 * (1 - u);
+      }
+    }
+
+    clear() {
+      for (const k of this.packs) if (k && k.parent) { k.parent.remove(k.g); k.parent = null; }
+      for (const q of this.puffs) q.s.visible = false;
+    }
+  }
+
+  RH.jetpack = { model, JetView };
+})(globalThis.RH = globalThis.RH || {});
+</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.362)</script>
 <script>
 // Key art for the jet's 'key' livery: the two gold key pictures the player supplied, as small
 // transparent images, decoded once at load (src/vehmodels.js scatters them over the camouflage).
@@ -21147,7 +21513,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.keyArt = typeof Image === 'undefined' ? [] : SRC.map((s) => { const im = new Image(); im.src = s; return im; });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.368)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.374)</script>
 <script>
 // Military machines for the base mode: tank, fighter jet, drone, missile truck and their munitions, with animation rigs.
 (function (RH) {
@@ -23638,7 +24004,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.vehModels = { tank, jet, drone, tel, aam, bomb, missile, flare };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.380, "Dressing the fighters")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.386, "Dressing the fighters")</script>
 <script>
 // Fighter bodies: one smooth skinned mesh per fighter.
 // The body is sculpted from signed-distance shapes (muscle masses, clothing layers, boots,
@@ -25225,6 +25591,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       d.lean += (raw.lean + clamp(accF * 0.012, -0.12, 0.12) - d.lean) * ease(raw.dash ? 14 : 8);
       d.roll += (raw.roll + clamp(accS * 0.01, -0.1, 0.1) - d.roll) * ease(raw.dash ? 14 : 8);
       d.air += (raw.air - d.air) * ease(raw.air ? 9 : 18);
+      d.jet = (d.jet || 0) + ((raw.jet || 0) - (d.jet || 0)) * ease(raw.jet ? 7 : 4);
+      d.jetT = raw.jetT;
       // Dash: snaps in, eases out, so the lean and crouch never pop.
       st.dash += (raw.dash - st.dash) * ease(raw.dash > st.dash ? 30 : 7);
       d.dash = st.dash;
@@ -25508,7 +25876,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
   RH.body = { RES, GEOS, sculptBody, sculptCollar, sculptHead, sculptHand, fighter, BONES, MAT, HEAD, buildGeometry, buildPieces, BASES, frames, bindRecord, Sculpt, mesh, decimate };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.393)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.398)</script>
 <script>
 // The Leader's statue on the army base: one skinned bronze figure instead of a kit of balls and tubes.
 //
@@ -26681,7 +27049,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
   RH.statue = { rig, build };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.405, "Packing the sparks")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.410, "Packing the sparks")</script>
 <script>
 // Tracers, rockets, the ray beam, particles, bullet marks and explosions.
 (function (RH) {
@@ -27588,7 +27956,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
           this.burst(this.smoke, x, 0.8, z, 30, 4, { color: 0x8a6238, size: 0.13, end: 0.09, life: 0.9, gravity: 11, floor: true });
           this.burst(this.smoke, x, 0.7, z, 8, 1.2, { color: 0x8c8274, size: 0.5, end: 1.6, life: 1.2, alpha: 0.4, drag: 2, soft: true });
         } else if (e.type === 'pickup' || e.type === 'restock') {
-          this.burst(this.glows, x, 0.7, z, 14, 1.6, { color: e.item === 'ray' ? 0xc6ff4f : e.item === 'smile' ? 0xff5a2a : e.item === 'boots' ? 0xb48cff : 0xffd890, size: 0.06, life: 0.45, drag: 3 });
+          this.burst(this.glows, x, 0.7, z, 14, 1.6, { color: e.item === 'ray' ? 0xc6ff4f : e.item === 'smile' ? 0xff5a2a : e.item === 'boots' ? 0xb48cff : e.item === 'jetpack' ? 0xff8a2a : 0xffd890, size: 0.06, life: 0.45, drag: 3 });
         } else if (e.type === 'jump' && e.boost) {
           // Spring Boots: a violet shock ring kicked out under the feet, sparks flung down and out, a puff of air.
           this.wave(x, y + 0.02, z, 1.6, 0.4, null, 0xb48cff);
@@ -27999,7 +28367,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
   RH.HitboxDebug = HitboxDebug;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.417)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.421)</script>
 <script>
 // What the waking roundhouse looks like (src/hazards.js runs it): slate shadows and falling
 // slates, runaway handcars with a pump handle working itself, crane hooks on chains, steam
@@ -28377,7 +28745,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
   RH.HazardView = HazardView;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.429)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.433)</script>
 <script>
 // The Skeleton Gun's victims, drawn. A hit hides the fighter and puts a skeleton in its place,
 // posed bone for bone from the fighter's own joints. It stands a moment and rattles, falls into
@@ -28841,7 +29209,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
   RH.BoneView = BoneView;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.441)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.445)</script>
 <script>
 // Shadow cache: the sun's shadow map without redrawing what has not moved.
 //
@@ -29195,7 +29563,7 @@ void main() {
   RH.shadowCache = install;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.454)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.457)</script>
 <script>
 // Cameras, the guns in your own hands and the fly-round behind the menu.
 (function (RH) {
@@ -29540,6 +29908,8 @@ void main() {
       // The roundhouse's moving hazards (src/haunt.js); the beach has none.
       // Skeleton Gun victims (src/bones.js).
       this.boneView = RH.BoneView ? new RH.BoneView(THREE, this.scene, this.world.kit, this.fx) : null;
+      // Jetpacks on the fighters' backs, their flames and smoke (src/jetpack.js).
+      this.jetView = RH.jetpack ? new RH.jetpack.JetView(THREE, this.scene, this.world.kit) : null;
       // Tanks, jets, drones and launchers (src/vehview.js), on maps that have them.
       this.veh = RH.VehView && arena.vehicles && arena.vehicles.length ? new RH.VehView(THREE, this.scene, this.world.kit, this.fx, arena, this.world) : null;
       this.far = this.veh ? this.veh.far : 400;
@@ -29876,6 +30246,7 @@ void main() {
       this.fx.clear();
       if (this.leader && this.leader.home) this.leader.home();
       if (this.boneView) this.boneView.clear();
+      if (this.jetView) this.jetView.clear();
       for (const p of this.pickups.values()) this.dropPickup(p);
       this.pickups.clear();
       for (const f of this.fighters) f.revive();
@@ -29901,8 +30272,16 @@ void main() {
           this.scene.add(p.root);
           this.pickups.set(k.id, p);
         }
-        p.root.position.set(k.x * M, 0, k.y * M);
+        p.root.position.set(k.x * M, (k.z || 0) * M, k.y * M);
         const on = k.active;
+        // A sky spot sends a beam up, so it can be found from the ground.
+        if (k.sky && !p.beam) {
+          const THREE = this.THREE;
+          p.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.22, 9, 10, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(RH.ITEM_COLOR[k.item] || '#ffd27a'), transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide }));
+          p.beam.position.y = 4.6;
+          p.root.add(p.beam);
+        }
+        if (p.beam) { p.beam.visible = on && !!k.sky; p.beam.material.opacity = 0.16 + 0.08 * Math.sin(this.time * 3 + k.id); }
         p.spin.visible = p.halo.visible = p.tag.visible = on;
         p.ringMat.opacity = on ? 0.9 : 0.28;
         p.fill.scale.setScalar(on ? 1 : Math.max(0.02, 1 - k.timer / (k.wait || RH.RESPAWN[k.item] || 10)));
@@ -30621,6 +31000,7 @@ void main() {
         f.pose(p, dt, game.floorBelow(p.x, p.y), game);
       });
       if (this.boneView) this.boneView.update(game, this.fighters, dt);
+      if (this.jetView) this.jetView.update(game, this.fighters, this.time, dt);
       this.drawHitboxes(game);
       this.syncPickups(game, dt);
 
@@ -30738,7 +31118,7 @@ void main() {
   RH.View = View;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.466)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.469)</script>
 <script>
 // Machines on screen: tanks, jets, drones and missile launchers from src/vehicles.js, the
 // ordnance they throw, the smoke, dust, contrails and fire they make, and the cameras a
@@ -31816,7 +32196,7 @@ void main() {
   RH.VehView = VehView;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.478)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.481)</script>
 <script>
 // What sits on top of each player's view: health, ammo, hits, the yard plan.
 (function (RH) {
@@ -31883,6 +32263,13 @@ void main() {
 .pane .boost b { color: #b48cff; margin-right: 6px; text-shadow: 0 0 6px #b48cff; }
 .pane .boost.on { opacity: 1; transform: none; }
 .pane.narrow .boost { bottom: 130px; }
+.pane .jet { zoom: var(--hs, 1); position: absolute; right: calc(12px + var(--ix, 0px)); bottom: 178px; width: 150px; padding: 4px 8px 6px; background: var(--iron); border-bottom: 2px solid #ff8a2a; color: #ffe6cc; font: 700 13px/1 var(--ui); letter-spacing: .06em; text-transform: uppercase; pointer-events: none; opacity: 0; transition: opacity .15s; }
+.pane .jet.on { opacity: 1; }
+.pane .jet b { color: #ff8a2a; margin-right: 6px; }
+.pane .jet i { display: block; height: 4px; margin-top: 4px; background: #3a2a20; }
+.pane .jet u { display: block; height: 100%; background: linear-gradient(90deg, #ff4a1a, #ffc23a); }
+.pane .jet.burn u { box-shadow: 0 0 6px #ff8a2a; }
+.pane.narrow .jet { bottom: 158px; }
 `;
   let styled = false;
   function addStyle() {
@@ -32012,6 +32399,11 @@ void main() {
         const boost = el('boost', node);
         el('', boost, 'b').textContent = '⇈';
         el('', boost, 'span').textContent = 'Spring Boots · air jump';
+        // Jetpack: the fuel left, burning while Space is held in the air.
+        const jet = el('jet', node);
+        el('', jet, 'b').textContent = '▲';
+        const jetTxt = el('', jet, 'span');
+        const jetFill = el('', el('', jet, 'i'), 'u');
         const slotEls = [0, 1].map((i) => {
           const d = el('', slots);
           el('', d, 'b').textContent = String(i + 1);
@@ -32021,7 +32413,7 @@ void main() {
         });
         return {
           id: info.id, name: info.name, swapKey: info.swapKey, switchKey: info.switchKey, switchNote: info.switchNote, touch: !!info.touch, useHint: false, scope, reserve, chip, node, vig, blind, stun, disco, danceTag, xray, boneTag, cross, mark, arcs: [], arcRoot: arcs, nums, numbers: [], map, g: map.getContext('2d'), banner, bannerTop, bannerSub, prompt, hpn, bar, dash, count, gun, hurt: 0, markT: 0, bannerT: 0, toast: '', toastT: 0,
-          ammo, reloadBar, feed, slotEls, boost, lastSwitch: -9, lines: [], markDur: 0.2, markKind: '', gap: 8, kick: 0, hot: 0, state: {},
+          ammo, reloadBar, feed, slotEls, boost, jet, jetTxt, jetFill, lastSwitch: -9, lines: [], markDur: 0.2, markKind: '', gap: 8, kick: 0, hot: 0, state: {},
         };
       });
     }
@@ -32116,7 +32508,7 @@ void main() {
             else if (e.by === pane.id) this.banner(pane, e.self ? 'Free point' : 'Kill', e.head ? 'Headshot' : weapon, 1.4);
           } else if (e.type === 'pickup' && e.id === pane.id) {
             const mine = game.players[pane.id], inHand = mine.weapon && mine.weapon.type === e.item;
-            pane.toast = e.item === 'smile' ? `${RH.LABEL.smile}  ·  at heel 40s` : e.item === 'boots' ? `${RH.LABEL.boots}  ·  jump again in the air` : e.item === 'medkit' || inHand ? RH.LABEL[e.item] : `${RH.LABEL[e.item]}  ·  ${pane.switchNote || pane.switchKey + ' / wheel to switch'}`;
+            pane.toast = e.item === 'smile' ? `${RH.LABEL.smile}  ·  at heel 40s` : e.item === 'boots' ? `${RH.LABEL.boots}  ·  jump again in the air` : e.item === 'jetpack' ? `${RH.LABEL.jetpack}  ·  hold jump in the air` : e.item === 'medkit' || inHand ? RH.LABEL[e.item] : `${RH.LABEL[e.item]}  ·  ${pane.switchNote || pane.switchKey + ' / wheel to switch'}`;
             pane.toastT = inHand ? 1.1 : 2.2;
           } else if (e.type === 'knolhit' && e.id === pane.id) {
             pane.toast = 'Blast landed  ·  recharge 5s';
@@ -32218,6 +32610,14 @@ void main() {
           s.d.classList.toggle('on', me.active === i);
         });
         pane.boost.classList.toggle('on', !!(me.alive && me.boost > 0));
+        const jetOn = !!(me.alive && me.jet > 0);
+        pane.jet.classList.toggle('on', jetOn);
+        pane.jet.classList.toggle('burn', !!me.jetOn);
+        if (jetOn) {
+          const left = Math.ceil(me.jet);
+          if (pane.jetLeft !== left) { pane.jetLeft = left; pane.jetTxt.textContent = `Jetpack ${left}s`; }
+          pane.jetFill.style.width = (RH.clamp(me.jet / (RH.JET_FUEL || 30), 0, 1) * 100).toFixed(1) + '%';
+        }
         if (me.switchAt !== pane.lastSwitch) {
           pane.lastSwitch = me.switchAt;
           const s = pane.slotEls[me.active];
@@ -32310,7 +32710,7 @@ void main() {
         // Both slots full: E trades the gun in hand.
         if (me.alive && me.slots && me.slots[0] && me.slots[1]) {
           for (const k of game.pickups) {
-            if (!k.active || k.gone || k.item === 'medkit' || k.item === 'smile' || k.item === 'boots' || RH.hasType(me, k.item)) continue;
+            if (!k.active || k.gone || k.item === 'medkit' || k.item === 'smile' || k.item === 'boots' || k.item === 'jetpack' || RH.hasType(me, k.item)) continue;
             if (RH.hypot(k.x - me.x, k.y - me.y) > RH.PICK_R) continue;
             prompt = `${pane.swapKey}  Take ${RH.LABEL[k.item]}  ·  drops ${RH.LABEL[me.weapon.type] || ''}`;
             pane.useHint = true;
@@ -32341,8 +32741,16 @@ void main() {
       for (const p of game.pickups) {
         if (!p.active || p.gone) continue;
         g.fillStyle = p.item === 'knol' ? '#ff2a1c' : p.item === 'medkit' ? '#ff5a48' : RH.ITEM_COLOR[p.item] || '#ffd27a';
-        const s = p.item === 'ray' || p.item === 'knol' || p.item === 'stay' || p.item === 'yeet' || p.item === 'bone' || p.item === 'meeuw' || p.item === 'smile' || p.item === 'boots' ? 8 : 5;
+        const s = p.item === 'ray' || p.item === 'knol' || p.item === 'stay' || p.item === 'yeet' || p.item === 'bone' || p.item === 'meeuw' || p.item === 'smile' || p.item === 'boots' || p.item === 'jetpack' || p.sky ? 8 : 5;
         g.fillRect(p.x * k - s / 2, p.y * k - s / 2, s, s);
+      }
+      // A jetpack in flight shows on every map: a ring round the flyer.
+      for (const foe of game.players) {
+        if (foe === me || !foe.alive || !foe.jetOn) continue;
+        g.strokeStyle = '#ff8a2a'; g.lineWidth = 2;
+        g.beginPath(); g.arc(foe.x * k, foe.y * k, 7 + 2 * Math.sin(game.time * 10), 0, RH.TAU); g.stroke();
+        g.fillStyle = (RH.TEAM[foe.id] || RH.TEAM[0]).main;
+        g.beginPath(); g.arc(foe.x * k, foe.y * k, 4, 0, RH.TAU); g.fill();
       }
       // Firing gives your position away.
       for (const foe of game.players) {
@@ -32366,7 +32774,7 @@ void main() {
   RH.Hud = Hud;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.490)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.493)</script>
 <script>
 // The read-outs a player sees while driving or flying a machine (src/vehicles.js): a jet's
 // head-up display, a tank's gunner sight, a drone's camera feed and a launcher's strike map.
@@ -33133,7 +33541,7 @@ void main() {
   RH.vehHud = DRAW;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.502, "Tuning the sound")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.505, "Tuning the sound")</script>
 <script>
 // Every sound is synthesised, so the page ships no audio files.
 // With one player on screen, sounds sit around that player: direction, distance, walls between.
@@ -33326,10 +33734,41 @@ void main() {
       return (this.motors[i] = { low, sub, beat, band, muffle, vol, pan });
     }
 
+    // One jet roar per player: a rushing noise through a lowpass with a low rumble, up while the jetpack burns.
+    jetVoice(i) {
+      if (!this.jets) this.jets = [];
+      if (this.jets[i]) return this.jets[i];
+      const c = this.ctx;
+      const src = c.createBufferSource(), lp = c.createBiquadFilter(), vol = c.createGain();
+      src.buffer = this.noise; src.loop = true;
+      lp.type = 'lowpass'; lp.frequency.value = 900; lp.Q.value = 0.8; vol.gain.value = 0;
+      const rum = c.createOscillator(), rg = c.createGain();
+      rum.type = 'triangle'; rum.frequency.value = 52; rg.gain.value = 0.35;
+      src.connect(lp); lp.connect(vol); rum.connect(rg); rg.connect(vol);
+      let pan = null;
+      if (c.createStereoPanner) { pan = c.createStereoPanner(); vol.connect(pan); pan.connect(this.out); } else vol.connect(this.out);
+      src.start(); rum.start();
+      return (this.jets[i] = { lp, vol, pan, rum });
+    }
+
     engines(game, ids, width, running) {
       if (!this.ctx) return;
       const t = this.ctx.currentTime;
       const ear = ids.length === 1 ? game.players[ids[0]] : null;
+      for (const p of game.players) {
+        const on = this.on && running && ids.length > 0 && p.alive && p.jetOn;
+        if (!on && !(this.jets && this.jets[p.id])) continue;
+        const j = this.jetVoice(p.id), mine = ids.includes(p.id);
+        let pan = 0, far = 1;
+        if (ear && !mine) { const s = this.place(p, ear, game, true, { ref: 400, max: 2200 }); pan = s.pan; far = s.gain; }
+        const flick = 0.85 + Math.random() * 0.3;
+        j.vol.gain.setTargetAtTime(on ? (mine ? 0.09 : 0.16 * far) * flick : 0, t, on ? 0.05 : 0.03);
+        j.lp.frequency.setTargetAtTime(on ? 700 + Math.random() * 500 : 300, t, 0.04);
+        j.rum.frequency.setTargetAtTime(48 + Math.random() * 10, t, 0.05);
+        if (j.pan) j.pan.pan.setTargetAtTime(pan, t, 0.1);
+      }
+      // Seats this game does not have go quiet too.
+      if (this.jets) for (let i = game.players.length; i < this.jets.length; i++) if (this.jets[i]) this.jets[i].vol.gain.setTargetAtTime(0, t, 0.03);
       for (const p of game.players) {
         const on = this.on && running && ids.length > 0 && p.alive && p.blaster && p.blastCool > 0;
         if (!on && !this.motors[p.id]) continue;
@@ -33463,7 +33902,7 @@ void main() {
         } else this.pan = ear ? 0 : RH.clamp((ev.x || 0) / (width / 2) * 0.7, -0.8, 0.8);
         const pan = this.pan;
         // Interrupted reloads stop making noise.
-        if ((ev.type === 'switch' || ev.type === 'spawn' || ev.type === 'death' || (ev.type === 'pickup' && ev.item !== 'medkit' && ev.item !== 'smile' && ev.item !== 'boots')) && ev.id !== undefined) this.stopReload(ev.id);
+        if ((ev.type === 'switch' || ev.type === 'spawn' || ev.type === 'death' || (ev.type === 'pickup' && ev.item !== 'medkit' && ev.item !== 'smile' && ev.item !== 'boots' && ev.item !== 'jetpack')) && ev.id !== undefined) this.stopReload(ev.id);
         // Out of earshot: nothing to play (hits and deaths still give their own confirm sounds).
         if (v <= 0 && ev.type !== 'hit' && ev.type !== 'death') continue;
 
@@ -33624,6 +34063,12 @@ void main() {
         else if (ev.type === 'pickup') { this.hiss(0.16 * v, 0.04, 2400, 'bandpass', pan, 8); this.hiss(0.16 * v, 0.05, 1600, 'bandpass', pan, 8, 0.07); this.tone(0.07 * v, 0.1, 620, 640, 'triangle', pan, 0.1); }
         else if (ev.type === 'empty') { this.hiss(0.14 * v, 0.03, 3200, 'bandpass', pan, 10); this.hiss(0.1 * v, 0.03, 2400, 'bandpass', pan, 10, 0.06); }
         else if (ev.type === 'dash') { this.hiss(0.18 * v, 0.2, 1300, 'bandpass', pan, 0.8); this.hiss(0.06 * v, 0.12, 400, 'lowpass', pan); }
+        else if (ev.type === 'pickup' && ev.item === 'jetpack') {
+          // Jetpack: a metal clunk of the straps and a little test burst.
+          this.tone(0.1 * v, 0.08, 160, 110, 'square', pan); this.hiss(0.12 * v, 0.25, 700, 'lowpass', pan, 0, 0.08); this.tone(0.06 * v, 0.15, 520, 780, 'triangle', pan, 0.1);
+        }
+        else if (ev.type === 'jeton') { this.wet = 0; this.hiss((own ? 0.12 : 0.18) * v, 0.22, 600, 'lowpass', pan); this.tone((own ? 0.06 : 0.09) * v, 0.18, 70, 140, 'sine', pan); }
+        else if (ev.type === 'jetout') { for (let i = 0; i < 3; i++) this.hiss(0.1 * v, 0.06, 500, 'lowpass', pan, 0, i * 0.11); this.tone(0.05 * v, 0.3, 300, 90, 'triangle', pan, 0.3); }
         else if (ev.type === 'jump' && ev.boost) {
           // The Spring Boots firing: a coil's boing sweeping up, and a rush of air.
           this.wet = 0;
@@ -33726,7 +34171,7 @@ void main() {
   RH.Sound = Sound;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.515)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.517)</script>
 <script>
 // Sounds of the army base's machines (src/vehicles.js): engine loops for every tank, jet,
 // drone and launcher, their guns, missiles and blasts, and the cockpit's lock and warning tones.
@@ -33815,7 +34260,7 @@ void main() {
     if (!game || !game.vehicles || game !== this.vehGame) {
       for (const voice of this.vehVoices.values()) this.vehStopVoice(voice);
       this.vehVoices.clear();
-      if (this.vehTone) this.vehTone.g.gain.value = 0;
+      if (this.vehTone) { this.vehTone.g.gain.value = 0; this.vehTone.am.gain.value = 0; }
       if (this.vehWarn) { this.vehWarn.g.gain.value = 0; this.vehWarn.am.gain.value = 0; }
       this.vehGame = game && game.vehicles ? game : null;
       if (!this.vehGame) return;
@@ -33901,7 +34346,8 @@ void main() {
       const seek = jet && jet.missiles > 0 && !jet.ground ? (jet.lock >= 0 ? RH.clamp(jet.lockT / 1.1, 0, 1) : 0.0) : -1;
       if (seek >= 1) { tone.o.frequency.setTargetAtTime(1600, t, 0.01); tone.g.gain.setTargetAtTime(this.on ? 0.05 : 0, t, 0.02); tone.am.gain.setTargetAtTime(0, t, 0.02); }
       else if (seek > 0) { tone.o.frequency.setTargetAtTime(800 + seek * 400, t, 0.05); tone.g.gain.setTargetAtTime(this.on ? 0.035 : 0, t, 0.05); tone.lfo.frequency.setTargetAtTime(6 + seek * 10, t, 0.05); tone.am.gain.setTargetAtTime(0.035, t, 0.05); }
-      else tone.g.gain.setTargetAtTime(0, t, 0.03);
+      // Off means off: the pulse (am) drives the gain too, and left on it kept beeping after a crash.
+      else { tone.g.gain.setTargetAtTime(0, t, 0.03); tone.am.gain.setTargetAtTime(0, t, 0.03); }
       const warn = this.vehWarn || (this.vehWarn = this.vehToneVoice());
       if (incoming && this.on) { warn.o.frequency.setTargetAtTime(1100, t, 0.01); warn.lfo.frequency.setTargetAtTime(9, t, 0.02); warn.am.gain.setTargetAtTime(0.06, t, 0.02); warn.g.gain.setTargetAtTime(0.06, t, 0.02); }
       else warn.g.gain.setTargetAtTime(0, t, 0.02), warn.am.gain.setTargetAtTime(0, t, 0.02);
@@ -34064,7 +34510,7 @@ void main() {
   };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.527)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.529)</script>
 <script>
 // Smile Dog, the part you see and hear: the dog itself (a husky, dark cap and back, white face and
 // chest, a far too wide human grin full of teeth and red gum, round pale staring eyes with pin-prick
@@ -35075,7 +35521,7 @@ void main() {
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.539)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.540)</script>
 <script>
 // The Leader brought to life (the sim is src/leader.js): poses the articulated statue that
 // src/basemap.js builds (a body that rolls from step to step on springs, heel-to-toe feet, weight
@@ -36584,7 +37030,7 @@ void main() {
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.551)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.552)</script>
 <script>
 // Online play for two over the internet: WebRTC data channels through PeerJS and its free
 // public broker (only used to introduce the two browsers). The host runs the match; the
@@ -36891,9 +37337,9 @@ void main() {
   const P_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'aim', 'pitch', 'hp', 'alive', 'respawn', 'score', 'cool', 'charge', 'dashT', 'dashCd', 'dashX', 'dashY', 'invuln', 'ground',
     'ads', 'bloom', 'punchP', 'punchY', 'shots', 'reload', 'pistolMag', 'blaster', 'blastCool', 'blastTotal', 'walk', 'stride', 'recoil', 'flash', 'lastHit', 'shotAt', 'shotType',
     'lastHitHead', 'fireBuf', 'semiArmed', 'jumpBuf', 'coyote', 'fireHeld', 'jumpHeld', 'dashHeld', 'swapHeld', 'reloadHeld', 'cycleHeld', 'rewarded', 'stun', 'blind', 'dance', 'danceLen', 'danceMove', 'bone', 'boneLen', 'hand',
-    'active', 'switchAt', 'slot1Held', 'slot2Held', 'slow', 'linkT', 'linkBy', 'linkHits', 'flyT', 'fx0', 'fy0', 'fx1', 'fy1', 'veh', 'chute', 'chuteT', 'bleedT', 'bleedBy', 'stance', 'stanceDir', 'stanceHeld', 'low', 'stanceN', 'boost'];
+    'active', 'switchAt', 'slot1Held', 'slot2Held', 'slow', 'linkT', 'linkBy', 'linkHits', 'flyT', 'fx0', 'fy0', 'fx1', 'fy1', 'veh', 'chute', 'chuteT', 'bleedT', 'bleedBy', 'stance', 'stanceDir', 'stanceHeld', 'low', 'stanceN', 'boost', 'jet', 'jetOn'];
   // Movement fields replayed by the guest's prediction.
-  const MOVE_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'aim', 'pitch', 'walk', 'stride', 'ground', 'dashT', 'dashCd', 'dashX', 'dashY', 'dashHeld', 'jumpBuf', 'jumpHeld', 'coyote', 'ads', 'flyT', 'stance', 'stanceDir', 'stanceHeld', 'low', 'stanceN', 'boost'];
+  const MOVE_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'aim', 'pitch', 'walk', 'stride', 'ground', 'dashT', 'dashCd', 'dashX', 'dashY', 'dashHeld', 'jumpBuf', 'jumpHeld', 'coyote', 'ads', 'flyT', 'stance', 'stanceDir', 'stanceHeld', 'low', 'stanceN', 'boost', 'jet', 'jetOn', 'jetPuff'];
   const r3 = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 1000) / 1000 : v);
 
   // acks[seat]: the newest control report of that seat's guest that the host has applied.
@@ -36904,7 +37350,7 @@ void main() {
       return [o, p.slots.map(pack), p.dealt ? [r3(p.dealt.t), p.dealt.head, r3(p.dealt.dmg), p.dealt.kill, p.dealt.weapon] : null];
     });
     const shots = game.projectiles.map((b) => [b.x, b.y, b.z, b.vx, b.vy, b.vz, b.ox, b.oy, b.oz, b.life, b.max, b.born, b.owner, b.type, b.dmg, b.n || 0].map(r3));
-    const items = game.pickups.map((k) => [k.id, r3(k.x), r3(k.y), k.item, k.active ? 1 : 0, r3(k.timer), k.dropped ? 1 : 0, k.gone ? 1 : 0, k.center ? 1 : 0, k.ammo, k.mag, r3(k.ttl), r3(k.wait)]);
+    const items = game.pickups.map((k) => [k.id, r3(k.x), r3(k.y), k.item, k.active ? 1 : 0, r3(k.timer), k.dropped ? 1 : 0, k.gone ? 1 : 0, k.center ? 1 : 0, k.ammo, k.mag, r3(k.ttl), r3(k.wait), r3(k.z || 0), k.sky ? 1 : 0]);
     const props = game.crates.concat(game.barrels).map((o) => (o.dead ? 1 : 0));
     const tt = game.turntable;
     return { t: 'st', ack: acks, time: r3(game.time), over: game.over, winner: game.winner, players, shots, items, props,
@@ -36927,7 +37373,7 @@ void main() {
       p.dealt = d ? { t: d[0], head: d[1], dmg: d[2], kill: d[3], weapon: d[4] } : null;
     });
     game.projectiles = s.shots.map((a) => ({ x: a[0], y: a[1], z: a[2], vx: a[3], vy: a[4], vz: a[5], ox: a[6], oy: a[7], oz: a[8], life: a[9], max: a[10], born: a[11], owner: a[12], type: a[13], dmg: a[14], n: a[15] || 0 }));
-    game.pickups = s.items.map((a) => ({ id: a[0], x: a[1], y: a[2], item: a[3], active: !!a[4], timer: a[5], dropped: !!a[6], gone: !!a[7], center: !!a[8], ammo: a[9], mag: a[10], ttl: a[11], wait: a[12] }));
+    game.pickups = s.items.map((a) => ({ id: a[0], x: a[1], y: a[2], item: a[3], active: !!a[4], timer: a[5], dropped: !!a[6], gone: !!a[7], center: !!a[8], ammo: a[9], mag: a[10], ttl: a[11], wait: a[12], z: a[13] || 0, sky: !!a[14] }));
     const props = game.crates.concat(game.barrels);
     s.props.forEach((dead, i) => {
       const o = props[i];
@@ -36950,7 +37396,7 @@ void main() {
   Object.assign(RH, { NetLink: Link, Lobby, netSnapshot: snapshot, netApply: applySnapshot, NET_MOVE_KEYS: MOVE_KEYS, packButtons, unpackButtons });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.563)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.564)</script>
 <script>
 // The mouse wheel as a weapon switch: one flick of the wheel is one switch.
 //
@@ -37418,6 +37864,39 @@ html.touchui .pane .slots div b { top: 9px; }
 // Input, screens and the main loop.
 (function (RH) {
   'use strict';
+
+  // Versions: a big update moves the first number, a feature the second, a fix the third.
+  // Each entry: version, a short title, then a few very short lines. Newest first.
+  RH.CHANGELOG = [
+    ['4.0', 'Jetpack & sky loot', ['New: jetpack. Hold jump in the air, 30 s of fuel', 'Flyers show on the map, shots from the air hit 25% softer and stray more', 'Strong guns lie on roofs and wagons: reach them with Spring Boots or a jetpack', 'Threat switch only shows on its own map', 'Updates list (this)', 'Fix: no more beeping after a crash']],
+    ['3.8', 'Balance, dash, Leader wave 4', ['SMG stronger, one-shot guns softer', 'Smoother dash', 'Leader: real leap, 4th wave with quake and fissure', 'Bots in online rooms', 'Leader and Yard on/off', 'Yaraskyeet: launch yourself, throw the Leader', 'Fix: jet sound after a crash']],
+    ['3.7', 'Spring Boots', ['New: Spring Boots, one air jump', '5% less damage on all guns', 'Shots stop at walls', 'Higher jump']],
+    ['3.6.1', 'Air aim, loading', ['Aim help for jets and drones', 'Loading screens instead of black']],
+    ['3.6', 'Crouch and lie down', ['Tab: stand, crouch, prone']],
+    ['3.5.2', 'Stay Connected nerf', ['Stay Connected weaker', 'Karel: comic balloon cry']],
+    ['3.5.1', 'Boots and knees', ['Boot heels, knee patches']],
+    ['3.5', 'Characters', ['Three random characters', 'Idle animations', 'Statue coat swings']],
+    ['3.4', 'New statue', ['Leader rebuilt as one bronze figure']],
+    ['3.3.2', 'Faster Army base', ['Half the draw calls, same look']],
+    ['3.3.1', 'Skeleton Gun buff', ['Stronger, faster, rarer']],
+    ['3.3', 'Touch controls', ['On-screen touch controls', 'Fix: wheel weapon switch']],
+    ['3.2', 'Sandbox', ['Hidden sandbox mode', 'More gun variety']],
+    ['3.1.1', 'Audio', ['Shorter, softer sounds']],
+    ['3.1', 'Wave bar', ['Wave bar under the score', 'OBEY on the plinth', 'Better vehicle handling']],
+    ['3.0.2', 'Loading screens', ['A loading screen per map']],
+    ['3.0.1', 'No split screen', ['Split screen removed']],
+    ['3.0', '3 and 4 fighters', ['Up to 3 bots', 'Online rooms for 2 to 4']],
+    ['2.5', 'Graphics pass', ['New gun: AR', 'Smoother shooting', 'Map props']],
+    ['2.4', 'Loot rotation', ['New guns per match, spots move']],
+    ['2.3.1', 'Ultra-wide', ['Sane field of view', 'Centred HUD']],
+    ['2.3', 'New menu, online lobby', ['New start screen', 'Open rooms list']],
+    ['2.2', 'Karel', ['New: Karel, the seagull gun']],
+    ['2.1', 'Leader boss', ['The statue comes alive']],
+    ['2.0', 'Army base', ['New map', 'Tanks, jets, drones, missiles']],
+    ['1.1', 'Two slots', ['Carry two guns', 'Redesigned loot']],
+    ['1.0', 'New loot', ['Stay Connected, Fles-Beng, Yaraskyeet', 'Random item spawns']],
+  ];
+  RH.VERSION = 'v' + RH.CHANGELOG[0][0];
 
   const $ = (id) => document.getElementById(id);
   const STEP = 1 / 60;
@@ -38491,16 +38970,16 @@ html.touchui .pane .slots div b { top: 9px; }
     // Threats: every switch for one threat (the menu's and the lobby's) shows the same; the one the chosen
     // map does not have dims, and says so.
     const THREAT_MAP = { leader: 'base', hazards: 'roundhouse' };
-    const THREAT_NAME = { leader: 'Army base', hazards: 'Roundhouse' };
+    // Each map has at most one threat: only its switch shows, and a map without one shows none.
     function showThreats() {
       for (const b of document.querySelectorAll('[data-threat]')) {
         const k = b.dataset.threat, here = THREAT_MAP[k] === mapName;
         b.setAttribute('aria-pressed', String(threats[k]));
-        b.classList.toggle('na', !here);
-        b.dataset.note = here ? '' : `Only on the ${THREAT_NAME[k]}`;
+        b.hidden = !here;
         if (!b.dataset.tip) b.dataset.tip = b.title;
-        b.title = (threats[k] ? 'On · ' : 'Off · ') + b.dataset.tip + (here ? '' : ` (only on the ${THREAT_NAME[k]})`);
+        b.title = (threats[k] ? 'On · ' : 'Off · ') + b.dataset.tip;
       }
+      for (const seg of document.querySelectorAll('.seg.threats')) seg.hidden = !seg.querySelector('[data-threat]:not([hidden])');
     }
     for (const b of document.querySelectorAll('[data-threat]')) b.addEventListener('click', () => {
       const k = b.dataset.threat;
@@ -38562,7 +39041,7 @@ html.touchui .pane .slots div b { top: 9px; }
     $('snd').addEventListener('click', toggleSound);
 
     // Settings and controls: sheets over the start screen.
-    function closeSheets() { $('settings').hidden = true; $('controls').hidden = true; }
+    function closeSheets() { $('settings').hidden = true; $('controls').hidden = true; $('changelog').hidden = true; }
     function openSheet(id) {
       closeSheets();
       $(id).hidden = false;
@@ -38571,10 +39050,16 @@ html.touchui .pane .slots div b { top: 9px; }
     }
     $('setbtn').addEventListener('click', () => openSheet('settings'));
     $('ctlbtn').addEventListener('click', () => openSheet('controls'));
-    for (const id of ['settings', 'controls']) {
-      $(id).addEventListener('click', (e) => { if (e.target === $(id) || e.target.closest('[data-close]')) { closeSheets(); $(id === 'settings' ? 'setbtn' : 'ctlbtn').focus(); } });
+    // Updates: the version in the corner, and the list behind it. A dot marks a version not yet opened.
+    $('version').textContent = RH.VERSION;
+    $('loglist').innerHTML = RH.CHANGELOG.map(([v, title, items]) => `<li><b>v${v}</b><span>${title}</span><ul>${items.map((t) => `<li>${t}</li>`).join('')}</ul></li>`).join('');
+    if (store.get('seen') !== RH.VERSION) $('logbtn').classList.add('new');
+    $('logbtn').addEventListener('click', () => { openSheet('changelog'); store.set('seen', RH.VERSION); $('logbtn').classList.remove('new'); });
+    const SHEET_BTN = { settings: 'setbtn', controls: 'ctlbtn', changelog: 'logbtn' };
+    for (const id of ['settings', 'controls', 'changelog']) {
+      $(id).addEventListener('click', (e) => { if (e.target === $(id) || e.target.closest('[data-close]')) { closeSheets(); $(SHEET_BTN[id]).focus(); } });
     }
-    const sheetOpen = () => !$('settings').hidden || !$('controls').hidden;
+    const sheetOpen = () => !$('settings').hidden || !$('controls').hidden || !$('changelog').hidden;
     // Keys on the start screen and in the lobby. True when the key was used here.
     function menuKey(e, typing) {
       if (e.code === 'Escape') {
