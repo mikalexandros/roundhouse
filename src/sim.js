@@ -6,16 +6,16 @@
   // spread: hip / aimed / extra while running / growth per shot. punch: view climb per shot. zoom: view scale when aiming.
   const WEAPONS = {
     // Sidearm: dead accurate first shot, rewards tapping. SMG: close-range hose with a learnable climb.
-    // Shotgun: one-pump kill up close. Rifle: one headshot or two body shots at any range.
+    // Shotgun: nearly a one-pump kill up close. Rifle: two body shots at any range; a headshot leaves a sliver.
     // Launcher: splash for corners and groups. Ray: strong but slow, short of ammo and loud.
     pistol:   { name: 'Sidearm',  dmg: 16.15, rate: 0.24,  speed: 11000, pellets: 1, ammo: Infinity, life: 0.29,  kick: 1.0, value: 1.0, ideal: 340, hip: 0.014, aim: 0.003,  move: 0.03,  bloom: 0.011, punch: 0.02,  drift: 0.006, zoom: 0.8,  adsTime: 0.11, adsMove: 0.8,  mag: 12, reload: 1.1, head: 1.8 },
-    smg:      { name: 'SMG',      dmg: 10.92, rate: 0.085, speed: 11000, pellets: 1, ammo: 90, life: 0.15, kick: 0.6, value: 3.1, ideal: 290, hip: 0.025, aim: 0.0065, move: 0.016, bloom: 0.0025, punch: 0.009, drift: 0.006, zoom: 0.72, adsTime: 0.13, adsMove: 0.75, mag: 30, reload: 1.5 },
-    shotgun:  { name: 'Shotgun',  dmg: 12.35, rate: 0.85,  speed: 8000, pellets: 8, ammo: 18, life: 0.1, kick: 2.6, value: 2.8, ideal: 150, hip: 0.082, aim: 0.06,   move: 0.012, bloom: 0,     punch: 0.075, drift: 0.012, zoom: 0.85, adsTime: 0.17, adsMove: 0.75, mag: 6,  reload: 2.0 },
+    smg:      { name: 'SMG',      dmg: 12.3, rate: 0.085, speed: 11000, pellets: 1, ammo: 90, life: 0.15, kick: 0.6, value: 3.1, ideal: 290, hip: 0.025, aim: 0.0065, move: 0.016, bloom: 0.0025, punch: 0.009, drift: 0.006, zoom: 0.72, adsTime: 0.13, adsMove: 0.75, mag: 30, reload: 1.5 },
+    shotgun:  { name: 'Shotgun',  dmg: 11.1, rate: 0.85,  speed: 8000, pellets: 8, ammo: 18, life: 0.1, kick: 2.6, value: 2.8, ideal: 150, hip: 0.082, aim: 0.06,   move: 0.012, bloom: 0,     punch: 0.075, drift: 0.012, zoom: 0.85, adsTime: 0.17, adsMove: 0.75, mag: 6,  reload: 2.0 },
     // AR: the all-rounder between the two: full-auto, steadier and harder-hitting than the SMG at range.
     ar:       { name: 'AR',       dmg: 16.15, rate: 0.11,  speed: 14000, pellets: 1, ammo: 90, life: 0.2,  kick: 0.9, value: 3.3, ideal: 430, hip: 0.034, aim: 0.0035, move: 0.026, bloom: 0.0032, punch: 0.0135, drift: 0.007, zoom: 0.62, adsTime: 0.17, adsMove: 0.65, mag: 30, reload: 1.9, head: 1.5 },
-    rifle:    { name: 'Rifle',    dmg: 55.1, rate: 0.85,  speed: 20000, pellets: 1, ammo: 15, life: 0.155, kick: 2.4, value: 3.6, ideal: 650, hip: 0.07,  aim: 0.0006, move: 0.08,  bloom: 0.02,  punch: 0.085, drift: 0.01,  zoom: 0.3,  adsTime: 0.24, adsMove: 0.45, mag: 5,  reload: 2.1, head: 1.9 },
-    launcher: { name: 'Launcher', dmg: 33.25, rate: 1.0,   speed: 1350, pellets: 1, ammo: 6,  life: 2.6,  kick: 3.0, value: 4.0, ideal: 420, rocket: true, splash: 80, radius: 140, hip: 0.01, aim: 0.002, move: 0.015, bloom: 0, punch: 0.06, drift: 0.01, zoom: 0.75, adsTime: 0.2, adsMove: 0.65, mag: 1, reload: 1.3 },
-    ray:      { name: 'Ray gun',  dmg: 80.75, rate: 0.85,  speed: 0,    pellets: 1, ammo: 7,  life: 0,    kick: 2.8, value: 4.7, ideal: 520, beam: true, charge: 0.4, range: 2600, hip: 0.006, aim: 0, move: 0.012, bloom: 0, punch: 0.055, drift: 0.008, zoom: 0.65, adsTime: 0.2, adsMove: 0.65 },
+    rifle:    { name: 'Rifle',    dmg: 50, rate: 0.85,  speed: 20000, pellets: 1, ammo: 15, life: 0.155, kick: 2.4, value: 3.6, ideal: 650, hip: 0.07,  aim: 0.0006, move: 0.08,  bloom: 0.02,  punch: 0.085, drift: 0.01,  zoom: 0.3,  adsTime: 0.24, adsMove: 0.45, mag: 5,  reload: 2.1, head: 1.9 },
+    launcher: { name: 'Launcher', dmg: 33.25, rate: 1.0,   speed: 1350, pellets: 1, ammo: 6,  life: 2.6,  kick: 3.0, value: 4.0, ideal: 420, rocket: true, splash: 68, radius: 140, hip: 0.01, aim: 0.002, move: 0.015, bloom: 0, punch: 0.06, drift: 0.01, zoom: 0.75, adsTime: 0.2, adsMove: 0.65, mag: 1, reload: 1.3 },
+    ray:      { name: 'Ray gun',  dmg: 70, rate: 0.85,  speed: 0,    pellets: 1, ammo: 7,  life: 0,    kick: 2.8, value: 4.7, ideal: 520, beam: true, charge: 0.4, range: 2600, hip: 0.006, aim: 0, move: 0.012, bloom: 0, punch: 0.055, drift: 0.008, zoom: 0.65, adsTime: 0.2, adsMove: 0.65 },
     // Stay Connected: two linked pistols firing eyeballs in turn. A hit slows and "connects" the target:
     // marked through walls, eyeballs bend towards them, and every third connected hit stuns. Rare.
     stay:     { name: 'Stay Connected', dmg: 12.35, rate: 0.17, speed: 2500, pellets: 1, ammo: 72, life: 1.0, kick: 1.1, value: 4.4, ideal: 380, gravity: 120, link: 3, slow: 0.8, stun: 0.45, home: 2.2, hip: 0.014, aim: 0.005, move: 0.02, bloom: 0.005, punch: 0.016, drift: 0.006, zoom: 0.8, adsTime: 0.12, adsMove: 0.8, mag: 24, reload: 1.6, head: 1.6, draw: 0.42 },
@@ -32,14 +32,14 @@
     yeet:     { name: 'Yaraskyeet', dmg: 14.25, rate: 2.6, speed: 0, pellets: 1, ammo: 3, life: 0, kick: 2.6, value: 4.2, ideal: 700, howl: true, charge: 0.32, range: 2100, cone: 0.1, hip: 0.004, aim: 0.001, move: 0.01, bloom: 0, punch: 0.07, drift: 0.01, zoom: 0.72, adsTime: 0.18, adsMove: 0.7, draw: 0.6 },
     // Skeleton Gun: fires a howling green skull. A hit that does not kill strips the target to the bone
     // for a moment: the skeleton rattles, falls into a heap of bones, and the heap pulls itself back up.
-    // While they are bones they can do nothing, and nothing can hurt them. Rare, and overpowered: a headshot kills
-    // outright, a body hit leaves a third of their health, and the bones stay down for 3.2 s.
-    bone:     { name: 'Skeleton Gun', dmg: 66.5, rate: 0.75, semi: true, speed: 8000, pellets: 1, ammo: 8, life: 1.2, kick: 1.8, value: 5, ideal: 560, bone: 3.2, hip: 0.012, aim: 0.0025, move: 0.02, bloom: 0, punch: 0.05, drift: 0.008, zoom: 0.75, adsTime: 0.16, adsMove: 0.75, head: 1.6, draw: 0.55 },
+    // While they are bones they can do nothing, and nothing can hurt them. Rare and strong: a headshot all but
+    // kills, a body hit leaves over a third of their health, and the bones stay down for 3.2 s.
+    bone:     { name: 'Skeleton Gun', dmg: 58, rate: 0.75, semi: true, speed: 8000, pellets: 1, ammo: 8, life: 1.2, kick: 1.8, value: 5, ideal: 560, bone: 3.2, hip: 0.012, aim: 0.0025, move: 0.02, bloom: 0, punch: 0.05, drift: 0.008, zoom: 0.75, adsTime: 0.16, adsMove: 0.75, head: 1.6, draw: 0.55 },
     // Karel: a seagull with its beak wide open. Hold the trigger and it draws breath: every half second
     // adds an A to the cry, up to fifteen seconds. Let go and the cry flies out as letters, KAAAAH!!, and the
     // more A's the harder (and bigger) it hits. A miss lies on the floor flapping for a while. Rare.
     meeuw:    { name: 'Karel', dmg: 21.85, rate: 0.5, speed: 3100, pellets: 1, ammo: 6, life: 2.4, kick: 1.6, value: 4.3, ideal: 520, hold: 15, gravity: 100, hip: 0.006, aim: 0.002, move: 0.02, bloom: 0, punch: 0.05, drift: 0.008, zoom: 0.78, adsTime: 0.16, adsMove: 0.6, head: 1.4, draw: 0.55 },
-    knol:     { name: 'Knol-powerblast', dmg: 95, rate: 8, hitRate: 5, speed: 2300, pellets: 1, ammo: Infinity, life: 1.8, kick: 4.6, value: 5, ideal: 420, rocket: true, charge: 0.45, splash: 80, radius: 175, hip: 0.006, aim: 0, move: 0.01, bloom: 0, punch: 0.17, drift: 0.02, zoom: 0.7, adsTime: 0.2, adsMove: 0.65 },
+    knol:     { name: 'Knol-powerblast', dmg: 74, rate: 8, hitRate: 5, speed: 2300, pellets: 1, ammo: Infinity, life: 1.8, kick: 4.6, value: 5, ideal: 420, rocket: true, charge: 0.45, splash: 70, radius: 160, hip: 0.006, aim: 0, move: 0.01, bloom: 0, punch: 0.17, drift: 0.02, zoom: 0.7, adsTime: 0.2, adsMove: 0.65 },
   };
   const RESPAWN = { smg: 9, ar: 11, shotgun: 11, rifle: 14, launcher: 22, ray: 30, medkit: 16, knol: 20, stay: 30, bottle: 14, yeet: 34, boogie: 18, bone: 48, meeuw: 28, smile: 36, boots: 20 };
   // Which gun lies on a weapon spot is decided by the match's loot rotation (src/rotation.js): a roster
@@ -52,7 +52,7 @@
   const hasType = (p, type) => !!(p.slots && p.slots.some((w) => w && w.type === type));
   // Karel: how many A's a held breath is worth (one more every half second, 30 at most) and what they do.
   const kaahN = (held) => RH.clamp(1 + Math.floor(held * 2), 1, 30);
-  const kaahDmg = (n) => 0.95 * (16 + 7 * n);
+  const kaahDmg = (n) => 0.85 * (14 + 6 * n);
   // How far either side of its line a word reaches: the half-width it is drawn at (src/meeuw.js),
   // so what you see is what hits, in the air and on the floor.
   const kaahReach = (n) => 14 + n * 2.2;
@@ -68,8 +68,15 @@
   // Stopping and turning back bite harder than speeding up, so a counter-strafe settles fast.
   const BRAKE = 3800;
   const AIR = 0.35;
-  const DASH_SPEED = 850;
-  const DASH_TIME = 0.175;
+  // Dash: a short burst along the keys held (or straight ahead). It comes in over a few hundredths of a
+  // second instead of a jump in speed, holds, then hands back to running pace on a smooth curve and
+  // keeps a little of the push; the keys can bend it a little while it lasts.
+  const DASH_SPEED = 860;
+  const DASH_TIME = 0.22;
+  const DASH_IN = 0.035;   // seconds to come up to full burst
+  const DASH_HOLD = 0.4;   // share of the dash held at full burst after that
+  const DASH_CARRY = 1.12; // running pace (x SPEED) the dash hands back to
+  const DASH_STEER = 3.2;  // radians a second the keys can bend it
   // Presses a little early still count: a jump just before landing, a shot just before the gun is ready.
   const JUMP_BUFFER = 0.12;
   const FIRE_BUFFER = 0.12;
@@ -337,6 +344,9 @@
       // Sandbox (a hidden menu mode for testing): player 0 cannot be hurt, never runs dry, and every gun,
       // the Knol and a medkit lie in a grid in front of the spawn, refilling within a second of being taken.
       this.sandbox = !!opts.sandbox;
+      // Threats a match can be played without: the Leader (Army base) and the yard's traps (Roundhouse).
+      this.noLeader = opts.leader === false;
+      this.noHazards = opts.hazards === false;
       if (this.sandbox) this.stockSandbox();
     }
 
@@ -716,6 +726,8 @@
         const dy = ml > 0.1 ? my : Math.sin(p.aim);
         const l = RH.hypot(dx, dy) || 1;
         p.dashX = dx / l; p.dashY = dy / l;
+        // The burst starts from the speed already along that line, so it never snaps.
+        p.dashV0 = RH.clamp(p.vx * p.dashX + p.vy * p.dashY, 0, SPEED * DASH_CARRY);
         p.dashT = DASH_TIME; p.dashCd = DASH_COOLDOWN;
         this.emit('dash', { x: p.x, y: p.y, z: p.z, id: p.id, dx: p.dashX, dy: p.dashY });
         this.noise(p.x, p.y, p.id, 520);
@@ -745,10 +757,23 @@
       }
 
       if (p.dashT > 0) {
-        // Full burst, then an eased hand-back to running pace instead of a hard stop.
+        // Ease in to the full burst, hold it, then an eased hand-back to running pace (never a hard stop).
         p.dashT = Math.max(0, p.dashT - dt);
-        const k = RH.clamp(p.dashT / (DASH_TIME * 0.38), 0, 1);
-        const sp = SPEED * 1.05 + (DASH_SPEED - SPEED * 1.05) * k * k * (3 - 2 * k);
+        const e = DASH_TIME - p.dashT, carry = SPEED * DASH_CARRY;
+        let sp;
+        if (e < DASH_IN) { const k = e / DASH_IN; sp = (p.dashV0 || 0) + (DASH_SPEED - (p.dashV0 || 0)) * (1 - (1 - k) * (1 - k)); }
+        else {
+          const k = RH.clamp((e - DASH_IN) / ((DASH_TIME - DASH_IN) * (1 - DASH_HOLD)) - DASH_HOLD / (1 - DASH_HOLD), 0, 1);
+          sp = DASH_SPEED + (carry - DASH_SPEED) * k * k * (3 - 2 * k);
+        }
+        // The keys bend the line a little (not back on itself): a dash can curve round a corner.
+        if (ml > 0.1 && !stunned) {
+          const want = Math.atan2(my, mx), cur = Math.atan2(p.dashY, p.dashX), off = RH.wrapAngle(want - cur);
+          if (Math.abs(off) < 2.2) {
+            const a = cur + RH.clamp(off, -DASH_STEER * dt, DASH_STEER * dt);
+            p.dashX = Math.cos(a); p.dashY = Math.sin(a);
+          }
+        }
         p.vx = p.dashX * sp; p.vy = p.dashY * sp;
       } else {
         // Mid-way between crouch and prone the body is busy getting down or up: barely any way on.

@@ -15,21 +15,41 @@
   const P = Game.prototype;
 
   const START = 40;   // seconds before he stirs
-  const FULL = 260;   // seconds until he is at his worst
+  const FULL = 300;   // seconds until he is at his worst
   const heatAt = (t) => RH.clamp((t - START) / (FULL - START), 0, 1);
-  const STAGES = [0.0001, 0.35, 0.7];
+  // Four waves. Each brings more of his blows, and every blow hits harder as the fury builds: early on
+  // they hurt a good deal less, and only at his worst (the end of the fourth wave) do they land as hard as ever.
+  const STAGES = [0.0001, 0.27, 0.52, 0.76];
+  const dmgK = (heat) => 0.55 + 0.45 * heat;
   const G = 392;
+  // The leap off the plinth: a real jump with weight. A crouch to load the legs, a launch, a fast
+  // arc under heavy gravity (a slow, floating fall reads as a balloon, not 900 tonnes of bronze),
+  // and a landing that drives him deep into his knees before he rises.
+  const LEAP = { at: 2.2, load: 0.85, g: 2200, apex: 150, dist: 820, rise: 1.9 };
+  LEAP.vz = Math.sqrt(2 * LEAP.g * LEAP.apex);
+  LEAP.fly = (LEAP.vz + Math.sqrt(LEAP.vz * LEAP.vz + 2 * LEAP.g * 520)) / LEAP.g;
+  LEAP.off = LEAP.at + LEAP.load;
+  LEAP.land = LEAP.off + LEAP.fly;
+  // The fourth wave's quake: a hop in place and three shockwaves that race out along the ground.
+  // Anyone on the ground when a wave front passes is knocked off their feet; a jump clears it.
+  const QUAKE = { load: 0.9, g: 2200, apex: 260, n: 3, gap: 0.55, speed: 1000, reach: 2800, band: 70 };
+  QUAKE.vz = Math.sqrt(2 * QUAKE.g * QUAKE.apex);
+  QUAKE.fly = 2 * QUAKE.vz / QUAKE.g;
+  // And the fissure: a fist into the ground, and a line of eruptions tearing toward his prey.
+  const FISSURE = { at: 1.0, delay: 0.6, speed: 1500, width: 115, min: 1300, max: 3600 };
 
   // His size: 40 m tall, 21.5 x a 1.85 m man. Hips 0.95 (x 21.5), feet 0.15 out to the side.
   const S = 21.5 * 40;          // one figure unit in sim units (860)
   const HIP = 0.95 * S, FOOT_SIDE = 0.15 * S, PLINTH = 520;
   const STRIDE = 600, STEP_T = 1.25, FOOT_LIFT = 260;
-  const NEED = { stomp: 0, swipe: 0.1, throw: 0.25, roar: 0.35, bombs: 0.5, beam: 0.62, snatch: 0.2 };
-  const COOL = { stomp: 3, swipe: 6, throw: 10, roar: 18, bombs: 14, beam: 16, snatch: 4 };
-  const DUR = { stomp: 2.5, swipe: 2.6, throw: 3.4, roar: 2.8, bombs: 3.0, beam: 4.6, snatch: 2.8 };
+  // Wave I: stomp, backhand, snatch, throw. II: roar, bombs. III: the gaze. IV: quake and fissure.
+  const NEED = { stomp: 0, swipe: 0.08, throw: 0.2, roar: 0.3, bombs: 0.42, beam: 0.55, snatch: 0.15, quake: 0.76, fissure: 0.76 };
+  const COOL = { stomp: 3, swipe: 6, throw: 10, roar: 18, bombs: 14, beam: 16, snatch: 4, quake: 15, fissure: 9 };
+  const DUR = { stomp: 2.5, swipe: 2.6, throw: 3.4, roar: 2.8, bombs: 3.0, beam: 4.6, snatch: 2.8, quake: 3.6, fissure: 3.0 };
   const NAMES = {
     lstep: "The Leader's boot", lstomp: "The Leader's stomp", lswipe: "The Leader's backhand", lthrow: 'Thrown machine',
     lbomb: "The Leader's bombs", lbeam: "The Leader's gaze", lroar: "The Leader's roar", lsnatch: 'Caught by the Leader',
+    lquake: "The Leader's quake", lfissure: "The Leader's fissure",
   };
   const R = { step: 200, shove: 560, stomp: 340, swipe: 1180, swipeIn: 260, throw: 460, bomb: 330, beam: 120 };
   // Beats between the blows: little scenes that make him look alive, never the same twice running.
@@ -41,7 +61,7 @@
   const IW = { scan: [3, 1], point: [2.5, 1.5], salute: [2, 0.4], laugh: [0.6, 2], taunt: [0.8, 2.5], pound: [0.5, 2.2], peer: [2, 1], feint: [0.4, 2], pose: [1.8, 0.6], spin: [5, 5], swat: [6, 6], kick: [3, 3.5] };
   const NOISY = { explosion: 1, vboom: 1, vdestroy: 1, vcrash: 1, flashbang: 1, death: 1, shot: 0.3 };
 
-  P.leaderOn = function () { return !!(this.arena.layout && this.arena.layout.theme === 'base' && this.arena.statics.some((o) => o.kind === 'statue')); };
+  P.leaderOn = function () { return !this.noLeader && !!(this.arena.layout && this.arena.layout.theme === 'base' && this.arena.statics.some((o) => o.kind === 'statue')); };
 
   P.leaderInit = function () {
     const body = this.arena.statics.find((o) => o.kind === 'statue');
@@ -56,7 +76,7 @@
       heat: 0, stage: 0, act: 'dormant', t: 0, T: 0, x: body ? body.x : 0, y: body ? body.y : 0, z: PLINTH, yaw: Math.PI / 2,
       tx: 0, ty: 0, tz: 0, target: -1, aim: Math.PI / 2, next: 1.5, cool: {}, n: 0,
       feet: [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }], swing: -1, fx0: 0, fy0: 0, fx1: 0, fy1: 0, st: 0, walkT: 0,
-      thrown: [], tid: 1, beam: null, carry: '', did: 0,
+      thrown: [], tid: 1, beam: null, carry: '', did: 0, quakes: [], fis: null,
       v: 0, side: 1, icool: {}, mem: [], iAt: 0, wander: 3, noise: null, sf: 0, vid: -1,
     });
     L.body = body || null;
@@ -80,7 +100,7 @@
       if (d > r) continue;
       if (this.shielded && this.shielded(p)) continue; // the machine takes it below
       const k = 1 - d / r;
-      if (this.hazardHit(p, Math.round(dmgEdge + (dmg - dmgEdge) * k), kind, dx || 1, dy, push * (0.4 + 0.6 * k), lift * (0.3 + 0.7 * k))) hits.push(p.id);
+      if (this.hazardHit(p, this.leaderDmg(dmgEdge + (dmg - dmgEdge) * k), kind, dx || 1, dy, push * (0.4 + 0.6 * k), lift * (0.3 + 0.7 * k))) hits.push(p.id);
     }
     if (this.vehicles) {
       for (const v of this.vehicles) {
@@ -99,6 +119,9 @@
     if (why) this.emit(why, { x, y, z: 0, r, hits: hits.length });
     return hits;
   };
+
+  // What a blow does to a person at this point of the fight (machines take their full share).
+  P.leaderDmg = function (v) { return Math.max(1, Math.round(v * dmgK(this.leader ? this.leader.heat : 1))); };
 
   // The person he is after: whoever is ahead, else the nearest; now and then someone else.
   P.leaderPick = function () {
@@ -134,7 +157,15 @@
 
   // ---- the step ----
   P.stepLeader = function (dt) {
-    if (!this.leaderOn()) return;
+    if (!this.leaderOn()) {
+      // Played without him: the statue's solid body (shared between matches) goes back on its plinth.
+      if (this.noLeader && !this.statueHome) {
+        this.statueHome = true;
+        const body = this.arena.statics.find((o) => o.kind === 'statue');
+        if (body && body.home) { Object.assign(body, body.home); body.bbox = RH.bboxOf(body); }
+      }
+      return;
+    }
     const L = this.leader || this.leaderInit();
     const heat = (L.heat = heatAt(this.time));
     while (L.stage < STAGES.length && heat >= STAGES[L.stage]) {
@@ -142,7 +173,12 @@
       this.emit('lstage', { x: L.x, y: L.y, z: 0, stage: L.stage });
     }
     if (L.act === 'dormant') {
-      if (heat > 0) { L.act = 'wake'; L.t = 0; L.T = 6; this.emit('lwake', { x: L.x, y: L.y, z: PLINTH }); }
+      if (heat > 0) {
+        L.act = 'wake'; L.t = 0; L.T = LEAP.land + LEAP.rise;
+        // Where he will come down: straight out in front of the plinth.
+        L.tx = L.x + Math.cos(L.yaw) * LEAP.dist; L.ty = L.y + Math.sin(L.yaw) * LEAP.dist;
+        this.emit('lwake', { x: L.x, y: L.y, z: PLINTH });
+      }
       this.leaderBody();
       return;
     }
@@ -159,6 +195,8 @@
     }
     this.stepThrown(dt);
     if (L.beam) this.stepBeam(dt, tgt);
+    this.stepQuakes(dt);
+    if (L.fis) this.stepFissure(dt);
 
     switch (L.act) {
       case 'wake': this.leaderWake(dt); break;
@@ -170,6 +208,8 @@
       case 'beam': this.leaderBeamAct(dt, tgt); break;
       case 'roar': this.leaderRoar(dt); break;
       case 'snatch': this.leaderSnatch(dt, tgt); break;
+      case 'quake': this.leaderQuake(dt); break;
+      case 'fissure': this.leaderFissure(dt, tgt); break;
       default:
         if (IDUR[L.act]) this.leaderBeat(dt, tgt);
         else { L.act = 'walk'; L.t = 0; }
@@ -187,28 +227,47 @@
     o.bbox = RH.bboxOf(o);
   };
 
-  // Shudder, crack free, step down off the plinth to the front.
+  // Shudder, crack free, load the legs and leap off the plinth to the front.
+  // Where he is at time t of the wake: a pure function of t, so a guest replays the same jump.
+  P.leaderWakePose = function (t) {
+    const L = this.leader, h = L.body && L.body.home ? L.body.home : { x: L.x, y: L.y };
+    const sx = -Math.sin(L.yaw) * FOOT_SIDE, sy = Math.cos(L.yaw) * FOOT_SIDE, fx = Math.cos(L.yaw), fy = Math.sin(L.yaw);
+    if (t < LEAP.off) {
+      L.x = h.x; L.y = h.y; L.z = PLINTH;
+      this.leaderFeet();
+      // Loading: the heels lift off the bronze as the knees drive down.
+      return;
+    }
+    const tau = Math.min(t - LEAP.off, LEAP.fly), q = tau / LEAP.fly;
+    // Straight-line ground track at constant speed (no easing: a body in the air keeps its way on).
+    L.x = h.x + (L.tx - h.x) * q; L.y = h.y + (L.ty - h.y) * q;
+    L.z = Math.max(0, PLINTH + LEAP.vz * tau - 0.5 * LEAP.g * tau * tau);
+    this.leaderFeet();
+    if (t >= LEAP.land) { L.z = 0; this.leaderFeet(); return; }
+    // In the air the legs tuck up under him, then reach down for the ground, the leading foot first.
+    const tuck = Math.sin(Math.PI * Math.min(1, q * 1.15)) * 170;
+    const reach = Math.max(0, (q - 0.55) / 0.45);
+    for (let i = 0; i < 2; i++) {
+      const f = L.feet[i], lead = i === 0 ? 1 : -0.6;
+      f.x = L.x + (i ? -sx : sx) + fx * 60 * lead * reach; f.y = L.y + (i ? -sy : sy) + fy * 60 * lead * reach;
+      f.z = L.z + Math.max(0, tuck * (1 - reach) - (i === 0 ? 40 : 0) * reach);
+    }
+  };
+
   P.leaderWake = function (dt) {
     const L = this.leader;
-    if (L.t > 2.2 && !L.did) {
+    if (L.t > LEAP.at && !L.did) {
       L.did = 1;
-      L.fx0 = L.x; L.fy0 = L.y;
-      const a = L.yaw;
-      L.fx1 = L.x + Math.cos(a) * 760; L.fy1 = L.y + Math.sin(a) * 760;
       this.emit('lcrack', { x: L.x, y: L.y, z: PLINTH });
     }
-    if (L.did) {
-      const u = RH.clamp((L.t - 2.2) / 2.6, 0, 1), e = u * u * (3 - 2 * u);
-      L.x = L.fx0 + (L.fx1 - L.fx0) * e; L.y = L.fy0 + (L.fy1 - L.fy0) * e;
-      L.z = PLINTH * (1 - e);
-      this.leaderFeet();
-      // The leading foot reaches down first.
-      L.feet[0].z = Math.max(0, L.z - 120 * Math.sin(Math.PI * u)); L.feet[1].z = L.z;
-      if (u >= 1 && L.did === 1) {
-        L.did = 2;
-        L.z = 0; this.leaderFeet();
-        this.leaderHurtAt(L.x, L.y, R.shove * 1.4, 30, 4, 'lstep', 700, 380, 120, 300, 'lland');
-      }
+    if (L.t >= LEAP.off && L.did === 1) {
+      L.did = 2;
+      this.emit('lleap', { x: L.x, y: L.y, z: PLINTH, tx: L.tx, ty: L.ty, T: LEAP.fly });
+    }
+    this.leaderWakePose(L.t);
+    if (L.t >= LEAP.land && L.did === 2) {
+      L.did = 3;
+      this.leaderHurtAt(L.x, L.y, R.shove * 1.4, 30, 4, 'lstep', 700, 380, 120, 300, 'lland');
     }
     if (L.t >= L.T) { L.act = 'walk'; L.t = 0; L.walkT = 0; L.swing = -1; L.next = 1.2; }
   };
@@ -286,6 +345,8 @@
     if (d < 2600 && ready('roar')) opts.push(['roar', 1.5]);
     if (d > 700 && d < 6000 && ready('bombs')) opts.push(['bombs', 2.5]);
     if (d > 500 && d < 4500 && ready('beam')) opts.push(['beam', 2.5]);
+    if (d < 2600 && ready('quake')) opts.push(['quake', 3]);
+    if (d > 600 && d < 3800 && ready('fissure')) opts.push(['fissure', 3]);
     if (!opts.length || (fromWalk === undefined && d > 1700 && this.rand() < 0.5)) { finish(); return; }
     let sum = 0;
     for (const o of opts) sum += o[1];
@@ -308,6 +369,108 @@
     if (act === 'beam') this.emit('lbeamwarn', { x: L.x, y: L.y, z: 1700, id: tgt.id });
     if (act === 'roar') this.emit('lroarwarn', { x: L.x, y: L.y, z: 1700 });
     if (act === 'throw') L.carry = this.rand() < 0.6 ? 'jet' : 'tank';
+    if (act === 'quake') this.emit('lquakewarn', { x: L.x, y: L.y, z: 0, r: QUAKE.reach });
+  };
+
+  // Quake: crouch, a hop that should not be possible for a 40 m statue, and three shockwaves.
+  P.leaderQuake = function () {
+    const L = this.leader;
+    if (L.t < QUAKE.load) { L.z = 0; L.swing = -1; return; }
+    const tau = L.t - QUAKE.load;
+    if (tau < QUAKE.fly) {
+      if (!(L.did & 1)) { L.did |= 1; this.emit('lleap', { x: L.x, y: L.y, z: 0, small: 1 }); }
+      L.z = Math.max(0, QUAKE.vz * tau - 0.5 * QUAKE.g * tau * tau);
+      const tuck = Math.sin(Math.PI * tau / QUAKE.fly) * 90;
+      L.feet[0].z = L.feet[1].z = L.z + tuck;
+      L.swing = 0;
+      return;
+    }
+    L.z = 0; L.feet[0].z = L.feet[1].z = 0; L.swing = -1;
+    if (!(L.did & 2)) {
+      L.did |= 2;
+      this.leaderHurtAt(L.x, L.y, 420, 70, 20, 'lquake', 900, 480, 500, 300, null);
+      for (let i = 0; i < QUAKE.n; i++) L.quakes.push({ x: L.x, y: L.y, t: -i * QUAKE.gap, hit: 0 });
+      this.emit('lquake', { x: L.x, y: L.y, z: 0, n: QUAKE.n, gap: QUAKE.gap, speed: QUAKE.speed, reach: QUAKE.reach });
+    }
+  };
+
+  // The shockwave fronts: a ring racing out over the ground. Only feet on the ground are caught.
+  P.stepQuakes = function (dt) {
+    const L = this.leader;
+    if (!L.quakes.length) return;
+    for (let i = L.quakes.length - 1; i >= 0; i--) {
+      const q = L.quakes[i], r0 = Math.max(0, q.t * QUAKE.speed);
+      q.t += dt;
+      const r1 = q.t * QUAKE.speed;
+      if (r1 > QUAKE.reach + QUAKE.band) { L.quakes.splice(i, 1); continue; }
+      if (r1 <= 0 || this.guest) continue;
+      for (const p of this.players) {
+        if (!p.alive || (q.hit & (1 << p.id))) continue;
+        // In the air (a jump, a jet), or up on a roof or a container: it passes underneath.
+        if (!p.ground || p.z > 40) continue;
+        const dx = p.x - q.x, dy = p.y - q.y, d = RH.hypot(dx, dy);
+        if (d < r0 - QUAKE.band || d > r1 + QUAKE.band) continue;
+        q.hit |= 1 << p.id;
+        const k = 1 - 0.5 * d / QUAKE.reach;
+        if (this.shielded && this.shielded(p)) { const v = this.vehicles[p.veh]; if (v) this.damageVehicle(v, Math.round(90 * k), -1, 'lquake'); continue; }
+        this.hazardHit(p, this.leaderDmg(18 * k), 'lquake', dx || 1, dy, 520 * k, 420);
+      }
+      if (this.vehicles) for (const v of this.vehicles) {
+        if (!v.alive || v.driver >= 0 || !v.ground) continue;
+        const d = RH.hypot(v.x - q.x, v.y - q.y);
+        if (d >= r0 - QUAKE.band && d <= r1 + QUAKE.band && this.rand() < 0.5) this.damageVehicle(v, 40, -1, 'lquake', true);
+      }
+    }
+  };
+
+  // Fissure: the right fist goes up, comes down into the ground, and the ground splits toward them.
+  P.leaderFissure = function (dt, tgt) {
+    const L = this.leader;
+    if (L.t >= FISSURE.at && !L.did) {
+      L.did = 1;
+      const p = tgt || this.players[L.target];
+      const fx = Math.cos(L.yaw), fy = Math.sin(L.yaw);
+      const x0 = L.x + fx * 520, y0 = L.y + fy * 520;
+      let gx = p ? p.x + (p.vx || 0) * 0.5 : L.x + fx * 2400, gy = p ? p.y + (p.vy || 0) * 0.5 : L.y + fy * 2400;
+      let dx = gx - x0, dy = gy - y0, d = RH.hypot(dx, dy);
+      if (d < 1) { dx = fx; dy = fy; d = 1; }
+      const len = RH.clamp(d + 500, FISSURE.min, FISSURE.max);
+      const hw = this.arena.w / 2 - 60, hh = this.arena.h / 2 - 60;
+      const ux = dx / d, uy = dy / d;
+      // Stop it at the edge of the base.
+      let L2 = len;
+      for (let s = 0; s < len; s += 50) { const x = x0 + ux * s, y = y0 + uy * s; if (Math.abs(x) > hw || Math.abs(y) > hh) { L2 = s; break; } }
+      L.fis = { x0, y0, ux, uy, len: Math.max(300, L2), t: 0, hit: 0, crate: 0 };
+      this.emit('lfissure', { x: x0, y: y0, z: 0, ux, uy, len: L.fis.len, delay: FISSURE.delay, speed: FISSURE.speed, w: FISSURE.width });
+    }
+  };
+  P.stepFissure = function (dt) {
+    const L = this.leader, f = L.fis;
+    const a = (f.t - FISSURE.delay) * FISSURE.speed;
+    f.t += dt;
+    const b = (f.t - FISSURE.delay) * FISSURE.speed;
+    if (a > f.len + 200) { L.fis = null; return; }
+    if (b <= 0 || this.guest) return;
+    for (const p of this.players) {
+      if (!p.alive || (f.hit & (1 << p.id)) || p.z > 120) continue;
+      const rx = p.x - f.x0, ry = p.y - f.y0, along = rx * f.ux + ry * f.uy, side = -rx * f.uy + ry * f.ux;
+      if (along < a - 40 || along > b + 40 || along > f.len + 40 || along < -40 || Math.abs(side) > FISSURE.width) continue;
+      f.hit |= 1 << p.id;
+      const sx = -f.uy * Math.sign(side || 1), sy = f.ux * Math.sign(side || 1);
+      if (this.shielded && this.shielded(p)) { const v = this.vehicles[p.veh]; if (v) this.damageVehicle(v, 180, -1, 'lfissure'); continue; }
+      // Thrown up and to the side, out of the crack.
+      this.hazardHit(p, this.leaderDmg(34), 'lfissure', sx, sy, 380, 640);
+    }
+    for (const o of this.crates.concat(this.barrels)) {
+      if (o.dead) continue;
+      const rx = o.x - f.x0, ry = o.y - f.y0, along = rx * f.ux + ry * f.uy, side = -rx * f.uy + ry * f.ux;
+      if (along >= a && along <= b && Math.abs(side) < FISSURE.width + 20) this.damageProp(o, 100, 0);
+    }
+    if (this.vehicles) for (const v of this.vehicles) {
+      if (!v.alive || v.driver >= 0 || !v.ground) continue;
+      const rx = v.x - f.x0, ry = v.y - f.y0, along = rx * f.ux + ry * f.uy, side = -rx * f.uy + ry * f.ux;
+      if (along >= a && along < b && Math.abs(side) < FISSURE.width + 60) this.damageVehicle(v, 220, -1, 'lfissure', true);
+    }
   };
 
   // Stomp: the boot goes up over the red ring, then slams down.
@@ -349,7 +512,7 @@
         L.swiped |= 1 << p.id;
         const tx = -Math.sin(a) * sd, ty = Math.cos(a) * sd; // along the sweep
         if (this.shielded && this.shielded(p)) { const v = this.vehicles[p.veh]; if (v) { this.damageVehicle(v, 520, -1, 'lswipe'); v.vx = (v.vx || 0) + tx * 600; v.vy = (v.vy || 0) + ty * 600; } }
-        else this.hazardHit(p, 45 + Math.round(15 * L.heat), 'lswipe', tx * 1.4 + dx / d * 0.4, ty * 1.4 + dy / d * 0.4, 1250, 560);
+        else this.hazardHit(p, this.leaderDmg(45 + 15 * L.heat), 'lswipe', tx * 1.4 + dx / d * 0.4, ty * 1.4 + dy / d * 0.4, 1250, 560);
         this.emit('lswat', { x: p.x, y: p.y, z: 40, id: p.id });
       }
       if (this.vehicles) for (const v of this.vehicles) {
@@ -466,7 +629,7 @@
         const d = RH.hypot(p.x - b.x, p.y - b.y);
         if (d > R.beam) continue;
         if (this.shielded && this.shielded(p)) { const v = this.vehicles[p.veh]; if (v) this.damageVehicle(v, 32, -1, 'lbeam', true); }
-        else this.hazardHit(p, 6, 'lbeam', p.x - b.x || 1, p.y - b.y, 60, 0);
+        else this.hazardHit(p, this.leaderDmg(6), 'lbeam', p.x - b.x || 1, p.y - b.y, 60, 0);
       }
       if (this.vehicles) for (const v of this.vehicles) if (v.alive && v.driver < 0 && v.z < 260 && RH.hypot(v.x - b.x, v.y - b.y) < R.beam + 60) this.damageVehicle(v, 30, -1, 'lbeam', true);
       for (const o of this.crates.concat(this.barrels)) if (!o.dead && RH.hypot(o.x - b.x, o.y - b.y) < R.beam) this.damageProp(o, 30, 0);
@@ -487,7 +650,7 @@
         if (this.shielded && this.shielded(p)) {
           const v = this.vehicles[p.veh];
           if (v) { this.damageVehicle(v, Math.round(140 * k), -1, 'lroar'); v.vx = (v.vx || 0) + dx / (d || 1) * 900 * k; v.vy = (v.vy || 0) + dy / (d || 1) * 900 * k; if (v.kind === 'jet') v.vz = (v.vz || 0) + 300 * k; }
-        } else this.hazardHit(p, Math.round(4 + 22 * k), 'lroar', dx || 1, dy, 1300 * k, 420 * k);
+        } else this.hazardHit(p, this.leaderDmg(4 + 22 * k), 'lroar', dx || 1, dy, 1300 * k, 420 * k);
       }
       if (this.vehicles) for (const v of this.vehicles) {
         if (!v.alive || v.driver >= 0 || v.kind === 'jet') continue;
@@ -743,6 +906,14 @@
     const L = this.leader;
     if (!L || L.act === 'dormant') return;
     L.t += dt;
+    if (L.act === 'wake') this.leaderWakePose(L.t);
+    // The quake hop between snapshots, from its clock, so it does not stutter on a guest's screen.
+    if (L.act === 'quake') {
+      const tau = L.t - QUAKE.load;
+      L.z = tau > 0 && tau < QUAKE.fly ? Math.max(0, QUAKE.vz * tau - 0.5 * QUAKE.g * tau * tau) : 0;
+      const tuck = tau > 0 && tau < QUAKE.fly ? Math.sin(Math.PI * tau / QUAKE.fly) * 90 : 0;
+      L.feet[0].z = L.feet[1].z = L.z + tuck;
+    }
     for (const o of L.thrown) {
       o.t = Math.min(o.T, o.t + dt);
       const t = o.t;
@@ -782,7 +953,7 @@
   };
 
   if (RH.HAZARD_NAMES) Object.assign(RH.HAZARD_NAMES, NAMES);
-  Object.assign(RH, { LEADER_NAMES: NAMES, LEADER_R: R, LEADER_S: S, LEADER_HIP: HIP, LEADER_PLINTH: PLINTH, leaderHeat: heatAt, LEADER_STAGES: STAGES, LEADER_START: START, LEADER_G: G });
+  Object.assign(RH, { LEADER_NAMES: NAMES, LEADER_R: R, LEADER_S: S, LEADER_HIP: HIP, LEADER_PLINTH: PLINTH, leaderHeat: heatAt, LEADER_STAGES: STAGES, LEADER_START: START, LEADER_G: G, LEADER_LEAP: LEAP, LEADER_QUAKE: QUAKE, LEADER_FISSURE: FISSURE, leaderDmgK: dmgK });
 
   // ---- bots: get out from under his boots, rings and beam ----
   if (RH.Bot) {
@@ -805,6 +976,20 @@
       if (L.act === 'roar' && !L.did) away(L.x, L.y, 1500, 1);
       for (const o of L.thrown) away(o.gx, o.gy, (o.type === 'bomb' ? R.bomb : R.throw) + 140, 2);
       if (L.beam) away(L.beam.x, L.beam.y, R.beam + 260, 2);
+      if (L.act === 'quake' && !(L.did & 2)) away(L.x, L.y, 700, 1.4);
+      // Shockwave fronts: hop over them as they arrive.
+      for (const q of L.quakes || []) {
+        const r = q.t * QUAKE.speed, d = RH.hypot(me.x - q.x, me.y - q.y);
+        if (r > 0 && d > r && d - r < 150 && me.ground && !(q.hit & (1 << me.id))) inp.jump = this.rand() < 0.85 || inp.jump;
+      }
+      const f = L.fis || (L.act === 'fissure' && L.t > FISSURE.at - 0.4 ? { x0: L.x, y0: L.y, ux: Math.cos(L.yaw), uy: Math.sin(L.yaw), len: FISSURE.max } : null);
+      if (f) {
+        const rx = me.x - f.x0, ry = me.y - f.y0, along = rx * f.ux + ry * f.uy, side = -rx * f.uy + ry * f.ux;
+        if (along > -100 && along < f.len + 100 && Math.abs(side) < FISSURE.width + 260) {
+          const k = 2.2 * (1 - Math.abs(side) / (FISSURE.width + 260)) + 0.5, sg = Math.sign(side || 1);
+          px += -f.uy * sg * k; py += f.ux * sg * k;
+        }
+      }
       if (px || py) {
         const l = RH.hypot(px, py), k = Math.min(1, l * 0.8);
         move[0] = move[0] * (1 - k) + (px / l) * k;

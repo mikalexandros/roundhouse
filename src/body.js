@@ -1580,8 +1580,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       st.walk = p.walk || 0;
       // Stride phase from the sim (p.stride), so the legs match the leg hitboxes exactly.
       d.phase = p.stride !== undefined ? raw.phase : (d.phase + dw / d.cycle) % 1;
-      d.lean += (raw.lean + (st.dash || 0) * 0.14 * Math.sign(st.fwd || 1) + clamp(accF * 0.012, -0.12, 0.12) - d.lean) * ease(8);
-      d.roll += (raw.roll + clamp(accS * 0.01, -0.1, 0.1) - d.roll) * ease(8);
+      d.lean += (raw.lean + clamp(accF * 0.012, -0.12, 0.12) - d.lean) * ease(raw.dash ? 14 : 8);
+      d.roll += (raw.roll + clamp(accS * 0.01, -0.1, 0.1) - d.roll) * ease(raw.dash ? 14 : 8);
       d.air += (raw.air - d.air) * ease(raw.air ? 9 : 18);
       // Dash: snaps in, eases out, so the lean and crouch never pop.
       st.dash += (raw.dash - st.dash) * ease(raw.dash > st.dash ? 30 : 7);

@@ -68,6 +68,11 @@
     let botCount = RH.clamp(Math.floor(Number(store.get('bots', '1'))) || 1, 1, 3);
     // Online: how many seats a room you host has (2 to 4).
     let seats = RH.clamp(Math.floor(Number(store.get('seats', '2'))) || 2, 2, 4);
+    // Threats: the Leader on the Army base and the yard's traps on the Roundhouse, each on or off.
+    // Solo and for a room you host; a guest plays with whatever the host picked.
+    const threats = { leader: store.get('leader', 'on') !== 'off', hazards: store.get('hazards', 'on') !== 'off' };
+    // Online: bots the host has seated in the room's open seats (they sit after the people).
+    let roomBots = 0;
     let game, bots, mode = 'attract', screen = 'menu', overAt = 0, names = ['', ''], botsHeld = false, touchSig = '';
     // Mixed with Math.random so two loads in the same moment still get different matches.
     // Hidden test mode (click the wheel on the menu five times): no damage, endless ammo, every gun laid out.
@@ -106,7 +111,8 @@
       cfg = cfg || {};
       const count = next === '1p' ? 1 + botCount : (next === 'host' || next === 'guest') && cfg.names ? RH.clamp(cfg.names.length, 2, 4) : 2;
       mySeat = next === 'guest' ? RH.clamp(cfg.seat | 0, 1, count - 1) : 0;
-      game = new RH.Game(arena, { seed, toWin: mode === 'attract' ? 99 : RH.toWinFor(count), count, sandbox: sandbox && mode === '1p', chars: cfg.chars });
+      const live = mode === 'attract' ? { leader: true, hazards: true } : mode === 'guest' ? { leader: cfg.leader !== false, hazards: cfg.hazards !== false } : threats;
+      game = new RH.Game(arena, { seed, toWin: mode === 'attract' ? 99 : RH.toWinFor(count), count, sandbox: sandbox && mode === '1p', chars: cfg.chars, leader: live.leader, hazards: live.hazards });
       sandboxTag.hidden = !(sandbox && mode === '1p');
       game.guest = mode === 'guest';
       if (mode === 'attract') bots = [new RH.Bot(game, nav, 0, 'hard', seed + 1), new RH.Bot(game, nav, 1, 'hard', seed + 2)];
@@ -510,7 +516,7 @@
     // thumps the bar, sweeps light across it and pops the wave number.
     const waveEl = $('wave');
     const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
-    const WAVE_ACTS = new Set(['stomp', 'swipe', 'throw', 'roar', 'bombs', 'beam', 'snatch']);
+    const WAVE_ACTS = new Set(['stomp', 'swipe', 'throw', 'roar', 'bombs', 'beam', 'snatch', 'quake', 'fissure']);
     let wave = { key: '', segs: [], num: null, stage: -1, surgeT: 0, w: 0, top: 0 };
     function waveSource() {
       if (game.leaderOn && game.leaderOn()) {
@@ -727,7 +733,7 @@
         if (m.t === 'start') {
           sound.wake();
           setMap(m.map, true, () => {
-            newGame('guest', { names: (Array.isArray(m.names) ? m.names : []).map(cleanName), seat: m.seat | 0, chars: Array.isArray(m.chars) ? m.chars.slice(0, 4) : null });
+            newGame('guest', { names: (Array.isArray(m.names) ? m.names : []).map(cleanName), seat: m.seat | 0, chars: Array.isArray(m.chars) ? m.chars.slice(0, 4) : null, leader: m.leader !== false, hazards: m.hazards !== false });
             show('play');
             lock();
           });
@@ -769,10 +775,11 @@
       if (!link || link.role !== 'host' || hostSeats) return;
       const here = link.guests.filter((g) => g.open).sort((a, b) => a.seat - b.seat);
       const list = [myName].concat(here.map((g) => g.name || 'Guest'));
-      link.send({ t: 'room', names: list, max: link.max }, true);
+      const all = list.concat(botNames(list.length, roomBots));
+      link.send({ t: 'room', names: all, max: hosting ? hosting.seats : link.max }, true);
       renderRoster(list);
       publish();
-      if (here.length >= link.max - 1 && here.every((g) => g.name)) startHosted();
+      if (hosting && list.length + roomBots >= hosting.seats && here.every((g) => g.name)) startHosted();
     }
     // A guest left: before the match its seat opens up again; in a match a bot plays on.
     function guestLeft(seat, why, g) {
@@ -789,7 +796,8 @@
         if (!game.over) { bots[seat] = new RH.Bot(game, nav, seat, difficulty, seed + 20 + seat); game.players[seat].lag = 0; }
         link.send({ t: 'left', seat, name: s.name }, true);
       }
-      if (!hostSeats.some((q, i) => i && q.human)) { toMenu('Everyone else left the match.'); }
+      // Everyone else gone: back to the menu, unless the host filled seats with bots on purpose.
+      if (!hostSeats.some((q, i) => i && (q.human || q.picked))) { toMenu('Everyone else left the match.'); }
     }
 
     // Starts (or restarts) the match with whoever is in the room.
@@ -800,14 +808,16 @@
         // Close the doors, and number the guests 1, 2, 3 in the order they came.
         link.locked = true;
         const here = link.guests.filter((g) => g.open).sort((a, b) => a.seat - b.seat);
-        if (!here.length) return;
+        if (!here.length && !roomBots) return;
         here.forEach((g, i) => { g.seat = i + 1; });
         hostSeats = [{ name: myName, human: true }].concat(here.map((g) => ({ name: g.name || 'Guest', human: true })));
+        // The bots the host seated take the seats after the people.
+        for (const n of botNames(hostSeats.length, Math.min(roomBots, 4 - hostSeats.length))) hostSeats.push({ name: n, human: false, picked: true });
         endHosting();
       }
       const bot = hostSeats.map((s) => !s.human);
       newGame('host', { names: hostSeats.map((s) => s.name), bot });
-      for (const g of link.guests) if (g.open) link.send({ t: 'start', map: mapName, names: hostSeats.map((s) => s.name), seat: g.seat, chars: game.chars }, true, g.seat);
+      for (const g of link.guests) if (g.open) link.send({ t: 'start', map: mapName, names: hostSeats.map((s) => s.name), seat: g.seat, chars: game.chars, leader: threats.leader, hazards: threats.hazards }, true, g.seat);
       show('play');
       lock();
       wide();
@@ -970,6 +980,7 @@
     function setMap(name, quiet, then) {
       if (!layouts[name]) return;
       choose('map', name);
+      if (RH.showThreats) setTimeout(RH.showThreats, 0);
       if (name === mapName) {
         // Already this map, or on its way: run then() once it is in place.
         if (then) { if (waiting) waiting.push(then); else then(); }
@@ -1060,6 +1071,29 @@
     for (const b of document.querySelectorAll('[data-seats]')) b.addEventListener('click', () => { seats = Number(b.dataset.seats); store.set('seats', String(seats)); choose('seats', String(seats)); });
     choose('bots', String(botCount));
     choose('seats', String(seats));
+    // Threats: every switch for one threat (the menu's and the lobby's) shows the same; the one the chosen
+    // map does not have dims, and says so.
+    const THREAT_MAP = { leader: 'base', hazards: 'roundhouse' };
+    const THREAT_NAME = { leader: 'Army base', hazards: 'Roundhouse' };
+    function showThreats() {
+      for (const b of document.querySelectorAll('[data-threat]')) {
+        const k = b.dataset.threat, here = THREAT_MAP[k] === mapName;
+        b.setAttribute('aria-pressed', String(threats[k]));
+        b.classList.toggle('na', !here);
+        b.dataset.note = here ? '' : `Only on the ${THREAT_NAME[k]}`;
+        if (!b.dataset.tip) b.dataset.tip = b.title;
+        b.title = (threats[k] ? 'On · ' : 'Off · ') + b.dataset.tip + (here ? '' : ` (only on the ${THREAT_NAME[k]})`);
+      }
+    }
+    for (const b of document.querySelectorAll('[data-threat]')) b.addEventListener('click', () => {
+      const k = b.dataset.threat;
+      threats[k] = !threats[k];
+      store.set(k, threats[k] ? 'on' : 'off');
+      showThreats();
+      // The match behind the menu is a showcase: it keeps them. A paused solo match keeps its own.
+    });
+    RH.showThreats = showThreats;
+    showThreats();
     botsNote();
     choose('skill', difficulty);
     // Look speed: fine steps and the number beside the slider, so a setting can be found again.
@@ -1201,7 +1235,7 @@
     const lobby = RH.Lobby ? new RH.Lobby() : null;
     function publish() {
       if (!lobby) return;
-      const n = hosting && link && link.role === 'host' ? 1 + link.guests.filter((g) => g.open).length : 1;
+      const n = hosting && link && link.role === 'host' ? 1 + link.guests.filter((g) => g.open).length + roomBots : 1;
       lobby.set(hosting ? { name: myName, code: hosting.code, map: mapName, open: n < hosting.seats, at: hosting.at, n, max: hosting.seats } : { name: myName });
     }
     function endHosting() {
@@ -1212,10 +1246,26 @@
       $('netactions').hidden = false;
     }
     // The waiting room: who is in so far, and a Start button once there are two.
+    // People first, then the host's bots, then the open seats: each open seat can take a bot, each bot be sent away.
+    const botNames = (from, n) => Array.from({ length: Math.max(0, n) }, (_, i) => `Bot ${from + i + 1}`);
+    const icon = (id, cls) => {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+      use.setAttribute('href', '#' + id);
+      svg.appendChild(use);
+      svg.setAttribute('aria-hidden', 'true');
+      if (cls) svg.setAttribute('class', cls);
+      return svg;
+    };
+    let rosterList = null;
     function renderRoster(list) {
       if (!hosting) return;
-      const here = list || [myName];
-      $('roomtitle').textContent = here.length < 2 ? 'Waiting for players' : `${here.length} of ${hosting.seats} here`;
+      const here = (rosterList = list || rosterList || [myName]);
+      // Never more bots than there are seats left over.
+      roomBots = RH.clamp(roomBots, 0, hosting.seats - here.length);
+      if (link && link.role === 'host') link.max = hosting.seats - roomBots;
+      const bots = botNames(here.length, roomBots), filled = here.length + bots.length;
+      $('roomtitle').textContent = filled < 2 ? 'Waiting for players' : `${filled} of ${hosting.seats} here`;
       const ul = $('roster');
       ul.textContent = '';
       for (let i = 0; i < hosting.seats; i++) {
@@ -1224,13 +1274,38 @@
         dot.style.background = `var(--p${i + 1})`;
         li.appendChild(dot);
         const name = document.createElement('span');
-        name.textContent = i < here.length ? here[i] + (i === 0 ? ' (you)' : '') : 'Open seat';
-        if (i >= here.length) li.className = 'free';
+        name.className = 'who';
+        const btn = (cls, label, aria, fn) => {
+          const b = document.createElement('button');
+          b.type = 'button'; b.className = 'seatbtn ' + cls; b.setAttribute('aria-label', aria);
+          if (cls === 'add') b.appendChild(icon('i-bot'));
+          b.append(label);
+          b.addEventListener('click', fn);
+          return b;
+        };
+        if (i < here.length) name.textContent = here[i] + (i === 0 ? ' (you)' : '');
+        else if (i < filled) {
+          li.className = 'bot';
+          li.appendChild(icon('i-bot', 'ico'));
+          name.textContent = bots[i - here.length];
+          li.appendChild(name);
+          li.appendChild(btn('rm', '✕', `Remove ${bots[i - here.length]}`, () => setRoomBots(roomBots - 1)));
+          ul.appendChild(li);
+          continue;
+        } else { name.textContent = 'Open seat'; li.className = 'free'; }
         li.appendChild(name);
+        if (i >= filled) li.appendChild(btn('add', 'Add bot', 'Fill this seat with a bot', () => setRoomBots(roomBots + 1)));
         ul.appendChild(li);
       }
-      $('startnow').disabled = here.length < 2;
+      $('startnow').disabled = filled < 2;
       $('startnow').hidden = hosting.seats < 3;
+    }
+    function setRoomBots(n) {
+      if (!hosting) return;
+      roomBots = n;
+      renderRoster();
+      roomChanged();
+      publish();
     }
 
     const netMsg = (t) => { $('netmsg').textContent = t; };
@@ -1331,6 +1406,7 @@
       l.host((code) => {
         if (link !== l) return;
         hosting = { code, at: Date.now(), seats };
+        roomBots = 0;
         publish();
         renderRoster([myName]);
         $('room').textContent = code;

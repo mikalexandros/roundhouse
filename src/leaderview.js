@@ -52,6 +52,8 @@
       scene.add(this.smoke.points, this.glows.points, this.sparks.lines);
 
       this.rings = [];      // warning markers on the ground
+      this.quakes = [];     // fourth wave: shockwave fronts racing over the ground
+      this.fissures = [];   // fourth wave: lines of eruptions
       this.flying = new Map(); // thrown things in the air, by id
       this.wrecks = [];     // thrown machines burning where they fell
       this.carried = null;  // what is in his hand
@@ -79,6 +81,17 @@
       this.beamT = 0;
       this.ringGeo = new THREE.RingGeometry(0.9, 1, 64);
       this.discGeo = new THREE.CircleGeometry(1, 64);
+    }
+
+    // A new match: back up on the plinth (a match played without him leaves him standing there),
+    // and nothing left over on the ground from the last one.
+    home() {
+      const rig = this.rig;
+      this.x = this.rx = rig.x; this.z = this.rz = rig.z; this.h = this.rh = rig.plinth; this.yaw = this.ryaw = 0; this.ryv = 0;
+      this.rv[0] = this.rv[1] = this.rv[2] = 0; this.seen = false;
+      for (const q of this.quakes) { this.scene.remove(q.g); q.mats.forEach((m) => m.dispose()); }
+      for (const f of this.fissures) { this.scene.remove(f.g); f.warn.material.dispose(); f.crack.material.dispose(); }
+      this.quakes.length = 0; this.fissures.length = 0;
     }
 
     pointScale(s) {
@@ -130,6 +143,90 @@
       }
     }
 
+    // ---- fourth wave: shockwaves and fissures ----
+    // A shockwave front: an orange band racing out over the ground at the sim's speed (radius = speed * t),
+    // so what you see is exactly where it hits. Dust kicks up all along the front.
+    addQuake(x, z, t, speed, reach) {
+      const THREE = this.THREE;
+      if (!this.quakeGeo) { this.quakeGeo = new THREE.RingGeometry(0.975, 1, 128); this.quakeGeo.rotateX(-Math.PI / 2); this.quakeGeo2 = new THREE.RingGeometry(0.9, 1, 128); this.quakeGeo2.rotateX(-Math.PI / 2); }
+      const add = { transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.AdditiveBlending };
+      const core = new THREE.Mesh(this.quakeGeo, new THREE.MeshBasicMaterial(Object.assign({ color: 0xff7a20, opacity: 0.95 }, add)));
+      const halo = new THREE.Mesh(this.quakeGeo2, new THREE.MeshBasicMaterial(Object.assign({ color: 0xff3010, opacity: 0.3 }, add)));
+      const g = new THREE.Group();
+      g.add(core, halo);
+      g.position.set(x, 0.08, z);
+      g.visible = false;
+      g.renderOrder = 6;
+      this.scene.add(g);
+      this.quakes.push({ g, mats: [core.material, halo.material], x, z, t, speed, reach, puff: 0 });
+    }
+    stepQuakes(game, dt) {
+      for (let i = this.quakes.length - 1; i >= 0; i--) {
+        const q = this.quakes[i];
+        q.t += dt;
+        const r = q.t * q.speed;
+        if (r > q.reach) { this.scene.remove(q.g); q.mats.forEach((m) => m.dispose()); this.quakes.splice(i, 1); continue; }
+        if (r <= 0.5) continue;
+        q.g.visible = true;
+        q.g.scale.setScalar(r);
+        const fade = 1 - r / q.reach;
+        q.mats[0].opacity = 0.95 * Math.min(1, fade * 2.5); q.mats[1].opacity = 0.32 * fade;
+        q.puff += dt * 60;
+        while (q.puff >= 1) {
+          q.puff -= 1;
+          const a = Math.random() * TAU, px = q.x + Math.cos(a) * r, pz = q.z + Math.sin(a) * r;
+          this.smoke.add(px, 0.2, pz, Math.cos(a) * rnd(3, 7), rnd(1, 3.5), Math.sin(a) * rnd(3, 7), { color: 0xb8a688, size: rnd(1, 2), end: rnd(3, 5), life: rnd(0.6, 1.1), alpha: 0.45, drag: 2 });
+          if (Math.random() < 0.3) this.sparks.add(px, 0.3, pz, Math.cos(a) * rnd(2, 6), rnd(3, 8), Math.sin(a) * rnd(2, 6), { color: 0xff9040, life: rnd(0.3, 0.7), len: 0.06 });
+        }
+        // The ground jolts under you as a front goes by.
+        for (const p of game.players) if (p.alive && Math.abs(Math.hypot(p.x * RH.M - q.x, p.y * RH.M - q.z) - r) < 3) this.shakeK = Math.max(this.shakeK, 0.8 * fade);
+      }
+    }
+    // A fissure: a red line glows along the ground first (the warning), then a front of eruptions
+    // tears along it at the sim's speed, leaving a glowing crack that cools.
+    addFissure(e) {
+      const THREE = this.THREE, M = RH.M;
+      if (!this.stripGeo) { this.stripGeo = new THREE.PlaneGeometry(1, 1); this.stripGeo.rotateX(-Math.PI / 2); this.stripGeo.translate(0.5, 0, 0); }
+      const add = { transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.AdditiveBlending };
+      const warn = new THREE.Mesh(this.stripGeo, new THREE.MeshBasicMaterial(Object.assign({ color: 0xff2a10, opacity: 0.25 }, add)));
+      const crack = new THREE.Mesh(this.stripGeo, new THREE.MeshBasicMaterial(Object.assign({ color: 0xff8a30, opacity: 0.9 }, add)));
+      const g = new THREE.Group();
+      g.add(warn, crack);
+      g.position.set(e.x * M, 0.07, e.y * M);
+      g.rotation.y = -Math.atan2(e.uy, e.ux);
+      warn.scale.set(e.len * M, 1, e.w * 2 * M);
+      crack.scale.set(0.001, 1, e.w * 0.5 * M);
+      g.renderOrder = 6;
+      this.scene.add(g);
+      this.fissures.push({ g, warn, crack, x: e.x, y: e.y, ux: e.ux, uy: e.uy, len: e.len, w: e.w, delay: e.delay, speed: e.speed, t: 0, next: 0 });
+    }
+    stepFissures(game, dt) {
+      const M = RH.M, fx = this.fx;
+      for (let i = this.fissures.length - 1; i >= 0; i--) {
+        const f = this.fissures[i];
+        f.t += dt;
+        const front = (f.t - f.delay) * f.speed, done = front > f.len;
+        const after = done ? (front - f.len) / f.speed : 0;
+        if (after > 2.6) { this.scene.remove(f.g); f.warn.material.dispose(); f.crack.material.dispose(); this.fissures.splice(i, 1); continue; }
+        // The warning pulses faster as the front nears; it goes out behind the front.
+        const u = RH.clamp(f.t / f.delay, 0, 1);
+        f.warn.material.opacity = done ? 0 : (0.16 + 0.2 * u) * (0.6 + 0.4 * Math.sin(f.t * (10 + 24 * u)));
+        const shown = RH.clamp(front, 0, f.len);
+        f.crack.scale.x = Math.max(0.001, shown * M);
+        f.crack.material.opacity = 0.9 * (1 - RH.clamp(after / 2.6, 0, 1));
+        // Eruptions along the front: rock, dust and fire every few metres.
+        while (front > 0 && f.next <= Math.min(front, f.len)) {
+          const s = f.next, px = (f.x + f.ux * s) * M, pz = (f.y + f.uy * s) * M;
+          f.next += 110;
+          this.dust(px, 0, pz, 5, 3, 7, 2.2, 0x6a5a48);
+          for (let k = 0; k < 7; k++) this.sparks.add(px + rnd(-1, 1), 0.3, pz + rnd(-1, 1), rnd(-3, 3), rnd(8, 18), rnd(-3, 3), { color: k % 2 ? 0xff8030 : 0x8a7a60, life: rnd(0.5, 1.1), len: 0.12 });
+          this.glows.add(px, 0.6, pz, 0, rnd(2, 4), 0, { color: 0xff6a20, size: 2.4, end: 0.3, life: 0.5, drag: 2 });
+          if (Math.random() < 0.4) fx.decal(px, 0.03, pz, 0, 1, 0, rnd(4, 6), true, undefined, 0.6, true);
+          for (const p of game.players) if (p.alive && Math.hypot(p.x * M - px, p.y * M - pz) < 12) this.shakeK = Math.max(this.shakeK, 1.2);
+        }
+      }
+    }
+
     // Shake for everyone, weaker with distance from the nearest player.
     shake(game, x, z, k, reach) {
       let d = Infinity;
@@ -163,12 +260,55 @@
           this.dust(x, this.h, z, 40, 6, 3, 2.5, 0xa89878);
           this.shake(game, x, z, 1.2, 120);
           break;
+        case 'lleap':
+          if (e.small) {
+            // The quake hop: grit blasts out from under his boots.
+            this.dust(x, 0, z, 50, 10, 3, 3);
+            this.shake(game, x, z, 1.2, 120);
+          } else {
+            // Off the plinth: the top cracks under the push, chips and dust thrown back.
+            for (let i = 0; i < 80; i++) {
+              const a = Math.random() * TAU, r = rnd(2, 10);
+              this.sparks.add(x + Math.cos(a) * r, this.h + 0.3, z + Math.sin(a) * r, Math.cos(a) * rnd(2, 8), rnd(2, 9), Math.sin(a) * rnd(2, 8), { color: 0xc8b89a, life: rnd(0.6, 1.8), len: 0.08 });
+            }
+            this.dust(x, this.h, z, 60, 10, 3, 3, 0xa89878);
+            fx.decal(x, this.h + 0.02, z, 0, 1, 0, 12, true);
+            this.shake(game, x, z, 1.6, 140);
+          }
+          break;
         case 'lland':
-          this.dust(x, 0, z, 90, 18, 4, 4);
-          fx.wave(x, 0.15, z, 30, 0.9);
-          fx.decal(x, 0.03, z, 0, 1, 0, 18, true);
-          this.shake(game, x, z, 2.4, 160);
-          this.hit(2);
+          // Nine hundred tonnes of bronze come down: a deep slam, a crater, a ring of dust ripping outward.
+          this.dust(x, 0, z, 140, 24, 4, 4.5);
+          for (let i = 0; i < 90; i++) {
+            const a = Math.random() * TAU, r = rnd(6, 16), v = rnd(12, 26);
+            this.smoke.add(x + Math.cos(a) * r, rnd(0, 1), z + Math.sin(a) * r, Math.cos(a) * v, rnd(0.3, 2), Math.sin(a) * v, { color: 0xb8a688, size: rnd(1.5, 3), end: rnd(5, 9), life: rnd(1.2, 2.4), alpha: 0.5, drag: 1.4 });
+          }
+          for (let i = 0; i < 60; i++) { const a = Math.random() * TAU; this.sparks.add(x + Math.cos(a) * 8, 0.4, z + Math.sin(a) * 8, Math.cos(a) * rnd(4, 18), rnd(4, 14), Math.sin(a) * rnd(4, 18), { color: 0x9a8a70, life: rnd(0.6, 1.6), len: 0.1 }); }
+          fx.wave(x, 0.15, z, 38, 0.9);
+          fx.wave(x, 0.35, z, 20, 0.5);
+          fx.decal(x, 0.03, z, 0, 1, 0, 22, true);
+          fx.light(x, 2, z, 0xffc080, 70, 0.25);
+          this.shake(game, x, z, 3.2, 200);
+          this.hit(3.4);
+          break;
+        case 'lquakewarn':
+          this.eyeFlare = Math.max(this.eyeFlare || 0, 2.2);
+          this.ring(x, z, 420 * M, RH.LEADER_QUAKE.load + RH.LEADER_QUAKE.fly, 'stomp');
+          break;
+        case 'lquake':
+          this.dust(x, 0, z, 120, 22, 3, 4);
+          fx.wave(x, 0.2, z, 28, 0.6);
+          fx.decal(x, 0.03, z, 0, 1, 0, 20, true);
+          fx.light(x, 2, z, 0xff8040, 80, 0.3);
+          for (let i = 0; i < (e.n || 3); i++) this.addQuake(x, z, -i * (e.gap || 0.55), e.speed * M, e.reach * M);
+          this.shake(game, x, z, 3, 260);
+          this.hit(2.8);
+          break;
+        case 'lfissure':
+          this.addFissure(e);
+          this.dust(x, 0, z, 40, 9, 3, 3);
+          this.shake(game, x, z, 1.6, 140);
+          this.hit(1.2);
           break;
         case 'lstep': {
           // A footfall: a ring of dust, a scuffed crater, and the ground jumping.
@@ -296,6 +436,8 @@
       for (const e of game.events) if (e.type && e.type[0] === 'l') this.event(game, e);
       this.glows.update(dt); this.smoke.update(dt); this.sparks.update(dt);
       this.stepRings(dt);
+      this.stepQuakes(game, dt);
+      this.stepFissures(game, dt);
       this.eyeFlare = Math.max(0, (this.eyeFlare || 0) - dt * 0.8);
       this.roarCharge = Math.max(0, (this.roarCharge || 0) - dt);
       this.shakeK = Math.max(0, this.shakeK - dt * 2.5);
@@ -303,7 +445,10 @@
       this.fx.tremorOwn = this;
 
       // Where he stands; a guest eases toward the host's reports.
-      const k = game.guest ? 1 - Math.exp(-dt * 10) : 1;
+      // The leap off the plinth is replayed from its clock on every screen: no easing, or it floats.
+      const leap = !!(L && (L.act === 'wake' || L.act === 'quake'));
+      const k = game.guest && !leap ? 1 - Math.exp(-dt * 10) : 1;
+      this.direct = leap;
       if (L) {
         this.x += (L.x * M - this.x) * k; this.z += (L.y * M - this.z) * k; this.h += (L.z * M - this.h) * k;
         this.yaw += wrap((Math.PI / 2 - L.yaw) - this.yaw) * (1 - Math.exp(-dt * (L.act === 'dormant' ? 30 : 14)));
@@ -336,8 +481,15 @@
       if (!this.drawn) { this.drawn = true; this.rx = this.x; this.rz = this.z; this.rh = this.h; this.ryaw = this.yaw; }
       const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n, v = this.rv;
       const far = Math.hypot(this.x - this.rx, this.z - this.rz) > 40;
-      if (far) { this.rx = this.x; this.rz = this.z; this.rh = this.h; v[0] = v[1] = v[2] = 0; }
       const w = 7, c = 2 * 0.9 * w, wy = 6, cy = 2 * 0.8 * wy;
+      if (this.direct) {
+        // In the air he goes where gravity takes him: the drawn body is the sim's, no spring
+        // (and no momentum left in the spring after, or the landing would bounce).
+        this.rx = this.x; this.rz = this.z; this.rh = this.h; v[0] = v[1] = v[2] = 0;
+        for (let i = 0; i < n; i++) { this.ryv += (wy * wy * wrap(this.yaw - this.ryaw) - cy * this.ryv) * h; this.ryaw += this.ryv * h; }
+        return;
+      }
+      if (far) { this.rx = this.x; this.rz = this.z; this.rh = this.h; v[0] = v[1] = v[2] = 0; }
       for (let i = 0; i < n; i++) {
         v[0] += (w * w * (this.x - this.rx) - c * v[0]) * h; this.rx += v[0] * h;
         v[2] += (w * w * (this.z - this.rz) - c * v[2]) * h; this.rz += v[2] * h;
@@ -364,7 +516,8 @@
       if ((act === 'stomp' || act === 'throw') && L.t < 1.6) return [L.tx * M, 0, L.ty * M];
       if (act === 'swat') return [L.tx * M, (L.tz || 0) * M, L.ty * M];
       if ((act === 'spin' && u < 0.9) || (act === 'kick' && u < 0.65)) return [L.tx * M, 0, L.ty * M];
-      if (act === 'scan' || act === 'pound' || act === 'stumble') return null;
+      if (act === 'fissure' && L.t < 2.2) return [L.tx * M, 0, L.ty * M];
+      if (act === 'scan' || act === 'pound' || act === 'stumble' || act === 'quake' || (act === 'wake' && L.t > 2.2)) return null;
       let p = L && L.target >= 0 ? game.players[L.target] : null;
       if (!p || !p.alive) {
         let best = -Infinity;
@@ -490,10 +643,76 @@
       switch (act) {
         case 'dormant':
           break;
-        case 'wake':
-          if (t < 2.2) { jitter = 0.04 * smooth(t / 2.2); eye = 1 + t; puff = 0.04 * smooth(t / 2.2); hxo = -0.2 * smooth(t / 1.5); }
-          else { R = [-0.6, 0, -0.45]; Lf = [-0.6, 0, 0.45]; le = -0.4; tb = 0.15; crouch = 0.08 * Math.sin(Math.PI * smooth((t - 2.2) / 2.6)); eye = 2; w = 5; z = 0.5; }
+        case 'wake': {
+          const J = RH.LEADER_LEAP;
+          if (t < J.at) { jitter = 0.04 * smooth(t / J.at); eye = 1 + t; puff = 0.04 * smooth(t / J.at); hxo = -0.2 * smooth(t / 1.5); }
+          else if (t < J.off) {
+            // Loading the jump: knees drive down, the chest folds over them, the arms swing back.
+            const q = smooth((t - J.at) / J.load);
+            crouch = 0.25 * q; tb = 0.44 * q; hxo = -0.25 * q;
+            R = [0.8 * q, 0, -0.22]; Lf = [0.8 * q, 0, 0.22]; re = le = -0.25; rf = lf = q;
+            w = 9; z = 0.75; eye = 2; puff = 0.03;
+          } else if (t < J.land) {
+            const q = (t - J.off) / J.fly;
+            if (q < 0.35) {
+              // Launch: everything thrown up and forward at once.
+              R = [-2.0, 0, -0.45]; Lf = [-2.0, 0, 0.45]; re = le = -0.3; rf = lf = 0;
+              tb = -0.1; crouch = 0; w = 24; z = 0.55; hxo = -0.15;
+            } else {
+              // Coming down: arms out wide for balance, eyes on the landing.
+              R = [-0.8, 0, -1.25]; Lf = [-0.8, 0, 1.25]; re = le = -0.2;
+              tb = 0.12 + 0.12 * smooth((q - 0.6) / 0.4); crouch = 0.02; w = 11; z = 0.6; hxo = 0.2;
+            }
+            eye = 2.2;
+          } else if (t < J.land + 0.5) {
+            // The landing drives him deep into his knees, fists down by the ground.
+            crouch = 0.3; tb = 0.58; hxo = 0.28;
+            R = [-0.75, 0, -0.75]; Lf = [-0.75, 0, 0.75]; re = le = -0.2; rf = lf = 1;
+            w = 26; z = 0.32; eye = 2.6;
+          } else {
+            // And he rises out of it, slowly, all that weight.
+            const q = smooth((t - J.land - 0.5) / 1.3);
+            crouch = 0.3 - 0.27 * q; tb = 0.58 - 0.48 * q; hxo = 0.28 * (1 - q);
+            R = lerp3([-0.75, 0, -0.75], DOWN_R, q); Lf = lerp3([-0.75, 0, 0.75], BELT_L, q); re = le = -0.2 - 0.2 * q; rf = lf = 1 - q;
+            w = 5; z = 0.75; eye = 2;
+          }
           break;
+        }
+        case 'quake': {
+          const Q = RH.LEADER_QUAKE, air = t - Q.load;
+          if (t < Q.load) {
+            const q = smooth(t / Q.load);
+            crouch = 0.22 * q; tb = 0.36 * q; R = [0.7 * q, 0, -0.3]; Lf = [0.7 * q, 0, 0.3]; re = le = -0.3; rf = lf = q; w = 9; z = 0.7;
+          } else if (air < Q.fly) {
+            R = SKY_R; Lf = MR(SKY_R); re = le = -0.5; rf = lf = 1; tb = -0.1 + 0.25 * smooth(air / Q.fly); crouch = 0; w = 18; z = 0.5;
+          } else if (air < Q.fly + 0.6) {
+            crouch = 0.28; tb = 0.52; R = [-0.95, 0, -0.5]; Lf = [-0.95, 0, 0.5]; re = le = -0.1; rf = lf = 1; w = 24; z = 0.33; hxo = 0.3;
+          } else {
+            const q = smooth((air - Q.fly - 0.6) / 0.9);
+            crouch = 0.28 - 0.24 * q; tb = 0.52 - 0.42 * q; R = lerp3([-0.95, 0, -0.5], DOWN_R, q); Lf = lerp3([-0.95, 0, 0.5], BELT_L, q); re = le = -0.2; w = 5; z = 0.7;
+          }
+          eye = 2.4;
+          break;
+        }
+        case 'fissure': {
+          const F = RH.LEADER_FISSURE;
+          mirror = true; eye = 2;
+          if (t < F.at - 0.35) {
+            // The fist goes up high, the body coils.
+            const q = smooth(t / (F.at - 0.35));
+            R = lerp3(DOWN_R, SKY_R, q); re = -0.5; rf = 1; tw = -0.18 * q; tb = -0.12 * q; crouch = 0.05 * q; Lf = [-0.5, 0, 0.6]; le = -0.5; w = 8; z = 0.7;
+          } else if (t < F.at) {
+            // And down into the ground.
+            R = [-0.75, 0, -0.25]; re = -0.05; rf = 1; tw = 0.22; tb = 0.62; crouch = 0.24; Lf = [-0.4, 0, 0.9]; le = -0.3; w = 26; z = 0.34; hxo = 0.2;
+          } else if (t < F.at + 0.9) {
+            // Fist in the ground, straining, while the crack runs.
+            R = [-0.75, 0, -0.25]; re = -0.05; rf = 1; tw = 0.2; tb = 0.6; crouch = 0.24; Lf = [-0.4, 0, 0.9]; le = -0.3; w = 6; z = 0.6; jitter = 0.012; hxo = 0.1;
+          } else {
+            const q = smooth((t - F.at - 0.9) / 1.0);
+            R = lerp3([-0.75, 0, -0.25], DOWN_R, q); re = -0.3; rf = 1 - q; tw = 0.2 * (1 - q); tb = 0.6 - 0.5 * q; crouch = 0.24 - 0.2 * q; Lf = lerp3([-0.4, 0, 0.9], BELT_L, q); le = -0.4; w = 5; z = 0.7;
+          }
+          break;
+        }
         case 'walk': {
           // Weight rolls over the planted foot; the free arm swings against the stride.
           // A heavy man's gait: highest as the free foot passes the planted one, sinking into each
@@ -1097,7 +1316,7 @@
   if (RH.Sound) {
     const S = RH.Sound.prototype, orig = S.consume;
     // Only his voice, booms, beam and waking carry map-wide; body noises (steps, grinds) stay loud-class.
-    const HUGE = { lwake: 1, lroar: 1, lroarwarn: 1, lboom: 1, lbeam: 1, lbeamwarn: 1, lland: 1, limpact: 1, lstomp: 1 };
+    const HUGE = { lwake: 1, lroar: 1, lroarwarn: 1, lboom: 1, lbeam: 1, lbeamwarn: 1, lland: 1, limpact: 1, lstomp: 1, lquake: 1, lfissure: 1, lleap: 1 };
     const place = (snd, ev, ear, reach) => {
       // Shared distance model (src/audio.js); a giant carries far, his small noises less so.
       return RH.spatial(ev, ear, reach >= 6000 ? (HUGE[ev.type] ? RH.audioRange.huge : RH.audioRange.loud) : { ref: 800, max: 6000 }, null, false);
@@ -1145,6 +1364,20 @@
       lrumble(v, pan, dl) { this.wet = 0.6; this.tone(0.3 * v, 2, 36, 30, 'sawtooth', pan, dl, 0.7); this.hiss(0.3 * v, 1.8, 180, 'lowpass', pan, 0, dl); this.hiss(0.08 * v, 1.2, 900, 'bandpass', pan, 5, dl + 0.3); },
       lcrumble(v, pan, dl) { for (let i = 0; i < 5; i++) this.hiss(0.1 * v, 0.05, 2200 + Math.random() * 2500, 'bandpass', pan, 4, dl + i * 0.06 + Math.random() * 0.1); },
       lneck(v, pan, dl) { this.wet = 0.5; for (let i = 0; i < 3; i++) this.hiss(0.35 * v, 0.05, 1800 + i * 600, 'bandpass', pan, 3, dl + i * 0.05); this.tone(0.3 * v, 0.3, 90, 50, 'square', pan, dl); this.hiss(0.15 * v, 0.6, 260, 'bandpass', pan, 4, dl); },
+      lleap(v, pan, dl, ev) { this.wet = 0.55; this.hiss((ev && ev.small ? 0.5 : 0.8) * v, 0.9, 500, 'bandpass', pan, 0.8, dl); this.tone(0.6 * v, 0.7, 70, 34, 'sawtooth', pan, dl, 0.08); this.tone(0.5 * v, 0.5, 52, 30, 'sine', pan, dl); },
+      lquakewarn(v, pan) { this.tone(0.3 * v, 1.6, 50, 120, 'sawtooth', pan, 0, 1.2); this.hiss(0.3 * v, 1.4, 260, 'lowpass', pan, 0); },
+      lquake(v, pan, dl, ev) {
+        this.wet = 0.75;
+        for (let i = 0; i < ((ev && ev.n) || 3); i++) { const d = dl + i * ((ev && ev.gap) || 0.55); this.tone((1 - i * 0.2) * v, 2.2, 42, 12, 'sine', pan, d); this.hiss((0.9 - i * 0.2) * v, 1.6, 380, 'lowpass', pan, 0, d); }
+        this.hiss(0.5 * v, 0.2, 2600, 'lowpass', pan, 0, dl);
+      },
+      lfissure(v, pan, dl, ev) {
+        this.wet = 0.6;
+        const d0 = dl + ((ev && ev.delay) || 0.6), T = ev ? Math.min(2.6, ev.len / ev.speed) : 1.8;
+        this.tone(0.9 * v, 0.9, 60, 24, 'sine', pan, dl); this.hiss(0.7 * v, 0.5, 600, 'lowpass', pan, 0, dl);
+        this.tone(0.5 * v, T + 0.6, 38, 30, 'sawtooth', pan, d0, 0.3); this.hiss(0.6 * v, T + 0.4, 320, 'lowpass', pan, 0, d0);
+        for (let i = 0; i < 10; i++) this.hiss(0.15 * v, 0.08, 1500 + Math.random() * 2500, 'bandpass', pan, 3, d0 + Math.random() * T);
+      },
       lstage(v) { this.wet = 0.6; this.tone(0.45 * v, 3, 49, 49, 'sawtooth', 0, 0, 0.4); this.tone(0.35 * v, 3, 73.5, 73.5, 'sawtooth', 0, 0, 0.4); for (let i = 0; i < 3; i++) this.tone(0.7 * v, 0.6, 70, 30, 'sine', 0, 0.9 + i * 0.5); },
     };
     const NEAR = { lwarn: 1, lswat: 1, llift: 1, lcrumble: 1, lneck: 1 };
@@ -1182,7 +1415,7 @@
           // A new wave shows on the wave bar under the score, not as a banner.
           if (e.type === 'lcatch' && e.id === pane.id) this.banner(pane, 'Caught', 'He tore your jet out of the sky', 2);
           else if (e.type === 'lact' && me && me.alive && game.leader.target === pane.id) {
-            const say = { throw: 'He is throwing at you', bombs: 'Bombs incoming', beam: 'His eyes are on you · run', roar: 'Brace', stomp: 'Get out from under his boot', swipe: 'Duck out of his reach' }[e.act];
+            const say = { throw: 'He is throwing at you', bombs: 'Bombs incoming', beam: 'His eyes are on you · run', roar: 'Brace', stomp: 'Get out from under his boot', swipe: 'Duck out of his reach', quake: 'Jump the shockwaves', fissure: 'The ground splits toward you · step aside' }[e.act];
             if (say) { pane.toast = say; pane.toastT = 1.8; }
           }
         }
@@ -1201,6 +1434,8 @@
       if (L.act === 'stomp' && !L.did) ring(L.tx, L.ty, RH.LEADER_R.stomp);
       for (const o of L.thrown) ring(o.gx, o.gy, o.type === 'bomb' ? RH.LEADER_R.bomb : RH.LEADER_R.throw);
       if (L.beam) { g.fillStyle = '#ff2010'; g.beginPath(); g.arc(L.beam.x * k, L.beam.y * k, 3, 0, TAU); g.fill(); }
+      if (L.quakes) for (const q of L.quakes) { const r = q.t * RH.LEADER_QUAKE.speed; if (r > 0) { g.strokeStyle = 'rgba(255,130,40,.85)'; ring(q.x, q.y, r); } }
+      if (L.fis) { g.strokeStyle = 'rgba(255,60,20,.9)'; g.lineWidth = 3; g.beginPath(); g.moveTo(L.fis.x0 * k, L.fis.y0 * k); g.lineTo((L.fis.x0 + L.fis.ux * L.fis.len) * k, (L.fis.y0 + L.fis.uy * L.fis.len) * k); g.stroke(); }
       // Him: a big dark-red figure mark.
       const x = clamp(L.x * k, -128, 128), y = clamp(L.y * k, -78, 78);
       g.fillStyle = L.act === 'dormant' ? 'rgba(120,90,60,.9)' : '#b01810';
