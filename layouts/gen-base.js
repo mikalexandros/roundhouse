@@ -309,6 +309,10 @@ pickup('launcher', -1380, 1080);
 pickup('bottle', -900, -1250);
 pickup('rifle', -600, 2400);
 pickup('medkit', -2700, -800);
+// A few more guns out in the open between the compounds (each mirrored to the other half).
+pickup('shotgun', -1900, 1070);
+pickup('smg', -2330, -900);
+pickup('rifle', -3300, 1250);
 spawn(-2900, -1700);
 spawn(-3300, 1500);
 
