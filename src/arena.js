@@ -1,7 +1,8 @@
 // Turns a layout description (one half, copied to the other side) into obstacles.
-// Layout keys: name, title, theme ('roundhouse' | 'beach'), symmetry ('rotate' = 180-degree copy,
+// Layout keys: name, title, theme ('roundhouse' | 'beach' | 'base' | 'cinema'), symmetry ('rotate' = 180-degree copy,
 // the default; 'mirror' = reflected x -> -x, the half is the west side), turntable (omit for none),
-// center (omit or null for none), knol [{x,y}], size {w,h}, deckCover, half {...}, plus free theme data.
+// center (omit or null for none), knol [{x,y}], size {w,h}, deckCover, half {...}, ceilings [{x0,x1,y0,y1,h}]
+// (indoor maps: flat ceilings over the whole floor), plus free theme data. Pickups may carry z (a raised floor).
 // Any item with solo: true is placed once, with no copy. Any wall or low item may set base and height.
 (function (RH) {
   'use strict';
@@ -82,6 +83,23 @@
     generator:{ move: true, height: 60 },
     plinth:   { move: true, height: 520 },  // the statue's stepped pedestal
     statue:   { move: true, height: 2120, base: 520 }, // the Leader himself: only aircraft and shells reach him
+    // Cinema. walk: a floor to stand on (raked tiers, stairs, the stage, broken-wall sills). Bots path over
+    // them (src/nav.js) as long as each step up is small; a body steps up 6 without jumping (sim.js collide).
+    cwall:    { move: true, height: 440 },  // plastered masonry wall, as tall as the room it closes
+    tier:     { move: true, height: 6, walk: true },   // one row of a raked auditorium floor
+    step:     { move: true, height: 6, walk: true },   // a stair tread (solid down to the floor)
+    stage:    { move: true, height: 30, walk: true },  // the stage in front of a screen
+    ledge:    { move: true, height: 24, walk: true },  // the sill of a hole broken through a wall
+    seats:    { move: true, height: 36 },   // a row of seats: crouch behind it, jump over it
+    deck:     { move: true, height: 162, base: 150 }, // the balcony: walk on it and under it
+    parapet:  { move: true, height: 198, base: 150 }, // the balcony's front wall
+    kiosk:    { move: true, height: 120 },  // the box office
+    column:   { move: true, height: 440 },  // round marble column (round)
+    speaker:  { move: true, height: 170 },  // stage speaker stack
+    shelf:    { move: true, height: 150 },  // steel shelving full of film cans
+    stall:    { move: true, height: 84 },   // toilet cubicle partition
+    rubble:   { move: true, height: 28 },   // fallen plaster and lath
+    standee:  { move: true, height: 84 },   // cardboard film standee, or a claw machine
   };
 
   const DEG = Math.PI / 180;
@@ -175,7 +193,7 @@
       if (!statics.some((o) => RH.circleTouches(x, y, 24, o))) statics.push(makeCircle('post', x, y, 6, { side }));
     });
     both(half.spawns, (it, x, y, a, side) => spawns.push({ x, y, side }));
-    both(half.pickups, (it, x, y, a, side) => pickups.push({ x, y, item: it.item, side }));
+    both(half.pickups, (it, x, y, a, side) => pickups.push({ x, y, z: it.z || 0, item: it.item, side }));
     // Shot blockers: things drawn solid that stop bullets and sight lines but do not block walking
     // (chairs, a toilet, a washing machine). Each is a solid with its own height (and base).
     const shots = [];
@@ -191,9 +209,9 @@
 
     // The Knol-powerblast; in the roundhouse it waits on the line north and south of the table.
     const knol = layout.knol || (theme === 'roundhouse' ? [{ x: 20, y: -340 }] : []);
-    both(knol, (it, x, y, a, side) => pickups.push({ x, y, item: 'knol', side }));
+    both(knol, (it, x, y, a, side) => pickups.push({ x, y, z: it.z || 0, item: 'knol', side }));
 
-    if (layout.center) pickups.push({ x: layout.center.x || 0, y: layout.center.y || 0, item: layout.center.item || 'ray', side: 0, center: true });
+    if (layout.center) pickups.push({ x: layout.center.x || 0, y: layout.center.y || 0, z: layout.center.z || 0, item: layout.center.item || 'ray', side: 0, center: true });
 
     // Cover that rides on the turntable deck, given in deck-local coordinates.
     const deckCover = [];
@@ -205,11 +223,13 @@
     }
 
     const edge = 60;
+    // Indoors (a map with ceilings) the outer walls reach the roof, so no shot leaves over them.
+    const bh = layout.ceilings ? { bound: true, height: 2000 } : { bound: true };
     const bounds = [
-      makeRect('brick', 0, -h / 2 - edge / 2, w + edge * 2, edge, 0, { bound: true }),
-      makeRect('brick', 0, h / 2 + edge / 2, w + edge * 2, edge, 0, { bound: true }),
-      makeRect('brick', -w / 2 - edge / 2, 0, edge, h, 0, { bound: true }),
-      makeRect('brick', w / 2 + edge / 2, 0, edge, h, 0, { bound: true }),
+      makeRect('brick', 0, -h / 2 - edge / 2, w + edge * 2, edge, 0, bh),
+      makeRect('brick', 0, h / 2 + edge / 2, w + edge * 2, edge, 0, bh),
+      makeRect('brick', -w / 2 - edge / 2, 0, edge, h, 0, bh),
+      makeRect('brick', w / 2 + edge / 2, 0, edge, h, 0, bh),
     ];
 
     return {
@@ -230,6 +250,9 @@
   // gables: the x of the end walls, whose triangles over the 132-high wall stop a body (sim.js collide).
   function roofsOf(layout) {
     const out = [], b = layout.beach;
+    // Flat ceilings of an indoor map (the cinema): boxes that do not overlap, each with its height. Shots stop
+    // on them and nobody jumps or flies through; ceiling: true keeps them out of the sky spots' way.
+    for (const c of layout.ceilings || []) out.push({ x0: c.x0, x1: c.x1, y0: c.y0, y1: c.y1, h0: c.h, h1: c.h, hole: null, ceiling: true });
     if (b && b.house) {
       // Main gable: eave 134.4 at the walls, pitch 0.5 rad, ridge east-west (249 at the top).
       const hs = b.house, eave = 134.4, t = Math.tan(0.5);
@@ -260,6 +283,13 @@
     const h = r.hole;
     if (h && x > h.x0 && x < h.x1 && y > h.y0 && y < h.y1) return null;
     return r.h0 + ((r.h1 - r.h0) * (y - r.y0)) / (r.y1 - r.y0);
+  }
+
+  // The lowest ceiling over (x, y), or Infinity outdoors.
+  function ceilingAt(arena, x, y) {
+    let c = Infinity;
+    for (const r of arena.roofs || []) if (r.ceiling && x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) c = Math.min(c, r.h0);
+    return c;
   }
 
   function deckObstacles(arena, angle) {
@@ -300,5 +330,5 @@
     return true;
   }
 
-  Object.assign(RH, { W, H, PLAYER_R, CELL, KINDS, buildArena: build, roofsOf, roofTop, deckObstacles, onDeck, pitPush, makeRect, makeCircle, eachSide, eachCopy });
+  Object.assign(RH, { W, H, PLAYER_R, CELL, KINDS, buildArena: build, roofsOf, roofTop, ceilingAt, deckObstacles, onDeck, pitPush, makeRect, makeCircle, eachSide, eachCopy });
 })(globalThis.RH = globalThis.RH || {});

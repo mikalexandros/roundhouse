@@ -2,6 +2,9 @@
 (function (RH) {
   'use strict';
 
+  // The most a path climbs from one cell to the next: a stair tread or a raked row, with a little slack.
+  const STEP_UP = 13;
+
   class Nav {
     constructor(arena) {
       this.arena = arena;
@@ -15,9 +18,25 @@
       for (let k = 0; k < this.size; k++) {
         const x = this.cx(k), y = this.cy(k);
         let ok = Math.abs(x) <= arena.w / 2 - R && Math.abs(y) <= arena.h / 2 - R;
-        // Lintels and other raised solids are walked under.
-        if (ok) for (const o of arena.statics) if (o.move && !(o.base >= (RH.BODY || 74)) && RH.circleTouches(x, y, R, o)) { ok = false; break; }
+        // Lintels and other raised solids are walked under; floors to stand on (raked rows, stairs) are walked over.
+        if (ok) for (const o of arena.statics) if (o.move && !o.walk && !(o.base >= (RH.BODY || 74)) && RH.circleTouches(x, y, R, o)) { ok = false; break; }
         this.statics[k] = ok ? 1 : 0;
+      }
+      // Floor height per cell where the map has floors to stand on: a path may step up only a stair's
+      // height from one cell to the next (any drop is fine), so bots take the steps and the aisles.
+      this.floor = null;
+      const walk = arena.statics.filter((o) => o.walk && !(o.base > 0));
+      if (walk.length) {
+        const f = (this.floor = new Float32Array(this.size));
+        for (const o of walk) {
+          const b = o.bbox, i0 = this.index(b[0], b[1]), i1 = this.index(b[2], b[3]);
+          for (let j = Math.floor(i0 / this.cols); j <= Math.floor(i1 / this.cols); j++) {
+            for (let i = i0 % this.cols; i <= i1 % this.cols; i++) {
+              const k = j * this.cols + i, x = this.cx(k), y = this.cy(k);
+              if (o.height > f[k] && (o.circle ? RH.hypot(x - o.x, y - o.y) < o.r : RH.pointInPts(x, y, o.pts))) f[k] = o.height;
+            }
+          }
+        }
       }
       this.g = new Float32Array(this.size);
       this.from = new Int32Array(this.size);
@@ -129,7 +148,7 @@
       if (start < 0 || goal < 0) return null;
       const cols = this.cols, rows = this.rows;
       const stamp = ++this.stamp;
-      const g = this.g, from = this.from, mark = this.mark, done = this.done;
+      const g = this.g, from = this.from, mark = this.mark, done = this.done, fl = this.floor;
       const gi = goal % cols, gj = Math.floor(goal / cols);
       const h = (k) => {
         const dx = Math.abs((k % cols) - gi), dy = Math.abs(Math.floor(k / cols) - gj);
@@ -152,6 +171,7 @@
             if (ni < 0 || nj < 0 || ni >= cols || nj >= rows) continue;
             const n = nj * cols + ni;
             if (!grid[n] || done[n] === stamp) continue;
+            if (fl && fl[n] - fl[k] > STEP_UP) continue;
             if (di && dj && (!grid[j * cols + ni] || !grid[nj * cols + i])) continue;
             let c = di && dj ? 1.414 : 1;
             if (ni > 0 && ni < cols - 1 && nj > 0 && nj < rows - 1 && (!grid[n - 1] || !grid[n + 1] || !grid[n - cols] || !grid[n + cols])) c *= 1.25;
@@ -175,9 +195,12 @@
 
     walkLine(grid, x0, y0, x1, y1) {
       const d = RH.hypot(x1 - x0, y1 - y0);
-      const n = Math.ceil(d / 8);
+      const n = Math.ceil(d / 8), fl = this.floor;
+      let last = fl ? fl[this.index(x0, y0)] : 0;
       for (let s = 1; s <= n; s++) {
-        if (!grid[this.index(x0 + ((x1 - x0) * s) / n, y0 + ((y1 - y0) * s) / n)]) return false;
+        const k = this.index(x0 + ((x1 - x0) * s) / n, y0 + ((y1 - y0) * s) / n);
+        if (!grid[k]) return false;
+        if (fl) { if (fl[k] - last > STEP_UP) return false; last = fl[k]; }
       }
       return true;
     }

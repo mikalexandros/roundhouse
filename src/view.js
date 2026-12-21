@@ -154,6 +154,8 @@
     roundhouse: { threshold: 0.6, knee: 0.22, bloom: 0.9, clarity: 0.26, low: [0.94, 0.97, 1.06], high: [1.03, 1.0, 0.95] },
     beach: { threshold: 0.86, knee: 0.12, bloom: 0.35, clarity: 0.24, low: [0.97, 0.99, 1.04], high: [1.02, 1.005, 0.98] },
     base: { threshold: 0.84, knee: 0.14, bloom: 0.4, clarity: 0.26, low: [0.96, 0.98, 1.05], high: [1.03, 1.0, 0.96] },
+    // Dust-dry dark with hot pools of light: a wide soft bloom off the screen, the shafts and the neon.
+    cinema: { threshold: 0.62, knee: 0.24, bloom: 0.8, clarity: 0.24, low: [0.95, 0.97, 1.06], high: [1.04, 1.0, 0.94] },
   };
 
   class Post {
@@ -542,7 +544,7 @@
     // then turns with the view, so the gun is lit from where the world is), a soft fill from the
     // eye so they always read, and the map's reflections.
     lightEye(eye) {
-      const theme = this.arena.layout.theme || 'roundhouse', night = theme === 'roundhouse';
+      const theme = this.arena.layout.theme || 'roundhouse', night = theme === 'roundhouse' || theme === 'cinema';
       const sun = this.sun, hemi = this.hemi;
       eye.vm.environment = this.scene.environment || null;
       if (hemi) {
@@ -552,7 +554,8 @@
       }
       if (sun) {
         eye.key.color.copy(sun.color);
-        eye.key.intensity = night ? sun.intensity * 0.95 : sun.intensity * 0.62;
+        // world.gunKey: indoors the sun only reaches through holes in the roof, so it lights the gun less.
+        eye.key.intensity = (night ? sun.intensity * 0.95 : sun.intensity * 0.62) * (this.world.gunKey || 1);
         eye.sunDir = (eye.sunDir || new this.THREE.Vector3()).copy(sun.position).sub(sun.target.position).normalize();
       } else eye.sunDir = null;
       eye.fill.color.copy(eye.hemi.color);
