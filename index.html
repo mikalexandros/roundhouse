@@ -15907,9 +15907,16 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       this.at(B, heap, Mt.curtain, 520, -330, 30, 0, 0, 0);
       this.put(B, heap, Mt.curtain, 520 * M, 30 * M, -330 * M, 0, 0.4, 0, 1.4, 0.35, 0.9);
       // Footlights along the stage lip; the stage front itself.
+      // Each a brass shell turned to the stage with its bulb (some gone), on an iron trough.
+      const fhood = new THREE.SphereGeometry(0.1, 12, 8, 0, Math.PI, 0, Math.PI / 2), fbulb = new THREE.SphereGeometry(0.032, 8, 6);
+      const fbrass = this.col(0x8a6a34, 0.45, 0.5, { side: THREE.DoubleSide }), fglass = this.col(0xd8d2c0, 0.15);
+      for (const s of [-1, 1]) this.cube(B, Mt.iron, s * 320, -383, 30, 580, 9, 1.6);
+      let fl = 0;
       for (let x = -600; x <= 600; x += 40) {
         if (Math.abs(x) < 30) continue;
-        this.cube(B, Mt.iron, x, -383, 30, 18, 8, 6);
+        this.at(B, fhood, fbrass, x, -382, 31.6, Math.PI);
+        this.cube(B, Mt.iron, x, -382, 31.6, 3, 3, 1.5);
+        if (fl++ % 5 !== 3) this.at(B, fbulb, fglass, x, -382, 34);
       }
       // Stage clutter: a stepladder on its side, a microphone stand, a coil of cable, film cans, a chair.
       const F = this.frame(-200, -330, 0.4);
@@ -15918,6 +15925,9 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       const mic = this.frame(140, -350, 0);
       mic.geo(this.kit.cyl(0.18, 0.2, 0.02, 14), Mt.iron, 0, 0, 30);
       mic.geo(this.kit.cyl(0.012, 0.012, 1.6, 6), Mt.chrome, 0, 30, 34, 0, Math.PI / 2 - 0.05);
+      mic.geo(this.kit.cyl(0.022, 0.018, 0.12, 10), Mt.black, 0, 63.5, 35.6, 0, Math.PI / 2 - 0.05);
+      mic.geo(new THREE.SphereGeometry(0.034, 12, 8), Mt.chrome, 0, 67, 35.8);
+      for (let k = 0; k < 3; k++) mic.geo(this.kit.cyl(0.008, 0.008, 0.34, 5), Mt.iron, Math.cos(k * 2.09) * 4, Math.sin(k * 2.09) * 4, 31.5, k * 2.09 + Math.PI / 2, Math.PI / 2 - 0.12);
       this.coil(80, -320, 30, 0.35);
       this.reels(-60, -300, 30, 4, 7);
       this.chair(320, -340, 30, 2.4, true);
@@ -15970,12 +15980,35 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       sheetHeap.computeVertexNormals();
       this.put(B, sheetHeap, this.col(0xb8b0a0, 0.95), -470 * M, 0, -428 * M, 0, 0.4, 0, 0.35, 0.22, 0.3);
       org.geo(this.kit.box(0.7, 0.01, 0.62), this.col(0xb8b0a0, 0.95), -32, 8, 35.5, 0, 0, 0.08);
-      const pia = this.frame(425, -414, Math.PI);
-      const sheet = new THREE.SphereGeometry(1, 16, 10, 0, TAU, 0, Math.PI / 2), sp = sheet.attributes.position;
-      for (let i = 0; i < sp.count; i++) { const y = sp.getY(i); sp.setY(i, y > 0.15 ? 1 : y * 6.6); sp.setX(i, sp.getX(i) * (1 + Math.sin(i) * 0.03)); }
-      sheet.computeVertexNormals();
-      this.at(B, sheet, this.col(0xb8b0a0, 0.95), 425, -414, 0, 0.1, 0, 0);
-      this.put(B, sheet, this.col(0xb8b0a0, 0.95), 425 * M, 0, -414 * M, 0, 0.1, 0, 1.15, 1.0, 0.5);
+      // The grand piano under its dust sheet: the cloth takes the shape of the case and the music desk,
+      // falls in folds to the knee, and the turned legs, the pedal lyre and the stool show beneath.
+      {
+        const P = this.frame(425, -414, 0.35), cloth = this.col(0xb8b0a0, 0.95), lacquer = this.col(0x0e0c0c, 0.25);
+        const out = new THREE.Shape();
+        out.moveTo(-0.78, -0.38); out.lineTo(0.78, -0.38); out.lineTo(0.78, 0.45);
+        out.bezierCurveTo(0.78, 0.95, 0.26, 1.0, 0.16, 1.45); out.bezierCurveTo(0.1, 1.78, -0.78, 1.84, -0.78, 1.42); out.closePath();
+        const sheet = new THREE.ExtrudeGeometry(out, { depth: 0.6, steps: 6, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 3, curveSegments: 18 });
+        sheet.rotateX(-Math.PI / 2);
+        const sp = sheet.attributes.position;
+        for (let i = 0; i < sp.count; i++) {
+          const vx = sp.getX(i), vy = sp.getY(i), vz = sp.getZ(i) + 0.6, f = Math.max(0, Math.min(1, (0.45 - vy) / 0.45));
+          if (f <= 0) continue;
+          const ang = Math.atan2(vz, vx), d = Math.hypot(vx, vz) || 1, push = f * (0.05 + 0.045 * Math.sin(ang * 15) + 0.02 * Math.sin(ang * 37));
+          sp.setX(i, vx + (vx / d) * push); sp.setZ(i, sp.getZ(i) + (vz / d) * push);
+          sp.setY(i, vy + f * 0.03 * Math.sin(ang * 9));
+        }
+        sheet.computeVertexNormals();
+        P.geo(sheet, cloth, 0, 0, 18);
+        P.geo(this.slab(0.95, 0.16, 0.2, 0.06), cloth, 0, 2, 43);
+        const leg = this.lathe([[0.05, 0], [0.055, 0.03], [0.03, 0.08], [0.045, 0.25], [0.06, 0.55], [0.07, 0.7]], 12);
+        for (const [lx, ly] of [[-24, 8], [24, 8], [-14, -52]]) { P.geo(leg, lacquer, lx, ly, 0); P.geo(this.kit.cyl(0.03, 0.03, 0.03, 10), Mt.brass, lx, ly, 0.6, 0, 0, Math.PI / 2); }
+        P.box(lacquer, 0, 4, 2, 14, 5, 3);
+        for (const e of [-1, 1]) P.geo(this.kit.cyl(0.012, 0.012, 0.6, 6), lacquer, e * 4, 4, 14);
+        for (const e of [-1, 0, 1]) P.box(Mt.brass, e * 3, 8, 2.4, 1.6, 5, 0.6);
+        // The stool, pushed back.
+        P.geo(this.lathe([[0.17, 0], [0.17, 0.015], [0.03, 0.05], [0.025, 0.4], [0.05, 0.46]], 14), lacquer, 8, 46, 0);
+        P.geo(this.kit.cyl(0.17, 0.17, 0.07, 18), Mt.velvet, 8, 46, 19.8);
+      }
       // Sconces along the side walls (scallop shells of frosted glass), and the gilt grilles of the organ chambers.
       const shell = new THREE.SphereGeometry(0.28, 12, 6, 0, Math.PI, 0, Math.PI / 2);
       const sconceGlow = this.glowMat(0xffc890, 2.2);
@@ -16020,16 +16053,25 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     }
     // A plain wooden chair, possibly on its back.
     chair(x, y, z, a, fallen) {
-      const F = this.frame(x, y, a), Mt = this.M;
-      if (fallen) {
-        F.box(Mt.woodMid, 0, 0, z, 18, 18, 2);
-        F.box(Mt.woodMid, 0, -10, z, 18, 2, 18);
-        for (const e of [-1, 1]) F.box(Mt.woodMid, e * 7, 4, z + 2, 2, 2, 17);
-        return;
+      const THREE = this.THREE, Mt = this.M;
+      if (!this.chairGeo) {
+        // Turned front legs, back legs that run on up as the posts of a raked back, stretchers, a
+        // rounded seat, a crest rail and a middle rail with three spindles between them.
+        const parts = [], rod = (r, len) => new THREE.CylinderGeometry(r, r, len, 6);
+        for (const e of [-1, 1]) {
+          parts.push([new THREE.CylinderGeometry(0.02, 0.013, 0.45, 8), e * 0.18, 0.225, 0.17, 0.04, 0, -e * 0.04]);
+          parts.push([new THREE.CylinderGeometry(0.016, 0.014, 0.92, 8), e * 0.17, 0.46, -0.19, -0.1, 0, -e * 0.02]);
+          parts.push([rod(0.009, 0.36), e * 0.18, 0.16, -0.01, Math.PI / 2, 0, 0]);
+        }
+        parts.push([rod(0.009, 0.36), 0, 0.2, 0.17, 0, 0, Math.PI / 2]);
+        parts.push([this.slab(0.42, 0.4, 0.03, 0.06), 0, 0.44, 0]);
+        parts.push([new THREE.BoxGeometry(0.38, 0.09, 0.022), 0, 0.86, -0.23, -0.1, 0, 0]);
+        parts.push([new THREE.BoxGeometry(0.34, 0.035, 0.018), 0, 0.62, -0.206, -0.1, 0, 0]);
+        for (const k of [-1, 0, 1]) parts.push([rod(0.007, 0.22), k * 0.09, 0.74, -0.218, -0.1, 0, 0]);
+        this.chairGeo = this.join(parts);
       }
-      for (const ex of [-1, 1]) for (const ey of [-1, 1]) F.box(Mt.woodMid, ex * 7, ey * 7, z, 2, 2, 18);
-      F.box(Mt.woodMid, 0, 0, z + 18, 18, 18, 2);
-      F.box(Mt.woodMid, 0, -8, z + 20, 18, 2, 18);
+      if (fallen) this.at(this.B, this.chairGeo, Mt.woodMid, x, y, z + 9.6, a, -Math.PI / 2);
+      else this.at(this.B, this.chairGeo, Mt.woodMid, x, y, z, a);
     }
     // A green running-man exit sign (glows dimly always: its battery has outlived everything else).
     exit(x, y, z, a) {
@@ -16097,13 +16139,32 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       // Booth interior: two great projectors on their pedestals facing the ports, a rewind bench, reel racks.
       for (const s of [-1, 1]) {
         const F = this.frame(s * 60, -950, 0);
-        F.box(Mt.iron, 0, 0, b.top, 26, 40, 50);                                  // pedestal
-        F.box(this.col(0x3a4a42, 0.45, 0.5), 0, 6, b.top + 50, 22, 50, 26);       // the head
-        F.box(Mt.iron, 0, 34, b.top + 60, 10, 18, 10);                            // lens barrel
-        F.geo(this.kit.cyl(0.07, 0.07, 0.4, 12), Mt.chrome, 0, 44, b.top + 65, 0, Math.PI / 2);
-        F.box(this.col(0x3a4a42, 0.45, 0.5), 0, -22, b.top + 54, 26, 18, 30);   // lamphouse
-        F.geo(this.kit.cyl(0.03, 0.03, 1.4, 8), Mt.steel, 0, -22, b.top + 84, 0, 0); // flue
-        for (const e of [-1, 1]) F.geo(this.kit.cyl(0.42, 0.42, 0.05, 24), this.col(0x6a6a68, 0.35, 0.8), 0, e * 18, b.top + 96 + (e > 0 ? 0 : 10), 0, 0, Math.PI / 2);
+        // A carbon-arc projector: a cast pedestal, the mechanism head with its lens turret, the drum of
+        // the lamphouse behind with a flue to the roof, a film magazine above and another below.
+        const T = b.top, enamel = this.col(0x38463e, 0.45, 0.5), drum = this.col(0x2c3630, 0.4, 0.6);
+        F.geo(this.slab(0.8, 1.3, 0.05, 0.05), Mt.iron, 0, 0, T);
+        F.geo(this.slab(0.42, 0.5, 1.1, 0.1), enamel, 0, -4, T + 2);
+        F.geo(this.slab(0.5, 0.7, 0.62, 0.06), enamel, 0, 8, T + 46);
+        F.geo(this.kit.cyl(0.3, 0.3, 0.75, 20), enamel, 0, -30, T + 62, 0, Math.PI / 2);
+        for (let k = 0; k < 5; k++) F.geo(new THREE.TorusGeometry(0.305, 0.012, 5, 24), Mt.iron, 0, -42 + k * 6, T + 62);
+        F.geo(this.kit.cyl(0.2, 0.2, 0.03, 18), Mt.iron, 0, -45.4, T + 62, 0, Math.PI / 2);
+        F.geo(this.kit.cyl(0.03, 0.03, 0.04, 8), Mt.brass, 5, -46.2, T + 62, 0, Math.PI / 2);
+        F.geo(this.kit.cyl(0.06, 0.06, 1.7, 10), Mt.steel, 0, -30, T + 107);
+        F.geo(this.kit.cyl(0.09, 0.09, 0.05, 10), Mt.steel, 0, -30, T + 75);
+        for (const [ly, z] of [[10, T + 88], [20, T + 28]]) {
+          F.geo(this.kit.cyl(0.42, 0.42, 0.12, 28), drum, 0, ly, z, 0, 0, Math.PI / 2);
+          F.geo(this.kit.cyl(0.07, 0.07, 0.15, 12), Mt.chrome, 0, ly, z, 0, 0, Math.PI / 2);
+          F.geo(new THREE.TorusGeometry(0.42, 0.012, 5, 28), Mt.iron, 3.2, ly, z, Math.PI / 2);
+        }
+        F.box(this.col(0x2a1a10, 0.3), -2, 18, T + 44, 0.3, 1.4, 30);
+        F.geo(this.kit.cyl(0.1, 0.1, 0.22, 14), Mt.iron, 0, 26, T + 60, 0, Math.PI / 2);
+        F.geo(this.kit.cyl(0.07, 0.085, 0.26, 14), Mt.chrome, 0, 34, T + 60, 0, Math.PI / 2);
+        F.geo(this.kit.cyl(0.062, 0.062, 0.01, 14), this.col(0x10141c, 0.05), 0, 39.3, T + 60, 0, Math.PI / 2);
+        F.geo(new THREE.TorusGeometry(0.08, 0.01, 5, 16), Mt.iron, 11, 2, T + 56, Math.PI / 2);
+        F.geo(this.kit.cyl(0.012, 0.012, 0.06, 6), Mt.iron, 10.6, 2, T + 56, 0, 0, Math.PI / 2);
+        F.box(Mt.brass, 10.2, 12, T + 62, 0.4, 8, 3);
+        F.box(Mt.iron, -9.4, -4, T + 24, 2, 8, 10);
+        F.geo(this.kit.box(0.012, 0.14, 0.012), Mt.brass, -11, -4, T + 31, 0, 0.5);
       }
       this.cube(B, Mt.woodMid, 0, -990, b.top, 120, 16, 34);                       // rewind bench
       this.reels(-20, -990, b.top + 34, 5, 21);
@@ -16150,8 +16211,11 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       this.sapling(120, 930);
       // The camp: a mattress, sleeping bag, a stove and candles stuck in their own wax, tins, a radio.
       const cx = 210, cy = 445, z = 24, F = this.frame(cx, cy, 0.15);
-      F.box(this.col(0x8a7a6a, 0.95), 0, 0, z, 80, 36, 7);
-      F.box(this.col(0x2a4a6a, 0.9), 6, 2, z + 7, 64, 30, 4);
+      F.geo(this.slab(2.0, 0.9, 0.16, 0.08), this.col(0x8a7a6a, 0.95), 0, 0, z);
+      for (let k = 0; k < 9; k++) F.box(this.col(0x6a5c50, 0.95), -36 + k * 9, 0, z + 6.4, 0.8, 35, 0.15);   // ticking stripes
+      F.geo(this.slab(1.6, 0.7, 0.1, 0.25), this.col(0x2a4a6a, 0.9), -4, 2, z + 6.5);
+      for (let k = 0; k < 6; k++) F.box(this.col(0x223c58, 0.9), -30 + k * 10, 2, z + 10.4, 0.8, 24, 0.3);
+      F.geo(this.slab(0.5, 0.34, 0.09, 0.1), this.col(0xc8c0b0, 0.95), 31, -1, z + 6.5, 0.2);
       F.geo(new THREE.CylinderGeometry(0.15, 0.15, 0.5, 10), this.col(0x2a4a6a, 0.9), -30, 0, z + 14, 0, 0, Math.PI / 2);
       F.box(Mt.steel, -60, 14, z, 12, 12, 6);
       F.geo(this.kit.cyl(0.1, 0.1, 0.12, 12), this.col(0x5a5a58, 0.4, 0.7), -60, 14, z + 6);
@@ -16178,6 +16242,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     sapling(x, y) {
       const THREE = this.THREE, r = RH.rng(31), B = this.B;
       const bark = this.col(0x4a3a2a, 0.95), leaf = this.col(0x4a6a2a, 0.8, 0, { side: THREE.DoubleSide });
+      const leaf2 = this.col(0x7a8a36, 0.8, 0, { side: THREE.DoubleSide });
       // The rotten boards: a black hole with broken ends round it.
       this.put(this.G, new THREE.CircleGeometry(1.1, 18), this.M.soot, x * M, this.floorAt(x, y) * M + 0.01, y * M, -Math.PI / 2, 0, 0);
       for (let i = 0; i < 10; i++) { const a = r() * TAU; this.at(B, this.kit.box(0.08, 0.03, 0.5 + r() * 0.4), this.M.floorBoards, x + Math.cos(a) * 44, y + Math.sin(a) * 44, this.floorAt(x, y) - 2, a, (r() - 0.5) * 0.6); }
@@ -16190,7 +16255,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         const e = new THREE.Euler().setFromQuaternion(quat);
         this.put(B, g, bark, p.x, p.y, p.z, e.x, e.y, e.z);
         if (depth >= 3 || len < 0.3) {
-          for (let i = 0; i < 5; i++) this.put(B, new THREE.IcosahedronGeometry(0.22 + r() * 0.15, 0), leaf, q.x + (r() - 0.5) * 0.5, q.y + (r() - 0.3) * 0.4, q.z + (r() - 0.5) * 0.5, r(), r(), r());
+          for (let i = 0; i < 6; i++) { const k = 0.9 + r() * 0.8; this.put(B, this.leafClump(), i % 3 ? leaf : leaf2, q.x + (r() - 0.5) * 0.5, q.y + (r() - 0.3) * 0.4, q.z + (r() - 0.5) * 0.5, r() * 6, r() * 6, r() * 6, k, k, k); }
           return;
         }
         for (let k = 0; k < 2 + (r() < 0.4 ? 1 : 0); k++) {
@@ -16218,20 +16283,58 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       // The popcorn kettle (west) and drinks fountain (east) on the back bar.
       this.popcorn = this.popcornMachine(-140, -247, 44);
       const fz = 44, fx = 140, fy = -248;
-      this.cube(B, Mt.chrome, fx, fy, fz, 56, 26, 60);
-      this.cube(B, this.col(0xa82020, 0.4), fx, fy + 13.2, fz + 36, 52, 1, 20);
-      for (let k = -2; k <= 2; k++) { this.cube(B, Mt.chrome, fx + k * 10, fy + 15, fz + 22, 4, 6, 8); }
-      this.cube(B, Mt.steel, fx, fy + 15, fz, 56, 6, 2);
+      // The soda fountain: an enamel cabinet banded in chrome, a red header that lit, five taps with black
+      // levers over the drip grille, a stack of paper cups beside it.
+      const FN = this.frame(fx, fy, 0);
+      FN.geo(this.slab(1.4, 0.65, 1.0, 0.08), this.col(0xb8b4a8, 0.35, 0.3), 0, 0, fz);
+      for (const z of [fz + 3, fz + 24, fz + 39]) FN.geo(this.slab(1.42, 0.67, 0.025, 0.085), Mt.chrome, 0, 0, z);
+      FN.geo(this.slab(1.3, 0.5, 0.42, 0.06), this.col(0xa82020, 0.4), 0, -1.5, fz + 40);
       this.fountainGlow = this.glowMat(0xff6050, 1.2);
-      this.cube(B, this.fountainGlow, fx, fy + 13.6, fz + 40, 44, 0.5, 12);
+      FN.box(this.fountainGlow, 0, 8.7, fz + 44, 44, 0.6, 10);
+      for (let k = -2; k <= 2; k++) {
+        FN.geo(this.kit.cyl(0.018, 0.018, 0.12, 8), Mt.chrome, k * 10, 15, fz + 30, 0, Math.PI / 2);
+        FN.geo(this.kit.cyl(0.014, 0.01, 0.07, 8), Mt.chrome, k * 10, 17, fz + 27.4);
+        FN.geo(this.kit.cyl(0.012, 0.016, 0.1, 8), Mt.black, k * 10, 16.6, fz + 33, 0, k === 1 ? 0.9 : 0.25);
+      }
+      FN.box(Mt.steel, 0, 16.5, fz, 56, 7, 1.6);
+      for (let k = 0; k < 9; k++) FN.box(Mt.iron, -24 + k * 6, 16.5, fz + 1.6, 0.8, 6, 0.3);
+      for (let k = 0; k < 7; k++) FN.geo(this.kit.cyl(0.04, 0.03, 0.1, 10), Mt.paper, 36, 4, fz + 2.1 + k * 0.8);
+      // A penny gumball machine further along: cast base, a glass globe a third full, a red cap.
+      const gb = this.frame(40, -244, 0.3), gred = this.col(0xa02020, 0.4, 0.2), gr = RH.rng(61);
+      gb.geo(this.lathe([[0.09, 0], [0.1, 0.02], [0.07, 0.06], [0.06, 0.16], [0.08, 0.2]], 14), gred, 0, 0, 44);
+      gb.geo(new THREE.SphereGeometry(0.13, 16, 12), Mt.glass, 0, 0, 56.6, 0, 0, 0, G);
+      for (let k = 0; k < 16; k++) { const a = gr() * TAU, d = gr() * 3.2; gb.geo(new THREE.SphereGeometry(0.02, 6, 5), this.col([0xb84a4a, 0xc8b050, 0x5a8ab0, 0x6aa070, 0xd8d0c0][k % 5], 0.5), Math.cos(a) * d, Math.sin(a) * d, 52.6 + gr() * 2 + (3.2 - d) * 0.2); }
+      gb.geo(this.lathe([[0.07, 0], [0.08, 0.015], [0.03, 0.04], [0, 0.045]], 12), gred, 0, 0, 61.4);
+      gb.box(Mt.chrome, 0, 3.4, 47, 3, 1, 3);
+      // Napkin dispenser and a jar of straws.
+      this.cube(B, Mt.chrome, -40, -244, 44, 8, 6, 8);
+      this.cube(B, Mt.paper, -40, -240.8, 46, 6, 0.4, 3);
+      this.at(G, this.kit.cyl(0.035, 0.035, 0.16, 12, 1, true), Mt.glass, -52, -246, 47.2);
+      for (let k = 0; k < 7; k++) this.at(B, this.kit.cyl(0.003, 0.003, 0.2, 4), this.col(k % 2 ? 0xc84040 : 0xe8e0d0, 0.6), -52 + Math.cos(k) * 0.9, -246 + Math.sin(k) * 0.9, 48.5, k, 0.08);
       // Hot dog roller and a till with its drawer out.
       const roll = this.frame(-250, -247, 0);
       roll.box(Mt.chrome, 0, 0, 44, 50, 26, 10);
       for (let k = 0; k < 7; k++) roll.geo(this.kit.cyl(0.03, 0.03, 1.1, 8), this.col(0x6a3a2a, 0.7), 0, -10 + k * 3.4, 56, 0, 0, Math.PI / 2);
       const till = this.frame(250, -244, Math.PI);
-      till.box(Mt.plastic, 0, 0, 44, 22, 22, 10);
-      till.box(Mt.plastic, 0, 4, 54, 18, 8, 12, 0, undefined);
-      till.box(Mt.steel, 0, -16, 44, 18, 14, 4);
+      // A brass cash register: a bank of keys on the slope, the flags up in the window, a crank at the
+      // side, and the drawer sprung open and empty.
+      const brassD = this.col(0x8a6a30, 0.4, 0.6);
+      till.geo(this.slab(0.56, 0.52, 0.12, 0.03), Mt.woodDark, 0, 0, 44);
+      till.geo(this.slab(0.5, 0.44, 0.2, 0.05), brassD, 0, 1, 48.8);
+      till.geo(this.slab(0.46, 0.2, 0.2, 0.05), brassD, 0, 5.5, 56.8);
+      till.geo(this.kit.box(0.44, 0.02, 0.26), brassD, 0, -3.5, 58.5, 0, -0.6);
+      for (let j = 0; j < 4; j++) for (let i = 0; i < 7; i++) {
+        const t = (j - 1.5) * 2.4;
+        till.geo(this.kit.cyl(0.011, 0.011, 0.014, 8), (i + j) % 3 ? Mt.porcelain : Mt.black, -9 + i * 3, -3.5 + t * 0.825, 59.5 + t * 0.565, 0, -0.6);
+      }
+      till.geo(this.slab(0.36, 0.1, 0.12, 0.02), brassD, 0, 6, 64.8);
+      till.box(Mt.paper, -3, 6, 69.6, 5, 0.4, 3);
+      till.box(Mt.paper, 3.5, 6, 69.6, 5, 0.4, 3.6);
+      till.geo(this.kit.cyl(0.008, 0.008, 0.1, 6), brassD, 11.5, 2, 54, 0, 0, Math.PI / 2);
+      till.geo(new THREE.SphereGeometry(0.018, 8, 6), Mt.woodDark, 13.6, 2, 54);
+      till.box(Mt.woodDark, 0, -16, 44.6, 20, 16, 3.4);
+      till.box(brassD, 0, -24.3, 45, 20, 0.6, 3.6);
+      for (const e of [-5, 0, 5]) till.box(Mt.woodMid, e, -16, 48, 0.5, 15, 0.4);
       // The menu board over the back bar (four lightboxes; one has died), a neon script over it.
       const menu = menuCanvas();
       const mg = menu.getContext('2d');
@@ -16263,9 +16366,13 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       // Stools on the customer side, one knocked over.
       for (const [x, fallen] of [[-170, false], [-60, true], [90, false], [190, false]]) {
         if (fallen) { this.at(B, this.kit.cyl(0.19, 0.19, 0.05, 14), Mt.velvet, x, -92, 9, 0, Math.PI / 2 - 0.2); this.at(B, this.kit.cyl(0.02, 0.02, 0.7, 6), Mt.chrome, x + 14, -90, 4, 1.3, Math.PI / 2); continue; }
-        this.at(B, this.kit.cyl(0.02, 0.02, 0.7, 6), Mt.chrome, x, -98, 14);
-        this.at(B, this.kit.cyl(0.19, 0.19, 0.05, 14), Mt.velvet, x, -98, 28);
-        this.at(B, this.kit.cyl(0.16, 0.18, 0.01, 14), Mt.chrome, x, -98, 0.2);
+        // A soda-fountain stool: flared chrome pedestal, a foot ring on three spokes, a buttoned pad.
+        this.at(B, this.lathe([[0.19, 0], [0.19, 0.012], [0.05, 0.035], [0.028, 0.08], [0.028, 0.6], [0.05, 0.66], [0.09, 0.69]], 16), Mt.chrome, x, -98, 0);
+        this.at(B, new THREE.TorusGeometry(0.14, 0.01, 6, 20), Mt.chrome, x, -98, 9, 0, Math.PI / 2);
+        for (let k = 0; k < 3; k++) { const a = k * 2.094; this.at(B, this.kit.cyl(0.006, 0.006, 0.14, 5), Mt.chrome, x + Math.cos(a) * 2.8, -98 + Math.sin(a) * 2.8, 9, a, 0, Math.PI / 2); }
+        this.at(B, this.lathe([[0.17, 0], [0.2, 0.02], [0.2, 0.07], [0.17, 0.1], [0, 0.11]], 18), Mt.velvet, x, -98, 27.5);
+        this.at(B, this.kit.cyl(0.205, 0.205, 0.02, 18), Mt.chrome, x, -98, 28.7);
+        this.at(B, new THREE.SphereGeometry(0.015, 6, 5), Mt.brass, x, -98, 31.8);
       }
       // Columns: fluted marble shafts on moulded gilt bases, stepped deco capitals; chipped (one has lost a
       // chunk and shows its brick core).
@@ -16314,15 +16421,23 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       for (const o of this.arena.statics) {
         if (o.label === 'sofa' && this.roomAt(o.x, o.y) === 'lobby') {
           const F = this.frame(o.x, o.y, o.a);
-          F.box(Mt.velvet, 0, 0, 0, 130, 38, 18);
-          F.box(Mt.velvet, 0, 15, 18, 130, 8, 22);
-          for (const e of [-1, 1]) F.box(Mt.velvet, e * 62, 0, 18, 8, 38, 10);
-          F.box(Mt.foam, -30, -2, 18.2, 22, 16, 0.6);
+          // A long velvet banquette: rolled arms, a buttoned back, three seat cushions (one split to the
+          // foam), on short turned feet.
+          F.geo(this.slab(3.25, 0.95, 0.24, 0.1), Mt.velvet, 0, 0, 6);
+          for (let k = -1; k <= 1; k++) F.geo(this.slab(1.04, 0.72, 0.14, 0.09), Mt.velvet, k * 42, -4, 15);
+          F.geo(this.slab(3.25, 0.26, 0.62, 0.1), Mt.velvet, 0, 14, 15);
+          for (const e of [-1, 1]) F.geo(this.kit.cyl(0.13, 0.13, 0.95, 14), Mt.velvet, e * 63, 0, 27, 0, Math.PI / 2);
+          for (let k = -5; k <= 5; k++) for (const z of [25, 33]) F.geo(new THREE.SphereGeometry(0.016, 6, 5), Mt.brass, k * 11 + (z > 30 ? 5.5 : 0), 8.6, z);
+          for (const ex of [-1, 1]) for (const ey of [-1, 1]) F.geo(this.kit.cyl(0.035, 0.022, 0.15, 8), Mt.woodDark, ex * 58, ey * 14, 3);
+          F.box(Mt.foam, -42, -5, 20.3, 22, 15, 0.7);
         }
         if (o.label === 'ottoman') {
-          this.at(B, this.kit.cyl(o.r * M, o.r * M, 0.42, 22), Mt.velvet, o.x, o.y, 10.5);
-          this.at(B, this.kit.cyl(0.12, 0.12, 0.9, 10), Mt.velvet, o.x, o.y, 32);
-          this.at(B, new THREE.SphereGeometry(0.12, 10, 6), Mt.gilt, o.x, o.y, 53);
+          // A round borne settee: a buttoned seat about a waisted centre drum, a gilt urn on top.
+          const R = o.r * M;
+          this.at(B, this.lathe([[R * 0.92, 0], [R * 0.95, 0.06], [R, 0.12], [R, 0.34], [R * 0.96, 0.41], [R * 0.8, 0.44], [0.3, 0.44]], 28), Mt.velvet, o.x, o.y, 0);
+          this.at(B, this.lathe([[0.3, 0.44], [0.27, 0.6], [0.22, 0.95], [0.26, 1.0], [0.1, 1.04]], 20), Mt.velvet, o.x, o.y, 0);
+          this.at(B, this.lathe([[0.06, 0], [0.1, 0.03], [0.04, 0.07], [0.11, 0.16], [0.13, 0.24], [0.08, 0.3], [0.1, 0.34], [0, 0.36]], 14), Mt.gilt, o.x, o.y, 41);
+          for (let k = 0; k < 14; k++) { const a = (k / 14) * TAU; this.at(B, new THREE.SphereGeometry(0.018, 6, 5), Mt.brass, o.x + Math.cos(a) * (o.r - 0.2), o.y + Math.sin(a) * (o.r - 0.2), 7 + (k % 2) * 4); }
         }
         if (o.label === 'cart' && this.roomAt(o.x, o.y) === 'lobby') {
           // The old popcorn cart: a cherry-red cabinet on two big spoked wheels, a glass case with brass
@@ -16374,6 +16489,12 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       // The great neon over the lobby: the house name in script, one letter dead.
       const big = neonCanvas('Majestic', { size: 150, color: '#ffd0f0', glow: '#ff2a8a' });
       this.neon2 = this.neonSign(big, 0, 391, 250, 300, Math.PI, 0xff3a9a);
+      // On the walls: cast-iron radiators and fire extinguishers by the screen wall, the house clock
+      // (stopped), a coin telephone with its receiver hanging.
+      for (const s of [-1, 1]) { this.radiator(s * 415, -264, 0, 14); this.extinguisher(s * 472, -264, 0); }
+      this.extinguisher(-600, 392, Math.PI);
+      this.wallClock(330, 392, 205, Math.PI);
+      this.payphone(612, 392, Math.PI);
       // Dead potted palms, bins, a stack of chairs from the café, a shopping trolley left behind.
     }
     neonSign(c, x, y, z0, z1, a, color) {
@@ -16397,15 +16518,19 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     }
     popcornMachine(x, y, z) {
       const THREE = this.THREE, Mt = this.M, B = this.B, G = this.G, F = this.frame(x, y, 0);
-      F.box(this.col(0xa82020, 0.45), 0, 0, z, 56, 28, 16);
-      F.box(this.col(0xa82020, 0.45), 0, 0, z + 66, 56, 28, 10);
+      const red = this.col(0xa82020, 0.45);
+      F.geo(this.slab(1.42, 0.72, 0.4, 0.05), red, 0, 0, z);
+      F.geo(this.slab(1.46, 0.76, 0.25, 0.07), red, 0, 0, z + 66);
+      F.geo(this.slab(1.48, 0.78, 0.025, 0.075), Mt.brass, 0, 0, z + 15.6);
+      F.geo(this.slab(1.48, 0.78, 0.025, 0.075), Mt.brass, 0, 0, z + 65.4);
+      F.geo(new THREE.PlaneGeometry(1.2, 0.2), this.canvasMat(signCanvas('POPCORN', '#a82020', '#f0d890', { w: 384, h: 64, font: "800 46px Georgia, serif" })), 0, 15.4, z + 71);
       for (const ex of [-1, 1]) for (const ey of [-1, 1]) F.box(Mt.chrome, ex * 27, ey * 13, z + 16, 2, 2, 50);
       // Glass box; inside, stale popcorn and the kettle hanging from the roof.
       for (const [lx, ly, w, a] of [[0, 14, 54, 0], [0, -14, 54, 0], [27, 0, 26, Math.PI / 2], [-27, 0, 26, Math.PI / 2]])
         F.geo(new THREE.PlaneGeometry(w * M, 50 * M), Mt.glass, lx, ly, z + 41, a, 0, 0, G);
       F.box(this.col(0xe8d890, 0.95), 0, 0, z + 16, 52, 24, 8);
       const kettle = new THREE.Group();
-      const pot = new THREE.Mesh(this.kit.cyl(0.18, 0.14, 0.22, 14), Mt.chrome);
+      const pot = new THREE.Mesh(this.lathe([[0, -0.11], [0.13, -0.11], [0.17, -0.06], [0.18, 0.08], [0.19, 0.11], [0.17, 0.115], [0, 0.12]], 16), Mt.chrome);
       pot.castShadow = true;
       kettle.add(pot);
       const arm = new THREE.Mesh(this.kit.box(0.02, 0.3, 0.02), Mt.chrome);
@@ -16418,13 +16543,36 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     }
     arcade(o) {
       const THREE = this.THREE, Mt = this.M, F = this.frame(o.x, o.y, o.a);
-      const r = RH.rng(Math.round(o.x)), hue = [0x2a2a7a, 0x7a1a1a, 0x1a5a2a][Math.abs(Math.round(o.x / 52)) % 3];
-      const body = this.col(hue, 0.55);
-      F.box(body, 0, 0, 0, 44, 32, 70);
-      F.box(body, 0, 6, 70, 44, 20, 50);
-      F.box(Mt.black, 0, -4, 70, 40, 12, 6);
-      for (let k = 0; k < 4; k++) F.geo(this.kit.cyl(0.02, 0.02, 0.03, 8), this.col([0xe02020, 0xe0c020, 0x2060e0, 0x20c040][k], 0.4), -10 + k * 6, -6, 76);
-      F.geo(this.kit.cyl(0.008, 0.008, 0.08, 6), Mt.black, 12, -6, 78);
+      const r = RH.rng(Math.round(o.x)), kind = Math.abs(Math.round(o.x / 52)) % 3, hue = [0x2a2a7a, 0x7a1a1a, 0x1a5a2a][kind];
+      const body = this.col(hue, 0.55), dark = this.col(0x141416, 0.6), trim = this.col([0xe0c020, 0xe8e0d0, 0xe07a20][kind], 0.4);
+      // The upright's silhouette: side panels cut to a profile (kick, control shelf, raked screen, the
+      // marquee jutting over it), and between them the coin door, the deck and the bezel.
+      if (!this.arcadeSide) {
+        const sh = new THREE.Shape([[-16, 0], [-16, 60], [-21, 64], [-21, 69], [-11, 74], [-2.5, 110], [-15, 112], [-15, 123], [8, 126], [16, 118], [16, 0]].map(([a2, b2]) => new THREE.Vector2(a2 * M, b2 * M)));
+        const g = new THREE.ExtrudeGeometry(sh, { depth: 0.045, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 1 });
+        g.translate(0, 0, -0.0225); g.rotateY(-Math.PI / 2);
+        this.arcadeSide = g;
+      }
+      for (const e of [-1, 1]) {
+        F.geo(this.arcadeSide, body, e * 21, 0, 0);
+        for (const z of [30, 35]) F.box(trim, e * 22.3, 0, z, 0.3, 30, 2.4);
+      }
+      F.box(dark, 0, 15, 0, 41, 1.5, 117);
+      F.box(body, 0, -14.5, 5, 41, 1.5, 55);
+      F.box(dark, 0, -14, 0, 41, 3, 5);
+      F.box(Mt.steel, 0, -15.5, 20, 16, 0.8, 24);
+      for (const e of [-1, 1]) F.box(trim, e * 3.5, -16, 34, 3, 0.5, 4.5);
+      F.box(Mt.black, 0, -16, 24, 10, 0.5, 5);
+      F.box(dark, 0, -15.5, 60, 41, 11, 9);
+      F.geo(this.kit.box(1.02, 0.94, 0.02), dark, 0, -5.3, 92, 0, 0.232);
+      F.box(dark, 0, -8.5, 111, 41, 13, 12);
+      F.box(dark, 0, 6, 100, 41, 18, 22);
+      // The deck: a ball-top stick, four buttons, the two start buttons.
+      F.geo(this.kit.cyl(0.006, 0.006, 0.08, 6), Mt.chrome, -10, -16, 70.6);
+      F.geo(new THREE.SphereGeometry(0.02, 10, 8), this.col(0xc82020, 0.35), -10, -16, 72.6);
+      F.geo(this.kit.cyl(0.03, 0.03, 0.006, 12), Mt.black, -10, -16, 69.1);
+      for (let k = 0; k < 4; k++) F.geo(this.kit.cyl(0.015, 0.015, 0.014, 10), this.col([0xe02020, 0xe0c020, 0x2060e0, 0x20c040][k], 0.4), 1 + (k % 2) * 5 + (k > 1 ? 2 : 0), -17.5 + (k > 1 ? 4 : 0), 69.2);
+      for (const e of [13, 16.5]) F.geo(this.kit.cyl(0.009, 0.009, 0.01, 8), Mt.porcelain, e, -12.5, 69.2);
       // Marquee and screen (the screen's picture is a canvas drawn in sync).
       const c = canvas(128, 96);
       const mat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: 0x101010 });
@@ -16437,8 +16585,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       scr.rotateX(-0.25);
       this.scene.add(scr);
       const mq = this.glowMat(0xffe0a0, 0.9);
-      F.box(mq, 0, -4.5, 112, 40, 1, 8);
-      F.box(Mt.black, 0, -10.2, 50, 10, 1, 8);
+      F.box(mq, 0, -15.3, 113.5, 39, 0.8, 8);
       return { c, g: c.getContext('2d'), mat, seed: r() * 100, kind: Math.abs(Math.round(o.x / 52)) % 3 };
     }
     clawMachine(o) {
@@ -16497,8 +16644,17 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
           F.geo(this.kit.cyl(0.02, 0.02, 2.6, 6), Mt.brass, -s * 18, 0, 80, 0, Math.PI / 2);
           for (let k = 0; k < 9; k++) F.geo(this.kit.box(0.4, 0.02, 0.01), Mt.steel, -s * 18, -48 + k * 12, 76, Math.PI / 2, 0, 0.2);
           // Two coats nobody came back for.
-          F.box(this.col(0x3a3028, 0.95), -s * 18, -20, 40, 6, 14, 36);
-          F.box(this.col(0x6a2a20, 0.95), -s * 18, 24, 44, 6, 13, 32);
+          for (const [ly, c, len] of [[-20, 0x3a3028, 0.95], [24, 0x6a2a20, 0.8], [36, 0x4a4a3a, 0.6]]) {
+            const cm = this.col(c, 0.95), z0 = 76 - len * 40;
+            F.geo(this.slab(0.15, 0.4, len, 0.07), cm, -s * 18, ly, z0);
+            F.geo(this.kit.cyl(0.075, 0.075, 0.46, 10), cm, -s * 18, ly, 75, 0, Math.PI / 2);
+            for (const e of [-1, 1]) F.geo(this.slab(0.1, 0.1, len * 0.7, 0.045), cm, -s * 18, ly + e * 9.5, 76 - len * 28);
+            F.geo(new THREE.TorusGeometry(0.03, 0.004, 4, 10, Math.PI), Mt.steel, -s * 18, ly, 78, Math.PI / 2);
+          }
+          // Brass number tags left on their hooks, and the bell on the counter.
+          for (let k = 0; k < 6; k++) F.geo(this.kit.cyl(0.02, 0.02, 0.004, 10), Mt.brass, -s * 27, -40 + k * 9, 60, Math.PI / 2, Math.PI / 2);
+          F.geo(new THREE.SphereGeometry(0.05, 12, 6, 0, TAU, 0, Math.PI / 2), Mt.brass, s * 14, -36, 44);
+          F.geo(this.kit.cyl(0.006, 0.006, 0.03, 5), Mt.brass, s * 14, -36, 46.4);
           F.geo(new THREE.PlaneGeometry(0.4, 0.15), this.canvasMat(signCanvas('CLOAKS', '#e8dcc0', '#3a1a10', { w: 256, h: 96 })), s * 30.5, 0, 52, -s * Math.PI / 2);
         }
         if (o.label === 'photobooth') {
@@ -16506,7 +16662,13 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
           F.box(this.col(0x2a3a6a, 0.5), 0, 0, 0, 68, 54, 130);
           F.box(Mt.chrome, 0, 27.3, 90, 60, 1, 30);
           // Curtain doorway on the open side, half torn off its rail.
-          F.box(this.col(0xa02028, 0.95), -14, 27.6, 10, 26, 1, 100);
+          const cur = new THREE.PlaneGeometry(26 * M, 100 * M, 26, 1), cp = cur.attributes.position;
+          for (let i = 0; i < cp.count; i++) cp.setZ(i, Math.sin(cp.getX(i) * 44) * 0.022);
+          cur.computeVertexNormals();
+          F.geo(cur, this.col(0xa02028, 0.95, 0, { side: THREE.DoubleSide }), -14, 28.6, 60);
+          F.geo(this.kit.cyl(0.01, 0.01, 0.62, 6), Mt.chrome, 0, 28.6, 111, 0, 0, Math.PI / 2);
+          F.box(Mt.chrome, 29, 27.6, 56, 6, 0.6, 22);
+          F.box(Mt.black, 29, 28, 70, 3, 0.4, 1);
           F.box(Mt.soot, 14, 27.4, 10, 28, 0.5, 100);
           F.geo(new THREE.PlaneGeometry(0.5, 0.2), this.canvasMat(signCanvas('PHOTOS  4 FOR 1.00', '#f0d040', '#1a1a3a', { w: 512, h: 96, size: 44 })), 0, 27.9, 112);
           // A strip of four photos stuck in the slot (faces long faded to white).
@@ -16514,9 +16676,17 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         }
         if (o.label === 'bench') {
           const F = this.frame(o.x, o.y, 0);
-          F.box(Mt.woodMid, 0, 0, 16, 26, 110, 3);
-          for (const e of [-1, 1]) F.box(Mt.iron, 0, e * 46, 0, 26, 4, 16);
-          F.box(Mt.woodMid, o.x < 0 ? -12 : 12, 0, 19, 3, 110, 18);
+          // A slatted hall bench on cast-iron ends: five slats to the seat, three to the back.
+          const bs = o.x < 0 ? -1 : 1;
+          for (let k = 0; k < 5; k++) F.box(Mt.woodMid, -10 + k * 5, 0, 16.5 - (k === 0 || k === 4 ? 0.6 : 0), 4, 110, 1.6);
+          for (let k = 0; k < 3; k++) F.box(Mt.woodMid, bs * (12.6 + k * 0.9), 0, 21 + k * 6, 1.6, 110, 4.6);
+          for (const e of [-1, 1]) {
+            F.box(Mt.iron, 0, e * 46, 0, 26, 3, 2.4);
+            for (const q of [-9, 9]) F.box(Mt.iron, q, e * 46, 0, 3, 3, 15.4);
+            F.box(Mt.iron, 0, e * 46, 13.4, 24, 3, 2);
+            F.box(Mt.iron, bs * 13, e * 46, 14, 2.4, 3, 26);
+            F.geo(new THREE.TorusGeometry(0.1, 0.014, 6, 14, Math.PI), Mt.iron, -bs * 2, e * 46, 17, Math.PI / 2);
+          }
         }
         if (o.label === 'sofa' && this.roomAt(o.x, o.y) === 'office') {
           const F = this.frame(o.x, o.y, 0), s = o.x < 0 ? -1 : 1;
@@ -16716,6 +16886,114 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       }
       return out;
     }
+    // A shape turned on a lathe: the profile as [radius, height] pairs in metres, from the bottom up.
+    lathe(profile, seg) {
+      const THREE = this.THREE;
+      return new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(Math.max(0.0001, r), y)), seg || 16);
+    }
+    // A tube through points in sim units [x, y, z]; rad in metres.
+    pipe(B, mat, pts, rad, sides) {
+      const THREE = this.THREE, v = pts.map(([x, y, z]) => new THREE.Vector3(x * M, z * M, y * M));
+      const g = new THREE.TubeGeometry(v.length > 2 ? new THREE.CatmullRomCurve3(v) : new THREE.LineCurve3(v[0], v[1]), Math.max(1, (v.length - 1) * 5), rad, sides || 6, false);
+      this.put(B, g, mat, 0, 0, 0);
+      g.dispose();
+    }
+    // Parts ([geometry, x, y, z, rx, ry, rz], metres, three.js axes) joined into one geometry.
+    join(parts) {
+      const THREE = this.THREE;
+      return merge(THREE, parts.map(([g, x, y, z, rx, ry, rz]) => [g, new THREE.Matrix4().compose(new THREE.Vector3(x || 0, y || 0, z || 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx || 0, ry || 0, rz || 0)), new THREE.Vector3(1, 1, 1))]));
+    }
+    // A clump of leaves: small folded blades set every way about a point.
+    leafClump() {
+      if (this._leaf) return this._leaf;
+      const THREE = this.THREE, r = RH.rng(909), pos = [], uv = [];
+      const v = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler();
+      for (let i = 0; i < 22; i++) {
+        e.set(r() * TAU, r() * TAU, r() * TAU); q.setFromEuler(e);
+        const len = 0.1 + r() * 0.07, w = len * 0.42, off = 0.08 + r() * 0.2;
+        for (const [x, y, z] of [[0, 0, 0], [w, len * 0.45, 0.02], [0, len, 0], [0, 0, 0], [0, len, 0], [-w, len * 0.45, 0.02]]) {
+          v.set(x, y + off, z).applyQuaternion(q); pos.push(v.x, v.y, v.z); uv.push(0.5, 0.5);
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      g.computeVertexNormals();
+      return (this._leaf = g);
+    }
+    // A cast-iron column radiator against a wall (facing a), with its feed pipe and wheel valve.
+    radiator(x, y, a, n) {
+      const F = this.frame(x, y, a), Mt = this.M, iron = this.col(0x8a8474, 0.6, 0.3);
+      const sec = this._radSec || (this._radSec = this.slab(0.055, 0.2, 0.72, 0.027));
+      const w = n * 2.6;
+      for (let k = 0; k < n; k++) F.geo(sec, iron, -w / 2 + (k + 0.5) * 2.6, 6, 5);
+      for (const z of [8, 31]) F.geo(this.kit.cyl(0.02, 0.02, w * M, 8), iron, 0, 6, z, 0, 0, Math.PI / 2);
+      for (const e of [-1, 1]) F.box(iron, e * (w / 2 - 1.5), 6, 0, 2.4, 7, 5);
+      this.pipe(this.B, Mt.rust, [F.P(-w / 2 - 1, 6).concat(8), F.P(-w / 2 - 5, 6).concat(8), F.P(-w / 2 - 6, 5).concat(4), F.P(-w / 2 - 6, 5).concat(0)], 0.012, 6);
+      F.geo(new this.THREE.TorusGeometry(0.035, 0.008, 5, 12), Mt.brass, -w / 2 - 3, 6, 11, 0, Math.PI / 2);
+      F.geo(this.kit.cyl(0.006, 0.006, 0.07, 5), Mt.brass, -w / 2 - 3, 6, 9.6);
+    }
+    // A fire extinguisher on its wall bracket, under its sign.
+    extinguisher(x, y, a) {
+      const F = this.frame(x, y, a), Mt = this.M, red = this.col(0x9a1c18, 0.4, 0.2);
+      F.geo(this.lathe([[0, 0], [0.07, 0.005], [0.075, 0.03], [0.075, 0.42], [0.06, 0.48], [0.025, 0.51], [0.025, 0.54]], 14), red, 0, 4.5, 34);
+      F.geo(this.kit.box(0.07, 0.025, 0.05), Mt.black, 0, 4.5, 56.2);
+      F.geo(this.kit.box(0.02, 0.012, 0.12), Mt.black, 0, 6.5, 57.6, 0, 0.3);
+      this.pipe(this.B, Mt.black, [F.P(2, 4.5).concat(55.5), F.P(5, 5).concat(52), F.P(4.4, 5.5).concat(42), F.P(3.6, 5).concat(38)], 0.007, 5);
+      F.box(Mt.steel, 0, 0.6, 40, 8, 1.2, 3);
+      F.box(Mt.paper, 0, 7.45, 44, 5, 0.2, 5);
+      const sign = this.fireSign || (this.fireSign = this.canvasMat(signCanvas('FIRE', '#b01c18', '#f0e8d8', { w: 192, h: 96, font: "800 60px Arial, sans-serif" })));
+      F.geo(new this.THREE.PlaneGeometry(0.34, 0.17), sign, 0, 0.4, 76);
+    }
+    clockCanvas() {
+      const c = canvas(256, 256), g = c.getContext('2d'), r = RH.rng(212);
+      g.fillStyle = '#e4dcc4'; g.beginPath(); g.arc(128, 128, 127, 0, TAU); g.fill();
+      g.strokeStyle = '#2a1c12'; g.fillStyle = '#2a1c12'; g.lineWidth = 3; g.beginPath(); g.arc(128, 128, 113, 0, TAU); g.stroke();
+      g.font = "700 28px Georgia, serif"; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const R = ['XII', 'I', 'II', 'III', 'IIII', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
+      for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU - Math.PI / 2; g.fillText(R[i], 128 + Math.cos(a) * 86, 128 + Math.sin(a) * 86); }
+      for (let i = 0; i < 60; i++) { const a = (i / 60) * TAU, s = i % 5 ? 2 : 5; g.fillRect(128 + Math.cos(a) * 107 - s / 2, 128 + Math.sin(a) * 107 - s / 2, s, s); }
+      g.font = 'italic 14px Georgia, serif'; g.fillText('Majestic', 128, 170);
+      // Stopped at eleven minutes to nine.
+      g.lineCap = 'round';
+      const hand = (a, len, w) => { g.lineWidth = w; g.beginPath(); g.moveTo(128, 128); g.lineTo(128 + Math.cos(a) * len, 128 + Math.sin(a) * len); g.stroke(); };
+      hand((8.82 / 12) * TAU - Math.PI / 2, 56, 7); hand((49 / 60) * TAU - Math.PI / 2, 90, 4);
+      g.beginPath(); g.arc(128, 128, 7, 0, TAU); g.fill();
+      // Foxing, and damp that got in behind the glass.
+      for (let i = 0; i < 60; i++) { g.fillStyle = 'rgba(110,80,40,' + (0.05 + r() * 0.12) + ')'; g.beginPath(); g.arc(r() * 256, r() * 256, 2 + r() * 9, 0, TAU); g.fill(); }
+      const gr = g.createRadialGradient(70, 210, 5, 70, 210, 90);
+      gr.addColorStop(0, 'rgba(90,70,40,.45)'); gr.addColorStop(1, 'rgba(90,70,40,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+      return c;
+    }
+    // A big station clock on a wall, stopped.
+    wallClock(x, y, z, a) {
+      const F = this.frame(x, y, a), THREE = this.THREE, Mt = this.M;
+      F.geo(this.kit.cyl(0.42, 0.42, 0.07, 32), Mt.woodDark, 0, 1.4, z, 0, Math.PI / 2);
+      F.geo(new THREE.TorusGeometry(0.385, 0.03, 8, 36), Mt.brass, 0, 2.8, z);
+      F.geo(new THREE.CircleGeometry(0.37, 32), this.canvasMat(this.clockCanvas(), { rough: 0.5 }), 0, 3, z);
+      F.geo(new THREE.CircleGeometry(0.375, 32), Mt.glass, 0, 3.7, z, 0, 0, 0, this.G);
+    }
+    // A coin telephone under its hood, the receiver left hanging.
+    payphone(x, y, a) {
+      const F = this.frame(x, y, a), Mt = this.M, THREE = this.THREE, blk = this.col(0x161616, 0.4, 0.3);
+      F.box(Mt.steel, 0, 9, 96, 34, 18, 1.5);
+      for (const e of [-1, 1]) F.box(Mt.steel, e * 17, 9, 50, 1.5, 18, 47);
+      F.box(Mt.woodDark, 0, 8, 50, 34, 16, 1.5);
+      F.geo(this.slab(0.4, 0.2, 0.6, 0.03), blk, 0, 4, 60);
+      F.geo(this.kit.cyl(0.07, 0.07, 0.015, 18), Mt.chrome, -2, 8.3, 74, 0, Math.PI / 2);
+      F.geo(new THREE.TorusGeometry(0.05, 0.012, 6, 16), blk, -2, 8.8, 74);
+      F.box(Mt.chrome, 5, 8.2, 80, 4, 0.6, 2.5);
+      F.box(Mt.chrome, 0, 8.2, 62, 8, 0.6, 4);
+      F.box(Mt.chrome, -9.5, 5, 78, 1.5, 3, 5);
+      this.pipe(this.B, Mt.chrome, [F.P(-6, 8).concat(62), F.P(-9, 11).concat(48), F.P(-10, 10).concat(30)], 0.006, 5);
+      F.geo(this.kit.box(0.045, 0.2, 0.04), blk, -10, 10, 26);
+      for (const dz of [-3.6, 3.6]) F.geo(this.kit.cyl(0.03, 0.03, 0.035, 10), blk, -10, 11, 26 + dz, 0, Math.PI / 2);
+      const sign = this.phoneSign || (this.phoneSign = this.canvasMat(signCanvas('TELEPHONE', '#1a3a5a', '#e8e0d0', { w: 384, h: 96, size: 44 })));
+      F.geo(new THREE.PlaneGeometry(0.5, 0.14), sign, 0, 0.5, 108);
+      // The directory, swollen with damp, on the shelf.
+      F.box(this.col(0xc8b888, 0.95), 8, 7, 51.5, 12, 9, 3);
+    }
     boxOffice(o) {
       const THREE = this.THREE, Mt = this.M, B = this.B, G = this.G, b = o.bbox;
       const x0 = b[0], x1 = b[2], y0 = b[1], y1 = b[3], cx = o.x, cy = o.y, w = x1 - x0, d = y1 - y0;
@@ -16863,17 +17141,34 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         if (lab === 'filing') {
           const F = this.frame(o.x, o.y, s * Math.PI / 2);
           F.box(this.col(0x6a7a6a, 0.5, 0.4), 0, 0, 0, 72, 44, 76);
-          for (let k = 0; k < 4; k++) F.box(Mt.steel, 0, 22.5, 6 + k * 18, 60, 1, 14);
+          for (let k = 0; k < 4; k++) {
+            F.box(Mt.steel, 0, 22.5, 6 + k * 18, 60, 1, 14);
+            F.box(Mt.chrome, 0, 23.4, 15 + k * 18, 14, 0.8, 1.2);
+            F.box(Mt.paper, 0, 23.1, 9 + k * 18, 9, 0.3, 3);
+          }
           F.box(this.col(0x6a7a6a, 0.5, 0.4), 0, 40, 42, 60, 36, 14);  // a drawer pulled right out
           for (let k = 0; k < 8; k++) F.box(this.col(0xc8b890, 0.9), -24 + k * 6, 40, 50, 1, 30, 9);
         }
         if (lab === 'safe') {
           const F = this.frame(o.x, o.y, 0);
-          F.box(this.col(0x2a3a2a, 0.45, 0.5), 0, 0, 0, 50, 44, 56);
-          F.box(Mt.soot, 0, 22.3, 8, 40, 0.5, 40);
-          // Its door swung wide open, empty; the handle and dial gold.
-          F.geo(this.kit.box(0.04, 1.0, 1.0), this.col(0x2a3a2a, 0.45, 0.5), 22, 44, 28, -0.2);
-          F.geo(this.kit.cyl(0.06, 0.06, 0.02, 14), Mt.brass, 24, 44, 34, -0.2, 0, Math.PI / 2);
+          // A floor safe on cast feet, its thick stepped door swung wide: the bolts drawn, the shelves bare
+          // but for a cash tray; a brass dial and a spoked handle on the door's face.
+          const green = this.col(0x2a3a2a, 0.45, 0.5);
+          F.geo(this.slab(1.25, 1.1, 1.36, 0.04), green, 0, 0, 1.6);
+          for (const ex of [-1, 1]) for (const ey of [-1, 1]) F.geo(this.kit.cyl(0.05, 0.06, 0.04, 10), Mt.iron, ex * 20, ey * 17, 0.8);
+          F.box(Mt.soot, 0, 22.2, 8, 40, 0.5, 42);
+          F.box(Mt.steel, 0, 21.4, 28, 40, 1.6, 0.8);
+          F.box(Mt.steel, 0, 21.6, 9, 28, 1.4, 2.4);
+          const D = this.frame(o.x + 25, o.y + 22, -0.25);
+          D.box(green, 0, 21, 5, 4.5, 42, 46);
+          D.box(Mt.steel, -2.8, 21, 8, 1.2, 36, 40);
+          for (let k = 0; k < 3; k++) D.geo(this.kit.cyl(0.02, 0.02, 0.07, 8), Mt.chrome, -2.8, 39.6, 14 + k * 14, 0, Math.PI / 2);
+          D.geo(this.kit.cyl(0.07, 0.07, 0.03, 16), Mt.brass, 2.8, 21, 37, 0, 0, Math.PI / 2);
+          D.geo(this.kit.cyl(0.035, 0.035, 0.05, 12), Mt.brass, 3.4, 21, 37, 0, 0, Math.PI / 2);
+          for (let k = 0; k < 3; k++) D.geo(this.kit.cyl(0.008, 0.008, 0.22, 6), Mt.chrome, 3.8, 21, 25, 0, k * Math.PI / 3);
+          D.geo(this.kit.cyl(0.025, 0.025, 0.07, 10), Mt.chrome, 3.4, 21, 25, 0, 0, Math.PI / 2);
+          for (const z of [14, 42]) D.geo(this.kit.cyl(0.022, 0.022, 0.14, 8), Mt.iron, 0, 0, z);
+          D.box(Mt.brass, 2.4, 21, 44, 0.3, 10, 3);
         }
         if (o.kind === 'tank' && lab === 'boiler') {
           // Boiler: a riveted drum on a brick plinth, lagging peeling off, pipes up into the ceiling.
@@ -16897,6 +17192,19 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
             this.at(B, this.kit.cyl(0.08, 0.08, 0.03, 14), Mt.brass, o.x + o.r + 2, o.y - 14 + k * 28, 112, Math.PI / 2, 0, Math.PI / 2);
             this.at(B, this.kit.cyl(0.07, 0.07, 0.032, 14), Mt.porcelain, o.x + o.r + 2.4, o.y - 14 + k * 28, 112, Math.PI / 2, 0, Math.PI / 2);
           }
+          // Rivets round every band, a wheel valve and flanges on each pipe, strap hinges on the fire door.
+          const rivet = new THREE.SphereGeometry(0.014, 5, 4), vred = this.col(0x8a2a20, 0.6, 0.3);
+          for (let k = 0; k < 4; k++) for (let j = 0; j < 20; j++) { const a = (j / 20) * TAU; this.at(B, rivet, Mt.iron, o.x + Math.cos(a) * (o.r + 0.7), o.y + Math.sin(a) * (o.r + 0.7), 27 + k * 34); }
+          for (const dy of [-1, 1]) {
+            const px = o.x + 40, py = o.y + dy * 24;
+            for (const z of [84, 124]) this.at(B, this.kit.cyl(0.08, 0.08, 0.03, 12), Mt.rust, px, py, z);
+            this.at(B, this.kit.cyl(0.01, 0.01, 0.2, 6), Mt.iron, px + 4, py, 104, 0, 0, Math.PI / 2);
+            this.at(B, new THREE.TorusGeometry(0.09, 0.011, 5, 16), vred, px + 8, py, 104, Math.PI / 2);
+            this.at(B, this.kit.cyl(0.006, 0.006, 0.18, 5), vred, px + 8, py, 104);
+            this.at(B, this.kit.cyl(0.006, 0.006, 0.18, 5), vred, px + 8, py, 104, 0, Math.PI / 2);
+          }
+          for (const z of [34, 50]) this.cube(B, Mt.rust, o.x - o.r - 4.2, o.y - 4, z, 0.6, 24, 2);
+          this.cube(B, Mt.iron, o.x - o.r - 4.6, o.y + 10, 40, 1.4, 2, 8);
           this.cube(B, Mt.iron, o.x - o.r, o.y, 30, 8, 30, 26);
         }
         if (lab === 'switchboard') {
@@ -17087,7 +17395,13 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
           for (let k = 0; k < 3; k++) {
             const y = b[1] + 34 + k * 66;
             this.at(B, new THREE.SphereGeometry(0.16, 14, 6, 0, TAU, Math.PI / 2, Math.PI / 2), Mt.porcelain, cx, y, 36);
-            this.at(B, this.kit.cyl(0.012, 0.012, 0.15, 6), Mt.chrome, cx + s * 10, y, 40, 0, 0, Math.PI / 2);
+            for (const e of [-1, 1]) {
+              this.at(B, this.kit.cyl(0.012, 0.016, 0.09, 8), Mt.chrome, cx + s * 11, y + e * 6, 38);
+              this.pipe(B, Mt.chrome, [[cx + s * 11, y + e * 6, 39.5], [cx + s * 10, y + e * 6, 42], [cx + s * 7, y + e * 6, 41.5], [cx + s * 6.4, y + e * 6, 40]], 0.007, 6);
+              this.at(B, this.kit.box(0.05, 0.008, 0.012), Mt.chrome, cx + s * 11, y + e * 6, 40.6, e * 0.7);
+            }
+            // The waste and its trap under the slab.
+            this.pipe(B, Mt.chrome, [[cx, y, 30], [cx, y, 22], [cx + s * 3, y, 19], [cx + s * 6, y, 22], [cx + s * 14, y, 23]], 0.016, 8);
             // Mirror over each basin: silvering gone patchy, one smashed (shards in the basin).
             const mir = this.mirrorMat || (this.mirrorMat = this.canvasMat(this.mirrorCanvas(), { rough: 0.12, metal: 0.25 }));
             this.picture(B, k === 1 ? Mt.soot : mir, cx + s * 15.5, y, 60, 120, 50, s < 0 ? -Math.PI / 2 : Math.PI / 2);
@@ -17112,6 +17426,10 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
           // The cake: three tiers, collapsed, grey with age.
           this.at(B, this.kit.cyl(0.3, 0.3, 0.2, 18), this.col(0xb8b0a0, 0.95), o.x, o.y + 20, 40);
           this.at(B, this.kit.cyl(0.2, 0.22, 0.16, 16), this.col(0xa8a090, 0.95), o.x + 2, o.y + 20, 47, 0, 0.15);
+          // On a stemmed stand, piped round each tier, a knife left in it.
+          this.at(B, this.lathe([[0.1, 0], [0.11, 0.01], [0.03, 0.03], [0.03, 0.08], [0.34, 0.1], [0.34, 0.11]], 20), Mt.porcelain, o.x, o.y + 20, 36);
+          for (let k = 0; k < 16; k++) { const a = (k / 16) * TAU; this.at(B, new THREE.SphereGeometry(0.022, 6, 5), this.col(0xc8c0b0, 0.9), o.x + Math.cos(a) * 11.6, o.y + 20 + Math.sin(a) * 11.6, 44.2); }
+          this.at(B, this.kit.box(0.02, 0.004, 0.26), Mt.chrome, o.x - 8, o.y + 14, 46, 0.7, 0.5);
           for (let k = 0; k < 6; k++) this.at(B, this.kit.cyl(0.01, 0.01, 0.1, 5), this.col([0xe02020, 0x2060e0, 0xe0c020][k % 3], 0.6), o.x + Math.cos(k) * 6, o.y + 20 + Math.sin(k) * 6, 52, (k - 3) * 0.2);
           for (let k = 0; k < 5; k++) this.at(B, this.kit.cyl(0.04, 0.03, 0.1, 10), this.col(0xc02020, 0.4), o.x, o.y - 60 + k * 14, 38);
         }
@@ -17131,6 +17449,12 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         const s = d.x < 0 ? -1 : 1;
         const sign = this.canvasMat(signCanvas(d.theme === 'gents' ? 'GENTLEMEN' : 'LADIES', '#1a0c08', '#e8c070', { w: 384, h: 96, font: "700 50px Georgia, serif" }));
         this.picture(B, sign, s * 850, 519.5, 104, 118, 70, Math.PI);
+        // The cleaner's last round: a yellow caution board fallen flat, the mop dropped beside it.
+        const J = this.frame(d.x + s * 20, d.y - 60, 0.7), yel = this.col(0xd8b020, 0.6);
+        J.box(yel, 0, 0, 0.3, 12, 26, 0.8);
+        J.box(yel, 3, 2, 1.1, 12, 26, 0.8);
+        J.geo(this.kit.cyl(0.012, 0.012, 1.3, 6), Mt.woodMid, 24, 0, 1, 0.2, Math.PI / 2);
+        J.box(this.col(0x9a968a, 0.95), 22, 30, 0.2, 12, 10, 1.6);
         if (d.theme === 'gents') {
           // Wall-hung urinals: a rounded porcelain hood, a lip, the chrome flush pipe and its valve, a drain;
           // slate screens between, one cracked off and leaning.
@@ -17139,21 +17463,50 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
           for (let k = 0; k < 3; k++) {
             const y = 600 + k * 50, F = this.frame(s * 560, y, face);
             F.geo(hood, Mt.porcelain, 0, 0, 44);
-            F.geo(this.kit.box(0.36, 0.03, 0.1), Mt.porcelain, 0, 2.8, 25);
+            F.geo(this.kit.box(0.36, 0.03, 0.1), Mt.porcelain, 0, -1.5, 25);
             F.geo(this.kit.cyl(0.012, 0.012, 0.6, 8), Mt.chrome, 0, -1, 70);
             F.geo(this.kit.cyl(0.03, 0.03, 0.06, 10), Mt.chrome, 0, 0, 82, 0, Math.PI / 2);
             F.geo(this.kit.cyl(0.03, 0.03, 0.01, 10), Mt.chrome, 0, 1, 27);
             if (k < 2) {
               const broken = k === 1;
-              F.geo(this.kit.box(0.04, 1.0, 0.5), this.col(0x2a2e2e, 0.5), broken ? 30 : 25, broken ? 14 : 6, broken ? 22 : 50, broken ? 0.3 : 0, broken ? 0.35 : 0);
+              F.geo(this.kit.box(0.04, 1.0, 0.5), this.col(0x2a2e2e, 0.5), broken ? 30 : 25, broken ? -18 : -7, broken ? 22 : 50, broken ? 0.3 : 0, broken ? 0.35 : 0);
             }
           }
         } else {
-          this.cube(B, Mt.woodWhite, s * 568, 650, 0, 20, 120, 30);
+          // The powder room: a marble-topped dressing counter on tapered legs under a long mirror ringed
+          // with bulbs, three stools, things left on it; and a buttoned chaise with one rolled arm.
+          const V = this.frame(s * 568, 650, s < 0 ? Math.PI / 2 : -Math.PI / 2);
+          V.geo(this.slab(3.0, 0.5, 0.05, 0.2), Mt.marbleWhite, 0, 0, 29);
+          V.geo(this.slab(2.9, 0.42, 0.14, 0.18), Mt.woodWhite, 0, -1, 23.4);
+          for (const ex of [-1, 1]) for (const ey of [-1, 1]) V.geo(this.kit.cyl(0.022, 0.012, 0.59, 8), Mt.woodWhite, ex * 50, ey * 5, 11.8);
           this.picture(B, this.mirrorMat || Mt.chrome, s * 557, 650, 50, 120, 110, s < 0 ? Math.PI / 2 : -Math.PI / 2);
+          V.box(Mt.gilt, 0, -11.4, 120, 122, 0.8, 6);
+          for (const e of [-1, 1]) V.box(Mt.gilt, e * 58, -11.4, 50, 6, 0.8, 70);
+          const pb = new THREE.SphereGeometry(0.032, 8, 6), pbm = this.col(0xe8e0c8, 0.2);
+          for (let k = 0; k < 9; k++) if (k !== 6) V.geo(pb, pbm, -56 + k * 14, -10.2, 123);
+          for (const e of [-1, 1]) for (let k = 0; k < 5; k++) if (!(e > 0 && k === 1)) V.geo(pb, pbm, e * 58, -10.2, 56 + k * 13.5);
+          const pink = this.col(0xa86a7a, 0.9);
+          for (const [lx, ly, tip] of [[-40, 18, 0], [0, 22, 0], [42, 30, 1]]) {
+            if (tip) { V.geo(this.kit.cyl(0.15, 0.15, 0.09, 16), pink, lx, ly, 6, 0.4, Math.PI / 2 - 0.1); V.geo(this.kit.cyl(0.025, 0.025, 0.4, 8), Mt.brass, lx + 6, ly + 5, 3, 0.4, Math.PI / 2); continue; }
+            V.geo(this.lathe([[0.14, 0], [0.14, 0.015], [0.03, 0.04], [0.025, 0.36], [0.06, 0.4]], 14), Mt.brass, lx, ly, 0);
+            V.geo(this.lathe([[0.12, 0], [0.16, 0.02], [0.16, 0.07], [0.13, 0.1], [0, 0.11]], 16), pink, lx, ly, 16);
+          }
+          // Scent bottles, a powder bowl with its puff, a hairbrush, a lipstick left open.
+          for (const [lx, c] of [[-44, 0x8a6a9a], [-36, 0xb89a5a], [-30, 0x6a9a9a]]) {
+            V.geo(this.kit.cyl(0.022, 0.03, 0.08, 8), this.col(c, 0.15), lx, -4, 32.6);
+            V.geo(new THREE.SphereGeometry(0.016, 8, 6), Mt.brass, lx, -4, 34.8);
+          }
+          V.geo(this.kit.cyl(0.05, 0.04, 0.035, 14), Mt.porcelain, 10, -2, 31.7);
+          V.geo(new THREE.SphereGeometry(0.04, 10, 6, 0, TAU, 0, Math.PI / 2), this.col(0xe0b8c0, 1), 10, -2, 32);
+          V.geo(this.kit.box(0.2, 0.02, 0.05), Mt.woodDark, 30, 2, 31.4, 0.5);
+          V.geo(this.kit.cyl(0.008, 0.008, 0.06, 8), Mt.brass, 20, 4, 31.3, 0.8, Math.PI / 2);
           const F = this.frame(s * 830, 600, 0.3);
-          F.box(Mt.velvet, 0, 0, 0, 90, 30, 16);
-          F.box(Mt.velvet, -40, 0, 16, 10, 30, 20);
+          F.geo(this.slab(2.25, 0.75, 0.2, 0.2), Mt.velvet, 0, 0, 7);
+          F.geo(this.kit.cyl(0.14, 0.14, 0.75, 14), Mt.velvet, -40, 0, 22, 0, Math.PI / 2);
+          F.geo(this.slab(1.3, 0.14, 0.34, 0.07), Mt.velvet, -18, 12, 15);
+          const foot = this.lathe([[0.03, 0], [0.04, 0.03], [0.02, 0.08], [0.045, 0.16], [0.05, 0.18]], 10);
+          for (const ex of [-1, 1]) for (const ey of [-1, 1]) F.geo(foot, Mt.woodDark, ex * 38, ey * 10, 0);
+          for (let k = 0; k < 6; k++) F.geo(new THREE.SphereGeometry(0.015, 6, 5), Mt.brass, -26 + k * 12, -4 + (k % 2) * 8, 15);
         }
       }
       // The party themes: a birthday that never ended (west), a horror all-nighter (east).
@@ -17189,6 +17542,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
             this.cube(B, this.col(c, 0.85), px, py, z0, w, dd, h, 0.2);
             this.cube(B, this.col(0xe8e0d0, 0.7), px, py, z0 + 0.2, 2, dd + 0.4, h + 0.3, 0.2);
             this.cube(B, this.col(0xe8e0d0, 0.7), px, py, z0 + 0.2, w + 0.4, 2, h + 0.3, 0.2);
+            for (const e of [-1, 1]) this.at(B, new THREE.TorusGeometry(0.035, 0.008, 5, 10), this.col(0xe8e0d0, 0.7), px + e * 1.4, py, z0 + h + 1.4, 0.2 + e * 0.5, 0, e * 0.5);
           }
           // Drawings the children did that afternoon, taped along the wall.
           for (let k = 0; k < 6; k++) this.picture(B, this.canvasMat(this.drawingCanvas(k)), d.x - 150 + k * 60, 536 + 2, 96 + (k % 2) * 6, 128 + (k % 2) * 6, 24, 0);
@@ -17197,7 +17551,15 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
           this.picture(B, ban, d.x, 536 + 4, 150, 186, 360, 0);
           // Jack-o'-lanterns, long rotted to husks, and a cardboard coffin.
           for (let k = 0; k < 3; k++) {
-            this.at(B, new THREE.SphereGeometry(0.16, 12, 8), this.col(0x6a3a1a, 0.9), d.x - 260 * s + k * 40 * s, 900, 38, 0, 0, 0);
+            // Ribbed, a dried stalk, the grin and the eyes cut through to the dark; each sagged its own way.
+            const pk = new THREE.SphereGeometry(0.17, 24, 12), pv = pk.attributes.position, sq = 0.78 - k * 0.1;
+            for (let i = 0; i < pv.count; i++) { const x = pv.getX(i), z = pv.getZ(i), q = 1 - 0.07 * Math.abs(Math.sin(Math.atan2(z, x) * 5)); pv.setXYZ(i, x * q, pv.getY(i) * sq, z * q); }
+            pk.computeVertexNormals();
+            const kx = d.x - 260 * s + k * 40 * s, kz = 31.6 + 6.8 * sq;
+            this.at(B, pk, this.col(0x6a3a1a, 0.9), kx, 900, kz, k * 0.4);
+            this.at(B, this.kit.cyl(0.012, 0.022, 0.07, 6), this.col(0x3a3020, 0.95), kx, 900, kz + 6.8 * sq + 1, 0, 0.3);
+            for (const e of [-1, 1]) this.at(B, this.kit.box(0.04, 0.04, 0.02), Mt.soot, kx + e * 2.4, 900 - 6, kz + 1.6, 0, 0, Math.PI / 4);
+            this.cube(B, Mt.soot, kx, 900 - 6.2, kz - 2.6, 5.4, 0.8, 1.2);
           }
           // A coffin (hexagonal, lid shoved aside), a plastic skeleton slumped against the wall, a VHS stack.
           const F = this.frame(d.x + 120 * s, d.y - 120, 0.4);
@@ -17302,6 +17664,10 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
             F.geo(this.kit.cyl(R, R * 0.7, 0.06, 18), this.col(0x2a2826, 0.9), 0, 19.5, z, 0, Math.PI / 2);
             F.geo(this.kit.cyl(0.05, 0.05, 0.07, 10), this.col(0x5a5856, 0.5), 0, 20, z, 0, Math.PI / 2);
           }
+          for (const [z, R] of [[60, 0.26], [110, 0.26]]) F.geo(new THREE.TorusGeometry(R, 0.016, 6, 24), this.col(0x1a1816, 0.8), 0, 20.6, z);
+          for (const ex of [-1, 1]) for (const z of [30, 167]) { F.box(Mt.steel, ex * 27, 18, z, 3, 3, 3); F.box(Mt.steel, ex * 27, -18, z, 3, 3, 3); }
+          for (const ex of [-1, 1]) { F.box(Mt.soot, ex * 28.1, 0, 96, 0.4, 14, 5); F.geo(this.kit.cyl(0.008, 0.008, 0.3, 5), Mt.chrome, ex * 28.6, 0, 98.5, 0, Math.PI / 2); }
+          F.box(Mt.brass, 0, 19.8, 34, 12, 0.4, 3);
           F.box(this.col(0x3a3836, 0.8), 0, 19.5, 140, 40, 1, 20);
           // The grille cloth has rotted off the lower cone.
         }
@@ -17327,9 +17693,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
           for (let k = 0; k < n; k++) {
             const x = d.x + (k - 1.5) * 60, y = d.y, down = k === 2;
             if (down) { this.at(B, this.kit.cyl(0.02, 0.02, 0.95, 8), Mt.brass, x, y + 16, 3, 1.2, Math.PI / 2); this.at(B, this.kit.cyl(0.14, 0.15, 0.03, 14), Mt.brass, x, y, 0.6, 0, 0.3, Math.PI / 2); continue; }
-            this.at(B, this.kit.cyl(0.14, 0.15, 0.03, 14), Mt.brass, x, y, 0.6);
-            this.at(B, this.kit.cyl(0.02, 0.02, 0.95, 8), Mt.brass, x, y, 20);
-            this.at(B, new THREE.SphereGeometry(0.04, 8, 6), Mt.brass, x, y, 39);
+            this.at(B, this.lathe([[0.15, 0], [0.15, 0.015], [0.1, 0.03], [0.035, 0.06], [0.022, 0.1], [0.022, 0.82], [0.035, 0.85], [0.022, 0.88], [0.045, 0.93], [0.05, 0.97], [0.03, 1.0], [0, 1.01]], 14), Mt.brass, x, y, 0);
             posts.push([x, y]);
           }
           for (let k = 0; k < posts.length - 1; k++) {
@@ -17681,8 +18045,31 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         }
       }
       // One arm bent down where something hit it, a string of drops hanging slack.
-      const stem = new THREE.Mesh(this.kit.cyl(0.05, 0.08, 1.4, 12), Mt.gilt);
-      stem.position.y = -0.4;
+      // A crown above the big hoop; swags of crystal fall from it to the hoop and from each hoop to
+      // the next (strings missing where they have dropped), and a turned baluster runs down the middle.
+      const crown = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.02, 6, 24), Mt.gilt);
+      crown.rotation.x = Math.PI / 2; crown.position.y = 0.55;
+      body.add(crown);
+      const small = new THREE.Matrix4().makeScale(0.6, 0.5, 0.6);
+      const swag = (R0, y0, R1, y1, n, sag) => {
+        for (let i = 0; i < n; i++) {
+          if (r() < 0.2) continue;
+          const a = (i / n) * TAU + 0.1;
+          for (let k = 1; k < 7; k++) {
+            const t = k / 7, R = R0 + (R1 - R0) * t, y = y0 + (y1 - y0) * t - Math.sin(t * Math.PI) * sag;
+            drops.push(new THREE.Matrix4().makeTranslation(Math.cos(a) * R, y, Math.sin(a) * R).multiply(small));
+          }
+        }
+      };
+      swag(0.22, 0.55, 1.0, 0, 12, 0.12);
+      swag(1.0, 0, 0.7, -0.45, 10, 0.1);
+      swag(0.7, -0.45, 0.4, -0.85, 8, 0.08);
+      const stem = new THREE.Mesh(this.lathe([[0.02, 0], [0.07, 0.04], [0.1, 0.12], [0.05, 0.22], [0.04, 0.4], [0.09, 0.5], [0.11, 0.6], [0.05, 0.72], [0.035, 1.0], [0.07, 1.1], [0.09, 1.2], [0.04, 1.32], [0.03, 1.7]], 16), Mt.gilt);
+      stem.position.y = -1.1;
+      const cupI = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.035, 0.012, 0.05, 8), Mt.gilt, bulbs.length);
+      const down = new THREE.Matrix4().makeTranslation(0, -0.07, 0);
+      bulbs.forEach((m, i) => cupI.setMatrixAt(i, m.clone().multiply(down)));
+      body.add(cupI);
       body.add(stem);
       const fin = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 8), crystal);
       fin.position.y = -1.15;
