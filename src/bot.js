@@ -383,6 +383,13 @@
       // Spring Boots: now and then, at the top of a hop in a fight, the charge goes on a vault over the other's aim.
       if (me.boost > 0 && see && !me.ground && !me.jumpHeld && Math.abs(me.vz) < 60 && this.rand() < dt * 3 * (0.3 + (skill.hop || 0))) inp.jump = true;
 
+      // Jetpack: up to the sky spot it is heading for, and now and then up out of a close fight for a moment.
+      if (me.jet > 0) {
+        const g = this.goal, k = g && g.kind === 'item' ? game.pickups.find((q) => q.id === g.id) : null;
+        if (k && (k.z || 0) > 40 && RH.hypot(k.x - me.x, k.y - me.y) < 160 && me.z < k.z + 30) inp.jump = true;
+        if (see && !(this.jetHop > 0) && this.rand() < dt * 0.25) this.jetHop = 0.5 + this.rand() * 0.9;
+        if (this.jetHop > 0) { this.jetHop -= dt; inp.jump = true; }
+      } else this.jetHop = 0;
       this.shoot(me, foe, seen, see, move, dt);
       this.useSwap(me);
       this.handle(me, seen, see, dt);
@@ -657,6 +664,8 @@
       for (const k of game.pickups) {
         if (k.gone) continue;
         if ((this.banned.get(k.id) || 0) > game.time) continue;
+        // A sky spot is out of reach without fuel to fly up to it; with fuel it is worth the climb.
+        if ((k.z || 0) > 40 && !(me.jet > 3)) continue;
         const travel = this.reach(me.x, me.y, k.x, k.y) / RH.SPEED;
         if (!k.active && !(skill.timers && !k.dropped && k.timer < travel + 1.5)) continue;
         let gain;
@@ -664,6 +673,8 @@
           gain = ((100 - hp) / 100) * 6 - 0.6;
         } else if (k.item === 'knol') {
           gain = RH.hasType(me, 'knol') ? 0 : 3.2;
+        } else if (k.item === 'jetpack') {
+          gain = me.jet > 0 ? 0 : 1.3;
         } else if (k.item === 'boots') {
           // Spring Boots: one charge at a time, so worth the walk only without one.
           gain = me.boost > 0 ? 0 : 1.1;
@@ -1276,7 +1287,7 @@
         const heldP = held.type === 'knol' ? Infinity : this.power(held.type, held.ammo);
         const otherP = other && other.type !== 'knol' ? this.power(other.type, other.ammo) : Infinity;
         for (const k of this.game.pickups) {
-          if (!k.active || k.gone || k.item === 'medkit' || k.item === 'smile' || k.item === 'boots' || RH.hasType(me, k.item)) continue;
+          if (!k.active || k.gone || k.item === 'medkit' || k.item === 'smile' || k.item === 'boots' || k.item === 'jetpack' || RH.hasType(me, k.item)) continue;
           if (RH.hypot(k.x - me.x, k.y - me.y) > RH.PICK_R) continue;
           const gain = k.item === 'knol' ? 5 : this.power(k.item, k.ammo == null ? RH.WEAPONS[k.item].ammo : k.ammo);
           if (gain > heldP + 0.25) want = true;

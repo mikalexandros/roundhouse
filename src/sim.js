@@ -41,11 +41,17 @@
     meeuw:    { name: 'Karel', dmg: 21.85, rate: 0.5, speed: 3100, pellets: 1, ammo: 6, life: 2.4, kick: 1.6, value: 4.3, ideal: 520, hold: 15, gravity: 100, hip: 0.006, aim: 0.002, move: 0.02, bloom: 0, punch: 0.05, drift: 0.008, zoom: 0.78, adsTime: 0.16, adsMove: 0.6, head: 1.4, draw: 0.55 },
     knol:     { name: 'Knol-powerblast', dmg: 74, rate: 8, hitRate: 5, speed: 2300, pellets: 1, ammo: Infinity, life: 1.8, kick: 4.6, value: 5, ideal: 420, rocket: true, charge: 0.45, splash: 70, radius: 160, hip: 0.006, aim: 0, move: 0.01, bloom: 0, punch: 0.17, drift: 0.02, zoom: 0.7, adsTime: 0.2, adsMove: 0.65 },
   };
-  const RESPAWN = { smg: 9, ar: 11, shotgun: 11, rifle: 14, launcher: 22, ray: 30, medkit: 16, knol: 20, stay: 30, bottle: 14, yeet: 34, boogie: 18, bone: 48, meeuw: 28, smile: 36, boots: 20 };
+  const RESPAWN = { jetpack: 26, smg: 9, ar: 11, shotgun: 11, rifle: 14, launcher: 22, ray: 30, medkit: 16, knol: 20, stay: 30, bottle: 14, yeet: 34, boogie: 18, bone: 48, meeuw: 28, smile: 36, boots: 20 };
   // Which gun lies on a weapon spot is decided by the match's loot rotation (src/rotation.js): a roster
   // drawn per match, mirrored spots stocked alike, guns that stay put for a few refills and then move on.
   // LOOT stays as the rough overall weights, for anyone reading them.
-  const LOOT = [['smg', 24], ['ar', 20], ['shotgun', 20], ['rifle', 15], ['launcher', 10], ['bottle', 12], ['boogie', 8], ['ray', 7], ['stay', 4], ['bone', 3], ['meeuw', 4], ['yeet', 3], ['smile', 3], ['boots', 8]];
+  const LOOT = [['smg', 24], ['ar', 20], ['shotgun', 20], ['rifle', 15], ['launcher', 10], ['bottle', 12], ['boogie', 8], ['ray', 7], ['stay', 4], ['bone', 3], ['meeuw', 4], ['yeet', 3], ['smile', 3], ['boots', 8], ['jetpack', 6]];
+  // Sky spots: loot on high tops (wall heads, roofs, wagons) that takes the Spring Boots or a jetpack to
+  // reach. They hold the strong end: what lies there is drawn from this list, both copies of a pair alike.
+  const SKY_LOOT = [['bone', 3], ['ray', 3], ['knol', 2], ['meeuw', 2], ['yeet', 1], ['stay', 1]];
+  // Jetpack: 30 s of burn, spent only while Space is held in the air. Flying is loud and shown on every
+  // map, shots from it stray more and hit for less, so the sky is a way round, not a safe perch.
+  const JET_FUEL = 30, JET_ACC = 1500, JET_CLIMB = 300, JET_DMG = 0.75, JET_SPREAD = 0.03;
   const BLIND_MAX = 3.2;
   // Two slots: each holds a weapon or nothing (nothing = the sidearm). p.weapon is the slot in hand.
   const heldType = (p) => (p.weapon ? p.weapon.type : 'pistol');
@@ -320,6 +326,7 @@
         if (k.loot) k.item = k.active ? this.rotation.fill(k) : this.rotation.groups[k.group].item;
       }
       this.nextPickupId = this.pickups.length;
+      this.placeSky(arena);
       // A map without a table keeps an idle one that never turns, so readers need no checks.
       this.turntable = { angle: 0, from: 0, to: 0, state: 'idle', t: arena.turntable ? arena.turntable.period : Infinity, turns: 0 };
       this.deck = RH.deckObstacles(arena, 0);
@@ -330,7 +337,7 @@
         swapHeld: false, dashHeld: false, jumpHeld: false, reloadHeld: false, cycleHeld: false, ads: 0, bloom: 0, punchP: 0, punchY: 0, shots: 0, reload: 0, pistolMag: 12, blaster: false, blastCool: 0, blastTotal: 8, rewarded: false, walk: 0, stride: 0, recoil: 0, flash: 0, lastHit: -9, shotAt: -9, input: blankInput(),
         fireHeld: false, fireBuf: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null, stun: 0, blind: 0, hand: 0, dance: 0, danceLen: 0, danceMove: 0, bone: 0, boneLen: 0,
         slots: [null, null], active: 0, switchAt: -9, slot1Held: false, slot2Held: false,
-        slow: 0, boost: 0, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fx1: 0, fy1: 0, lag: 0,
+        slow: 0, boost: 0, jet: 0, jetOn: false, jetPuff: 0, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fx1: 0, fy1: 0, lag: 0,
         veh: -1, chute: 0, chuteT: 0, seatT: 0, hitBy: -1, hitByT: -99,
         bleedT: 0, bleedBy: -1, bleedTick: 0,
         stance: 0, stanceDir: 1, stanceHeld: false, low: 0, stanceN: 0,
@@ -350,12 +357,60 @@
       if (this.sandbox) this.stockSandbox();
     }
 
+    // Sky spots: a few high tops on each side (copied to the other side like everything else) get a
+    // loot spot each, out of reach of a plain jump: up to 273 with the Spring Boots, any height with a jetpack.
+    placeSky(arena) {
+      const mirror = arena.symmetry === 'mirror', big = arena.w > 5000;
+      const copy = (q) => (mirror ? { x: -q.x, y: q.y, z: q.z } : { x: -q.x, y: -q.y, z: q.z });
+      const cands = [], roofs = arena.roofs || [];
+      const covered = (x, y, h, self) => arena.statics.some((o) => o !== self && !o.bound && (o.height || 0) > h - 4 &&
+        (o.circle ? RH.hypot(x - o.x, y - o.y) < o.r + 20 : RH.pointInPts(x, y, o.pts)));
+      for (const o of arena.statics) {
+        if (o.bound || o.side !== 0 || o.base > 0 || !(o.height > 100 && o.height <= 245)) continue;
+        if (o.circle ? o.r < 22 : Math.min(o.w, o.h) < 30) continue;
+        if (covered(o.x, o.y, o.height, o) || roofs.some((r) => RH.roofTop(r, o.x, o.y) !== null)) continue;
+        cands.push({ x: o.x, y: o.y, z: o.height, w: o.circle ? o.r * 2 : Math.min(o.w, o.h) });
+      }
+      for (const r of roofs) {
+        const x = r.x0 + (r.x1 - r.x0) * 0.3, y = r.h1 > r.h0 ? r.y1 - 4 : r.y0 + 4;
+        const z = RH.roofTop(r, x, y);
+        if (x < -20 && z !== null && z <= 255) cands.push({ x, y, z, w: 60 });
+      }
+      // Bigger, higher tops first, shuffled a little; spaced apart and clear of their own copy.
+      for (const c of cands) c.score = Math.min(c.w, 120) + c.z * 0.3 + this.rand() * 90;
+      cands.sort((a, b) => b.score - a.score);
+      const want = big ? 4 : 3, gap = big ? 1400 : 380, picked = [];
+      for (const c of cands) {
+        if (picked.length >= want) break;
+        const m = copy(c);
+        if (RH.hypot(c.x - m.x, c.y - m.y) < gap * 0.6) continue;
+        if (picked.some((o) => RH.hypot(o.x - c.x, o.y - c.y) < gap || RH.hypot(o.x - m.x, o.y - m.y) < gap)) continue;
+        picked.push(c);
+      }
+      for (const c of picked) {
+        const item = this.skyItem(), a = this.pickups.length;
+        for (const q of [c, copy(c)]) {
+          this.pickups.push({ id: this.nextPickupId++, x: q.x, y: q.y, z: q.z, sky: true, item, side: q === c ? 0 : 1, loot: false, center: false, active: true, timer: 0, wait: 0, dropped: false, ammo: null });
+        }
+        this.pickups[a].pair = this.pickups[a + 1].id;
+        this.pickups[a + 1].pair = this.pickups[a].id;
+      }
+    }
+
+    skyItem() {
+      let total = 0;
+      for (const [, w] of SKY_LOOT) total += w;
+      let r = this.rand() * total;
+      for (const [it, w] of SKY_LOOT) { r -= w; if (r < 0) return it; }
+      return 'bone';
+    }
+
     stockSandbox() {
       const me = this.players[0];
       // A gallery in rows by kind, nearest row first: the core guns, the casual ones, the specials.
       const rows = [
         ['smg', 'ar', 'shotgun', 'rifle', 'medkit'],
-        ['launcher', 'bottle', 'boogie', 'boots', 'knol'],
+        ['launcher', 'bottle', 'boogie', 'boots', 'jetpack', 'knol'],
         ['ray', 'stay', 'meeuw', 'yeet', 'bone', 'smile'],
       ];
       const GAP = 120, ROW = 130, NEAR = 190, MIN = 100;
@@ -417,7 +472,7 @@
       const base = (w.hip * 0.8 + (w.aim - w.hip * 0.8) * p.ads) * (still && p.shots === 0 ? 0.55 : still ? 0.85 : 1) * lowLerp(STANCE_AIM, p.low);
       // Dazzled by a Fles-Beng: shots reel about.
       const reel = (p.blind > 0 ? Math.min(0.09, p.blind * 0.03) : 0) + (this.hz && this.hz.tremor > 0 ? this.hz.tremorK * 0.018 : 0);
-      return base + w.move * 0.75 * Math.pow(speed, 1.3) * (1 - p.ads * 0.45) + (p.ground ? 0 : 0.025) + p.bloom * 0.8 * (1 - p.ads * 0.35) + reel;
+      return base + w.move * 0.75 * Math.pow(speed, 1.3) * (1 - p.ads * 0.45) + (p.ground ? 0 : 0.025) + (p.jetOn ? JET_SPREAD : 0) + p.bloom * 0.8 * (1 - p.ads * 0.35) + reel;
     }
 
     startReload(p) {
@@ -542,7 +597,7 @@
       }
       p.x = spot.x; p.y = spot.y; p.z = 0; p.vx = p.vy = p.vz = 0; p.ground = true;
       p.hp = 100; p.alive = true; p.weapon = null; p.slots = [null, null]; p.active = 0; p.cool = 0.2; p.charge = 0;
-      p.slow = 0; p.boost = 0; p.linkT = 0; p.linkBy = -1; p.linkHits = 0; p.flyT = 0; p.selfFly = false;
+      p.slow = 0; p.boost = 0; p.jet = 0; p.jetOn = false; p.linkT = 0; p.linkBy = -1; p.linkHits = 0; p.flyT = 0; p.selfFly = false;
       p.dashT = 0; p.dashCd = 0; p.invuln = 1.4; p.flash = 0; p.recoil = 0;
       p.ads = 0; p.bloom = 0; p.punchP = 0; p.punchY = 0; p.shots = 0; p.reload = 0; p.pistolMag = WEAPONS.pistol.mag;
       p.blaster = false; p.blastCool = 0; p.blastTotal = 8;
@@ -755,6 +810,19 @@
         this.emit('jump', { x: p.x, y: p.y, z: p.z, id: p.id, boost: true });
         this.noise(p.x, p.y, p.id, 640);
       }
+      // Jetpack: Space held in the air burns fuel and lifts, up to a ceiling over the tallest tops.
+      const jetOn = p.jet > 0 && !!inp.jump && !p.ground && !stunned && !flat && !p.chute && !(p.veh >= 0);
+      if (jetOn !== p.jetOn) this.emit(jetOn ? 'jeton' : 'jetoff', { x: p.x, y: p.y, z: p.z, id: p.id });
+      p.jetOn = jetOn;
+      if (jetOn) {
+        const top = this.arena.w > 5000 ? 900 : 430;
+        p.vz = Math.min(p.z > top ? 0 : JET_CLIMB, p.vz + JET_ACC * dt);
+        p.jet = Math.max(0, p.jet - dt);
+        p.jetPuff -= dt;
+        // Loud: anyone near hears it, and every map shows a flyer.
+        if (p.jetPuff <= 0) { p.jetPuff = 0.25; this.noise(p.x, p.y, p.id, 700); }
+        if (p.jet <= 0) { p.jetOn = false; this.emit('jetout', { x: p.x, y: p.y, z: p.z, id: p.id }); }
+      }
 
       if (p.dashT > 0) {
         // Ease in to the full burst, hold it, then an eased hand-back to running pace (never a hard stop).
@@ -785,7 +853,7 @@
           const v2 = p.vx * p.vx + p.vy * p.vy;
           const braking = tx * p.vx + ty * p.vy < 0 || tx * tx + ty * ty < v2 - 1;
           const dx = tx - p.vx, dy = ty - p.vy, d = RH.hypot(dx, dy);
-          const m = (braking ? BRAKE : ACCEL) * (p.ground ? 1 : AIR) * dt;
+          const m = (braking ? BRAKE : ACCEL) * (p.ground ? 1 : p.jetOn ? 0.7 : AIR) * dt;
           if (d <= m) { p.vx = tx; p.vy = ty; } else { p.vx += (dx / d) * m; p.vy += (dy / d) * m; }
         }
       }
@@ -1678,6 +1746,9 @@
       if (this.sandbox && p.id === 0) return false;
       // Bones cannot be hurt: the skeleton is already as dead as it looks.
       if (p.bone > 0) return false;
+      // Shots from a jetpack in flight hit for less.
+      const flyer = from >= 0 && from !== p.id ? this.players[from] : null;
+      if (flyer && flyer.jetOn && !flyer.ground && !(flyer.veh >= 0) && !(flyer.flyT > 0)) dmg *= JET_DMG;
       p.hp -= dmg;
       p.flash = 1;
       p.lastHit = this.time;
@@ -1703,7 +1774,7 @@
       }
       p.chute = 0;
       p.alive = false;
-      p.charge = 0; p.reload = 0; p.ads = 0; p.boost = 0;
+      p.charge = 0; p.reload = 0; p.ads = 0; p.boost = 0; p.jetOn = false;
       p.respawn = RESPAWN_TIME;
       // The gun in hand falls; the Knol never does.
       if (p.weapon && p.weapon.ammo > 0 && p.weapon.type !== 'knol') this.drop(p.x, p.y, p.weapon);
@@ -1740,7 +1811,8 @@
       for (let i = 0; i < this.pickups.length; i++) {
         const k = this.pickups[i];
         if (!k.active || k.gone) continue;
-        if (RH.hypot(p.x - k.x, p.y - k.y) > PICK_R || p.z > 50) continue;
+        const kz = k.z || 0;
+        if (RH.hypot(p.x - k.x, p.y - k.y) > PICK_R || p.z > kz + 50 || p.z < kz - 30) continue;
         if (k.item === 'medkit') {
           if (p.hp >= 100) continue;
           p.hp = Math.min(100, p.hp + 50);
@@ -1751,6 +1823,13 @@
         if (k.item === 'boots') {
           if (p.boost > 0) continue;
           p.boost = 1;
+          this.take(k, p);
+          continue;
+        }
+        // Jetpack: no slot, 30 s of flight. One at a time.
+        if (k.item === 'jetpack') {
+          if (p.jet > 0) continue;
+          p.jet = JET_FUEL;
           this.take(k, p);
           continue;
         }
@@ -1799,7 +1878,7 @@
       if (k.dropped) k.gone = true;
       // Refills come at uneven times.
       else k.timer = k.wait = k.sandbox ? 0.8 : RESPAWN[k.item] * (0.6 + this.rand() * 0.8);
-      this.emit('pickup', { x: k.x, y: k.y, z: 20, item: k.item, id: p.id });
+      this.emit('pickup', { x: k.x, y: k.y, z: (k.z || 0) + 20, item: k.item, id: p.id });
       this.noise(p.x, p.y, p.id, 480);
     }
 
@@ -1815,7 +1894,9 @@
             k.active = true;
             // A loot spot asks the rotation what to hold each time it fills.
             if (k.loot) k.item = this.rotation.fill(k);
-            this.emit('restock', { x: k.x, y: k.y, z: 20, item: k.item });
+            // A sky spot matches its copy if that still lies there, else both draw anew.
+            if (k.sky) { const o = this.pickups.find((q) => q.id === k.pair); k.item = o && o.active ? o.item : this.skyItem(); }
+            this.emit('restock', { x: k.x, y: k.y, z: (k.z || 0) + 20, item: k.item });
           }
         }
       }
@@ -1833,5 +1914,5 @@
     }
   }
 
-  Object.assign(RH, { kaahReach, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, LOOT, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, STAND_H, BOOST_JUMP, PIT_DEPTH, LIMB_MULT, eyeOf, bodyOf, STANCE_EYE, STANCE_BODY, STANCE_SPEED, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
+  Object.assign(RH, { kaahReach, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, LOOT, SKY_LOOT, JET_FUEL, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, STAND_H, BOOST_JUMP, PIT_DEPTH, LIMB_MULT, eyeOf, bodyOf, STANCE_EYE, STANCE_BODY, STANCE_SPEED, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
 })(globalThis.RH = globalThis.RH || {});

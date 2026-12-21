@@ -100,6 +100,12 @@
     const dF = dash && speed > 0.05 ? fwd / speed : 0, dS = dash && speed > 0.05 ? side / speed : 0;
     d.lean = clamp(fwd, -1, 1.4) * 0.22 * (dash ? 0.4 : 1) + dash * 0.24 * dF;
     d.roll = clamp(side, -1.4, 1.4) * 0.07 * (dash ? 0.5 : 1) + dash * 0.1 * dS;
+    // Jetpack burning: a hero's lean into the flight (more the faster forward), a bank into a turn, and
+    // the legs hanging with a slow scissor kick on the fuel's own clock (the same on every screen).
+    d.jet = p.jetOn ? 1 : 0;
+    d.jetT = p.jet || 0;
+    d.lean += d.jet * (0.1 + 0.26 * clamp(fwd, 0, 1.3));
+    d.roll += d.jet * 0.2 * clamp(side, -1, 1);
     d.ads = p.ads || 0;
     d.recoil = p.recoil || 0;
     const type = RH.heldType ? RH.heldType(p) : 'pistol';
@@ -309,6 +315,15 @@
       fR = fR * (1 - d.air) + side * 5 * d.air;
       fZ = fZ * (1 - d.air) + Math.max(1.5, tuck) * d.air;
       toePitch = toePitch * (1 - d.air) + 0.35 * d.air;
+    }
+    // Flying on a jetpack: legs long and together, trailing back with speed, toes pointed, kicking slowly.
+    const jk = (d.jet || 0) * d.air;
+    if (jk > 0) {
+      const w = (d.jetT || 0) * 9 + (side > 0 ? Math.PI : 0), back = clamp(d.fwd || 0, -0.5, 1.3);
+      fF += (-2.5 - 6 * back + Math.sin(w) * 3 - fF) * jk;
+      fR += (side * 3.6 - fR) * jk;
+      fZ += (3 + 2 * back + 1.6 * Math.cos(w) - fZ) * jk;
+      toePitch += (0.95 - toePitch) * jk;
     }
     // Rolling over the ball of the foot: lift the ankle (and pull it back) so the toe stays planted.
     // The ankle arcs up and forwards round the toe as the heel peels off.

@@ -1584,6 +1584,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       d.lean += (raw.lean + clamp(accF * 0.012, -0.12, 0.12) - d.lean) * ease(raw.dash ? 14 : 8);
       d.roll += (raw.roll + clamp(accS * 0.01, -0.1, 0.1) - d.roll) * ease(raw.dash ? 14 : 8);
       d.air += (raw.air - d.air) * ease(raw.air ? 9 : 18);
+      d.jet = (d.jet || 0) + ((raw.jet || 0) - (d.jet || 0)) * ease(raw.jet ? 7 : 4);
+      d.jetT = raw.jetT;
       // Dash: snaps in, eases out, so the lean and crouch never pop.
       st.dash += (raw.dash - st.dash) * ease(raw.dash > st.dash ? 30 : 7);
       d.dash = st.dash;
