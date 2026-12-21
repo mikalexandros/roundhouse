@@ -542,7 +542,7 @@
       }
       p.x = spot.x; p.y = spot.y; p.z = 0; p.vx = p.vy = p.vz = 0; p.ground = true;
       p.hp = 100; p.alive = true; p.weapon = null; p.slots = [null, null]; p.active = 0; p.cool = 0.2; p.charge = 0;
-      p.slow = 0; p.boost = 0; p.linkT = 0; p.linkBy = -1; p.linkHits = 0; p.flyT = 0;
+      p.slow = 0; p.boost = 0; p.linkT = 0; p.linkBy = -1; p.linkHits = 0; p.flyT = 0; p.selfFly = false;
       p.dashT = 0; p.dashCd = 0; p.invuln = 1.4; p.flash = 0; p.recoil = 0;
       p.ads = 0; p.bloom = 0; p.punchP = 0; p.punchY = 0; p.shots = 0; p.reload = 0; p.pistolMag = WEAPONS.pistol.mag;
       p.blaster = false; p.blastCool = 0; p.blastTotal = 8;
@@ -1518,6 +1518,10 @@
         }
       }
       for (const t of hits) if (this.hurt(t, w.dmg, p.id, ux, uy, 'yeet', false, null) && t.alive) this.launch(t, p.id);
+      // Aimed down at your own feet with nobody in the cone: it throws you, unhurt, to the far side.
+      if (!caught && up < -0.8 && p.alive && !(p.veh >= 0)) { end = Math.min(end, 60); p.selfFly = true; this.launch(p, p.id); }
+      // The Leader on the Army base can be thrown too, once a minute.
+      else if (!caught && this.leaderYeet && this.leaderYeet(p, x1, y1, ux, uy)) caught = true;
       this.emit('howl', { x: x1, y: y1, z: z1, x2: x1 + ux * end, y2: y1 + uy * end, z2: z1 + uz * end, id: p.id, hit: caught });
       this.emit('shot', { x: x1, y: y1, z: z1, a: yaw, q: up, id: p.id, weapon: 'yeet' });
       this.noise(p.x, p.y, p.id, 2100);
@@ -1558,7 +1562,9 @@
       if (p.flyT <= 0) {
         p.x = p.fx1; p.y = p.fy1; p.z = 0; p.vx = p.vy = p.vz = 0; p.ground = true;
         this.collide(p);
-        p.stun = Math.max(p.stun, 0.55);
+        // Thrown by your own howl: you land on your feet.
+        if (!p.selfFly) p.stun = Math.max(p.stun, 0.55);
+        p.selfFly = false;
         this.emit('land', { x: p.x, y: p.y, z: 0, id: p.id, v: 700 });
         this.emit('yeetland', { x: p.x, y: p.y, z: 0, id: p.id });
         this.noise(p.x, p.y, p.id, 1200);

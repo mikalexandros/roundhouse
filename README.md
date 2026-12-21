@@ -104,6 +104,9 @@ The middle of the map leans towards the strong stuff. Medkits and the Knol stay 
   runs between you, your eyeballs bend towards them, and every third connected hit stuns them.
 - **Yaraskyeet** (rare, blue): a wolf-headed cannon. Wind it up (the ears fold, the jaws open) and it howls down a
   cone in front of you: whoever is in it is thrown high across the map and lands stunned. Three howls, 2.6 s apart.
+  Aim it at the ground at your feet with nobody in the cone and it throws you yourself to the far side, unhurt and on
+  your feet. On the Army base it can throw the Leader too, once a minute: he cartwheels through the sky, crashes flat on
+  his back (mind where he lands) and hauls himself up again.
 - **Fles-Beng**: a swing-top bottle full of glowing powder. Lob it: it glances off one wall and bursts on the floor,
   a player or a second wall into a white flash. Everyone who sees it is blinded and reels, you too if too close,
   and the glare hangs there a moment. No fire, no damage.

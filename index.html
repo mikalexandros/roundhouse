@@ -2689,7 +2689,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       }
       p.x = spot.x; p.y = spot.y; p.z = 0; p.vx = p.vy = p.vz = 0; p.ground = true;
       p.hp = 100; p.alive = true; p.weapon = null; p.slots = [null, null]; p.active = 0; p.cool = 0.2; p.charge = 0;
-      p.slow = 0; p.boost = 0; p.linkT = 0; p.linkBy = -1; p.linkHits = 0; p.flyT = 0;
+      p.slow = 0; p.boost = 0; p.linkT = 0; p.linkBy = -1; p.linkHits = 0; p.flyT = 0; p.selfFly = false;
       p.dashT = 0; p.dashCd = 0; p.invuln = 1.4; p.flash = 0; p.recoil = 0;
       p.ads = 0; p.bloom = 0; p.punchP = 0; p.punchY = 0; p.shots = 0; p.reload = 0; p.pistolMag = WEAPONS.pistol.mag;
       p.blaster = false; p.blastCool = 0; p.blastTotal = 8;
@@ -3665,6 +3665,10 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         }
       }
       for (const t of hits) if (this.hurt(t, w.dmg, p.id, ux, uy, 'yeet', false, null) && t.alive) this.launch(t, p.id);
+      // Aimed down at your own feet with nobody in the cone: it throws you, unhurt, to the far side.
+      if (!caught && up < -0.8 && p.alive && !(p.veh >= 0)) { end = Math.min(end, 60); p.selfFly = true; this.launch(p, p.id); }
+      // The Leader on the Army base can be thrown too, once a minute.
+      else if (!caught && this.leaderYeet && this.leaderYeet(p, x1, y1, ux, uy)) caught = true;
       this.emit('howl', { x: x1, y: y1, z: z1, x2: x1 + ux * end, y2: y1 + uy * end, z2: z1 + uz * end, id: p.id, hit: caught });
       this.emit('shot', { x: x1, y: y1, z: z1, a: yaw, q: up, id: p.id, weapon: 'yeet' });
       this.noise(p.x, p.y, p.id, 2100);
@@ -3705,7 +3709,9 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       if (p.flyT <= 0) {
         p.x = p.fx1; p.y = p.fy1; p.z = 0; p.vx = p.vy = p.vz = 0; p.ground = true;
         this.collide(p);
-        p.stun = Math.max(p.stun, 0.55);
+        // Thrown by your own howl: you land on your feet.
+        if (!p.selfFly) p.stun = Math.max(p.stun, 0.55);
+        p.selfFly = false;
         this.emit('land', { x: p.x, y: p.y, z: 0, id: p.id, v: 700 });
         this.emit('yeetland', { x: p.x, y: p.y, z: 0, id: p.id });
         this.noise(p.x, p.y, p.id, 1200);
@@ -7711,6 +7717,8 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   const QUAKE = { load: 0.9, g: 2200, apex: 260, n: 3, gap: 0.55, speed: 1000, reach: 2800, band: 70 };
   QUAKE.vz = Math.sqrt(2 * QUAKE.g * QUAKE.apex);
   QUAKE.fly = 2 * QUAKE.vz / QUAKE.g;
+  // Thrown by a Yaraskyeet (once a minute): a huge tumbling arc, a crash on his back, and he gets up again.
+  const YEET = { fly: 2.6, T: 5.2, h: 1500, dist: 3400, every: 60, reach: 2600, wide: 430 };
   // And the fissure: a fist into the ground, and a line of eruptions tearing toward his prey.
   const FISSURE = { at: 1.0, delay: 0.6, speed: 1500, width: 115, min: 1300, max: 3600 };
 
@@ -7725,7 +7733,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   const NAMES = {
     lstep: "The Leader's boot", lstomp: "The Leader's stomp", lswipe: "The Leader's backhand", lthrow: 'Thrown machine',
     lbomb: "The Leader's bombs", lbeam: "The Leader's gaze", lroar: "The Leader's roar", lsnatch: 'Caught by the Leader',
-    lquake: "The Leader's quake", lfissure: "The Leader's fissure",
+    lquake: "The Leader's quake", lfissure: "The Leader's fissure", lyeet: 'The flying Leader',
   };
   const R = { step: 200, shove: 560, stomp: 340, swipe: 1180, swipeIn: 260, throw: 460, bomb: 330, beam: 120 };
   // Beats between the blows: little scenes that make him look alive, never the same twice running.
@@ -7886,11 +7894,12 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       case 'snatch': this.leaderSnatch(dt, tgt); break;
       case 'quake': this.leaderQuake(dt); break;
       case 'fissure': this.leaderFissure(dt, tgt); break;
+      case 'yeeted': this.leaderYeeted(dt); break;
       default:
         if (IDUR[L.act]) this.leaderBeat(dt, tgt);
         else { L.act = 'walk'; L.t = 0; }
     }
-    if (L.act !== 'wake' && L.act !== 'snatch' && L.stage >= 1) this.leaderCatchJets();
+    if (L.act !== 'wake' && L.act !== 'snatch' && L.act !== 'yeeted' && L.stage >= 1) this.leaderCatchJets();
     if (L.t >= L.T && L.act !== 'walk' && L.act !== 'wake') this.leaderDecide(tgt);
     this.leaderBody();
   };
@@ -7946,6 +7955,44 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       this.leaderHurtAt(L.x, L.y, R.shove * 1.4, 30, 4, 'lstep', 700, 380, 120, 300, 'lland');
     }
     if (L.t >= L.T) { L.act = 'walk'; L.t = 0; L.walkT = 0; L.swing = -1; L.next = 1.2; }
+  };
+
+  // ---- thrown by a Yaraskyeet ----
+  // The howl (src/sim.js fireHowl) asks: is he in the cone, and has a minute passed since the last throw?
+  P.leaderYeet = function (p, x1, y1, ux, uy) {
+    if (!this.leaderOn() || this.guest) return false;
+    const L = this.leader;
+    if (!L || L.act === 'dormant' || L.act === 'wake' || L.act === 'yeeted' || this.time < (L.yeetAt || 0)) return false;
+    const h = RH.hypot(ux, uy);
+    if (h < 0.2) return false;
+    const hx = ux / h, hy = uy / h, rx = L.x - x1, ry = L.y - y1, along = rx * hx + ry * hy;
+    if (along < 0 || along > YEET.reach || Math.abs(-rx * hy + ry * hx) > YEET.wide) return false;
+    L.yeetAt = this.time + YEET.every;
+    // Away along the howl, kept inside the base; too short a throw goes to the far side instead.
+    const hw = this.arena.w / 2 - 700, hh = this.arena.h / 2 - 700;
+    let tx = RH.clamp(L.x + hx * YEET.dist, -hw, hw), ty = RH.clamp(L.y + hy * YEET.dist, -hh, hh);
+    if (RH.hypot(tx - L.x, ty - L.y) < 1500) { tx = RH.clamp(-L.x, -hw, hw); ty = RH.clamp(-L.y, -hh, hh); }
+    if (L.beam) { L.beam = null; this.emit('lbeamoff', { x: L.x, y: L.y, z: 0 }); }
+    L.act = 'yeeted'; L.t = 0; L.T = YEET.T; L.did = 0; L.n++; L.carry = ''; L.swing = -1; L.z = 0;
+    L.fx0 = L.x; L.fy0 = L.y; L.tx = tx; L.ty = ty; L.tz = 0;
+    this.emit('lyeet', { x: L.x, y: L.y, z: 1500, tx, ty, from: p.id, T: YEET.fly });
+    this.emit('lact', { x: L.x, y: L.y, z: 0, act: 'yeeted', tx, ty, T: L.T, n: L.n });
+    return true;
+  };
+  // Where he is at time t of the throw (a pure function: a guest replays it).
+  P.leaderYeetPose = function (t) {
+    const L = this.leader, k = Math.min(1, t / YEET.fly);
+    L.x = L.fx0 + (L.tx - L.fx0) * k; L.y = L.fy0 + (L.ty - L.fy0) * k;
+    L.z = YEET.h * 4 * k * (1 - k);
+    this.leaderFeet();
+  };
+  P.leaderYeeted = function () {
+    const L = this.leader;
+    this.leaderYeetPose(L.t);
+    if (L.t >= YEET.fly && !L.did) {
+      L.did = 1;
+      this.leaderHurtAt(L.x, L.y, R.shove * 1.3, 45, 5, 'lyeet', 800, 420, 300, 300, 'lland');
+    }
   };
 
   // Walking: one foot at a time swings forward and lands; each landing crushes and throws.
@@ -8583,6 +8630,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     if (!L || L.act === 'dormant') return;
     L.t += dt;
     if (L.act === 'wake') this.leaderWakePose(L.t);
+    if (L.act === 'yeeted' && L.fx0 !== undefined) this.leaderYeetPose(L.t);
     // The quake hop between snapshots, from its clock, so it does not stutter on a guest's screen.
     if (L.act === 'quake') {
       const tau = L.t - QUAKE.load;
@@ -8606,7 +8654,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     return [L.stage, L.act, r2(L.t), r2(L.T), r1(L.x), r1(L.y), r1(L.z), r2(L.yaw), r2(L.aim), r1(L.tx), r1(L.ty), L.target, L.carry, L.swing, L.n,
       L.feet.map((f) => [r1(f.x), r1(f.y), r1(f.z)]),
       L.thrown.map((o) => [o.id, o.type, r1(o.sx), r1(o.sy), r1(o.sz), r1(o.gx), r1(o.gy), r2(o.t), r2(o.T), r2(o.spin)]),
-      L.beam ? [r1(L.beam.x), r1(L.beam.y)] : null, L.did, L.v, L.side, r1(L.tz || 0)];
+      L.beam ? [r1(L.beam.x), r1(L.beam.y)] : null, L.did, L.v, L.side, r1(L.tz || 0), r1(L.fx0 || 0), r1(L.fy0 || 0)];
   };
   P.leaderUnpack = function (s) {
     if (!s || !this.leaderOn()) return;
@@ -8624,12 +8672,13 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     L.beam = s[17] ? { x: s[17][0], y: s[17][1], on: 1 } : null;
     L.did = s[18];
     if (s.length > 19) { L.v = s[19]; L.side = s[20]; L.tz = s[21]; }
+    if (s.length > 23) { L.fx0 = s[22]; L.fy0 = s[23]; }
     L.heat = heatAt(this.time);
     this.leaderBody();
   };
 
   if (RH.HAZARD_NAMES) Object.assign(RH.HAZARD_NAMES, NAMES);
-  Object.assign(RH, { LEADER_NAMES: NAMES, LEADER_R: R, LEADER_S: S, LEADER_HIP: HIP, LEADER_PLINTH: PLINTH, leaderHeat: heatAt, LEADER_STAGES: STAGES, LEADER_START: START, LEADER_G: G, LEADER_LEAP: LEAP, LEADER_QUAKE: QUAKE, LEADER_FISSURE: FISSURE, leaderDmgK: dmgK });
+  Object.assign(RH, { LEADER_NAMES: NAMES, LEADER_R: R, LEADER_S: S, LEADER_HIP: HIP, LEADER_PLINTH: PLINTH, leaderHeat: heatAt, LEADER_STAGES: STAGES, LEADER_START: START, LEADER_G: G, LEADER_LEAP: LEAP, LEADER_QUAKE: QUAKE, LEADER_FISSURE: FISSURE, LEADER_YEET: YEET, leaderDmgK: dmgK });
 
   // ---- bots: get out from under his boots, rings and beam ----
   if (RH.Bot) {
@@ -33759,18 +33808,31 @@ void main() {
   const origEngines = S.engines;
   S.engines = function (game, ids, width, running) {
     origEngines.call(this, game, ids, width, running);
-    if (!this.ctx || !game || !game.vehicles) return;
-    const t = this.ctx.currentTime;
-    const ear = ids.length === 1 ? game.players[ids[0]] : null;
+    if (!this.ctx) return;
     this.vehVoices = this.vehVoices || new Map();
+    // A new match, another map or no machines at all: every engine still sounding from before stops at once
+    // (a crashed jet's voice used to hang on into the menu, the lobby and the next match).
+    if (!game || !game.vehicles || game !== this.vehGame) {
+      for (const voice of this.vehVoices.values()) this.vehStopVoice(voice);
+      this.vehVoices.clear();
+      if (this.vehTone) this.vehTone.g.gain.value = 0;
+      if (this.vehWarn) { this.vehWarn.g.gain.value = 0; this.vehWarn.am.gain.value = 0; }
+      this.vehGame = game && game.vehicles ? game : null;
+      if (!this.vehGame) return;
+    }
+    const t = this.ctx.currentTime, now = game.time;
+    const ear = ids.length === 1 ? game.players[ids[0]] : null;
     const live = new Set();
     for (const v of game.vehicles) {
-      // Which machines are running: driven ones, a drone in the air, a jet spooling down.
+      // Which machines are running: driven ones, and for a few seconds after the driver is gone (out,
+      // ejected, dead) a drone's rotors or a jet spooling down. Wrecked or left alone: silent.
       const k = v.kind;
-      const running2 = this.on && running && ids.length > 0 && v.alive && (v.driver >= 0 || (k === 'drone' && (v.rotor || 0) > 0.05) || (k === 'jet' && (v.throttle || 0) > 0.02));
+      if (v.driver >= 0 && v.alive) v.soundT = now;
+      const spool = v.soundT !== undefined && now - v.soundT < 3 && now >= v.soundT;
+      const running2 = this.on && running && ids.length > 0 && v.alive && (v.driver >= 0 || (spool && ((k === 'drone' && (v.rotor || 0) > 0.05) || (k === 'jet' && (v.throttle || 0) > 0.02))));
       let voice = this.vehVoices.get(v.id);
       if (!running2) {
-        if (voice) { voice.vol.gain.setTargetAtTime(0, t, 0.25); voice.idle = (voice.idle || 0) + 1; if (voice.idle > 120) { this.vehStopVoice(voice); this.vehVoices.delete(v.id); } }
+        if (voice) { voice.vol.gain.setTargetAtTime(0, t, v.alive ? 0.25 : 0.06); voice.idle = (voice.idle || 0) + 1; if (voice.idle > 90) { this.vehStopVoice(voice); this.vehVoices.delete(v.id); } }
         continue;
       }
       if (!voice || voice.kind !== k) { if (voice) this.vehStopVoice(voice); voice = this.vehVoice(k); this.vehVoices.set(v.id, voice); }
@@ -35308,6 +35370,14 @@ void main() {
           this.shake(game, x, z, 3.2, 200);
           this.hit(3.4);
           break;
+        case 'lyeet':
+          // The howl catches him: grit torn off the bronze, a groan, and he is gone into the sky.
+          this.dust(x, 0, z, 60, 12, 3, 3);
+          for (let i = 0; i < 50; i++) { const a = Math.random() * TAU; this.sparks.add(x, rnd(5, 40), z, Math.cos(a) * rnd(3, 12), rnd(2, 10), Math.sin(a) * rnd(3, 12), { color: 0x9ad0ff, life: rnd(0.5, 1.4), len: 0.1 }); }
+          this.ring(e.tx * M, e.ty * M, RH.LEADER_R.shove * 1.3 * M, e.T, 'stomp');
+          this.eyeFlare = 3;
+          this.shake(game, x, z, 1.4, 140);
+          break;
         case 'lquakewarn':
           this.eyeFlare = Math.max(this.eyeFlare || 0, 2.2);
           this.ring(x, z, 420 * M, RH.LEADER_QUAKE.load + RH.LEADER_QUAKE.fly, 'stomp');
@@ -35463,7 +35533,7 @@ void main() {
 
       // Where he stands; a guest eases toward the host's reports.
       // The leap off the plinth is replayed from its clock on every screen: no easing, or it floats.
-      const leap = !!(L && (L.act === 'wake' || L.act === 'quake'));
+      const leap = !!(L && (L.act === 'wake' || L.act === 'quake' || L.act === 'yeeted'));
       const k = game.guest && !leap ? 1 - Math.exp(-dt * 10) : 1;
       this.direct = leap;
       if (L) {
@@ -35485,6 +35555,7 @@ void main() {
       this.follow(dt);
       rig.root.position.set(this.rx, this.rh, this.rz);
       rig.root.rotation.set(0, this.ryaw, 0);
+      if (L && L.act === 'yeeted') this.tumble(L);
       this.posture(game, L, dt);
       this.legs(dt);
       if (rig.sync) rig.sync();
@@ -35515,6 +35586,33 @@ void main() {
       }
     }
 
+    // Thrown: he cartwheels head over heels through the air, slams down flat on his back, lies there
+    // a moment, then hauls himself upright. The whole figure turns about his feet; the feet themselves
+    // kick and flail in his own frame, so the legs work through all of it.
+    tumble(L) {
+      const Y = RH.LEADER_YEET, rig = this.rig, t = L.t, tt = this.time;
+      let rx = 0, rz = 0;
+      if (t < Y.fly) {
+        const k = t / Y.fly, e = k * k * (3 - 2 * k);
+        rx = -Math.PI * 2.5 * e;               // two and a quarter turns, ending flat on his back
+        rz = Math.sin(k * Math.PI) * 0.6 * Math.sin(tt * 2.3);
+      } else if (t < Y.fly + 0.9) {
+        const q = (t - Y.fly) / 0.9;
+        rx = -Math.PI / 2 + Math.sin(q * Math.PI) * 0.08 * (1 - q); // a bounce off the ground
+      } else {
+        const q = smooth((t - Y.fly - 0.9) / (Y.T - Y.fly - 1.2));
+        rx = -Math.PI / 2 * (1 - q);
+      }
+      rig.root.rotation.set(rx, this.ryaw, rz, 'YXZ');
+      rig.root.updateMatrixWorld(true);
+      const air = t < Y.fly;
+      for (let i = 0; i < 2; i++) {
+        const sd = i ? 1 : -1, ph = tt * (air ? 9 : 3) + i * Math.PI;
+        const lp = new this.THREE.Vector3(sd * 0.17, air ? 0.22 + 0.14 * Math.sin(ph) : 0.06, air ? 0.18 * Math.cos(ph) : 0.04);
+        this.feet[i].copy(lp.applyMatrix4(rig.root.matrixWorld));
+      }
+    }
+
     // A blow of weight through the body (a footfall, a landing): knees give, the chest and head
     // nod after it, the coat flares; the springs bring it all back.
     hit(k) {
@@ -35534,7 +35632,7 @@ void main() {
       if (act === 'swat') return [L.tx * M, (L.tz || 0) * M, L.ty * M];
       if ((act === 'spin' && u < 0.9) || (act === 'kick' && u < 0.65)) return [L.tx * M, 0, L.ty * M];
       if (act === 'fissure' && L.t < 2.2) return [L.tx * M, 0, L.ty * M];
-      if (act === 'scan' || act === 'pound' || act === 'stumble' || act === 'quake' || (act === 'wake' && L.t > 2.2)) return null;
+      if (act === 'scan' || act === 'pound' || act === 'stumble' || act === 'quake' || act === 'yeeted' || (act === 'wake' && L.t > 2.2)) return null;
       let p = L && L.target >= 0 ? game.players[L.target] : null;
       if (!p || !p.alive) {
         let best = -Infinity;
@@ -35709,6 +35807,24 @@ void main() {
             crouch = 0.28 - 0.24 * q; tb = 0.52 - 0.42 * q; R = lerp3([-0.95, 0, -0.5], DOWN_R, q); Lf = lerp3([-0.95, 0, 0.5], BELT_L, q); re = le = -0.2; w = 5; z = 0.7;
           }
           eye = 2.4;
+          break;
+        }
+        case 'yeeted': {
+          const Y = RH.LEADER_YEET, tt = this.time;
+          if (t < Y.fly) {
+            // Flailing: arms windmilling, head thrown about, eyes blazing.
+            R = [-2.0 + 0.9 * Math.sin(tt * 8), 0, -1.2 - 0.3 * Math.sin(tt * 5)]; Lf = [-2.0 + 0.9 * Math.sin(tt * 8 + 2), 0, 1.2 + 0.3 * Math.sin(tt * 6)];
+            re = -0.7 + 0.5 * Math.sin(tt * 7); le = -0.7 + 0.5 * Math.sin(tt * 7 + 1.5); rf = lf = 0;
+            tb = -0.2; tw = 0.25 * Math.sin(tt * 4); w = 14; z = 0.4; hxo = -0.3; jitter = 0.03; eye = 3.5;
+          } else if (t < Y.fly + 0.9) {
+            // Flat out, arms flung wide, stunned.
+            R = [-0.2, 0, -1.4]; Lf = [-0.2, 0, 1.4]; re = le = -0.2; tb = 0; w = 22; z = 0.3; eye = 0.6;
+          } else {
+            // Getting up: a hand pushes off the ground, the chest folds forward, then he straightens.
+            const q = smooth((t - Y.fly - 0.9) / (Y.T - Y.fly - 1.2));
+            R = lerp3([0.6, 0, -0.5], DOWN_R, q); Lf = lerp3([0.6, 0, 0.5], BELT_L, q); re = le = -0.3;
+            crouch = 0.22 * (1 - q); tb = 0.5 * (1 - q) + 0.05; w = 6; z = 0.7; eye = 1 + q;
+          }
           break;
         }
         case 'fissure': {
@@ -36333,7 +36449,7 @@ void main() {
   if (RH.Sound) {
     const S = RH.Sound.prototype, orig = S.consume;
     // Only his voice, booms, beam and waking carry map-wide; body noises (steps, grinds) stay loud-class.
-    const HUGE = { lwake: 1, lroar: 1, lroarwarn: 1, lboom: 1, lbeam: 1, lbeamwarn: 1, lland: 1, limpact: 1, lstomp: 1, lquake: 1, lfissure: 1, lleap: 1 };
+    const HUGE = { lyeet: 1, lwake: 1, lroar: 1, lroarwarn: 1, lboom: 1, lbeam: 1, lbeamwarn: 1, lland: 1, limpact: 1, lstomp: 1, lquake: 1, lfissure: 1, lleap: 1 };
     const place = (snd, ev, ear, reach) => {
       // Shared distance model (src/audio.js); a giant carries far, his small noises less so.
       return RH.spatial(ev, ear, reach >= 6000 ? (HUGE[ev.type] ? RH.audioRange.huge : RH.audioRange.loud) : { ref: 800, max: 6000 }, null, false);
@@ -36382,6 +36498,7 @@ void main() {
       lcrumble(v, pan, dl) { for (let i = 0; i < 5; i++) this.hiss(0.1 * v, 0.05, 2200 + Math.random() * 2500, 'bandpass', pan, 4, dl + i * 0.06 + Math.random() * 0.1); },
       lneck(v, pan, dl) { this.wet = 0.5; for (let i = 0; i < 3; i++) this.hiss(0.35 * v, 0.05, 1800 + i * 600, 'bandpass', pan, 3, dl + i * 0.05); this.tone(0.3 * v, 0.3, 90, 50, 'square', pan, dl); this.hiss(0.15 * v, 0.6, 260, 'bandpass', pan, 4, dl); },
       lleap(v, pan, dl, ev) { this.wet = 0.55; this.hiss((ev && ev.small ? 0.5 : 0.8) * v, 0.9, 500, 'bandpass', pan, 0.8, dl); this.tone(0.6 * v, 0.7, 70, 34, 'sawtooth', pan, dl, 0.08); this.tone(0.5 * v, 0.5, 52, 30, 'sine', pan, dl); },
+      lyeet(v, pan, dl) { this.wet = 0.7; this.hiss(0.9 * v, 2.4, 700, 'bandpass', pan, 0.7, dl); for (const [f, g] of [[70, 0.5], [104, 0.35]]) this.tone(g * v, 2.2, f, f * 1.8, 'sawtooth', pan, dl, 0.15); },
       lquakewarn(v, pan) { this.tone(0.3 * v, 1.6, 50, 120, 'sawtooth', pan, 0, 1.2); this.hiss(0.3 * v, 1.4, 260, 'lowpass', pan, 0); },
       lquake(v, pan, dl, ev) {
         this.wet = 0.75;
@@ -36430,7 +36547,10 @@ void main() {
         for (const pane of this.panes) {
           const me = game.players[pane.id];
           // A new wave shows on the wave bar under the score, not as a banner.
-          if (e.type === 'lcatch' && e.id === pane.id) this.banner(pane, 'Caught', 'He tore your jet out of the sky', 2);
+          if (e.type === 'lyeet') {
+            if (e.from === pane.id) this.banner(pane, 'Yeeted', 'The Leader flies · again in a minute', 2);
+            else { pane.toast = 'The Leader is thrown across the base'; pane.toastT = 2; }
+          } else if (e.type === 'lcatch' && e.id === pane.id) this.banner(pane, 'Caught', 'He tore your jet out of the sky', 2);
           else if (e.type === 'lact' && me && me.alive && game.leader.target === pane.id) {
             const say = { throw: 'He is throwing at you', bombs: 'Bombs incoming', beam: 'His eyes are on you · run', roar: 'Brace', stomp: 'Get out from under his boot', swipe: 'Duck out of his reach', quake: 'Jump the shockwaves', fissure: 'The ground splits toward you · step aside' }[e.act];
             if (say) { pane.toast = say; pane.toastT = 1.8; }

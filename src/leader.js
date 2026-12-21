@@ -35,6 +35,8 @@
   const QUAKE = { load: 0.9, g: 2200, apex: 260, n: 3, gap: 0.55, speed: 1000, reach: 2800, band: 70 };
   QUAKE.vz = Math.sqrt(2 * QUAKE.g * QUAKE.apex);
   QUAKE.fly = 2 * QUAKE.vz / QUAKE.g;
+  // Thrown by a Yaraskyeet (once a minute): a huge tumbling arc, a crash on his back, and he gets up again.
+  const YEET = { fly: 2.6, T: 5.2, h: 1500, dist: 3400, every: 60, reach: 2600, wide: 430 };
   // And the fissure: a fist into the ground, and a line of eruptions tearing toward his prey.
   const FISSURE = { at: 1.0, delay: 0.6, speed: 1500, width: 115, min: 1300, max: 3600 };
 
@@ -49,7 +51,7 @@
   const NAMES = {
     lstep: "The Leader's boot", lstomp: "The Leader's stomp", lswipe: "The Leader's backhand", lthrow: 'Thrown machine',
     lbomb: "The Leader's bombs", lbeam: "The Leader's gaze", lroar: "The Leader's roar", lsnatch: 'Caught by the Leader',
-    lquake: "The Leader's quake", lfissure: "The Leader's fissure",
+    lquake: "The Leader's quake", lfissure: "The Leader's fissure", lyeet: 'The flying Leader',
   };
   const R = { step: 200, shove: 560, stomp: 340, swipe: 1180, swipeIn: 260, throw: 460, bomb: 330, beam: 120 };
   // Beats between the blows: little scenes that make him look alive, never the same twice running.
@@ -210,11 +212,12 @@
       case 'snatch': this.leaderSnatch(dt, tgt); break;
       case 'quake': this.leaderQuake(dt); break;
       case 'fissure': this.leaderFissure(dt, tgt); break;
+      case 'yeeted': this.leaderYeeted(dt); break;
       default:
         if (IDUR[L.act]) this.leaderBeat(dt, tgt);
         else { L.act = 'walk'; L.t = 0; }
     }
-    if (L.act !== 'wake' && L.act !== 'snatch' && L.stage >= 1) this.leaderCatchJets();
+    if (L.act !== 'wake' && L.act !== 'snatch' && L.act !== 'yeeted' && L.stage >= 1) this.leaderCatchJets();
     if (L.t >= L.T && L.act !== 'walk' && L.act !== 'wake') this.leaderDecide(tgt);
     this.leaderBody();
   };
@@ -270,6 +273,44 @@
       this.leaderHurtAt(L.x, L.y, R.shove * 1.4, 30, 4, 'lstep', 700, 380, 120, 300, 'lland');
     }
     if (L.t >= L.T) { L.act = 'walk'; L.t = 0; L.walkT = 0; L.swing = -1; L.next = 1.2; }
+  };
+
+  // ---- thrown by a Yaraskyeet ----
+  // The howl (src/sim.js fireHowl) asks: is he in the cone, and has a minute passed since the last throw?
+  P.leaderYeet = function (p, x1, y1, ux, uy) {
+    if (!this.leaderOn() || this.guest) return false;
+    const L = this.leader;
+    if (!L || L.act === 'dormant' || L.act === 'wake' || L.act === 'yeeted' || this.time < (L.yeetAt || 0)) return false;
+    const h = RH.hypot(ux, uy);
+    if (h < 0.2) return false;
+    const hx = ux / h, hy = uy / h, rx = L.x - x1, ry = L.y - y1, along = rx * hx + ry * hy;
+    if (along < 0 || along > YEET.reach || Math.abs(-rx * hy + ry * hx) > YEET.wide) return false;
+    L.yeetAt = this.time + YEET.every;
+    // Away along the howl, kept inside the base; too short a throw goes to the far side instead.
+    const hw = this.arena.w / 2 - 700, hh = this.arena.h / 2 - 700;
+    let tx = RH.clamp(L.x + hx * YEET.dist, -hw, hw), ty = RH.clamp(L.y + hy * YEET.dist, -hh, hh);
+    if (RH.hypot(tx - L.x, ty - L.y) < 1500) { tx = RH.clamp(-L.x, -hw, hw); ty = RH.clamp(-L.y, -hh, hh); }
+    if (L.beam) { L.beam = null; this.emit('lbeamoff', { x: L.x, y: L.y, z: 0 }); }
+    L.act = 'yeeted'; L.t = 0; L.T = YEET.T; L.did = 0; L.n++; L.carry = ''; L.swing = -1; L.z = 0;
+    L.fx0 = L.x; L.fy0 = L.y; L.tx = tx; L.ty = ty; L.tz = 0;
+    this.emit('lyeet', { x: L.x, y: L.y, z: 1500, tx, ty, from: p.id, T: YEET.fly });
+    this.emit('lact', { x: L.x, y: L.y, z: 0, act: 'yeeted', tx, ty, T: L.T, n: L.n });
+    return true;
+  };
+  // Where he is at time t of the throw (a pure function: a guest replays it).
+  P.leaderYeetPose = function (t) {
+    const L = this.leader, k = Math.min(1, t / YEET.fly);
+    L.x = L.fx0 + (L.tx - L.fx0) * k; L.y = L.fy0 + (L.ty - L.fy0) * k;
+    L.z = YEET.h * 4 * k * (1 - k);
+    this.leaderFeet();
+  };
+  P.leaderYeeted = function () {
+    const L = this.leader;
+    this.leaderYeetPose(L.t);
+    if (L.t >= YEET.fly && !L.did) {
+      L.did = 1;
+      this.leaderHurtAt(L.x, L.y, R.shove * 1.3, 45, 5, 'lyeet', 800, 420, 300, 300, 'lland');
+    }
   };
 
   // Walking: one foot at a time swings forward and lands; each landing crushes and throws.
@@ -907,6 +948,7 @@
     if (!L || L.act === 'dormant') return;
     L.t += dt;
     if (L.act === 'wake') this.leaderWakePose(L.t);
+    if (L.act === 'yeeted' && L.fx0 !== undefined) this.leaderYeetPose(L.t);
     // The quake hop between snapshots, from its clock, so it does not stutter on a guest's screen.
     if (L.act === 'quake') {
       const tau = L.t - QUAKE.load;
@@ -930,7 +972,7 @@
     return [L.stage, L.act, r2(L.t), r2(L.T), r1(L.x), r1(L.y), r1(L.z), r2(L.yaw), r2(L.aim), r1(L.tx), r1(L.ty), L.target, L.carry, L.swing, L.n,
       L.feet.map((f) => [r1(f.x), r1(f.y), r1(f.z)]),
       L.thrown.map((o) => [o.id, o.type, r1(o.sx), r1(o.sy), r1(o.sz), r1(o.gx), r1(o.gy), r2(o.t), r2(o.T), r2(o.spin)]),
-      L.beam ? [r1(L.beam.x), r1(L.beam.y)] : null, L.did, L.v, L.side, r1(L.tz || 0)];
+      L.beam ? [r1(L.beam.x), r1(L.beam.y)] : null, L.did, L.v, L.side, r1(L.tz || 0), r1(L.fx0 || 0), r1(L.fy0 || 0)];
   };
   P.leaderUnpack = function (s) {
     if (!s || !this.leaderOn()) return;
@@ -948,12 +990,13 @@
     L.beam = s[17] ? { x: s[17][0], y: s[17][1], on: 1 } : null;
     L.did = s[18];
     if (s.length > 19) { L.v = s[19]; L.side = s[20]; L.tz = s[21]; }
+    if (s.length > 23) { L.fx0 = s[22]; L.fy0 = s[23]; }
     L.heat = heatAt(this.time);
     this.leaderBody();
   };
 
   if (RH.HAZARD_NAMES) Object.assign(RH.HAZARD_NAMES, NAMES);
-  Object.assign(RH, { LEADER_NAMES: NAMES, LEADER_R: R, LEADER_S: S, LEADER_HIP: HIP, LEADER_PLINTH: PLINTH, leaderHeat: heatAt, LEADER_STAGES: STAGES, LEADER_START: START, LEADER_G: G, LEADER_LEAP: LEAP, LEADER_QUAKE: QUAKE, LEADER_FISSURE: FISSURE, leaderDmgK: dmgK });
+  Object.assign(RH, { LEADER_NAMES: NAMES, LEADER_R: R, LEADER_S: S, LEADER_HIP: HIP, LEADER_PLINTH: PLINTH, leaderHeat: heatAt, LEADER_STAGES: STAGES, LEADER_START: START, LEADER_G: G, LEADER_LEAP: LEAP, LEADER_QUAKE: QUAKE, LEADER_FISSURE: FISSURE, LEADER_YEET: YEET, leaderDmgK: dmgK });
 
   // ---- bots: get out from under his boots, rings and beam ----
   if (RH.Bot) {
