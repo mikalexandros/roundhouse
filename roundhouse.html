@@ -308,6 +308,26 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
 .roster li.free { color: var(--dim); font-weight: 600; }
 .roster li.free u { opacity: .3; }
 #invite { flex: 1; font-size: 13px; color: var(--dim); }
+/* Threats: the Leader and the yard's traps, each switched on or off. An icon each; off, the icon is struck through.
+   The one the chosen map does not have stays in reach but dims (it applies when that map comes round). */
+.seg .tog { display: inline-flex; align-items: center; gap: 7px; }
+.tog svg { position: relative; width: 19px; height: 19px; flex: none; color: rgba(238, 232, 218, .45); transition: color .15s, transform .25s var(--ease); }
+.tog[aria-pressed="true"] svg { color: var(--amber); }
+.tog:hover svg { transform: translateY(-1px) rotate(-4deg); }
+.tog::before { content: ""; position: absolute; left: 8px; top: 50%; width: 23px; height: 2px; background: var(--signal); transform: rotate(-38deg) scaleX(0); transition: transform .2s var(--ease); pointer-events: none; }
+.tog[aria-pressed="false"]::before { transform: rotate(-38deg) scaleX(1); }
+.tog.na { opacity: .42; }
+.tog.na:hover { opacity: .75; }
+/* Bots in an online room: an open seat can be filled with one, a bot's seat emptied again. */
+.roster li .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.roster li.bot { color: rgba(238, 232, 218, .85); }
+.roster li .ico { width: 17px; height: 17px; flex: none; color: var(--amber); margin-left: -2px; }
+.roster .seatbtn { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding: 5px 9px 4px; font: 700 12px/1 var(--ui); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); border: 1px solid var(--faint); transition: color .15s, border-color .15s, background .15s; }
+.roster .seatbtn svg { width: 15px; height: 15px; }
+.roster .seatbtn:hover, .roster .seatbtn:focus-visible { color: var(--ink); background: var(--amber); border-color: var(--amber); outline: none; }
+.roster .seatbtn.rm:hover, .roster .seatbtn.rm:focus-visible { background: var(--signal); border-color: var(--signal); color: var(--paper); }
+html.touchui .roster .seatbtn { min-height: 40px; padding: 0 12px; }
+
 
 .listhead { display: flex; align-items: baseline; gap: 12px; margin-top: 34px; padding-bottom: 10px; border-bottom: 1px solid var(--faint); }
 .listhead h3 { font: 700 14px/1 var(--ui); letter-spacing: .24em; text-transform: uppercase; }
@@ -519,6 +539,14 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
   <div id="wave"></div>
 </div>
 
+<svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
+  <!-- The Leader: the statue's bust, peaked cap and epaulettes. -->
+  <symbol id="i-leader" viewBox="0 0 24 24"><path fill="currentColor" d="M5.5 7.6c0-1.4 2.9-2.9 6.5-2.9s6.5 1.5 6.5 2.9l-1.4.8H6.9z"/><path fill="currentColor" d="M8.2 9.3h7.6c0 2.6-1.7 4.6-3.8 4.6S8.2 11.9 8.2 9.3z"/><path fill="currentColor" d="M3 21c.3-3.4 2.6-5.6 6.1-6.2L12 17l2.9-2.2c3.5.6 5.8 2.8 6.1 6.2z"/><rect x="4.6" y="16.4" width="3.2" height="1.6" fill="#0b0a09"/><rect x="16.2" y="16.4" width="3.2" height="1.6" fill="#0b0a09"/></symbol>
+  <!-- The yard's traps: a swinging crane hook on its chain. -->
+  <symbol id="i-yard" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2.5v4"/><circle cx="12" cy="8.3" r="1.8"/><path d="M12 10.1v3.4c0 2.6 1.6 4.4 3.9 4.4s3.6-1.7 3.6-3.6"/><path d="M19.5 14.7l-2.1-1.6"/><path d="M4 21.5h6M5.5 18.8l2-2.2M8.6 21.5l1-3"/></g></symbol>
+  <!-- A bot: a boxy head with an aerial and two lit eyes. -->
+  <symbol id="i-bot" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 2.8v3.4"/><circle cx="12" cy="2.6" r="1.4" fill="currentColor"/><rect x="4.5" y="6.8" width="15" height="11.5" rx="2.4" fill="currentColor"/><rect x="7.4" y="10" width="3" height="3" fill="#0b0a09"/><rect x="13.6" y="10" width="3" height="3" fill="#0b0a09"/><rect x="8.6" y="15" width="6.8" height="1.4" fill="#0b0a09"/><path fill="currentColor" d="M2.6 10.5h1.4v4.5H2.6zM20 10.5h1.4v4.5H20zM8 19.4h8v2H8z"/></symbol>
+</svg>
 <div id="menu" class="screen">
   <div class="shade"></div>
   <header style="position: relative">
@@ -557,6 +585,11 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
         <button type="button" data-skill="easy">Easy</button>
         <button type="button" data-skill="normal">Normal</button>
         <button type="button" data-skill="hard">Hard</button>
+      </div>
+      <div class="seg threats" role="group" aria-label="Threats: switch the Leader and the yard's traps on or off">
+        <span>Threats</span>
+        <button type="button" class="tog" data-threat="leader" title="The Leader: the statue on the Army base wakes up and fights"><svg><use href="#i-leader"/></svg>Leader</button>
+        <button type="button" class="tog" data-threat="hazards" title="The yard: the Roundhouse sheds slates, vents steam, swings hooks and sends crates after you"><svg><use href="#i-yard"/></svg>Yard</button>
       </div>
     </div>
     <p id="notice" role="status" hidden></p>
@@ -655,11 +688,17 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
       <button type="button" data-seats="3">3</button>
       <button type="button" data-seats="4">4</button>
     </div>
+    <div class="seg threats" style="--i:3" role="group" aria-label="Threats: switch the Leader and the yard's traps on or off">
+      <span>Threats</span>
+      <button type="button" class="tog" data-threat="leader" title="The Leader: the statue on the Army base wakes up and fights"><svg><use href="#i-leader"/></svg>Leader</button>
+      <button type="button" class="tog" data-threat="hazards" title="The yard: the Roundhouse sheds slates, vents steam, swings hooks and sends crates after you"><svg><use href="#i-yard"/></svg>Yard</button>
+    </div>
+
     <div class="actions" id="netactions" style="--i:4"><button type="button" class="btn go" id="quick">Quick match</button><button type="button" class="btn" id="host">Host a room</button></div>
     <div id="hosting" class="hosting" hidden>
       <div class="wait"><span class="radar"></span><span id="roomtitle">Waiting for players</span></div>
       <ul id="roster" class="roster"></ul>
-      <p>Your room is in the list for everyone, and starts when it is full. Code <b id="room"></b></p>
+      <p>Your room is in the list for everyone, and starts when it is full. Fill an open seat with a bot to play with fewer people. Code <b id="room"></b></p>
       <div class="row"><input id="invite" class="field" readonly aria-label="Invite link"><button type="button" class="btn sm" id="copy">Copy link</button></div>
       <div class="row"><button type="button" class="btn sm go" id="startnow" disabled hidden>Start now</button><button type="button" class="btn sm" id="cancelhost">Close room</button></div>
     </div>
@@ -1021,8 +1060,10 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     d.vz = p.vz || 0;
     const dash = p.dashT > 0 ? 1 : 0;
     d.dash = dash;
-    d.lean = clamp(fwd, -1, 1.4) * 0.22 + dash * 0.22 * Math.sign(fwd || 1);
-    d.roll = clamp(side, -1.4, 1.4) * 0.07;
+    // A dash leans the body the way it goes: forward into it, back from it, sideways over the leading leg.
+    const dF = dash && speed > 0.05 ? fwd / speed : 0, dS = dash && speed > 0.05 ? side / speed : 0;
+    d.lean = clamp(fwd, -1, 1.4) * 0.22 * (dash ? 0.4 : 1) + dash * 0.24 * dF;
+    d.roll = clamp(side, -1.4, 1.4) * 0.07 * (dash ? 0.5 : 1) + dash * 0.1 * dS;
     d.ads = p.ads || 0;
     d.recoil = p.recoil || 0;
     const type = RH.heldType ? RH.heldType(p) : 'pistol';
@@ -2112,16 +2153,16 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   // spread: hip / aimed / extra while running / growth per shot. punch: view climb per shot. zoom: view scale when aiming.
   const WEAPONS = {
     // Sidearm: dead accurate first shot, rewards tapping. SMG: close-range hose with a learnable climb.
-    // Shotgun: one-pump kill up close. Rifle: one headshot or two body shots at any range.
+    // Shotgun: nearly a one-pump kill up close. Rifle: two body shots at any range; a headshot leaves a sliver.
     // Launcher: splash for corners and groups. Ray: strong but slow, short of ammo and loud.
     pistol:   { name: 'Sidearm',  dmg: 16.15, rate: 0.24,  speed: 11000, pellets: 1, ammo: Infinity, life: 0.29,  kick: 1.0, value: 1.0, ideal: 340, hip: 0.014, aim: 0.003,  move: 0.03,  bloom: 0.011, punch: 0.02,  drift: 0.006, zoom: 0.8,  adsTime: 0.11, adsMove: 0.8,  mag: 12, reload: 1.1, head: 1.8 },
-    smg:      { name: 'SMG',      dmg: 10.92, rate: 0.085, speed: 11000, pellets: 1, ammo: 90, life: 0.15, kick: 0.6, value: 3.1, ideal: 290, hip: 0.025, aim: 0.0065, move: 0.016, bloom: 0.0025, punch: 0.009, drift: 0.006, zoom: 0.72, adsTime: 0.13, adsMove: 0.75, mag: 30, reload: 1.5 },
-    shotgun:  { name: 'Shotgun',  dmg: 12.35, rate: 0.85,  speed: 8000, pellets: 8, ammo: 18, life: 0.1, kick: 2.6, value: 2.8, ideal: 150, hip: 0.082, aim: 0.06,   move: 0.012, bloom: 0,     punch: 0.075, drift: 0.012, zoom: 0.85, adsTime: 0.17, adsMove: 0.75, mag: 6,  reload: 2.0 },
+    smg:      { name: 'SMG',      dmg: 12.3, rate: 0.085, speed: 11000, pellets: 1, ammo: 90, life: 0.15, kick: 0.6, value: 3.1, ideal: 290, hip: 0.025, aim: 0.0065, move: 0.016, bloom: 0.0025, punch: 0.009, drift: 0.006, zoom: 0.72, adsTime: 0.13, adsMove: 0.75, mag: 30, reload: 1.5 },
+    shotgun:  { name: 'Shotgun',  dmg: 11.1, rate: 0.85,  speed: 8000, pellets: 8, ammo: 18, life: 0.1, kick: 2.6, value: 2.8, ideal: 150, hip: 0.082, aim: 0.06,   move: 0.012, bloom: 0,     punch: 0.075, drift: 0.012, zoom: 0.85, adsTime: 0.17, adsMove: 0.75, mag: 6,  reload: 2.0 },
     // AR: the all-rounder between the two: full-auto, steadier and harder-hitting than the SMG at range.
     ar:       { name: 'AR',       dmg: 16.15, rate: 0.11,  speed: 14000, pellets: 1, ammo: 90, life: 0.2,  kick: 0.9, value: 3.3, ideal: 430, hip: 0.034, aim: 0.0035, move: 0.026, bloom: 0.0032, punch: 0.0135, drift: 0.007, zoom: 0.62, adsTime: 0.17, adsMove: 0.65, mag: 30, reload: 1.9, head: 1.5 },
-    rifle:    { name: 'Rifle',    dmg: 55.1, rate: 0.85,  speed: 20000, pellets: 1, ammo: 15, life: 0.155, kick: 2.4, value: 3.6, ideal: 650, hip: 0.07,  aim: 0.0006, move: 0.08,  bloom: 0.02,  punch: 0.085, drift: 0.01,  zoom: 0.3,  adsTime: 0.24, adsMove: 0.45, mag: 5,  reload: 2.1, head: 1.9 },
-    launcher: { name: 'Launcher', dmg: 33.25, rate: 1.0,   speed: 1350, pellets: 1, ammo: 6,  life: 2.6,  kick: 3.0, value: 4.0, ideal: 420, rocket: true, splash: 80, radius: 140, hip: 0.01, aim: 0.002, move: 0.015, bloom: 0, punch: 0.06, drift: 0.01, zoom: 0.75, adsTime: 0.2, adsMove: 0.65, mag: 1, reload: 1.3 },
-    ray:      { name: 'Ray gun',  dmg: 80.75, rate: 0.85,  speed: 0,    pellets: 1, ammo: 7,  life: 0,    kick: 2.8, value: 4.7, ideal: 520, beam: true, charge: 0.4, range: 2600, hip: 0.006, aim: 0, move: 0.012, bloom: 0, punch: 0.055, drift: 0.008, zoom: 0.65, adsTime: 0.2, adsMove: 0.65 },
+    rifle:    { name: 'Rifle',    dmg: 50, rate: 0.85,  speed: 20000, pellets: 1, ammo: 15, life: 0.155, kick: 2.4, value: 3.6, ideal: 650, hip: 0.07,  aim: 0.0006, move: 0.08,  bloom: 0.02,  punch: 0.085, drift: 0.01,  zoom: 0.3,  adsTime: 0.24, adsMove: 0.45, mag: 5,  reload: 2.1, head: 1.9 },
+    launcher: { name: 'Launcher', dmg: 33.25, rate: 1.0,   speed: 1350, pellets: 1, ammo: 6,  life: 2.6,  kick: 3.0, value: 4.0, ideal: 420, rocket: true, splash: 68, radius: 140, hip: 0.01, aim: 0.002, move: 0.015, bloom: 0, punch: 0.06, drift: 0.01, zoom: 0.75, adsTime: 0.2, adsMove: 0.65, mag: 1, reload: 1.3 },
+    ray:      { name: 'Ray gun',  dmg: 70, rate: 0.85,  speed: 0,    pellets: 1, ammo: 7,  life: 0,    kick: 2.8, value: 4.7, ideal: 520, beam: true, charge: 0.4, range: 2600, hip: 0.006, aim: 0, move: 0.012, bloom: 0, punch: 0.055, drift: 0.008, zoom: 0.65, adsTime: 0.2, adsMove: 0.65 },
     // Stay Connected: two linked pistols firing eyeballs in turn. A hit slows and "connects" the target:
     // marked through walls, eyeballs bend towards them, and every third connected hit stuns. Rare.
     stay:     { name: 'Stay Connected', dmg: 12.35, rate: 0.17, speed: 2500, pellets: 1, ammo: 72, life: 1.0, kick: 1.1, value: 4.4, ideal: 380, gravity: 120, link: 3, slow: 0.8, stun: 0.45, home: 2.2, hip: 0.014, aim: 0.005, move: 0.02, bloom: 0.005, punch: 0.016, drift: 0.006, zoom: 0.8, adsTime: 0.12, adsMove: 0.8, mag: 24, reload: 1.6, head: 1.6, draw: 0.42 },
@@ -2138,14 +2179,14 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     yeet:     { name: 'Yaraskyeet', dmg: 14.25, rate: 2.6, speed: 0, pellets: 1, ammo: 3, life: 0, kick: 2.6, value: 4.2, ideal: 700, howl: true, charge: 0.32, range: 2100, cone: 0.1, hip: 0.004, aim: 0.001, move: 0.01, bloom: 0, punch: 0.07, drift: 0.01, zoom: 0.72, adsTime: 0.18, adsMove: 0.7, draw: 0.6 },
     // Skeleton Gun: fires a howling green skull. A hit that does not kill strips the target to the bone
     // for a moment: the skeleton rattles, falls into a heap of bones, and the heap pulls itself back up.
-    // While they are bones they can do nothing, and nothing can hurt them. Rare, and overpowered: a headshot kills
-    // outright, a body hit leaves a third of their health, and the bones stay down for 3.2 s.
-    bone:     { name: 'Skeleton Gun', dmg: 66.5, rate: 0.75, semi: true, speed: 8000, pellets: 1, ammo: 8, life: 1.2, kick: 1.8, value: 5, ideal: 560, bone: 3.2, hip: 0.012, aim: 0.0025, move: 0.02, bloom: 0, punch: 0.05, drift: 0.008, zoom: 0.75, adsTime: 0.16, adsMove: 0.75, head: 1.6, draw: 0.55 },
+    // While they are bones they can do nothing, and nothing can hurt them. Rare and strong: a headshot all but
+    // kills, a body hit leaves over a third of their health, and the bones stay down for 3.2 s.
+    bone:     { name: 'Skeleton Gun', dmg: 58, rate: 0.75, semi: true, speed: 8000, pellets: 1, ammo: 8, life: 1.2, kick: 1.8, value: 5, ideal: 560, bone: 3.2, hip: 0.012, aim: 0.0025, move: 0.02, bloom: 0, punch: 0.05, drift: 0.008, zoom: 0.75, adsTime: 0.16, adsMove: 0.75, head: 1.6, draw: 0.55 },
     // Karel: a seagull with its beak wide open. Hold the trigger and it draws breath: every half second
     // adds an A to the cry, up to fifteen seconds. Let go and the cry flies out as letters, KAAAAH!!, and the
     // more A's the harder (and bigger) it hits. A miss lies on the floor flapping for a while. Rare.
     meeuw:    { name: 'Karel', dmg: 21.85, rate: 0.5, speed: 3100, pellets: 1, ammo: 6, life: 2.4, kick: 1.6, value: 4.3, ideal: 520, hold: 15, gravity: 100, hip: 0.006, aim: 0.002, move: 0.02, bloom: 0, punch: 0.05, drift: 0.008, zoom: 0.78, adsTime: 0.16, adsMove: 0.6, head: 1.4, draw: 0.55 },
-    knol:     { name: 'Knol-powerblast', dmg: 95, rate: 8, hitRate: 5, speed: 2300, pellets: 1, ammo: Infinity, life: 1.8, kick: 4.6, value: 5, ideal: 420, rocket: true, charge: 0.45, splash: 80, radius: 175, hip: 0.006, aim: 0, move: 0.01, bloom: 0, punch: 0.17, drift: 0.02, zoom: 0.7, adsTime: 0.2, adsMove: 0.65 },
+    knol:     { name: 'Knol-powerblast', dmg: 74, rate: 8, hitRate: 5, speed: 2300, pellets: 1, ammo: Infinity, life: 1.8, kick: 4.6, value: 5, ideal: 420, rocket: true, charge: 0.45, splash: 70, radius: 160, hip: 0.006, aim: 0, move: 0.01, bloom: 0, punch: 0.17, drift: 0.02, zoom: 0.7, adsTime: 0.2, adsMove: 0.65 },
   };
   const RESPAWN = { smg: 9, ar: 11, shotgun: 11, rifle: 14, launcher: 22, ray: 30, medkit: 16, knol: 20, stay: 30, bottle: 14, yeet: 34, boogie: 18, bone: 48, meeuw: 28, smile: 36, boots: 20 };
   // Which gun lies on a weapon spot is decided by the match's loot rotation (src/rotation.js): a roster
@@ -2158,7 +2199,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   const hasType = (p, type) => !!(p.slots && p.slots.some((w) => w && w.type === type));
   // Karel: how many A's a held breath is worth (one more every half second, 30 at most) and what they do.
   const kaahN = (held) => RH.clamp(1 + Math.floor(held * 2), 1, 30);
-  const kaahDmg = (n) => 0.95 * (16 + 7 * n);
+  const kaahDmg = (n) => 0.85 * (14 + 6 * n);
   // How far either side of its line a word reaches: the half-width it is drawn at (src/meeuw.js),
   // so what you see is what hits, in the air and on the floor.
   const kaahReach = (n) => 14 + n * 2.2;
@@ -2174,8 +2215,15 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   // Stopping and turning back bite harder than speeding up, so a counter-strafe settles fast.
   const BRAKE = 3800;
   const AIR = 0.35;
-  const DASH_SPEED = 850;
-  const DASH_TIME = 0.175;
+  // Dash: a short burst along the keys held (or straight ahead). It comes in over a few hundredths of a
+  // second instead of a jump in speed, holds, then hands back to running pace on a smooth curve and
+  // keeps a little of the push; the keys can bend it a little while it lasts.
+  const DASH_SPEED = 860;
+  const DASH_TIME = 0.22;
+  const DASH_IN = 0.035;   // seconds to come up to full burst
+  const DASH_HOLD = 0.4;   // share of the dash held at full burst after that
+  const DASH_CARRY = 1.12; // running pace (x SPEED) the dash hands back to
+  const DASH_STEER = 3.2;  // radians a second the keys can bend it
   // Presses a little early still count: a jump just before landing, a shot just before the gun is ready.
   const JUMP_BUFFER = 0.12;
   const FIRE_BUFFER = 0.12;
@@ -2443,6 +2491,9 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       // Sandbox (a hidden menu mode for testing): player 0 cannot be hurt, never runs dry, and every gun,
       // the Knol and a medkit lie in a grid in front of the spawn, refilling within a second of being taken.
       this.sandbox = !!opts.sandbox;
+      // Threats a match can be played without: the Leader (Army base) and the yard's traps (Roundhouse).
+      this.noLeader = opts.leader === false;
+      this.noHazards = opts.hazards === false;
       if (this.sandbox) this.stockSandbox();
     }
 
@@ -2638,7 +2689,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       }
       p.x = spot.x; p.y = spot.y; p.z = 0; p.vx = p.vy = p.vz = 0; p.ground = true;
       p.hp = 100; p.alive = true; p.weapon = null; p.slots = [null, null]; p.active = 0; p.cool = 0.2; p.charge = 0;
-      p.slow = 0; p.boost = 0; p.linkT = 0; p.linkBy = -1; p.linkHits = 0; p.flyT = 0;
+      p.slow = 0; p.boost = 0; p.linkT = 0; p.linkBy = -1; p.linkHits = 0; p.flyT = 0; p.selfFly = false;
       p.dashT = 0; p.dashCd = 0; p.invuln = 1.4; p.flash = 0; p.recoil = 0;
       p.ads = 0; p.bloom = 0; p.punchP = 0; p.punchY = 0; p.shots = 0; p.reload = 0; p.pistolMag = WEAPONS.pistol.mag;
       p.blaster = false; p.blastCool = 0; p.blastTotal = 8;
@@ -2822,6 +2873,8 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         const dy = ml > 0.1 ? my : Math.sin(p.aim);
         const l = RH.hypot(dx, dy) || 1;
         p.dashX = dx / l; p.dashY = dy / l;
+        // The burst starts from the speed already along that line, so it never snaps.
+        p.dashV0 = RH.clamp(p.vx * p.dashX + p.vy * p.dashY, 0, SPEED * DASH_CARRY);
         p.dashT = DASH_TIME; p.dashCd = DASH_COOLDOWN;
         this.emit('dash', { x: p.x, y: p.y, z: p.z, id: p.id, dx: p.dashX, dy: p.dashY });
         this.noise(p.x, p.y, p.id, 520);
@@ -2851,10 +2904,23 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       }
 
       if (p.dashT > 0) {
-        // Full burst, then an eased hand-back to running pace instead of a hard stop.
+        // Ease in to the full burst, hold it, then an eased hand-back to running pace (never a hard stop).
         p.dashT = Math.max(0, p.dashT - dt);
-        const k = RH.clamp(p.dashT / (DASH_TIME * 0.38), 0, 1);
-        const sp = SPEED * 1.05 + (DASH_SPEED - SPEED * 1.05) * k * k * (3 - 2 * k);
+        const e = DASH_TIME - p.dashT, carry = SPEED * DASH_CARRY;
+        let sp;
+        if (e < DASH_IN) { const k = e / DASH_IN; sp = (p.dashV0 || 0) + (DASH_SPEED - (p.dashV0 || 0)) * (1 - (1 - k) * (1 - k)); }
+        else {
+          const k = RH.clamp((e - DASH_IN) / ((DASH_TIME - DASH_IN) * (1 - DASH_HOLD)) - DASH_HOLD / (1 - DASH_HOLD), 0, 1);
+          sp = DASH_SPEED + (carry - DASH_SPEED) * k * k * (3 - 2 * k);
+        }
+        // The keys bend the line a little (not back on itself): a dash can curve round a corner.
+        if (ml > 0.1 && !stunned) {
+          const want = Math.atan2(my, mx), cur = Math.atan2(p.dashY, p.dashX), off = RH.wrapAngle(want - cur);
+          if (Math.abs(off) < 2.2) {
+            const a = cur + RH.clamp(off, -DASH_STEER * dt, DASH_STEER * dt);
+            p.dashX = Math.cos(a); p.dashY = Math.sin(a);
+          }
+        }
         p.vx = p.dashX * sp; p.vy = p.dashY * sp;
       } else {
         // Mid-way between crouch and prone the body is busy getting down or up: barely any way on.
@@ -3599,6 +3665,10 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         }
       }
       for (const t of hits) if (this.hurt(t, w.dmg, p.id, ux, uy, 'yeet', false, null) && t.alive) this.launch(t, p.id);
+      // Aimed down at your own feet with nobody in the cone: it throws you, unhurt, to the far side.
+      if (!caught && up < -0.8 && p.alive && !(p.veh >= 0)) { end = Math.min(end, 60); p.selfFly = true; this.launch(p, p.id); }
+      // The Leader on the Army base can be thrown too, once a minute.
+      else if (!caught && this.leaderYeet && this.leaderYeet(p, x1, y1, ux, uy)) caught = true;
       this.emit('howl', { x: x1, y: y1, z: z1, x2: x1 + ux * end, y2: y1 + uy * end, z2: z1 + uz * end, id: p.id, hit: caught });
       this.emit('shot', { x: x1, y: y1, z: z1, a: yaw, q: up, id: p.id, weapon: 'yeet' });
       this.noise(p.x, p.y, p.id, 2100);
@@ -3639,7 +3709,9 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       if (p.flyT <= 0) {
         p.x = p.fx1; p.y = p.fy1; p.z = 0; p.vx = p.vy = p.vz = 0; p.ground = true;
         this.collide(p);
-        p.stun = Math.max(p.stun, 0.55);
+        // Thrown by your own howl: you land on your feet.
+        if (!p.selfFly) p.stun = Math.max(p.stun, 0.55);
+        p.selfFly = false;
         this.emit('land', { x: p.x, y: p.y, z: 0, id: p.id, v: 700 });
         this.emit('yeetland', { x: p.x, y: p.y, z: 0, id: p.id });
         this.noise(p.x, p.y, p.id, 1200);
@@ -3940,7 +4012,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   const P = Game.prototype;
 
   // Only the roundhouse theme haunts; other maps (the beach) keep still.
-  P.hazardsOn = function () { return (this.arena.theme || 'roundhouse') === 'roundhouse' && !!this.arena.turntable; };
+  P.hazardsOn = function () { return !this.noHazards && (this.arena.theme || 'roundhouse') === 'roundhouse' && !!this.arena.turntable; };
 
   // Fixed layout of the hazards, worked out from the map alone (no dice), so the guest can
   // build the same thing and only needs the moving parts sent.
@@ -7625,21 +7697,43 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   const P = Game.prototype;
 
   const START = 40;   // seconds before he stirs
-  const FULL = 260;   // seconds until he is at his worst
+  const FULL = 300;   // seconds until he is at his worst
   const heatAt = (t) => RH.clamp((t - START) / (FULL - START), 0, 1);
-  const STAGES = [0.0001, 0.35, 0.7];
+  // Four waves. Each brings more of his blows, and every blow hits harder as the fury builds: early on
+  // they hurt a good deal less, and only at his worst (the end of the fourth wave) do they land as hard as ever.
+  const STAGES = [0.0001, 0.27, 0.52, 0.76];
+  const dmgK = (heat) => 0.55 + 0.45 * heat;
   const G = 392;
+  // The leap off the plinth: a real jump with weight. A crouch to load the legs, a launch, a fast
+  // arc under heavy gravity (a slow, floating fall reads as a balloon, not 900 tonnes of bronze),
+  // and a landing that drives him deep into his knees before he rises.
+  const LEAP = { at: 2.2, load: 0.85, g: 2200, apex: 150, dist: 820, rise: 1.9 };
+  LEAP.vz = Math.sqrt(2 * LEAP.g * LEAP.apex);
+  LEAP.fly = (LEAP.vz + Math.sqrt(LEAP.vz * LEAP.vz + 2 * LEAP.g * 520)) / LEAP.g;
+  LEAP.off = LEAP.at + LEAP.load;
+  LEAP.land = LEAP.off + LEAP.fly;
+  // The fourth wave's quake: a hop in place and three shockwaves that race out along the ground.
+  // Anyone on the ground when a wave front passes is knocked off their feet; a jump clears it.
+  const QUAKE = { load: 0.9, g: 2200, apex: 260, n: 3, gap: 0.55, speed: 1000, reach: 2800, band: 70 };
+  QUAKE.vz = Math.sqrt(2 * QUAKE.g * QUAKE.apex);
+  QUAKE.fly = 2 * QUAKE.vz / QUAKE.g;
+  // Thrown by a Yaraskyeet (once a minute): a huge tumbling arc, a crash on his back, and he gets up again.
+  const YEET = { fly: 2.6, T: 5.2, h: 1500, dist: 3400, every: 60, reach: 2600, wide: 430 };
+  // And the fissure: a fist into the ground, and a line of eruptions tearing toward his prey.
+  const FISSURE = { at: 1.0, delay: 0.6, speed: 1500, width: 115, min: 1300, max: 3600 };
 
   // His size: 40 m tall, 21.5 x a 1.85 m man. Hips 0.95 (x 21.5), feet 0.15 out to the side.
   const S = 21.5 * 40;          // one figure unit in sim units (860)
   const HIP = 0.95 * S, FOOT_SIDE = 0.15 * S, PLINTH = 520;
   const STRIDE = 600, STEP_T = 1.25, FOOT_LIFT = 260;
-  const NEED = { stomp: 0, swipe: 0.1, throw: 0.25, roar: 0.35, bombs: 0.5, beam: 0.62, snatch: 0.2 };
-  const COOL = { stomp: 3, swipe: 6, throw: 10, roar: 18, bombs: 14, beam: 16, snatch: 4 };
-  const DUR = { stomp: 2.5, swipe: 2.6, throw: 3.4, roar: 2.8, bombs: 3.0, beam: 4.6, snatch: 2.8 };
+  // Wave I: stomp, backhand, snatch, throw. II: roar, bombs. III: the gaze. IV: quake and fissure.
+  const NEED = { stomp: 0, swipe: 0.08, throw: 0.2, roar: 0.3, bombs: 0.42, beam: 0.55, snatch: 0.15, quake: 0.76, fissure: 0.76 };
+  const COOL = { stomp: 3, swipe: 6, throw: 10, roar: 18, bombs: 14, beam: 16, snatch: 4, quake: 15, fissure: 9 };
+  const DUR = { stomp: 2.5, swipe: 2.6, throw: 3.4, roar: 2.8, bombs: 3.0, beam: 4.6, snatch: 2.8, quake: 3.6, fissure: 3.0 };
   const NAMES = {
     lstep: "The Leader's boot", lstomp: "The Leader's stomp", lswipe: "The Leader's backhand", lthrow: 'Thrown machine',
     lbomb: "The Leader's bombs", lbeam: "The Leader's gaze", lroar: "The Leader's roar", lsnatch: 'Caught by the Leader',
+    lquake: "The Leader's quake", lfissure: "The Leader's fissure", lyeet: 'The flying Leader',
   };
   const R = { step: 200, shove: 560, stomp: 340, swipe: 1180, swipeIn: 260, throw: 460, bomb: 330, beam: 120 };
   // Beats between the blows: little scenes that make him look alive, never the same twice running.
@@ -7651,7 +7745,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   const IW = { scan: [3, 1], point: [2.5, 1.5], salute: [2, 0.4], laugh: [0.6, 2], taunt: [0.8, 2.5], pound: [0.5, 2.2], peer: [2, 1], feint: [0.4, 2], pose: [1.8, 0.6], spin: [5, 5], swat: [6, 6], kick: [3, 3.5] };
   const NOISY = { explosion: 1, vboom: 1, vdestroy: 1, vcrash: 1, flashbang: 1, death: 1, shot: 0.3 };
 
-  P.leaderOn = function () { return !!(this.arena.layout && this.arena.layout.theme === 'base' && this.arena.statics.some((o) => o.kind === 'statue')); };
+  P.leaderOn = function () { return !this.noLeader && !!(this.arena.layout && this.arena.layout.theme === 'base' && this.arena.statics.some((o) => o.kind === 'statue')); };
 
   P.leaderInit = function () {
     const body = this.arena.statics.find((o) => o.kind === 'statue');
@@ -7666,7 +7760,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       heat: 0, stage: 0, act: 'dormant', t: 0, T: 0, x: body ? body.x : 0, y: body ? body.y : 0, z: PLINTH, yaw: Math.PI / 2,
       tx: 0, ty: 0, tz: 0, target: -1, aim: Math.PI / 2, next: 1.5, cool: {}, n: 0,
       feet: [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }], swing: -1, fx0: 0, fy0: 0, fx1: 0, fy1: 0, st: 0, walkT: 0,
-      thrown: [], tid: 1, beam: null, carry: '', did: 0,
+      thrown: [], tid: 1, beam: null, carry: '', did: 0, quakes: [], fis: null,
       v: 0, side: 1, icool: {}, mem: [], iAt: 0, wander: 3, noise: null, sf: 0, vid: -1,
     });
     L.body = body || null;
@@ -7690,7 +7784,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       if (d > r) continue;
       if (this.shielded && this.shielded(p)) continue; // the machine takes it below
       const k = 1 - d / r;
-      if (this.hazardHit(p, Math.round(dmgEdge + (dmg - dmgEdge) * k), kind, dx || 1, dy, push * (0.4 + 0.6 * k), lift * (0.3 + 0.7 * k))) hits.push(p.id);
+      if (this.hazardHit(p, this.leaderDmg(dmgEdge + (dmg - dmgEdge) * k), kind, dx || 1, dy, push * (0.4 + 0.6 * k), lift * (0.3 + 0.7 * k))) hits.push(p.id);
     }
     if (this.vehicles) {
       for (const v of this.vehicles) {
@@ -7709,6 +7803,9 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     if (why) this.emit(why, { x, y, z: 0, r, hits: hits.length });
     return hits;
   };
+
+  // What a blow does to a person at this point of the fight (machines take their full share).
+  P.leaderDmg = function (v) { return Math.max(1, Math.round(v * dmgK(this.leader ? this.leader.heat : 1))); };
 
   // The person he is after: whoever is ahead, else the nearest; now and then someone else.
   P.leaderPick = function () {
@@ -7744,7 +7841,15 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
 
   // ---- the step ----
   P.stepLeader = function (dt) {
-    if (!this.leaderOn()) return;
+    if (!this.leaderOn()) {
+      // Played without him: the statue's solid body (shared between matches) goes back on its plinth.
+      if (this.noLeader && !this.statueHome) {
+        this.statueHome = true;
+        const body = this.arena.statics.find((o) => o.kind === 'statue');
+        if (body && body.home) { Object.assign(body, body.home); body.bbox = RH.bboxOf(body); }
+      }
+      return;
+    }
     const L = this.leader || this.leaderInit();
     const heat = (L.heat = heatAt(this.time));
     while (L.stage < STAGES.length && heat >= STAGES[L.stage]) {
@@ -7752,7 +7857,12 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       this.emit('lstage', { x: L.x, y: L.y, z: 0, stage: L.stage });
     }
     if (L.act === 'dormant') {
-      if (heat > 0) { L.act = 'wake'; L.t = 0; L.T = 6; this.emit('lwake', { x: L.x, y: L.y, z: PLINTH }); }
+      if (heat > 0) {
+        L.act = 'wake'; L.t = 0; L.T = LEAP.land + LEAP.rise;
+        // Where he will come down: straight out in front of the plinth.
+        L.tx = L.x + Math.cos(L.yaw) * LEAP.dist; L.ty = L.y + Math.sin(L.yaw) * LEAP.dist;
+        this.emit('lwake', { x: L.x, y: L.y, z: PLINTH });
+      }
       this.leaderBody();
       return;
     }
@@ -7769,6 +7879,8 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     }
     this.stepThrown(dt);
     if (L.beam) this.stepBeam(dt, tgt);
+    this.stepQuakes(dt);
+    if (L.fis) this.stepFissure(dt);
 
     switch (L.act) {
       case 'wake': this.leaderWake(dt); break;
@@ -7780,11 +7892,14 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       case 'beam': this.leaderBeamAct(dt, tgt); break;
       case 'roar': this.leaderRoar(dt); break;
       case 'snatch': this.leaderSnatch(dt, tgt); break;
+      case 'quake': this.leaderQuake(dt); break;
+      case 'fissure': this.leaderFissure(dt, tgt); break;
+      case 'yeeted': this.leaderYeeted(dt); break;
       default:
         if (IDUR[L.act]) this.leaderBeat(dt, tgt);
         else { L.act = 'walk'; L.t = 0; }
     }
-    if (L.act !== 'wake' && L.act !== 'snatch' && L.stage >= 1) this.leaderCatchJets();
+    if (L.act !== 'wake' && L.act !== 'snatch' && L.act !== 'yeeted' && L.stage >= 1) this.leaderCatchJets();
     if (L.t >= L.T && L.act !== 'walk' && L.act !== 'wake') this.leaderDecide(tgt);
     this.leaderBody();
   };
@@ -7797,30 +7912,87 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     o.bbox = RH.bboxOf(o);
   };
 
-  // Shudder, crack free, step down off the plinth to the front.
+  // Shudder, crack free, load the legs and leap off the plinth to the front.
+  // Where he is at time t of the wake: a pure function of t, so a guest replays the same jump.
+  P.leaderWakePose = function (t) {
+    const L = this.leader, h = L.body && L.body.home ? L.body.home : { x: L.x, y: L.y };
+    const sx = -Math.sin(L.yaw) * FOOT_SIDE, sy = Math.cos(L.yaw) * FOOT_SIDE, fx = Math.cos(L.yaw), fy = Math.sin(L.yaw);
+    if (t < LEAP.off) {
+      L.x = h.x; L.y = h.y; L.z = PLINTH;
+      this.leaderFeet();
+      // Loading: the heels lift off the bronze as the knees drive down.
+      return;
+    }
+    const tau = Math.min(t - LEAP.off, LEAP.fly), q = tau / LEAP.fly;
+    // Straight-line ground track at constant speed (no easing: a body in the air keeps its way on).
+    L.x = h.x + (L.tx - h.x) * q; L.y = h.y + (L.ty - h.y) * q;
+    L.z = Math.max(0, PLINTH + LEAP.vz * tau - 0.5 * LEAP.g * tau * tau);
+    this.leaderFeet();
+    if (t >= LEAP.land) { L.z = 0; this.leaderFeet(); return; }
+    // In the air the legs tuck up under him, then reach down for the ground, the leading foot first.
+    const tuck = Math.sin(Math.PI * Math.min(1, q * 1.15)) * 170;
+    const reach = Math.max(0, (q - 0.55) / 0.45);
+    for (let i = 0; i < 2; i++) {
+      const f = L.feet[i], lead = i === 0 ? 1 : -0.6;
+      f.x = L.x + (i ? -sx : sx) + fx * 60 * lead * reach; f.y = L.y + (i ? -sy : sy) + fy * 60 * lead * reach;
+      f.z = L.z + Math.max(0, tuck * (1 - reach) - (i === 0 ? 40 : 0) * reach);
+    }
+  };
+
   P.leaderWake = function (dt) {
     const L = this.leader;
-    if (L.t > 2.2 && !L.did) {
+    if (L.t > LEAP.at && !L.did) {
       L.did = 1;
-      L.fx0 = L.x; L.fy0 = L.y;
-      const a = L.yaw;
-      L.fx1 = L.x + Math.cos(a) * 760; L.fy1 = L.y + Math.sin(a) * 760;
       this.emit('lcrack', { x: L.x, y: L.y, z: PLINTH });
     }
-    if (L.did) {
-      const u = RH.clamp((L.t - 2.2) / 2.6, 0, 1), e = u * u * (3 - 2 * u);
-      L.x = L.fx0 + (L.fx1 - L.fx0) * e; L.y = L.fy0 + (L.fy1 - L.fy0) * e;
-      L.z = PLINTH * (1 - e);
-      this.leaderFeet();
-      // The leading foot reaches down first.
-      L.feet[0].z = Math.max(0, L.z - 120 * Math.sin(Math.PI * u)); L.feet[1].z = L.z;
-      if (u >= 1 && L.did === 1) {
-        L.did = 2;
-        L.z = 0; this.leaderFeet();
-        this.leaderHurtAt(L.x, L.y, R.shove * 1.4, 30, 4, 'lstep', 700, 380, 120, 300, 'lland');
-      }
+    if (L.t >= LEAP.off && L.did === 1) {
+      L.did = 2;
+      this.emit('lleap', { x: L.x, y: L.y, z: PLINTH, tx: L.tx, ty: L.ty, T: LEAP.fly });
+    }
+    this.leaderWakePose(L.t);
+    if (L.t >= LEAP.land && L.did === 2) {
+      L.did = 3;
+      this.leaderHurtAt(L.x, L.y, R.shove * 1.4, 30, 4, 'lstep', 700, 380, 120, 300, 'lland');
     }
     if (L.t >= L.T) { L.act = 'walk'; L.t = 0; L.walkT = 0; L.swing = -1; L.next = 1.2; }
+  };
+
+  // ---- thrown by a Yaraskyeet ----
+  // The howl (src/sim.js fireHowl) asks: is he in the cone, and has a minute passed since the last throw?
+  P.leaderYeet = function (p, x1, y1, ux, uy) {
+    if (!this.leaderOn() || this.guest) return false;
+    const L = this.leader;
+    if (!L || L.act === 'dormant' || L.act === 'wake' || L.act === 'yeeted' || this.time < (L.yeetAt || 0)) return false;
+    const h = RH.hypot(ux, uy);
+    if (h < 0.2) return false;
+    const hx = ux / h, hy = uy / h, rx = L.x - x1, ry = L.y - y1, along = rx * hx + ry * hy;
+    if (along < 0 || along > YEET.reach || Math.abs(-rx * hy + ry * hx) > YEET.wide) return false;
+    L.yeetAt = this.time + YEET.every;
+    // Away along the howl, kept inside the base; too short a throw goes to the far side instead.
+    const hw = this.arena.w / 2 - 700, hh = this.arena.h / 2 - 700;
+    let tx = RH.clamp(L.x + hx * YEET.dist, -hw, hw), ty = RH.clamp(L.y + hy * YEET.dist, -hh, hh);
+    if (RH.hypot(tx - L.x, ty - L.y) < 1500) { tx = RH.clamp(-L.x, -hw, hw); ty = RH.clamp(-L.y, -hh, hh); }
+    if (L.beam) { L.beam = null; this.emit('lbeamoff', { x: L.x, y: L.y, z: 0 }); }
+    L.act = 'yeeted'; L.t = 0; L.T = YEET.T; L.did = 0; L.n++; L.carry = ''; L.swing = -1; L.z = 0;
+    L.fx0 = L.x; L.fy0 = L.y; L.tx = tx; L.ty = ty; L.tz = 0;
+    this.emit('lyeet', { x: L.x, y: L.y, z: 1500, tx, ty, from: p.id, T: YEET.fly });
+    this.emit('lact', { x: L.x, y: L.y, z: 0, act: 'yeeted', tx, ty, T: L.T, n: L.n });
+    return true;
+  };
+  // Where he is at time t of the throw (a pure function: a guest replays it).
+  P.leaderYeetPose = function (t) {
+    const L = this.leader, k = Math.min(1, t / YEET.fly);
+    L.x = L.fx0 + (L.tx - L.fx0) * k; L.y = L.fy0 + (L.ty - L.fy0) * k;
+    L.z = YEET.h * 4 * k * (1 - k);
+    this.leaderFeet();
+  };
+  P.leaderYeeted = function () {
+    const L = this.leader;
+    this.leaderYeetPose(L.t);
+    if (L.t >= YEET.fly && !L.did) {
+      L.did = 1;
+      this.leaderHurtAt(L.x, L.y, R.shove * 1.3, 45, 5, 'lyeet', 800, 420, 300, 300, 'lland');
+    }
   };
 
   // Walking: one foot at a time swings forward and lands; each landing crushes and throws.
@@ -7896,6 +8068,8 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     if (d < 2600 && ready('roar')) opts.push(['roar', 1.5]);
     if (d > 700 && d < 6000 && ready('bombs')) opts.push(['bombs', 2.5]);
     if (d > 500 && d < 4500 && ready('beam')) opts.push(['beam', 2.5]);
+    if (d < 2600 && ready('quake')) opts.push(['quake', 3]);
+    if (d > 600 && d < 3800 && ready('fissure')) opts.push(['fissure', 3]);
     if (!opts.length || (fromWalk === undefined && d > 1700 && this.rand() < 0.5)) { finish(); return; }
     let sum = 0;
     for (const o of opts) sum += o[1];
@@ -7918,6 +8092,108 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     if (act === 'beam') this.emit('lbeamwarn', { x: L.x, y: L.y, z: 1700, id: tgt.id });
     if (act === 'roar') this.emit('lroarwarn', { x: L.x, y: L.y, z: 1700 });
     if (act === 'throw') L.carry = this.rand() < 0.6 ? 'jet' : 'tank';
+    if (act === 'quake') this.emit('lquakewarn', { x: L.x, y: L.y, z: 0, r: QUAKE.reach });
+  };
+
+  // Quake: crouch, a hop that should not be possible for a 40 m statue, and three shockwaves.
+  P.leaderQuake = function () {
+    const L = this.leader;
+    if (L.t < QUAKE.load) { L.z = 0; L.swing = -1; return; }
+    const tau = L.t - QUAKE.load;
+    if (tau < QUAKE.fly) {
+      if (!(L.did & 1)) { L.did |= 1; this.emit('lleap', { x: L.x, y: L.y, z: 0, small: 1 }); }
+      L.z = Math.max(0, QUAKE.vz * tau - 0.5 * QUAKE.g * tau * tau);
+      const tuck = Math.sin(Math.PI * tau / QUAKE.fly) * 90;
+      L.feet[0].z = L.feet[1].z = L.z + tuck;
+      L.swing = 0;
+      return;
+    }
+    L.z = 0; L.feet[0].z = L.feet[1].z = 0; L.swing = -1;
+    if (!(L.did & 2)) {
+      L.did |= 2;
+      this.leaderHurtAt(L.x, L.y, 420, 70, 20, 'lquake', 900, 480, 500, 300, null);
+      for (let i = 0; i < QUAKE.n; i++) L.quakes.push({ x: L.x, y: L.y, t: -i * QUAKE.gap, hit: 0 });
+      this.emit('lquake', { x: L.x, y: L.y, z: 0, n: QUAKE.n, gap: QUAKE.gap, speed: QUAKE.speed, reach: QUAKE.reach });
+    }
+  };
+
+  // The shockwave fronts: a ring racing out over the ground. Only feet on the ground are caught.
+  P.stepQuakes = function (dt) {
+    const L = this.leader;
+    if (!L.quakes.length) return;
+    for (let i = L.quakes.length - 1; i >= 0; i--) {
+      const q = L.quakes[i], r0 = Math.max(0, q.t * QUAKE.speed);
+      q.t += dt;
+      const r1 = q.t * QUAKE.speed;
+      if (r1 > QUAKE.reach + QUAKE.band) { L.quakes.splice(i, 1); continue; }
+      if (r1 <= 0 || this.guest) continue;
+      for (const p of this.players) {
+        if (!p.alive || (q.hit & (1 << p.id))) continue;
+        // In the air (a jump, a jet), or up on a roof or a container: it passes underneath.
+        if (!p.ground || p.z > 40) continue;
+        const dx = p.x - q.x, dy = p.y - q.y, d = RH.hypot(dx, dy);
+        if (d < r0 - QUAKE.band || d > r1 + QUAKE.band) continue;
+        q.hit |= 1 << p.id;
+        const k = 1 - 0.5 * d / QUAKE.reach;
+        if (this.shielded && this.shielded(p)) { const v = this.vehicles[p.veh]; if (v) this.damageVehicle(v, Math.round(90 * k), -1, 'lquake'); continue; }
+        this.hazardHit(p, this.leaderDmg(18 * k), 'lquake', dx || 1, dy, 520 * k, 420);
+      }
+      if (this.vehicles) for (const v of this.vehicles) {
+        if (!v.alive || v.driver >= 0 || !v.ground) continue;
+        const d = RH.hypot(v.x - q.x, v.y - q.y);
+        if (d >= r0 - QUAKE.band && d <= r1 + QUAKE.band && this.rand() < 0.5) this.damageVehicle(v, 40, -1, 'lquake', true);
+      }
+    }
+  };
+
+  // Fissure: the right fist goes up, comes down into the ground, and the ground splits toward them.
+  P.leaderFissure = function (dt, tgt) {
+    const L = this.leader;
+    if (L.t >= FISSURE.at && !L.did) {
+      L.did = 1;
+      const p = tgt || this.players[L.target];
+      const fx = Math.cos(L.yaw), fy = Math.sin(L.yaw);
+      const x0 = L.x + fx * 520, y0 = L.y + fy * 520;
+      let gx = p ? p.x + (p.vx || 0) * 0.5 : L.x + fx * 2400, gy = p ? p.y + (p.vy || 0) * 0.5 : L.y + fy * 2400;
+      let dx = gx - x0, dy = gy - y0, d = RH.hypot(dx, dy);
+      if (d < 1) { dx = fx; dy = fy; d = 1; }
+      const len = RH.clamp(d + 500, FISSURE.min, FISSURE.max);
+      const hw = this.arena.w / 2 - 60, hh = this.arena.h / 2 - 60;
+      const ux = dx / d, uy = dy / d;
+      // Stop it at the edge of the base.
+      let L2 = len;
+      for (let s = 0; s < len; s += 50) { const x = x0 + ux * s, y = y0 + uy * s; if (Math.abs(x) > hw || Math.abs(y) > hh) { L2 = s; break; } }
+      L.fis = { x0, y0, ux, uy, len: Math.max(300, L2), t: 0, hit: 0, crate: 0 };
+      this.emit('lfissure', { x: x0, y: y0, z: 0, ux, uy, len: L.fis.len, delay: FISSURE.delay, speed: FISSURE.speed, w: FISSURE.width });
+    }
+  };
+  P.stepFissure = function (dt) {
+    const L = this.leader, f = L.fis;
+    const a = (f.t - FISSURE.delay) * FISSURE.speed;
+    f.t += dt;
+    const b = (f.t - FISSURE.delay) * FISSURE.speed;
+    if (a > f.len + 200) { L.fis = null; return; }
+    if (b <= 0 || this.guest) return;
+    for (const p of this.players) {
+      if (!p.alive || (f.hit & (1 << p.id)) || p.z > 120) continue;
+      const rx = p.x - f.x0, ry = p.y - f.y0, along = rx * f.ux + ry * f.uy, side = -rx * f.uy + ry * f.ux;
+      if (along < a - 40 || along > b + 40 || along > f.len + 40 || along < -40 || Math.abs(side) > FISSURE.width) continue;
+      f.hit |= 1 << p.id;
+      const sx = -f.uy * Math.sign(side || 1), sy = f.ux * Math.sign(side || 1);
+      if (this.shielded && this.shielded(p)) { const v = this.vehicles[p.veh]; if (v) this.damageVehicle(v, 180, -1, 'lfissure'); continue; }
+      // Thrown up and to the side, out of the crack.
+      this.hazardHit(p, this.leaderDmg(34), 'lfissure', sx, sy, 380, 640);
+    }
+    for (const o of this.crates.concat(this.barrels)) {
+      if (o.dead) continue;
+      const rx = o.x - f.x0, ry = o.y - f.y0, along = rx * f.ux + ry * f.uy, side = -rx * f.uy + ry * f.ux;
+      if (along >= a && along <= b && Math.abs(side) < FISSURE.width + 20) this.damageProp(o, 100, 0);
+    }
+    if (this.vehicles) for (const v of this.vehicles) {
+      if (!v.alive || v.driver >= 0 || !v.ground) continue;
+      const rx = v.x - f.x0, ry = v.y - f.y0, along = rx * f.ux + ry * f.uy, side = -rx * f.uy + ry * f.ux;
+      if (along >= a && along < b && Math.abs(side) < FISSURE.width + 60) this.damageVehicle(v, 220, -1, 'lfissure', true);
+    }
   };
 
   // Stomp: the boot goes up over the red ring, then slams down.
@@ -7959,7 +8235,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         L.swiped |= 1 << p.id;
         const tx = -Math.sin(a) * sd, ty = Math.cos(a) * sd; // along the sweep
         if (this.shielded && this.shielded(p)) { const v = this.vehicles[p.veh]; if (v) { this.damageVehicle(v, 520, -1, 'lswipe'); v.vx = (v.vx || 0) + tx * 600; v.vy = (v.vy || 0) + ty * 600; } }
-        else this.hazardHit(p, 45 + Math.round(15 * L.heat), 'lswipe', tx * 1.4 + dx / d * 0.4, ty * 1.4 + dy / d * 0.4, 1250, 560);
+        else this.hazardHit(p, this.leaderDmg(45 + 15 * L.heat), 'lswipe', tx * 1.4 + dx / d * 0.4, ty * 1.4 + dy / d * 0.4, 1250, 560);
         this.emit('lswat', { x: p.x, y: p.y, z: 40, id: p.id });
       }
       if (this.vehicles) for (const v of this.vehicles) {
@@ -8076,7 +8352,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         const d = RH.hypot(p.x - b.x, p.y - b.y);
         if (d > R.beam) continue;
         if (this.shielded && this.shielded(p)) { const v = this.vehicles[p.veh]; if (v) this.damageVehicle(v, 32, -1, 'lbeam', true); }
-        else this.hazardHit(p, 6, 'lbeam', p.x - b.x || 1, p.y - b.y, 60, 0);
+        else this.hazardHit(p, this.leaderDmg(6), 'lbeam', p.x - b.x || 1, p.y - b.y, 60, 0);
       }
       if (this.vehicles) for (const v of this.vehicles) if (v.alive && v.driver < 0 && v.z < 260 && RH.hypot(v.x - b.x, v.y - b.y) < R.beam + 60) this.damageVehicle(v, 30, -1, 'lbeam', true);
       for (const o of this.crates.concat(this.barrels)) if (!o.dead && RH.hypot(o.x - b.x, o.y - b.y) < R.beam) this.damageProp(o, 30, 0);
@@ -8097,7 +8373,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         if (this.shielded && this.shielded(p)) {
           const v = this.vehicles[p.veh];
           if (v) { this.damageVehicle(v, Math.round(140 * k), -1, 'lroar'); v.vx = (v.vx || 0) + dx / (d || 1) * 900 * k; v.vy = (v.vy || 0) + dy / (d || 1) * 900 * k; if (v.kind === 'jet') v.vz = (v.vz || 0) + 300 * k; }
-        } else this.hazardHit(p, Math.round(4 + 22 * k), 'lroar', dx || 1, dy, 1300 * k, 420 * k);
+        } else this.hazardHit(p, this.leaderDmg(4 + 22 * k), 'lroar', dx || 1, dy, 1300 * k, 420 * k);
       }
       if (this.vehicles) for (const v of this.vehicles) {
         if (!v.alive || v.driver >= 0 || v.kind === 'jet') continue;
@@ -8353,6 +8629,15 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     const L = this.leader;
     if (!L || L.act === 'dormant') return;
     L.t += dt;
+    if (L.act === 'wake') this.leaderWakePose(L.t);
+    if (L.act === 'yeeted' && L.fx0 !== undefined) this.leaderYeetPose(L.t);
+    // The quake hop between snapshots, from its clock, so it does not stutter on a guest's screen.
+    if (L.act === 'quake') {
+      const tau = L.t - QUAKE.load;
+      L.z = tau > 0 && tau < QUAKE.fly ? Math.max(0, QUAKE.vz * tau - 0.5 * QUAKE.g * tau * tau) : 0;
+      const tuck = tau > 0 && tau < QUAKE.fly ? Math.sin(Math.PI * tau / QUAKE.fly) * 90 : 0;
+      L.feet[0].z = L.feet[1].z = L.z + tuck;
+    }
     for (const o of L.thrown) {
       o.t = Math.min(o.T, o.t + dt);
       const t = o.t;
@@ -8369,7 +8654,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     return [L.stage, L.act, r2(L.t), r2(L.T), r1(L.x), r1(L.y), r1(L.z), r2(L.yaw), r2(L.aim), r1(L.tx), r1(L.ty), L.target, L.carry, L.swing, L.n,
       L.feet.map((f) => [r1(f.x), r1(f.y), r1(f.z)]),
       L.thrown.map((o) => [o.id, o.type, r1(o.sx), r1(o.sy), r1(o.sz), r1(o.gx), r1(o.gy), r2(o.t), r2(o.T), r2(o.spin)]),
-      L.beam ? [r1(L.beam.x), r1(L.beam.y)] : null, L.did, L.v, L.side, r1(L.tz || 0)];
+      L.beam ? [r1(L.beam.x), r1(L.beam.y)] : null, L.did, L.v, L.side, r1(L.tz || 0), r1(L.fx0 || 0), r1(L.fy0 || 0)];
   };
   P.leaderUnpack = function (s) {
     if (!s || !this.leaderOn()) return;
@@ -8387,12 +8672,13 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     L.beam = s[17] ? { x: s[17][0], y: s[17][1], on: 1 } : null;
     L.did = s[18];
     if (s.length > 19) { L.v = s[19]; L.side = s[20]; L.tz = s[21]; }
+    if (s.length > 23) { L.fx0 = s[22]; L.fy0 = s[23]; }
     L.heat = heatAt(this.time);
     this.leaderBody();
   };
 
   if (RH.HAZARD_NAMES) Object.assign(RH.HAZARD_NAMES, NAMES);
-  Object.assign(RH, { LEADER_NAMES: NAMES, LEADER_R: R, LEADER_S: S, LEADER_HIP: HIP, LEADER_PLINTH: PLINTH, leaderHeat: heatAt, LEADER_STAGES: STAGES, LEADER_START: START, LEADER_G: G });
+  Object.assign(RH, { LEADER_NAMES: NAMES, LEADER_R: R, LEADER_S: S, LEADER_HIP: HIP, LEADER_PLINTH: PLINTH, leaderHeat: heatAt, LEADER_STAGES: STAGES, LEADER_START: START, LEADER_G: G, LEADER_LEAP: LEAP, LEADER_QUAKE: QUAKE, LEADER_FISSURE: FISSURE, LEADER_YEET: YEET, leaderDmgK: dmgK });
 
   // ---- bots: get out from under his boots, rings and beam ----
   if (RH.Bot) {
@@ -8415,6 +8701,20 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       if (L.act === 'roar' && !L.did) away(L.x, L.y, 1500, 1);
       for (const o of L.thrown) away(o.gx, o.gy, (o.type === 'bomb' ? R.bomb : R.throw) + 140, 2);
       if (L.beam) away(L.beam.x, L.beam.y, R.beam + 260, 2);
+      if (L.act === 'quake' && !(L.did & 2)) away(L.x, L.y, 700, 1.4);
+      // Shockwave fronts: hop over them as they arrive.
+      for (const q of L.quakes || []) {
+        const r = q.t * QUAKE.speed, d = RH.hypot(me.x - q.x, me.y - q.y);
+        if (r > 0 && d > r && d - r < 150 && me.ground && !(q.hit & (1 << me.id))) inp.jump = this.rand() < 0.85 || inp.jump;
+      }
+      const f = L.fis || (L.act === 'fissure' && L.t > FISSURE.at - 0.4 ? { x0: L.x, y0: L.y, ux: Math.cos(L.yaw), uy: Math.sin(L.yaw), len: FISSURE.max } : null);
+      if (f) {
+        const rx = me.x - f.x0, ry = me.y - f.y0, along = rx * f.ux + ry * f.uy, side = -rx * f.uy + ry * f.ux;
+        if (along > -100 && along < f.len + 100 && Math.abs(side) < FISSURE.width + 260) {
+          const k = 2.2 * (1 - Math.abs(side) / (FISSURE.width + 260)) + 0.5, sg = Math.sign(side || 1);
+          px += -f.uy * sg * k; py += f.ux * sg * k;
+        }
+      }
       if (px || py) {
         const l = RH.hypot(px, py), k = Math.min(1, l * 0.8);
         move[0] = move[0] * (1 - k) + (px / l) * k;
@@ -24922,8 +25222,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       st.walk = p.walk || 0;
       // Stride phase from the sim (p.stride), so the legs match the leg hitboxes exactly.
       d.phase = p.stride !== undefined ? raw.phase : (d.phase + dw / d.cycle) % 1;
-      d.lean += (raw.lean + (st.dash || 0) * 0.14 * Math.sign(st.fwd || 1) + clamp(accF * 0.012, -0.12, 0.12) - d.lean) * ease(8);
-      d.roll += (raw.roll + clamp(accS * 0.01, -0.1, 0.1) - d.roll) * ease(8);
+      d.lean += (raw.lean + clamp(accF * 0.012, -0.12, 0.12) - d.lean) * ease(raw.dash ? 14 : 8);
+      d.roll += (raw.roll + clamp(accS * 0.01, -0.1, 0.1) - d.roll) * ease(raw.dash ? 14 : 8);
       d.air += (raw.air - d.air) * ease(raw.air ? 9 : 18);
       // Dash: snaps in, eases out, so the lean and crouch never pop.
       st.dash += (raw.dash - st.dash) * ease(raw.dash > st.dash ? 30 : 7);
@@ -29574,6 +29874,7 @@ void main() {
 
     reset() {
       this.fx.clear();
+      if (this.leader && this.leader.home) this.leader.home();
       if (this.boneView) this.boneView.clear();
       for (const p of this.pickups.values()) this.dropPickup(p);
       this.pickups.clear();
@@ -29874,7 +30175,21 @@ void main() {
       const fwd = (p.vx * Math.cos(aim) + p.vy * Math.sin(aim)) / RH.SPEED;
       eye.tilt = follow(eye.tilt, p.dashT > 0 ? 0 : RH.clamp(lat, -1.2, 1.2), 8, dt);
       eye.fwd = follow(eye.fwd, p.dashT > 0 ? 0 : RH.clamp(fwd, -1.2, 1.2), 6, dt);
-      eye.dash = follow(eye.dash, p.alive && p.dashT > 0 ? 1 : 0, p.dashT > 0 ? 24 : 7, dt);
+      eye.dash = follow(eye.dash, p.alive && p.dashT > 0 ? 1 : 0, p.dashT > 0 ? 26 : 6, dt);
+      // Which way the dash goes, against the sights: forward/back (dashF) and sideways (dashS, the same
+      // sense as the strafe lean). The gun and the view answer that way instead of always tipping one side.
+      if (p.alive && p.dashT > 0) {
+        const dl = RH.hypot(p.dashX || 0, p.dashY || 0) || 1;
+        const dF = ((p.dashX || 0) * Math.cos(aim) + (p.dashY || 0) * Math.sin(aim)) / dl;
+        const dS = (-(p.dashX || 0) * Math.sin(aim) + (p.dashY || 0) * Math.cos(aim)) / dl;
+        eye.dashF = follow(eye.dashF || 0, dF, 30, dt); eye.dashS = follow(eye.dashS || 0, dS, 30, dt);
+        // The first frame of a dash: the view ducks into it and the head is pulled back by the push.
+        if (!eye.dashOn) { shove(eye.cl, -0.012); shove(eye.cp, -0.006 - 0.008 * Math.max(0, dF)); shove(eye.cr, -0.02 * dS); shove(eye.vb, -0.012); }
+        eye.dashOn = true;
+      } else if (eye.dashOn) {
+        // Coming out of it the weight settles forward.
+        eye.dashOn = false; shove(eye.cp, 0.005 * Math.max(0, eye.dashF || 0)); shove(eye.cr, 0.012 * (eye.dashS || 0));
+      }
       eye.air = follow(eye.air, p.ground ? 0 : RH.clamp(-p.vz / JUMP_SPEED, -1, 1), 8, dt);
       if (!p.ground) eye.fallV = Math.min(eye.fallV || 0, p.vz); else if (!eye.landed) eye.fallV = 0;
       if (eye.jumped) { shove(eye.vb, -0.016); shove(eye.vr, -0.05); eye.jumped = 0; }
@@ -29950,19 +30265,22 @@ void main() {
       const hipX = small ? 0.14 : 0.17, hipY = small ? -0.15 : -0.165, hipZ = small ? -0.52 : -0.5;
       // The sight line runs through the middle of the screen for every gun.
       const adsY = -gun.sight, adsZ = ADS[vt].z;
-      const dash = eye.dash * (1 - a);
+      const dash = eye.dash * (1 - a), dF = eye.dashF || 0, dS = eye.dashS || 0;
+      // Dash: forward pulls the gun in and down, back pushes it out, sideways it trails and leans the other way.
+      const dkx = -0.034 * dS * dash, dky = -0.024 * dash, dkz = (dF > 0 ? 0.04 : 0.022) * dF * dash;
+      const dkp = -0.07 * dash - 0.05 * Math.max(0, dF) * dash, dkyw = 0.06 * dS * dash, dkr = -0.17 * dS * dash;
       // Crawling: the gun is pushed forward and drawn back with each pull of the elbows, and rocks.
       const cph = Math.PI * 2 * (p.stride || 0), crw = (eye.crawl || 0) * (1 - a * 0.6), pr = eye.prone || 0;
       const lw0 = 0.012 * Math.sin(cph) * crw, lw1 = -0.008 * Math.abs(Math.cos(cph)) * crw - 0.008 * pr, lw2 = 0.02 * Math.cos(cph) * crw;
       const lw5 = 0.05 * Math.sin(cph) * crw + 0.035 * pr * (1 - a);
       eye.rig.position.set(
-        hipX * (1 - a) + (eye.sx.x + 0.009 * amp * sway - eye.tilt * 0.007 + 0.0012 * br2 * still) * loose + an[0] + lw0 + eye.kx.x + 0.04 * low - 0.03 * dash,
-        hipY + (adsY - hipY) * a - 0.012 * arc + (eye.sy.x - 0.011 * amp * dipY + 0.0022 * br * still + eye.air * 0.012 + eye.vb.x) * loose + an[1] + lw1 + eye.ky.x - 0.26 * low - 0.04 * dash,
-        hipZ + (adsZ - hipZ) * a + (eye.fwd * 0.012 + 0.004 * amp * dipY) * loose + an[2] + lw2 + eye.kz.x + 0.03 * low + 0.03 * dash);
+        hipX * (1 - a) + (eye.sx.x + 0.009 * amp * sway - eye.tilt * 0.007 + 0.0012 * br2 * still) * loose + an[0] + lw0 + eye.kx.x + 0.04 * low + dkx,
+        hipY + (adsY - hipY) * a - 0.012 * arc + (eye.sy.x - 0.011 * amp * dipY + 0.0022 * br * still + eye.air * 0.012 + eye.vb.x) * loose + an[1] + lw1 + eye.ky.x - 0.26 * low + dky,
+        hipZ + (adsZ - hipZ) * a + (eye.fwd * 0.012 + 0.004 * amp * dipY) * loose + an[2] + lw2 + eye.kz.x + 0.03 * low + dkz);
       eye.rig.rotation.set(
-        0.02 * (1 - a) + (eye.sy.x * 1.4 + eye.vr.x + eye.air * 0.03 + 0.004 * br2 * still - 0.012 * amp * dipY) * loose + an[3] + eye.kp.x - 0.85 * low - 0.16 * dash,
-        0.11 * (1 - a) + (eye.sx.x * 1.6 + 0.008 * amp * sway) * loose + an[4] + eye.kyw.x + 0.1 * dash,
-        (eye.sx.x * 1.8 + 0.014 * amp * sway - eye.tilt * 0.05) * loose + an[5] + lw5 + eye.kr.x + 0.06 * arc + 0.35 * low + 0.42 * dash);
+        0.02 * (1 - a) + (eye.sy.x * 1.4 + eye.vr.x + eye.air * 0.03 + 0.004 * br2 * still - 0.012 * amp * dipY) * loose + an[3] + eye.kp.x - 0.85 * low + dkp,
+        0.11 * (1 - a) + (eye.sx.x * 1.6 + 0.008 * amp * sway) * loose + an[4] + eye.kyw.x + dkyw,
+        (eye.sx.x * 1.8 + 0.014 * amp * sway - eye.tilt * 0.05) * loose + an[5] + lw5 + eye.kr.x + 0.06 * arc + 0.35 * low + dkr);
       if (eye.brassDue) { eye.brassDue = 0; if (p.alive && BRASS[vt]) this.ejectBrass(eye, vt, gun, a); }
       this.stepBrass(eye, dt);
       // The arms drop out of the sight picture when aiming; hands follow the reload.
@@ -30031,7 +30349,8 @@ void main() {
       if (p.alive) {
         eye.deadT = 0;
         eye.yaw = -aim - Math.PI / 2;
-        eye.roll = follow(eye.roll, -RH.clamp(lat, -1.5, 1.5) * 0.012, 10, dt);
+        // Strafing tips the view a touch; a sideways dash leans it into the dash, then rights it.
+        eye.roll = follow(eye.roll, -RH.clamp(lat, -1.5, 1.5) * 0.012 - (eye.dashS || 0) * (eye.dash || 0) * 0.028, p.dashT > 0 ? 18 : 10, dt);
         // A scoped rifle breathes a little.
         const sc = eye.scopeZ;
         const bx = (Math.sin(t * 0.9) * 0.0006 + Math.sin(t * 2.3) * 0.00015) * sc;
@@ -30099,7 +30418,8 @@ void main() {
         cam.rotation.set(-0.08 * k, eye.yaw, 0.32 * k);
       }
       const rush = p.alive && p.dashT > 0, flying = p.alive && p.flyT > 0;
-      eye.fov = follow(eye.fov, flying ? 22 : rush ? 11 : 0, rush || flying ? 16 : 7, dt);
+      // A dash widens the view, most going forward, a little going back or sideways.
+      eye.fov = follow(eye.fov, flying ? 22 : rush ? 5 + 8 * Math.max(0, eye.dashF || 0) : 0, flying ? 16 : rush ? 22 : 6, dt);
     }
 
     // How far a third-person camera may go from (ox, oy, oz) towards (tx, ty, tz), as a fraction,
@@ -33488,18 +33808,31 @@ void main() {
   const origEngines = S.engines;
   S.engines = function (game, ids, width, running) {
     origEngines.call(this, game, ids, width, running);
-    if (!this.ctx || !game || !game.vehicles) return;
-    const t = this.ctx.currentTime;
-    const ear = ids.length === 1 ? game.players[ids[0]] : null;
+    if (!this.ctx) return;
     this.vehVoices = this.vehVoices || new Map();
+    // A new match, another map or no machines at all: every engine still sounding from before stops at once
+    // (a crashed jet's voice used to hang on into the menu, the lobby and the next match).
+    if (!game || !game.vehicles || game !== this.vehGame) {
+      for (const voice of this.vehVoices.values()) this.vehStopVoice(voice);
+      this.vehVoices.clear();
+      if (this.vehTone) this.vehTone.g.gain.value = 0;
+      if (this.vehWarn) { this.vehWarn.g.gain.value = 0; this.vehWarn.am.gain.value = 0; }
+      this.vehGame = game && game.vehicles ? game : null;
+      if (!this.vehGame) return;
+    }
+    const t = this.ctx.currentTime, now = game.time;
+    const ear = ids.length === 1 ? game.players[ids[0]] : null;
     const live = new Set();
     for (const v of game.vehicles) {
-      // Which machines are running: driven ones, a drone in the air, a jet spooling down.
+      // Which machines are running: driven ones, and for a few seconds after the driver is gone (out,
+      // ejected, dead) a drone's rotors or a jet spooling down. Wrecked or left alone: silent.
       const k = v.kind;
-      const running2 = this.on && running && ids.length > 0 && v.alive && (v.driver >= 0 || (k === 'drone' && (v.rotor || 0) > 0.05) || (k === 'jet' && (v.throttle || 0) > 0.02));
+      if (v.driver >= 0 && v.alive) v.soundT = now;
+      const spool = v.soundT !== undefined && now - v.soundT < 3 && now >= v.soundT;
+      const running2 = this.on && running && ids.length > 0 && v.alive && (v.driver >= 0 || (spool && ((k === 'drone' && (v.rotor || 0) > 0.05) || (k === 'jet' && (v.throttle || 0) > 0.02))));
       let voice = this.vehVoices.get(v.id);
       if (!running2) {
-        if (voice) { voice.vol.gain.setTargetAtTime(0, t, 0.25); voice.idle = (voice.idle || 0) + 1; if (voice.idle > 120) { this.vehStopVoice(voice); this.vehVoices.delete(v.id); } }
+        if (voice) { voice.vol.gain.setTargetAtTime(0, t, v.alive ? 0.25 : 0.06); voice.idle = (voice.idle || 0) + 1; if (voice.idle > 90) { this.vehStopVoice(voice); this.vehVoices.delete(v.id); } }
         continue;
       }
       if (!voice || voice.kind !== k) { if (voice) this.vehStopVoice(voice); voice = this.vehVoice(k); this.vehVoices.set(v.id, voice); }
@@ -34798,6 +35131,8 @@ void main() {
       scene.add(this.smoke.points, this.glows.points, this.sparks.lines);
 
       this.rings = [];      // warning markers on the ground
+      this.quakes = [];     // fourth wave: shockwave fronts racing over the ground
+      this.fissures = [];   // fourth wave: lines of eruptions
       this.flying = new Map(); // thrown things in the air, by id
       this.wrecks = [];     // thrown machines burning where they fell
       this.carried = null;  // what is in his hand
@@ -34825,6 +35160,17 @@ void main() {
       this.beamT = 0;
       this.ringGeo = new THREE.RingGeometry(0.9, 1, 64);
       this.discGeo = new THREE.CircleGeometry(1, 64);
+    }
+
+    // A new match: back up on the plinth (a match played without him leaves him standing there),
+    // and nothing left over on the ground from the last one.
+    home() {
+      const rig = this.rig;
+      this.x = this.rx = rig.x; this.z = this.rz = rig.z; this.h = this.rh = rig.plinth; this.yaw = this.ryaw = 0; this.ryv = 0;
+      this.rv[0] = this.rv[1] = this.rv[2] = 0; this.seen = false;
+      for (const q of this.quakes) { this.scene.remove(q.g); q.mats.forEach((m) => m.dispose()); }
+      for (const f of this.fissures) { this.scene.remove(f.g); f.warn.material.dispose(); f.crack.material.dispose(); }
+      this.quakes.length = 0; this.fissures.length = 0;
     }
 
     pointScale(s) {
@@ -34876,6 +35222,90 @@ void main() {
       }
     }
 
+    // ---- fourth wave: shockwaves and fissures ----
+    // A shockwave front: an orange band racing out over the ground at the sim's speed (radius = speed * t),
+    // so what you see is exactly where it hits. Dust kicks up all along the front.
+    addQuake(x, z, t, speed, reach) {
+      const THREE = this.THREE;
+      if (!this.quakeGeo) { this.quakeGeo = new THREE.RingGeometry(0.975, 1, 128); this.quakeGeo.rotateX(-Math.PI / 2); this.quakeGeo2 = new THREE.RingGeometry(0.9, 1, 128); this.quakeGeo2.rotateX(-Math.PI / 2); }
+      const add = { transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.AdditiveBlending };
+      const core = new THREE.Mesh(this.quakeGeo, new THREE.MeshBasicMaterial(Object.assign({ color: 0xff7a20, opacity: 0.95 }, add)));
+      const halo = new THREE.Mesh(this.quakeGeo2, new THREE.MeshBasicMaterial(Object.assign({ color: 0xff3010, opacity: 0.3 }, add)));
+      const g = new THREE.Group();
+      g.add(core, halo);
+      g.position.set(x, 0.08, z);
+      g.visible = false;
+      g.renderOrder = 6;
+      this.scene.add(g);
+      this.quakes.push({ g, mats: [core.material, halo.material], x, z, t, speed, reach, puff: 0 });
+    }
+    stepQuakes(game, dt) {
+      for (let i = this.quakes.length - 1; i >= 0; i--) {
+        const q = this.quakes[i];
+        q.t += dt;
+        const r = q.t * q.speed;
+        if (r > q.reach) { this.scene.remove(q.g); q.mats.forEach((m) => m.dispose()); this.quakes.splice(i, 1); continue; }
+        if (r <= 0.5) continue;
+        q.g.visible = true;
+        q.g.scale.setScalar(r);
+        const fade = 1 - r / q.reach;
+        q.mats[0].opacity = 0.95 * Math.min(1, fade * 2.5); q.mats[1].opacity = 0.32 * fade;
+        q.puff += dt * 60;
+        while (q.puff >= 1) {
+          q.puff -= 1;
+          const a = Math.random() * TAU, px = q.x + Math.cos(a) * r, pz = q.z + Math.sin(a) * r;
+          this.smoke.add(px, 0.2, pz, Math.cos(a) * rnd(3, 7), rnd(1, 3.5), Math.sin(a) * rnd(3, 7), { color: 0xb8a688, size: rnd(1, 2), end: rnd(3, 5), life: rnd(0.6, 1.1), alpha: 0.45, drag: 2 });
+          if (Math.random() < 0.3) this.sparks.add(px, 0.3, pz, Math.cos(a) * rnd(2, 6), rnd(3, 8), Math.sin(a) * rnd(2, 6), { color: 0xff9040, life: rnd(0.3, 0.7), len: 0.06 });
+        }
+        // The ground jolts under you as a front goes by.
+        for (const p of game.players) if (p.alive && Math.abs(Math.hypot(p.x * RH.M - q.x, p.y * RH.M - q.z) - r) < 3) this.shakeK = Math.max(this.shakeK, 0.8 * fade);
+      }
+    }
+    // A fissure: a red line glows along the ground first (the warning), then a front of eruptions
+    // tears along it at the sim's speed, leaving a glowing crack that cools.
+    addFissure(e) {
+      const THREE = this.THREE, M = RH.M;
+      if (!this.stripGeo) { this.stripGeo = new THREE.PlaneGeometry(1, 1); this.stripGeo.rotateX(-Math.PI / 2); this.stripGeo.translate(0.5, 0, 0); }
+      const add = { transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.AdditiveBlending };
+      const warn = new THREE.Mesh(this.stripGeo, new THREE.MeshBasicMaterial(Object.assign({ color: 0xff2a10, opacity: 0.25 }, add)));
+      const crack = new THREE.Mesh(this.stripGeo, new THREE.MeshBasicMaterial(Object.assign({ color: 0xff8a30, opacity: 0.9 }, add)));
+      const g = new THREE.Group();
+      g.add(warn, crack);
+      g.position.set(e.x * M, 0.07, e.y * M);
+      g.rotation.y = -Math.atan2(e.uy, e.ux);
+      warn.scale.set(e.len * M, 1, e.w * 2 * M);
+      crack.scale.set(0.001, 1, e.w * 0.5 * M);
+      g.renderOrder = 6;
+      this.scene.add(g);
+      this.fissures.push({ g, warn, crack, x: e.x, y: e.y, ux: e.ux, uy: e.uy, len: e.len, w: e.w, delay: e.delay, speed: e.speed, t: 0, next: 0 });
+    }
+    stepFissures(game, dt) {
+      const M = RH.M, fx = this.fx;
+      for (let i = this.fissures.length - 1; i >= 0; i--) {
+        const f = this.fissures[i];
+        f.t += dt;
+        const front = (f.t - f.delay) * f.speed, done = front > f.len;
+        const after = done ? (front - f.len) / f.speed : 0;
+        if (after > 2.6) { this.scene.remove(f.g); f.warn.material.dispose(); f.crack.material.dispose(); this.fissures.splice(i, 1); continue; }
+        // The warning pulses faster as the front nears; it goes out behind the front.
+        const u = RH.clamp(f.t / f.delay, 0, 1);
+        f.warn.material.opacity = done ? 0 : (0.16 + 0.2 * u) * (0.6 + 0.4 * Math.sin(f.t * (10 + 24 * u)));
+        const shown = RH.clamp(front, 0, f.len);
+        f.crack.scale.x = Math.max(0.001, shown * M);
+        f.crack.material.opacity = 0.9 * (1 - RH.clamp(after / 2.6, 0, 1));
+        // Eruptions along the front: rock, dust and fire every few metres.
+        while (front > 0 && f.next <= Math.min(front, f.len)) {
+          const s = f.next, px = (f.x + f.ux * s) * M, pz = (f.y + f.uy * s) * M;
+          f.next += 110;
+          this.dust(px, 0, pz, 5, 3, 7, 2.2, 0x6a5a48);
+          for (let k = 0; k < 7; k++) this.sparks.add(px + rnd(-1, 1), 0.3, pz + rnd(-1, 1), rnd(-3, 3), rnd(8, 18), rnd(-3, 3), { color: k % 2 ? 0xff8030 : 0x8a7a60, life: rnd(0.5, 1.1), len: 0.12 });
+          this.glows.add(px, 0.6, pz, 0, rnd(2, 4), 0, { color: 0xff6a20, size: 2.4, end: 0.3, life: 0.5, drag: 2 });
+          if (Math.random() < 0.4) fx.decal(px, 0.03, pz, 0, 1, 0, rnd(4, 6), true, undefined, 0.6, true);
+          for (const p of game.players) if (p.alive && Math.hypot(p.x * M - px, p.y * M - pz) < 12) this.shakeK = Math.max(this.shakeK, 1.2);
+        }
+      }
+    }
+
     // Shake for everyone, weaker with distance from the nearest player.
     shake(game, x, z, k, reach) {
       let d = Infinity;
@@ -34909,12 +35339,63 @@ void main() {
           this.dust(x, this.h, z, 40, 6, 3, 2.5, 0xa89878);
           this.shake(game, x, z, 1.2, 120);
           break;
+        case 'lleap':
+          if (e.small) {
+            // The quake hop: grit blasts out from under his boots.
+            this.dust(x, 0, z, 50, 10, 3, 3);
+            this.shake(game, x, z, 1.2, 120);
+          } else {
+            // Off the plinth: the top cracks under the push, chips and dust thrown back.
+            for (let i = 0; i < 80; i++) {
+              const a = Math.random() * TAU, r = rnd(2, 10);
+              this.sparks.add(x + Math.cos(a) * r, this.h + 0.3, z + Math.sin(a) * r, Math.cos(a) * rnd(2, 8), rnd(2, 9), Math.sin(a) * rnd(2, 8), { color: 0xc8b89a, life: rnd(0.6, 1.8), len: 0.08 });
+            }
+            this.dust(x, this.h, z, 60, 10, 3, 3, 0xa89878);
+            fx.decal(x, this.h + 0.02, z, 0, 1, 0, 12, true);
+            this.shake(game, x, z, 1.6, 140);
+          }
+          break;
         case 'lland':
-          this.dust(x, 0, z, 90, 18, 4, 4);
-          fx.wave(x, 0.15, z, 30, 0.9);
-          fx.decal(x, 0.03, z, 0, 1, 0, 18, true);
-          this.shake(game, x, z, 2.4, 160);
-          this.hit(2);
+          // Nine hundred tonnes of bronze come down: a deep slam, a crater, a ring of dust ripping outward.
+          this.dust(x, 0, z, 140, 24, 4, 4.5);
+          for (let i = 0; i < 90; i++) {
+            const a = Math.random() * TAU, r = rnd(6, 16), v = rnd(12, 26);
+            this.smoke.add(x + Math.cos(a) * r, rnd(0, 1), z + Math.sin(a) * r, Math.cos(a) * v, rnd(0.3, 2), Math.sin(a) * v, { color: 0xb8a688, size: rnd(1.5, 3), end: rnd(5, 9), life: rnd(1.2, 2.4), alpha: 0.5, drag: 1.4 });
+          }
+          for (let i = 0; i < 60; i++) { const a = Math.random() * TAU; this.sparks.add(x + Math.cos(a) * 8, 0.4, z + Math.sin(a) * 8, Math.cos(a) * rnd(4, 18), rnd(4, 14), Math.sin(a) * rnd(4, 18), { color: 0x9a8a70, life: rnd(0.6, 1.6), len: 0.1 }); }
+          fx.wave(x, 0.15, z, 38, 0.9);
+          fx.wave(x, 0.35, z, 20, 0.5);
+          fx.decal(x, 0.03, z, 0, 1, 0, 22, true);
+          fx.light(x, 2, z, 0xffc080, 70, 0.25);
+          this.shake(game, x, z, 3.2, 200);
+          this.hit(3.4);
+          break;
+        case 'lyeet':
+          // The howl catches him: grit torn off the bronze, a groan, and he is gone into the sky.
+          this.dust(x, 0, z, 60, 12, 3, 3);
+          for (let i = 0; i < 50; i++) { const a = Math.random() * TAU; this.sparks.add(x, rnd(5, 40), z, Math.cos(a) * rnd(3, 12), rnd(2, 10), Math.sin(a) * rnd(3, 12), { color: 0x9ad0ff, life: rnd(0.5, 1.4), len: 0.1 }); }
+          this.ring(e.tx * M, e.ty * M, RH.LEADER_R.shove * 1.3 * M, e.T, 'stomp');
+          this.eyeFlare = 3;
+          this.shake(game, x, z, 1.4, 140);
+          break;
+        case 'lquakewarn':
+          this.eyeFlare = Math.max(this.eyeFlare || 0, 2.2);
+          this.ring(x, z, 420 * M, RH.LEADER_QUAKE.load + RH.LEADER_QUAKE.fly, 'stomp');
+          break;
+        case 'lquake':
+          this.dust(x, 0, z, 120, 22, 3, 4);
+          fx.wave(x, 0.2, z, 28, 0.6);
+          fx.decal(x, 0.03, z, 0, 1, 0, 20, true);
+          fx.light(x, 2, z, 0xff8040, 80, 0.3);
+          for (let i = 0; i < (e.n || 3); i++) this.addQuake(x, z, -i * (e.gap || 0.55), e.speed * M, e.reach * M);
+          this.shake(game, x, z, 3, 260);
+          this.hit(2.8);
+          break;
+        case 'lfissure':
+          this.addFissure(e);
+          this.dust(x, 0, z, 40, 9, 3, 3);
+          this.shake(game, x, z, 1.6, 140);
+          this.hit(1.2);
           break;
         case 'lstep': {
           // A footfall: a ring of dust, a scuffed crater, and the ground jumping.
@@ -35042,6 +35523,8 @@ void main() {
       for (const e of game.events) if (e.type && e.type[0] === 'l') this.event(game, e);
       this.glows.update(dt); this.smoke.update(dt); this.sparks.update(dt);
       this.stepRings(dt);
+      this.stepQuakes(game, dt);
+      this.stepFissures(game, dt);
       this.eyeFlare = Math.max(0, (this.eyeFlare || 0) - dt * 0.8);
       this.roarCharge = Math.max(0, (this.roarCharge || 0) - dt);
       this.shakeK = Math.max(0, this.shakeK - dt * 2.5);
@@ -35049,7 +35532,10 @@ void main() {
       this.fx.tremorOwn = this;
 
       // Where he stands; a guest eases toward the host's reports.
-      const k = game.guest ? 1 - Math.exp(-dt * 10) : 1;
+      // The leap off the plinth is replayed from its clock on every screen: no easing, or it floats.
+      const leap = !!(L && (L.act === 'wake' || L.act === 'quake' || L.act === 'yeeted'));
+      const k = game.guest && !leap ? 1 - Math.exp(-dt * 10) : 1;
+      this.direct = leap;
       if (L) {
         this.x += (L.x * M - this.x) * k; this.z += (L.y * M - this.z) * k; this.h += (L.z * M - this.h) * k;
         this.yaw += wrap((Math.PI / 2 - L.yaw) - this.yaw) * (1 - Math.exp(-dt * (L.act === 'dormant' ? 30 : 14)));
@@ -35069,6 +35555,7 @@ void main() {
       this.follow(dt);
       rig.root.position.set(this.rx, this.rh, this.rz);
       rig.root.rotation.set(0, this.ryaw, 0);
+      if (L && L.act === 'yeeted') this.tumble(L);
       this.posture(game, L, dt);
       this.legs(dt);
       if (rig.sync) rig.sync();
@@ -35082,13 +35569,47 @@ void main() {
       if (!this.drawn) { this.drawn = true; this.rx = this.x; this.rz = this.z; this.rh = this.h; this.ryaw = this.yaw; }
       const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n, v = this.rv;
       const far = Math.hypot(this.x - this.rx, this.z - this.rz) > 40;
-      if (far) { this.rx = this.x; this.rz = this.z; this.rh = this.h; v[0] = v[1] = v[2] = 0; }
       const w = 7, c = 2 * 0.9 * w, wy = 6, cy = 2 * 0.8 * wy;
+      if (this.direct) {
+        // In the air he goes where gravity takes him: the drawn body is the sim's, no spring
+        // (and no momentum left in the spring after, or the landing would bounce).
+        this.rx = this.x; this.rz = this.z; this.rh = this.h; v[0] = v[1] = v[2] = 0;
+        for (let i = 0; i < n; i++) { this.ryv += (wy * wy * wrap(this.yaw - this.ryaw) - cy * this.ryv) * h; this.ryaw += this.ryv * h; }
+        return;
+      }
+      if (far) { this.rx = this.x; this.rz = this.z; this.rh = this.h; v[0] = v[1] = v[2] = 0; }
       for (let i = 0; i < n; i++) {
         v[0] += (w * w * (this.x - this.rx) - c * v[0]) * h; this.rx += v[0] * h;
         v[2] += (w * w * (this.z - this.rz) - c * v[2]) * h; this.rz += v[2] * h;
         v[1] += (w * w * (this.h - this.rh) - c * v[1]) * h; this.rh += v[1] * h;
         this.ryv += (wy * wy * wrap(this.yaw - this.ryaw) - cy * this.ryv) * h; this.ryaw += this.ryv * h;
+      }
+    }
+
+    // Thrown: he cartwheels head over heels through the air, slams down flat on his back, lies there
+    // a moment, then hauls himself upright. The whole figure turns about his feet; the feet themselves
+    // kick and flail in his own frame, so the legs work through all of it.
+    tumble(L) {
+      const Y = RH.LEADER_YEET, rig = this.rig, t = L.t, tt = this.time;
+      let rx = 0, rz = 0;
+      if (t < Y.fly) {
+        const k = t / Y.fly, e = k * k * (3 - 2 * k);
+        rx = -Math.PI * 2.5 * e;               // two and a quarter turns, ending flat on his back
+        rz = Math.sin(k * Math.PI) * 0.6 * Math.sin(tt * 2.3);
+      } else if (t < Y.fly + 0.9) {
+        const q = (t - Y.fly) / 0.9;
+        rx = -Math.PI / 2 + Math.sin(q * Math.PI) * 0.08 * (1 - q); // a bounce off the ground
+      } else {
+        const q = smooth((t - Y.fly - 0.9) / (Y.T - Y.fly - 1.2));
+        rx = -Math.PI / 2 * (1 - q);
+      }
+      rig.root.rotation.set(rx, this.ryaw, rz, 'YXZ');
+      rig.root.updateMatrixWorld(true);
+      const air = t < Y.fly;
+      for (let i = 0; i < 2; i++) {
+        const sd = i ? 1 : -1, ph = tt * (air ? 9 : 3) + i * Math.PI;
+        const lp = new this.THREE.Vector3(sd * 0.17, air ? 0.22 + 0.14 * Math.sin(ph) : 0.06, air ? 0.18 * Math.cos(ph) : 0.04);
+        this.feet[i].copy(lp.applyMatrix4(rig.root.matrixWorld));
       }
     }
 
@@ -35110,7 +35631,8 @@ void main() {
       if ((act === 'stomp' || act === 'throw') && L.t < 1.6) return [L.tx * M, 0, L.ty * M];
       if (act === 'swat') return [L.tx * M, (L.tz || 0) * M, L.ty * M];
       if ((act === 'spin' && u < 0.9) || (act === 'kick' && u < 0.65)) return [L.tx * M, 0, L.ty * M];
-      if (act === 'scan' || act === 'pound' || act === 'stumble') return null;
+      if (act === 'fissure' && L.t < 2.2) return [L.tx * M, 0, L.ty * M];
+      if (act === 'scan' || act === 'pound' || act === 'stumble' || act === 'quake' || act === 'yeeted' || (act === 'wake' && L.t > 2.2)) return null;
       let p = L && L.target >= 0 ? game.players[L.target] : null;
       if (!p || !p.alive) {
         let best = -Infinity;
@@ -35236,10 +35758,94 @@ void main() {
       switch (act) {
         case 'dormant':
           break;
-        case 'wake':
-          if (t < 2.2) { jitter = 0.04 * smooth(t / 2.2); eye = 1 + t; puff = 0.04 * smooth(t / 2.2); hxo = -0.2 * smooth(t / 1.5); }
-          else { R = [-0.6, 0, -0.45]; Lf = [-0.6, 0, 0.45]; le = -0.4; tb = 0.15; crouch = 0.08 * Math.sin(Math.PI * smooth((t - 2.2) / 2.6)); eye = 2; w = 5; z = 0.5; }
+        case 'wake': {
+          const J = RH.LEADER_LEAP;
+          if (t < J.at) { jitter = 0.04 * smooth(t / J.at); eye = 1 + t; puff = 0.04 * smooth(t / J.at); hxo = -0.2 * smooth(t / 1.5); }
+          else if (t < J.off) {
+            // Loading the jump: knees drive down, the chest folds over them, the arms swing back.
+            const q = smooth((t - J.at) / J.load);
+            crouch = 0.25 * q; tb = 0.44 * q; hxo = -0.25 * q;
+            R = [0.8 * q, 0, -0.22]; Lf = [0.8 * q, 0, 0.22]; re = le = -0.25; rf = lf = q;
+            w = 9; z = 0.75; eye = 2; puff = 0.03;
+          } else if (t < J.land) {
+            const q = (t - J.off) / J.fly;
+            if (q < 0.35) {
+              // Launch: everything thrown up and forward at once.
+              R = [-2.0, 0, -0.45]; Lf = [-2.0, 0, 0.45]; re = le = -0.3; rf = lf = 0;
+              tb = -0.1; crouch = 0; w = 24; z = 0.55; hxo = -0.15;
+            } else {
+              // Coming down: arms out wide for balance, eyes on the landing.
+              R = [-0.8, 0, -1.25]; Lf = [-0.8, 0, 1.25]; re = le = -0.2;
+              tb = 0.12 + 0.12 * smooth((q - 0.6) / 0.4); crouch = 0.02; w = 11; z = 0.6; hxo = 0.2;
+            }
+            eye = 2.2;
+          } else if (t < J.land + 0.5) {
+            // The landing drives him deep into his knees, fists down by the ground.
+            crouch = 0.3; tb = 0.58; hxo = 0.28;
+            R = [-0.75, 0, -0.75]; Lf = [-0.75, 0, 0.75]; re = le = -0.2; rf = lf = 1;
+            w = 26; z = 0.32; eye = 2.6;
+          } else {
+            // And he rises out of it, slowly, all that weight.
+            const q = smooth((t - J.land - 0.5) / 1.3);
+            crouch = 0.3 - 0.27 * q; tb = 0.58 - 0.48 * q; hxo = 0.28 * (1 - q);
+            R = lerp3([-0.75, 0, -0.75], DOWN_R, q); Lf = lerp3([-0.75, 0, 0.75], BELT_L, q); re = le = -0.2 - 0.2 * q; rf = lf = 1 - q;
+            w = 5; z = 0.75; eye = 2;
+          }
           break;
+        }
+        case 'quake': {
+          const Q = RH.LEADER_QUAKE, air = t - Q.load;
+          if (t < Q.load) {
+            const q = smooth(t / Q.load);
+            crouch = 0.22 * q; tb = 0.36 * q; R = [0.7 * q, 0, -0.3]; Lf = [0.7 * q, 0, 0.3]; re = le = -0.3; rf = lf = q; w = 9; z = 0.7;
+          } else if (air < Q.fly) {
+            R = SKY_R; Lf = MR(SKY_R); re = le = -0.5; rf = lf = 1; tb = -0.1 + 0.25 * smooth(air / Q.fly); crouch = 0; w = 18; z = 0.5;
+          } else if (air < Q.fly + 0.6) {
+            crouch = 0.28; tb = 0.52; R = [-0.95, 0, -0.5]; Lf = [-0.95, 0, 0.5]; re = le = -0.1; rf = lf = 1; w = 24; z = 0.33; hxo = 0.3;
+          } else {
+            const q = smooth((air - Q.fly - 0.6) / 0.9);
+            crouch = 0.28 - 0.24 * q; tb = 0.52 - 0.42 * q; R = lerp3([-0.95, 0, -0.5], DOWN_R, q); Lf = lerp3([-0.95, 0, 0.5], BELT_L, q); re = le = -0.2; w = 5; z = 0.7;
+          }
+          eye = 2.4;
+          break;
+        }
+        case 'yeeted': {
+          const Y = RH.LEADER_YEET, tt = this.time;
+          if (t < Y.fly) {
+            // Flailing: arms windmilling, head thrown about, eyes blazing.
+            R = [-2.0 + 0.9 * Math.sin(tt * 8), 0, -1.2 - 0.3 * Math.sin(tt * 5)]; Lf = [-2.0 + 0.9 * Math.sin(tt * 8 + 2), 0, 1.2 + 0.3 * Math.sin(tt * 6)];
+            re = -0.7 + 0.5 * Math.sin(tt * 7); le = -0.7 + 0.5 * Math.sin(tt * 7 + 1.5); rf = lf = 0;
+            tb = -0.2; tw = 0.25 * Math.sin(tt * 4); w = 14; z = 0.4; hxo = -0.3; jitter = 0.03; eye = 3.5;
+          } else if (t < Y.fly + 0.9) {
+            // Flat out, arms flung wide, stunned.
+            R = [-0.2, 0, -1.4]; Lf = [-0.2, 0, 1.4]; re = le = -0.2; tb = 0; w = 22; z = 0.3; eye = 0.6;
+          } else {
+            // Getting up: a hand pushes off the ground, the chest folds forward, then he straightens.
+            const q = smooth((t - Y.fly - 0.9) / (Y.T - Y.fly - 1.2));
+            R = lerp3([0.6, 0, -0.5], DOWN_R, q); Lf = lerp3([0.6, 0, 0.5], BELT_L, q); re = le = -0.3;
+            crouch = 0.22 * (1 - q); tb = 0.5 * (1 - q) + 0.05; w = 6; z = 0.7; eye = 1 + q;
+          }
+          break;
+        }
+        case 'fissure': {
+          const F = RH.LEADER_FISSURE;
+          mirror = true; eye = 2;
+          if (t < F.at - 0.35) {
+            // The fist goes up high, the body coils.
+            const q = smooth(t / (F.at - 0.35));
+            R = lerp3(DOWN_R, SKY_R, q); re = -0.5; rf = 1; tw = -0.18 * q; tb = -0.12 * q; crouch = 0.05 * q; Lf = [-0.5, 0, 0.6]; le = -0.5; w = 8; z = 0.7;
+          } else if (t < F.at) {
+            // And down into the ground.
+            R = [-0.75, 0, -0.25]; re = -0.05; rf = 1; tw = 0.22; tb = 0.62; crouch = 0.24; Lf = [-0.4, 0, 0.9]; le = -0.3; w = 26; z = 0.34; hxo = 0.2;
+          } else if (t < F.at + 0.9) {
+            // Fist in the ground, straining, while the crack runs.
+            R = [-0.75, 0, -0.25]; re = -0.05; rf = 1; tw = 0.2; tb = 0.6; crouch = 0.24; Lf = [-0.4, 0, 0.9]; le = -0.3; w = 6; z = 0.6; jitter = 0.012; hxo = 0.1;
+          } else {
+            const q = smooth((t - F.at - 0.9) / 1.0);
+            R = lerp3([-0.75, 0, -0.25], DOWN_R, q); re = -0.3; rf = 1 - q; tw = 0.2 * (1 - q); tb = 0.6 - 0.5 * q; crouch = 0.24 - 0.2 * q; Lf = lerp3([-0.4, 0, 0.9], BELT_L, q); le = -0.4; w = 5; z = 0.7;
+          }
+          break;
+        }
         case 'walk': {
           // Weight rolls over the planted foot; the free arm swings against the stride.
           // A heavy man's gait: highest as the free foot passes the planted one, sinking into each
@@ -35843,7 +36449,7 @@ void main() {
   if (RH.Sound) {
     const S = RH.Sound.prototype, orig = S.consume;
     // Only his voice, booms, beam and waking carry map-wide; body noises (steps, grinds) stay loud-class.
-    const HUGE = { lwake: 1, lroar: 1, lroarwarn: 1, lboom: 1, lbeam: 1, lbeamwarn: 1, lland: 1, limpact: 1, lstomp: 1 };
+    const HUGE = { lyeet: 1, lwake: 1, lroar: 1, lroarwarn: 1, lboom: 1, lbeam: 1, lbeamwarn: 1, lland: 1, limpact: 1, lstomp: 1, lquake: 1, lfissure: 1, lleap: 1 };
     const place = (snd, ev, ear, reach) => {
       // Shared distance model (src/audio.js); a giant carries far, his small noises less so.
       return RH.spatial(ev, ear, reach >= 6000 ? (HUGE[ev.type] ? RH.audioRange.huge : RH.audioRange.loud) : { ref: 800, max: 6000 }, null, false);
@@ -35891,6 +36497,21 @@ void main() {
       lrumble(v, pan, dl) { this.wet = 0.6; this.tone(0.3 * v, 2, 36, 30, 'sawtooth', pan, dl, 0.7); this.hiss(0.3 * v, 1.8, 180, 'lowpass', pan, 0, dl); this.hiss(0.08 * v, 1.2, 900, 'bandpass', pan, 5, dl + 0.3); },
       lcrumble(v, pan, dl) { for (let i = 0; i < 5; i++) this.hiss(0.1 * v, 0.05, 2200 + Math.random() * 2500, 'bandpass', pan, 4, dl + i * 0.06 + Math.random() * 0.1); },
       lneck(v, pan, dl) { this.wet = 0.5; for (let i = 0; i < 3; i++) this.hiss(0.35 * v, 0.05, 1800 + i * 600, 'bandpass', pan, 3, dl + i * 0.05); this.tone(0.3 * v, 0.3, 90, 50, 'square', pan, dl); this.hiss(0.15 * v, 0.6, 260, 'bandpass', pan, 4, dl); },
+      lleap(v, pan, dl, ev) { this.wet = 0.55; this.hiss((ev && ev.small ? 0.5 : 0.8) * v, 0.9, 500, 'bandpass', pan, 0.8, dl); this.tone(0.6 * v, 0.7, 70, 34, 'sawtooth', pan, dl, 0.08); this.tone(0.5 * v, 0.5, 52, 30, 'sine', pan, dl); },
+      lyeet(v, pan, dl) { this.wet = 0.7; this.hiss(0.9 * v, 2.4, 700, 'bandpass', pan, 0.7, dl); for (const [f, g] of [[70, 0.5], [104, 0.35]]) this.tone(g * v, 2.2, f, f * 1.8, 'sawtooth', pan, dl, 0.15); },
+      lquakewarn(v, pan) { this.tone(0.3 * v, 1.6, 50, 120, 'sawtooth', pan, 0, 1.2); this.hiss(0.3 * v, 1.4, 260, 'lowpass', pan, 0); },
+      lquake(v, pan, dl, ev) {
+        this.wet = 0.75;
+        for (let i = 0; i < ((ev && ev.n) || 3); i++) { const d = dl + i * ((ev && ev.gap) || 0.55); this.tone((1 - i * 0.2) * v, 2.2, 42, 12, 'sine', pan, d); this.hiss((0.9 - i * 0.2) * v, 1.6, 380, 'lowpass', pan, 0, d); }
+        this.hiss(0.5 * v, 0.2, 2600, 'lowpass', pan, 0, dl);
+      },
+      lfissure(v, pan, dl, ev) {
+        this.wet = 0.6;
+        const d0 = dl + ((ev && ev.delay) || 0.6), T = ev ? Math.min(2.6, ev.len / ev.speed) : 1.8;
+        this.tone(0.9 * v, 0.9, 60, 24, 'sine', pan, dl); this.hiss(0.7 * v, 0.5, 600, 'lowpass', pan, 0, dl);
+        this.tone(0.5 * v, T + 0.6, 38, 30, 'sawtooth', pan, d0, 0.3); this.hiss(0.6 * v, T + 0.4, 320, 'lowpass', pan, 0, d0);
+        for (let i = 0; i < 10; i++) this.hiss(0.15 * v, 0.08, 1500 + Math.random() * 2500, 'bandpass', pan, 3, d0 + Math.random() * T);
+      },
       lstage(v) { this.wet = 0.6; this.tone(0.45 * v, 3, 49, 49, 'sawtooth', 0, 0, 0.4); this.tone(0.35 * v, 3, 73.5, 73.5, 'sawtooth', 0, 0, 0.4); for (let i = 0; i < 3; i++) this.tone(0.7 * v, 0.6, 70, 30, 'sine', 0, 0.9 + i * 0.5); },
     };
     const NEAR = { lwarn: 1, lswat: 1, llift: 1, lcrumble: 1, lneck: 1 };
@@ -35926,9 +36547,12 @@ void main() {
         for (const pane of this.panes) {
           const me = game.players[pane.id];
           // A new wave shows on the wave bar under the score, not as a banner.
-          if (e.type === 'lcatch' && e.id === pane.id) this.banner(pane, 'Caught', 'He tore your jet out of the sky', 2);
+          if (e.type === 'lyeet') {
+            if (e.from === pane.id) this.banner(pane, 'Yeeted', 'The Leader flies · again in a minute', 2);
+            else { pane.toast = 'The Leader is thrown across the base'; pane.toastT = 2; }
+          } else if (e.type === 'lcatch' && e.id === pane.id) this.banner(pane, 'Caught', 'He tore your jet out of the sky', 2);
           else if (e.type === 'lact' && me && me.alive && game.leader.target === pane.id) {
-            const say = { throw: 'He is throwing at you', bombs: 'Bombs incoming', beam: 'His eyes are on you · run', roar: 'Brace', stomp: 'Get out from under his boot', swipe: 'Duck out of his reach' }[e.act];
+            const say = { throw: 'He is throwing at you', bombs: 'Bombs incoming', beam: 'His eyes are on you · run', roar: 'Brace', stomp: 'Get out from under his boot', swipe: 'Duck out of his reach', quake: 'Jump the shockwaves', fissure: 'The ground splits toward you · step aside' }[e.act];
             if (say) { pane.toast = say; pane.toastT = 1.8; }
           }
         }
@@ -35947,6 +36571,8 @@ void main() {
       if (L.act === 'stomp' && !L.did) ring(L.tx, L.ty, RH.LEADER_R.stomp);
       for (const o of L.thrown) ring(o.gx, o.gy, o.type === 'bomb' ? RH.LEADER_R.bomb : RH.LEADER_R.throw);
       if (L.beam) { g.fillStyle = '#ff2010'; g.beginPath(); g.arc(L.beam.x * k, L.beam.y * k, 3, 0, TAU); g.fill(); }
+      if (L.quakes) for (const q of L.quakes) { const r = q.t * RH.LEADER_QUAKE.speed; if (r > 0) { g.strokeStyle = 'rgba(255,130,40,.85)'; ring(q.x, q.y, r); } }
+      if (L.fis) { g.strokeStyle = 'rgba(255,60,20,.9)'; g.lineWidth = 3; g.beginPath(); g.moveTo(L.fis.x0 * k, L.fis.y0 * k); g.lineTo((L.fis.x0 + L.fis.ux * L.fis.len) * k, (L.fis.y0 + L.fis.uy * L.fis.len) * k); g.stroke(); }
       // Him: a big dark-red figure mark.
       const x = clamp(L.x * k, -128, 128), y = clamp(L.y * k, -78, 78);
       g.fillStyle = L.act === 'dormant' ? 'rgba(120,90,60,.9)' : '#b01810';
@@ -36859,6 +37485,11 @@ html.touchui .pane .slots div b { top: 9px; }
     let botCount = RH.clamp(Math.floor(Number(store.get('bots', '1'))) || 1, 1, 3);
     // Online: how many seats a room you host has (2 to 4).
     let seats = RH.clamp(Math.floor(Number(store.get('seats', '2'))) || 2, 2, 4);
+    // Threats: the Leader on the Army base and the yard's traps on the Roundhouse, each on or off.
+    // Solo and for a room you host; a guest plays with whatever the host picked.
+    const threats = { leader: store.get('leader', 'on') !== 'off', hazards: store.get('hazards', 'on') !== 'off' };
+    // Online: bots the host has seated in the room's open seats (they sit after the people).
+    let roomBots = 0;
     let game, bots, mode = 'attract', screen = 'menu', overAt = 0, names = ['', ''], botsHeld = false, touchSig = '';
     // Mixed with Math.random so two loads in the same moment still get different matches.
     // Hidden test mode (click the wheel on the menu five times): no damage, endless ammo, every gun laid out.
@@ -36897,7 +37528,8 @@ html.touchui .pane .slots div b { top: 9px; }
       cfg = cfg || {};
       const count = next === '1p' ? 1 + botCount : (next === 'host' || next === 'guest') && cfg.names ? RH.clamp(cfg.names.length, 2, 4) : 2;
       mySeat = next === 'guest' ? RH.clamp(cfg.seat | 0, 1, count - 1) : 0;
-      game = new RH.Game(arena, { seed, toWin: mode === 'attract' ? 99 : RH.toWinFor(count), count, sandbox: sandbox && mode === '1p', chars: cfg.chars });
+      const live = mode === 'attract' ? { leader: true, hazards: true } : mode === 'guest' ? { leader: cfg.leader !== false, hazards: cfg.hazards !== false } : threats;
+      game = new RH.Game(arena, { seed, toWin: mode === 'attract' ? 99 : RH.toWinFor(count), count, sandbox: sandbox && mode === '1p', chars: cfg.chars, leader: live.leader, hazards: live.hazards });
       sandboxTag.hidden = !(sandbox && mode === '1p');
       game.guest = mode === 'guest';
       if (mode === 'attract') bots = [new RH.Bot(game, nav, 0, 'hard', seed + 1), new RH.Bot(game, nav, 1, 'hard', seed + 2)];
@@ -37301,7 +37933,7 @@ html.touchui .pane .slots div b { top: 9px; }
     // thumps the bar, sweeps light across it and pops the wave number.
     const waveEl = $('wave');
     const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
-    const WAVE_ACTS = new Set(['stomp', 'swipe', 'throw', 'roar', 'bombs', 'beam', 'snatch']);
+    const WAVE_ACTS = new Set(['stomp', 'swipe', 'throw', 'roar', 'bombs', 'beam', 'snatch', 'quake', 'fissure']);
     let wave = { key: '', segs: [], num: null, stage: -1, surgeT: 0, w: 0, top: 0 };
     function waveSource() {
       if (game.leaderOn && game.leaderOn()) {
@@ -37518,7 +38150,7 @@ html.touchui .pane .slots div b { top: 9px; }
         if (m.t === 'start') {
           sound.wake();
           setMap(m.map, true, () => {
-            newGame('guest', { names: (Array.isArray(m.names) ? m.names : []).map(cleanName), seat: m.seat | 0, chars: Array.isArray(m.chars) ? m.chars.slice(0, 4) : null });
+            newGame('guest', { names: (Array.isArray(m.names) ? m.names : []).map(cleanName), seat: m.seat | 0, chars: Array.isArray(m.chars) ? m.chars.slice(0, 4) : null, leader: m.leader !== false, hazards: m.hazards !== false });
             show('play');
             lock();
           });
@@ -37560,10 +38192,11 @@ html.touchui .pane .slots div b { top: 9px; }
       if (!link || link.role !== 'host' || hostSeats) return;
       const here = link.guests.filter((g) => g.open).sort((a, b) => a.seat - b.seat);
       const list = [myName].concat(here.map((g) => g.name || 'Guest'));
-      link.send({ t: 'room', names: list, max: link.max }, true);
+      const all = list.concat(botNames(list.length, roomBots));
+      link.send({ t: 'room', names: all, max: hosting ? hosting.seats : link.max }, true);
       renderRoster(list);
       publish();
-      if (here.length >= link.max - 1 && here.every((g) => g.name)) startHosted();
+      if (hosting && list.length + roomBots >= hosting.seats && here.every((g) => g.name)) startHosted();
     }
     // A guest left: before the match its seat opens up again; in a match a bot plays on.
     function guestLeft(seat, why, g) {
@@ -37580,7 +38213,8 @@ html.touchui .pane .slots div b { top: 9px; }
         if (!game.over) { bots[seat] = new RH.Bot(game, nav, seat, difficulty, seed + 20 + seat); game.players[seat].lag = 0; }
         link.send({ t: 'left', seat, name: s.name }, true);
       }
-      if (!hostSeats.some((q, i) => i && q.human)) { toMenu('Everyone else left the match.'); }
+      // Everyone else gone: back to the menu, unless the host filled seats with bots on purpose.
+      if (!hostSeats.some((q, i) => i && (q.human || q.picked))) { toMenu('Everyone else left the match.'); }
     }
 
     // Starts (or restarts) the match with whoever is in the room.
@@ -37591,14 +38225,16 @@ html.touchui .pane .slots div b { top: 9px; }
         // Close the doors, and number the guests 1, 2, 3 in the order they came.
         link.locked = true;
         const here = link.guests.filter((g) => g.open).sort((a, b) => a.seat - b.seat);
-        if (!here.length) return;
+        if (!here.length && !roomBots) return;
         here.forEach((g, i) => { g.seat = i + 1; });
         hostSeats = [{ name: myName, human: true }].concat(here.map((g) => ({ name: g.name || 'Guest', human: true })));
+        // The bots the host seated take the seats after the people.
+        for (const n of botNames(hostSeats.length, Math.min(roomBots, 4 - hostSeats.length))) hostSeats.push({ name: n, human: false, picked: true });
         endHosting();
       }
       const bot = hostSeats.map((s) => !s.human);
       newGame('host', { names: hostSeats.map((s) => s.name), bot });
-      for (const g of link.guests) if (g.open) link.send({ t: 'start', map: mapName, names: hostSeats.map((s) => s.name), seat: g.seat, chars: game.chars }, true, g.seat);
+      for (const g of link.guests) if (g.open) link.send({ t: 'start', map: mapName, names: hostSeats.map((s) => s.name), seat: g.seat, chars: game.chars, leader: threats.leader, hazards: threats.hazards }, true, g.seat);
       show('play');
       lock();
       wide();
@@ -37761,6 +38397,7 @@ html.touchui .pane .slots div b { top: 9px; }
     function setMap(name, quiet, then) {
       if (!layouts[name]) return;
       choose('map', name);
+      if (RH.showThreats) setTimeout(RH.showThreats, 0);
       if (name === mapName) {
         // Already this map, or on its way: run then() once it is in place.
         if (then) { if (waiting) waiting.push(then); else then(); }
@@ -37851,6 +38488,29 @@ html.touchui .pane .slots div b { top: 9px; }
     for (const b of document.querySelectorAll('[data-seats]')) b.addEventListener('click', () => { seats = Number(b.dataset.seats); store.set('seats', String(seats)); choose('seats', String(seats)); });
     choose('bots', String(botCount));
     choose('seats', String(seats));
+    // Threats: every switch for one threat (the menu's and the lobby's) shows the same; the one the chosen
+    // map does not have dims, and says so.
+    const THREAT_MAP = { leader: 'base', hazards: 'roundhouse' };
+    const THREAT_NAME = { leader: 'Army base', hazards: 'Roundhouse' };
+    function showThreats() {
+      for (const b of document.querySelectorAll('[data-threat]')) {
+        const k = b.dataset.threat, here = THREAT_MAP[k] === mapName;
+        b.setAttribute('aria-pressed', String(threats[k]));
+        b.classList.toggle('na', !here);
+        b.dataset.note = here ? '' : `Only on the ${THREAT_NAME[k]}`;
+        if (!b.dataset.tip) b.dataset.tip = b.title;
+        b.title = (threats[k] ? 'On · ' : 'Off · ') + b.dataset.tip + (here ? '' : ` (only on the ${THREAT_NAME[k]})`);
+      }
+    }
+    for (const b of document.querySelectorAll('[data-threat]')) b.addEventListener('click', () => {
+      const k = b.dataset.threat;
+      threats[k] = !threats[k];
+      store.set(k, threats[k] ? 'on' : 'off');
+      showThreats();
+      // The match behind the menu is a showcase: it keeps them. A paused solo match keeps its own.
+    });
+    RH.showThreats = showThreats;
+    showThreats();
     botsNote();
     choose('skill', difficulty);
     // Look speed: fine steps and the number beside the slider, so a setting can be found again.
@@ -37992,7 +38652,7 @@ html.touchui .pane .slots div b { top: 9px; }
     const lobby = RH.Lobby ? new RH.Lobby() : null;
     function publish() {
       if (!lobby) return;
-      const n = hosting && link && link.role === 'host' ? 1 + link.guests.filter((g) => g.open).length : 1;
+      const n = hosting && link && link.role === 'host' ? 1 + link.guests.filter((g) => g.open).length + roomBots : 1;
       lobby.set(hosting ? { name: myName, code: hosting.code, map: mapName, open: n < hosting.seats, at: hosting.at, n, max: hosting.seats } : { name: myName });
     }
     function endHosting() {
@@ -38003,10 +38663,26 @@ html.touchui .pane .slots div b { top: 9px; }
       $('netactions').hidden = false;
     }
     // The waiting room: who is in so far, and a Start button once there are two.
+    // People first, then the host's bots, then the open seats: each open seat can take a bot, each bot be sent away.
+    const botNames = (from, n) => Array.from({ length: Math.max(0, n) }, (_, i) => `Bot ${from + i + 1}`);
+    const icon = (id, cls) => {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+      use.setAttribute('href', '#' + id);
+      svg.appendChild(use);
+      svg.setAttribute('aria-hidden', 'true');
+      if (cls) svg.setAttribute('class', cls);
+      return svg;
+    };
+    let rosterList = null;
     function renderRoster(list) {
       if (!hosting) return;
-      const here = list || [myName];
-      $('roomtitle').textContent = here.length < 2 ? 'Waiting for players' : `${here.length} of ${hosting.seats} here`;
+      const here = (rosterList = list || rosterList || [myName]);
+      // Never more bots than there are seats left over.
+      roomBots = RH.clamp(roomBots, 0, hosting.seats - here.length);
+      if (link && link.role === 'host') link.max = hosting.seats - roomBots;
+      const bots = botNames(here.length, roomBots), filled = here.length + bots.length;
+      $('roomtitle').textContent = filled < 2 ? 'Waiting for players' : `${filled} of ${hosting.seats} here`;
       const ul = $('roster');
       ul.textContent = '';
       for (let i = 0; i < hosting.seats; i++) {
@@ -38015,13 +38691,38 @@ html.touchui .pane .slots div b { top: 9px; }
         dot.style.background = `var(--p${i + 1})`;
         li.appendChild(dot);
         const name = document.createElement('span');
-        name.textContent = i < here.length ? here[i] + (i === 0 ? ' (you)' : '') : 'Open seat';
-        if (i >= here.length) li.className = 'free';
+        name.className = 'who';
+        const btn = (cls, label, aria, fn) => {
+          const b = document.createElement('button');
+          b.type = 'button'; b.className = 'seatbtn ' + cls; b.setAttribute('aria-label', aria);
+          if (cls === 'add') b.appendChild(icon('i-bot'));
+          b.append(label);
+          b.addEventListener('click', fn);
+          return b;
+        };
+        if (i < here.length) name.textContent = here[i] + (i === 0 ? ' (you)' : '');
+        else if (i < filled) {
+          li.className = 'bot';
+          li.appendChild(icon('i-bot', 'ico'));
+          name.textContent = bots[i - here.length];
+          li.appendChild(name);
+          li.appendChild(btn('rm', '✕', `Remove ${bots[i - here.length]}`, () => setRoomBots(roomBots - 1)));
+          ul.appendChild(li);
+          continue;
+        } else { name.textContent = 'Open seat'; li.className = 'free'; }
         li.appendChild(name);
+        if (i >= filled) li.appendChild(btn('add', 'Add bot', 'Fill this seat with a bot', () => setRoomBots(roomBots + 1)));
         ul.appendChild(li);
       }
-      $('startnow').disabled = here.length < 2;
+      $('startnow').disabled = filled < 2;
       $('startnow').hidden = hosting.seats < 3;
+    }
+    function setRoomBots(n) {
+      if (!hosting) return;
+      roomBots = n;
+      renderRoster();
+      roomChanged();
+      publish();
     }
 
     const netMsg = (t) => { $('netmsg').textContent = t; };
@@ -38122,6 +38823,7 @@ html.touchui .pane .slots div b { top: 9px; }
       l.host((code) => {
         if (link !== l) return;
         hosting = { code, at: Date.now(), seats };
+        roomBots = 0;
         publish();
         renderRoster([myName]);
         $('room').textContent = code;

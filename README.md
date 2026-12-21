@@ -16,6 +16,12 @@ It is one web page: open `index.html` in a browser.
   - The host picks the map and how many **Players** the room has (2, 3 or 4). The room shows who has joined and starts by
     itself when it is full; with three or four seats the host can also press **Start now** once two are in.
     The room list shows how many seats are taken (for example 2/4).
+  - **Bots online**: every open seat in your room has an **Add bot** button (the little robot); a bot's seat has a ✕ to
+    empty it again. Bots count towards a full room, so two friends and two bots in a room of four start at once.
+    If every person leaves a match with bots the host seated, the host plays on against the bots.
+  - **Threats**: the **Leader** (the statue on the Army base) and the **Yard** (the Roundhouse's slates, steam, handcars,
+    hooks and hungry crates) each have a switch, on the start screen for solo and in the lobby for the room you host.
+    Struck through is off. The one the chosen map does not have is dimmed but still remembered. Guests play with the host's pick.
   - Online games cannot be paused. If a guest leaves mid-match a bot takes their seat and the game goes on; if the host
     leaves, or everyone but the host does, the others go back to the menu.
   - A death to the building, the Leader or your own blast gives the point to whoever hurt you last in the previous 8 seconds;
@@ -45,6 +51,9 @@ lying down, Space just gets you back on your feet. A jump goes about 80 up (2 m)
 to that height: crates, coal heaps, earth banks, cars, boat hulls, tall dunes, counters and wardrobes. Taller things
 (walls, containers, hesco barriers, machines) stop you from the side, but whatever you come down onto from above you
 can stand on: wall tops, containers, the pier deck, roofs. Dash works from a crouch (it brings you up) but not lying down.
+**Dash** goes the way your keys point (straight ahead with none): it comes up to speed over a few hundredths of a second,
+holds, and hands back to a run that keeps a little of the push, and the keys can bend it round a corner while it lasts.
+The view leans into a sideways dash and widens most going forward; the gun trails the push instead of tipping over.
 Under something low you only get up as far as fits. The eye, the shots and the hitboxes all follow the body down.
 Every change is animated and varies: a crouch is a low squat or down on one knee, getting down to the floor goes
 hand first, via both knees or as a quick drop, getting up is a push-up or knees first; lying flat one leg is often
@@ -84,6 +93,10 @@ What lies on the weapon spots follows a loot rotation that runs in the backgroun
 
 The middle of the map leans towards the strong stuff. Medkits and the Knol stay where they are.
 
+- **Balance**: the SMG hits about an eighth harder than it did (a body takes nine rounds, not ten). The guns that made
+  one-shot kills easy hit a little softer: the shotgun (a full point-blank pump leaves a sliver), the rifle (a headshot
+  leaves a sliver), the ray gun, the Skeleton Gun, the launcher and Knol (a direct hit still kills; the blast alone
+  no longer does) and Karel (a long cry still kills, but it takes longer to draw).
 - **AR** (core): a plain full-auto carbine, 30 rounds. Between the SMG and the rifle: harder-hitting and tighter
   down the sights than the SMG, with a climb you can learn.
 - **Stay Connected** (rare, gold): two linked pistols with live eyeballs in glass tanks, firing eyeballs in turn.
@@ -91,6 +104,9 @@ The middle of the map leans towards the strong stuff. Medkits and the Knol stay 
   runs between you, your eyeballs bend towards them, and every third connected hit stuns them.
 - **Yaraskyeet** (rare, blue): a wolf-headed cannon. Wind it up (the ears fold, the jaws open) and it howls down a
   cone in front of you: whoever is in it is thrown high across the map and lands stunned. Three howls, 2.6 s apart.
+  Aim it at the ground at your feet with nobody in the cone and it throws you yourself to the far side, unhurt and on
+  your feet. On the Army base it can throw the Leader too, once a minute: he cartwheels through the sky, crashes flat on
+  his back (mind where he lands) and hauls himself up again.
 - **Fles-Beng**: a swing-top bottle full of glowing powder. Lob it: it glances off one wall and bursts on the floor,
   a player or a second wall into a white flash. Everyone who sees it is blinded and reels, you too if too close,
   and the glare hangs there a moment. No fire, no damage.
@@ -115,7 +131,7 @@ The middle of the map leans towards the strong stuff. Medkits and the Knol stay 
   The soul grows back as its wisps spiral in. Left alone, it fidgets: the skull turns to look at you and clacks its jaw,
   the ribs and fingers drum, the loose bones whip round in a ring, or the vertebrae roll one by one. Empty, the eyes go
   dark, the jaw hangs and the loose bones sink.
-  It fires a howling green ghost skull, fast and hard (70 damage, so a headshot kills outright; eight shots, semi-automatic: one per click, at most one every 0.75 s; holding the trigger or spamming clicks fires no faster).
+  It fires a howling green ghost skull, fast and hard (58 damage, so a headshot all but kills; eight shots, semi-automatic: one per click, at most one every 0.75 s; holding the trigger or spamming clicks fires no faster).
   A hit that does not kill strips the target to the bone for about 3.2 s: the skeleton rattles on its feet, falls into a
   heap of loose bones, twitches, then pulls itself back together from the feet up, bones spiralling into place and the
   skull hopping on last, and the flesh comes back in a green flash. While they are bones they can do nothing, and nothing
@@ -124,8 +140,8 @@ The middle of the map leans towards the strong stuff. Medkits and the Knol stay 
 - **Karel** (rare, yellow): a cel-shaded cartoon seagull held by its legs, beak wide open. Hold the trigger and it
   draws breath: the chest puffs, the neck stretches, the beak trembles open and fat 3D letters push out of it, one more
   A every half second, up to 15 seconds. Let go and it screams the word out as a row of chunky, bevelled cartoon letters,
-  `KAAAAH!!`: the more A's, the bigger the word and the harder it hits (23 damage for a tap, a one-shot kill after about
-  5.5 seconds, and a long cry knocks the target back). The word hits as wide as it is drawn, but not through a wall. A word that hits bursts apart;
+  `KAAAAH!!`: the more A's, the bigger the word and the harder it hits (17 damage for a tap, a one-shot kill after about
+  8.5 seconds, and a long cry knocks the target back). The word hits as wide as it is drawn, but not through a wall. A word that hits bursts apart;
   a word that misses drops to the floor and lies there flapping like a stranded bird for 7 seconds: anyone but the one who
   screamed it who steps on or brushes the letters (the row stops at a wall) takes small, quick nips (2 damage every 0.12 s). Six cries.
 - **Smile Dog** (rare special, sick orange-red): not a weapon and it takes no slot. Walk over it and a husky with a
@@ -207,7 +223,16 @@ Machines that are destroyed burn out and come back on their spot after a while.
 
 ### The Leader
 
-The bronze dictator in the middle of the base is not just scenery. For the first 40 seconds he stays on his plinth, only his head turning to follow whoever is leading. Then he tears free, steps down and hunts the players across the map: every footfall crushes and shoves, he stomps on red warning rings, backhands anyone in reach, lifts jets and tanks and hurls them, snatches low-flying jets out of the sky (the pilot ejects), lobs bombs, roars a shockwave and sweeps a burning beam from his eyes. He gets angrier over the match. A kill by the Leader counts as an own goal, as with the roundhouse.
+The bronze dictator in the middle of the base is not just scenery. For the first 40 seconds he stays on his plinth, only his head turning to follow whoever is leading. Then he tears free, steps down and hunts the players across the map: every footfall crushes and shoves, he stomps on red warning rings, backhands anyone in reach, lifts jets and tanks and hurls them, snatches low-flying jets out of the sky (the pilot ejects), lobs bombs, roars a shockwave and sweeps a burning beam from his eyes. He gets angrier over the match, in four waves (the bar under the score): **I** stomps, backhands, snatches and throws;
+**II** adds the roar and the bombs; **III** the burning gaze; **IV** two blows of its own: the **quake** (he crouches, hops
+and lands, and three shockwaves race out over the ground: jump as a front reaches you and it passes underneath) and the
+**fissure** (a fist into the ground, and a line of eruptions tears toward you along a glowing red line: step off it).
+His blows hurt a good deal less early on (about 55% in the first wave) and build to full strength by the end of the
+fourth. A kill by the Leader counts as an own goal, as with the roundhouse.
+
+He wakes with a real jump: the bronze cracks, he loads his legs into a deep crouch with his arms swung back, launches
+off the front of the plinth, tucks his legs in the air and drops fast under heavy gravity, then lands deep in his knees
+with his fists by the ground (the whole base shakes) and slowly rises out of it.
 
 He never stands quite still: on the plinth he breathes, shifts his weight, glances about and sheds grit off the bronze; on the move he cracks his neck and rolls his shoulders, and between blows he picks a beat, weighted by his mood and never the one he just did: he scans the base, jabs a finger at you, salutes, strikes a pose, beats his chest, laughs, crouches to peer at you, fakes a stomp or a throw, spins round at an explosion, swats at a passing jet, hops and lands so the whole base shakes, kicks a crate or an empty machine aside, or stumbles and catches himself. Every blow comes in two or three variations, with either hand or foot where that matters, wound up, overshot and followed through.
 

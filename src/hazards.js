@@ -25,7 +25,7 @@
   const P = Game.prototype;
 
   // Only the roundhouse theme haunts; other maps (the beach) keep still.
-  P.hazardsOn = function () { return (this.arena.theme || 'roundhouse') === 'roundhouse' && !!this.arena.turntable; };
+  P.hazardsOn = function () { return !this.noHazards && (this.arena.theme || 'roundhouse') === 'roundhouse' && !!this.arena.turntable; };
 
   // Fixed layout of the hazards, worked out from the map alone (no dice), so the guest can
   // build the same thing and only needs the moving parts sent.

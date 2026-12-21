@@ -78,18 +78,31 @@
   const origEngines = S.engines;
   S.engines = function (game, ids, width, running) {
     origEngines.call(this, game, ids, width, running);
-    if (!this.ctx || !game || !game.vehicles) return;
-    const t = this.ctx.currentTime;
-    const ear = ids.length === 1 ? game.players[ids[0]] : null;
+    if (!this.ctx) return;
     this.vehVoices = this.vehVoices || new Map();
+    // A new match, another map or no machines at all: every engine still sounding from before stops at once
+    // (a crashed jet's voice used to hang on into the menu, the lobby and the next match).
+    if (!game || !game.vehicles || game !== this.vehGame) {
+      for (const voice of this.vehVoices.values()) this.vehStopVoice(voice);
+      this.vehVoices.clear();
+      if (this.vehTone) this.vehTone.g.gain.value = 0;
+      if (this.vehWarn) { this.vehWarn.g.gain.value = 0; this.vehWarn.am.gain.value = 0; }
+      this.vehGame = game && game.vehicles ? game : null;
+      if (!this.vehGame) return;
+    }
+    const t = this.ctx.currentTime, now = game.time;
+    const ear = ids.length === 1 ? game.players[ids[0]] : null;
     const live = new Set();
     for (const v of game.vehicles) {
-      // Which machines are running: driven ones, a drone in the air, a jet spooling down.
+      // Which machines are running: driven ones, and for a few seconds after the driver is gone (out,
+      // ejected, dead) a drone's rotors or a jet spooling down. Wrecked or left alone: silent.
       const k = v.kind;
-      const running2 = this.on && running && ids.length > 0 && v.alive && (v.driver >= 0 || (k === 'drone' && (v.rotor || 0) > 0.05) || (k === 'jet' && (v.throttle || 0) > 0.02));
+      if (v.driver >= 0 && v.alive) v.soundT = now;
+      const spool = v.soundT !== undefined && now - v.soundT < 3 && now >= v.soundT;
+      const running2 = this.on && running && ids.length > 0 && v.alive && (v.driver >= 0 || (spool && ((k === 'drone' && (v.rotor || 0) > 0.05) || (k === 'jet' && (v.throttle || 0) > 0.02))));
       let voice = this.vehVoices.get(v.id);
       if (!running2) {
-        if (voice) { voice.vol.gain.setTargetAtTime(0, t, 0.25); voice.idle = (voice.idle || 0) + 1; if (voice.idle > 120) { this.vehStopVoice(voice); this.vehVoices.delete(v.id); } }
+        if (voice) { voice.vol.gain.setTargetAtTime(0, t, v.alive ? 0.25 : 0.06); voice.idle = (voice.idle || 0) + 1; if (voice.idle > 90) { this.vehStopVoice(voice); this.vehVoices.delete(v.id); } }
         continue;
       }
       if (!voice || voice.kind !== k) { if (voice) this.vehStopVoice(voice); voice = this.vehVoice(k); this.vehVoices.set(v.id, voice); }

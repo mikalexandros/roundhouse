@@ -96,8 +96,10 @@
     d.vz = p.vz || 0;
     const dash = p.dashT > 0 ? 1 : 0;
     d.dash = dash;
-    d.lean = clamp(fwd, -1, 1.4) * 0.22 + dash * 0.22 * Math.sign(fwd || 1);
-    d.roll = clamp(side, -1.4, 1.4) * 0.07;
+    // A dash leans the body the way it goes: forward into it, back from it, sideways over the leading leg.
+    const dF = dash && speed > 0.05 ? fwd / speed : 0, dS = dash && speed > 0.05 ? side / speed : 0;
+    d.lean = clamp(fwd, -1, 1.4) * 0.22 * (dash ? 0.4 : 1) + dash * 0.24 * dF;
+    d.roll = clamp(side, -1.4, 1.4) * 0.07 * (dash ? 0.5 : 1) + dash * 0.1 * dS;
     d.ads = p.ads || 0;
     d.recoil = p.recoil || 0;
     const type = RH.heldType ? RH.heldType(p) : 'pistol';

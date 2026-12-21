@@ -675,6 +675,7 @@
 
     reset() {
       this.fx.clear();
+      if (this.leader && this.leader.home) this.leader.home();
       if (this.boneView) this.boneView.clear();
       for (const p of this.pickups.values()) this.dropPickup(p);
       this.pickups.clear();
@@ -975,7 +976,21 @@
       const fwd = (p.vx * Math.cos(aim) + p.vy * Math.sin(aim)) / RH.SPEED;
       eye.tilt = follow(eye.tilt, p.dashT > 0 ? 0 : RH.clamp(lat, -1.2, 1.2), 8, dt);
       eye.fwd = follow(eye.fwd, p.dashT > 0 ? 0 : RH.clamp(fwd, -1.2, 1.2), 6, dt);
-      eye.dash = follow(eye.dash, p.alive && p.dashT > 0 ? 1 : 0, p.dashT > 0 ? 24 : 7, dt);
+      eye.dash = follow(eye.dash, p.alive && p.dashT > 0 ? 1 : 0, p.dashT > 0 ? 26 : 6, dt);
+      // Which way the dash goes, against the sights: forward/back (dashF) and sideways (dashS, the same
+      // sense as the strafe lean). The gun and the view answer that way instead of always tipping one side.
+      if (p.alive && p.dashT > 0) {
+        const dl = RH.hypot(p.dashX || 0, p.dashY || 0) || 1;
+        const dF = ((p.dashX || 0) * Math.cos(aim) + (p.dashY || 0) * Math.sin(aim)) / dl;
+        const dS = (-(p.dashX || 0) * Math.sin(aim) + (p.dashY || 0) * Math.cos(aim)) / dl;
+        eye.dashF = follow(eye.dashF || 0, dF, 30, dt); eye.dashS = follow(eye.dashS || 0, dS, 30, dt);
+        // The first frame of a dash: the view ducks into it and the head is pulled back by the push.
+        if (!eye.dashOn) { shove(eye.cl, -0.012); shove(eye.cp, -0.006 - 0.008 * Math.max(0, dF)); shove(eye.cr, -0.02 * dS); shove(eye.vb, -0.012); }
+        eye.dashOn = true;
+      } else if (eye.dashOn) {
+        // Coming out of it the weight settles forward.
+        eye.dashOn = false; shove(eye.cp, 0.005 * Math.max(0, eye.dashF || 0)); shove(eye.cr, 0.012 * (eye.dashS || 0));
+      }
       eye.air = follow(eye.air, p.ground ? 0 : RH.clamp(-p.vz / JUMP_SPEED, -1, 1), 8, dt);
       if (!p.ground) eye.fallV = Math.min(eye.fallV || 0, p.vz); else if (!eye.landed) eye.fallV = 0;
       if (eye.jumped) { shove(eye.vb, -0.016); shove(eye.vr, -0.05); eye.jumped = 0; }
@@ -1051,19 +1066,22 @@
       const hipX = small ? 0.14 : 0.17, hipY = small ? -0.15 : -0.165, hipZ = small ? -0.52 : -0.5;
       // The sight line runs through the middle of the screen for every gun.
       const adsY = -gun.sight, adsZ = ADS[vt].z;
-      const dash = eye.dash * (1 - a);
+      const dash = eye.dash * (1 - a), dF = eye.dashF || 0, dS = eye.dashS || 0;
+      // Dash: forward pulls the gun in and down, back pushes it out, sideways it trails and leans the other way.
+      const dkx = -0.034 * dS * dash, dky = -0.024 * dash, dkz = (dF > 0 ? 0.04 : 0.022) * dF * dash;
+      const dkp = -0.07 * dash - 0.05 * Math.max(0, dF) * dash, dkyw = 0.06 * dS * dash, dkr = -0.17 * dS * dash;
       // Crawling: the gun is pushed forward and drawn back with each pull of the elbows, and rocks.
       const cph = Math.PI * 2 * (p.stride || 0), crw = (eye.crawl || 0) * (1 - a * 0.6), pr = eye.prone || 0;
       const lw0 = 0.012 * Math.sin(cph) * crw, lw1 = -0.008 * Math.abs(Math.cos(cph)) * crw - 0.008 * pr, lw2 = 0.02 * Math.cos(cph) * crw;
       const lw5 = 0.05 * Math.sin(cph) * crw + 0.035 * pr * (1 - a);
       eye.rig.position.set(
-        hipX * (1 - a) + (eye.sx.x + 0.009 * amp * sway - eye.tilt * 0.007 + 0.0012 * br2 * still) * loose + an[0] + lw0 + eye.kx.x + 0.04 * low - 0.03 * dash,
-        hipY + (adsY - hipY) * a - 0.012 * arc + (eye.sy.x - 0.011 * amp * dipY + 0.0022 * br * still + eye.air * 0.012 + eye.vb.x) * loose + an[1] + lw1 + eye.ky.x - 0.26 * low - 0.04 * dash,
-        hipZ + (adsZ - hipZ) * a + (eye.fwd * 0.012 + 0.004 * amp * dipY) * loose + an[2] + lw2 + eye.kz.x + 0.03 * low + 0.03 * dash);
+        hipX * (1 - a) + (eye.sx.x + 0.009 * amp * sway - eye.tilt * 0.007 + 0.0012 * br2 * still) * loose + an[0] + lw0 + eye.kx.x + 0.04 * low + dkx,
+        hipY + (adsY - hipY) * a - 0.012 * arc + (eye.sy.x - 0.011 * amp * dipY + 0.0022 * br * still + eye.air * 0.012 + eye.vb.x) * loose + an[1] + lw1 + eye.ky.x - 0.26 * low + dky,
+        hipZ + (adsZ - hipZ) * a + (eye.fwd * 0.012 + 0.004 * amp * dipY) * loose + an[2] + lw2 + eye.kz.x + 0.03 * low + dkz);
       eye.rig.rotation.set(
-        0.02 * (1 - a) + (eye.sy.x * 1.4 + eye.vr.x + eye.air * 0.03 + 0.004 * br2 * still - 0.012 * amp * dipY) * loose + an[3] + eye.kp.x - 0.85 * low - 0.16 * dash,
-        0.11 * (1 - a) + (eye.sx.x * 1.6 + 0.008 * amp * sway) * loose + an[4] + eye.kyw.x + 0.1 * dash,
-        (eye.sx.x * 1.8 + 0.014 * amp * sway - eye.tilt * 0.05) * loose + an[5] + lw5 + eye.kr.x + 0.06 * arc + 0.35 * low + 0.42 * dash);
+        0.02 * (1 - a) + (eye.sy.x * 1.4 + eye.vr.x + eye.air * 0.03 + 0.004 * br2 * still - 0.012 * amp * dipY) * loose + an[3] + eye.kp.x - 0.85 * low + dkp,
+        0.11 * (1 - a) + (eye.sx.x * 1.6 + 0.008 * amp * sway) * loose + an[4] + eye.kyw.x + dkyw,
+        (eye.sx.x * 1.8 + 0.014 * amp * sway - eye.tilt * 0.05) * loose + an[5] + lw5 + eye.kr.x + 0.06 * arc + 0.35 * low + dkr);
       if (eye.brassDue) { eye.brassDue = 0; if (p.alive && BRASS[vt]) this.ejectBrass(eye, vt, gun, a); }
       this.stepBrass(eye, dt);
       // The arms drop out of the sight picture when aiming; hands follow the reload.
@@ -1132,7 +1150,8 @@
       if (p.alive) {
         eye.deadT = 0;
         eye.yaw = -aim - Math.PI / 2;
-        eye.roll = follow(eye.roll, -RH.clamp(lat, -1.5, 1.5) * 0.012, 10, dt);
+        // Strafing tips the view a touch; a sideways dash leans it into the dash, then rights it.
+        eye.roll = follow(eye.roll, -RH.clamp(lat, -1.5, 1.5) * 0.012 - (eye.dashS || 0) * (eye.dash || 0) * 0.028, p.dashT > 0 ? 18 : 10, dt);
         // A scoped rifle breathes a little.
         const sc = eye.scopeZ;
         const bx = (Math.sin(t * 0.9) * 0.0006 + Math.sin(t * 2.3) * 0.00015) * sc;
@@ -1200,7 +1219,8 @@
         cam.rotation.set(-0.08 * k, eye.yaw, 0.32 * k);
       }
       const rush = p.alive && p.dashT > 0, flying = p.alive && p.flyT > 0;
-      eye.fov = follow(eye.fov, flying ? 22 : rush ? 11 : 0, rush || flying ? 16 : 7, dt);
+      // A dash widens the view, most going forward, a little going back or sideways.
+      eye.fov = follow(eye.fov, flying ? 22 : rush ? 5 + 8 * Math.max(0, eye.dashF || 0) : 0, flying ? 16 : rush ? 22 : 6, dt);
     }
 
     // How far a third-person camera may go from (ox, oy, oz) towards (tx, ty, tz), as a fraction,
