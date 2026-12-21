@@ -85,7 +85,7 @@
     if (!game || !game.vehicles || game !== this.vehGame) {
       for (const voice of this.vehVoices.values()) this.vehStopVoice(voice);
       this.vehVoices.clear();
-      if (this.vehTone) this.vehTone.g.gain.value = 0;
+      if (this.vehTone) { this.vehTone.g.gain.value = 0; this.vehTone.am.gain.value = 0; }
       if (this.vehWarn) { this.vehWarn.g.gain.value = 0; this.vehWarn.am.gain.value = 0; }
       this.vehGame = game && game.vehicles ? game : null;
       if (!this.vehGame) return;
@@ -171,7 +171,8 @@
       const seek = jet && jet.missiles > 0 && !jet.ground ? (jet.lock >= 0 ? RH.clamp(jet.lockT / 1.1, 0, 1) : 0.0) : -1;
       if (seek >= 1) { tone.o.frequency.setTargetAtTime(1600, t, 0.01); tone.g.gain.setTargetAtTime(this.on ? 0.05 : 0, t, 0.02); tone.am.gain.setTargetAtTime(0, t, 0.02); }
       else if (seek > 0) { tone.o.frequency.setTargetAtTime(800 + seek * 400, t, 0.05); tone.g.gain.setTargetAtTime(this.on ? 0.035 : 0, t, 0.05); tone.lfo.frequency.setTargetAtTime(6 + seek * 10, t, 0.05); tone.am.gain.setTargetAtTime(0.035, t, 0.05); }
-      else tone.g.gain.setTargetAtTime(0, t, 0.03);
+      // Off means off: the pulse (am) drives the gain too, and left on it kept beeping after a crash.
+      else { tone.g.gain.setTargetAtTime(0, t, 0.03); tone.am.gain.setTargetAtTime(0, t, 0.03); }
       const warn = this.vehWarn || (this.vehWarn = this.vehToneVoice());
       if (incoming && this.on) { warn.o.frequency.setTargetAtTime(1100, t, 0.01); warn.lfo.frequency.setTargetAtTime(9, t, 0.02); warn.am.gain.setTargetAtTime(0.06, t, 0.02); warn.g.gain.setTargetAtTime(0.06, t, 0.02); }
       else warn.g.gain.setTargetAtTime(0, t, 0.02), warn.am.gain.setTargetAtTime(0, t, 0.02);

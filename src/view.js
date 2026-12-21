@@ -341,6 +341,8 @@
       // The roundhouse's moving hazards (src/haunt.js); the beach has none.
       // Skeleton Gun victims (src/bones.js).
       this.boneView = RH.BoneView ? new RH.BoneView(THREE, this.scene, this.world.kit, this.fx) : null;
+      // Jetpacks on the fighters' backs, their flames and smoke (src/jetpack.js).
+      this.jetView = RH.jetpack ? new RH.jetpack.JetView(THREE, this.scene, this.world.kit) : null;
       // Tanks, jets, drones and launchers (src/vehview.js), on maps that have them.
       this.veh = RH.VehView && arena.vehicles && arena.vehicles.length ? new RH.VehView(THREE, this.scene, this.world.kit, this.fx, arena, this.world) : null;
       this.far = this.veh ? this.veh.far : 400;
@@ -677,6 +679,7 @@
       this.fx.clear();
       if (this.leader && this.leader.home) this.leader.home();
       if (this.boneView) this.boneView.clear();
+      if (this.jetView) this.jetView.clear();
       for (const p of this.pickups.values()) this.dropPickup(p);
       this.pickups.clear();
       for (const f of this.fighters) f.revive();
@@ -702,8 +705,16 @@
           this.scene.add(p.root);
           this.pickups.set(k.id, p);
         }
-        p.root.position.set(k.x * M, 0, k.y * M);
+        p.root.position.set(k.x * M, (k.z || 0) * M, k.y * M);
         const on = k.active;
+        // A sky spot sends a beam up, so it can be found from the ground.
+        if (k.sky && !p.beam) {
+          const THREE = this.THREE;
+          p.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.22, 9, 10, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(RH.ITEM_COLOR[k.item] || '#ffd27a'), transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide }));
+          p.beam.position.y = 4.6;
+          p.root.add(p.beam);
+        }
+        if (p.beam) { p.beam.visible = on && !!k.sky; p.beam.material.opacity = 0.16 + 0.08 * Math.sin(this.time * 3 + k.id); }
         p.spin.visible = p.halo.visible = p.tag.visible = on;
         p.ringMat.opacity = on ? 0.9 : 0.28;
         p.fill.scale.setScalar(on ? 1 : Math.max(0.02, 1 - k.timer / (k.wait || RH.RESPAWN[k.item] || 10)));
@@ -1422,6 +1433,7 @@
         f.pose(p, dt, game.floorBelow(p.x, p.y), game);
       });
       if (this.boneView) this.boneView.update(game, this.fighters, dt);
+      if (this.jetView) this.jetView.update(game, this.fighters, this.time, dt);
       this.drawHitboxes(game);
       this.syncPickups(game, dt);
 

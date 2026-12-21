@@ -63,6 +63,13 @@
 .pane .boost b { color: #b48cff; margin-right: 6px; text-shadow: 0 0 6px #b48cff; }
 .pane .boost.on { opacity: 1; transform: none; }
 .pane.narrow .boost { bottom: 130px; }
+.pane .jet { zoom: var(--hs, 1); position: absolute; right: calc(12px + var(--ix, 0px)); bottom: 178px; width: 150px; padding: 4px 8px 6px; background: var(--iron); border-bottom: 2px solid #ff8a2a; color: #ffe6cc; font: 700 13px/1 var(--ui); letter-spacing: .06em; text-transform: uppercase; pointer-events: none; opacity: 0; transition: opacity .15s; }
+.pane .jet.on { opacity: 1; }
+.pane .jet b { color: #ff8a2a; margin-right: 6px; }
+.pane .jet i { display: block; height: 4px; margin-top: 4px; background: #3a2a20; }
+.pane .jet u { display: block; height: 100%; background: linear-gradient(90deg, #ff4a1a, #ffc23a); }
+.pane .jet.burn u { box-shadow: 0 0 6px #ff8a2a; }
+.pane.narrow .jet { bottom: 158px; }
 `;
   let styled = false;
   function addStyle() {
@@ -192,6 +199,11 @@
         const boost = el('boost', node);
         el('', boost, 'b').textContent = '⇈';
         el('', boost, 'span').textContent = 'Spring Boots · air jump';
+        // Jetpack: the fuel left, burning while Space is held in the air.
+        const jet = el('jet', node);
+        el('', jet, 'b').textContent = '▲';
+        const jetTxt = el('', jet, 'span');
+        const jetFill = el('', el('', jet, 'i'), 'u');
         const slotEls = [0, 1].map((i) => {
           const d = el('', slots);
           el('', d, 'b').textContent = String(i + 1);
@@ -201,7 +213,7 @@
         });
         return {
           id: info.id, name: info.name, swapKey: info.swapKey, switchKey: info.switchKey, switchNote: info.switchNote, touch: !!info.touch, useHint: false, scope, reserve, chip, node, vig, blind, stun, disco, danceTag, xray, boneTag, cross, mark, arcs: [], arcRoot: arcs, nums, numbers: [], map, g: map.getContext('2d'), banner, bannerTop, bannerSub, prompt, hpn, bar, dash, count, gun, hurt: 0, markT: 0, bannerT: 0, toast: '', toastT: 0,
-          ammo, reloadBar, feed, slotEls, boost, lastSwitch: -9, lines: [], markDur: 0.2, markKind: '', gap: 8, kick: 0, hot: 0, state: {},
+          ammo, reloadBar, feed, slotEls, boost, jet, jetTxt, jetFill, lastSwitch: -9, lines: [], markDur: 0.2, markKind: '', gap: 8, kick: 0, hot: 0, state: {},
         };
       });
     }
@@ -296,7 +308,7 @@
             else if (e.by === pane.id) this.banner(pane, e.self ? 'Free point' : 'Kill', e.head ? 'Headshot' : weapon, 1.4);
           } else if (e.type === 'pickup' && e.id === pane.id) {
             const mine = game.players[pane.id], inHand = mine.weapon && mine.weapon.type === e.item;
-            pane.toast = e.item === 'smile' ? `${RH.LABEL.smile}  ·  at heel 40s` : e.item === 'boots' ? `${RH.LABEL.boots}  ·  jump again in the air` : e.item === 'medkit' || inHand ? RH.LABEL[e.item] : `${RH.LABEL[e.item]}  ·  ${pane.switchNote || pane.switchKey + ' / wheel to switch'}`;
+            pane.toast = e.item === 'smile' ? `${RH.LABEL.smile}  ·  at heel 40s` : e.item === 'boots' ? `${RH.LABEL.boots}  ·  jump again in the air` : e.item === 'jetpack' ? `${RH.LABEL.jetpack}  ·  hold jump in the air` : e.item === 'medkit' || inHand ? RH.LABEL[e.item] : `${RH.LABEL[e.item]}  ·  ${pane.switchNote || pane.switchKey + ' / wheel to switch'}`;
             pane.toastT = inHand ? 1.1 : 2.2;
           } else if (e.type === 'knolhit' && e.id === pane.id) {
             pane.toast = 'Blast landed  ·  recharge 5s';
@@ -398,6 +410,14 @@
           s.d.classList.toggle('on', me.active === i);
         });
         pane.boost.classList.toggle('on', !!(me.alive && me.boost > 0));
+        const jetOn = !!(me.alive && me.jet > 0);
+        pane.jet.classList.toggle('on', jetOn);
+        pane.jet.classList.toggle('burn', !!me.jetOn);
+        if (jetOn) {
+          const left = Math.ceil(me.jet);
+          if (pane.jetLeft !== left) { pane.jetLeft = left; pane.jetTxt.textContent = `Jetpack ${left}s`; }
+          pane.jetFill.style.width = (RH.clamp(me.jet / (RH.JET_FUEL || 30), 0, 1) * 100).toFixed(1) + '%';
+        }
         if (me.switchAt !== pane.lastSwitch) {
           pane.lastSwitch = me.switchAt;
           const s = pane.slotEls[me.active];
@@ -490,7 +510,7 @@
         // Both slots full: E trades the gun in hand.
         if (me.alive && me.slots && me.slots[0] && me.slots[1]) {
           for (const k of game.pickups) {
-            if (!k.active || k.gone || k.item === 'medkit' || k.item === 'smile' || k.item === 'boots' || RH.hasType(me, k.item)) continue;
+            if (!k.active || k.gone || k.item === 'medkit' || k.item === 'smile' || k.item === 'boots' || k.item === 'jetpack' || RH.hasType(me, k.item)) continue;
             if (RH.hypot(k.x - me.x, k.y - me.y) > RH.PICK_R) continue;
             prompt = `${pane.swapKey}  Take ${RH.LABEL[k.item]}  ·  drops ${RH.LABEL[me.weapon.type] || ''}`;
             pane.useHint = true;
@@ -521,8 +541,16 @@
       for (const p of game.pickups) {
         if (!p.active || p.gone) continue;
         g.fillStyle = p.item === 'knol' ? '#ff2a1c' : p.item === 'medkit' ? '#ff5a48' : RH.ITEM_COLOR[p.item] || '#ffd27a';
-        const s = p.item === 'ray' || p.item === 'knol' || p.item === 'stay' || p.item === 'yeet' || p.item === 'bone' || p.item === 'meeuw' || p.item === 'smile' || p.item === 'boots' ? 8 : 5;
+        const s = p.item === 'ray' || p.item === 'knol' || p.item === 'stay' || p.item === 'yeet' || p.item === 'bone' || p.item === 'meeuw' || p.item === 'smile' || p.item === 'boots' || p.item === 'jetpack' || p.sky ? 8 : 5;
         g.fillRect(p.x * k - s / 2, p.y * k - s / 2, s, s);
+      }
+      // A jetpack in flight shows on every map: a ring round the flyer.
+      for (const foe of game.players) {
+        if (foe === me || !foe.alive || !foe.jetOn) continue;
+        g.strokeStyle = '#ff8a2a'; g.lineWidth = 2;
+        g.beginPath(); g.arc(foe.x * k, foe.y * k, 7 + 2 * Math.sin(game.time * 10), 0, RH.TAU); g.stroke();
+        g.fillStyle = (RH.TEAM[foe.id] || RH.TEAM[0]).main;
+        g.beginPath(); g.arc(foe.x * k, foe.y * k, 4, 0, RH.TAU); g.fill();
       }
       // Firing gives your position away.
       for (const foe of game.players) {

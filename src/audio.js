@@ -189,10 +189,41 @@
       return (this.motors[i] = { low, sub, beat, band, muffle, vol, pan });
     }
 
+    // One jet roar per player: a rushing noise through a lowpass with a low rumble, up while the jetpack burns.
+    jetVoice(i) {
+      if (!this.jets) this.jets = [];
+      if (this.jets[i]) return this.jets[i];
+      const c = this.ctx;
+      const src = c.createBufferSource(), lp = c.createBiquadFilter(), vol = c.createGain();
+      src.buffer = this.noise; src.loop = true;
+      lp.type = 'lowpass'; lp.frequency.value = 900; lp.Q.value = 0.8; vol.gain.value = 0;
+      const rum = c.createOscillator(), rg = c.createGain();
+      rum.type = 'triangle'; rum.frequency.value = 52; rg.gain.value = 0.35;
+      src.connect(lp); lp.connect(vol); rum.connect(rg); rg.connect(vol);
+      let pan = null;
+      if (c.createStereoPanner) { pan = c.createStereoPanner(); vol.connect(pan); pan.connect(this.out); } else vol.connect(this.out);
+      src.start(); rum.start();
+      return (this.jets[i] = { lp, vol, pan, rum });
+    }
+
     engines(game, ids, width, running) {
       if (!this.ctx) return;
       const t = this.ctx.currentTime;
       const ear = ids.length === 1 ? game.players[ids[0]] : null;
+      for (const p of game.players) {
+        const on = this.on && running && ids.length > 0 && p.alive && p.jetOn;
+        if (!on && !(this.jets && this.jets[p.id])) continue;
+        const j = this.jetVoice(p.id), mine = ids.includes(p.id);
+        let pan = 0, far = 1;
+        if (ear && !mine) { const s = this.place(p, ear, game, true, { ref: 400, max: 2200 }); pan = s.pan; far = s.gain; }
+        const flick = 0.85 + Math.random() * 0.3;
+        j.vol.gain.setTargetAtTime(on ? (mine ? 0.09 : 0.16 * far) * flick : 0, t, on ? 0.05 : 0.03);
+        j.lp.frequency.setTargetAtTime(on ? 700 + Math.random() * 500 : 300, t, 0.04);
+        j.rum.frequency.setTargetAtTime(48 + Math.random() * 10, t, 0.05);
+        if (j.pan) j.pan.pan.setTargetAtTime(pan, t, 0.1);
+      }
+      // Seats this game does not have go quiet too.
+      if (this.jets) for (let i = game.players.length; i < this.jets.length; i++) if (this.jets[i]) this.jets[i].vol.gain.setTargetAtTime(0, t, 0.03);
       for (const p of game.players) {
         const on = this.on && running && ids.length > 0 && p.alive && p.blaster && p.blastCool > 0;
         if (!on && !this.motors[p.id]) continue;
@@ -326,7 +357,7 @@
         } else this.pan = ear ? 0 : RH.clamp((ev.x || 0) / (width / 2) * 0.7, -0.8, 0.8);
         const pan = this.pan;
         // Interrupted reloads stop making noise.
-        if ((ev.type === 'switch' || ev.type === 'spawn' || ev.type === 'death' || (ev.type === 'pickup' && ev.item !== 'medkit' && ev.item !== 'smile' && ev.item !== 'boots')) && ev.id !== undefined) this.stopReload(ev.id);
+        if ((ev.type === 'switch' || ev.type === 'spawn' || ev.type === 'death' || (ev.type === 'pickup' && ev.item !== 'medkit' && ev.item !== 'smile' && ev.item !== 'boots' && ev.item !== 'jetpack')) && ev.id !== undefined) this.stopReload(ev.id);
         // Out of earshot: nothing to play (hits and deaths still give their own confirm sounds).
         if (v <= 0 && ev.type !== 'hit' && ev.type !== 'death') continue;
 
@@ -487,6 +518,12 @@
         else if (ev.type === 'pickup') { this.hiss(0.16 * v, 0.04, 2400, 'bandpass', pan, 8); this.hiss(0.16 * v, 0.05, 1600, 'bandpass', pan, 8, 0.07); this.tone(0.07 * v, 0.1, 620, 640, 'triangle', pan, 0.1); }
         else if (ev.type === 'empty') { this.hiss(0.14 * v, 0.03, 3200, 'bandpass', pan, 10); this.hiss(0.1 * v, 0.03, 2400, 'bandpass', pan, 10, 0.06); }
         else if (ev.type === 'dash') { this.hiss(0.18 * v, 0.2, 1300, 'bandpass', pan, 0.8); this.hiss(0.06 * v, 0.12, 400, 'lowpass', pan); }
+        else if (ev.type === 'pickup' && ev.item === 'jetpack') {
+          // Jetpack: a metal clunk of the straps and a little test burst.
+          this.tone(0.1 * v, 0.08, 160, 110, 'square', pan); this.hiss(0.12 * v, 0.25, 700, 'lowpass', pan, 0, 0.08); this.tone(0.06 * v, 0.15, 520, 780, 'triangle', pan, 0.1);
+        }
+        else if (ev.type === 'jeton') { this.wet = 0; this.hiss((own ? 0.12 : 0.18) * v, 0.22, 600, 'lowpass', pan); this.tone((own ? 0.06 : 0.09) * v, 0.18, 70, 140, 'sine', pan); }
+        else if (ev.type === 'jetout') { for (let i = 0; i < 3; i++) this.hiss(0.1 * v, 0.06, 500, 'lowpass', pan, 0, i * 0.11); this.tone(0.05 * v, 0.3, 300, 90, 'triangle', pan, 0.3); }
         else if (ev.type === 'jump' && ev.boost) {
           // The Spring Boots firing: a coil's boing sweeping up, and a rush of air.
           this.wet = 0;

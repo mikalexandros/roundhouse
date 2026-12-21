@@ -2,6 +2,39 @@
 (function (RH) {
   'use strict';
 
+  // Versions: a big update moves the first number, a feature the second, a fix the third.
+  // Each entry: version, a short title, then a few very short lines. Newest first.
+  RH.CHANGELOG = [
+    ['4.0', 'Jetpack & sky loot', ['New: jetpack. Hold jump in the air, 30 s of fuel', 'Flyers show on the map, shots from the air hit 25% softer and stray more', 'Strong guns lie on roofs and wagons: reach them with Spring Boots or a jetpack', 'Threat switch only shows on its own map', 'Updates list (this)', 'Fix: no more beeping after a crash']],
+    ['3.8', 'Balance, dash, Leader wave 4', ['SMG stronger, one-shot guns softer', 'Smoother dash', 'Leader: real leap, 4th wave with quake and fissure', 'Bots in online rooms', 'Leader and Yard on/off', 'Yaraskyeet: launch yourself, throw the Leader', 'Fix: jet sound after a crash']],
+    ['3.7', 'Spring Boots', ['New: Spring Boots, one air jump', '5% less damage on all guns', 'Shots stop at walls', 'Higher jump']],
+    ['3.6.1', 'Air aim, loading', ['Aim help for jets and drones', 'Loading screens instead of black']],
+    ['3.6', 'Crouch and lie down', ['Tab: stand, crouch, prone']],
+    ['3.5.2', 'Stay Connected nerf', ['Stay Connected weaker', 'Karel: comic balloon cry']],
+    ['3.5.1', 'Boots and knees', ['Boot heels, knee patches']],
+    ['3.5', 'Characters', ['Three random characters', 'Idle animations', 'Statue coat swings']],
+    ['3.4', 'New statue', ['Leader rebuilt as one bronze figure']],
+    ['3.3.2', 'Faster Army base', ['Half the draw calls, same look']],
+    ['3.3.1', 'Skeleton Gun buff', ['Stronger, faster, rarer']],
+    ['3.3', 'Touch controls', ['On-screen touch controls', 'Fix: wheel weapon switch']],
+    ['3.2', 'Sandbox', ['Hidden sandbox mode', 'More gun variety']],
+    ['3.1.1', 'Audio', ['Shorter, softer sounds']],
+    ['3.1', 'Wave bar', ['Wave bar under the score', 'OBEY on the plinth', 'Better vehicle handling']],
+    ['3.0.2', 'Loading screens', ['A loading screen per map']],
+    ['3.0.1', 'No split screen', ['Split screen removed']],
+    ['3.0', '3 and 4 fighters', ['Up to 3 bots', 'Online rooms for 2 to 4']],
+    ['2.5', 'Graphics pass', ['New gun: AR', 'Smoother shooting', 'Map props']],
+    ['2.4', 'Loot rotation', ['New guns per match, spots move']],
+    ['2.3.1', 'Ultra-wide', ['Sane field of view', 'Centred HUD']],
+    ['2.3', 'New menu, online lobby', ['New start screen', 'Open rooms list']],
+    ['2.2', 'Karel', ['New: Karel, the seagull gun']],
+    ['2.1', 'Leader boss', ['The statue comes alive']],
+    ['2.0', 'Army base', ['New map', 'Tanks, jets, drones, missiles']],
+    ['1.1', 'Two slots', ['Carry two guns', 'Redesigned loot']],
+    ['1.0', 'New loot', ['Stay Connected, Fles-Beng, Yaraskyeet', 'Random item spawns']],
+  ];
+  RH.VERSION = 'v' + RH.CHANGELOG[0][0];
+
   const $ = (id) => document.getElementById(id);
   const STEP = 1 / 60;
   // Radians of turn per mouse count at look speed 1.
@@ -1074,16 +1107,16 @@
     // Threats: every switch for one threat (the menu's and the lobby's) shows the same; the one the chosen
     // map does not have dims, and says so.
     const THREAT_MAP = { leader: 'base', hazards: 'roundhouse' };
-    const THREAT_NAME = { leader: 'Army base', hazards: 'Roundhouse' };
+    // Each map has at most one threat: only its switch shows, and a map without one shows none.
     function showThreats() {
       for (const b of document.querySelectorAll('[data-threat]')) {
         const k = b.dataset.threat, here = THREAT_MAP[k] === mapName;
         b.setAttribute('aria-pressed', String(threats[k]));
-        b.classList.toggle('na', !here);
-        b.dataset.note = here ? '' : `Only on the ${THREAT_NAME[k]}`;
+        b.hidden = !here;
         if (!b.dataset.tip) b.dataset.tip = b.title;
-        b.title = (threats[k] ? 'On · ' : 'Off · ') + b.dataset.tip + (here ? '' : ` (only on the ${THREAT_NAME[k]})`);
+        b.title = (threats[k] ? 'On · ' : 'Off · ') + b.dataset.tip;
       }
+      for (const seg of document.querySelectorAll('.seg.threats')) seg.hidden = !seg.querySelector('[data-threat]:not([hidden])');
     }
     for (const b of document.querySelectorAll('[data-threat]')) b.addEventListener('click', () => {
       const k = b.dataset.threat;
@@ -1145,7 +1178,7 @@
     $('snd').addEventListener('click', toggleSound);
 
     // Settings and controls: sheets over the start screen.
-    function closeSheets() { $('settings').hidden = true; $('controls').hidden = true; }
+    function closeSheets() { $('settings').hidden = true; $('controls').hidden = true; $('changelog').hidden = true; }
     function openSheet(id) {
       closeSheets();
       $(id).hidden = false;
@@ -1154,10 +1187,16 @@
     }
     $('setbtn').addEventListener('click', () => openSheet('settings'));
     $('ctlbtn').addEventListener('click', () => openSheet('controls'));
-    for (const id of ['settings', 'controls']) {
-      $(id).addEventListener('click', (e) => { if (e.target === $(id) || e.target.closest('[data-close]')) { closeSheets(); $(id === 'settings' ? 'setbtn' : 'ctlbtn').focus(); } });
+    // Updates: the version in the corner, and the list behind it. A dot marks a version not yet opened.
+    $('version').textContent = RH.VERSION;
+    $('loglist').innerHTML = RH.CHANGELOG.map(([v, title, items]) => `<li><b>v${v}</b><span>${title}</span><ul>${items.map((t) => `<li>${t}</li>`).join('')}</ul></li>`).join('');
+    if (store.get('seen') !== RH.VERSION) $('logbtn').classList.add('new');
+    $('logbtn').addEventListener('click', () => { openSheet('changelog'); store.set('seen', RH.VERSION); $('logbtn').classList.remove('new'); });
+    const SHEET_BTN = { settings: 'setbtn', controls: 'ctlbtn', changelog: 'logbtn' };
+    for (const id of ['settings', 'controls', 'changelog']) {
+      $(id).addEventListener('click', (e) => { if (e.target === $(id) || e.target.closest('[data-close]')) { closeSheets(); $(SHEET_BTN[id]).focus(); } });
     }
-    const sheetOpen = () => !$('settings').hidden || !$('controls').hidden;
+    const sheetOpen = () => !$('settings').hidden || !$('controls').hidden || !$('changelog').hidden;
     // Keys on the start screen and in the lobby. True when the key was used here.
     function menuKey(e, typing) {
       if (e.code === 'Escape') {

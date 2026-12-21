@@ -5,6 +5,9 @@ tanks, jets, drones and missile launchers). Up to four fighters, everyone agains
 (9 with three fighters, 10 with four).
 It is one web page: open `index.html` in a browser.
 
+The version shows in the top corner of the start screen; click it for the list of updates. A big update moves the
+first number, a feature the second, a fix the third (the list is `RH.CHANGELOG` in `src/game.js`).
+
 ## How to play
 
 - **1 player**: you against one, two or three bots (pick **Bots** 1 to 3; Easy, Normal or Hard). Free for all: the bots fight each other as well as you.
@@ -19,9 +22,9 @@ It is one web page: open `index.html` in a browser.
   - **Bots online**: every open seat in your room has an **Add bot** button (the little robot); a bot's seat has a ✕ to
     empty it again. Bots count towards a full room, so two friends and two bots in a room of four start at once.
     If every person leaves a match with bots the host seated, the host plays on against the bots.
-  - **Threats**: the **Leader** (the statue on the Army base) and the **Yard** (the Roundhouse's slates, steam, handcars,
+  - **Threat**: the **Leader** (the statue on the Army base) and the **Yard** (the Roundhouse's slates, steam, handcars,
     hooks and hungry crates) each have a switch, on the start screen for solo and in the lobby for the room you host.
-    Struck through is off. The one the chosen map does not have is dimmed but still remembered. Guests play with the host's pick.
+    Only the chosen map's own threat shows (the beach house has none). Struck through is off. Guests play with the host's pick.
   - Online games cannot be paused. If a guest leaves mid-match a bot takes their seat and the game goes on; if the host
     leaves, or everyone but the host does, the others go back to the menu.
   - A death to the building, the Leader or your own blast gives the point to whoever hurt you last in the previous 8 seconds;
@@ -81,7 +84,7 @@ chairs, the toilet and basin and the twin-tub stop bullets and sight but not you
 What lies on the weapon spots follows a loot rotation that runs in the background (there is no setting for it):
 
 - Every match draws its own roster: the core guns (SMG, AR, shotgun, rifle) always, plus two or three random casual guns
-  (of launcher, Fles-Beng, Booget Bomb, Spring Boots) and two to four random specials (of ray gun, Stay Connected, Karel,
+  (of launcher, Fles-Beng, Booget Bomb, Spring Boots, jetpack) and two to four random specials (of ray gun, Stay Connected, Karel,
   Yaraskyeet, Smile Dog). The Skeleton Gun is a legend of its own: in most rosters, but it turns up far less often than a special.
   Whatever is left out is an outsider and only turns up now and then.
 - A spot and its copy on the other side of the map always hold the same thing, so neither side is better off.
@@ -159,6 +162,15 @@ The middle of the map leans towards the strong stuff. Medkits and the Knol stay 
   the ridge), the boathouses, the lifeguard hut, the base's halls (236) and the boxcars and cabins in the roundhouse.
   You can walk on the pitched roofs, up and down the slope, and climb out through the hole in the beach house roof.
   One use: once spent it is gone, and it is lost when you die.
+- **Jetpack** (casual, orange): no slot. A cartoon rocket pack, twin red tanks with cream bands and chrome domes.
+  Walk over it for 30 s of fuel (one at a time; a fuel bar shows above the boots box). Hold jump in the air and it
+  lifts you, burning fuel only while held, up to a ceiling over the tallest tops (430 up, 900 on the army base), so
+  you can land on anything: wall heads, wagons, roofs, containers. Fat layered cartoon flames and smoke puffs pour out,
+  the body leans into the flight and the legs hang and kick. Fair in the air: flying is loud, every map shows a flyer
+  with an orange ring, shots fired while burning stray more and hit for 25% less. Bots fly too.
+- **Sky spots**: on every map a few high tops (and their copies on the other side) hold a loot spot with a light
+  beam over it, out of reach of a plain jump. They hold the strong end: Skeleton Gun, ray gun, Knol, Karel,
+  Yaraskyeet or Stay Connected, both copies alike. Reach them with the Spring Boots or a jetpack.
 
 Stay Connected is skinned with the photo in `assets/stay.jpg`, repeated over and over in a 4 x 4 grid.
 Each of its two pistols has a big round eye bulging out of both sides of the slide, in a gold rim with lids that

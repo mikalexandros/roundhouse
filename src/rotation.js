@@ -2,7 +2,7 @@
 //
 // Every match draws its own roster:
 //   - the core guns (SMG, AR, shotgun, rifle) are always in it, the backbone of every match;
-//   - casual extras, picked at random (two or three of launcher / Fles-Beng / Booget Bomb / Spring Boots,
+//   - casual extras, picked at random (two or three of launcher / Fles-Beng / Booget Bomb / Spring Boots / jetpack,
 //     the last not a gun but one big double jump, see src/sim.js);
 //   - specials, picked at random (two to four of ray gun / Stay Connected / Karel / Yaraskyeet / Smile Dog,
 //     the last not a gun at all but a dog at heel for 40 s, see src/smile.js);
@@ -25,7 +25,7 @@
 
   const TIERS = {
     core: ['smg', 'ar', 'shotgun', 'rifle'],
-    casual: ['launcher', 'bottle', 'boogie', 'boots'],
+    casual: ['launcher', 'bottle', 'boogie', 'boots', 'jetpack'],
     special: ['ray', 'stay', 'meeuw', 'yeet', 'smile'],
     legend: ['bone'],
   };

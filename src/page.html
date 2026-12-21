@@ -206,7 +206,8 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
 .mode .live::before { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 7px 1px 0; border-radius: 50%; background: var(--amber); animation: blink 1.6s infinite; }
 #online .count { position: absolute; left: calc(100% + 14px); top: 50%; transform: translateY(-50%); padding: 4px 8px 3px; background: var(--amber); color: var(--ink); font: 700 13px/1 var(--ui); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
 
-.opts { display: flex; flex-wrap: wrap; gap: 14px 40px; animation: rise .5s .4s var(--ease) both; }
+.opts { display: grid; grid-template-columns: repeat(2, max-content); gap: 8px 44px; animation: rise .5s .4s var(--ease) both; }
+.opts .seg > span { min-width: 4.6em; }
 .seg { display: flex; align-items: center; gap: 2px; }
 .seg > span { margin-right: 12px; font: 600 13px/1 var(--ui); letter-spacing: .2em; text-transform: uppercase; color: var(--dim); }
 .seg button { position: relative; padding: 8px 10px 9px; font: 700 17px/1 var(--ui); letter-spacing: .05em; text-transform: uppercase; color: rgba(238, 232, 218, .6); transition: color .15s; }
@@ -316,8 +317,27 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
 .tog:hover svg { transform: translateY(-1px) rotate(-4deg); }
 .tog::before { content: ""; position: absolute; left: 8px; top: 50%; width: 23px; height: 2px; background: var(--signal); transform: rotate(-38deg) scaleX(0); transition: transform .2s var(--ease); pointer-events: none; }
 .tog[aria-pressed="false"]::before { transform: rotate(-38deg) scaleX(1); }
-.tog.na { opacity: .42; }
-.tog.na:hover { opacity: .75; }
+.tog em { font-style: normal; margin-left: 4px; padding: 2px 5px 1px; font-size: 11px; letter-spacing: .12em; background: var(--amber); color: var(--ink); }
+.tog[aria-pressed="false"] em { background: transparent; color: var(--dim); box-shadow: inset 0 0 0 1px var(--faint); }
+.tog[aria-pressed="true"] em::before { content: "On"; }
+.tog[aria-pressed="false"] em::before { content: "Off"; }
+.seg.threats[hidden], .tog[hidden] { display: none; }
+/* Changelog: a small button in the top corner, and a compact list of versions. */
+#logbtn { position: absolute; top: clamp(14px, 3vh, 30px); right: clamp(14px, 3vw, 40px); z-index: 2; display: flex; align-items: center; gap: 8px; padding: 7px 10px 7px 8px; font: 700 13px/1 var(--ui); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); background: rgba(12, 11, 10, .55); box-shadow: inset 0 0 0 1px var(--faint); transition: color .15s, box-shadow .15s; animation: fade .6s .6s both; }
+#logbtn svg { width: 18px; height: 18px; color: var(--amber); }
+#logbtn:hover { color: var(--paper); box-shadow: inset 0 0 0 1px var(--amber); }
+#logbtn.new::after { content: ""; position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--signal); }
+.panel.log { width: min(420px, 100%); padding: 22px 24px 18px; }
+.panel.log h2 { font-size: 34px; }
+.log ol { list-style: none; margin: 14px 0 0; padding: 0 6px 0 0; max-height: min(62vh, 560px); overflow-y: auto; }
+.log li { padding: 9px 0; border-top: 1px solid rgba(238, 232, 218, .08); }
+.log li:first-child { border-top: 0; }
+.log li > b { display: inline-block; min-width: 3.6em; font: 800 15px/1 var(--ui); color: var(--amber); letter-spacing: .04em; }
+.log li > span { font: 700 14px/1.2 var(--ui); letter-spacing: .04em; text-transform: uppercase; color: var(--paper); }
+.log li:first-child > b { color: var(--signal); }
+.log ul { margin: 5px 0 0 3.6em; padding: 0; list-style: none; font: 500 14px/1.35 var(--ui); color: rgba(238, 232, 218, .72); }
+.log ul li { padding: 0 0 0 .9em; border: 0; text-indent: -.9em; }
+.log ul li::before { content: "– "; color: var(--faint); }
 /* Bots in an online room: an open seat can be filled with one, a bot's seat emptied again. */
 .roster li .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .roster li.bot { color: rgba(238, 232, 218, .85); }
@@ -398,7 +418,7 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
   h1 { font-size: 12vw; }
   .wheel { width: 9vw; }
   .modes { margin: 4vh 0; }
-  .opts { gap: 10px 24px; }
+  .opts { gap: 6px 24px; grid-template-columns: max-content; }
 }
 
 @media (max-width: 720px) {
@@ -482,6 +502,7 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
 </svg>
 <div id="menu" class="screen">
   <div class="shade"></div>
+  <button type="button" id="logbtn" aria-label="What's new"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 3.5h9l4 4v13H6z M15 3.5v4h4 M9 11h7 M9 14.5h7 M9 18h4"/></svg><span id="version"></span></button>
   <header style="position: relative">
     <div class="brand">
       <svg class="wheel" viewBox="0 0 100 100" aria-hidden="true">
@@ -514,15 +535,15 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
         <button type="button" data-bots="3">3</button>
       </div>
       <div class="seg" role="group" aria-label="Bot difficulty">
-        <span>Bot</span>
+        <span>Level</span>
         <button type="button" data-skill="easy">Easy</button>
         <button type="button" data-skill="normal">Normal</button>
         <button type="button" data-skill="hard">Hard</button>
       </div>
-      <div class="seg threats" role="group" aria-label="Threats: switch the Leader and the yard's traps on or off">
-        <span>Threats</span>
-        <button type="button" class="tog" data-threat="leader" title="The Leader: the statue on the Army base wakes up and fights"><svg><use href="#i-leader"/></svg>Leader</button>
-        <button type="button" class="tog" data-threat="hazards" title="The yard: the Roundhouse sheds slates, vents steam, swings hooks and sends crates after you"><svg><use href="#i-yard"/></svg>Yard</button>
+      <div class="seg threats" role="group" aria-label="This map's threat: on or off">
+        <span>Threat</span>
+        <button type="button" class="tog" data-threat="leader" title="The Leader: the statue wakes up and fights"><svg><use href="#i-leader"/></svg>Leader<em></em></button>
+        <button type="button" class="tog" data-threat="hazards" title="The yard: slates, steam, hooks and crates come after you"><svg><use href="#i-yard"/></svg>Yard<em></em></button>
       </div>
     </div>
     <p id="notice" role="status" hidden></p>
@@ -544,6 +565,14 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
     <label class="pick"><span>Volume</span><input type="range" class="vol" min="0" max="100" step="1" value="80" aria-label="Volume"></label>
     <label class="pick"><span>Field of view</span><input type="range" class="fovset" min="80" max="120" step="1" value="100" aria-label="Field of view"></label>
     <div class="seg" role="group" aria-label="Graphics quality"><span>Quality</span><button type="button" data-gfx="auto">Auto</button><button type="button" data-gfx="low">Low</button><button type="button" data-gfx="medium">Medium</button><button type="button" data-gfx="high">High</button></div>
+  </div>
+</div>
+
+<div id="changelog" class="screen sheet" hidden>
+  <div class="panel log" role="dialog" aria-label="Updates">
+    <button type="button" class="x" data-close>Close</button>
+    <h2>Updates</h2>
+    <ol id="loglist"></ol>
   </div>
 </div>
 
@@ -621,10 +650,10 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
       <button type="button" data-seats="3">3</button>
       <button type="button" data-seats="4">4</button>
     </div>
-    <div class="seg threats" style="--i:3" role="group" aria-label="Threats: switch the Leader and the yard's traps on or off">
-      <span>Threats</span>
-      <button type="button" class="tog" data-threat="leader" title="The Leader: the statue on the Army base wakes up and fights"><svg><use href="#i-leader"/></svg>Leader</button>
-      <button type="button" class="tog" data-threat="hazards" title="The yard: the Roundhouse sheds slates, vents steam, swings hooks and sends crates after you"><svg><use href="#i-yard"/></svg>Yard</button>
+    <div class="seg threats" style="--i:3" role="group" aria-label="This map's threat: on or off">
+      <span>Threat</span>
+      <button type="button" class="tog" data-threat="leader" title="The Leader: the statue wakes up and fights"><svg><use href="#i-leader"/></svg>Leader<em></em></button>
+      <button type="button" class="tog" data-threat="hazards" title="The yard: slates, steam, hooks and crates come after you"><svg><use href="#i-yard"/></svg>Yard<em></em></button>
     </div>
 
     <div class="actions" id="netactions" style="--i:4"><button type="button" class="btn go" id="quick">Quick match</button><button type="button" class="btn" id="host">Host a room</button></div>

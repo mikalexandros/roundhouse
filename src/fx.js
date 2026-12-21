@@ -903,7 +903,7 @@
           this.burst(this.smoke, x, 0.8, z, 30, 4, { color: 0x8a6238, size: 0.13, end: 0.09, life: 0.9, gravity: 11, floor: true });
           this.burst(this.smoke, x, 0.7, z, 8, 1.2, { color: 0x8c8274, size: 0.5, end: 1.6, life: 1.2, alpha: 0.4, drag: 2, soft: true });
         } else if (e.type === 'pickup' || e.type === 'restock') {
-          this.burst(this.glows, x, 0.7, z, 14, 1.6, { color: e.item === 'ray' ? 0xc6ff4f : e.item === 'smile' ? 0xff5a2a : e.item === 'boots' ? 0xb48cff : 0xffd890, size: 0.06, life: 0.45, drag: 3 });
+          this.burst(this.glows, x, 0.7, z, 14, 1.6, { color: e.item === 'ray' ? 0xc6ff4f : e.item === 'smile' ? 0xff5a2a : e.item === 'boots' ? 0xb48cff : e.item === 'jetpack' ? 0xff8a2a : 0xffd890, size: 0.06, life: 0.45, drag: 3 });
         } else if (e.type === 'jump' && e.boost) {
           // Spring Boots: a violet shock ring kicked out under the feet, sparks flung down and out, a puff of air.
           this.wave(x, y + 0.02, z, 1.6, 0.4, null, 0xb48cff);
