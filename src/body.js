@@ -1355,7 +1355,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     const material = bodyMaterial(THREE, kit, L, id, fit, kind);
     const body = new THREE.SkinnedMesh(G.geo, material);
     body.bind(skel, new THREE.Matrix4());
-    body.frustumCulled = false;
+    // Culled only when no part of it can be on screen (its ball follows the bones: see cull.js).
+    if (!(RH.cull && RH.cull.skinned(THREE, body))) body.frustumCulled = false;
     // The shadow map is baked once per world change, so moving bodies use a soft blob instead.
     body.castShadow = false;
     body.receiveShadow = true;

@@ -258,5 +258,15 @@ The page is built from `src/` with Node: `node tools/build.js`. It writes `round
   base first loads; it is made once and reused.
 - Static crates and barrels on the army base, and plain guns and medkits on their pads, are baked into one mesh per
   material, so they cost a few draws instead of one per piece. Loot that moves inside keeps its parts.
+- Fighters and the Leader are skinned meshes, which three.js cannot frustum-cull on its own (the bones move the
+  vertices on the graphics card), so they used to be drawn every frame even behind the camera. `src/cull.js` gives
+  each one a bounding ball worked out from its bones at the moment the renderer checks: each bone's reach (the
+  farthest vertex it moves, from the bind pose) round each joint. It can be loose but never too small, so anything
+  on screen is drawn exactly as before; off-screen fighters and the Leader cost no vertex work.
+- Online, the host numbers its snapshots (30 a second) and sends each guest only what changed since the newest
+  snapshot that guest has confirmed (the guest reports it with its controls); the guest rebuilds the whole snapshot
+  from its own copy. Messages shrink from 3–4.5 KB to well under 1 KB, so most fit in one network packet and a
+  lost piece no longer loses a whole snapshot. Snapshots that arrive out of order are skipped rather than applied
+  over a newer one. A guest that has never confirmed one (or a page from before this) gets whole snapshots.
 - Every shader a map can show is compiled while it loads, pickup models are reused rather than rebuilt, and the guns
   and pickup models are prepared while the menu is up, so none of that work lands in the middle of a fight.

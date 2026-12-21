@@ -1145,6 +1145,8 @@
     root.add(mesh);
     root.updateMatrixWorld(true);
     mesh.bind(skeleton, mesh.matrixWorld);
+    // Culled only when no part of him can be on screen (his ball follows the bones: see cull.js).
+    if (RH.cull) RH.cull.skinned(THREE, mesh);
 
     // Half joints follow their elbow or knee; a pose stamp and a bounding ball let the shadow cache keep
     // him while he stands still.
