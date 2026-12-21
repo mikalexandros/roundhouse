@@ -27,21 +27,48 @@
   const a = $('loadshot'), b = $('loadshot2');
   if (shots[order[0]]) a.style.backgroundImage = `url(${shots[order[0]]})`;
 
-  let tip = 0, shot = 0;
+  // The stills take turns by CSS alone: one layer per map, each on the same loop, a slot apart. Opacity and
+  // transform animations run off the main thread, so the pictures keep changing while a long script holds the
+  // page up (the timer below would stall there). Each layer fades in, drifts slowly closer, and hands over.
+  const TITLES = { roundhouse: 'Roundhouse', beach: 'Beach house', base: 'Army base' };
+  const cyc = [];
+  if (order.length > 1) {
+    const SLOT = 7, FADE = 1.4, n = order.length, P = SLOT * n;
+    const pc = (t) => `${((t / P) * 100).toFixed(3)}%`;
+    const css = document.createElement('style');
+    css.textContent = `@keyframes ld-cyc {
+  0% { opacity: 0; transform: scale(1.03) translate3d(.6%, 0, 0); }
+  ${pc(FADE)} { opacity: 1; }
+  ${pc(SLOT)} { opacity: 1; }
+  ${pc(SLOT + FADE)} { opacity: 0; transform: scale(1.11) translate3d(-.6%, 0, 0); }
+  100% { opacity: 0; transform: scale(1.11) translate3d(-.6%, 0, 0); }
+}`;
+    document.head.appendChild(css);
+    order.forEach((m, i) => {
+      const d = document.createElement('div');
+      d.className = 'shot cyc';
+      d.style.backgroundImage = `url(${shots[m]})`;
+      d.style.animationDuration = `${P}s`;
+      // The first is already in when the screen appears; the rest follow a slot apart.
+      d.style.animationDelay = `${i * SLOT - FADE}s`;
+      const cap = document.createElement('span');
+      cap.className = 'cap';
+      cap.innerHTML = `<b>${String(i + 1).padStart(2, '0')}</b>${TITLES[m] || m}`;
+      d.appendChild(cap);
+      b.parentNode.insertBefore(d, b);
+      cyc.push(d);
+    });
+    el.classList.add('cycling');
+  }
+
+  let tip = 0;
   const started = performance.now();
   const line = $('loadline');
-  // Turn over a tip and, every other time, cross-fade to the next map's still (the top still fades in
-  // over the bottom one, or out to show the bottom one with its new picture).
+  // Turn over a tip now and then.
   const timer = setInterval(() => {
     if (!el.classList.contains('boot')) return;
     line.classList.add('swap');
     setTimeout(() => { tip = (tip + 1) % TIPS.length; line.textContent = TIPS[tip]; line.classList.remove('swap'); }, 350);
-    if (order.length > 1 && tip % 2 === 1) {
-      shot = (shot + 1) % order.length;
-      const url = `url(${shots[order[shot]]})`;
-      if (b.classList.contains('on')) { a.style.backgroundImage = url; b.classList.remove('on'); }
-      else { b.style.backgroundImage = url; b.classList.add('on'); }
-    }
     if (performance.now() - started > 15000) $('loadslow').hidden = false;
   }, 4200);
 
@@ -59,6 +86,9 @@
     el.classList.remove('boot');
     $('loadslow').hidden = true;
     b.classList.remove('on');
+    for (const d of cyc) d.remove();
+    cyc.length = 0;
+    el.classList.remove('cycling');
   };
   RH.TIPS = TIPS;
   RH.bootStep(0.04, 'Fetching the 3D engine');

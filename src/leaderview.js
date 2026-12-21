@@ -1460,7 +1460,7 @@
 
   // ---- HUD: banners, warnings and the minimap ----
   if (RH.Hud) {
-    const H = RH.Hud.prototype, origConsume = H.consume, origPlan = H.plan;
+    const H = RH.Hud.prototype, origConsume = H.consume;
     H.consume = function (game, names) {
       origConsume.call(this, game, names);
       if (!game.leader) return;
@@ -1479,28 +1479,27 @@
         }
       }
     };
-    H.plan = function (pane, game, me, foe) {
-      origPlan.call(this, pane, game, me, foe);
+    RH.Hud.layers.push(function (pane, game, me, g) {
       const L = game.leader;
       if (!L) return;
-      const g = pane.g, a = this.arena;
-      const k = Math.min(264 / a.w, 165 / a.h);
-      g.save();
-      g.translate(132, 82.5);
+      const P = this._lp || (this._lp = {}), Q = this._lq || (this._lq = {});
       g.strokeStyle = 'rgba(255,40,20,.9)'; g.lineWidth = 1.5;
-      const ring = (x, y, r) => { g.beginPath(); g.arc(x * k, y * k, Math.max(3, r * k), 0, TAU); g.stroke(); };
+      const ring = (x, y, r) => { this.mapXY(pane, x, y, P); if (!this.mapIn(P, this.mapLen(pane, r) + 4)) return; g.beginPath(); g.arc(P.x, P.y, Math.max(3, this.mapLen(pane, r)), 0, TAU); g.stroke(); };
       if (L.act === 'stomp' && !L.did) ring(L.tx, L.ty, RH.LEADER_R.stomp);
       for (const o of L.thrown) ring(o.gx, o.gy, o.type === 'bomb' ? RH.LEADER_R.bomb : RH.LEADER_R.throw);
-      if (L.beam) { g.fillStyle = '#ff2010'; g.beginPath(); g.arc(L.beam.x * k, L.beam.y * k, 3, 0, TAU); g.fill(); }
+      if (L.beam) { this.mapXY(pane, L.beam.x, L.beam.y, P); g.fillStyle = '#ff2010'; g.beginPath(); g.arc(P.x, P.y, 3, 0, TAU); g.fill(); }
       if (L.quakes) for (const q of L.quakes) { const r = q.t * RH.LEADER_QUAKE.speed; if (r > 0) { g.strokeStyle = 'rgba(255,130,40,.85)'; ring(q.x, q.y, r); } }
-      if (L.fis) { g.strokeStyle = 'rgba(255,60,20,.9)'; g.lineWidth = 3; g.beginPath(); g.moveTo(L.fis.x0 * k, L.fis.y0 * k); g.lineTo((L.fis.x0 + L.fis.ux * L.fis.len) * k, (L.fis.y0 + L.fis.uy * L.fis.len) * k); g.stroke(); }
-      // Him: a big dark-red figure mark.
-      const x = clamp(L.x * k, -128, 128), y = clamp(L.y * k, -78, 78);
+      if (L.fis) {
+        this.mapXY(pane, L.fis.x0, L.fis.y0, P); this.mapXY(pane, L.fis.x0 + L.fis.ux * L.fis.len, L.fis.y0 + L.fis.uy * L.fis.len, Q);
+        g.strokeStyle = 'rgba(255,60,20,.9)'; g.lineWidth = 3; g.beginPath(); g.moveTo(P.x, P.y); g.lineTo(Q.x, Q.y); g.stroke();
+      }
+      // Him: a big dark-red figure mark, held at the frame when he is off the window.
+      this.mapXY(pane, L.x, L.y, P);
+      this.mapEdge(P, 8);
       g.fillStyle = L.act === 'dormant' ? 'rgba(120,90,60,.9)' : '#b01810';
       g.strokeStyle = '#0c0a09'; g.lineWidth = 2;
-      g.beginPath(); g.arc(x, y, 6, 0, TAU); g.fill(); g.stroke();
-      g.fillStyle = '#ffcc40'; g.fillRect(x - 2.5, y - 1.5, 2, 2); g.fillRect(x + 0.5, y - 1.5, 2, 2);
-      g.restore();
-    };
+      g.beginPath(); g.arc(P.x, P.y, 6, 0, TAU); g.fill(); g.stroke();
+      g.fillStyle = '#ffcc40'; g.fillRect(P.x - 2.5, P.y - 1.5, 2, 2); g.fillRect(P.x + 0.5, P.y - 1.5, 2, 2);
+    });
   }
 })(globalThis.RH = globalThis.RH || {});

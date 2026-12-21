@@ -89,7 +89,7 @@ body { color: var(--paper); font: 500 15px/1.25 var(--body); user-select: none; 
 .nums b { position: absolute; left: 0; top: 0; font: 800 21px/1 var(--display); color: #fff6e6; text-shadow: 0 2px 0 rgba(0, 0, 0, .8), 0 0 6px rgba(0, 0, 0, .6); }
 .nums b.head { color: var(--amber); font-size: 34px; }
 
-.map { position: absolute; top: 12px; left: calc(12px + var(--ix, 0px)); width: 198px; height: 124px; border-top: 3px solid var(--team); box-shadow: 0 8px 24px rgba(0, 0, 0, .35); }
+.map { position: absolute; top: 12px; left: calc(12px + var(--ix, 0px)); width: 208px; height: 208px; border-top: 3px solid var(--team); outline: 1px solid rgba(0, 0, 0, .6); box-shadow: 0 8px 24px rgba(0, 0, 0, .35); background: #0d0c0b; }
 
 .banner { position: absolute; left: 0; right: 0; top: 24%; text-align: center; opacity: 0; text-shadow: 0 3px 0 #000, 0 0 14px #000; }
 .banner b { display: block; font: 900 64px/.95 var(--display); text-transform: uppercase; color: var(--paper); letter-spacing: .01em; }
@@ -115,13 +115,13 @@ body { color: var(--paper); font: 500 15px/1.25 var(--body); user-select: none; 
 
 /* Tall panes (1440p and up) get slightly larger read-outs; --hs is set per pane by hud.layout. */
 .map, .hp, .ammo, .chip { zoom: var(--hs, 1); }
-.narrow .map { width: 140px; height: 87px; }
+.narrow .map { width: 148px; height: 148px; }
 .narrow .hp { width: 168px; padding: 4px 8px 6px; }
 .narrow .hp .n { font-size: 28px; }
 .narrow .ammo { min-width: 92px; padding: 4px 8px 6px; }
 .narrow .ammo .n { font-size: 32px; }
 .narrow .banner b, .short .banner b { font-size: 50px; }
-.short .map { width: 140px; height: 87px; }
+.short .map { width: 148px; height: 148px; }
 .short .hp .n { font-size: 28px; }
 .short .ammo .n { font-size: 30px; }
 
@@ -327,17 +327,32 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
 #logbtn svg { width: 18px; height: 18px; color: var(--amber); }
 #logbtn:hover { color: var(--paper); box-shadow: inset 0 0 0 1px var(--amber); }
 #logbtn.new::after { content: ""; position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--signal); }
-.panel.log { width: min(420px, 100%); padding: 22px 24px 18px; }
-.panel.log h2 { font-size: 34px; }
-.log ol { list-style: none; margin: 14px 0 0; padding: 0 6px 0 0; max-height: min(62vh, 560px); overflow-y: auto; }
-.log li { padding: 9px 0; border-top: 1px solid rgba(238, 232, 218, .08); }
-.log li:first-child { border-top: 0; }
-.log li > b { display: inline-block; min-width: 3.6em; font: 800 15px/1 var(--ui); color: var(--amber); letter-spacing: .04em; }
-.log li > span { font: 700 14px/1.2 var(--ui); letter-spacing: .04em; text-transform: uppercase; color: var(--paper); }
-.log li:first-child > b { color: var(--signal); }
-.log ul { margin: 5px 0 0 3.6em; padding: 0; list-style: none; font: 500 14px/1.35 var(--ui); color: rgba(238, 232, 218, .72); }
-.log ul li { padding: 0 0 0 .9em; border: 0; text-indent: -.9em; }
-.log ul li::before { content: "– "; color: var(--faint); }
+.panel.log { width: min(600px, 100%); padding: 24px 0 14px 28px; display: flex; flex-direction: column; }
+.panel.log h2 { font-size: 36px; padding-right: 100px; }
+.log .sub { margin-top: 6px; font: 600 12px/1 var(--ui); letter-spacing: .22em; text-transform: uppercase; color: var(--dim); }
+.log .sub b { color: var(--amber); font-weight: 700; }
+/* The list: the same height as before, wider rows, a slim scrollbar in the game's colours, and a soft fade
+   where it runs under the edges. Scrolling stays on the list (it never drags the page behind). */
+.log ol { list-style: none; margin: 14px 0 0; padding: 4px 22px 18px 0; max-height: min(62vh, 560px); overflow-y: auto; overscroll-behavior: contain; scroll-behavior: smooth; -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin; scrollbar-color: var(--amber) rgba(238, 232, 218, .06); scrollbar-gutter: stable;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 14px, #000 calc(100% - 26px), transparent 100%); mask-image: linear-gradient(180deg, transparent 0, #000 14px, #000 calc(100% - 26px), transparent 100%); }
+.log ol::-webkit-scrollbar { width: 10px; }
+.log ol::-webkit-scrollbar-track { background: linear-gradient(90deg, transparent 4px, rgba(238, 232, 218, .07) 4px, rgba(238, 232, 218, .07) 6px, transparent 6px); margin: 10px 0; }
+.log ol::-webkit-scrollbar-thumb { background: linear-gradient(90deg, transparent 3px, var(--amber) 3px, var(--amber) 7px, transparent 7px); min-height: 40px; }
+.log ol::-webkit-scrollbar-thumb:hover { background: linear-gradient(90deg, transparent 2px, var(--paper) 2px, var(--paper) 8px, transparent 8px); }
+.log ol::-webkit-scrollbar-button { display: none; height: 0; }
+/* One release: version tag on the left, title and lines on the right. */
+.log ol > li { display: grid; grid-template-columns: 74px 1fr; column-gap: 16px; padding: 14px 0 15px; border-top: 1px solid rgba(238, 232, 218, .07); }
+.log ol > li:first-child { border-top: 0; }
+.log li > b { align-self: start; justify-self: start; padding: 5px 7px 4px; font: 800 14px/1 var(--ui); letter-spacing: .05em; color: var(--amber); box-shadow: inset 0 0 0 1px rgba(255, 180, 58, .35); }
+.log li > span { align-self: center; font: 700 16px/1.15 var(--ui); letter-spacing: .05em; text-transform: uppercase; color: var(--paper); }
+.log ol > li:first-child > b { color: var(--ink); background: var(--signal); box-shadow: none; }
+.log ol > li:first-child > span::after { content: "Latest"; margin-left: 10px; padding: 3px 6px 2px; vertical-align: 2px; font: 700 10px/1 var(--ui); letter-spacing: .2em; color: var(--signal); box-shadow: inset 0 0 0 1px var(--signal); }
+.log ul { grid-column: 2; margin: 7px 0 0; padding: 0; list-style: none; font: 500 15px/1.45 var(--ui); color: rgba(238, 232, 218, .74); }
+.log ul li { position: relative; padding: 1px 0 1px 14px; border: 0; }
+.log ul li::before { content: ""; position: absolute; left: 1px; top: .72em; width: 6px; height: 2px; background: var(--faint); }
+.log ul li:hover { color: var(--paper); }
+@media (max-width: 520px) { .log ol > li { grid-template-columns: 60px 1fr; column-gap: 12px; } .panel.log { padding-left: 20px; } }
 /* Bots in an online room: an open seat can be filled with one, a bot's seat emptied again. */
 .roster li .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .roster li.bot { color: rgba(238, 232, 218, .85); }
@@ -449,6 +464,14 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
 #load .turn { display: flex; align-items: center; gap: 12px; font: 600 13px/1 var(--ui); letter-spacing: .2em; text-transform: uppercase; color: var(--dim); white-space: nowrap; }
 #load .turn svg { width: 34px; height: 34px; color: var(--signal); animation: spin 1.6s linear infinite; will-change: transform; }
 #load .shot.next { opacity: 0; transition: opacity 1.6s ease; }
+/* Start-up: the map stills take turns (boot.js), a numbered caption riding on each. */
+#load .shot.cyc { opacity: 0; animation-name: ld-cyc; animation-timing-function: linear; animation-iteration-count: infinite; animation-fill-mode: both; will-change: opacity, transform; }
+#load.cycling #loadshot { animation: none; transform: scale(1.03); }
+#load .shot .cap { position: absolute; z-index: 1; top: calc(2% + clamp(16px, 4.5vh, 42px)); right: calc(2% + clamp(20px, 6vw, 88px)); display: flex; align-items: baseline; gap: 10px; padding: 7px 12px 7px 10px; background: rgba(11, 10, 9, .62); border-left: 3px solid var(--signal); font: 600 13px/1 var(--ui); letter-spacing: .24em; text-transform: uppercase; color: rgba(238, 232, 218, .86); }
+#load .shot .cap b { font: 800 15px/1 var(--display); letter-spacing: .04em; color: var(--signal); }
+/* A whisper of film grain over the stills: one static layer, painted once. */
+#load::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: .07; mix-blend-mode: overlay; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+@media (prefers-reduced-motion: reduce) { #load .shot.cyc { display: none; } }
 #load .shot.next.on { opacity: 1; }
 #load .words p { transition: opacity .35s ease; }
 #load .words p.swap { opacity: 0; }
@@ -572,6 +595,7 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
   <div class="panel log" role="dialog" aria-label="Updates">
     <button type="button" class="x" data-close>Close</button>
     <h2>Updates</h2>
+    <p class="sub" id="logsub"></p>
     <ol id="loglist"></ol>
   </div>
 </div>

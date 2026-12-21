@@ -2,7 +2,6 @@
 (function (RH) {
   'use strict';
 
-  const MAP_W = 264, MAP_H = 165;
   const el = (cls, parent, tag) => {
     const e = document.createElement(tag || 'div');
     if (cls) e.className = cls;
@@ -28,8 +27,8 @@
 .pane .mark.kill i:nth-child(4) { transform: rotate(315deg) translateX(-14px); }
 .pane .cross i { transition: background-color .12s; }
 .pane .cross.hot i { background: #fff; }
-.pane .feed { zoom: var(--hs, 1); position: absolute; top: 146px; left: calc(12px + var(--ix, 0px)); display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
-.pane.narrow .feed, .pane.short .feed { top: 108px; }
+.pane .feed { zoom: var(--hs, 1); position: absolute; top: 232px; left: calc(12px + var(--ix, 0px)); display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.pane.narrow .feed, .pane.short .feed { top: 166px; }
 .pane .feed div { white-space: nowrap; background: var(--iron); border-left: 3px solid var(--team); padding: 5px 9px; font: 600 14px/1 var(--ui); letter-spacing: .05em; color: #d8d0c0; text-transform: uppercase; }
 .pane .feed div.mine { background: rgba(40, 30, 22, .9); }
 .pane .feed b { font: 800 16px/1 var(--display); }
@@ -84,44 +83,148 @@
   // How much each shot opens the crosshair, in pixels.
   const KICK_PX = { pistol: 5, smg: 2.6, ar: 4, shotgun: 12, rifle: 10, launcher: 12, ray: 9, knol: 14, stay: 6, bottle: 2, boogie: 2, yeet: 10, bone: 8, meeuw: 7 };
 
-  // The plan keeps the arena's shape; a wider or taller map is fitted inside the same box.
-  const planScale = (arena) => Math.min(MAP_W / arena.w, MAP_H / arena.h);
+  // ---------- the minimap ----------
+  // A square window on the map that turns with you: what is ahead is up, and you sit a little below the middle so
+  // more of the way ahead shows. The map itself is drawn once per arena into one picture at exactly the scale the
+  // window shows it (crisp, and a frame costs a single drawImage); the fog, the sensing ring and your view cone
+  // never move in the window, so they are one more picture made once. Only the live marks are drawn each frame.
+  // Other fighters show inside the sensing ring; beyond it only while their shots or a jetpack give them away.
+  const MM = 208;                                     // the window, CSS pixels (narrow panes scale it down)
+  const MM_DPR = Math.min(2, Math.max(1, (typeof window !== 'undefined' && window.devicePixelRatio) || 1));
+  const MM_PX = Math.round(MM * MM_DPR);
+  const MM_CY = MM * 0.6;                             // where you sit, from the top
+  // How much map the window spans (sim units across), per map: big maps show more.
+  const MM_SPAN = { roundhouse: 1180, beach: 1120, base: 3600 };
+  const spanOf = (arena) => MM_SPAN[arena.theme] || Math.max(900, Math.min(arena.w, arena.h) * 0.75);
+  // The sensing ring, as a share of the span.
+  const MM_SENSE = 0.4;
+  const INK = '#0c0a09';
+  const GROUND = { roundhouse: '#1d1a17', beach: '#3b3327', base: '#1e211a' };
+  const FLOOR = { brickfloor: '#2b2521', concrete: '#292825', asphalt: '#222325', house: '#31291f', veranda: '#3a2f22', deck: '#3a2f22' };
 
-  function planBase(arena) {
-    const c = RH.art.canvas(MAP_W, MAP_H), g = c.getContext('2d');
-    const k = planScale(arena);
-    g.fillStyle = 'rgba(14,12,11,.78)';
-    g.fillRect(0, 0, MAP_W, MAP_H);
-    g.translate(MAP_W / 2, MAP_H / 2);
-    g.scale(k, k);
+  function mmBase(arena) {
+    const span = spanOf(arena), u = MM_PX / span;      // picture pixels per sim unit
+    const pad = 40;                                    // a little ground past the boundary
+    const W = Math.ceil((arena.w + pad * 2) * u), Hh = Math.ceil((arena.h + pad * 2) * u);
+    const c = RH.art.canvas(W, Hh), g = c.getContext('2d');
+    const px = 1 / u;                                  // one picture pixel, in sim units
+    g.fillStyle = '#0d0c0b'; g.fillRect(0, 0, W, Hh);
+    g.scale(u, u);
+    g.translate(arena.w / 2 + pad, arena.h / 2 + pad);
+    const hw = arena.w / 2, hh = arena.h / 2;
+    g.fillStyle = GROUND[arena.theme] || GROUND.roundhouse;
+    g.fillRect(-hw, -hh, arena.w, arena.h);
     if (arena.theme === 'beach') {
-      // Sand, and the sea along the south edge.
-      const shore = (arena.layout.beach && arena.layout.beach.shore) || arena.h / 2 - 150;
-      g.fillStyle = 'rgba(205,184,140,.16)';
-      g.fillRect(-arena.w / 2, -arena.h / 2, arena.w, shore + arena.h / 2);
-      g.fillStyle = 'rgba(70,112,124,.45)';
-      g.fillRect(-arena.w / 2, shore, arena.w, arena.h / 2 - shore);
+      const shore = (arena.layout.beach && arena.layout.beach.shore) || hh - 150;
+      g.fillStyle = '#1c3740'; g.fillRect(-hw, shore, arena.w, hh - shore);
+      g.fillStyle = '#4b6e72'; g.fillRect(-hw, shore - 3 * px, arena.w, 3 * px);
+      g.fillStyle = 'rgba(28,55,64,.5)'; g.fillRect(-hw, shore - 40, arena.w, 37);
     }
+    // A faint grid, so movement reads even on open ground.
+    const step = arena.theme === 'base' ? 500 : 150;
+    g.strokeStyle = 'rgba(255,240,210,.045)'; g.lineWidth = px;
+    g.beginPath();
+    for (let x = Math.ceil(-hw / step) * step; x <= hw; x += step) { g.moveTo(x, -hh); g.lineTo(x, hh); }
+    for (let y = Math.ceil(-hh / step) * step; y <= hh; y += step) { g.moveTo(-hw, y); g.lineTo(hw, y); }
+    g.stroke();
+    const run = arena.layout.base && arena.layout.base.runway;
     RH.eachCopy(arena.layout, arena.layout.floors, (f) => {
       g.save(); g.translate(f.x, f.y); g.rotate(((f.a || 0) * Math.PI) / 180);
-      g.fillStyle = 'rgba(230,220,192,.09)'; g.fillRect(-f.w / 2, -f.h / 2, f.w, f.h);
+      g.fillStyle = FLOOR[f.kind] || 'rgba(230,220,192,.07)';
+      g.fillRect(-f.w / 2, -f.h / 2, f.w, f.h);
+      if (f.lines === 'road') {
+        // A dashed centre line along the long side.
+        g.strokeStyle = 'rgba(230,214,170,.22)'; g.lineWidth = 2 * px; g.setLineDash([24 * px, 18 * px]);
+        g.beginPath();
+        if (f.w >= f.h) { g.moveTo(-f.w / 2, 0); g.lineTo(f.w / 2, 0); } else { g.moveTo(0, -f.h / 2); g.lineTo(0, f.h / 2); }
+        g.stroke(); g.setLineDash([]);
+      }
       g.restore();
     });
-    const draw = (o, fill) => {
-      g.fillStyle = fill;
-      g.beginPath();
-      if (o.circle) g.arc(o.x, o.y, Math.max(o.r, 9), 0, RH.TAU);
-      else o.pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])));
-      g.fill();
-    };
-    // Lintels and other raised solids are only a faint line: you walk under them.
-    for (const o of arena.statics) if (!o.bound && o.kind !== 'post') draw(o, o.base >= RH.BODY ? 'rgba(181,170,148,.3)' : o.height > 60 ? '#b5aa94' : '#6f685c');
-    for (const o of arena.crates) draw(o, '#8a683c');
-    if (arena.turntable) {
-      g.fillStyle = '#050404';
-      g.beginPath(); g.arc(0, 0, arena.turntable.radius, 0, RH.TAU); g.fill();
-      g.strokeStyle = '#d9a521'; g.lineWidth = 9; g.stroke();
+    if (run) {
+      const x0 = Math.min(run.x1, run.x2), len = Math.abs(run.x2 - run.x1);
+      g.fillStyle = '#1f2022'; g.fillRect(x0, run.y - run.w / 2, len, run.w);
+      g.strokeStyle = 'rgba(240,236,220,.35)'; g.lineWidth = 2 * px; g.setLineDash([60, 50]);
+      g.beginPath(); g.moveTo(x0 + 120, run.y); g.lineTo(x0 + len - 120, run.y); g.stroke(); g.setLineDash([]);
+      g.fillStyle = 'rgba(240,236,220,.3)';
+      for (const ex of [x0 + 30, x0 + len - 70]) for (let i = -3; i <= 3; i++) if (i) g.fillRect(ex, run.y + i * run.w / 8 - 10, 40, 20);
     }
+    // Rails: two thin lines.
+    if (arena.tracks && arena.tracks.length) {
+      g.strokeStyle = '#5d5247'; g.lineWidth = Math.max(px, 4);
+      for (const t of arena.tracks) {
+        const dx = t.x2 - t.x1, dy = t.y2 - t.y1, l = Math.hypot(dx, dy) || 1, nx = -dy / l * 9, ny = dx / l * 9;
+        g.beginPath();
+        g.moveTo(t.x1 + nx, t.y1 + ny); g.lineTo(t.x2 + nx, t.y2 + ny);
+        g.moveTo(t.x1 - nx, t.y1 - ny); g.lineTo(t.x2 - nx, t.y2 - ny);
+        g.stroke();
+      }
+    }
+    const shape = (o, grow) => {
+      g.beginPath();
+      if (o.circle) g.arc(o.x, o.y, Math.max(o.r, 2.5 * px) + grow, 0, RH.TAU);
+      else o.pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])));
+      g.closePath();
+    };
+    const solids = arena.statics.filter((o) => !o.bound && o.kind !== 'post' && o.kind !== 'statue');
+    const over = solids.filter((o) => o.base >= RH.BODY), standing = solids.filter((o) => !(o.base >= RH.BODY));
+    // Overhead (roofs, lintels, the pier deck): a dashed outline, you walk under them.
+    g.strokeStyle = 'rgba(214,200,170,.3)'; g.lineWidth = px; g.setLineDash([4 * px, 3 * px]);
+    for (const o of over) { shape(o, 0); g.stroke(); }
+    g.setLineDash([]);
+    // Standing things cast a short shadow down-right, then their top in a shade by height, with a lit edge.
+    g.fillStyle = 'rgba(0,0,0,.45)';
+    const sh = 2.5 * px;
+    g.save(); g.translate(sh, sh);
+    for (const o of standing) if (o.height > 40) { shape(o, 0); g.fill(); }
+    g.restore();
+    const tone = (o) => (o.height >= 200 ? '#a39a89' : o.height >= 110 ? '#8c8475' : o.height >= 60 ? '#6c665b' : '#4f4a42');
+    for (const o of standing) {
+      shape(o, 0);
+      g.fillStyle = tone(o); g.fill();
+      g.strokeStyle = o.height >= 110 ? 'rgba(255,246,226,.35)' : 'rgba(255,246,226,.14)'; g.lineWidth = px; g.stroke();
+    }
+    for (const o of arena.crates || []) { shape(o, 0); g.fillStyle = '#8a683c'; g.fill(); g.strokeStyle = 'rgba(20,14,8,.8)'; g.lineWidth = px; g.stroke(); }
+    for (const o of arena.barrels || []) { shape(o, 0); g.fillStyle = '#7d3f2a'; g.fill(); }
+    if (arena.turntable) {
+      g.fillStyle = '#070606';
+      g.beginPath(); g.arc(0, 0, arena.turntable.radius, 0, RH.TAU); g.fill();
+      g.strokeStyle = '#c9971f'; g.lineWidth = Math.max(2 * px, 7); g.stroke();
+    }
+    // The yard's edge.
+    g.strokeStyle = 'rgba(201,151,31,.55)'; g.lineWidth = 2 * px;
+    g.strokeRect(-hw, -hh, arena.w, arena.h);
+    return { c, u, x0: -hw - pad, y0: -hh - pad, w: W / u, h: Hh / u, span, sense: span * MM_SENSE };
+  }
+  const mmBaseCache = new WeakMap();
+  const mmBaseFor = (arena) => mmBaseCache.get(arena) || (mmBaseCache.set(arena, mmBase(arena)), mmBaseCache.get(arena));
+
+  // What never moves in the window: fog past the sensing ring, the ring, your view cone, a thin frame.
+  let mmTop = null, mmTopR = 0, mmFont = '';
+  function mmOverlay(ringPx) {
+    if (mmTop && mmTopR === ringPx) return mmTop;
+    const c = RH.art.canvas(MM_PX, MM_PX), g = c.getContext('2d');
+    g.scale(MM_DPR, MM_DPR);
+    const cx = MM / 2, cy = MM_CY;
+    // View cone (about the camera's sideways reach), fading out.
+    const cone = g.createRadialGradient(cx, cy, 0, cx, cy, ringPx * 1.15);
+    cone.addColorStop(0, 'rgba(255,226,160,.16)'); cone.addColorStop(1, 'rgba(255,226,160,0)');
+    g.fillStyle = cone;
+    g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, ringPx * 1.15, -Math.PI / 2 - 0.62, -Math.PI / 2 + 0.62); g.closePath(); g.fill();
+    // Fog outside the ring (even-odd: the square minus the disc).
+    g.fillStyle = 'rgba(8,7,6,.42)';
+    g.beginPath(); g.rect(0, 0, MM, MM); g.arc(cx, cy, ringPx, 0, RH.TAU, true); g.fill();
+    g.strokeStyle = 'rgba(255,214,140,.28)'; g.lineWidth = 1;
+    g.beginPath(); g.arc(cx, cy, ringPx, 0, RH.TAU); g.stroke();
+    // Ticks on the ring every 45 degrees.
+    g.strokeStyle = 'rgba(255,214,140,.4)';
+    g.beginPath();
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, c0 = Math.cos(a), s0 = Math.sin(a); g.moveTo(cx + c0 * (ringPx - 4), cy + s0 * (ringPx - 4)); g.lineTo(cx + c0 * ringPx, cy + s0 * ringPx); }
+    g.stroke();
+    // Inner frame.
+    g.strokeStyle = 'rgba(255,240,214,.14)'; g.lineWidth = 1;
+    g.strokeRect(0.5, 0.5, MM - 1, MM - 1);
+    mmTop = c; mmTopR = ringPx;
     return c;
   }
 
@@ -129,7 +232,7 @@
     constructor(root, arena) {
       this.root = root;
       this.arena = arena;
-      this.base = planBase(arena);
+      this.mm = mmBaseFor(arena);
       this.panes = [];
       addStyle();
     }
@@ -138,7 +241,7 @@
     setArena(arena) {
       if (arena === this.arena) return;
       this.arena = arena;
-      this.base = planBase(arena);
+      this.mm = mmBaseFor(arena);
     }
 
     // list: [{id, name, swapKey, switchKey, switchNote, touch}]
@@ -175,8 +278,8 @@
         const arcs = el('arcs', node);
         const nums = el('nums', node);
         const map = el('map', node, 'canvas');
-        map.width = MAP_W;
-        map.height = MAP_H;
+        map.width = MM_PX;
+        map.height = MM_PX;
         const banner = el('banner', node);
         const bannerTop = el('', banner, 'b'), bannerSub = el('', banner, 'span');
         const prompt = el('prompt', node);
@@ -524,52 +627,110 @@
       }
     }
 
-    // The yard plan: pickups, you, and anyone who has just fired (that gives their position away).
+    // ---- minimap helpers (also used by the Leader's and the machines' marks) ----
+    // A sim point in the window, in CSS pixels: o.x, o.y (o is reused; returns it).
+    mapXY(pane, x, y, o) {
+      const f = pane.mmf, dx = (x - f.mx) * f.k, dy = (y - f.my) * f.k;
+      o = o || {};
+      o.x = MM / 2 + dx * f.c - dy * f.s;
+      o.y = MM_CY + dx * f.s + dy * f.c;
+      return o;
+    }
+    // A sim heading as drawn in the window.
+    mapAngle(pane, a) { return a + pane.mmf.th; }
+    // Sim units to window pixels.
+    mapLen(pane, d) { return d * pane.mmf.k; }
+    // Whether a window point is inside (with a margin), and pulling one back onto the frame (for marks beyond it).
+    mapIn(o, m) { return o.x >= -m && o.y >= -m && o.x <= MM + m && o.y <= MM + m; }
+    mapEdge(o, inset) {
+      const cx = MM / 2, cy = MM_CY, dx = o.x - cx, dy = o.y - cy;
+      const lo = inset, hi = MM - inset;
+      let t = 1;
+      if (o.x < lo) t = Math.min(t, (lo - cx) / dx); if (o.x > hi) t = Math.min(t, (hi - cx) / dx);
+      if (o.y < lo) t = Math.min(t, (lo - cy) / dy); if (o.y > hi) t = Math.min(t, (hi - cy) / dy);
+      o.x = cx + dx * t; o.y = cy + dy * t;
+      return t < 1;
+    }
+
+    // The minimap: the map turned to your heading, pickups, fighters you can sense or who give themselves away,
+    // then whatever the Leader and the machines add (RH.Hud.layers), and you on top.
     plan(pane, game, me) {
-      const g = pane.g, a = this.arena, k = planScale(a);
-      g.clearRect(0, 0, MAP_W, MAP_H);
-      g.drawImage(this.base, 0, 0);
-      g.save();
-      g.translate(MAP_W / 2, MAP_H / 2);
+      const g = pane.g, a = this.arena, B = this.mm;
+      const k = MM / B.span, th = -Math.PI / 2 - (me.aim || 0);
+      const f = pane.mmf || (pane.mmf = {});
+      f.k = k; f.th = th; f.c = Math.cos(th); f.s = Math.sin(th); f.mx = me.x; f.my = me.y;
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.fillStyle = '#0d0c0b';
+      g.fillRect(0, 0, MM_PX, MM_PX);
+      // The map, turned and moved under you.
+      g.setTransform(MM_DPR, 0, 0, MM_DPR, 0, 0);
+      g.translate(MM / 2, MM_CY); g.rotate(th); g.scale(k, k); g.translate(-me.x, -me.y);
+      g.drawImage(B.c, B.x0, B.y0, B.w, B.h);
       if (a.turntable) {
-        g.save();
         g.rotate(game.turntable.angle);
         g.fillStyle = game.turntable.state === 'idle' ? '#7a6243' : '#e8a91f';
-        g.fillRect(-(a.turntable.radius + 20) * k, (-a.turntable.deckWidth / 2) * k, (a.turntable.radius + 20) * 2 * k, a.turntable.deckWidth * k);
-        g.restore();
+        g.fillRect(-(a.turntable.radius + 20), -a.turntable.deckWidth / 2, (a.turntable.radius + 20) * 2, a.turntable.deckWidth);
       }
+      g.setTransform(MM_DPR, 0, 0, MM_DPR, 0, 0);
+      const ring = B.sense * k;
+      g.drawImage(mmOverlay(ring), 0, 0, MM, MM);
+      const P = this._mp || (this._mp = {});
+      // Pickups: small squares, the strong ones a larger diamond.
+      g.strokeStyle = INK; g.lineWidth = 1.5;
       for (const p of game.pickups) {
         if (!p.active || p.gone) continue;
+        this.mapXY(pane, p.x, p.y, P);
+        if (!this.mapIn(P, 6)) continue;
         g.fillStyle = p.item === 'knol' ? '#ff2a1c' : p.item === 'medkit' ? '#ff5a48' : RH.ITEM_COLOR[p.item] || '#ffd27a';
-        const s = p.item === 'ray' || p.item === 'knol' || p.item === 'stay' || p.item === 'yeet' || p.item === 'bone' || p.item === 'meeuw' || p.item === 'smile' || p.item === 'boots' || p.item === 'jetpack' || p.sky ? 8 : 5;
-        g.fillRect(p.x * k - s / 2, p.y * k - s / 2, s, s);
+        const big = p.item === 'ray' || p.item === 'knol' || p.item === 'stay' || p.item === 'yeet' || p.item === 'bone' || p.item === 'meeuw' || p.item === 'smile' || p.item === 'boots' || p.item === 'jetpack' || p.sky;
+        g.beginPath();
+        if (big) { g.moveTo(P.x, P.y - 5); g.lineTo(P.x + 5, P.y); g.lineTo(P.x, P.y + 5); g.lineTo(P.x - 5, P.y); g.closePath(); }
+        else g.rect(P.x - 2.5, P.y - 2.5, 5, 5);
+        g.stroke(); g.fill();
+        if (p.sky) { g.strokeStyle = 'rgba(255,240,200,.7)'; g.lineWidth = 1; g.beginPath(); g.arc(P.x, P.y, 7.5, 0, RH.TAU); g.stroke(); g.strokeStyle = INK; g.lineWidth = 1.5; }
       }
-      // A jetpack in flight shows on every map: a ring round the flyer.
+      // Other fighters: sensed inside the ring; beyond it only a jetpack's flame or a recent shot gives them away.
+      const sense2 = B.sense * B.sense;
       for (const foe of game.players) {
-        if (foe === me || !foe.alive || !foe.jetOn) continue;
-        g.strokeStyle = '#ff8a2a'; g.lineWidth = 2;
-        g.beginPath(); g.arc(foe.x * k, foe.y * k, 7 + 2 * Math.sin(game.time * 10), 0, RH.TAU); g.stroke();
-        g.fillStyle = (RH.TEAM[foe.id] || RH.TEAM[0]).main;
-        g.beginPath(); g.arc(foe.x * k, foe.y * k, 4, 0, RH.TAU); g.fill();
+        if (foe === me || !foe.alive) continue;
+        const dx = foe.x - me.x, dy = foe.y - me.y, near = dx * dx + dy * dy <= sense2;
+        const shot = game.time - foe.shotAt < 1.3, jet = !!foe.jetOn;
+        if (!near && !shot && !jet) continue;
+        const col = (RH.TEAM[foe.id] || RH.TEAM[0]).main;
+        this.mapXY(pane, foe.x, foe.y, P);
+        const edge = this.mapEdge(P, 7);
+        if (jet) { g.strokeStyle = '#ff8a2a'; g.lineWidth = 2; g.beginPath(); g.arc(P.x, P.y, 8.5 + 1.5 * Math.sin(game.time * 10), 0, RH.TAU); g.stroke(); }
+        if (near && !edge) {
+          // A clear arrowhead in their colour, pointing where they face.
+          g.save(); g.translate(P.x, P.y); g.rotate(this.mapAngle(pane, foe.aim || 0));
+          g.beginPath(); g.moveTo(7, 0); g.lineTo(-5, -5); g.lineTo(-2.5, 0); g.lineTo(-5, 5); g.closePath();
+          g.strokeStyle = INK; g.lineWidth = 2.5; g.stroke(); g.fillStyle = col; g.fill();
+          g.restore();
+        } else {
+          // Heard, not seen: a dot that fades with the shot (held at the frame when off the window).
+          g.globalAlpha = shot ? 1 - (game.time - foe.shotAt) / 1.3 * 0.7 : 0.85;
+          g.beginPath(); g.arc(P.x, P.y, edge ? 3.5 : 4.5, 0, RH.TAU);
+          g.fillStyle = col; g.fill(); g.strokeStyle = INK; g.lineWidth = 1.5; g.stroke();
+          g.globalAlpha = 1;
+        }
       }
-      // Firing gives your position away.
-      for (const foe of game.players) {
-        if (foe === me || !foe.alive || !(game.time - foe.shotAt < 1.3)) continue;
-        g.globalAlpha = 1 - (game.time - foe.shotAt) / 1.3;
-        g.fillStyle = (RH.TEAM[foe.id] || RH.TEAM[0]).main;
-        g.beginPath(); g.arc(foe.x * k, foe.y * k, 6, 0, RH.TAU); g.fill();
-        g.globalAlpha = 1;
-      }
-      g.translate(me.x * k, me.y * k);
-      g.rotate(me.aim);
-      g.fillStyle = RH.TEAM[me.id].main;
-      g.strokeStyle = '#0c0a09';
-      g.lineWidth = 2;
-      g.beginPath(); g.moveTo(10, 0); g.lineTo(-6, -6); g.lineTo(-3, 0); g.lineTo(-6, 6); g.closePath();
-      g.stroke(); g.fill();
-      g.restore();
+      for (const fn of Hud.layers) fn.call(this, pane, game, me, g);
+      // North, on the frame.
+      P.x = MM / 2 + Math.sin(th) * 400; P.y = MM_CY - Math.cos(th) * 400; this.mapEdge(P, 9);
+      if (!mmFont) mmFont = '700 10px ' + ((typeof getComputedStyle === 'function' && getComputedStyle(document.documentElement).getPropertyValue('--ui').trim()) || 'sans-serif');
+      g.font = mmFont; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = 'rgba(12,10,9,.75)'; g.beginPath(); g.arc(P.x, P.y, 6.5, 0, RH.TAU); g.fill();
+      g.fillStyle = '#e8c36a'; g.fillText('N', P.x, P.y + 0.5);
+      // You: always pointing up, in your colour.
+      const cx = MM / 2;
+      g.beginPath(); g.moveTo(cx, MM_CY - 9); g.lineTo(cx + 6.5, MM_CY + 6); g.lineTo(cx, MM_CY + 3); g.lineTo(cx - 6.5, MM_CY + 6); g.closePath();
+      g.strokeStyle = INK; g.lineWidth = 3; g.lineJoin = 'round'; g.stroke();
+      g.fillStyle = me.alive ? RH.TEAM[me.id].main : '#6a645a'; g.fill();
+      g.strokeStyle = 'rgba(255,248,232,.9)'; g.lineWidth = 1; g.stroke();
     }
   }
+  // Extra minimap marks: fn(pane, game, me, g), called with the Hud as this, after the fighters and before you.
+  Hud.layers = [];
 
   RH.Hud = Hud;
 })(globalThis.RH = globalThis.RH || {});

@@ -43,6 +43,17 @@ Ultra-wide screens (21:9, 32:9) are handled automatically: the sideways field of
 (so nothing stretches or shrinks), and the health, ammo, map and kill feed stay in the middle 2:1 of the picture instead of the
 far corners. Tall screens get slightly larger read-outs.
 
+The minimap (top left) is a square window that turns with you: the way you face is up, and you sit a little below
+the middle so more of the way ahead shows. It spans more ground on bigger maps (about 1,200 units across on the
+Roundhouse and the Beach house, 3,600 on the Army base). Other fighters show as arrows in their colour, pointing
+where they face, only inside the ring round you; beyond it you only see someone while their shot or jetpack gives
+them away (held at the frame if they are off the window). The map picture is drawn once per map at the exact scale
+the window uses, and the ring, fog and view cone are one more picture made once, so a frame costs two image draws
+and a handful of marks. The Leader's and the machines' marks plug in through `RH.Hud.layers`.
+
+The start-up screen shows a graded still of each map in turn (`assets/load-<map>.jpg`). The turns are pure CSS
+(opacity and transform animations), so they keep going even while the game's scripts hold the page up.
+
 Controls: WASD move, mouse look, click or F fire, right click aim, R reload, E take a gun, Q / mouse wheel / 1 / 2 switch weapon slot,
 Space jump, Left Shift dash, Tab (or C) crouch / lie down, Esc menu, M mute. Gamepads work too (right stick click is crouch / lie down).
 
