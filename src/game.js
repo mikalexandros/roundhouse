@@ -5,6 +5,7 @@
   // Versions: a big update moves the first number, a feature the second, a fix the third.
   // Each entry: version, a short title, then a few very short lines. Newest first.
   RH.CHANGELOG = [
+    ['6.0', 'New fighters & a much faster game', ['All three fighters modelled again from nothing: new faces, hands, boots and clothes with real folds, seams, straps and buckles. The same outfits as before', 'New walk, run, sidestep, crouch and crawl: feet stay where they are put down and knees bend like knees', 'Your own hands and sleeves are now the real ones of your fighter, and they really hold the gun. While swimming the hand opens', 'The game draws far less for the same picture, so it runs a lot smoother, most of all on the Army base', 'Maps load faster, and going back to a map you already played is much quicker', 'Online: far lighter for the host when bots play along, and a slow computer is no longer thrown out of a room for a short freeze']],
     ['5.7', 'The Leader learns new tricks & the lightning cloud', ['The Leader: eight new attacks. He throws his medals, claps up a blast, leaps at you, calls in an air raid, tosses you across the base, charges, draws his sabre and fires quick shots from his eyes', 'He also reacts to what happens around him, and has 11 new gestures between attacks', 'His whole body moves better: hips, shoulders, wrists, breathing and weight', 'New: the lightning cloud. Two strikes, one every 10 seconds (G, d-pad up or Storm). It hits a random player for 45 to 75% of the health they have left. One time in ten that is you', 'New rarities: grey, green, blue, purple, gold and red. The rarer, the less often you find it. Round pad: gun. Hexagon: power-up. Cross: health', 'Every item has its own emblem on its pad, and now hovers and turns exactly over the middle of it', 'The Spring Boots are now one big purple sneaker with new feathered wings. They work the same']],
     ['5.6', 'The Beerput & twelve new guns', ['New: the Beerput. One launcher in three is a filthy one: it covers 26% of your screen with every hit, on top of what is already there. It runs off 4 seconds after the last hit', 'It has three shots, one every 2.5 seconds. Hit all three and you get a fourth', 'Sidearm, SMG, shotgun, assault rifle, rifle and launcher rebuilt: the same guns, far better made', 'Each of those six also comes in a second make. It looks different and shoots exactly the same']],
     ['5.5', 'Burning drums & the unicorn tank', ['Some oil drums burn. Stay close and every second there is a 25% chance that it blows up', 'New: the unicorn tank. About one tank in three arrives with a rainbow mane and a horn that fires confetti, a little weaker than the real thing', 'Bomb, air-to-air missile and ballistic missile rebuilt', 'Skeleton Gun: a real skull', 'Yaraskyeet: same gun, same wolf, far more depth', 'Stay Connected: the text on the gun is gone']],
@@ -1452,6 +1453,8 @@
       if (!bar) return;
       bar.style.transition = 'none'; bar.style.transform = `scaleX(${f})`; void bar.offsetWidth; bar.style.transition = '';
     };
+    // Runs fn once the map in place has been drawn for the first time (its shaders are built by then).
+    const whenDrawn = (fn) => afterPaint(function look() { if (view.fresh) requestAnimationFrame(look); else afterPaint(fn); });
     function setMap(name, quiet, then) {
       if (!layouts[name]) return;
       choose('map', name);
@@ -1503,7 +1506,7 @@
         // and leave it up long enough to read.
         $('loadstep').textContent = 'Lighting the lamps';
         $('loadbar').style.transform = 'scaleX(0.9)';
-        afterPaint(() => setTimeout(() => {
+        whenDrawn(() => setTimeout(() => {
           if (turn !== loadTurn) return;
           $('loadbar').style.transform = 'scaleX(1)';
           loadEl.classList.add('out');
@@ -1979,7 +1982,7 @@
     // The first frames compile the rest of the shaders; the start-up screen lifts once they are drawn
     // (unless a map pick has taken the screen over meanwhile).
     bootStep(0.92, 'Lighting the lamps');
-    afterPaint(() => setTimeout(() => {
+    whenDrawn(() => setTimeout(() => {
       if (RH.bootDone) RH.bootDone();
       if (loadTurn) return;
       loadEl.classList.add('out');

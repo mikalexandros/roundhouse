@@ -3,7 +3,7 @@
 // The cloth (coat, sleeves, cape, collar, lapels, cap) is modelled as smooth parametric surfaces with real
 // thickness: every edge is a rolled rim, every overlap (the coat's front flap, the cuffs, the lapels) sits
 // on top of what is under it instead of passing through it. The compact organic parts (head, hands, boots)
-// are sculpted from distance shapes with RH.body's mesher. Everything is skinned to the joints that
+// are sculpted from distance shapes with RH.sculpt's mesher. Everything is skinned to the joints that
 // src/leaderview.js poses, so the sleeves bend at the elbow, the coat swings from the belt, and no joint
 // shows. Built in the rest pose (arms hanging straight down, legs straight), then posed.
 (function (RH) {
@@ -59,7 +59,7 @@
   }
   const fbm = (x, y, z) => noise3(x, y, z) * 0.55 + noise3(x * 2.1, y * 2.1, z * 2.1) * 0.3 + noise3(x * 4.3, y * 4.3, z * 4.3) * 0.15;
 
-  // Euler XYZ rotation as world-to-local rows (the form RH.body's shapes take).
+  // Euler XYZ rotation as world-to-local rows (the form RH.sculpt's shapes take).
   function euler(rx, ry, rz) {
     const a = Math.cos(rx), b = Math.sin(rx), c = Math.cos(ry), d = Math.sin(ry), e = Math.cos(rz), f = Math.sin(rz);
     const ae = a * e, af = a * f, be = b * e, bf = b * f;
@@ -266,16 +266,16 @@
     part.n = Array.from(N);
   }
 
-  // A sculpt (RH.body's distance shapes) meshed into a part, in place.
+  // A sculpt (RH.sculpt's distance shapes) meshed into a part, in place.
   // Meshed fine, then thinned to keep tris triangles where the shape needs them.
   function sculpted(S, h, w, map, keep) {
     let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
     for (const p of S.prims) for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], p.lo[i] - p.k - h * 3); hi[i] = Math.max(hi[i], p.hi[i] + p.k + h * 3); }
-    const M = RH.body.mesh(S, lo, hi, h);
+    const M = RH.sculpt.mesh(S, lo, hi, h);
     const verts = [];
     for (let i = 0; i < M.pos.length; i += 3) verts.push({ p: [M.pos[i], M.pos[i + 1], M.pos[i + 2]], n: [M.nor[i], M.nor[i + 1], M.nor[i + 2]], mat: 0 });
     let pc = { verts, tris: Array.from(M.tris) };
-    if (keep && RH.body.decimate) pc = RH.body.decimate(pc, keep);
+    if (keep && RH.sculpt.decimate) pc = RH.sculpt.decimate(pc, keep);
     const part = new Part(w);
     part.n = []; part.cav = [];
     // Hollowness from the distance field's Laplacian: smooth, whatever the triangles look like.
@@ -699,7 +699,7 @@
 
     label = 'boots';
     // Riding boots: a stiff shaft, a high front, a broad toe, a stacked heel and a welted sole.
-    const Sculpt = RH.body.Sculpt;
+    const Sculpt = RH.sculpt.Sculpt;
     {
       const x = 0.14;
       const S = new Sculpt(0.002);

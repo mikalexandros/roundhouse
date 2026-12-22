@@ -371,9 +371,12 @@
     let hit = false;
     for (let pass = 0; pass < 2; pass++) {
       let mx = 0, my = 0, n = 0;
+      // What is anywhere near it, picked out once for all its circles.
+      const near = [], X0 = v.x - 700, X1 = v.x + 700, Y0 = v.y - 700, Y1 = v.y + 700;
+      for (const o of this.solids()) { const b = o.bbox; if (b[2] >= X0 && b[0] <= X1 && b[3] >= Y0 && b[1] <= Y1) near.push(o); }
       for (const [f, l, r] of k.circles) {
         const q = { x: v.x + c * f - s * l, y: v.y + s * f + c * l };
-        for (const o of this.solids()) {
+        for (const o of near) {
           if (o.dead || !o.move || o.bound) continue;
           if (o.base >= (k.top || 100) || o.height <= 44) continue;
           if (o.kind === 'crate' || o.kind === 'barrel') {

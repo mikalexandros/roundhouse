@@ -220,6 +220,10 @@ p.alive = false;
 check(!game.bodyHit(p, p.x - 300, p.y, 50, p.x + 300, p.y, 50, 0), 'dead player blocked a shot');
 p.alive = true;
 // Inflated (rocket) capsules catch a near miss that a bullet would not.
+// (On open ground: slack never reaches through a wall, and the signal cabin stands right beside the usual spot.)
+open: for (let y = -900; y <= 900; y += 60) for (let x = -1200; x <= 1200; x += 60) {
+  if ([-40, 0, 40].every((d) => game.clear3(x - 320, y + d, 60, x + 320, y + d, 60)) && game.clear3(x, y - 40, 60, x, y + 40, 60)) { p.x = x; p.y = y; break open; }
+}
 const headBox = game.hitboxes(p)[0];
 const hz = headBox.az, hy = headBox.ay + 5.9 + 4;
 check(!game.bodyHit(p, p.x - 300, hy, hz, p.x + 300, hy, hz, 1), 'bullet 4 units off the head hit');

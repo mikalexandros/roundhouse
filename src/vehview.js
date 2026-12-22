@@ -388,7 +388,7 @@
       const make = RH.vehModels && RH.vehModels[v.kind];
       let model;
       try { model = make ? make(this.kit, team, v.home && v.home.livery) : this.standIn(v.kind, team); } catch (err) { console.error(err); model = this.standIn(v.kind, team); }
-      const add = (m) => { m.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); this.scene.add(m.root); };
+      const add = (m) => { m.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); this.scene.add(m.root); RH.fuse.watch(m.root); };
       add(model);
       // Both tanks stand ready from the start: building the unicorn in the middle of a match would hold up the picture.
       let pair = null;

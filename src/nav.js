@@ -59,8 +59,9 @@
       this.mark = new Int32Array(this.size);
       this.done = new Int32Array(this.size);
       this.stamp = 0;
-      this.heapK = [];
-      this.heapF = [];
+      this.heapK = new Int32Array(4096);
+      this.heapF = new Float64Array(4096);
+      this.heapN = 0;
     }
 
     cx(k) { return -this.arena.w / 2 + ((k % this.cols) + 0.5) * this.cell; }
@@ -130,10 +131,15 @@
       return -1;
     }
 
+    // The heap: cells by what the way through them would cost, cheapest first. In flat arrays, grown when full.
     push(k, f) {
+      let i = this.heapN++;
+      if (i === this.heapK.length) {
+        const K2 = new Int32Array(i * 2), F2 = new Float64Array(i * 2);
+        K2.set(this.heapK); F2.set(this.heapF);
+        this.heapK = K2; this.heapF = F2;
+      }
       const K = this.heapK, F = this.heapF;
-      let i = K.length;
-      K.push(k); F.push(f);
       while (i > 0) {
         const p = (i - 1) >> 1;
         if (F[p] <= f) break;
@@ -143,14 +149,14 @@
     }
 
     pop() {
-      const K = this.heapK, F = this.heapF;
-      const top = K[0], k = K.pop(), f = F.pop();
-      if (K.length) {
+      const K = this.heapK, F = this.heapF, n = --this.heapN;
+      const top = K[0], k = K[n], f = F[n];
+      if (n) {
         let i = 0;
         for (;;) {
           let c = i * 2 + 1;
-          if (c >= K.length) break;
-          if (c + 1 < K.length && F[c + 1] < F[c]) c++;
+          if (c >= n) break;
+          if (c + 1 < n && F[c + 1] < F[c]) c++;
           if (F[c] >= f) break;
           K[i] = K[c]; F[i] = F[c]; i = c;
         }
@@ -159,28 +165,47 @@
       return top;
     }
 
+    // Per cell of a grid: 1 where something stands right beside it (a path keeps off it a little).
+    tight(grid) {
+      if (grid.tight) return grid.tight;
+      const t = (grid.tight = new Uint8Array(this.size)), cols = this.cols;
+      for (let j = 1; j < this.rows - 1; j++) for (let i = 1; i < cols - 1; i++) { const n = j * cols + i; if (!grid[n - 1] || !grid[n + 1] || !grid[n - cols] || !grid[n + cols]) t[n] = 1; }
+      return t;
+    }
+
     // Returns [[x,y],...] from start to goal, or null. extra(k) adds danger cost.
     path(game, x0, y0, x1, y1, extra) {
-      const grid = this.grid(game);
-      const start = this.nearest(grid, x0, y0), goal = this.nearest(grid, x1, y1);
-      if (start < 0 || goal < 0) return null;
-      const cols = this.cols, rows = this.rows;
-      const stamp = ++this.stamp;
-      const g = this.g, from = this.from, mark = this.mark, done = this.done, fl = this.floor;
+      const S = this.seek(game, x0, y0, x1, y1, extra, this);
+      this.search(S, Infinity);
+      return this.route(S, x0, y0);
+    }
+
+    // Room for a search of its own, for one that goes on beside others.
+    desk() {
+      return { g: new Float32Array(this.size), from: new Int32Array(this.size), mark: new Int32Array(this.size), done: new Int32Array(this.size), stamp: 0,
+        heapK: new Int32Array(4096), heapF: new Float64Array(4096), heapN: 0, push: this.push, pop: this.pop };
+    }
+
+    // A search in parts: seek starts one, search goes on with it for so many cells (true: it is over), route reads
+    // the way it found. D: whose arrays it uses (this, or a desk).
+    seek(game, x0, y0, x1, y1, extra, D) {
+      const grid = this.grid(game), start = this.nearest(grid, x0, y0), goal = this.nearest(grid, x1, y1);
+      const S = { D, grid, tight: this.tight(grid), extra, goal, stamp: ++D.stamp, found: false, over: start < 0 || goal < 0 };
+      if (S.over) return S;
+      D.heapN = 0;
+      D.g[start] = 0; D.mark[start] = S.stamp; D.from[start] = -1;
+      D.push(start, 0);
+      return S;
+    }
+    search(S, cells) {
+      if (S.over) return true;
+      const cols = this.cols, rows = this.rows, fl = this.floor, { D, grid, tight, extra, goal, stamp } = S, { g, from, mark, done } = D;
       const gi = goal % cols, gj = Math.floor(goal / cols);
-      const h = (k) => {
-        const dx = Math.abs((k % cols) - gi), dy = Math.abs(Math.floor(k / cols) - gj);
-        return dx + dy - 0.586 * Math.min(dx, dy);
-      };
-      this.heapK.length = 0; this.heapF.length = 0;
-      g[start] = 0; mark[start] = stamp; from[start] = -1;
-      this.push(start, h(start));
-      let found = false;
-      while (this.heapK.length) {
-        const k = this.pop();
+      while (D.heapN) {
+        const k = D.pop();
         if (done[k] === stamp) continue;
         done[k] = stamp;
-        if (k === goal) { found = true; break; }
+        if (k === goal) { S.found = true; break; }
         const i = k % cols, j = (k - i) / cols;
         for (let dj = -1; dj <= 1; dj++) {
           for (let di = -1; di <= 1; di++) {
@@ -192,23 +217,35 @@
             if (fl && fl[n] - fl[k] > STEP_UP) continue;
             if (di && dj && (!grid[j * cols + ni] || !grid[nj * cols + i])) continue;
             let c = di && dj ? 1.414 : 1;
-            if (ni > 0 && ni < cols - 1 && nj > 0 && nj < rows - 1 && (!grid[n - 1] || !grid[n + 1] || !grid[n - cols] || !grid[n + cols])) c *= 1.25;
+            if (tight[n]) c *= 1.25;
             if (extra) c *= 1 + extra(n);
             const ng = g[k] + c;
             if (mark[n] !== stamp || ng < g[n]) {
               mark[n] = stamp; g[n] = ng; from[n] = k;
-              this.push(n, ng + h(n));
+              const dx = ni > gi ? ni - gi : gi - ni, dy = nj > gj ? nj - gj : gj - nj;
+              D.push(n, ng + (dx + dy - 0.586 * (dx < dy ? dx : dy)));
             }
           }
         }
+        if (--cells <= 0) return false;
       }
-      if (!found) return null;
-      const cells = [];
-      for (let k = goal; k >= 0; k = from[k]) cells.push(k);
+      S.over = true;
+      return true;
+    }
+    // late: the walker has gone on since the search began, so the way is joined where it is nearest to (x0, y0).
+    route(S, x0, y0, late) {
+      if (!S.found) return null;
+      const cells = [], from = S.D.from;
+      for (let k = S.goal; k >= 0; k = from[k]) cells.push(k);
       cells.reverse();
       const pts = cells.map((k) => [this.cx(k), this.cy(k)]);
       if (pts.length > 1) pts.shift();
-      return this.smooth(grid, x0, y0, pts, extra);
+      if (late) {
+        let at = 0, best = Infinity;
+        for (let i = 0; i < pts.length && i < 24; i++) { const d = RH.hypot(pts[i][0] - x0, pts[i][1] - y0); if (d < best && this.walkLine(S.grid, x0, y0, pts[i][0], pts[i][1])) { best = d; at = i; } }
+        pts.splice(0, at);
+      }
+      return this.smooth(S.grid, x0, y0, pts, S.extra);
     }
 
     walkLine(grid, x0, y0, x1, y1) {

@@ -37,6 +37,9 @@
   // record per guest, { id, seat, rel, fast, raw, rawAt, open, heard, name }.
   // grace (on either record): until then silence is no reason to let go, the other end is building its match (src/game.js).
   const RAW_ID = 100, RAW_QUIET = 4000;
+  // ms without a word before the other end counts as gone. Who leaves says so at once; this is for a crash or a dead
+  // line, and a slow computer that holds still for a few seconds must not be thrown out for it.
+  const QUIET = 12000;
   // PeerJS refuses JSON messages of 16300 bytes and up: longer ones go in parts. (s: escaped once more on the way.)
   const PART = 9000, BIG = 15000;
   // More than this still waiting to leave: the line is full, and one more snapshot would only wait behind the rest.
@@ -209,12 +212,12 @@
             if (!g.open) continue;
             this.send({ t: 'ping' }, true, g.seat);
             this._hi(g);
-            if (!held && now - g.heard > 6000 && now > (g.grace || 0)) this._drop(g, 'The other player stopped answering.');
+            if (!held && now - g.heard > QUIET && now > (g.grace || 0)) this._drop(g, 'The other player stopped answering.');
           }
         } else {
           this.send({ t: 'ping' }, true);
           this._hi(this);
-          if (!held && now - this.heard > 6000 && now > (this.grace || 0)) this.close('The host stopped answering.');
+          if (!held && now - this.heard > QUIET && now > (this.grace || 0)) this.close('The host stopped answering.');
         }
       }, 1000);
     }
@@ -305,7 +308,8 @@
   // 7: burning drums and the unicorn tank, whose shells an older page has never heard of.
   // 8: the Beerput and the second makes of the guns.
   // 9: the lightning cloud and the Leader's new moves.
-  const LOBBY_VERSION = 9;
+  // 10: the new walk, which the leg hitboxes follow.
+  const LOBBY_VERSION = 10;
 
   let sbLoading = null;
   function loadSupabase() {

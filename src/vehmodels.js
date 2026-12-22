@@ -40,6 +40,7 @@
     if (RH.art && RH.art.canvas) return RH.art.canvas(w, h);
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
+    c.getContext('2d', { willReadFrequently: true }); // painted pixel by pixel and read back: kept in plain memory
     return c;
   }
   // Painted canvases are shared by every kit; painters get (g, r, w, h).
@@ -55,25 +56,7 @@
   }
 
   // Tileable value noise in 0..1 over an n x n tile.
-  function noise(n, cells, r, oct) {
-    const out = new Float32Array(n * n);
-    let amp = 1, total = 0, cx = cells;
-    for (let o = 0; o < (oct || 4); o++, cx *= 2, amp *= 0.5) {
-      const lat = new Float32Array(cx * cx);
-      for (let i = 0; i < lat.length; i++) lat[i] = r();
-      for (let y = 0; y < n; y++) {
-        const fy = (y / n) * cx, y0 = Math.floor(fy), ty = fy - y0, sy = ty * ty * (3 - 2 * ty), y1 = (y0 + 1) % cx;
-        for (let x = 0; x < n; x++) {
-          const fx = (x / n) * cx, x0 = Math.floor(fx), tx = fx - x0, sx = tx * tx * (3 - 2 * tx), x1 = (x0 + 1) % cx;
-          const a = lat[y0 * cx + x0], b = lat[y0 * cx + x1], c = lat[y1 * cx + x0], d = lat[y1 * cx + x1];
-          out[y * n + x] += amp * (a + (b - a) * sx + (c - a + (a - b - c + d) * sx) * sy);
-        }
-      }
-      total += amp;
-    }
-    for (let i = 0; i < out.length; i++) out[i] /= total;
-    return out;
-  }
+  const noise = (n, cells, r, oct) => RH.art.noise(n, cells, cells, r, oct);
   // Re-centres noise so thresholds cover predictable areas whatever the octave mix.
   function normalise(f) {
     let lo = Infinity, hi = -Infinity;
@@ -554,10 +537,7 @@
       return t;
     };
     if (!SOOT_TEX) SOOT_TEX = tex('vm-soot', 256, 256, paintSoot, true);
-    const env = tex('vm-env-t', 128, 64, () => {}, false);
-    env.image = envCanvas(); env.needsUpdate = true;
-    env.mapping = THREE.EquirectangularReflectionMapping;
-    env.wrapS = env.wrapT = THREE.ClampToEdgeWrapping;
+    const env = RH.tune.env(THREE, 'machine', envCanvas);
 
     // planar: UVs are re-projected from the vehicle frame at bake time, tile metres per texture repeat.
     const std = (key, o, planar, tile, soot, glitter) => {
