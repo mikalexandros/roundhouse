@@ -35,9 +35,9 @@
   const MOUTH = nat([[584, 990], [604, 963], [640, 955], [735, 951], [900, 952], [1080, 954], [1180, 959], [1247, 966], [1300, 985], [1362, 1045], [1335, 1105], [1280, 1170], [1185, 1252], [1120, 1278], [1000, 1303], [880, 1315], [800, 1319], [764, 1316], [761, 1298], [768, 1283], [820, 1257], [868, 1220], [892, 1180], [900, 1145], [893, 1105], [881, 1083], [800, 1077], [700, 1060], [620, 1025]]);
   // Loose strokes: the points, and half the line at either end.
   const STROKES = [
-    { pts: nat([[535, 892], [580, 893], [612, 892], [644, 891]]), r: [1, 0.25] },
-    { pts: nat([[1120, 919], [1180, 913], [1258, 899]]), r: [1, 1] },
-    { pts: nat([[1379, 1040], [1381, 1105], [1368, 1160], [1340, 1212], [1308, 1258]]), r: [1, 0.35] },
+    { pts: nat([[524, 892], [580, 893], [612, 892], [644, 891]]), r: [0.8, 0.12] },
+    { pts: nat([[1120, 919], [1180, 913], [1258, 899]]), r: [0.72, 0.72] },
+    { pts: nat([[1379, 1040], [1381, 1105], [1368, 1160], [1340, 1212], [1308, 1258]]), r: [0.75, 0.15] },
   ];
 
   const inside = (poly, x, y) => {
@@ -73,11 +73,11 @@
         sh.uniforms.celShine = { value: new THREE.Color(shine) };
         sh.uniforms.celMuch = { value: much };
         sh.vertexShader = 'varying vec3 celN; varying vec3 celV;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  celN = normalMatrix * normal; celV = -mvPosition.xyz;');
-        sh.fragmentShader = 'varying vec3 celN; varying vec3 celV; uniform vec3 celDark; uniform vec3 celShine; uniform float celMuch;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        sh.fragmentShader = 'varying vec3 celN; varying vec3 celV; uniform vec3 celDark; uniform vec3 celShine; uniform float celMuch;\nfloat step2(float at, float v) { float w = max(fwidth(v), 1e-4); return smoothstep(at - w, at + w, v); }\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
           vec3 cn = normalize(celN) * (gl_FrontFacing ? 1.0 : -1.0), cv = normalize(celV), cu = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-          diffuseColor.rgb = mix(celDark, diffuseColor.rgb, smoothstep(-0.7, -0.62, dot(cn, cu)));
+          diffuseColor.rgb = mix(celDark, diffuseColor.rgb, step2(-0.86, dot(cn, cu)));
           float ch = dot(cn, normalize(normalize(cu * 1.15 + vec3(-0.35, 0.0, 0.3)) + cv));
-          diffuseColor.rgb = mix(diffuseColor.rgb, celShine, celMuch * smoothstep(0.975, 0.979, ch));`);
+          diffuseColor.rgb = mix(diffuseColor.rgb, celShine, celMuch * step2(0.977, ch));`);
       };
       c.customProgramCacheKey = () => 'groene-cel';
       return c;
@@ -97,7 +97,7 @@
     const flat = (color) => new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, toneMapped: false });
     m = {
       slime: cel(GREEN, 0x00cf2c, 0xc4ffd0, 0.9), goo: cel(GREEN, 0x00cf2c, 0x8affa4, 0.75), white: cel(0xffffff, 0xffffff, 0xffffff, 0), black: cel(0x232826, 0x121513, 0x7d8a83, 0.8),
-      ink: flat(0x000000), hole: flat(0x000000), glint: flat(0xffffff), hull: hull(0.0062, false), thin: hull(0.0036, true, 0), wide: hull(0.0085, true),
+      ink: flat(0x000000), hole: flat(0x000000), glint: flat(0xffffff), skin: flat(GREEN), coal: flat(0x232826), back: new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.BackSide }), shine: flat(0xc4ffd0), hull: hull(0.0062, false), lash: hull(0.0036, false), thin: hull(0.0036, true, 0), wide: hull(0.0085, true),
     };
     MATS.set(kit, m);
     return m;
@@ -141,10 +141,23 @@
   }
   const puff = (h, w) => (d) => h * Math.sqrt(clamp(d / w, 0, 1) * (2 - clamp(d / w, 0, 1)));
 
+  // A round cord through the points, r thick (one number, or one for either end), its ends just rounded off.
+  function cord(THREE, pts, r, segs) {
+    const K = RH.loot.boneKit(THREE), at = Array.isArray(r) ? r : [r, r], tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), false, 'centripetal'), segs, 1, 14);
+    const p = tube.attributes.position, c = new THREE.Vector3();
+    for (let i = 0; i <= segs; i++) {
+      tube.parameters.path.getPointAt(i / segs, c);
+      const k = lerp(at[0], at[1], i / segs);
+      for (let j = 0; j <= 14; j++) { const n = i * 15 + j; p.setXYZ(n, c.x + (p.getX(n) - c.x) * k, c.y + (p.getY(n) - c.y) * k, c.z + (p.getZ(n) - c.z) * k); }
+    }
+    const end = new THREE.SphereGeometry(1, 16, 12), a = pts[0], b = pts[pts.length - 1];
+    return K.bake([[tube], [end, a[0], a[1], a[2], 0, 0, 0, at[0], at[0], at[0]], [end, b[0], b[1], b[2], 0, 0, 0, at[1], at[1], at[1]]]);
+  }
+
   // An ink line lying on the surface.
   function line(THREE, pts, base, r, closed, up) {
-    const K = RH.loot.boneKit(THREE), at = pts.map(([x, y]) => [x, y, base(x, y) + (up || 0)]);
-    return K.taper(at, r, closed ? pts.length * 5 : 26, 8, !!closed);
+    const at = pts.map(([x, y]) => [x, y, base(x, y) + (up || 0)]);
+    return closed ? RH.loot.boneKit(THREE).taper(at, r, pts.length * 8, 10, true) : cord(THREE, at, r, 30);
   }
 
   // The mouth: teeth, their ink, the strokes; and where the body is not cut open for it, a black filling.
@@ -155,7 +168,7 @@
     out.push(['ink', line(THREE, MOUTH, base, INK * 0.8, true, 0.001)]);
     out.push(['white', patch(THREE, TEETH, base, (d) => 0.001 + puff(0.005, 0.009)(d), 3)]);
     out.push(['ink', line(THREE, TEETH, base, INK * 0.7, true, 0.002)]);
-    for (const s of STROKES) out.push(['ink', line(THREE, s.pts, base, [INK * s.r[0], INK * s.r[1]], false, 0.0012)]);
+    for (const s of STROKES) out.push(['ink', line(THREE, s.pts, base, [INK * s.r[0], INK * s.r[1]], false, 0.0018)]);
     // One mesh for each colour.
     const by = new Map();
     for (const [m, g] of out) by.set(m, (by.get(m) || []).concat([[g]]));
@@ -176,7 +189,7 @@
       R[i] = lerp(p[1], q[1], t);
     }
     // The corners between the traced points, rounded.
-    for (let n = 0; n < 3; n++) { const o = R.slice(); for (let i = 0; i < N; i++) R[i] = (o[(i + N - 1) % N] + 2 * o[i] + o[(i + 1) % N]) / 4; }
+    for (let n = 0; n < 7; n++) { const o = R.slice(); for (let i = 0; i < N; i++) R[i] = (o[(i + N - 1) % N] + 2 * o[i] + o[(i + 1) % N]) / 4; }
     const rAt = (a) => { const f = ((a + Math.PI) / TAU) * N, i = Math.floor(f), t = f - i; return lerp(R[((i % N) + N) % N], R[(i + 1) % N], t); };
     // From the unit ball to the eye.
     const warp = (arr, i, x, y, z) => {
@@ -242,7 +255,7 @@
     set(0, def.look[0], def.look[1]);
     const hang = (kit) => {
       const M = mats(kit), g = new THREE.Group();
-      for (const [geo, m] of [[ball, M.hull], [ball, M.white], [outline, M.ink], [pupil, M.ink], [glint, M.glint], [lid, M.slime], [rim, M.ink]]) {
+      for (const [geo, m] of [[ball, M.lash], [ball, M.white], [outline, M.ink], [pupil, M.ink], [glint, M.glint], [lid, M.slime], [rim, M.ink]]) {
         const mesh = new THREE.Mesh(geo, m);
         mesh.userData.noFinish = true;
         // They change shape inside a ball that stays the same.
@@ -316,14 +329,21 @@
     body.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     body.setIndex(idx);
     body.computeVertexNormals();
-    // A drip hanging from y = 0, 1 long: straight sides and a full round end.
-    const drip = [];
-    for (let i = 0; i <= 26; i++) { const t = i / 26, r = 0.29; drip.push(new THREE.Vector2(Math.max(0.0001, t < 0.3 ? r * Math.sqrt(1 - Math.pow(1 - t / 0.3, 2)) : lerp(r, 0.21, ease((t - 0.3) / 0.45))), t - 1)); }
+    // A drip hanging from y = 0, 1 long: a full round end, a neck, and a foot that spreads out and sinks into the flank.
+    const dr = [], ds = [];
+    for (let i = 0; i <= 40; i++) {
+      const t = i / 40, neck = ease((t - 0.3) / 0.3), up = clamp((t - 0.55) / 0.45, 0, 1), r = t < 0.3 ? 0.29 * Math.sqrt(1 - Math.pow(1 - t / 0.3, 2)) : lerp(0.29, 0.225, neck);
+      for (let j = 0; j < 32; j++) { const a = (j / 32) * TAU; dr.push(Math.sin(a) * (r + 0.16 * up * up), t - 1, Math.cos(a) * r * (1 - 0.97 * up)); if (i < 40) { const k = i * 32 + j, n = i * 32 + ((j + 1) % 32); ds.push(k, n, k + 32, n, n + 32, k + 32); } }
+    }
+    const drip = new THREE.BufferGeometry();
+    drip.setAttribute('position', new THREE.BufferAttribute(new Float32Array(dr), 3));
+    drip.setIndex(ds);
     G = {
       body, face: mouthParts(THREE, flank, false),
       // On the goo the face lies on a rounder, softer front.
       flat: mouthParts(THREE, (x, y) => -(x * x) / 0.36 - (y * y) / 0.7, true),
-      drip: new THREE.LatheGeometry(drip, 22),
+      drip: weld(THREE, drip.toNonIndexed()),
+      shine: [[-0.147, -0.07], [-0.047, -0.044]].map(([a, b]) => { const l = []; for (let i = 0; i <= 8; i++) { const x = lerp(a, b, i / 8); l.push([x, 0.0915, flank(x, 0.0915) - 0.0008]); } return cord(THREE, l, 0.0044, 24); }),
     };
     GEO.set(THREE, G);
     return G;
@@ -345,30 +365,33 @@
   }
 
   function build(kit) {
-    const { THREE } = kit, M = mats(kit), G = shapes(THREE), K = RH.loot.boneKit(THREE);
+    const { THREE } = kit, M = mats(kit), G = shapes(THREE);
     // fixed: all that never moves, joined into a few meshes at the end.
     const g = new THREE.Group(), fixed = new THREE.Group();
     g.add(fixed);
     const put = (geo, m, x, y, z, parent) => { const q = new THREE.Mesh(geo, m); q.position.set(x || 0, y || 0, z || 0); q.userData.noFinish = true; (parent || fixed).add(q); return q; };
     const group = (x, y, z, parent) => { const q = new THREE.Group(); q.position.set(x || 0, y || 0, z || 0); (parent || g).add(q); return q; };
     const inked = (geo, m, x, y, z, parent, line) => { put(geo, line || M.hull, x, y, z, parent); return put(geo, m, x, y, z, parent); };
-    // A side view given thickness, its edges rounded over.
-    const slab = (pts, thick, round) => {
+    // A side view given thickness, its edges rounded over; its ink is the same shape cut a line larger all round.
+    const slab = (pts, thick, round, x, y, z) => {
       const s = new THREE.Shape();
       pts.forEach((p, i) => { if (p[0] === 'q') s.quadraticCurveTo(p[1], p[2], p[3], p[4]); else if (i) s.lineTo(p[0], p[1]); else s.moveTo(p[0], p[1]); });
-      const geo = new THREE.ExtrudeGeometry(s, { depth: thick - 2 * round, bevelEnabled: true, bevelThickness: round, bevelSize: round * 0.8, bevelOffset: -round * 0.8, bevelSegments: 6, curveSegments: 18 });
-      return weld(THREE, geo.translate(0, 0, round - thick / 2));
+      for (const more of [0.0055, 0]) {
+        const b = round * 0.8, geo = new THREE.ExtrudeGeometry(s, { depth: thick - 2 * round, bevelEnabled: true, bevelThickness: round + more, bevelSize: b + more, bevelOffset: -b, bevelSegments: 8, curveSegments: 24 });
+        put(geo.translate(0, 0, round - thick / 2), more ? M.back : M.coal, x, y, z);
+      }
     };
 
     // ---- the block with the face, on a point of its own so it can wobble ----
     const slime = group(FX, FY, 0);
-    inked(G.body, M.slime, 0, 0, 0, slime);
+    inked(G.body, M.skin, 0, 0, 0, slime);
     const eyes = EYES.map((d, i) => eye(THREE, d, i ? 0.021 : 0.017));
     for (const side of [-1, 1]) {
       // The left flank carries the drawing as it is, looking towards the muzzle; the right one its mirror image.
       const f = group(0, 0, 0, slime);
       f.scale.set(-1, 1, side);
       for (const [m, geo] of G.face) put(geo, M[m], 0, 0, 0, f);
+      for (const geo of G.shine) put(geo, M.shine, 0, 0, 0, f);
       for (const e of eyes) {
         const q = e.hang(kit), h = 0.02;
         const nx = (flank(e.x - h, e.y) - flank(e.x + h, e.y)) / (2 * h), ny = (flank(e.x, e.y - h) - flank(e.x, e.y + h)) / (2 * h);
@@ -384,33 +407,48 @@
     const end = new THREE.CircleGeometry(LR - LT + 0.002, 40);
     end.rotateY(Math.PI / 2);
     put(end, M.hole, LIP - 0.085, 0, 0, slime);
+    // Shine: on the lip, and on either shoulder at the back, where the shooter looks at it.
+    for (const side of [-1, 1]) {
+      const onLip = (a) => [LIP + LT * 0.62, Math.cos(a) * (LR + LT * 0.62), side * Math.sin(a) * (LR + LT * 0.62)];
+      const [h, w, q] = ring(-0.2), onBack = (a) => [-0.2, Math.pow(Math.cos(a), 2 / q) * h, side * Math.pow(Math.sin(a), 2 / q) * w];
+      for (const [on, a, b, r] of [[onLip, 0.45, 0.95, 0.0042], [onLip, 1.13, 1.15, 0.0042], [onBack, 0.24, 0.62, 0.0045], [onBack, 0.86, 0.88, 0.0045]]) {
+        const pts = [];
+        for (let i = 0; i <= 8; i++) pts.push(on(lerp(a, b, i / 8)));
+        put(cord(THREE, pts, r, 24), M.shine, 0, 0, 0, slime);
+      }
+    }
     // A few heavy drips off the lower edge, clear of the mouth.
     const drips = [];
-    for (const side of [-1, 1]) for (const [u, len, r] of [[-0.152, 0.058, 0.0125], [-0.116, 0.036, 0.0105], [0.102, 0.04, 0.0105], [0.142, 0.07, 0.0135]]) {
-      const d = group(u, -0.083, side * (flank(-u, -0.083) - r * 0.62), slime);
-      inked(G.drip, M.slime, 0, 0, 0, d, M.thin);
-      drips.push({ d, len, r: r / 0.29, s: spring(11 + len * 40, 0.12), k: Math.random() * 9 });
+    for (const side of [-1, 1]) for (const [u, len, r] of [[-0.15, 0.046, 0.0125], [-0.112, 0.029, 0.0105], [0.1, 0.031, 0.0105], [0.141, 0.056, 0.0135]]) {
+      const d = group(u, -0.098, side * (flank(-u, -0.098) - r * 0.5), slime);
+      inked(G.drip, M.skin, 0, 0, 0, d, M.thin);
+      drips.push({ d, len, r: r / 0.29, s: spring(12 + len * 40, 0.12), k: Math.random() * 9 });
     }
 
     // ---- the black: grip, rail, guard and trigger ----
-    inked(slab([[-0.036, 0.02], [0.03, 0.02], ['q', 0.022, -0.02, 0.018, -0.05], ['q', 0.014, -0.085, 0.006, -0.112], ['q', 0.002, -0.124, -0.012, -0.124], [-0.05, -0.124], ['q', -0.066, -0.123, -0.062, -0.108], ['q', -0.05, -0.05, -0.05, -0.02], ['q', -0.05, 0.02, -0.036, 0.02]], 0.044, 0.013), M.black, 0, 0, 0, fixed, M.thin);
-    inked(slab([[-0.03, 0.03], [0.335, 0.03], ['q', 0.35, 0.03, 0.346, 0.014], ['q', 0.34, -0.012, 0.318, -0.016], [0.02, -0.016], ['q', -0.03, -0.016, -0.03, 0.03]], 0.06, 0.01), M.black, 0, 0, 0, fixed, M.thin);
-    inked(K.taper([[0.016, -0.012, 0], [0.024, -0.05, 0], [0.05, -0.058, 0], [0.078, -0.05, 0], [0.092, -0.012, 0]], 0.0058, 40, 10), M.black, 0, 0, 0, fixed, M.thin);
+    slab([[-0.02, 0.03], [0.335, 0.03], ['q', 0.35, 0.03, 0.346, 0.014], ['q', 0.34, -0.014, 0.318, -0.016], [-0.02, -0.016]], 0.05, 0.012, 0, 0, 0);
+    slab([[-0.036, 0.03], [0.026, 0.03], ['q', 0.022, -0.03, 0.017, -0.06], ['q', 0.013, -0.088, 0.006, -0.112], ['q', 0.002, -0.124, -0.012, -0.124], [-0.05, -0.124], ['q', -0.066, -0.123, -0.062, -0.108], ['q', -0.05, -0.05, -0.05, -0.01], ['q', -0.05, 0.03, -0.036, 0.03]], 0.05, 0.012, 0, 0, 0);
+    // Three grooves for the fingers, on either side.
+    for (const side of [-1, 1]) for (let i = 0; i < 3; i++) { const y = -0.05 - i * 0.021, x = -0.021 - i * 0.0035; put(cord(THREE, [[x - 0.016, y - 0.003, side * 0.025], [x, y - 0.001, side * 0.025], [x + 0.016, y + 0.003, side * 0.025]], 0.0024, 12), M.ink); }
+    inked(cord(THREE, [[0.016, -0.014, 0], [0.024, -0.05, 0], [0.05, -0.058, 0], [0.078, -0.05, 0], [0.092, -0.014, 0]], 0.0062, 40), M.coal, 0, 0, 0, fixed, M.thin);
     const trig = group(0.046, -0.012, 0);
-    inked(K.taper([[0, 0, 0], [0.004, -0.013, 0], [-0.003, -0.028, 0]], [0.0058, 0.0042], 18, 10), M.slime, 0, 0, 0, trig, M.thin);
+    inked(cord(THREE, [[0, 0, 0], [0.004, -0.013, 0], [-0.002, -0.027, 0]], [0.0062, 0.005], 18), M.skin, 0, 0, 0, trig, M.thin);
 
     // ---- sights: two black posts behind, a white bead in front ----
     const top = FY + BH, sy = top + 0.026;
-    inked(slab([[0.02, 0], [0.32, 0], ['q', 0.312, 0.012, 0.296, 0.012], [0.044, 0.012], ['q', 0.028, 0.012, 0.02, 0]], 0.024, 0.0045), M.black, 0, top - 0.004, 0, fixed, M.thin);
-    for (const s of [-1, 1]) inked(slab([[0.03, 0], [0.062, 0], ['q', 0.058, 0.028, 0.048, 0.028], ['q', 0.034, 0.028, 0.03, 0]], 0.0065, 0.0025), M.black, 0, top + 0.002, s * 0.0095, fixed, M.thin);
-    inked(slab([[0.27, 0], [0.3, 0], ['q', 0.292, 0.022, 0.286, 0.022], ['q', 0.276, 0.022, 0.27, 0]], 0.005, 0.002), M.black, 0, top + 0.002, 0, fixed, M.thin);
-    put(new THREE.SphereGeometry(0.0048, 16, 12), M.white, 0.285, sy, 0);
+    slab([[0.02, 0], [0.32, 0], ['q', 0.312, 0.012, 0.296, 0.012], [0.044, 0.012], ['q', 0.028, 0.012, 0.02, 0]], 0.024, 0.0045, 0, top - 0.004, 0);
+    for (const s of [-1, 1]) slab([[0.03, 0], [0.062, 0], ['q', 0.058, 0.028, 0.048, 0.028], ['q', 0.034, 0.028, 0.03, 0]], 0.0065, 0.0025, 0, top + 0.002, s * 0.0095);
+    slab([[0.27, 0], [0.3, 0], ['q', 0.292, 0.022, 0.286, 0.022], ['q', 0.276, 0.022, 0.27, 0]], 0.005, 0.002, 0, top + 0.002, 0);
+    put(new THREE.SphereGeometry(0.0056, 20, 14), M.white, 0.285, sy, 0);
 
     // ---- behind: a black cap, and in it a green dot for every shot left ----
-    const cap = new THREE.LatheGeometry([[0.0001, 0.013], [0.03, 0.0125], [0.046, 0.0105], [0.0535, 0.005], [0.0555, -0.004], [0.053, -0.016]].map((p) => new THREE.Vector2(p[0], p[1])).reverse(), 48);
+    const cap = new THREE.LatheGeometry([[0.0001, 0.013], [0.03, 0.0125], [0.046, 0.0105], [0.0525, 0.006], [0.0555, 0], [0.0555, -0.016]].map((p) => new THREE.Vector2(p[0], p[1])).reverse(), 48);
     cap.rotateZ(Math.PI / 2);
     const rear = group(TAIL + 0.006, 0, 0, slime);
-    inked(cap, M.black, 0, 0, 0, rear, M.thin);
+    put(cap, M.black, 0, 0, 0, rear);
+    const band = new THREE.TorusGeometry(0.0562, 0.0052, 14, 64);
+    band.rotateY(Math.PI / 2);
+    put(band, M.ink, 0.0015, 0, 0, rear);
     const shots = [];
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * TAU, q = put(new THREE.SphereGeometry(1, 20, 14), M.slime, -0.0125, Math.cos(a) * 0.031, Math.sin(a) * 0.031, rear);
