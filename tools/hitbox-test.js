@@ -3,7 +3,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-for (const f of ['geom', 'skeleton', 'arena', 'rotation', 'sim']) require(`../src/${f}.js`);
+for (const f of ['geom', 'skeleton', 'arena', 'rarity', 'rotation', 'sim']) require(`../src/${f}.js`);
 const RH = globalThis.RH;
 
 let fails = 0, checks = 0;

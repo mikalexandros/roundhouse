@@ -478,7 +478,7 @@
         } else this.pan = ear ? 0 : RH.clamp((ev.x || 0) / (width / 2) * 0.7, -0.8, 0.8);
         const pan = this.pan;
         // Interrupted reloads stop making noise.
-        if ((ev.type === 'switch' || ev.type === 'spawn' || ev.type === 'death' || (ev.type === 'pickup' && ev.item !== 'medkit' && ev.item !== 'smile' && ev.item !== 'boots' && ev.item !== 'jetpack')) && ev.id !== undefined) this.stopReload(ev.id);
+        if ((ev.type === 'switch' || ev.type === 'spawn' || ev.type === 'death' || (ev.type === 'pickup' && !RH.noSlot(ev.item))) && ev.id !== undefined) this.stopReload(ev.id);
         // Out of earshot: nothing to play (hits and deaths still give their own confirm sounds).
         if (v <= 0 && ev.type !== 'hit' && ev.type !== 'death') continue;
 

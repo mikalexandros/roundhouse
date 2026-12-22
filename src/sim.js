@@ -47,14 +47,13 @@
     groen:    { name: 'Die Groene', dmg: 16, rate: 1.05, semi: true, speed: 2600, pellets: 1, ammo: 6, life: 1.5, kick: 1.7, value: 4.5, ideal: 420, goo: 8, fat: 6, gravity: 260, hip: 0.01, aim: 0.0025, move: 0.018, bloom: 0, punch: 0.05, drift: 0.008, zoom: 0.78, adsTime: 0.16, adsMove: 0.75, head: 1.3, draw: 0.6 },
     knol:     { name: 'Knol-powerblast', dmg: 74, rate: 8, hitRate: 5, speed: 2300, pellets: 1, ammo: Infinity, life: 1.8, kick: 4.6, value: 5, ideal: 420, rocket: true, charge: 0.45, splash: 70, radius: 160, hip: 0.006, aim: 0, move: 0.01, bloom: 0, punch: 0.17, drift: 0.02, zoom: 0.7, adsTime: 0.2, adsMove: 0.65 },
   };
-  const RESPAWN = { jetpack: 26, smg: 9, ar: 11, shotgun: 11, rifle: 14, launcher: 22, drek: 22, ray: 30, medkit: 16, knol: 20, stay: 30, bottle: 14, yeet: 34, boogie: 18, bone: 48, meeuw: 28, groen: 32, smile: 36, boots: 20 };
+  // Seconds until a taken item is back, by rarity (src/rarity.js).
+  const RESPAWN = RH.RARITY_RESPAWN;
   // Which gun lies on a weapon spot is decided by the match's loot rotation (src/rotation.js): a roster
   // drawn per match, mirrored spots stocked alike, guns that stay put for a few refills and then move on.
-  // LOOT stays as the rough overall weights, for anyone reading them.
-  const LOOT = [['smg', 24], ['ar', 20], ['shotgun', 20], ['rifle', 15], ['launcher', 10], ['bottle', 12], ['boogie', 8], ['ray', 7], ['stay', 4], ['bone', 3], ['meeuw', 4], ['groen', 4], ['yeet', 3], ['smile', 3], ['boots', 8], ['jetpack', 6]];
   // Sky spots: loot on high tops (wall heads, roofs, wagons) that takes the Spring Boots or a jetpack to
-  // reach. They hold the strong end: what lies there is drawn from this list, both copies of a pair alike.
-  const SKY_LOOT = [['bone', 3], ['ray', 3], ['knol', 2], ['meeuw', 2], ['groen', 2], ['yeet', 1], ['stay', 1]];
+  // reach. They hold the top of the ladder: what lies there is drawn from this list, both copies of a pair alike.
+  const SKY_LOOT = RH.RARITY_SKY;
   // Jetpack: 30 s of burn, spent only while Space is held in the air. Flying is loud and shown on every
   // map, shots from it stray more and hit for less, so the sky is a way round, not a safe perch.
   const JET_FUEL = 30, JET_ACC = 1500, JET_CLIMB = 300, JET_DMG = 0.75, JET_SPREAD = 0.03;
@@ -365,7 +364,7 @@
         swapHeld: false, dashHeld: false, jumpHeld: false, reloadHeld: false, cycleHeld: false, ads: 0, bloom: 0, punchP: 0, punchY: 0, shots: 0, reload: 0, pistolMag: 12, blaster: false, blastCool: 0, blastTotal: 8, rewarded: false, walk: 0, stride: 0, recoil: 0, flash: 0, lastHit: -9, shotAt: -9, input: blankInput(),
         fireHeld: false, fireBuf: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null, stun: 0, blind: 0, hand: 0, dance: 0, danceLen: 0, danceMove: 0, bone: 0, boneLen: 0, goo: 0, gooLen: 0, gooOut: 0, muck: 0, muckT: 0, pv: 0,
         slots: [null, null], active: 0, switchAt: -9, slot1Held: false, slot2Held: false,
-        slow: 0, boost: 0, jet: 0, jetOn: false, jetPuff: 0, dashV0: 0, selfFly: false, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fx1: 0, fy1: 0, lag: 0,
+        slow: 0, boost: 0, storm: 0, stormCd: 0, stormHeld: false, jet: 0, jetOn: false, jetPuff: 0, dashV0: 0, selfFly: false, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fx1: 0, fy1: 0, lag: 0,
         veh: -1, chute: 0, chuteT: 0, seatT: 0, hitBy: -1, hitByT: -99,
         bleedT: 0, bleedBy: -1, bleedTick: 0,
         stance: 0, stanceDir: 1, stanceHeld: false, low: 0, stanceN: 0,
@@ -447,11 +446,11 @@
 
     stockSandbox() {
       const me = this.players[0];
-      // A gallery in rows by kind, nearest row first: the core guns, the casual ones, the specials.
+      // A gallery in the order of the rarity ladder, nearest row first.
       const rows = [
-        ['smg', 'ar', 'shotgun', 'rifle', 'medkit'],
-        ['launcher', 'drek', 'bottle', 'boogie', 'boots', 'jetpack', 'knol'],
-        ['ray', 'stay', 'meeuw', 'yeet', 'bone', 'groen', 'smile'],
+        ['smg', 'shotgun', 'ar', 'rifle', 'bottle', 'medkit'],
+        ['launcher', 'drek', 'boots', 'jetpack', 'boogie', 'storm', 'stay'],
+        ['meeuw', 'yeet', 'ray', 'groen', 'smile', 'bone', 'knol'],
       ];
       const GAP = 120, ROW = 130, NEAR = 190, MIN = 100;
       // A spot is free when nothing pushes a body standing there (walls, props, the pit, machines).
@@ -643,7 +642,7 @@
       p.air = 9; p.swim = p.wet = false;
       if (this.afloat) this.afloat(p);
       p.hp = 100; p.alive = true; p.weapon = null; p.slots = [null, null]; p.active = 0; p.cool = 0.2; p.charge = 0;
-      p.slow = 0; p.boost = 0; p.jet = 0; p.jetOn = false; p.linkT = 0; p.linkBy = -1; p.linkHits = 0; p.flyT = 0; p.selfFly = false;
+      p.slow = 0; p.boost = 0; p.storm = 0; p.jet = 0; p.jetOn = false; p.linkT = 0; p.linkBy = -1; p.linkHits = 0; p.flyT = 0; p.selfFly = false;
       p.dashT = 0; p.dashCd = 0; p.invuln = 1.4; p.flash = 0; p.recoil = 0;
       p.ads = 0; p.bloom = 0; p.punchP = 0; p.punchY = 0; p.shots = 0; p.reload = 0; p.pistolMag = WEAPONS.pistol.mag;
       p.blaster = false; p.blastCool = 0; p.blastTotal = 8;
@@ -678,6 +677,7 @@
       // Smile Dogs and the bleeding they leave (src/smile.js).
       if (this.stepPets) this.stepPets(dt);
       if (this.stepBleed) this.stepBleed(dt);
+      if (this.stepStorm) this.stepStorm(dt);
       this.stepKaahs(dt);
       // Die Groene's goo and the lumps it loses (src/groene.js).
       if (this.stepGoo) this.stepGoo(dt);
@@ -761,6 +761,8 @@
       p.goo = Math.max(0, p.goo - dt);
       p.slow = Math.max(0, p.slow - dt);
       if (p.linkT > 0) { p.linkT = Math.max(0, p.linkT - dt); if (p.linkT <= 0) { p.linkBy = -1; p.linkHits = 0; } }
+      // The lightning cloud answers on foot and in a machine.
+      if (this.stormUse) this.stormUse(p, dt);
       // Driving or flying something: the machine does the moving (src/vehicles.js).
       if (p.veh >= 0 && this.stepRider) {
         this.stepRider(p, dt);
@@ -2026,10 +2028,11 @@
       // Bones cannot be hurt: the skeleton is already as dead as it looks.
       if (p.bone > 0) return false;
       // Goo (Die Groene) soaks up most of a shot, but bits of it fly off.
-      if (p.goo > 0 && this.gooSplash) dmg *= this.gooSplash(p, from, dx, dy, dmg, weapon, hit);
+      // Lightning takes exactly the share it rolled, whatever stands in between.
+      if (weapon !== 'storm' && p.goo > 0 && this.gooSplash) dmg *= this.gooSplash(p, from, dx, dy, dmg, weapon, hit);
       // Shots from a jetpack in flight hit for less.
       const flyer = from >= 0 && from !== p.id ? this.players[from] : null;
-      if (flyer && flyer.jetOn && !flyer.ground && !(flyer.veh >= 0) && !(flyer.flyT > 0)) dmg *= JET_DMG;
+      if (weapon !== 'storm' && flyer && flyer.jetOn && !flyer.ground && !(flyer.veh >= 0) && !(flyer.flyT > 0)) dmg *= JET_DMG;
       p.hp -= dmg;
       p.flash = 1;
       p.lastHit = this.time;
@@ -2057,7 +2060,7 @@
       p.alive = false;
       // Killed as goo: whatever was lying about dries up on its own.
       if (p.goo > 0) { this.emit('goodie', { x: p.x, y: p.y, z: p.z, id: p.id }); p.goo = 0; p.gooOut = 0; if (this.gooDrop) this.gooDrop(p.id); }
-      p.charge = 0; p.reload = 0; p.ads = 0; p.boost = 0; p.jetOn = false;
+      p.charge = 0; p.reload = 0; p.ads = 0; p.boost = 0; p.storm = 0; p.jetOn = false;
       p.respawn = RESPAWN_TIME;
       // The gun in hand falls; the Knol never does.
       if (p.weapon && p.weapon.ammo > 0 && p.weapon.type !== 'knol') this.drop(p.x, p.y, p.weapon, p.z);
@@ -2135,6 +2138,12 @@
         if (k.item === 'jetpack') {
           if (p.jet > 0) continue;
           p.jet = JET_FUEL;
+          this.take(k, p);
+          continue;
+        }
+        // Lightning cloud: no slot, two strikes (src/storm.js). Another one fills it up again.
+        if (k.item === 'storm') {
+          if (!this.stormTake || !this.stormTake(p)) continue;
           this.take(k, p);
           continue;
         }
@@ -2224,5 +2233,5 @@
     }
   }
 
-  Object.assign(RH, { eyeZ, midZ, VOID, GRAVITY, GOO, gooTall, kaahReach, pitchLimit, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, LOOT, SKY_LOOT, JET_FUEL, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, STAND_H, BOOST_JUMP, PIT_DEPTH, LIMB_MULT, eyeOf, bodyOf, STANCE_EYE, STANCE_BODY, STANCE_SPEED, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
+  Object.assign(RH, { eyeZ, midZ, VOID, GRAVITY, GOO, gooTall, kaahReach, pitchLimit, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, SKY_LOOT, JET_FUEL, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, STAND_H, BOOST_JUMP, PIT_DEPTH, LIMB_MULT, eyeOf, bodyOf, STANCE_EYE, STANCE_BODY, STANCE_SPEED, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
 })(globalThis.RH = globalThis.RH || {});

@@ -54,8 +54,8 @@ and a handful of marks. The Leader's and the machines' marks plug in through `RH
 The start-up screen shows a graded still of each map in turn (`assets/load-<map>.jpg`). The turns are pure CSS
 (opacity and transform animations), so they keep going even while the game's scripts hold the page up.
 
-Controls: WASD move, mouse look, click or F fire, right click aim, R reload, E take a gun, Q / mouse wheel / 1 / 2 switch weapon slot,
-Space jump, Left Shift dash, Tab (or C) crouch / lie down, Esc menu, M mute. Gamepads work too (right stick click is crouch / lie down).
+Controls: WASD move, mouse look, click or F fire, right click aim, R reload, E take a gun, G lightning cloud (when you carry one), Q / mouse wheel / 1 / 2 switch weapon slot,
+Space jump, Left Shift dash, Tab (or C) crouch / lie down, Esc menu, M mute. Gamepads work too (right stick click is crouch / lie down, d-pad up the lightning cloud).
 
 **Crouching and lying down**: Tab steps down one stance a press and then back up: stand, crouch, lie flat, crouch,
 stand (so from lying flat it takes two presses to stand, and the other way round). Crouched you move at half pace,
@@ -76,7 +76,7 @@ the floor and rolls as you go down, and rocks from shoulder to shoulder as you c
 
 **Phones and tablets** get on-screen controls (play sideways): hold and drag on the left to move (a stick opens under your thumb),
 drag on the right to look (or drag from **Fire** to fire and look together), **Aim** toggles the sights, and **Jump**,
-**Dash**, **Reload**, **Switch**, **Use** and **Duck** (crouch / lie down) sit under the right thumb. The buttons rename themselves in tanks, jets and drones.
+**Dash**, **Reload**, **Switch**, **Use** and **Duck** (crouch / lie down) sit under the right thumb (**Storm** joins them while you carry a lightning cloud). The buttons rename themselves in tanks, jets and drones.
 Tap either gun slot in the read-out to switch to it. Buttons are at least 48 px, with a little extra hit area and clear gaps; phones
 that can vibrate buzz briefly when you are hit, hit someone, kill or die. Pinch and double-tap zoom are off. The **II** button pauses. Touch aiming gets the same gentle aim help as a gamepad stick. Turned upright, a phone shows a
 "turn your phone" card and a solo match waits.
@@ -94,18 +94,32 @@ chairs, the toilet and basin and the twin-tub stop bullets and sight but not you
 
 What lies on the weapon spots follows a loot rotation that runs in the background (there is no setting for it):
 
-- Every match draws its own roster: the core guns (SMG, AR, shotgun, rifle) always, plus two or three random casual guns
-  (of launcher, Fles-Beng, Booget Bomb, Spring Boots, jetpack) and two to four random specials (of ray gun, Stay Connected, Karel,
-  Yaraskyeet, Smile Dog, Die Groene). The Skeleton Gun is a legend of its own: in most rosters, but it turns up far less often than a special.
-  Whatever is left out is an outsider and only turns up now and then.
-- A spot and its copy on the other side of the map always hold the same thing, so neither side is better off.
-- Matches are short, so the opening layout counts most: at least two spots start on a special, and spots try not to
-  start with the same gun.
-- A spot keeps its gun for one or two refills, then the gun moves on and the spot draws something else.
-- Draws are kept fair: every gun in a tier comes round once before any repeats, spots try not to double up,
-  and only a few spots may hold a special at once. Refills still come at uneven times and some spots start empty.
+- How rare a thing is comes from one ladder (`src/rarity.js`), and everything else follows from it: how often it is drawn,
+  how long its spot stays empty, and its one colour on the pad, the name, the glow, the minimap and the HUD.
 
-The middle of the map leans towards the strong stuff. Medkits and the Knol stay where they are.
+  | Step | Colour | Share of draws | Back after | Guns | Power-ups |
+  | --- | --- | --- | --- | --- | --- |
+  | Common | grey | 32% | 10 s | SMG, shotgun (and the sidearm) | |
+  | Uncommon | green | 27% | 13 s | AR, rifle, Fles-Beng | |
+  | Rare | blue | 21% | 20 s | launcher, Beerput | Spring Boots, jetpack |
+  | Epic | purple | 14% | 29 s | Booget Bomb, Karel, Stay Connected, Yaraskyeet | lightning cloud |
+  | Legendary | gold | 6% | 40 s | ray gun, Die Groene, Skeleton Gun | Smile Dog |
+  | Mythic | red | spots of its own | 45 s | Knol-powerblast | |
+
+  Colour says how rare, shape says what it is: guns lie on a round pad, power-ups on a hexagon, medkits on a cross (the
+  minimap uses the same shapes). In the middle of every pad lies the item's
+  own emblem (`src/emblem.js`), drawn flat after its own model on a round medallion, all one size. Under each name is a row of pips, one per step, so the ladder also reads without colour;
+  the pads get richer on the way up, and from epic a low curtain of light stands on them.
+- Every match draws its own roster: everything common and uncommon, plus three of the rare things, three or four of the
+  epic ones and two or three of the legendary ones. What is left out stays home that match.
+- A spot and its copy on the other side of the map always hold the same thing, so neither side is better off.
+- Matches are short, so the opening layout counts most: at least one spot starts epic or better and one more at least
+  rare, and spots try not to start with the same gun.
+- A spot keeps its gun for one or two refills, then the gun moves on and the spot draws something else.
+- Draws are kept fair: everything on a step comes round once before any repeats, spots try not to double up,
+  and only a few spots may hold something epic or better at once. Refills still come at uneven times and some spots start empty.
+
+The middle of the map draws only from rare upwards. Medkits and the Knol stay where they are.
 
 - **Balance**: the SMG hits about an eighth harder than it did (a body takes nine rounds, not ten). The guns that made
   one-shot kills easy hit a little softer: the shotgun (a full point-blank pump leaves a sliver), the rifle (a headshot
@@ -113,10 +127,10 @@ The middle of the map leans towards the strong stuff. Medkits and the Knol stay 
   no longer does) and Karel (a long cry still kills, but it takes longer to draw).
 - **AR** (core): a plain full-auto carbine, 30 rounds. Between the SMG and the rifle: harder-hitting and tighter
   down the sights than the SMG, with a climb you can learn.
-- **Stay Connected** (rare, gold): two linked pistols with live eyeballs in glass tanks, firing eyeballs in turn.
+- **Stay Connected** (epic): two linked pistols with live eyeballs in glass tanks, firing eyeballs in turn.
   A hit slows the target and connects them: an eye floats over their head through walls, a gold thread
   runs between you, your eyeballs bend towards them, and every third connected hit stuns them.
-- **Yaraskyeet** (rare, blue): a wolf-headed cannon. Wind it up (the ears fold, the jaws open) and it howls down a
+- **Yaraskyeet** (epic): a wolf-headed cannon. Wind it up (the ears fold, the jaws open) and it howls down a
   cone in front of you: whoever is in it is thrown high across the map and lands stunned. Three howls, 2.6 s apart.
   Aim it at the ground at your feet with nobody in the cone and it throws you yourself to the far side, unhurt and on
   your feet. On the Army base it can throw the Leader too, once a minute: he cartwheels through the sky, crashes flat on
@@ -132,7 +146,7 @@ The middle of the map leans towards the strong stuff. Medkits and the Knol stay 
   A dancer puts the weapon away and runs through two or three routines on the beat (disco point, running man,
   robot, arm wave, hype jumps), cross-fading between them. The dancer's camera pulls out in front so they watch
   themselves dance, then swings back just before it ends. The hitboxes follow the dance.
-- **Skeleton Gun** (rare, green): a gun-shaped skeleton, open all through so you see between the bones, every bone
+- **Skeleton Gun** (legendary): a gun-shaped skeleton, open all through so you see between the bones, every bone
   shaped like a real one (waisted shafts with knobbly ends, rimmed vertebrae, curved tapering ribs, a carved skull).
   The barrel is vertebra rings on three slender bones with a crown of teeth and a fang sight; the receiver a spine over
   curved ribs and a breastbone with the green soul floating inside (its size shows the ammo left); the grip two forearm
@@ -160,7 +174,7 @@ The middle of the map leans towards the strong stuff. Medkits and the Knol stay 
 - **Two makes**: the sidearm, SMG, shotgun, assault rifle, rifle and launcher each come in two makes that look different
   and do exactly the same (models in `src/guns.js`). Pads change make as they restock; the sidearm is drawn anew every
   life. `node tools/makes-test.js` checks this and the Beerput.
-- **Die Groene** (rare, green): a cartoon face as a blaster, drawn in its own flat green with thick ink lines round
+- **Die Groene** (legendary): a cartoon face as a blaster, drawn in its own flat green with thick ink lines round
   everything and the same on every map, day or night. One smooth block carries the face across each flank (heavy lids,
   eyes up and ahead, a crooked grin cut into it) and ends in a fat round barrel; grip, rail and sights are black, a few
   heavy drips hang off the lower edge, and the cap at the back shows a green dot for every shot left. It blinks, glances
@@ -172,37 +186,44 @@ The middle of the map leans towards the strong stuff. Medkits and the Knol stay 
   player they came from, the shooter too: 9 when one lands on you, 5 every 0.45 s for standing in one, credited to the
   goo. In the last 2.5 s the lumps crawl home and jump back in, the goo winds itself up into a person and runs off
   them. Kill the goo and its lumps dry up after 5 s.
-- **Karel** (rare, yellow): a cel-shaded cartoon seagull held by its legs, beak wide open. Hold the trigger and it
+- **Karel** (epic): a cel-shaded cartoon seagull held by its legs, beak wide open. Hold the trigger and it
   draws breath: the chest puffs, the neck stretches, the beak trembles open and fat 3D letters push out of it, one more
   A every half second, up to 15 seconds. Let go and it screams the word out as a row of chunky, bevelled cartoon letters,
   `KAAAAH!!`: the more A's, the bigger the word and the harder it hits (17 damage for a tap, a one-shot kill after about
   8.5 seconds, and a long cry knocks the target back). The word hits as wide as it is drawn, but not through a wall. A word that hits bursts apart;
   a word that misses drops to the floor and lies there flapping like a stranded bird for 7 seconds: anyone but the one who
   screamed it who steps on or brushes the letters (the row stops at a wall) takes small, quick nips (2 damage every 0.12 s). Six cries.
-- **Smile Dog** (rare special, sick orange-red): not a weapon and it takes no slot. Walk over it and a husky with a
+- **Smile Dog** (legendary): not a weapon and it takes no slot. Walk over it and a husky with a
   far too wide human grin, rows of teeth and pale staring eyes comes to heel for 40 seconds (picking up another
   resets the clock). It follows you, picks the nearest fighter it can see within about 12 m and goes for them in
   leaps. The bite is small (6); the bleeding it leaves does the real damage (about 30 over a few seconds, stacking a
   little), and the leap shoves the victim off their feet. Kills count for the dog's owner; it never bites its owner.
   Being bitten is a jumpscare: the grinning face fills the screen with a shriek and the view shakes, and while you
   bleed the screen edge runs red. When its time is up it vanishes in red smoke.
-- **Spring Boots** (casual, violet): not a weapon and it takes no slot. A pair of laced leather boots on fat steel
-  coils with a violet glow inside, a little glowing wing on each ankle; on the spot the coils keep bouncing. Walk over
-  them for one charge (one at a time; a box above your weapon slots shows it). Press jump again while in the air (not
+- **Spring Boots** (rare): not a weapon and it takes no slot. One big cartoon
+  sneaker in purple (`src/boots.js`): a striped bumper sole, an orchid vamp, a tall tongue, a padded collar and a
+  layered feathered wing on each side of the ankle; on the spot it hops and the wings beat. Walk over
+  it for one charge (one at a time; a box above your weapon slots shows it). Press jump again while in the air (not
   while dropping fast, so a jump pressed just before landing stays a normal one) and the charge goes on a big second jump with a violet shock ring under your feet: about 193 up from wherever you are,
   273 if you use it at the top of a normal jump. That is enough for the beach house roof (132 at the walls, 249 at
   the ridge), the boathouses, the lifeguard hut, the base's halls (236) and the boxcars and cabins in the roundhouse.
   You can walk on the pitched roofs, up and down the slope, and climb out through the hole in the beach house roof.
   One use: once spent it is gone, and it is lost when you die.
-- **Jetpack** (casual, orange): no slot. A cartoon rocket pack, twin red tanks with cream bands and chrome domes.
+- **Jetpack** (rare): no slot. A cartoon rocket pack, twin red tanks with cream bands and chrome domes.
   Walk over it for 30 s of fuel (one at a time; a fuel bar shows above the boots box). Hold jump in the air and it
   lifts you, burning fuel only while held, up to a ceiling over the tallest tops (430 up, 900 on the army base), so
   you can land on anything: wall heads, wagons, roofs, containers. Fat layered cartoon flames and smoke puffs pour out,
   the body leans into the flight and the legs hang and kick. Fair in the air: flying is loud, every map shows a flyer
   with an orange ring, shots fired while burning stray more and hit for 25% less. Bots fly too.
+- **Lightning cloud** (epic): no slot. A fat cartoon thundercloud with bolts jumping about under it (`src/stormcloud.js`), good
+  for two strikes, at most one every 10 seconds. Press **G** (d-pad up, **Storm** on a phone; on foot or in a machine) and a
+  cloud gathers over one fighter picked at random, follows them about, and a second later the lightning comes down. One time in ten
+  that fighter is you; the other nine are shared evenly by everybody else. A strike takes 45 to 75% of the health its victim
+  has left (any number in between), so it never kills on its own, not even several in a row. Somebody who just came back is
+  not struck until their protection is over; if the victim dies first, the cloud drifts to somebody else. A box above the weapon slots shows
+  the strikes left and the wait. Lost when you die. The rules are in `src/storm.js`, the strike in `src/stormview.js`.
 - **Sky spots**: on every map a few high tops (and their copies on the other side) hold a loot spot with a light
-  beam over it, out of reach of a plain jump. They hold the strong end: Skeleton Gun, ray gun, Knol, Karel,
-  Die Groene, Yaraskyeet or Stay Connected, both copies alike. Reach them with the Spring Boots or a jetpack.
+  beam over it, out of reach of a plain jump. They hold only epic and better (and now and then a Knol), both copies alike. Reach them with the Spring Boots or a jetpack.
 
 Stay Connected is skinned with the photo in `assets/stay.jpg`, repeated over and over in a 4 x 4 grid.
 Each of its two pistols has a big round eye bulging out of both sides of the slide, in a gold rim with lids that
@@ -290,11 +311,27 @@ and lands, and three shockwaves race out over the ground: jump as a front reache
 His blows hurt a good deal less early on (about 55% in the first wave) and build to full strength by the end of the
 fourth. A kill by the Leader counts as an own goal, as with the roundhouse.
 
+Eight more blows (`src/leadermoves.js`) come in as he heats up, each wound up in plain sight with its own warning on the ground:
+
+| Wave | Blow | What he does | What to do |
+| --- | --- | --- | --- |
+| I | **Medals** | tears five medals off his chest and throws them in a fan; each bursts where it lands | keep moving |
+| I | **Clap** | claps his hands: a blast runs out in a wedge in front of him | leave the wedge, or lie down |
+| II | **Leap** | jumps after you with both fists over his head; in the fourth wave the landing sends out a shockwave | off the ring |
+| II | **Air raid** | an arm goes up, comes down, and a line of shells marches across where you stand (later two, crossed) | run across the line |
+| II | **Pluck** | a hand comes down on whoever is at his feet and tosses them across the base | out from under it |
+| III | **Charge** | paws the ground, then runs down a marked lane over everything in it | off the lane |
+| III | **Sabre** | draws it: two sweeps and a chop, each sending a blade of light over the ground | jump two, sidestep the third |
+| IV | **Salvo** | five to seven quick shots from the eyes, where you are about to be | keep changing direction |
+
+The angrier he is, the more often a stomp or a backhand is followed at once by a second from the other side, and the further
+away you are, the longer and quicker he strides.
+
 He wakes with a real jump: the bronze cracks, he loads his legs into a deep crouch with his arms swung back, launches
 off the front of the plinth, tucks his legs in the air and drops fast under heavy gravity, then lands deep in his knees
 with his fists by the ground (the whole base shakes) and slowly rises out of it.
 
-He never stands quite still: on the plinth he breathes, shifts his weight, glances about and sheds grit off the bronze; on the move he cracks his neck and rolls his shoulders, and between blows he picks a beat, weighted by his mood and never the one he just did: he scans the base, jabs a finger at you, salutes, strikes a pose, beats his chest, laughs, crouches to peer at you, fakes a stomp or a throw, spins round at an explosion, swats at a passing jet, hops and lands so the whole base shakes, kicks a crate or an empty machine aside, or stumbles and catches himself. Every blow comes in two or three variations, with either hand or foot where that matters, wound up, overshot and followed through.
+He never stands quite still: on the plinth he breathes, shifts his weight, glances about and sheds grit off the bronze; on the move he cracks his neck and rolls his shoulders, and between blows he picks a beat, weighted by his mood and never the one he just did: he scans the base, jabs a finger at you, salutes, strikes a pose, beats his chest, laughs, crouches to peer at you, fakes a stomp or a throw, spins round at an explosion, swats at a passing jet, hops and lands so the whole base shakes, kicks a crate or an empty machine aside, or stumbles and catches himself. He also stretches till the bronze cracks, goose-steps on the spot, shrugs, flexes, beckons, conducts an orchestra only he can hear, salutes with the sabre and cups an ear; and he answers what goes on round him: slow applause for a kill, an arm before his face when something blows up beside him, a fist at the sky when lightning strikes. On the way he wipes his brow, straightens his collar, hitches his belt, counts on his fingers or strolls with his hands behind his back. Every blow comes in two or three variations, with either hand or foot where that matters, wound up, overshot and followed through. Under all of it (`src/leadershow.js`) the body has weight: the hips turn with the stride and tip onto the standing leg, the seat goes back as the chest comes forward, he leans into starts and turns, his hands trail the arms, his shoulders come up with them, he breathes harder after a blow, and he blinks.
 
 ## Cinema
 

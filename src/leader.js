@@ -199,6 +199,8 @@
     if (L.beam) this.stepBeam(dt, tgt);
     this.stepQuakes(dt);
     if (L.fis) this.stepFissure(dt);
+    // What his newer blows leave behind, and what he reacts to (src/leadermoves.js).
+    if (this.stepMoves) this.stepMoves(dt, tgt);
 
     switch (L.act) {
       case 'wake': this.leaderWake(dt); break;
@@ -215,10 +217,11 @@
       case 'yeeted': this.leaderYeeted(dt); break;
       default:
         if (IDUR[L.act]) this.leaderBeat(dt, tgt);
+        else if (this.leaderMove && this.leaderMove(dt, tgt)) break;
         else { L.act = 'walk'; L.t = 0; }
     }
-    if (L.act !== 'wake' && L.act !== 'snatch' && L.act !== 'yeeted' && L.stage >= 1) this.leaderCatchJets();
-    if (L.t >= L.T && L.act !== 'walk' && L.act !== 'wake') this.leaderDecide(tgt);
+    if (L.act !== 'wake' && L.act !== 'snatch' && L.act !== 'yeeted' && L.act !== 'leap' && L.act !== 'charge' && L.stage >= 1) this.leaderCatchJets();
+    if (L.t >= L.T && L.act !== 'walk' && L.act !== 'wake' && !(this.leaderAgain && this.leaderAgain(tgt))) this.leaderDecide(tgt);
     this.leaderBody();
   };
 
@@ -318,7 +321,8 @@
     const L = this.leader;
     L.walkT += dt;
     L.next -= dt;
-    const fast = 1 + 0.35 * L.heat;
+    // Far behind his prey he puts his back into it: longer, quicker strides.
+    const fast = (1 + 0.35 * L.heat) * (1 + 0.3 * (L.rush || 0));
     // Turn toward the target (or a roam point) as he goes.
     let gx = L.tx, gy = L.ty;
     if (tgt) { gx = tgt.x; gy = tgt.y; }
@@ -337,7 +341,8 @@
       const back0 = (f0.x - L.x) * fx + (f0.y - L.y) * fy, back1 = (f1.x - L.x) * fx + (f1.y - L.y) * fy;
       L.swing = back0 <= back1 ? 0 : 1;
       const side = L.swing === 0 ? 1 : -1;
-      const stride = Math.min(STRIDE, Math.max(200, d - 200));
+      L.rush = tgt ? RH.clamp((d - 1800) / 2600, 0, 1) : 0;
+      const stride = Math.min(STRIDE * (1 + 0.22 * L.rush), Math.max(200, d - 200));
       const nx = L.x + fx * stride * 0.5 - Math.sin(L.yaw) * FOOT_SIDE * side;
       const ny = L.y + fy * stride * 0.5 + Math.cos(L.yaw) * FOOT_SIDE * side;
       const hw = this.arena.w / 2 - 150, hh = this.arena.h / 2 - 150;
@@ -351,7 +356,8 @@
     const u = Math.min(1, L.st), foot = L.feet[L.swing], other = L.feet[1 - L.swing];
     const e = u * u * (3 - 2 * u);
     foot.x = L.fx0 + (L.fx1 - L.fx0) * e; foot.y = L.fy0 + (L.fy1 - L.fy0) * e;
-    foot.z = Math.sin(Math.PI * u) * FOOT_LIFT;
+    // The boot is picked up quickly and set down with care.
+    foot.z = Math.sin(Math.PI * Math.pow(u, 0.86)) * FOOT_LIFT;
     // The body rides over the feet.
     L.x = (foot.x + other.x) / 2; L.y = (foot.y + other.y) / 2;
     if (u >= 1) {
@@ -367,7 +373,8 @@
   };
 
   // What next: walk closer, or one of his blows (each with its own cooldown and wind-up).
-  P.leaderDecide = function (tgt, fromWalk) {
+  // force: this blow, whatever the dice say (a second one straight after the first).
+  P.leaderDecide = function (tgt, fromWalk, force) {
     const L = this.leader;
     if (!tgt) tgt = this.leaderPick();
     const finish = () => {
@@ -388,13 +395,19 @@
     if (d > 500 && d < 4500 && ready('beam')) opts.push(['beam', 2.5]);
     if (d < 2600 && ready('quake')) opts.push(['quake', 3]);
     if (d > 600 && d < 3800 && ready('fissure')) opts.push(['fissure', 3]);
-    if (!opts.length || (fromWalk === undefined && d > 1700 && this.rand() < 0.5)) { finish(); return; }
+    if (this.leaderMoveOpts) this.leaderMoveOpts(opts, tgt, d, ready);
+    if (force) { opts.length = 0; opts.push([force, 1]); }
+    if (!opts.length || (!force && fromWalk === undefined && d > 1700 && this.rand() < 0.5)) { finish(); return; }
     let sum = 0;
     for (const o of opts) sum += o[1];
     let r = this.rand() * sum, act = opts[0][0];
     for (const o of opts) { r -= o[1]; if (r <= 0) { act = o[0]; break; } }
     L.yaw = Math.atan2(tgt.y - L.y, tgt.x - L.x);
+    const other = -L.side;
     this.leaderStart(act, tgt.x, tgt.y, tgt.z);
+    // The second of two comes from the other side.
+    if (force) L.side = other;
+    if (this.leaderMoveStart) this.leaderMoveStart(act, tgt);
     if (act === 'stomp') {
       // Aim where they will be, then plant the boot there after the wind-up.
       const lead = 0.7;
@@ -595,7 +608,8 @@
       if (o.t >= o.T) {
         L.thrown.splice(i, 1);
         if (this.guest) continue;
-        if (o.type === 'bomb') this.leaderHurtAt(o.gx, o.gy, R.bomb, 75, 15, 'lbomb', 700, 380, 520, 400, 'lboom');
+        if (this.leaderLands && this.leaderLands(o)) { /* a kind of its own */ }
+        else if (o.type === 'bomb') this.leaderHurtAt(o.gx, o.gy, R.bomb, 75, 15, 'lbomb', 700, 380, 520, 400, 'lboom');
         else this.leaderHurtAt(o.gx, o.gy, R.throw, 110, 25, 'lthrow', 900, 460, 800, 450, 'limpact');
         this.emit('lland2', { x: o.gx, y: o.gy, z: 0, type: o.type, oid: o.id });
       }
@@ -775,6 +789,7 @@
       if (best) add('kick', best);
     }
     if (tgt) { add('point', tgt); add('peer', tgt); add('taunt', tgt); add('laugh', tgt); }
+    if (this.leaderBeatOpts) this.leaderBeatOpts(add, tgt);
     add('scan'); add('salute'); add('pound'); add('feint'); add('pose');
     if (!opts.length) return false;
     let sum = 0;
@@ -820,6 +835,7 @@
       L.fy1 = RH.clamp(L.y + fy * 360 + fx * (FOOT_SIDE * side + j), -hh, hh);
     }
     if (act === 'feint' && L.v === 0) { L.sf = L.side > 0 ? 0 : 1; }
+    if (this.leaderBeatInit) this.leaderBeatInit(act, ctx);
     this.emit('lact', { x: L.x, y: L.y, z: 0, act, tx: L.tx, ty: L.ty, T: L.T, n: L.n, v: L.v });
   };
 
@@ -933,7 +949,7 @@
       case 'peer':
         if (tgt) { L.tx = tgt.x; L.ty = tgt.y; L.tz = tgt.z || 0; }
         break;
-      default: break;
+      default: if (this.leaderBeatMore) this.leaderBeatMore(u, ease, bit, tgt); break;
     }
     if (L.t >= L.T) {
       // Make sure both boots are down before anything else.
@@ -954,6 +970,7 @@
       const tuck = tau > 0 && tau < QUAKE.fly ? Math.sin(Math.PI * tau / QUAKE.fly) * 90 : 0;
       L.feet[0].z = L.feet[1].z = L.z + tuck;
     }
+    if (L.act === 'leap' && this.leaderLeapPose) this.leaderLeapPose(L.t);
   };
   // What he threw, late seconds after the newest report: it flies by its own clock and waits where it lands.
   P.leaderThrown = function (late) {
@@ -997,6 +1014,10 @@
 
   if (RH.HAZARD_NAMES) Object.assign(RH.HAZARD_NAMES, NAMES);
   Object.assign(RH, { LEADER_NAMES: NAMES, LEADER_R: R, LEADER_S: S, LEADER_HIP: HIP, LEADER_PLINTH: PLINTH, leaderHeat: heatAt, LEADER_STAGES: STAGES, LEADER_START: START, LEADER_G: G, LEADER_LEAP: LEAP, LEADER_QUAKE: QUAKE, LEADER_FISSURE: FISSURE, LEADER_YEET: YEET, leaderDmgK: dmgK });
+  // For src/leadermoves.js, which adds to them.
+  RH.leaderTables = { NEED, COOL, DUR, IDUR, ICOOL, IW, NAMES, R, FOOT_SIDE, STRIDE };
+  // How wide a thrown thing hits.
+  const landR = (RH.leaderLandR = (type) => (type === 'bomb' ? R.bomb : R[type] || R.throw));
 
   // ---- bots: get out from under his boots, rings and beam ----
   if (RH.Bot) {
@@ -1017,7 +1038,7 @@
       if (L.act === 'stomp' && !L.did) away(L.tx, L.ty, R.stomp + 120, 2.2);
       if (L.act === 'swipe' && L.t < 1.6) away(L.x, L.y, R.swipe + 120, 1.6);
       if (L.act === 'roar' && !L.did) away(L.x, L.y, 1500, 1);
-      for (const o of L.thrown) away(o.gx, o.gy, (o.type === 'bomb' ? R.bomb : R.throw) + 140, 2);
+      for (const o of L.thrown) away(o.gx, o.gy, landR(o.type) + 140, 2);
       if (L.beam) away(L.beam.x, L.beam.y, R.beam + 260, 2);
       if (L.act === 'quake' && !(L.did & 2)) away(L.x, L.y, 700, 1.4);
       // Shockwave fronts: hop over them as they arrive.
@@ -1025,6 +1046,7 @@
         const r = q.t * QUAKE.speed, d = RH.hypot(me.x - q.x, me.y - q.y);
         if (r > 0 && d > r && d - r < 150 && me.ground && !(q.hit & (1 << me.id))) inp.jump = this.rand() < 0.85 || inp.jump;
       }
+      if (this.dodgeMoves) this.dodgeMoves(me, L, away, inp, (x, y) => { px += x; py += y; });
       const f = L.fis || (L.act === 'fissure' && L.t > FISSURE.at - 0.4 ? { x0: L.x, y0: L.y, ux: Math.cos(L.yaw), uy: Math.sin(L.yaw), len: FISSURE.max } : null);
       if (f) {
         const rx = me.x - f.x0, ry = me.y - f.y0, along = rx * f.ux + ry * f.uy, side = -rx * f.uy + ry * f.ux;

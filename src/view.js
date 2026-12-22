@@ -994,7 +994,7 @@
         // A sky spot sends a beam up, so it can be found from the ground.
         if (k.sky && !p.beam) {
           const THREE = this.THREE;
-          p.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.22, 9, 10, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(RH.ITEM_COLOR[k.item] || '#ffd27a'), transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide }));
+          p.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.22, 9, 10, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(RH.rarityOf(k.item).main), transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide }));
           p.beam.position.y = 4.6;
           p.root.add(p.beam);
         }
@@ -1003,6 +1003,9 @@
         p.ringMat.opacity = on ? 0.9 : 0.28;
         p.fill.scale.setScalar(on ? 1 : Math.max(0.02, 1 - k.timer / (k.wait || RH.RESPAWN[k.item] || 10)));
         p.fill.material.opacity = on ? 0.16 + 0.08 * Math.sin(this.time * 4) : 0.14;
+        // The mark turns slowly from rare up, and the curtain of light breathes.
+        if (p.rank >= 3) p.ring.rotation.z += dt * 0.12 * (p.rank - 1);
+        if (p.veil) { p.veil.visible = on; p.veil.rotation.y -= dt * 0.35; p.veil.material.opacity = 0.42 + 0.14 * Math.sin(this.time * 2.2 + k.id); }
         const model = p.spin.children[0];
         if (model.userData.animate) model.userData.animate(dt, 1, 0);
         if (model.userData.tick) model.userData.tick(dt, { time: this.time });
@@ -1829,6 +1832,8 @@
       if (this.boneView) this.boneView.update(game, this.fighters, dt, this.turner && this.stands);
       if (this.gooView) this.gooView.update(game, this.fighters, dt, this.turner, this.stands);
       if (RH.drekview) RH.drekview.world(this, game, dt);
+      // Lightning clouds over whoever they were sent to (src/stormview.js).
+      if (RH.stormView) RH.stormView(this, game, dt);
       if (this.jetView) this.jetView.update(game, this.fighters, this.time, dt);
       this.drawHitboxes(game);
       this.syncPickups(game, dt);

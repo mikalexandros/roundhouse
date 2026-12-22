@@ -11,10 +11,7 @@
     { main: '#f2d23a', coat: '#a88a1a', dark: '#5c4a0c' },
   ];
 
-  const LABEL = { knol: 'KNOL-POWERBLAST', smg: 'SMG', ar: 'AR', shotgun: 'SHOTGUN', rifle: 'RIFLE', launcher: 'LAUNCHER', ray: 'RAY GUN', medkit: 'MEDKIT', pistol: 'SIDEARM', stay: 'STAY CONNECTED', bottle: 'FLES-BENG', boogie: 'BOOGET BOMB', yeet: 'YARASKYEET', bone: 'SKELETON GUN', groen: 'DIE GROENE', drek: 'BEERPUT', meeuw: 'KAREL', smile: 'SMILE DOG', boots: 'SPRING BOOTS', jetpack: 'JETPACK' };
-  // Pickup colours: the rare ones stand out.
-  const ITEM_COLOR = { ray: '#c6ff4f', knol: '#ff4a3c', stay: '#ffde3a', yeet: '#5fd8ff', bottle: '#f4f4ff', boogie: '#ff3ad8', bone: '#9cff7a', groen: '#1dff4a', drek: '#a8743a', meeuw: '#ffc22e', smile: '#ff5a2a', boots: '#b48cff', jetpack: '#ff8a2a' };
-
+  const LABEL = { knol: 'KNOL-POWERBLAST', smg: 'SMG', ar: 'AR', shotgun: 'SHOTGUN', rifle: 'RIFLE', launcher: 'LAUNCHER', ray: 'RAY GUN', medkit: 'MEDKIT', pistol: 'SIDEARM', stay: 'STAY CONNECTED', bottle: 'FLES-BENG', boogie: 'BOOGET BOMB', yeet: 'YARASKYEET', bone: 'SKELETON GUN', groen: 'DIE GROENE', drek: 'BEERPUT', meeuw: 'KAREL', smile: 'SMILE DOG', boots: 'SPRING BOOTS', jetpack: 'JETPACK', storm: 'LIGHTNING CLOUD' };
   // ---------- painted textures ----------
   // Small tiles painted once and shared. They wrap, so UVs can be in metres.
 
@@ -846,20 +843,69 @@
   }
 
   // Name plate that hides behind walls like anything else.
-  function label(kit, text, color) {
+  // tier: a pickup's rarity; the plate gets an edge in its colour and a row of pips, one per step of the ladder.
+  function label(kit, text, color, tier) {
     const { THREE } = kit;
-    const c = RH.art.canvas(256, 64), g = c.getContext('2d');
+    const c = RH.art.canvas(256, 80), g = c.getContext('2d'), n = tier ? tier.rank : 0;
     g.font = `800 40px ${RH.STENCIL}`;
-    const w = Math.min(248, g.measureText(text).width + 30);
-    g.fillStyle = 'rgba(16,14,13,.82)';
-    g.fillRect(128 - w / 2, 8, w, 48);
-    g.fillStyle = color || '#f1e8cc';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText(text, 128, 35, 236);
+    const w = Math.max(text ? Math.min(248, g.measureText(text).width + 30) : 0, n * 18 + 22);
+    if (text) {
+      g.fillStyle = 'rgba(16,14,13,.82)';
+      g.fillRect(128 - w / 2, 4, w, 48);
+      if (tier) { g.fillStyle = tier.main; g.fillRect(128 - w / 2, 50, w, 4); }
+      g.fillStyle = color || '#f1e8cc';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(text, 128, 31, 236);
+    }
+    for (let i = 0; i < n; i++) {
+      const x = 128 + (i - (n - 1) / 2) * 18, y = 67;
+      const gem = (r, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r * 0.85, y); g.lineTo(x, y + r); g.lineTo(x - r * 0.85, y); g.fill(); };
+      gem(11, 'rgba(16,14,13,.9)'); gem(8, tier.main); gem(3.5, tier.light);
+    }
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: kit.texture(c), transparent: true, depthWrite: false }));
-    s.scale.set(1.0, 0.25, 1);
+    s.scale.set(1.0, 0.3125, 1);
     return s;
+  }
+  // The pad of an item: the mark of its rarity with its own emblem (src/emblem.js) in the middle, the same size on all.
+  const badged = {};
+  function padFor(item, tier) {
+    if (badged[item]) return badged[item];
+    const pad = RH.art.pad(tier, RH.kindOf(item)), badge = RH.emblem && RH.emblem(item);
+    if (!badge) return pad;
+    const c = (badged[item] = RH.art.canvas(pad.width, pad.height)), g = c.getContext('2d'), n = pad.width * 0.5;
+    g.drawImage(pad, 0, 0);
+    g.drawImage(badge, (pad.width - n) / 2, (pad.height - n) / 2, n, n);
+    return c;
+  }
+  // The solid part of a model as a box in its parent's space (glows, flames and bolts do not count).
+  const SOLID = {};
+  function solidBox(kit, root, key) {
+    if (SOLID[key]) return SOLID[key];
+    const { THREE } = kit, box = new THREE.Box3(), v = new THREE.Vector3();
+    root.updateWorldMatrix(true, true);
+    (function walk(o) {
+      if (!o.visible) return;
+      if (o.isMesh && ![].concat(o.material).every((m) => m.blending === THREE.AdditiveBlending || m.visible === false)) {
+        const n = o.geometry.attributes.position.count;
+        for (let i = 0; i < n; i++) box.expandByPoint(o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld));
+      }
+      o.children.forEach(walk);
+    })(root);
+    return (SOLID[key] = box);
+  }
+  // The curtain of light round a rare pickup: bright at the foot, gone at the top, in soft streaks.
+  let veilCanvas = null;
+  function veilMap() {
+    if (veilCanvas) return veilCanvas;
+    veilCanvas = RH.art.canvas(256, 64);
+    const g = veilCanvas.getContext('2d'), r = RH.rng(7);
+    for (let i = 0; i < 256; i++) {
+      const k = 0.35 + 0.3 * Math.sin(i * TAU / 64) * Math.sin(i * TAU / 128) + r() * 0.25, gr = g.createLinearGradient(0, 0, 0, 64);
+      gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, `rgb(${[1, 1, 1].map(() => Math.round(255 * k)).join()})`);
+      g.fillStyle = gr; g.fillRect(i, 0, 1, 64);
+    }
+    return veilCanvas;
   }
 
   // A dented old first-aid tin: enamel worn through at the corners, a lid lip, a wire handle.
@@ -908,95 +954,6 @@
     addTo(ringCyl(kit, 0.0085, 0.0085, 0.036, 18, 0.12), dark, 0, 0.169, -0.0115, 0, 0, Math.PI / 2);
     addTo(new THREE.TorusGeometry(0.012, 0.0009, 6, 18), steel, 0.186, 0.032, 0.006, 0, 0.4, 0); addTo(new THREE.CylinderGeometry(0.0065, 0.0065, 0.004, 14), L.metal('#7a2a22', 0.6, 0.3), 0.187, 0.018, 0.008, Math.PI / 2);
     finish(kit, g, { steps: [[0.008, 0.25], [0.025, 0.15]] });
-    return g;
-  }
-
-  // Spring Boots: a pair of laced leather boots, each standing on a fat steel coil with a violet glow
-  // inside it, a little glowing wing on the outer ankle and a glowing cuff. On the pad the coils keep
-  // bouncing (userData.tick), so the pickup reads as "jump" from across the yard.
-  function springBoots(kit) {
-    const { THREE } = kit;
-    const L = look(kit);
-    const g = new THREE.Group(), inner = new THREE.Group();
-    const hide = L.leather('#6a3f27'), sole = L.grip('#242120'), steel = L.metal('#c2bfcc', 0.28, 0.85), lace = L.cloth('#e9e1c9');
-    const glow = L.std('bootglow', { color: 0x2c1c48, emissive: 0xb48cff, emissiveIntensity: 1.3, roughness: 0.4, metalness: 0.1 });
-    const wingMat = L.std('bootwing', { color: 0xe6dcff, emissive: 0x8a5cff, emissiveIntensity: 0.9, roughness: 0.5, metalness: 0, side: THREE.DoubleSide });
-    const add = (parent, geo, mat, x, y, z, rx, ry, rz) => {
-      const m = new THREE.Mesh(geo, mat);
-      m.position.set(x, y, z);
-      m.rotation.set(rx || 0, ry || 0, rz || 0);
-      parent.add(m);
-      return m;
-    };
-    const COIL_H = 0.09, coilPts = [];
-    for (let i = 0; i <= 96; i++) {
-      const u = i / 96, a = u * 4.5 * TAU;
-      coilPts.push(new THREE.Vector3(Math.cos(a) * 0.034, u * COIL_H, Math.sin(a) * 0.034));
-    }
-    const coilCurve = new THREE.CatmullRomCurve3(coilPts);
-    // A feather-edged wing: three rounded lobes sweeping back.
-    const wing = new THREE.Shape();
-    wing.moveTo(0, 0);
-    wing.quadraticCurveTo(-0.02, 0.07, -0.085, 0.085);
-    wing.quadraticCurveTo(-0.07, 0.06, -0.095, 0.055);
-    wing.quadraticCurveTo(-0.07, 0.035, -0.09, 0.022);
-    wing.quadraticCurveTo(-0.055, 0.012, -0.06, -0.004);
-    wing.quadraticCurveTo(-0.03, 0.004, 0, 0);
-    const parts = [];
-    for (const s of [-1, 1]) {
-      const foot = new THREE.Group();
-      foot.position.set(s * 0.068, 0, s * 0.02);
-      foot.rotation.y = s * 0.12;
-      inner.add(foot);
-      // The spring: a foot plate, the coil and the glow inside it.
-      add(foot, ringCyl(kit, 0.045, 0.047, 0.012, 24), steel, 0, 0.006, 0.03);
-      const spring = new THREE.Group();
-      spring.position.set(0, 0.012, 0.03);
-      foot.add(spring);
-      // Each piece gets its own geometry: finish() bakes shading into it.
-      add(spring, new THREE.TubeGeometry(coilCurve, 160, 0.0055, 8, false), steel, 0, 0, 0);
-      add(spring, ringCyl(kit, 0.017, 0.017, COIL_H, 16), glow, 0, COIL_H / 2, 0);
-      // The boot rides on top of the spring.
-      const boot = new THREE.Group();
-      boot.position.y = 0.012 + COIL_H;
-      foot.add(boot);
-      add(boot, roundBox(kit, 0.1, 0.026, 0.27, 0.1, 0.01), sole, 0, 0.013, 0.025);
-      add(boot, roundBox(kit, 0.094, 0.1, 0.14, 0.1, 0.03), hide, 0, 0.075, -0.035);
-      add(boot, roundBox(kit, 0.09, 0.062, 0.13, 0.1, 0.028), hide, 0, 0.056, 0.085);
-      add(boot, roundBox(kit, 0.096, 0.03, 0.05, 0.1, 0.012), L.leather('#4e2d1b'), 0, 0.04, 0.14);
-      add(boot, ringCyl(kit, 0.05, 0.047, 0.11, 22), hide, 0, 0.17, -0.045);
-      add(boot, new THREE.TorusGeometry(0.05, 0.0075, 10, 28), glow, 0, 0.228, -0.045, Math.PI / 2);
-      for (let i = 0; i < 4; i++) add(boot, roundBox(kit, 0.052, 0.006, 0.008, 0.1, 0.002), lace, 0, 0.1 + i * 0.03, 0.006 - i * 0.004, 0.25);
-      // Turned so the lobes sweep back towards the heel, on the outer side of the ankle.
-      add(boot, new THREE.ExtrudeGeometry(wing, { depth: 0.004, bevelEnabled: false }), wingMat, s * (s > 0 ? 0.052 : 0.048), 0.15, -0.03, 0, -Math.PI / 2, 0);
-      // Welt stitching, eyelets, a stacked heel with treads, a buckled ankle strap, a pull loop, brass toe rivets.
-      const brass = L.metal('#a9853f', 0.34, 0.85), strap = L.leather('#4e2d1b');
-      for (let i = 0; i < 11; i++) for (const e of [-1, 1]) add(boot, new THREE.BoxGeometry(0.0022, 0.0022, 0.011), lace, e * 0.0492, 0.0265, -0.09 + i * 0.022);
-      for (let i = 0; i < 4; i++) for (const e of [-1, 1]) { add(boot, new THREE.TorusGeometry(0.0042, 0.0013, 6, 14), brass, e * 0.029, 0.1 + i * 0.03, 0.0095 - i * 0.004, 0.25); }
-      for (let i = 0; i < 8; i++) add(boot, new THREE.BoxGeometry(0.098, 0.006, 0.012), sole, 0, -0.002, -0.085 + i * 0.031);
-      add(boot, roundBox(kit, 0.096, 0.012, 0.075, 0.1, 0.004), strap, 0, 0.032, -0.071);
-      add(boot, ringCyl(kit, 0.0525, 0.0525, 0.018, 24), strap, 0, 0.146, -0.045);
-      add(boot, roundBox(kit, 0.005, 0.024, 0.022, 0.1, 0.002), brass, -s * 0.054, 0.146, -0.04); add(boot, roundBox(kit, 0.007, 0.014, 0.012, 0.1, 0.002), strap, -s * 0.0545, 0.146, -0.04);
-      add(boot, new THREE.TorusGeometry(0.014, 0.0035, 8, 18, Math.PI), strap, 0, 0.226, -0.096, 0, 0, 0);
-      for (const e of [-1, 0, 1]) add(boot, new THREE.SphereGeometry(0.0042, 10, 6), brass, e * 0.028, 0.052, 0.163 - Math.abs(e) * 0.001);
-      parts.push({ spring, boot, s });
-    }
-    inner.position.y = -0.15;
-    g.add(inner);
-    let t = 0;
-    g.userData.tick = (dt) => {
-      t += dt || 0;
-      for (const q of parts) {
-        // Each coil squashes and springs back on its own beat, the boot riding it.
-        const k = 0.72 + 0.28 * Math.abs(Math.sin(t * 3.2 + (q.s > 0 ? 0 : 1.3)));
-        q.spring.scale.y = k;
-        q.boot.position.y = 0.012 + COIL_H * k;
-      }
-      glow.emissiveIntensity = 1.1 + 0.4 * Math.sin(t * 5);
-    };
-    // After the tick is set, so the finished material copies follow the glow pulse.
-    finish(kit, g, { flat: [glow, wingMat] });
-    g.userData.tick(0);
     return g;
   }
 
@@ -1075,47 +1032,61 @@
     const item = /^(pistol|smg|ar|shotgun|rifle|launcher)1$/.test(make) ? make.slice(0, -1) : make;
     const { THREE } = kit;
     const root = new THREE.Group();
-    const ray = item === 'ray' || item === 'stay' || item === 'yeet' || item === 'bone' || item === 'meeuw' || item === 'groen' || item === 'drek' || item === 'smile' || item === 'boots' || item === 'jetpack';
-    const hue = ITEM_COLOR[item];
-    const ringMat = new THREE.MeshBasicMaterial({ map: kit.texture(item === 'knol' ? RH.knol.badge() : item === 'yeet' ? RH.loot.wolfBadge() : RH.art.pad(ray, hue)), transparent: true, depthWrite: false, opacity: 0.9 });
+    const tier = RH.rarityOf(item), rank = tier.rank, hue = new THREE.Color(tier.main).getHex();
+    const ringMat = new THREE.MeshBasicMaterial({ map: kit.texture(padFor(item, tier)), transparent: true, depthWrite: false, opacity: 0.9 });
     const ring = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), ringMat);
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.05;
     root.add(ring);
-    const fill = new THREE.Mesh(new THREE.CircleGeometry(0.5, 28), new THREE.MeshBasicMaterial({ color: hue ? new THREE.Color(hue).getHex() : 0xe8dfc4, transparent: true, opacity: 0.22, depthWrite: false }));
+    const fill = new THREE.Mesh(new THREE.CircleGeometry(0.5, 28), new THREE.MeshBasicMaterial({ color: hue, transparent: true, opacity: 0.22, depthWrite: false }));
     fill.rotation.x = -Math.PI / 2;
     fill.position.y = 0.045;
     root.add(fill);
     const spin = new THREE.Group();
     // Smile Dog sits on its pad, not a gun: its model lives in src/smileview.js.
     const dog = item === 'smile' && RH.smile;
-    const boots = item === 'boots', jet = item === 'jetpack' && RH.jetpack;
+    const boots = item === 'boots', jet = item === 'jetpack' && RH.jetpack, storm = item === 'storm' && RH.storm;
     // A plain gun or medkit on its pad turns as one piece: baked into a few meshes, it looks the same for far fewer draws.
     // Loot that moves inside (eyes, bones, the gull, the dog) keeps its parts.
-    const model = dog ? RH.smile.pickupModel(kit) : boots ? springBoots(kit) : jet ? RH.jetpack.model(kit, true)
+    const model = dog ? RH.smile.pickupModel(kit) : boots ? RH.boots.model(kit) : jet ? RH.jetpack.model(kit, true) : storm ? RH.storm.model(kit)
       : still(kit, 'pad ' + make, () => { const m = item === 'medkit' ? medkit(kit) : weapon(kit, make); return m.userData.animate || m.userData.tick ? m : compact(kit, m); });
     const power = item === 'knol';
-    if (boots) model.scale.setScalar(1.3);
+    if (boots) model.scale.setScalar(1.5);
     else if (jet) model.scale.setScalar(1.25);
+    else if (storm) model.scale.setScalar(1);
     else if (item !== 'medkit' && !dog) {
       model.scale.setScalar(power ? 1.6 : item === 'bottle' ? 1.9 : item === 'boogie' ? 1.7 : 1.45);
       model.position.x = -model.userData.muzzle * 0.45;
     }
+    // It hovers and turns about its own middle, whatever the model's origin is (a gun's is its grip).
+    // The dog sits on the pad and the cloud's bolts reach down to it, so those two keep their height.
+    const box = solidBox(kit, model.userData.solid || model, make), low = dog || storm, mid = box.getCenter(new THREE.Vector3());
+    if (low) mid.y = 0;
+    if (!dog) model.position.sub(mid);
     spin.add(model);
     spin.position.y = 0.72;
     root.add(spin);
-    // A soft warm haze rather than a neon halo.
-    const glowMat = new THREE.SpriteMaterial({ map: kit.texture(RH.art.puff(false)), color: hue && item !== 'bottle' ? new THREE.Color(hue).getHex() : item === 'medkit' ? 0xff6a50 : 0xffc066, transparent: true, opacity: ray ? 0.5 : 0.32, depthWrite: false, blending: THREE.AdditiveBlending });
+    // A soft haze in the colour of its rarity, stronger with every step.
+    const glowMat = new THREE.SpriteMaterial({ map: kit.texture(RH.art.puff(false)), color: hue, transparent: true, opacity: rank ? 0.16 + rank * 0.075 : 0.3, depthWrite: false, blending: THREE.AdditiveBlending });
     const halo = new THREE.Sprite(glowMat);
     halo.position.y = 0.7;
-    halo.scale.set(1.2, 1.2, 1);
+    halo.scale.setScalar(1.05 + rank * 0.09);
     root.add(halo);
-    // Stay Connected goes without a name over it: the eyes say enough.
-    const tag = item === 'stay' ? new THREE.Group() : label(kit, LABEL[item], hue || '#f1e8cc');
-    tag.position.y = 1.28;
+    // From epic up a low curtain of light stands on the pad: found from across the yard, not in the way close by.
+    let veil = null;
+    if (rank >= 4) {
+      const h = 0.5 + (rank - 4) * 0.35;
+      veil = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.66, h, RH.kindOf(item) === 'power' ? 6 : 32, 1, true), new THREE.MeshBasicMaterial({ map: kit.texture(veilMap()), color: hue, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false }));
+      veil.position.y = h / 2 + 0.05;
+      root.add(veil);
+    }
+    // Stay Connected goes without a name over it: the eyes say enough, the pips still show.
+    const tag = label(kit, item === 'stay' ? '' : LABEL[item], tier.main, tier);
+    // Clear of the top of a tall one, bobbing and all.
+    tag.position.y = storm ? 1.37 : Math.max(1.28, 0.72 + (low ? box.max.y : (box.max.y - box.min.y) / 2) + 0.23);
     root.add(tag);
-    return { root, ring, ringMat, fill, spin, halo, tag };
+    return { root, ring, ringMat, fill, spin, halo, tag, veil, rank };
   }
 
-  Object.assign(RH, { TEAM, LABEL, ITEM_COLOR, models: { weapon, stencil, springBoots, fighter, pickup, label, look, profile, scaleUV, armLook, roundBox, ringCyl, finish, detailMaps, compact } });
+  Object.assign(RH, { TEAM, LABEL, models: { solidBox, weapon, stencil, fighter, pickup, label, look, profile, scaleUV, armLook, roundBox, ringCyl, finish, detailMaps, compact } });
 })(globalThis.RH = globalThis.RH || {});

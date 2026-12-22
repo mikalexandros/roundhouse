@@ -921,15 +921,18 @@
 
   // On its pad: sitting, grinning, staring at whoever comes near.
   function pickupModel(kit) {
-    const holder = new kit.THREE.Group();
+    const holder = new kit.THREE.Group(), turn = new kit.THREE.Group();
     const dog = build(kit, { noShadow: true });
     dog.scale.setScalar(0.9);
-    dog.position.set(-0.05, -0.62, 0);
-    holder.add(dog);
+    dog.position.set(0, -0.62, 0);
+    turn.add(dog); holder.add(turn);
     holder.userData.muzzle = 0;
     const still = { speed: 0, sit: 1, open: 0.45 };
     dog.userData.pose(4, still);
-    holder.userData.animate = (dt) => { dog.rotation.y += dt * 0.7; dog.userData.pose(dt, still); };
+    // Turns about the middle of the dog, tail and all.
+    const mid = RH.models.solidBox(kit, dog, 'dog on its pad').getCenter(new kit.THREE.Vector3());
+    dog.position.x -= mid.x; dog.position.z -= mid.z;
+    holder.userData.animate = (dt) => { turn.rotation.y += dt * 0.7; dog.userData.pose(dt, still); };
     return holder;
   }
 

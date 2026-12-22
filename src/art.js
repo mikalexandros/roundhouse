@@ -862,30 +862,66 @@
   }
 
   // hue: optional colour for a special item's pad.
-  function pad(ray, hue) {
-    // Painted ring on the floor, stencilled: a heavy outer band with notches, a dial of ticks, chevrons pointing in,
-    // the paint scuffed where people have run across it.
-    const S = 512, m = S / 2, c = canvas(S, S), g = c.getContext('2d'), r = RH.rng(ray ? 91 : 90);
-    const col = hue || (ray ? '#c6ff4f' : '#e8dfc4');
-    const gr = g.createRadialGradient(m, m, 90, m, m, 230);
-    g.globalAlpha = 0.28; gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, col); g.fillStyle = gr; g.beginPath(); g.arc(m, m, 218, 0, TAU); g.fill();
-    g.globalAlpha = 1;
-    ring(g, m, m, 226, col, 15);
-    g.globalAlpha = 0.75; ring(g, m, m, 210, col, 3);
-    g.globalAlpha = 0.55; ring(g, m, m, 178, col, 4);
-    g.globalAlpha = 0.95;
-    for (let i = 0; i < 72; i++) {
-      const a = (i / 72) * TAU, big = i % 6 === 0;
-      line(g, m + Math.cos(a) * (big ? 186 : 197), m + Math.sin(a) * (big ? 186 : 197), m + Math.cos(a) * 208, m + Math.sin(a) * 208, col, big ? 11 : 3);
+  // The mark under a pickup (src/rarity.js): the colour says how rare, the outline what kind of thing it is (a circle for
+  // guns, a hexagon for power-ups, a rounded cross for health), and every step up the ladder adds to it: ticks, chevrons,
+  // a second band, a star, and for the one mythic gun a crown of flames.
+  const pads = {};
+  function pad(tier, kind) {
+    const key = tier.id + kind;
+    if (pads[key]) return pads[key];
+    const S = 512, m = S / 2, c = (pads[key] = canvas(S, S)), g = c.getContext('2d'), r = RH.rng(90 + tier.rank), n = tier.rank;
+    const { main, light, deep } = tier;
+    // The outline at distance d from the middle.
+    const shape = (d) => {
+      g.beginPath();
+      if (kind === 'power') for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + TAU / 12; g[i ? 'lineTo' : 'moveTo'](m + Math.cos(a) * d * 1.06, m + Math.sin(a) * d * 1.06); }
+      else if (kind === 'health') {
+        const w = d * 0.44, q = d * 0.13;
+        const P = [[-w, -d], [w, -d], [w, -w], [d, -w], [d, w], [w, w], [w, d], [-w, d], [-w, w], [-d, w], [-d, -w], [-w, -w]];
+        P.forEach(([x, y], i) => { const [x1, y1] = P[(i + 1) % 12]; if (!i) g.moveTo(m + (x + P[11][0]) / 2, m + (y + P[11][1]) / 2); g.arcTo(m + x, m + y, m + (x + x1) / 2, m + (y + y1) / 2, q); });
+      } else g.arc(m, m, d, 0, TAU);
+      g.closePath();
+    };
+    const band = (d, w, col, alpha) => { g.globalAlpha = alpha; shape(d); g.lineWidth = w; g.strokeStyle = col; g.lineJoin = 'round'; g.stroke(); g.globalAlpha = 1; };
+    // The floor inside glows up towards the band, more so the rarer it is.
+    const gr = g.createRadialGradient(m, m, 60, m, m, 230);
+    gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.55, deep + '55'); gr.addColorStop(1, main);
+    g.globalAlpha = 0.26 + n * 0.05; g.fillStyle = gr; shape(216); g.fill();
+    // The heavy band: shadow, paint, and a lit inner edge.
+    band(222, 24, deep, 0.75);
+    band(222, 15, main, 1);
+    band(217, 4, light, 0.9);
+    if (n >= 4) { band(194, 9, main, 0.9); band(194, 3, light, 0.7); }
+    else band(196, 3, main, 0.55);
+    if (kind !== 'health') {
+      // Ticks from uncommon up, a chevron for every quarter from rare up.
+      if (n >= 2) for (let i = 0; i < 48; i++) {
+        const a = (i / 48) * TAU, big = i % 6 === 0, d = n >= 4 ? 184 : 192;
+        g.globalAlpha = 0.85; line(g, m + Math.cos(a) * (d - (big ? 22 : 10)), m + Math.sin(a) * (d - (big ? 22 : 10)), m + Math.cos(a) * d, m + Math.sin(a) * d, big ? light : main, big ? 9 : 3);
+      }
+      if (n >= 3) for (let i = 0; i < 4; i++) {
+        g.save(); g.translate(m, m); g.rotate((i / 4) * TAU + TAU / 8);
+        for (let k = 0; k < Math.min(3, n - 2); k++) { g.globalAlpha = 0.95 - k * 0.25; g.lineWidth = 10; g.lineJoin = 'miter'; g.strokeStyle = k ? main : light; g.beginPath(); g.moveTo(-22, -150 + k * 21); g.lineTo(0, -132 + k * 21); g.lineTo(22, -150 + k * 21); g.stroke(); }
+        g.restore();
+      }
+      // Legendary: a long-rayed star. Mythic: flames all round, inside the band.
+      if (n === 5) for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * TAU, len = i % 2 ? 74 : 118, w = i % 2 ? 0.045 : 0.075;
+        g.globalAlpha = i % 2 ? 0.5 : 0.75; g.fillStyle = i % 2 ? main : light;
+        g.beginPath(); g.moveTo(m + Math.cos(a - w) * 40, m + Math.sin(a - w) * 40); g.lineTo(m + Math.cos(a) * len, m + Math.sin(a) * len); g.lineTo(m + Math.cos(a + w) * 40, m + Math.sin(a + w) * 40); g.fill();
+      }
+      if (n === 6) for (let i = 0; i < 22; i++) {
+        const a = (i / 22) * TAU, h = 34 + r() * 34, b = 0.13;
+        const at = (q, d) => [m + Math.cos(a + q) * d, m + Math.sin(a + q) * d];
+        for (const [k, col, al] of [[1, main, 0.85], [0.55, light, 0.8]]) {
+          g.globalAlpha = al; g.fillStyle = col; g.beginPath(); g.moveTo(...at(-b * k, 182)); g.quadraticCurveTo(...at(-b * 0.2, 182 - h * 0.4 * k), ...at(0.07, 182 - h * k)); g.quadraticCurveTo(...at(b * 0.7, 182 - h * 0.3 * k), ...at(b * k, 182)); g.fill();
+        }
+      }
     }
-    for (let i = 0; i < 4; i++) {
-      g.save(); g.translate(m, m); g.rotate((i / 4) * TAU + TAU / 8);
-      for (const k of [0, 1]) { g.globalAlpha = 0.9 - k * 0.4; g.lineWidth = 9; g.strokeStyle = col; g.beginPath(); g.moveTo(-20, -164 + k * 20); g.lineTo(0, -148 + k * 20); g.lineTo(20, -164 + k * 20); g.stroke(); }
-      g.restore();
-    }
     g.globalAlpha = 1;
+    // Scuffed where people have run across it, less so on the ones nobody has worn out yet.
     g.globalCompositeOperation = 'destination-out';
-    for (let i = 0; i < 520; i++) { const a = r() * TAU, d = 140 + r() * 96; g.fillStyle = `rgba(0,0,0,${0.12 + r() * 0.5})`; g.save(); g.translate(m + Math.cos(a) * d, m + Math.sin(a) * d); g.rotate(r() * 3); g.fillRect(0, 0, 2 + r() * 13, 0.8 + r() * 2.4); g.restore(); }
+    for (let i = 0; i < 520 - n * 60; i++) { const a = r() * TAU, d = 140 + r() * 96; g.fillStyle = `rgba(0,0,0,${0.12 + r() * 0.45})`; g.save(); g.translate(m + Math.cos(a) * d, m + Math.sin(a) * d); g.rotate(a + Math.PI / 2 + (r() - 0.5)); g.fillRect(-r() * 11, -1, 2 + r() * 16, 1 + r() * 2.4); g.restore(); }
     g.globalCompositeOperation = 'source-over';
     return c;
   }

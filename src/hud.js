@@ -62,10 +62,21 @@
 .pane .slots div.flash { animation: slotflash .35s ease-out; }
 @keyframes slotflash { 0% { background-color: rgba(255,240,200,.5); } 100% { background-color: transparent; } }
 .pane .chip { display: none; }
-.pane .boost { zoom: var(--hs, 1); position: absolute; right: calc(12px + var(--ix, 0px)); bottom: 150px; padding: 4px 10px 5px 8px; background: var(--iron); border-bottom: 2px solid #b48cff; color: #e8defc; font: 700 13px/1 var(--ui); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; pointer-events: none; opacity: 0; transform: translateY(6px); transition: opacity .15s, transform .2s cubic-bezier(.3,1.6,.5,1); }
-.pane .boost b { color: #b48cff; margin-right: 6px; text-shadow: 0 0 6px #b48cff; }
+.pane .boost { zoom: var(--hs, 1); position: absolute; right: calc(12px + var(--ix, 0px)); bottom: 150px; padding: 4px 10px 5px 8px; background: var(--iron); border-bottom: 2px solid var(--rar, #b48cff); color: #eef2fa; font: 700 13px/1 var(--ui); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; pointer-events: none; opacity: 0; transform: translateY(6px); transition: opacity .15s, transform .2s cubic-bezier(.3,1.6,.5,1); }
+.pane .boost b { color: var(--rar, #b48cff); margin-right: 6px; text-shadow: 0 0 6px var(--rar, #b48cff); }
 .pane .boost.on { opacity: 1; transform: none; }
 .pane.narrow .boost { bottom: 130px; }
+.pane .storm { --rar: #b152ff; zoom: var(--hs, 1); position: absolute; right: calc(12px + var(--ix, 0px)); bottom: 212px; width: 176px; padding: 4px 8px 6px; background: var(--iron); border-bottom: 2px solid var(--rar); color: #f1e2ff; font: 700 13px/1 var(--ui); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; pointer-events: none; opacity: 0; transform: translateY(6px); transition: opacity .15s, transform .2s cubic-bezier(.3,1.6,.5,1); }
+.pane .storm.on { opacity: 1; transform: none; }
+.pane .storm b { display: inline-block; width: 9px; height: 14px; margin-right: 3px; vertical-align: -2px; background: #ffe46a; clip-path: polygon(62% 0, 8% 56%, 44% 56%, 28% 100%, 96% 38%, 56% 38%, 86% 0); transition: opacity .2s; }
+.pane .storm b.spent { opacity: .22; }
+.pane .storm span { margin-left: 4px; }
+.pane .storm i { display: block; height: 4px; margin-top: 4px; background: rgba(255,255,255,.1); }
+.pane .storm u { display: block; height: 100%; background: linear-gradient(90deg, var(--rar), #e6bcff); }
+.pane .storm.ready u { box-shadow: 0 0 7px var(--rar); }
+.pane.narrow .storm { bottom: 192px; }
+.pane .slots div { box-shadow: inset 4px 0 0 var(--rar, transparent); }
+.pane .slots div i u { background: var(--rar, currentColor); }
 .pane .jet { zoom: var(--hs, 1); position: absolute; right: calc(12px + var(--ix, 0px)); bottom: 178px; width: 150px; padding: 4px 8px 6px; background: var(--iron); border-bottom: 2px solid #ff8a2a; color: #ffe6cc; font: 700 13px/1 var(--ui); letter-spacing: .06em; text-transform: uppercase; pointer-events: none; opacity: 0; transition: opacity .15s; }
 .pane .jet.on { opacity: 1; }
 .pane .jet b { color: #ff8a2a; margin-right: 6px; }
@@ -345,6 +356,11 @@
         const boost = el('boost', node);
         el('', boost, 'b').textContent = '⇈';
         el('', boost, 'span').textContent = 'Spring Boots · air jump';
+        // Lightning cloud: the strikes left and the wait until the next.
+        const storm = el('storm', node), stormBolts = [0, 1].map(() => el('', storm, 'b'));
+        const stormTxt = el('', storm, 'span');
+        const stormFill = el('', el('', storm, 'i'), 'u');
+        for (const [n, it] of [[boost, 'boots'], [storm, 'storm']]) n.style.setProperty('--rar', RH.rarityOf(it).main);
         // Jetpack: the fuel left, burning while Space is held in the air.
         const jet = el('jet', node);
         el('', jet, 'b').textContent = '▲';
@@ -363,8 +379,8 @@
           return { d, name, fill, key: '' };
         });
         return {
-          id: info.id, name: info.name, swapKey: info.swapKey, switchKey: info.switchKey, switchNote: info.switchNote, touch: !!info.touch, useHint: false, cold, air, airTxt, airMarks, airWas: [], swimTip: 0, swimTold: false, scope, reserve, chip, node, vig, blind, stun, disco, danceTag, xray, boneTag, cross, mark, arcs: [], arcRoot: arcs, nums, numbers: [], map, g: map.getContext('2d'), banner, bannerTop, bannerSub, prompt, hpn, bar, dash, count, gun, hurt: 0, markT: 0, bannerT: 0, toast: '', toastT: 0,
-          ammo, reloadBar, feed, slotEls, boost, jet, jetTxt, jetFill, lastSwitch: -9, lines: [], markDur: 0.2, markKind: '', gap: 8, kick: 0, hot: 0, state: {},
+          id: info.id, name: info.name, swapKey: info.swapKey, switchKey: info.switchKey, stormKey: info.stormKey || 'G', switchNote: info.switchNote, touch: !!info.touch, useHint: false, cold, air, airTxt, airMarks, airWas: [], swimTip: 0, swimTold: false, scope, reserve, chip, node, vig, blind, stun, disco, danceTag, xray, boneTag, cross, mark, arcs: [], arcRoot: arcs, nums, numbers: [], map, g: map.getContext('2d'), banner, bannerTop, bannerSub, prompt, hpn, bar, dash, count, gun, hurt: 0, markT: 0, bannerT: 0, toast: '', toastT: 0,
+          ammo, reloadBar, feed, slotEls, boost, storm, stormBolts, stormTxt, stormFill, jet, jetTxt, jetFill, lastSwitch: -9, lines: [], markDur: 0.2, markKind: '', gap: 8, kick: 0, hot: 0, state: {},
         };
       });
     }
@@ -459,7 +475,12 @@
             else if (e.by === pane.id) this.banner(pane, e.self ? 'Free point' : 'Kill', e.head ? 'Headshot' : weapon, 1.4);
           } else if (e.type === 'pickup' && e.id === pane.id) {
             const mine = game.players[pane.id], inHand = mine.weapon && mine.weapon.type === e.item;
-            pane.toast = e.item === 'smile' ? `${RH.LABEL.smile}  ·  at heel 40s` : e.item === 'boots' ? `${RH.LABEL.boots}  ·  jump again in the air` : e.item === 'jetpack' ? `${RH.LABEL.jetpack}  ·  hold jump in the air` : e.item === 'medkit' || inHand ? RH.LABEL[e.item] : `${RH.LABEL[e.item]}  ·  ${pane.switchNote || pane.switchKey + ' / wheel to switch'}`;
+const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'hold jump in the air', storm: `${pane.stormKey} calls it down · two strikes` }[e.item];
+            pane.toast = what ? `${RH.LABEL[e.item]}  ·  ${what}` : e.item === 'medkit' || inHand ? RH.LABEL[e.item] : `${RH.LABEL[e.item]}  ·  ${pane.switchNote || pane.switchKey + ' / wheel to switch'}`;
+            // Named by its rarity, in its colour.
+            pane.toastTier = RH.rarityOf(e.item);
+            if (pane.toastTier.rank && !inHand) pane.toast = `${pane.toastTier.name}  ·  ${pane.toast}`;
+            pane.toastFor = pane.toast;
             pane.toastT = inHand ? 1.1 : 2.2;
           } else if (e.type === 'drekprize' && e.id === pane.id) {
             pane.toast = 'Three out of three  ·  one more in the pipe';
@@ -564,11 +585,22 @@
           text(s.name, name);
           const full = t === 'knol' ? 1 - me.blastCool / me.blastTotal : wp ? wp.ammo / RH.WEAPONS[t].ammo : 1;
           css(s.fill, 'width', (RH.clamp(full, 0, 1) * 100).toFixed(0) + '%');
-          const col = me.active === i ? '' : RH.ITEM_COLOR[t] ? RH.ITEM_COLOR[t] + 'aa' : '';
+          // The edge and the bar of a slot carry the rarity of what is in it; so does the name of the one not in hand.
+          const tier = RH.rarityOf(t), col = me.active === i ? '' : tier.light + 'b0';
           if (s.col !== col) { s.col = col; s.d.style.color = col; }
+          if (s.tier !== tier) { s.tier = tier; s.d.style.setProperty('--rar', tier.main); }
           s.d.classList.toggle('on', me.active === i);
         });
         pane.boost.classList.toggle('on', !!(me.alive && me.boost > 0));
+        const stormOn = !!(me.alive && me.storm > 0);
+        pane.storm.classList.toggle('on', stormOn);
+        if (stormOn) {
+          const wait = me.stormCd || 0;
+          pane.storm.classList.toggle('ready', !(wait > 0));
+          pane.stormBolts.forEach((b, i) => b.classList.toggle('spent', i >= me.storm));
+          text(pane.stormTxt, wait > 0 ? `Lightning ${Math.ceil(wait)}s` : `Lightning · ${pane.stormKey}`);
+          css(pane.stormFill, 'width', ((1 - RH.clamp(wait / RH.STORM.wait, 0, 1)) * 100).toFixed(1) + '%');
+        }
         const jetOn = !!(me.alive && me.jet > 0);
         pane.jet.classList.toggle('on', jetOn);
         pane.jet.classList.toggle('burn', !!me.jetOn);
@@ -665,7 +697,7 @@
 
         pane.toastT = Math.max(0, pane.toastT - dt);
         pane.useHint = false;
-        let prompt = pane.toastT > 0 ? pane.toast : '';
+        let prompt = pane.toastT > 0 ? pane.toast : '', takeTier = null;
         // The first time the water lifts you off your feet: how to stay up.
         if (!prompt && pane.swimTip > 0) prompt = pane.touch ? 'Hold JUMP to swim up' : 'Hold SPACE to swim up';
         // About to fall into the sky with nothing overhead to land on.
@@ -677,13 +709,17 @@
         // Both slots full: E trades the gun in hand.
         if (me.alive && me.slots && me.slots[0] && me.slots[1]) {
           for (const k of game.pickups) {
-            if (!k.active || k.gone || k.item === 'medkit' || k.item === 'smile' || k.item === 'boots' || k.item === 'jetpack' || RH.hasType(me, k.item)) continue;
+            if (!k.active || k.gone || RH.noSlot(k.item) || RH.hasType(me, k.item)) continue;
             if (RH.hypot(k.x - me.x, k.y - me.y) > RH.PICK_R || (game.plumb && ((k.up ? 1 : 0) !== (me.inv || 0) || Math.abs((k.z || 0) - me.z) > 50))) continue;
+            takeTier = RH.rarityOf(k.item);
             prompt = `${pane.swapKey}  Take ${RH.LABEL[k.item]}  ·  drops ${RH.LABEL[me.weapon.type] || ''}`;
             pane.useHint = true;
           }
         }
         if (!prompt && this.arena.turntable && game.turntable.state !== 'idle' && RH.hypot(me.x, me.y) < this.arena.turntable.radius + 70) prompt = 'Table turning';
+        const pt = takeTier || (prompt && prompt === pane.toastFor ? pane.toastTier : null);
+        css(pane.prompt, 'color', pt ? pt.light : '');
+        css(pane.prompt, 'boxShadow', pt ? `inset 0 -3px 0 ${pt.main}` : '');
         text(pane.prompt, prompt);
         css(pane.prompt, 'opacity', prompt ? 1 : 0);
 
@@ -767,17 +803,21 @@
       const ring = B.sense * k;
       g.drawImage(mmOverlay(ring), 0, 0, MM, MM);
       const P = this._mp || (this._mp = {});
-      // Pickups: small squares, the strong ones a larger diamond.
+      // Pickups.
       g.strokeStyle = INK; g.lineWidth = 1.5;
       for (const p of game.pickups) {
         if (!p.active || p.gone || (a.plumb && (p.up ? 1 : 0) !== (me.inv || 0))) continue;
         this.mapXY(pane, p.x, p.y, P);
         if (!this.mapIn(P, 6)) continue;
-        g.fillStyle = p.item === 'knol' ? '#ff2a1c' : p.item === 'medkit' ? '#ff5a48' : RH.ITEM_COLOR[p.item] || '#ffd27a';
-        const big = p.item === 'ray' || p.item === 'knol' || p.item === 'stay' || p.item === 'yeet' || p.item === 'bone' || p.item === 'groen' || p.item === 'drek' || p.item === 'meeuw' || p.item === 'smile' || p.item === 'boots' || p.item === 'jetpack' || p.sky;
+        // The colour is the rarity, the outline the kind (as on the pads): guns are squares, from epic up diamonds; power-ups
+        // are hexagons, health a cross. The rarer, the bigger.
+        const T = RH.rarityOf(p.item), kind = RH.kindOf(p.item), q = p.sky ? 5.5 : 2.6 + T.rank * 0.5;
+        g.fillStyle = T.main;
         g.beginPath();
-        if (big) { g.moveTo(P.x, P.y - 5); g.lineTo(P.x + 5, P.y); g.lineTo(P.x, P.y + 5); g.lineTo(P.x - 5, P.y); g.closePath(); }
-        else g.rect(P.x - 2.5, P.y - 2.5, 5, 5);
+        if (kind === 'health') { const a = 1.7, b = 4.6; g.moveTo(P.x - a, P.y - b); for (const [x, y] of [[a, -b], [a, -a], [b, -a], [b, a], [a, a], [a, b], [-a, b], [-a, a], [-b, a], [-b, -a], [-a, -a]]) g.lineTo(P.x + x, P.y + y); g.closePath(); }
+        else if (kind === 'power') { for (let i = 0; i < 6; i++) { const a = i / 6 * RH.TAU + RH.TAU / 12; g[i ? 'lineTo' : 'moveTo'](P.x + Math.cos(a) * (q + 0.8), P.y + Math.sin(a) * (q + 0.8)); } g.closePath(); }
+        else if (T.rank >= 4) { g.moveTo(P.x, P.y - q - 1); g.lineTo(P.x + q + 1, P.y); g.lineTo(P.x, P.y + q + 1); g.lineTo(P.x - q - 1, P.y); g.closePath(); }
+        else g.rect(P.x - q, P.y - q, q * 2, q * 2);
         g.stroke(); g.fill();
         if (p.sky) { g.strokeStyle = 'rgba(255,240,200,.7)'; g.lineWidth = 1; g.beginPath(); g.arc(P.x, P.y, 7.5, 0, RH.TAU); g.stroke(); g.strokeStyle = INK; g.lineWidth = 1.5; }
       }

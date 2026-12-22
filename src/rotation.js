@@ -1,13 +1,10 @@
 // The loot rotation: which guns turn up in a match, and where. Runs in the background; there is no setting.
 //
-// Every match draws its own roster:
-//   - the core guns (SMG, AR, shotgun, rifle) are always in it, the backbone of every match;
-//   - casual extras, picked at random (two or three of launcher / Fles-Beng / Booget Bomb / Spring Boots / jetpack,
-//     the last not a gun but one big double jump, see src/sim.js);
-//   - specials, picked at random (two to four of ray gun / Stay Connected / Karel / Yaraskyeet / Die Groene / Smile Dog,
-//     the last not a gun at all but a dog at heel for 40 s, see src/smile.js);
-//   - the Skeleton Gun is a legend of its own: in most matches' rosters, but drawn far less often than a special;
-//   - everything else is an outsider: it can still turn up, but only now and then.
+// What can turn up, and how often, follows the rarity ladder (src/rarity.js): the higher the step, the rarer the draw,
+// without exceptions. Every match draws its own roster from it:
+//   - everything common and uncommon is always in it, the backbone of every match;
+//   - three of the rare things, three or four of the epic ones and two or three of the legendary ones, picked at random.
+//     What is not picked stays home this match, so no two matches feel alike.
 //
 // Weapon spots are grouped: a spot and its copy on the other side of the map are one group and always
 // hold the same thing, so neither side is better stocked. A group keeps its gun for a streak of a few
@@ -15,29 +12,22 @@
 //
 // Draws are fair rather than purely random: inside each tier a shuffled bag hands out every gun once
 // before any comes round again, two groups try not to hold the same gun, and only a few groups may hold
-// a special at once. The middle spot (where a map has one) draws from the strong end of the roster.
+// something epic or better at once. The middle spot (where a map has one) draws only from rare upwards.
 // Matches are short (a spot is refilled only once or twice), so what lies there at the start matters most:
-// the opening layout always shows a couple of specials, and spots try not to start with the same gun.
+// the opening layout always shows something epic or better and something else that is at least rare, and spots try not to start with the same gun.
 //
 // All randomness comes from the match's own rand, so the host's match is the one both players see.
 (function (RH) {
   'use strict';
 
-  const TIERS = {
-    core: ['smg', 'ar', 'shotgun', 'rifle'],
-    casual: ['launcher', 'bottle', 'boogie', 'boots', 'jetpack'],
-    special: ['ray', 'stay', 'meeuw', 'yeet', 'groen', 'smile'],
-    legend: ['bone'],
-  };
-  // Odds (percent) that a group's draw comes from each part of the roster.
-  const ODDS = { core: 38, casual: 28, special: 24, legend: 4, outsider: 6 };
-  // The middle spot leans strong: mostly the roster's specials.
-  const ODDS_CENTER = { core: 0, casual: 14, special: 62, legend: 10, outsider: 14 };
-  // How many refills a group keeps its gun for: [least, most]. Short, so spots keep moving on.
-  const STREAK = { core: [1, 2], casual: [1, 2], special: [1, 1], legend: [1, 1], outsider: [1, 1] };
+  const TIERS = RH.RARITY_DRAWN, LADDER = RH.RARITY.filter((t) => TIERS[t.id].length);
+  // How many of each step a match gets: [least, most]; steps not named here come whole.
+  const PICK = { rare: [3, 3], epic: [3, 4], legendary: [2, 3] };
+  // How many refills a group keeps its item for: [least, most]. Short, so spots keep moving on; strong ones move on at once.
+  const STREAK = { common: [1, 2], uncommon: [1, 2], rare: [1, 2], epic: [1, 1], legendary: [1, 1] };
   const STREAK_CENTER = [1, 2];
-  // The strong tiers: only a few groups may hold one at once.
-  const STRONG = { special: 1, legend: 1, outsider: 1 };
+  // The strong steps: only a few groups may hold one at once.
+  const STRONG = { epic: 1, legendary: 1 };
 
   const shuffle = (rand, list) => {
     const a = list.slice();
@@ -47,10 +37,10 @@
   const pickTier = (rand, odds, has) => {
     let total = 0;
     for (const k in odds) if (has(k)) total += odds[k];
-    if (total <= 0) return 'core';
+    if (total <= 0) return 'common';
     let r = rand() * total;
     for (const k in odds) { if (!has(k)) continue; r -= odds[k]; if (r < 0) return k; }
-    return 'core';
+    return 'common';
   };
 
   class Rotation {
@@ -61,22 +51,16 @@
       this.make = make || ((item) => [item, 0]);
       this.rand = rand;
       const allowed = (list) => (ban && ban.length ? list.filter((it) => !ban.includes(it)) : list);
-      // Each match leans its own way: the odds are nudged and the roster size varies, so no two feel alike.
-      const jit = (v, spread) => Math.max(1, v * (1 + (rand() * 2 - 1) * spread));
-      this.odds = {}; this.oddsCenter = {};
-      for (const k in ODDS) this.odds[k] = jit(ODDS[k], 0.45);
-      for (const k in ODDS_CENTER) this.oddsCenter[k] = ODDS_CENTER[k] ? jit(ODDS_CENTER[k], 0.3) : 0;
-      const casual = shuffle(rand, allowed(TIERS.casual)), special = shuffle(rand, allowed(TIERS.special));
-      const nCasual = 2 + Math.floor(rand() * 2), nSpecial = 2 + Math.floor(rand() * 3);
-      const legend = rand() < 0.75;
-      this.roster = {
-        core: shuffle(rand, TIERS.core),
-        casual: casual.slice(0, nCasual),
-        special: special.slice(0, nSpecial),
-        legend: legend ? TIERS.legend.slice() : [],
-        outsider: casual.slice(nCasual).concat(special.slice(nSpecial), legend ? [] : TIERS.legend),
-      };
-      this.bags = { core: [], casual: [], special: [], legend: [], outsider: [] };
+      // Each match leans its own way: the odds are nudged a little (never enough to turn two steps of the ladder round).
+      const jit = (v, spread) => v * (1 + (rand() * 2 - 1) * spread);
+      this.odds = {}; this.oddsCenter = {}; this.roster = {}; this.bags = {};
+      for (const t of LADDER) {
+        this.odds[t.id] = jit(t.odds, 0.08);
+        if (t.mid) this.oddsCenter[t.id] = jit(t.mid, 0.2);
+        const all = shuffle(rand, allowed(TIERS[t.id])), n = PICK[t.id];
+        this.roster[t.id] = n ? all.slice(0, n[0] + Math.floor(rand() * (n[1] - n[0] + 1))) : all;
+        this.bags[t.id] = [];
+      }
       // Pair each side-0 spot with the copy that follows it (the arena places an item, then its copy).
       this.groups = [];
       for (let i = 0; i < spots.length; i++) {
@@ -87,19 +71,18 @@
         this.groups.push(g);
       }
       const plain = this.groups.filter((g) => !g.center).length;
-      // Specials (legends, outsiders) at once on the plain spots: about one group in three, at least two.
+      // Epic or better at once on the plain spots: about one group in three, at least two.
       this.maxStrong = Math.max(2, Math.ceil(plain / 3));
       for (const g of this.groups) this.assign(g);
-      // The opening layout always shows some variety: at least two groups (the middle spot counts) start on a special.
-      const want = Math.min(2, this.roster.special.length, plain);
+      // The opening layout always has something to run for: one group (the middle spot counts) starts epic or better, and
+      // one more rare or better.
+      const rankOf = (g) => RH.RARITY_BY[g.tier].rank;
       const plainGroups = shuffle(rand, this.groups.filter((g) => !g.center));
-      let have = this.groups.filter((g) => g.tier === 'special').length;
-      for (const g of plainGroups) {
-        if (have >= want) break;
-        if (g.tier === 'special') continue;
-        if (g.tier === 'legend' || g.tier === 'outsider') continue;
-        this.assign(g, 'special');
-        have++;
+      for (const [least, tier] of [[4, 'epic'], [3, 'rare']]) {
+        const good = this.groups.filter((g) => rankOf(g) >= least).length;
+        if (good >= (least === 4 ? 1 : 2)) continue;
+        const g = plainGroups.find((o) => rankOf(o) < least);
+        if (g) this.assign(g, tier);
       }
     }
 
@@ -122,7 +105,7 @@
       }
       const roomy = g.center || strong.n < this.maxStrong;
       const has = (k) => this.roster[k].length > 0 && (roomy || !STRONG[k]);
-      const tier = force && this.roster[force].length ? force : pickTier(this.rand, g.center ? this.oddsCenter : this.odds, has);
+      const tier = force && this.roster[force] && this.roster[force].length ? force : pickTier(this.rand, g.center ? this.oddsCenter : this.odds, has);
       // A gun just held here should move on, so avoid it too.
       if (g.item) held.add(g.item);
       g.tier = tier;
