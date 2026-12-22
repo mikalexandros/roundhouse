@@ -283,6 +283,10 @@
       this.tmpV = new THREE.Vector3();
       this.tmpQ = new THREE.Quaternion();
       this.tmpM = new THREE.Matrix4();
+      // Missiles, bombs, grenades and flares are built now, hidden, and used again and again: building one the
+      // moment it was fired held up the picture.
+      this.ordPool = new Map();
+      for (const type of ['aam', 'aam', 'bomb', 'bomb', 'icbm', 'grenade', 'flare', 'flare', 'flare', 'flare', 'flare', 'flare']) this.dropOrd(this.makeOrd({ type }));
     }
 
     // ---- Small builders -------------------------------------------------------------------------
@@ -402,11 +406,9 @@
           e.version = v.version; e.x = v.x; e.y = v.y; e.z = v.z; e.yaw = v.yaw; e.dead = false; e.deadT = 0; e.pv = e.rv = e.pitch = e.roll = 0;
           if (this.comets.has(v.id)) this.comets.get(v.id).clear();
         }
-        // Smooth what arrives in jumps over the wire; snap if it is far.
-        const jump = Math.hypot(v.x - e.x, v.y - e.y, v.z - e.z);
-        const k = jump > 600 || !game.guest ? 1 : 1 - Math.exp(-dt * 18);
-        e.x += (v.x - e.x) * k; e.y += (v.y - e.y) * k; e.z += (v.z - e.z) * k;
-        e.yaw = jump > 600 || !game.guest ? v.yaw : wrapFollow(e.yaw, v.yaw, 18, dt);
+        // Drawn where the match has it. (On a guest too: src/networld.js makes the way between the host's reports
+        // smooth, and easing after it a second time would only make the machine trail its own controls.)
+        e.x = v.x; e.y = v.y; e.z = v.z; e.yaw = v.yaw;
         if (!v.alive && !e.dead) { e.dead = true; e.deadT = 0; }
         if (e.dead) e.deadT += dt;
         const fn = this['pose_' + v.kind];
@@ -508,11 +510,7 @@
       if (!Number.isFinite(U.x) || U.lengthSq() < 0.5) U.set(0, 1, 0);
       const R = new THREE.Vector3().crossVectors(F, U).normalize();
       this.tmpM.makeBasis(F, U, R);
-      const q = this.tmpQ.setFromRotationMatrix(this.tmpM);
-      if (!e.q) e.q = q.clone();
-      // On a guest the frame arrives 20 times a second: slerp toward it.
-      e.q.slerp(q, game.guest ? 1 - Math.exp(-dt * 20) : 1);
-      e.model.root.quaternion.copy(e.q);
+      e.model.root.quaternion.setFromRotationMatrix(this.tmpM);
       e.gear = follow(e.gear, v.gear || 0, 6, dt);
       e.wheel += (v.ground ? v.speed : 0) * RH.M * dt / 0.4;
       const air = !v.ground;
@@ -753,7 +751,18 @@
     // ---- Events ---------------------------------------------------------------------------------
     event(game, ev) {
       const M = RH.M;
-      const X = (ev.x || 0) * M, Y = (ev.z || 0) * M, Z = (ev.y || 0) * M;
+      let X = (ev.x || 0) * M, Y = (ev.z || 0) * M, Z = (ev.y || 0) * M;
+      if (game.guest && ev.vid !== undefined) {
+        // On a guest the machine is not drawn where it was when the host fired: the flash goes on the gun as drawn.
+        const v = game.vehicles[ev.vid];
+        if (ev.type === 'vfire') {
+          const m = game.vehMuzzle ? game.vehMuzzle(v, ev.weapon, ev.pylon) : null;
+          if (m) {
+            X = m[0] * M; Y = m[2] * M; Z = m[1] * M;
+            ev = Object.assign({}, ev, { dx: m[3], dy: m[4], dz: m[5] });
+          }
+        } else if (ev.type === 'vsonic' && v && v.alive) { X = v.x * M; Y = v.z * M; Z = v.y * M; }
+      }
       switch (ev.type) {
         case 'vfire': this.muzzle(game, ev, X, Y, Z); break;
         case 'vboom': {
@@ -1074,7 +1083,7 @@
         }
         let rec = this.ords.get(o.id);
         if (!rec) {
-          rec = this.makeOrd(o);
+          rec = this.takeOrd(o);
           this.ords.set(o.id, rec);
         }
         if (!rec) continue;
@@ -1128,7 +1137,21 @@
         }
       }
       for (let i = tracer; i < this.tracerPool.length; i++) this.tracerPool[i].visible = false;
-      for (const [id, rec] of this.ords) if (!seen.has(id)) { this.scene.remove(rec.model.root); this.ords.delete(id); }
+      for (const [id, rec] of this.ords) if (!seen.has(id)) { this.dropOrd(rec); this.ords.delete(id); }
+    }
+
+    // One put back earlier if there is one, else a new one.
+    takeOrd(o) {
+      const list = this.ordPool.get(o.type);
+      const rec = list && list.length ? list.pop() : this.makeOrd(o);
+      rec.fresh = true;
+      rec.model.root.visible = true;
+      return rec;
+    }
+    dropOrd(rec) {
+      rec.model.root.visible = false;
+      const list = this.ordPool.get(rec.type);
+      if (list) list.push(rec); else this.ordPool.set(rec.type, [rec]);
     }
 
     makeOrd(o) {
@@ -1146,7 +1169,7 @@
         model = { root: g, anchors: {}, update() {} };
       }
       this.scene.add(model.root);
-      return { model, fresh: true };
+      return { model, type: o.type, fresh: true };
     }
 
     // ---- Parachutes, rings ---------------------------------------------------------------------

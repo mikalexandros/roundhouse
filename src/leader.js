@@ -5,7 +5,7 @@
 // beam from his eyes and roars a shockwave. Every blow is wound up first (a red ring, a raised
 // boot, glowing eyes) so a quick player can get clear. Deaths count as own goals, like the
 // roundhouse's hazards: the other player scores.
-// Host-side only (the guest draws what it is sent and runs the clocks between snapshots).
+// Host-side only (the guest draws what it is sent, placed in time by src/networld.js).
 // No DOM: runs headless. Sim units: 40 = 1 m, z up.
 (function (RH) {
   'use strict';
@@ -942,23 +942,23 @@
     }
   };
 
-  // ---- the guest runs the clocks between snapshots ----
-  P.leaderAdvance = function (dt) {
+  // ---- a guest places him from his clock ----
+  // The jumps are pure functions of it, so in the air he goes exactly where he went on the host.
+  P.leaderReplay = function () {
     const L = this.leader;
-    if (!L || L.act === 'dormant') return;
-    L.t += dt;
     if (L.act === 'wake') this.leaderWakePose(L.t);
     if (L.act === 'yeeted' && L.fx0 !== undefined) this.leaderYeetPose(L.t);
-    // The quake hop between snapshots, from its clock, so it does not stutter on a guest's screen.
     if (L.act === 'quake') {
       const tau = L.t - QUAKE.load;
       L.z = tau > 0 && tau < QUAKE.fly ? Math.max(0, QUAKE.vz * tau - 0.5 * QUAKE.g * tau * tau) : 0;
       const tuck = tau > 0 && tau < QUAKE.fly ? Math.sin(Math.PI * tau / QUAKE.fly) * 90 : 0;
       L.feet[0].z = L.feet[1].z = L.z + tuck;
     }
-    for (const o of L.thrown) {
-      o.t = Math.min(o.T, o.t + dt);
-      const t = o.t;
+  };
+  // What he threw, late seconds after the newest report: it flies by its own clock and waits where it lands.
+  P.leaderThrown = function (late) {
+    for (const o of this.leader.thrown) {
+      const t = o.t = Math.min(o.T, o.t0 + late);
       o.x = o.sx + o.vx * t; o.y = o.sy + o.vy * t; o.z = o.sz + o.vz * t - 0.5 * G * t * t;
     }
   };
@@ -982,7 +982,7 @@
     const had = new Map(L.thrown.map((o) => [o.id, o]));
     L.thrown = s[16].map((a) => {
       const o = had.get(a[0]) || {};
-      Object.assign(o, { id: a[0], type: a[1], sx: a[2], sy: a[3], sz: a[4], gx: a[5], gy: a[6], t: a[7], T: a[8], spin: a[9] });
+      Object.assign(o, { id: a[0], type: a[1], sx: a[2], sy: a[3], sz: a[4], gx: a[5], gy: a[6], t: a[7], t0: a[7], T: a[8], spin: a[9] });
       o.vx = (o.gx - o.sx) / o.T; o.vy = (o.gy - o.sy) / o.T; o.vz = (0 - o.sz + 0.5 * G * o.T * o.T) / o.T;
       const t = o.t; o.x = o.sx + o.vx * t; o.y = o.sy + o.vy * t; o.z = o.sz + o.vz * t - 0.5 * G * t * t;
       return o;

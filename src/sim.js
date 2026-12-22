@@ -240,7 +240,7 @@
   }
 
   // Player fields the pose depends on; the cached hitboxes are rebuilt when any changes.
-  const HB_KEYS = ['x', 'y', 'z', 'aim', 'pitch', 'walk', 'stride', 'vx', 'vy', 'vz', 'ground', 'ads', 'dashT', 'recoil', 'reload', 'alive', 'low', 'stance', 'stanceN'];
+  const HB_KEYS = ['x', 'y', 'z', 'aim', 'pitch', 'walk', 'stride', 'vx', 'vy', 'vz', 'ground', 'ads', 'dashT', 'recoil', 'reload', 'alive', 'low', 'stance', 'stanceN', 'swim'];
 
   // Damage scale for a part kind; headMult is the weapon's headshot multiplier.
   const partMult = (kind, headMult) => (kind === 'head' ? headMult : kind === 'limb' ? LIMB_MULT : 1);
@@ -337,7 +337,7 @@
         swapHeld: false, dashHeld: false, jumpHeld: false, reloadHeld: false, cycleHeld: false, ads: 0, bloom: 0, punchP: 0, punchY: 0, shots: 0, reload: 0, pistolMag: 12, blaster: false, blastCool: 0, blastTotal: 8, rewarded: false, walk: 0, stride: 0, recoil: 0, flash: 0, lastHit: -9, shotAt: -9, input: blankInput(),
         fireHeld: false, fireBuf: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null, stun: 0, blind: 0, hand: 0, dance: 0, danceLen: 0, danceMove: 0, bone: 0, boneLen: 0,
         slots: [null, null], active: 0, switchAt: -9, slot1Held: false, slot2Held: false,
-        slow: 0, boost: 0, jet: 0, jetOn: false, jetPuff: 0, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fx1: 0, fy1: 0, lag: 0,
+        slow: 0, boost: 0, jet: 0, jetOn: false, jetPuff: 0, dashV0: 0, selfFly: false, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fx1: 0, fy1: 0, lag: 0,
         veh: -1, chute: 0, chuteT: 0, seatT: 0, hitBy: -1, hitByT: -99,
         bleedT: 0, bleedBy: -1, bleedTick: 0,
         stance: 0, stanceDir: 1, stanceHeld: false, low: 0, stanceN: 0,
@@ -625,7 +625,8 @@
       this.time += dt;
       while (this.noises.length && this.time - this.noises[0].t > 0.6) this.noises.shift();
       this.stepTurntable(dt);
-      for (const p of this.players) this.stepPlayer(p, dt);
+      // Online host: a guest's fighter runs on the guest's own commands (drive, set by src/game.js).
+      for (const p of this.players) if (!this.drive || !this.drive(p, dt)) this.stepPlayer(p, dt);
       this.separatePlayers();
       this.record();
       this.stepProjectiles(dt);
@@ -750,25 +751,180 @@
     }
 
     // Online guest: its own fighter's movement, sights and stride run ahead of the host's word
-    // so look and move answer at once. Nothing is fired, picked up or announced.
-    predictMove(p, dt) {
+    // so look and move answer at once. Nothing is fired, picked up or announced. It must do the same
+    // sums in the same order as stepPlayer: the host runs the very same commands.
+    // at: the host's clock when it will run this command (the water is where it is then).
+    // near: stand-ins for the other fighters (see nudge). Returns what happened, for its own sounds.
+    predictMove(p, dt, at, near) {
       if (this.tideSync) this.tideSync();
-      if (!p.alive || this.over) return;
-      if (p.veh >= 0) { p.aim = p.input.aim; p.pitch = RH.clamp(p.input.pitch || 0, -1.5, 1.5); return []; }
-      const inp = p.input, ev = this.events.length, nz = this.noises.length;
-      p.aim = inp.aim;
-      p.pitch = pitchLimit(p, inp.pitch);
-      p.dashCd = Math.max(0, p.dashCd - dt);
+      if (!p.alive || this.over) return [];
+      const ev = this.events.length, nz = this.noises.length, now = this.time;
+      if (at !== undefined) this.time = at;
+      this.predictStep(p, dt, near);
+      this.time = now;
+      this.noises.length = nz;
+      return this.events.splice(ev);
+    }
+
+    predictStep(p, dt, near) {
+      const inp = p.input;
+      const held = () => {
+        p.fireHeld = !!inp.fire; p.jumpHeld = !!inp.jump; p.dashHeld = inp.dash; p.reloadHeld = inp.reload;
+        p.swapHeld = inp.swap; p.cycleHeld = inp.cycle; p.slot1Held = !!inp.slot1; p.slot2Held = !!inp.slot2;
+      };
       p.stun = Math.max(0, p.stun - dt);
       p.dance = Math.max(0, p.dance - dt);
       p.bone = Math.max(0, p.bone - dt);
       p.slow = Math.max(0, p.slow - dt);
-      if (p.flyT > 0) { p.stance = 0; p.stanceDir = 1; p.low = 0; this.fly(p, dt); this.noises.length = nz; return this.events.splice(ev); }
-      const want = inp.ads && p.dashT <= 0 && p.reload <= 0 && !(p.dance > 0) && !(p.bone > 0);
-      p.ads = RH.clamp(p.ads + ((want ? 1 : -1) * dt) / WEAPONS[heldType(p)].adsTime, 0, 1);
+      if (p.veh >= 0) {
+        p.aim = inp.aim; p.pitch = RH.clamp(inp.pitch || 0, -1.5, 1.5);
+        p.stance = 0; p.stanceDir = 1; p.low = 0; p.stanceHeld = !!inp.stance;
+        held();
+        return;
+      }
+      if (p.chute && this.stepChute) this.stepChute(p, dt);
+      if (p.flyT > 0) {
+        p.stance = 0; p.stanceDir = 1; p.low = 0; p.stanceHeld = !!inp.stance;
+        p.aim = inp.aim; p.pitch = RH.clamp(inp.pitch || 0, -1.3, 1.3);
+        this.fly(p, dt);
+        held();
+        return;
+      }
+      if (inp.fire && !p.fireHeld) p.fireBuf = FIRE_BUFFER;
+      else p.fireBuf = Math.max(0, p.fireBuf - dt);
+      p.fireHeld = !!inp.fire;
+      p.dashCd = Math.max(0, p.dashCd - dt);
+      p.aim = inp.aim;
+      p.pitch = inp.pitch = pitchLimit(p, inp.pitch);
+      this.predictHands(p, dt);
       this.move(p, dt);
-      this.noises.length = nz;
-      return this.events.splice(ev);
+      this.predictTrigger(p, dt);
+      p.swapHeld = inp.swap;
+      if (near) this.nudge(p, near, dt);
+    }
+
+    // What a switch, a reload and a wind-up do to the running pace and the sights, worked out ahead of the
+    // host's word. Kept in fields of their own (typeP, activeP, reloadP, chargeP, coolP), so the gun drawn, its
+    // sounds and its rounds still follow the host (coolP: the same for the wait between shots). predictFrom: start from what the host just said.
+    predictFrom(p) { p.typeP = null; p.activeP = p.active; p.reloadP = p.reload; p.chargeP = p.charge; p.coolP = p.cool; }
+
+    predictHands(p, dt) {
+      const inp = p.input;
+      if (p.activeP === undefined) this.predictFrom(p);
+      p.coolP = inp.fire || p.fireBuf > 0 ? Math.max(-dt, p.coolP - dt) : Math.max(0, p.coolP - dt);
+      let to = -1;
+      if (inp.slot1 && !p.slot1Held) to = 0;
+      else if (inp.slot2 && !p.slot2Held) to = 1;
+      else if (inp.cycle && !p.cycleHeld) to = 1 - p.activeP;
+      p.cycleHeld = inp.cycle; p.slot1Held = !!inp.slot1; p.slot2Held = !!inp.slot2;
+      if (to >= 0 && to !== p.activeP) {
+        p.activeP = to;
+        p.typeP = p.slots[to] ? p.slots[to].type : 'pistol';
+        p.ads = 0; p.reloadP = 0; p.chargeP = 0; p.fireBuf = 0;
+        p.coolP = Math.max(p.coolP, WEAPONS[p.typeP].draw || 0.28);
+      }
+      if (inp.reload && !p.reloadHeld && !p.typeP && !(p.reloadP > 0)) {
+        const w = WEAPONS[heldType(p)];
+        if (w.mag && this.loaded(p) < Math.min(w.mag, p.weapon ? p.weapon.ammo : w.mag)) p.reloadP = w.reload;
+      }
+      p.reloadHeld = inp.reload;
+      if (p.reloadP > 0) p.reloadP = Math.max(0, p.reloadP - dt);
+      const want = inp.ads && p.dashT <= 0 && p.reloadP <= 0 && !(p.dance > 0) && !(p.bone > 0);
+      p.ads = RH.clamp(p.ads + ((want ? 1 : -1) * dt) / WEAPONS[p.typeP || heldType(p)].adsTime, 0, 1);
+    }
+
+    predictTrigger(p, dt) {
+      const type = p.typeP || heldType(p), w = WEAPONS[type];
+      if (p.stun > 0 || p.dance > 0 || p.bone > 0 || !(w.hold || w.charge)) { p.chargeP = 0; return; }
+      const want = p.input.fire || p.fireBuf > 0;
+      if (p.chargeP > 0) {
+        p.chargeP += dt;
+        if (w.hold ? !p.input.fire || p.chargeP >= w.hold : p.chargeP >= w.charge) { p.chargeP = 0; p.coolP = type === 'knol' ? 0.5 : Math.min(0, p.coolP) + w.rate; }
+      } else if (want && p.coolP <= 0 && (w.hold ? p.reloadP <= 0 : !(type === 'knol' && p.blastCool > 0))) {
+        p.chargeP = dt; p.fireBuf = 0;
+      }
+    }
+
+    // Two bodies in one place are pushed apart (as in separatePlayers). near holds stand-ins for the other
+    // fighters where the host last had them, { x, y, z, vx, vy, low, alive, veh, flyT, age }, carried on for a moment.
+    nudge(p, near, dt) {
+      const m = RH.PLAYER_R * 2;
+      for (const o of near) {
+        if (!o || !o.alive) continue;
+        if (!(o.veh >= 0) && !(o.flyT > 0) && o.age < 0.25) { o.age += dt; o.x += o.vx * dt; o.y += o.vy * dt; }
+        if (Math.abs(p.z - o.z) > BODY || (this.shielded && this.shielded(o))) continue;
+        const dx = o.x - p.x, dy = o.y - p.y, d = RH.hypot(dx, dy);
+        if (d >= m || d < 1e-6) continue;
+        const k = (m - d) / 2 / d;
+        p.x -= dx * k; p.y -= dy * k;
+        o.x += dx * k; o.y += dy * k;
+        this.collide(p); this.collide(o);
+      }
+    }
+
+    // Online guest: the clocks and gauges of a fighter, e seconds on from where the host reported them (e can be
+    // a little under 0). They run on here but never out: that something has ended is the host's to say.
+    // own: this guest's fighter, whose stun, dance and the like go with its commands (predictMove).
+    settle(p, e, own) {
+      if (!p.alive || !e) return;
+      const run = (k, rate) => { const v = p[k]; if (v > 0) p[k] = Math.max(Math.min(v, 0.001), v - e * rate); };
+      run('invuln', 1); run('blind', 1); run('reload', 1); run('blastCool', 1); run('linkT', 1); run('cool', 1);
+      run('flash', 4); run('recoil', 6);
+      p.flash = Math.min(1, p.flash); p.recoil = Math.min(1, p.recoil);
+      if (!own) { run('stun', 1); run('dance', 1); run('bone', 1); run('slow', 1); run('dashT', 1); }
+      const w = WEAPONS[heldType(p)];
+      if (p.charge > 0 && (w.charge || w.hold)) p.charge = RH.clamp(p.charge + e, 0.001, (w.charge || w.hold) - 0.001);
+      if (!(e > 0)) return;
+      p.bloom *= Math.exp(-e * 7);
+      const held = (this.time - p.shotAt - (Math.min(w.rate, 0.4) * 1.15 + 0.03)) / 0.08;
+      const back = held <= 0 ? 0 : held >= 1 ? 1 : held * held * (3 - 2 * held);
+      const s = 1 - Math.exp(-e * (1.4 + 7.6 * back));
+      p.punchP -= p.punchP * s; p.punchY -= p.punchY * s;
+    }
+
+    // Online guest: shots in flight, dt seconds further along (or back).
+    flyShots(dt) { for (const b of this.projectiles) this.flyShot(b, dt); }
+    flyShot(b, dt) {
+      const g = WEAPONS[b.type].gravity;
+      if (g) b.vz -= g * dt;
+      b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+    }
+
+    // Online guest: the turntable at host time t, worked out from the host's report n (its fields, and at: the
+    // time it was made). It runs like stepTurntable; out is filled in and returned.
+    tableAt(n, t, out) {
+      const def = this.arena.turntable;
+      Object.assign(out, n);
+      if (!def) return out;
+      let e = Math.max(0, t - n.at);
+      for (let i = 0; i < 4 && e >= out.t; i++) {
+        e -= out.t;
+        if (out.state === 'idle') { out.state = 'warn'; out.t = TURN_WARN; }
+        else if (out.state === 'warn') {
+          const wild = this.hz && this.hz.heat >= (RH.HAZARD_NEED ? RH.HAZARD_NEED.frenzy : 2) ? 2 : 1;
+          out.state = 'turn'; out.t = TURN_TIME;
+          out.from = out.angle; out.to = out.angle + def.step * wild * Math.PI / 180;
+        } else {
+          out.state = 'idle'; out.t = def.period * (this.hz ? 1 - 0.55 * this.hz.heat : 1); out.turns++;
+          out.angle = out.to % Math.PI;
+        }
+      }
+      out.t -= e;
+      if (out.state === 'turn') {
+        const k = RH.clamp(1 - out.t / TURN_TIME, 0, 1);
+        out.angle = RH.lerp(out.from, out.to, k * k * (3 - 2 * k));
+      }
+      return out;
+    }
+
+    // Carries a fighter standing on the table round with it, from angle a by da (as rotateDeck does). True if it was on it.
+    rideTable(p, a, da) {
+      const def = this.arena.turntable;
+      if (!def || !da || !p.alive || RH.hypot(p.x, p.y) > def.radius + 4 || !RH.onDeck(def, p.x, p.y, a, 0)) return false;
+      const c = Math.cos(da), s = Math.sin(da), x = p.x * c - p.y * s;
+      p.y = p.x * s + p.y * c;
+      p.x = x;
+      return true;
     }
 
     // Dash, jump, running, collision, falling and the stride.
@@ -868,7 +1024,7 @@
       } else {
         // Mid-way between crouch and prone the body is busy getting down or up: barely any way on.
         const tween = p.low > 1 && p.low < 2 && p.low !== p.stance ? 1 - 0.7 * Math.sin(Math.PI * (p.low - 1)) : 1;
-        const slow = lowLerp(STANCE_SPEED, p.low) * tween * wade * (p.charge > 0 ? 0.6 : 1) * (p.slow > 0 ? 0.55 : 1) * (p.dance > 0 ? 0.32 : 1) * (1 - (1 - WEAPONS[heldType(p)].adsMove) * p.ads);
+        const slow = lowLerp(STANCE_SPEED, p.low) * tween * wade * ((p.chargeP === undefined ? p.charge : p.chargeP) > 0 ? 0.6 : 1) * (p.slow > 0 ? 0.55 : 1) * (p.dance > 0 ? 0.32 : 1) * (1 - (1 - WEAPONS[p.typeP || heldType(p)].adsMove) * p.ads);
         const tx = mx * SPEED * slow, ty = my * SPEED * slow;
         // In the air with no keys held, momentum carries; keys steer gently.
         if (p.ground || p.swim || ml > 0.1) {
@@ -1190,7 +1346,7 @@
         const sp = w.speed * (w.pellets > 1 ? 0.92 + this.rand() * 0.16 : 1);
         const ch = Math.cos(q) * sp;
         this.projectiles.push({
-          x: sx, y: sy, z: eye, ox: sx, oy: sy, oz: eye,
+          id: this.shotNo = (this.shotNo || 0) + 1, x: sx, y: sy, z: eye, ox: sx, oy: sy, oz: eye,
           vx: Math.cos(a) * ch, vy: Math.sin(a) * ch, vz: Math.sin(q) * sp,
           owner: p.id, type, dmg: w.dmg, life: w.life, max: w.life, born: this.time, lag: p.lag || 0,
         });
@@ -1210,7 +1366,7 @@
       const a = p.aim + p.punchY + (this.rand() - 0.5) * 2 * spread, q = Math.min(1.4, p.pitch + p.punchP + (this.rand() - 0.5) * 2 * spread + 0.02);
       const sp = w.speed * (1 - n * 0.004), ch = Math.cos(q) * sp;
       this.projectiles.push({
-        x: p.x, y: p.y, z: eye, ox: p.x, oy: p.y, oz: eye,
+        id: this.shotNo = (this.shotNo || 0) + 1, x: p.x, y: p.y, z: eye, ox: p.x, oy: p.y, oz: eye,
         vx: Math.cos(a) * ch, vy: Math.sin(a) * ch, vz: Math.sin(q) * sp,
         owner: p.id, type: 'meeuw', dmg: kaahDmg(n), n, life: w.life, max: w.life, born: this.time, lag: p.lag || 0,
       });
@@ -1267,7 +1423,7 @@
       p.rewarded = false;
       const ch = Math.cos(q) * w.speed;
       this.projectiles.push({
-        x: p.x, y: p.y, z: eye, ox: p.x, oy: p.y, oz: eye,
+        id: this.shotNo = (this.shotNo || 0) + 1, x: p.x, y: p.y, z: eye, ox: p.x, oy: p.y, oz: eye,
         vx: Math.cos(a) * ch, vy: Math.sin(a) * ch, vz: Math.sin(q) * w.speed,
         owner: p.id, type: 'knol', dmg: w.dmg, life: w.life, max: w.life, born: this.time,
       });
@@ -1307,11 +1463,18 @@
     // Lag compensation. The host keeps the last half second of each fighter's pose; a shot by a
     // player who sees the world lag seconds late (the online guest) is tested against the target
     // as it stood then, so what the guest hit on screen is what counts.
+    // An online guest's fighter moves here in the hops its commands come in; the others see it evened out
+    // (p.sm, see src/game.js), so that is where it is kept.
     record() {
       const past = this.past || (this.past = []);
-      const e = past.length >= 64 ? past.shift() : { t: 0, s: this.players.map(() => ({})) };
+      const e = past.length && this.time - past[0].t > 0.5 ? past.shift() : { t: 0, s: this.players.map(() => ({})) };
+      while (past.length && this.time - past[0].t > 0.5) past.shift();
       e.t = this.time;
-      for (const p of this.players) { const o = e.s[p.id]; for (const k of HB_KEYS) o[k] = p[k]; }
+      for (const p of this.players) {
+        const o = e.s[p.id];
+        for (const k of HB_KEYS) o[k] = p[k];
+        if (p.sm) { o.x += p.sm[0]; o.y += p.sm[1]; o.z += p.sm[2]; o.walk += p.sm[3]; o.stride = (o.stride + p.sm[4] + 1) % 1; }
+      }
       past.push(e);
     }
 
@@ -1966,5 +2129,5 @@
     }
   }
 
-  Object.assign(RH, { kaahReach, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, LOOT, SKY_LOOT, JET_FUEL, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, STAND_H, BOOST_JUMP, PIT_DEPTH, LIMB_MULT, eyeOf, bodyOf, STANCE_EYE, STANCE_BODY, STANCE_SPEED, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
+  Object.assign(RH, { kaahReach, pitchLimit, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, LOOT, SKY_LOOT, JET_FUEL, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, STAND_H, BOOST_JUMP, PIT_DEPTH, LIMB_MULT, eyeOf, bodyOf, STANCE_EYE, STANCE_BODY, STANCE_SPEED, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
 })(globalThis.RH = globalThis.RH || {});

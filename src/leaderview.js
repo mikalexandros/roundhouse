@@ -21,7 +21,7 @@
       const rig = (this.rig = world.leaderRig);
       world.watch = null;
       this.time = 0;
-      this.x = rig.x; this.z = rig.z; this.h = rig.plinth; this.yaw = 0; this.seen = false;
+      this.x = rig.x; this.z = rig.z; this.h = rig.plinth; this.yaw = 0;
       // Where the statue is drawn: the body follows the sim's midpoint between the feet on a soft
       // spring (the feet stay where the sim plants them), so he rolls from step to step instead of
       // lurching and stopping on each one.
@@ -88,7 +88,7 @@
     home() {
       const rig = this.rig;
       this.x = this.rx = rig.x; this.z = this.rz = rig.z; this.h = this.rh = rig.plinth; this.yaw = this.ryaw = 0; this.ryv = 0;
-      this.rv[0] = this.rv[1] = this.rv[2] = 0; this.seen = false;
+      this.rv[0] = this.rv[1] = this.rv[2] = 0;
       for (const q of this.quakes) { this.scene.remove(q.g); q.mats.forEach((m) => m.dispose()); }
       for (const f of this.fissures) { this.scene.remove(f.g); f.warn.material.dispose(); f.crack.material.dispose(); }
       this.quakes.length = 0; this.fissures.length = 0;
@@ -452,22 +452,18 @@
       this.fx.tremor = Math.max(this.fx.tremor && this.fx.tremorOwn !== this ? this.fx.tremor : 0, this.shakeK);
       this.fx.tremorOwn = this;
 
-      // Where he stands; a guest eases toward the host's reports.
-      // The leap off the plinth is replayed from its clock on every screen: no easing, or it floats.
-      const leap = !!(L && (L.act === 'wake' || L.act === 'quake' || L.act === 'yeeted'));
-      const k = game.guest && !leap ? 1 - Math.exp(-dt * 10) : 1;
-      this.direct = leap;
+      // Where he stands (on a guest too: src/networld.js puts him between the host's reports, so nothing eases here).
+      // The leaps are drawn as they are, without the spring of follow(), or he floats.
+      this.direct = !!(L && (L.act === 'wake' || L.act === 'quake' || L.act === 'yeeted'));
       if (L) {
-        this.x += (L.x * M - this.x) * k; this.z += (L.y * M - this.z) * k; this.h += (L.z * M - this.h) * k;
+        this.x = L.x * M; this.z = L.y * M; this.h = L.z * M;
         this.yaw += wrap((Math.PI / 2 - L.yaw) - this.yaw) * (1 - Math.exp(-dt * (L.act === 'dormant' ? 30 : 14)));
         // A heavy man does not march: in the walk the swinging foot is drawn lower than the sim lifts
         // it (where it lands is untouched), so knees and coat stay sober.
         const sk = (this.stepK = (this.stepK === undefined ? 1 : this.stepK) + ((L.act === 'walk' ? 0.62 : 1) - (this.stepK === undefined ? 1 : this.stepK)) * Math.min(1, dt * 4));
         L.feet.forEach((f, i) => {
-          const v = this.feet[i], tx = f.x * M, ty = (L.z + (f.z - L.z) * sk) * M, tz = f.y * M;
-          if (!this.seen) v.set(tx, ty, tz); else v.set(v.x + (tx - v.x) * k, v.y + (ty - v.y) * k, v.z + (tz - v.z) * k);
+          this.feet[i].set(f.x * M, (L.z + (f.z - L.z) * sk) * M, f.y * M);
         });
-        this.seen = true;
       } else {
         // No sim yet (the menu behind the title): stand on the plinth.
         const fs = 0.15 * S;

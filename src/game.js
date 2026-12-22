@@ -5,24 +5,33 @@
   // Versions: a big update moves the first number, a feature the second, a fix the third.
   // Each entry: version, a short title, then a few very short lines. Newest first.
   RH.CHANGELOG = [
+    ['5.1', 'Smooth online, real swimming', ['Online guests: no more skipping back, others and machines move smoothly', 'Driving and flying answer at once for guests', 'Swimmers really swim: arm strokes, kicking legs, treading water', 'Smile Dog: new run, leap and bite, and it swims', 'Updates list: every missing update added']],
     ['5.0', 'The night ferry & the Red Comet', ['Cinema boss: the ferry in the film turns, comes at you and breaks through the screen', 'Then the water rises in four stages. Hold jump to swim, you have 9 s of air', 'A real 3D film on the big screen', 'New jet on the Army base: the Red Comet, faster, with its own red hangar and strip', 'Thunderclap (R in the Red Comet): a supersonic burst that sheds missiles and hits what you pass', 'Ferry on/off switch', 'Fix: wrecks no longer carry over into a rematch']],
     ['4.3', 'Everything looks better', ['Crates, drums, wagons, machines and scenery rebuilt with planks, rivets, bolts and wear on all four maps', 'More detail on the guns, the drone, the medkit and the Spring Boots', 'Tyres, tins, cones, gas bottles and other clutter remade', 'New rings under pickups', 'Same sizes and cover as before']],
+    ['4.2.3', 'Cinema: stairs and street art', ['The stairs can really be climbed now', 'Graffiti, posters, litter and more on the walls', 'A shotgun, an SMG and a rifle out in the open on the Army base']],
+    ['4.2.2', 'Cinema: walls and carpets', ['Woven carpets, laid floorboards, moulded walls and ceiling beams']],
+    ['4.2.1', 'Cinema: new props', ['Chairs, arcades, projectors, piano, chandelier and counters rebuilt', 'New: radiators, wall clock, coin telephone, gumball machine']],
     ['4.2', 'New map: Cinema', ['New map: the Majestic, an abandoned cinema, all indoors', 'Two screens, a balcony with a projection booth, a grand lobby and back rooms', 'Raked rows of seats to hide behind and jump over', 'The power comes and goes: lights, arcades and a film on the big screen', 'Pigeons scatter at gunfire, the chandelier swings, bullets hole the screens']],
     ['4.1', 'New minimap, lighter online', ['Minimap rebuilt: square, closer, turns with you', 'Fighters show on it only nearby, or when they give themselves away', 'Online matches send a quarter of the data', 'Fighters and the Leader off screen cost nothing to draw', 'New loading stills that keep turning while the game loads', 'Wider, roomier updates list']],
     ['4.0', 'Jetpack & sky loot', ['New: jetpack. Hold jump in the air, 30 s of fuel', 'Flyers show on the map, shots from the air hit 25% softer and stray more', 'Strong guns lie on roofs and wagons: reach them with Spring Boots or a jetpack', 'Threat switch only shows on its own map', 'Updates list (this)', 'Fix: no more beeping after a crash']],
-    ['3.8', 'Balance, dash, Leader wave 4', ['SMG stronger, one-shot guns softer', 'Smoother dash', 'Leader: real leap, 4th wave with quake and fissure', 'Bots in online rooms', 'Leader and Yard on/off', 'Yaraskyeet: launch yourself, throw the Leader', 'Fix: jet sound after a crash']],
-    ['3.7', 'Spring Boots', ['New: Spring Boots, one air jump', '5% less damage on all guns', 'Shots stop at walls', 'Higher jump']],
-    ['3.6.1', 'Air aim, loading', ['Aim help for jets and drones', 'Loading screens instead of black']],
-    ['3.6', 'Crouch and lie down', ['Tab: stand, crouch, prone']],
-    ['3.5.2', 'Stay Connected nerf', ['Stay Connected weaker', 'Karel: comic balloon cry']],
-    ['3.5.1', 'Boots and knees', ['Boot heels, knee patches']],
-    ['3.5', 'Characters', ['Three random characters', 'Idle animations', 'Statue coat swings']],
-    ['3.4', 'New statue', ['Leader rebuilt as one bronze figure']],
-    ['3.3.2', 'Faster Army base', ['Half the draw calls, same look']],
+    ['3.11', 'Balance, dash, Leader wave 4', ['SMG stronger, one-shot guns softer', 'Smoother dash', 'Leader: real leap, 4th wave with quake and fissure', 'Bots in online rooms', 'Leader and Yard on/off', 'Yaraskyeet: launch yourself, throw the Leader', 'Fix: jet sound after a crash']],
+    ['3.10', 'Spring Boots', ['New: Spring Boots, one air jump', '5% less damage on all guns', 'Shots stop at walls', 'Higher jump']],
+    ['3.9.1', 'Air aim, loading', ['Aim help for jets and drones', 'Loading screens instead of black']],
+    ['3.9', 'Crouch and lie down', ['Tab: stand, crouch, prone']],
+    ['3.8.2', 'Stay Connected nerf', ['Stay Connected weaker', 'Karel: comic balloon cry']],
+    ['3.8.1', 'Boots and knees', ['Boot heels, knee patches']],
+    ['3.8', 'Characters', ['Three random characters', 'Idle animations', 'Statue coat swings']],
+    ['3.7', 'New statue', ['Leader rebuilt as one bronze figure']],
+    ['3.6.2', 'Faster Army base', ['Half the draw calls, same look']],
+    ['3.6.1', 'Sound with distance', ['Sounds fade, pan and go dull behind walls', 'Fles-Beng: cartoon fire from the neck']],
+    ['3.6', 'Gold key jet', ['A second jet per side on the Army base, with gold keys on its paint', 'Small arms can bring down jets and launchers and wear down a tank', 'Cleaner Army base: berms, sandbags, trucks, flags']],
+    ['3.5', 'Settings', ['Volume, field of view and graphics quality', 'Phone: roomier buttons, tap a gun slot to switch, buzz on hits', 'Sandbox: guns laid out in neat rows']],
+    ['3.4', 'Smile Dog', ['New: Smile Dog, a grinning husky that hunts for you for 40 s', 'Its bite leaves you bleeding and throws you back']],
     ['3.3.1', 'Skeleton Gun buff', ['Stronger, faster, rarer']],
     ['3.3', 'Touch controls', ['On-screen touch controls', 'Fix: wheel weapon switch']],
     ['3.2', 'Sandbox', ['Hidden sandbox mode', 'More gun variety']],
-    ['3.1.1', 'Audio', ['Shorter, softer sounds']],
+    ['3.1.2', 'Audio', ['Shorter, softer sounds']],
+    ['3.1.1', 'Drone strike', ['Right click in the drone locks a target and dives into it']],
     ['3.1', 'Wave bar', ['Wave bar under the score', 'OBEY on the plinth', 'Better vehicle handling']],
     ['3.0.2', 'Loading screens', ['A loading screen per map']],
     ['3.0.1', 'No split screen', ['Split screen removed']],
@@ -34,8 +43,13 @@
     ['2.2', 'Karel', ['New: Karel, the seagull gun']],
     ['2.1', 'Leader boss', ['The statue comes alive']],
     ['2.0', 'Army base', ['New map', 'Tanks, jets, drones, missiles']],
+    ['1.4.1', 'Fair aim', ['Shots online count where you saw your target', 'Faster bullets, mouse no longer counts double', 'Weaker guns hit a little harder, Easy bots are easier']],
+    ['1.4', 'Skeleton Gun', ['New: the Skeleton Gun strips you to a heap of bones that pulls itself back up']],
+    ['1.3', 'The Yard wakes up', ['The Roundhouse fights back: falling slates, steam, handcars, crane hooks, hungry crates', 'It gets worse as the match goes on']],
+    ['1.2', 'Booget bomb', ['New: a disco ball that makes your opponents dance', 'Five dance routines']],
     ['1.1', 'Two slots', ['Carry two guns', 'Redesigned loot']],
     ['1.0', 'New loot', ['Stay Connected, Fles-Beng, Yaraskyeet', 'Random item spawns']],
+    ['0.9', 'Roundhouse', ['The first version: a shooter in an old railway roundhouse', 'Play a bot, or a friend online']],
   ];
   RH.VERSION = 'v' + RH.CHANGELOG[0][0];
 
@@ -161,7 +175,11 @@
       names = mode === '1p' ? game.players.map((p) => (p.id === 0 ? 'You' : botCount === 1 ? 'Bot' : 'Bot ' + p.id))
         : cfg.names ? cfg.names.slice(0, count) : ['Bot', 'Bot'];
       resetNet();
-      if (mode === 'host') for (const p of game.players) if (p.id && !bots[p.id]) remote.by[p.id] = { q: [], last: 0, heard: 0, ack: 0, k: 0 };
+      guest.match = cfg.match | 0;
+      if (mode === 'host') {
+        for (const p of game.players) if (p.id && !bots[p.id]) remote.by[p.id] = newRemote();
+        game.drive = hostDrive;
+      }
       view.reset();
       hud.setup(viewIds().map((id) => ({ id, name: names[id], swapKey: touch.enabled ? 'USE' : 'E', switchKey: 'Q', touch: touch.enabled, switchNote: touch.enabled ? 'tap SWITCH to change gun' : '' })));
       buildScore();
@@ -555,7 +573,7 @@
     const waveEl = $('wave');
     const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
     const WAVE_ACTS = new Set(['stomp', 'swipe', 'throw', 'roar', 'bombs', 'beam', 'snatch', 'quake', 'fissure']);
-    let wave = { key: '', segs: [], num: null, stage: -1, surgeT: 0, w: 0, top: 0 };
+    let wave = { key: '', segs: [], num: null, stage: -1, surgeT: 0, w: 0, top: 0, look: '', lookT: 0 };
     function waveSource() {
       if (game.leaderOn && game.leaderOn()) {
         const L = game.leader;
@@ -584,7 +602,7 @@
       if (wave.key !== key) {
         waveEl.textContent = '';
         waveEl.className = src.kind;
-        wave = { key, segs: [], num: document.createElement('b'), stage: -1, surgeT: 0, w: 0, top: 0 };
+        wave = { key, segs: [], num: document.createElement('b'), stage: -1, surgeT: 0, w: 0, top: 0, look: '', lookT: 0 };
         wave.num.className = 'wn';
         const track = document.createElement('span');
         track.className = 'wt';
@@ -599,9 +617,14 @@
       }
       waveEl.classList.add('on');
       // Sit under the score, as wide as it (but never narrower than reads well).
-      const sw = Math.max(220, scoreEl.offsetWidth), top = scoreEl.offsetTop + scoreEl.offsetHeight + 4;
-      if (sw !== wave.w) { wave.w = sw; waveEl.style.width = sw + 'px'; }
-      if (top !== wave.top) { wave.top = top; waveEl.style.top = top + 'px'; }
+      // Measuring makes the browser lay the page out again, so only when something changed, and now and then.
+      const look = `${shown}|${screen}|${window.innerWidth}|${window.innerHeight}`;
+      if (look !== wave.look || (wave.lookT -= dt) <= 0) {
+        wave.look = look; wave.lookT = 0.5;
+        const sw = Math.max(220, scoreEl.offsetWidth), top = scoreEl.offsetTop + scoreEl.offsetHeight + 4;
+        if (sw !== wave.w) { wave.w = sw; waveEl.style.width = sw + 'px'; }
+        if (top !== wave.top) { wave.top = top; waveEl.style.top = top + 'px'; }
+      }
       const stage = src.stage, heat = src.heat;
       // Before the first wave: a grey charge creeps along the first segment as it nears.
       const charge = stage === 0 ? RH.clamp(game.time / src.start, 0, 1) : 0;
@@ -648,15 +671,19 @@
     }
 
     // ---------- online ----------
-    // Host: each guest's newest controls, fed to its fighter one report per sim step.
-    // Guest: its own inputs kept until the host confirms them, snapshots for the other fighters.
-    const EDGES = 0b1111111101; // fire, dash, jump, swap, reload, cycle, slot 1, slot 2, stance: a press must never be lost
+    // The guest steps its own fighter at once and sends every step as a command: what it pressed and how long the
+    // step was. The host runs each guest's fighter on exactly those commands, so both come to the same place; a
+    // snapshot names the newest command it holds, and the guest replays the ones after it on top. The other
+    // fighters are drawn a moment in the past, between two snapshots.
     const OWN = new Set(['jump', 'land', 'step', 'dash', 'stance', 'splash', 'stroke']);
     const INTERP = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'walk', 'low'];
-    // remote.by[seat]: the controls queue of the guest in that seat (host only).
+    // remote.by[seat]: the commands of the guest in that seat (host only, see newRemote).
     const remote = { by: {} };
-    const guest = { hist: [], seq: 0, snaps: [], events: [], latest: null, err: [0, 0, 0], was: false, view: null, ring: [], snapN: 0 };
-    let outbox = [], sendT = 0;
+    // hist: own commands the host has not confirmed; clock: the host's time as far as word of it has come, running
+    // evenly; delay: how far behind it the others are drawn; view: the host time they are drawn at; seen: the same
+    // for the last frame that was on screen; pt: the host's time when it will run the newest own command.
+    const guest = {};
+    let sendT = 0, matchNo = Math.floor(Math.random() * 1e6) + 1;
     // Snapshots are numbered (the count never restarts while the page is open) and the last SNAP_KEEP kept on
     // both sides: the host sends a guest only what changed since the newest one that guest confirmed (k in its
     // controls), and the guest rebuilds the full snapshot from its copy of that one.
@@ -664,128 +691,425 @@
     let snapNo = 0;
     function resetNet() {
       remote.by = {};
-      guest.hist.length = 0; guest.snaps.length = 0; guest.events.length = 0; guest.latest = null;
-      guest.ring = []; guest.snapN = 0;
-      guest.err = [0, 0, 0]; guest.was = false; guest.view = null;
-      outbox = []; sendT = 0;
+      Object.assign(guest, { match: 0, hist: [], seq: 0, ep: 0, first: 1, marks: [], packets: 0, sendT: 0, snaps: [], events: [], latest: null, ring: [], snapN: 0, err: [0, 0, 0],
+        off: null, late: 0.01, gap: 0.034, heard: 0, clock: null, delay: 0.08, view: null, seen: -1, pt: 0, lead: null, near: [], table: {}, tableA: null, drawn: {}, ease: {}, past: 0, fired: {} });
+      sendT = 0;
     }
+    resetNet();
     const quietInput = (inp) => Object.assign(inp, { mx: 0, my: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false, slot1: false, slot2: false, stance: false });
 
-    function hostRemoteInput() {
-      for (const key of Object.keys(remote.by)) {
-        const seat = Number(key), r = remote.by[key];
-        const p = game.players[seat], inp = p.input;
-        if (performance.now() - r.heard > 300) { quietInput(inp); continue; }
-        if (!r.q.length) continue;
-        let edge = 0;
-        while (r.q.length > 2) edge |= r.q.shift().b;
-        const m = r.q.shift();
-        inp.aim = m.a; inp.pitch = m.p; inp.mx = m.mx; inp.my = m.my; inp.hullDrive = false;
-        // How late that guest sees the other fighters (its delay plus the trip here): its shots are judged there.
-        p.lag = typeof m.vt === 'number' ? RH.clamp(game.time - m.vt, 0, 0.35) : 0;
-        RH.unpackButtons(m.b | (edge & EDGES), inp);
-        r.ack = m.s;
-      }
+    // ---- host: a guest's fighter ----
+    // Time a guest may use at once after a pause in its commands; a slower-filling reserve on top of that lets a
+    // backlog after a longer drop-out be caught up in a few steps. Together they are all it can ever gain on the clock.
+    const CREDIT = 0.3, RESERVE = 2, REFILL = 0.05;
+    const HOLD = 0.25;      // no commands for this long: the fighter goes on by itself, with nothing pressed
+    const GAP = 70;         // ms to wait for a missing command (later messages bring it again) before going on without it
+    const CATCH_UP = 0.2;   // most command time run in one step of the host
+    const VEH_HELD = { fire: 'vehFireHeld', ads: 'vehAdsHeld', dash: 'vehDashHeld', jump: 'vehJumpHeld', reload: 'vehReloadHeld', cycle: 'vehCycleHeld', slot1: 'vehS1', slot2: 'vehS2' };
+    // buf: commands in, by number; run: the newest one dealt with; bits: the buttons it held; k: the newest snapshot
+    // the guest has; ep: the seat (p.ep) its commands are for; the rest keeps the fighter's motion even (see even).
+    const newRemote = () => ({ buf: new Map(), run: 0, bits: 0, k: 0, heard: 0, fullAt: 0, credit: 0.1, reserve: 1, gapAt: 0, idle: 0, ep: 0, alive: false, veh: -1, mean: 0.1, v: [0, 0, 0, 0], drawn: null });
+
+    // Set down somewhere else by the match (back to life, into a machine, out of one): p.ep goes up. What the guest
+    // pressed before it knew of that is not meant for the new place; commands say which ep they are for.
+    function noteSeat(p, r) {
+      const moved = p.alive && (!r.alive || p.veh !== r.veh);
+      r.alive = p.alive; r.veh = p.veh;
+      if (moved) p.ep = (p.ep | 0) + 1;
+      return moved;
     }
+    // Throws away the commands that fail keep(c). Of the buttons only what was down all along stays down.
+    function dropCommands(r, keep) {
+      for (const c of Array.from(r.buf.values()).sort((a, b) => a.s - b.s)) {
+        if (keep && keep(c)) continue;
+        r.buf.delete(c.s);
+        if (c.s > r.run) r.run = c.s;
+        r.bits &= c.b;
+      }
+      r.gapAt = 0;
+    }
+    function nextCommand(r) {
+      const c = r.buf.get(r.run + 1);
+      if (c || !r.buf.size) { r.gapAt = 0; return c || null; }
+      const now = performance.now();
+      if (!r.gapAt) r.gapAt = now;
+      if (now - r.gapAt < GAP) return null;
+      r.gapAt = 0;
+      r.run = Math.min(...r.buf.keys()) - 1;
+      return r.buf.get(r.run + 1);
+    }
+
+    // One host step of a guest's fighter (game.drive): every command that has come in, each with its own length.
+    // False: not a guest's seat, the ordinary step will do.
+    function hostDrive(p, dt) {
+      const r = remote.by[p.id];
+      if (!r) return false;
+      const inp = p.input;
+      r.credit = Math.min(CREDIT, r.credit + dt);
+      r.reserve = Math.min(RESERVE, r.reserve + dt * REFILL);
+      noteSeat(p, r);
+      inp.hullDrive = false;
+      if (p.alive && r.ep !== p.ep) {
+        dropCommands(r, (c) => c.e === p.ep);
+        if (r.buf.size) { r.ep = p.ep; r.run = Math.max(r.run, r.buf.values().next().value.f - 1); }
+      }
+      if (!p.alive || r.ep !== p.ep) {
+        // Dead, or put somewhere the guest does not know of yet: time goes on for the fighter, nothing new is pressed.
+        if (!p.alive) dropCommands(r);
+        if (performance.now() - r.heard > 300) r.bits = 0;
+        inp.mx = inp.my = 0;
+        RH.unpackButtons(r.bits, inp);
+        game.stepPlayer(p, dt);
+        noteSeat(p, r);
+        r.idle = 0; r.drawn = null; p.sm = null;
+        return true;
+      }
+      const x = p.x, y = p.y, walk = p.walk, stride = p.stride;
+      let spent = 0, taps = 0, moved = false;
+      // Whoever reads p.input between commands (the machines) sees what the newest one held.
+      RH.unpackButtons(r.bits, inp);
+      while (spent < CATCH_UP) {
+        const c = nextCommand(r);
+        if (!c) break;
+        const own = Math.min(r.credit, c.dt), more = c.dt - own;
+        if (more > r.reserve) break;
+        r.credit -= own; r.reserve -= more;
+        spent += c.dt;
+        r.buf.delete(c.s); r.run = c.s;
+        taps |= c.b & ~r.bits;
+        r.bits = c.b;
+        inp.aim = c.a; inp.pitch = c.p; inp.mx = c.mx; inp.my = c.my;
+        RH.unpackButtons(c.b, inp);
+        // How late that guest saw the other fighters just then: its shots are judged there.
+        p.lag = c.v >= 0 ? RH.clamp(game.time - c.v, 0, 0.35) : 0;
+        game.stepPlayer(p, c.dt);
+        if (game.over || !p.alive || noteSeat(p, r)) { moved = true; break; }
+      }
+      if (spent > 0) r.idle = 0;
+      else if ((r.idle += dt) > HOLD) {
+        // Nothing from the guest: gravity, water and clocks go on. This time comes off what it may catch up.
+        quietInput(inp);
+        r.bits = 0;
+        r.credit = Math.max(0, r.credit - dt);
+        spent = dt;
+        game.stepPlayer(p, dt);
+        moved = !p.alive || noteSeat(p, r);
+      }
+      if (moved || p.veh >= 0) {
+        r.drawn = null; p.sm = null;
+      } else even(p, r, dt, spent, x, y, walk, stride);
+      // The machines look at the buttons once a step. A press that came and went, or let go and came again, among
+      // these commands must still be one press to them; the next step they see the button as it is.
+      if (taps && !moved) {
+        RH.unpackButtons(r.bits | taps, inp);
+        if (p.veh >= 0) RH.NET_BUTTONS.forEach((k, i) => { if (taps & (1 << i) && VEH_HELD[k]) p[VEH_HELD[k]] = false; });
+      }
+      // Far more than any connection should owe: give up on the oldest.
+      if (r.buf.size > 300) { const upto = Math.max(...r.buf.keys()) - 60; dropCommands(r, (c) => c.s > upto); }
+      return true;
+    }
+
+    // Commands arrive in bunches, so the fighter itself moves in hops, always right on average. p.sm is what evens
+    // that out for everyone else (the host's screen, the other guests, lag compensation): how far along its way the
+    // fighter would be if the commands had come in one steady stream. [x, y, z, walk, stride].
+    function even(p, r, dt, spent, x, y, walk, stride) {
+      r.mean += (r.credit - r.mean) * (1 - Math.exp(-dt * 3));
+      const v = r.v;
+      if (spent > 0) {
+        const dx = p.x - x, dy = p.y - y;
+        let ds = p.stride - stride;
+        if (ds < -0.5) ds += 1; else if (ds > 0.5) ds -= 1;
+        if (Math.abs(dx) + Math.abs(dy) > 40 + 2000 * spent) { r.drawn = null; v[0] = v[1] = v[2] = v[3] = 0; } else { v[0] = dx / spent; v[1] = dy / spent; v[2] = (p.walk - walk) / spent; v[3] = ds / spent; }
+      } else if (r.idle > 0.06) v[0] = v[1] = v[2] = v[3] = 0;
+      const owed = RH.clamp(r.credit - r.mean, -0.04, 0.04), k = Math.exp(-dt * 15);
+      const s = [v[0] * owed, v[1] * owed, p.ground ? 0 : RH.clamp(p.vz * owed, -3, 6), v[2] * owed, v[3] * owed];
+      if (r.drawn) {
+        // Whatever step is left (it turned, it stopped) is worked in over a few frames.
+        const ex = r.drawn[0] + v[0] * dt - p.x - s[0], ey = r.drawn[1] + v[1] * dt - p.y - s[1];
+        if (Math.abs(ex) + Math.abs(ey) < 30) { s[0] += ex * k; s[1] += ey * k; }
+      }
+      r.drawn = [p.x + s[0], p.y + s[1]];
+      p.sm = s;
+    }
+
+    // ---- guest: the clock ----
+    // Each snapshot says what time it was at the host. The quickest ones to arrive set the clock; how much later the
+    // others come, and how far apart they are, sets how far behind it the other fighters are drawn.
+    function noteTime(s) {
+      const at = performance.now() / 1000, last = guest.snaps[guest.snaps.length - 1];
+      if (last) { const g = Math.min(0.2, s.time - last.time) - guest.gap; guest.gap += g * (g > 0 ? 0.2 : 0.03); }
+      if (s.over) return;
+      const off = s.time - at;
+      if (guest.off === null || Math.abs(off - guest.off) > 0.5) { guest.off = off; guest.late = 0.01; guest.heard = 0; return; }
+      const d = off - guest.off;
+      guest.off += d * (++guest.heard < 10 ? 0.3 : d > 0 ? 0.15 : 0.03);
+      const late = Math.max(0, guest.off - off);
+      guest.late += (late - guest.late) * (late > guest.late ? 0.4 : 0.01);
+    }
+    // Moves the clock on by the time that has passed, a touch faster or slower to stay with the host's. Returns by how much.
+    function runClock(now, elapsed) {
+      if (guest.off === null) return 0;
+      const want = Math.max(0, guest.off + now / 1000), was = guest.clock;
+      if (was === null || Math.abs(want - was) > 0.3) guest.clock = want;
+      else guest.clock = was + elapsed + RH.clamp(want - was - elapsed, -0.1 * elapsed, 0.1 * elapsed);
+      const d = RH.clamp(guest.gap + guest.late + 0.012, 0.06, 0.2) - guest.delay;
+      guest.delay += RH.clamp(d, -0.03 * elapsed, 0.1 * elapsed);
+      const from = game.time;
+      if (!game.over) game.time = guest.clock;
+      return was === null || Math.abs(game.time - from) > 0.3 ? 0 : game.time - from;
+    }
+
+    // ---- guest: the turntable ----
+    const half = (a) => a - Math.PI * Math.round(a / Math.PI); // the table is the same both ways round
+    // Drawn where the host will have it when it runs the commands made now, so what is under your feet, and in the
+    // way, is what counts. Standing on it, you turn with it.
+    function showTable() {
+      if (!arena.turntable || !game.ttNet) return;
+      const t = game.tableAt(game.ttNet, game.time + (game.over ? 0 : guest.lead || 0), guest.table), tt = game.turntable, p = game.players[mySeat];
+      const from = guest.tableA, da = from === null ? 0 : half(t.angle - from);
+      guest.tableA = t.angle;
+      if (da && Math.abs(da) < 0.3 && !game.over && game.rideTable({ x: p.x, y: p.y, alive: p.alive }, from, da)) p.input.aim = RH.wrapAngle(p.input.aim + da);
+      if (tt.angle !== t.angle) game.deck = RH.deckObstacles(game.arena, t.angle);
+      tt.angle = t.angle; tt.from = t.from; tt.to = t.to; tt.state = t.state; tt.t = t.t; tt.turns = t.turns;
+    }
+    const tableTmp = {};
+    // The host turns the table, and who stands on it, before it runs a command that ends at host time t.
+    function rideTo(p, t, dt) {
+      if (!arena.turntable || !game.ttNet) return;
+      const a = game.tableAt(game.ttNet, t - dt, tableTmp).angle, b = game.tableAt(game.ttNet, t, tableTmp).angle;
+      if (a !== b) game.rideTable(p, a, half(b - a));
+    }
+
+    // ---- guest: its own fighter ----
+    const useCommand = (inp, c) => { inp.aim = c.a; inp.pitch = c.p; inp.mx = c.mx; inp.my = c.my; RH.unpackButtons(c.b, inp); };
 
     function guestStep(dt) {
       const p = game.players[mySeat], inp = p.input;
-      if (screen === 'play') humanInput(mySeat, dt); else quietInput(inp);
-      const r = { s: ++guest.seq, dt, a: inp.aim, p: inp.pitch, mx: inp.mx, my: inp.my, b: RH.packButtons(inp), vt: guest.view, k: guest.snapN };
-      guest.hist.push(r);
-      if (guest.hist.length > 300) guest.hist.shift();
-      // The fast channel can drop a report, so each one also carries the buttons of the three
-      // before it: the host recovers a lost tap from the next report that arrives.
-      const n = guest.hist.length;
-      const h = [2, 3, 4].map((k) => (n >= k ? guest.hist[n - k].b : 0));
-      link.send(Object.assign({ t: 'in', h }, r));
-      for (const e of game.predictMove(p, dt) || []) if (OWN.has(e.type)) guest.events.push(e);
-      for (const b of game.projectiles) { b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; }
-      if (game.vehAdvance) game.vehAdvance(dt);
-      if (game.petAdvance) game.petAdvance(dt);
-      if (game.leaderAdvance) game.leaderAdvance(dt);
-      if (!game.over) game.time += dt;
+      if (screen === 'play') humanInput(mySeat, dt); else { quietInput(inp); mouse.presses = 0; }
+      const c = RH.netCommand(++guest.seq, dt, inp, guest.seen);
+      guest.hist.push(c);
+      if (guest.hist.length > 400) guest.hist.shift();
+      // The step uses the rounded numbers that go to the host; the eyes keep the fine ones.
+      const aim = inp.aim, pitch = inp.pitch;
+      useCommand(inp, c);
+      guest.pt += c.dt;
+      rideTo(p, guest.pt, c.dt);
+      for (const e of game.predictMove(p, c.dt, guest.pt, guest.near)) if (OWN.has(e.type)) guest.events.push(e);
+      if (p.alive && p.veh >= 0 && !game.over && game.vehPredict) {
+        game.vehPredict(p, c.dt, c.s);
+        game.events.length = 0; game.noises.length = 0;
+      }
+      if (inp.aim === c.a) inp.aim = aim;
+      if (inp.pitch === c.p) inp.pitch = pitch;
     }
 
-    // Takes the host's newest word, then replays the inputs it has not seen yet.
+    // Commands go out about 60 times a second. Each message brings the new ones and those of the four before it
+    // again, every third one all that the host has not confirmed (as many as fit a network packet): a lost message
+    // costs nothing. If the line is full nothing goes out; the next message has it all.
+    const PACKET = 26;
+    function guestSend(elapsed) {
+      guest.sendT += elapsed;
+      if (guest.sendT < 1 / 60 - 0.001) return;
+      guest.sendT = Math.min(guest.sendT - 1 / 60, 1 / 60);
+      // (No link: on the way back to the menu.)
+      if (!link || link.behind()) return;
+      const h = guest.hist, sent = guest.marks.length ? guest.marks[guest.marks.length - 1] : guest.first - 1;
+      let from = ++guest.packets % 3 === 0 ? 1 : guest.marks.length ? guest.marks[0] + 1 : 1;
+      // Never less than what has not gone out yet, within reason.
+      from = Math.max(from, Math.min(sent + 1, guest.seq - PACKET + 1), guest.seq - 99);
+      if (sent + 1 > guest.seq - PACKET + 1) from = Math.max(from, guest.seq - PACKET + 1);
+      const put = (list) => link.send({ t: 'in', g: guest.match, e: guest.ep, f: guest.first, k: guest.snapN, s: list.length ? list[0].s : 0, c: RH.packCommands(list) });
+      put(h.slice(Math.max(0, h.length - (guest.seq - from + 1))));
+      guest.marks.push(guest.seq);
+      if (guest.marks.length > 5) guest.marks.shift();
+      // More unconfirmed than the round trip accounts for: the line was dead for a while. All of it goes once more, in
+      // parts, so the host can still run what it missed.
+      if (guest.packets % 3 === 0 && guest.lead !== null) {
+        let owed = 0;
+        for (const c of h) owed += c.dt;
+        if (owed > guest.lead + 0.1) for (let i = 0, n = Math.min(h.length - PACKET, PACKET * 10); i < n; i += PACKET) put(h.slice(i, Math.min(i + PACKET, n)));
+      }
+    }
+
+    // Takes the host's newest word, then replays the commands it has not run yet.
     function reconcile(s) {
       const p = game.players[mySeat], inp = p.input;
       const bx = p.x, by = p.y, bz = p.z;
-      const live = Object.assign({}, inp);
+      const reloads = game.players.map((f) => f.reload);
       RH.netApply(game, s);
-      // Every other fighter's pose, kept for drawing them a little in the past.
-      const o = game.players.map((f) => {
-        if (f.id === mySeat) return null;
-        const q = {};
-        for (const k of INTERP) q[k] = f[k];
-        q.aim = f.aim; q.pitch = f.pitch; q.stride = f.stride; q.alive = f.alive;
-        return q;
-      });
-      guest.snaps.push({ at: performance.now(), time: s.time, o });
-      if (guest.snaps.length > 40) guest.snaps.shift();
-      const ack = Array.isArray(s.ack) ? s.ack[mySeat] | 0 : 0;
-      while (guest.hist.length && guest.hist[0].s <= ack) guest.hist.shift();
-      if (!p.alive || !guest.was) {
-        // Dead, or just back: take the host's place and facing as they are.
-        if (p.alive) { inp.aim = live.aim = p.aim; inp.pitch = live.pitch = p.pitch; }
-        guest.hist.length = 0;
+      if (game.netKeep) game.netKeep(s.time);
+      showTable();
+      // (After the table: it turns the eyes of whoever stands on it.)
+      const live = Object.assign({}, inp);
+      game.predictFrom(p);
+      // Stand-ins for the others where the host last had them, to bump into while replaying.
+      for (const f of game.players) {
+        if (f === p) continue;
+        guest.near[f.id] = Object.assign(guest.near[f.id] || {}, { x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, low: f.low, stance: f.stance, alive: f.alive, veh: f.veh, flyT: f.flyT, id: f.id, invuln: 1, age: 0 });
+      }
+      const ack = Array.isArray(s.ack) ? s.ack[mySeat] | 0 : 0, h = guest.hist;
+      let n = 0;
+      while (n < h.length && h[n].s <= ack) n++;
+      h.splice(0, n);
+      guest.pt = s.time;
+      if ((p.ep | 0) !== guest.ep) {
+        // The host has put this fighter somewhere: take the place and the facing as they are. What was pressed up
+        // to now does not count there (the host skips it too).
+        guest.ep = p.ep | 0;
+        guest.first = guest.seq + 1;
+        h.length = 0; guest.marks.length = 0;
         guest.err = [0, 0, 0];
+        if (p.alive) { live.aim = p.aim; live.pitch = p.pitch; }
+        if (game.vehReconcile) game.vehReconcile(p, ack);
+      } else if (!p.alive || p.veh >= 0) {
+        guest.err = [0, 0, 0];
+        for (const c of h) guest.pt += c.dt;
+        // (humanInput goes by it to tell one click from the next.)
+        if (h.length && p.alive) p.fireHeld = !!(h[h.length - 1].b & 1);
+        if (game.vehReconcile) game.vehReconcile(p, ack);
       } else {
-        for (const h of guest.hist) {
-          Object.assign(inp, { aim: h.a, pitch: h.p, mx: h.mx, my: h.my });
-          RH.unpackButtons(h.b, inp);
-          game.predictMove(p, h.dt);
+        for (const c of h) {
+          useCommand(inp, c);
+          guest.pt += c.dt;
+          rideTo(p, guest.pt, c.dt);
+          game.predictMove(p, c.dt, guest.pt, guest.near);
         }
         const e = guest.err;
         e[0] += bx - p.x; e[1] += by - p.y; e[2] += bz - p.z;
         if (Math.abs(e[0]) + Math.abs(e[1]) + Math.abs(e[2]) > 160) guest.err = [0, 0, 0];
       }
-      guest.was = p.alive;
+      const lead = guest.pt - game.time;
+      guest.lead = guest.lead === null || Math.abs(lead - guest.lead) > 0.3 ? lead : guest.lead + (lead - guest.lead) * 0.08;
       Object.assign(inp, live);
-      if (p.alive) { p.aim = inp.aim; p.pitch = RH.clamp(inp.pitch, -1.5, 1.5); }
+      if (p.alive) { p.aim = inp.aim; p.pitch = p.veh >= 0 ? RH.clamp(inp.pitch, -1.5, 1.5) : RH.pitchLimit(p, inp.pitch); }
+      // The clocks and gauges as they stand at this moment, not when the snapshot was made.
+      const late = RH.clamp(game.time - s.time, -0.1, 0.35);
+      for (const f of game.players) {
+        game.settle(f, late, f === p);
+        // A reload that seems to jump back a hair would look like a new one.
+        const was = reloads[f.id];
+        if (was > 0 && f.reload > was && f.reload - was < 0.1) f.reload = was;
+        // A shot first heard of now: its flash and kick last a few hundredths of a second, and on a line that
+        // jitters the clock can be past them already. It counts as fired one snapshot ago at most.
+        const shot = guest.fired[f.id] || (guest.fired[f.id] = { sent: null, at: 0 });
+        if (shot.sent !== f.shotAt) {
+          shot.sent = f.shotAt;
+          shot.at = game.time - f.shotAt < 0.4 ? Math.max(f.shotAt, game.time - 0.034) : f.shotAt;
+        }
+        f.shotAt = shot.at;
+      }
     }
 
-    // The other fighters are drawn 100 ms in the past, between two snapshots.
-    function interpolate(now) {
-      const list = guest.snaps, at = now - 100;
-      if (list.length < 2) return;
-      let i = list.length - 2;
-      while (i > 0 && list[i].at > at) i--;
-      const a = list[i], b = list[i + 1];
-      const k = RH.clamp((at - a.at) / Math.max(1, b.at - a.at), 0, 1);
-      // The host's clock at the moment drawn: sent with every input so the host can rewind to it.
-      if (typeof a.time === 'number' && typeof b.time === 'number') guest.view = a.time + (b.time - a.time) * k;
+    // ---- guest: the other fighters ----
+    // A little past the newest snapshot they are carried on the way they were going, then they wait.
+    const REACH = 0.1;
+    const spot = {};
+    // Where fighter id is at host time t, into spot. False: nothing known.
+    function poseAt(id, t) {
+      const list = guest.snaps, n = list.length;
+      if (!n) return false;
+      let i = n - 1;
+      while (i > 0 && list[i].time > t) i--;
+      if (i === n - 1 && n > 1) i--;
+      const a = list[i], b = list[Math.min(i + 1, n - 1)], A = a.o[id], B = b.o[id];
+      if (!A || !B) return false;
+      const gap = b.time - a.time, k = gap > 0 ? Math.max(0, (t - a.time) / gap) : 1, k1 = Math.min(1, k);
+      // Not one unbroken way from the one to the other (dead, just back, in or out of a machine, thrown clear): no in-between.
+      const whole = A.alive && B.alive && (A.veh >= 0) === (B.veh >= 0) && A.ep === B.ep && RH.hypot(B.x - A.x, B.y - A.y) <= Math.max(200, 1500 * gap);
+      if (!whole) {
+        const from = A.alive && B.alive && k < 1 ? A : B;
+        for (const key of INTERP) spot[key] = from[key];
+        spot.aim = from.aim; spot.pitch = from.pitch; spot.stride = from.stride;
+        return true;
+      }
+      for (const key of INTERP) spot[key] = A[key] + (B[key] - A[key]) * (key === 'low' || key[0] === 'v' ? k1 : k);
+      // Carried on in a fall, not through the floor.
+      if (k > 1) spot.z = Math.max(spot.z, Math.min(0, A.z, B.z));
+      spot.aim = RH.wrapAngle(A.aim + RH.wrapAngle(B.aim - A.aim) * k1);
+      spot.pitch = A.pitch + (B.pitch - A.pitch) * k1;
+      let ds = B.stride - A.stride;
+      if (ds < -0.5) ds += 1; else if (ds > 0.5) ds -= 1;
+      spot.stride = (((A.stride + ds * k) % 1) + 1) % 1;
+      return true;
+    }
+    function interpolate(dt) {
+      const list = guest.snaps;
+      if (list.length < 2 || guest.clock === null) { guest.view = null; return; }
+      const newest = list[list.length - 1].time, before = guest.view;
+      // The host's clock at the moment drawn: sent with every command so the host can rewind to it.
+      const at = guest.view = Math.min(guest.clock - guest.delay, game.over ? newest : newest + REACH);
+      // Last frame they were carried past the newest snapshot, and now it is known how they really went: ease onto that.
+      const known = before !== null && guest.past > 0 && newest > guest.past;
+      guest.past = at > newest ? newest : 0;
+      const k = Math.exp(-dt * 12);
       for (const f of game.players) {
         if (f.id === mySeat) continue;
-        const A = a.o[f.id], B = b.o[f.id];
-        if (!A || !B || !A.alive || !B.alive || RH.hypot(B.x - A.x, B.y - A.y) > 200) continue;
-        for (const key of INTERP) f[key] = A[key] + (B[key] - A[key]) * k;
-        f.aim = RH.wrapAngle(A.aim + RH.wrapAngle(B.aim - A.aim) * k);
-        f.pitch = A.pitch + (B.pitch - A.pitch) * k;
-        let ds = B.stride - A.stride;
-        if (ds < -0.5) ds += 1; else if (ds > 0.5) ds -= 1;
-        f.stride = (((A.stride + ds * k) % 1) + 1) % 1;
+        const e = guest.ease[f.id] || (guest.ease[f.id] = [0, 0, 0]), d = guest.drawn[f.id];
+        if (known && d && poseAt(f.id, before)) {
+          e[0] += d[0] - spot.x; e[1] += d[1] - spot.y; e[2] += d[2] - spot.z;
+          if (Math.abs(e[0]) + Math.abs(e[1]) + Math.abs(e[2]) > 100) e[0] = e[1] = e[2] = 0;
+        }
+        if (!poseAt(f.id, at)) continue;
+        guest.drawn[f.id] = [spot.x, spot.y, spot.z];
+        f.aim = spot.aim; f.pitch = spot.pitch;
+        // Inside a machine they are where the machine is (src/networld.js).
+        if (f.veh >= 0 && game.netPose && game.shielded && game.shielded(f)) { e[0] = e[1] = e[2] = 0; continue; }
+        e[0] *= k; e[1] *= k; e[2] *= k;
+        for (const key of INTERP) f[key] = spot[key];
+        f.stride = spot.stride;
+        f.x += e[0]; f.y += e[1]; f.z += e[2];
       }
+    }
+
+    // One frame of the guest's match, up to drawing it.
+    function guestFrame(now, elapsed) {
+      const dt = runClock(now, elapsed), s = guest.latest;
+      guest.latest = null;
+      if (s) reconcile(s);
+      else {
+        showTable();
+        if (!game.over) { game.flyShots(dt); for (const f of game.players) game.settle(f, dt, f.id === mySeat); }
+      }
+      if (game.tideLoot) game.tideLoot();
+      if (!game.netPose) {
+        if (game.vehAdvance) game.vehAdvance(dt);
+        if (game.petAdvance) game.petAdvance(dt);
+        if (game.leaderAdvance) game.leaderAdvance(dt);
+      }
+      interpolate(elapsed);
+      // A slow page must not make a slow runner: at the host time goes on, so more of a long frame counts than offline.
+      const run = Math.min(0.15, elapsed);
+      if (run > 0) {
+        const steps = Math.max(1, Math.ceil(run / STEP - 0.05));
+        for (let i = 0; i < steps; i++) guestStep(run / steps);
+        tapped.clear();
+        touch.endStep();
+        mouse.tapped = false;
+      }
+      guestSend(elapsed);
     }
 
     // m: a message from the other side; seat: on the host, which guest sent it.
     function onMessage(m, seat) {
       if (link && link.role === 'host') {
         const r = remote.by[seat];
-        if (m.t === 'in' && r && m.s > r.last) {
-          const missed = Math.min(m.s - r.last - 1, 3);
-          if (r.last && Array.isArray(m.h)) for (let k = 0; k < missed; k++) m.b |= (m.h[k] | 0) & EDGES;
-          r.last = m.s; r.heard = performance.now(); r.q.push(m);
-          // The newest snapshot this guest holds (0: none yet, or it has just started over).
-          r.k = typeof m.k === 'number' ? m.k : 0;
+        if (m.t === 'in') {
+          // Of this match only: one from before the rematch can still be on its way.
+          if (!r || m.g !== matchNo) return;
+          r.heard = performance.now();
+          // The newest snapshot this guest holds (0: none yet).
+          if (typeof m.k === 'number' && m.k > r.k) r.k = m.k;
+          if (game.over) return;
+          for (const c of RH.unpackCommands(m.s, m.c)) if (c.s > r.run && !r.buf.has(c.s)) { c.e = m.e | 0; c.f = m.f | 0; r.buf.set(c.s, c); }
         }
         else if (m.t === 'rematch' && mode === 'host' && game.over) startHosted();
-        else if (m.t === 'hello') guestHello(seat, cleanName(m.name));
+        else if (m.t === 'hello') guestHello(seat, cleanName(m.name), m.v);
       } else {
-        if (m.t === 'start') {
+        if ((m.t === 'start' || m.t === 'room') && m.v !== RH.NET_VERSION) link.close(RH.NET_OTHER_VERSION);
+        else if (m.t === 'start') {
           sound.wake();
           setMap(m.map, true, () => {
-            newGame('guest', { names: (Array.isArray(m.names) ? m.names : []).map(cleanName), seat: m.seat | 0, chars: Array.isArray(m.chars) ? m.chars.slice(0, 4) : null, leader: m.leader !== false, hazards: m.hazards !== false, tide: m.tide !== false });
+            newGame('guest', { names: (Array.isArray(m.names) ? m.names : []).map(cleanName), seat: m.seat | 0, match: m.g, chars: Array.isArray(m.chars) ? m.chars.slice(0, 4) : null, leader: m.leader !== false, hazards: m.hazards !== false, tide: m.tide !== false });
             show('play');
             lock();
           });
@@ -807,22 +1131,29 @@
 
     // Host: one snapshot for every guest, each sent as the change from the newest one that guest has.
     function hostSnapshot() {
-      const n = ++snapNo;
+      const n = ++snapNo, now = performance.now();
+      for (const p of game.players) if (remote.by[p.id]) noteSeat(p, remote.by[p.id]);
       // Exactly what arrives at the other end (numbers rounded, Infinity as null): diffs are taken on this.
-      const s = JSON.parse(JSON.stringify(RH.netSnapshot(game, game.players.map((p) => (remote.by[p.id] ? remote.by[p.id].ack : 0)))));
+      const s = RH.netPlain(RH.netSnapshot(game, game.players.map((p) => (remote.by[p.id] ? remote.by[p.id].run : 0))));
       snapHist[n % SNAP_KEEP] = { n, s };
       for (const g of link.guests) {
-        if (!g.open) continue;
+        // Its line is still full of earlier ones: this one would only come later still. The next will do.
+        if (!g.open || link.behind(g.seat)) continue;
         const r = remote.by[g.seat], k = r ? r.k : 0, base = k > 0 && n - k < SNAP_KEEP ? snapHist[k % SNAP_KEEP] : null;
-        if (base && base.n === k) link.send({ t: 'sd', n, b: k, d: RH.netDiff(base.s, s) || 0 }, false, g.seat);
-        else link.send(Object.assign({ n }, s), false, g.seat);
+        if (base && base.n === k) link.send({ t: 'sd', g: matchNo, n, b: k, d: RH.netDiff(base.s, s) || 0 }, false, g.seat);
+        else {
+          // Whole ones are ten times the size. They go out until one is confirmed, not so many that they are in each
+          // other's way, and few while the guest is still building its map and cannot use them.
+          if (r) { if (now - r.fullAt < (r.heard ? 60 : 250)) continue; r.fullAt = now; }
+          link.send(Object.assign({ g: matchNo, n }, s), false, g.seat);
+        }
       }
     }
 
     // Guest: a snapshot in, whole ('st') or as a change ('sd') from one it already holds.
     function guestSnapshot(m) {
-      // A host from before numbered snapshots: take it as it is.
-      if (typeof m.n !== 'number') { guest.latest = m; return; }
+      // From another match (the one before, or one this page is still setting up).
+      if (m.g !== guest.match || typeof m.n !== 'number') return;
       // The fast channel can deliver out of order: one older than what is already in is stale.
       const n = m.n;
       if (n <= guest.snapN) return;
@@ -832,11 +1163,15 @@
         // Its base is gone (it can only be very old): the next one, on a newer base, will do.
         if (!base || base.n !== m.b) return;
         s = RH.netPatch(base.s, m.d);
-      } else { s = m; delete s.n; }
+      } else { s = m; delete s.n; delete s.g; }
+      // Kept exactly as the host has it: taking it in (netApply) copies, it never writes to it.
       guest.ring[n % SNAP_KEEP] = { n, s };
       guest.snapN = n;
-      // The match takes its own copy: the kept one must stay exactly as the host has it.
-      guest.latest = JSON.parse(JSON.stringify(s));
+      guest.latest = s;
+      noteTime(s);
+      // Every other fighter's pose, kept for drawing them a little in the past.
+      guest.snaps.push({ time: s.time, o: RH.netPoses(s, mySeat) });
+      if (guest.snaps.length > 40) guest.snaps.shift();
     }
 
     // ---- host: the room and the match ----
@@ -848,10 +1183,12 @@
       if (!link || link.role !== 'host' || hostSeats) return;
       roomChanged();
     }
-    function guestHello(seat, name) {
+    function guestHello(seat, name, v) {
       if (!link || link.role !== 'host') return;
       const g = link.guests.find((q) => q.seat === seat);
       if (!g) return;
+      // Another version of the page plays by other rules (pages from before 4 do not say which, and only know 'full').
+      if (v !== RH.NET_VERSION) { link.turnAway(g, { t: v === undefined ? 'full' : 'ver' }); return; }
       g.name = name || 'Guest';
       if (hostSeats && mode === 'host' && game && game.players[seat]) { hostSeats[seat].name = g.name; names[seat] = g.name; shown = ''; }
       else roomChanged();
@@ -862,7 +1199,7 @@
       const here = link.guests.filter((g) => g.open).sort((a, b) => a.seat - b.seat);
       const list = [myName].concat(here.map((g) => g.name || 'Guest'));
       const all = list.concat(botNames(list.length, roomBots));
-      link.send({ t: 'room', names: all, max: hosting ? hosting.seats : link.max }, true);
+      link.send({ t: 'room', v: RH.NET_VERSION, names: all, max: hosting ? hosting.seats : link.max }, true);
       renderRoster(list);
       publish();
       if (hosting && list.length + roomBots >= hosting.seats && here.every((g) => g.name)) startHosted();
@@ -877,6 +1214,7 @@
       s.name = (g && g.name ? g.name : s.name) + ' (bot)';
       delete remote.by[seat];
       if (mode === 'host' && game && game.players[seat]) {
+        game.players[seat].sm = null;
         names[seat] = s.name;
         shown = '';
         if (!game.over) { bots[seat] = new RH.Bot(game, nav, seat, difficulty, seed + 20 + seat); game.players[seat].lag = 0; }
@@ -902,8 +1240,9 @@
         endHosting();
       }
       const bot = hostSeats.map((s) => !s.human);
+      matchNo++;
       newGame('host', { names: hostSeats.map((s) => s.name), bot });
-      for (const g of link.guests) if (g.open) link.send({ t: 'start', map: mapName, names: hostSeats.map((s) => s.name), seat: g.seat, chars: game.chars, leader: threats.leader, hazards: threats.hazards, tide: threats.tide }, true, g.seat);
+      for (const g of link.guests) if (g.open) link.send({ t: 'start', v: RH.NET_VERSION, g: matchNo, map: mapName, names: hostSeats.map((s) => s.name), seat: g.seat, chars: game.chars, leader: threats.leader, hazards: threats.hazards, tide: threats.tide }, true, g.seat);
       show('play');
       lock();
       wide();
@@ -918,6 +1257,11 @@
       tick(now, true);
     }
     let drawnAt = 0;
+    const moved = [];
+    function drawAt(p, x, y, z, walk, stride) {
+      moved.push([p, p.x, p.y, p.z, p.walk, p.stride]);
+      p.x += x; p.y += y; p.z += z; p.walk += walk; p.stride = (p.stride + stride + 1) % 1;
+    }
     // A hidden tab gets no frames, but an online match must keep going: a worker's clock
     // keeps ticking there (without drawing).
     try {
@@ -929,30 +1273,24 @@
       frameNo++;
       // Sim time follows real time exactly, cut into steps no longer than STEP; a long stall
       // (tab switch, debugger) is capped so the match never lurches forward.
-      const real = Math.max(0, Math.min(0.05, (now - last) / 1000));
+      const elapsed = Math.max(0, (now - last) / 1000), real = Math.min(0.05, elapsed);
       last = now;
       // A phone held upright shows the turn-it-sideways card; a solo match waits behind it.
       const running = (screen !== 'pause' && !(screen === 'play' && sideways())) || online();
       const events = [];
       if (mode === 'guest') {
-        if (guest.latest) { reconcile(guest.latest); guest.latest = null; }
-        if (real > 0) {
-          const steps = Math.max(1, Math.ceil(real / STEP - 0.05));
-          for (let i = 0; i < steps; i++) guestStep(real / steps);
-          tapped.clear();
-          touch.endStep();
-          mouse.tapped = false;
-        }
+        guestFrame(now, Math.min(1, elapsed));
         events.push(...guest.events);
         guest.events.length = 0;
       } else if (running && real > 0) {
         const steps = Math.max(1, Math.ceil(real / STEP - 0.05));
         const dt = real / steps;
+        // The part of a stall the match does not make up for has gone by at the guests: they may still use it.
+        if (elapsed > real) for (const id in remote.by) remote.by[id].credit = Math.min(CREDIT, remote.by[id].credit + elapsed - real);
         for (let i = 0; i < steps && !game.over; i++) {
           if (screen === 'play') humanInput(0, dt);
           else if (mode === 'host') quietInput(game.players[0].input);
           if (screen !== 'play') mouse.presses = 0; // menu clicks are not pulls of the trigger
-          if (mode === 'host') hostRemoteInput();
           if (!botsHeld) for (const b of bots) if (b) b.update(dt);
           game.step(dt);
           tapped.clear();
@@ -990,16 +1328,14 @@
       padStartHeld = start;
       padMenus(now);
 
-      // Guest: the other fighter between snapshots, its own fighter eased onto the host's word.
-      let ex = 0, ey = 0, ez = 0;
+      // Drawn a little beside where the match has them, and put back afterwards: a guest's own fighter while a
+      // correction is eased in, on the host the guests' fighters (see even).
       if (mode === 'guest') {
-        interpolate(now);
+        if (game.netPose && guest.clock !== null) game.netPose(guest.view === null ? guest.clock - guest.delay : guest.view, real);
         const e = guest.err, k = Math.exp(-real * 12);
         e[0] *= k; e[1] *= k; e[2] *= k;
-        const p = game.players[mySeat];
-        ex = e[0]; ey = e[1]; ez = e[2];
-        p.x += ex; p.y += ey; p.z += ez;
-      }
+        drawAt(game.players[mySeat], e[0], e[1], e[2], 0, 0);
+      } else if (mode === 'host') for (const p of game.players) if (p.sm) drawAt(p, ...p.sm);
       sound.consume(game.events, arena.w, mode === 'attract', screen === 'play' ? viewIds() : [], game);
       sound.engines(game, screen === 'play' || online() ? viewIds() : [], arena.w, running);
       hud.consume(game, names);
@@ -1014,7 +1350,9 @@
           else if (e.type === 'death') { if (e.id === me) touch.buzz([60, 40, 120]); else if (e.by === me) touch.buzz([30, 30, 30]); }
         }
       }
-      if (mode === 'guest') { const p = game.players[mySeat]; p.x -= ex; p.y -= ey; p.z -= ez; }
+      for (const q of moved) { const p = q[0]; p.x = q[1]; p.y = q[2]; p.z = q[3]; p.walk = q[4]; p.stride = q[5]; }
+      moved.length = 0;
+      if (mode === 'guest') guest.seen = guest.view === null ? -1 : guest.view;
       scoreboard();
       waveBar(real);
       if (screen === 'menu') onAir();
@@ -1524,7 +1862,7 @@
       sound.wake();
       const l = newLink('guest');
       netMsg(`Joining ${name || code}…`);
-      l.on.ready = () => { l.send({ t: 'hello', name: myName }, true); netMsg('Connected. Waiting for the host to start…'); };
+      l.on.ready = () => { l.send({ t: 'hello', v: RH.NET_VERSION, name: myName }, true); netMsg('Connected. Waiting for the host to start…'); };
       l.join(code).catch((e) => l.close(e.message));
     }
     $('online').addEventListener('click', openOnline);

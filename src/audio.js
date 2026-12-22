@@ -134,12 +134,16 @@
       }
       tail.connect(this.out);
       const wet = Math.min(this.wet, MAX_WET);
+      let send = null;
       if (this.verb && wet > 0.001) {
-        const s = c.createGain();
-        s.gain.value = wet;
-        tail.connect(s); s.connect(this.verb);
+        send = c.createGain();
+        send.gain.value = wet;
+        tail.connect(send); send.connect(this.verb);
       }
-      return { g, t, dec: decay, end: t + attack + decay + 0.02 };
+      // done: for the source's onended. Unhooks the finished sound at once, rather than whenever the browser
+      // gets round to it: a long burst of fire makes hundreds of them.
+      const done = () => { tail.disconnect(); if (send) send.disconnect(); };
+      return { g, t, dec: decay, end: t + attack + decay + 0.02, done };
     }
 
     hiss(vol, decay, freq, type, pan, q, delay) {
@@ -154,6 +158,7 @@
       src.connect(f); f.connect(e.g);
       src.start(e.t, Math.random() * 0.4);
       src.stop(e.end);
+      src.onended = e.done;
       if (this.track) this.track.push(src);
     }
 
@@ -171,6 +176,7 @@
       } else o.connect(e.g);
       o.start(e.t);
       o.stop(e.end);
+      o.onended = e.done;
       if (this.track) this.track.push(o);
     }
 

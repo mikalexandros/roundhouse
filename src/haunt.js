@@ -28,6 +28,9 @@
       this.props = null;
       this.time = 0;
       this.box = box; this.cyl = cyl;
+      // The first few falling slates and the first handcar, made while the map loads and kept hidden till they are due.
+      for (let i = 0; i < 3; i++) this.slates.push(this.slateMesh());
+      if (arena.tracks && arena.tracks.length) this.carts.push(this.cartMesh());
     }
 
     additive(color, opacity) {

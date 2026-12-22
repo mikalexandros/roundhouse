@@ -163,11 +163,15 @@
       for (let i = 0; i < fighters.length; i++) {
         const f = fighters[i], p = game.players[i];
         const wear = !!(p && p.alive && p.jet > 0 && f && f.rec && f.rec.alive && !(p.veh >= 0));
-        if (!wear && !this.packs[i]) continue;
+        // Off the back it hangs nowhere, so it costs nothing until it is worn.
+        if (!wear) {
+          const k = this.packs[i];
+          if (k) { if (k.parent) { k.parent.remove(k.g); k.parent = null; } k.level = 0; }
+          continue;
+        }
         const k = this.pack(i), g = k.g;
         if (k.parent !== f.root) { if (k.parent) k.parent.remove(g); f.root.add(g); k.parent = f.root; }
-        g.visible = wear;
-        if (!wear) { k.level = 0; continue; }
+        g.visible = true;
         // On the back: behind the chest, along the torso frame (sim x fwd, y right, z up -> three x, z, y).
         const r = f.rec, F = r.torsoF, c = r.chest, root = f.root.position;
         const fx = F[0], ry = F[1], up = F[2];

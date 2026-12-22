@@ -4818,6 +4818,17 @@
       if (t < 67) return { p: hash(Math.floor(t * 12)) < (67 - t) / 4 ? 0.7 : 0.03, film: -1, t };
       return { p: 0, film: -1, t };
     }
+    // The film's own clock. A guest's match clock is nudged by every snapshot, a little back as often as forward, and
+    // a film that follows it shows a frame twice or steps back one. It runs on evenly and drifts towards the match
+    // clock, as the tide's does (src/tideview.js); only a real jump is followed at once.
+    filmClock(game, dt) {
+      let t = game.time || 0;
+      if (game.guest && !game.over && this.filmT !== undefined) {
+        const run = this.filmT + dt, off = t - run;
+        if (Math.abs(off) < 0.3) t = run + off * Math.min(1, dt * 3);
+      }
+      return (this.filmT = t);
+    }
     sync(game, time) {
       const THREE = this.THREE, dt = Math.min(0.1, Math.max(0, time - (this.lastT === undefined ? time : this.lastT)));
       this.lastT = time;
@@ -4855,8 +4866,9 @@
       if (this.neon2) this.neon2.glow.opacity = L * (Math.sin(time * 7.3) * Math.sin(time * 11.7) > 0.6 ? 0.15 : 0.95);
       // The film. With the tide on, the match clock is the film's clock and the breaker cannot stop it.
       const F = this.film, tint = F.tint;
-      if (game.tideOn && game.tideOn()) this.reel.seek(game.time || 0, true, this.filmStep);
-      else if (pw.film >= 0 && p > 0.4) this.reel.seek(pw.film, false, this.filmStep);
+      const now = game.time || 0, ft = this.filmClock(game, dt);
+      if (game.tideOn && game.tideOn()) this.reel.seek(ft, true, this.filmStep);
+      else if (pw.film >= 0 && p > 0.4) this.reel.seek(ft === now ? pw.film : Math.max(0, pw.film + ft - now), false, this.filmStep);
       else this.reel.dark();
       const lit = this.reel.lit, bright = (F.bright = this.reel.bright);
       F.mat.emissiveIntensity = lit ? 1.15 : 0;

@@ -282,6 +282,19 @@
       this.post = /[?&]nofx\b/.test(location.search) ? null : new Post(THREE, renderer);
       if (this.post && !this.post.ok) this.post = null;
       this.pickups = new Map();
+      // Guns and pickup models are made from a kit of their own, not a map's, so they outlast a change of map. The
+      // spare ones wait here: pickups by item (see takePickup), guns for the figures' hands by type (see rack), and
+      // the list of what is still to be made ready while the menu is up (see prewarm).
+      this.gear = RH.makeKit(THREE);
+      this.pickupPool = new Map();
+      this.gunPool = new Map();
+      this.rack = {
+        take: (type) => { const list = this.gunPool.get(type); return list && list.length ? list.pop() : RH.models.weapon(this.gear, type); },
+        give: (type, gun) => { const list = this.gunPool.get(type); if (list) list.push(gun); else this.gunPool.set(type, [gun]); },
+      };
+      this.warmList = null;
+      this.touches = [];
+      this.retired = [];
       this.buildWorld(arena);
       this.eyes = [0, 1, 2, 3].map((id) => this.makeEye(id));
       this.orbit = new THREE.PerspectiveCamera(50, 1.6, 0.2, 400);
@@ -358,21 +371,105 @@
       // The night ferry in the cinema: the screen breaking, the ship, the water (src/tideview.js).
       this.tide = RH.TideView && arena.theme === 'cinema' ? new RH.TideView(THREE, this.scene, this.world.kit, this.fx, arena, this.world) : null;
       this.pickups.clear();
-      // Pickup models made for this world's kit, kept for reuse (see takePickup), and the menu-time warm-up list.
-      this.pickupPool = new Map();
-      this.warmList = null;
-      // Every shader the world can show, the hidden effect pools included, compiled now while the map loads
-      // rather than in the middle of a fight the first time an effect appears.
+      // What the effects, the bones and the jetpacks would otherwise build the first time they are needed.
+      this.loose = [];
+      try {
+        this.loose.push(this.fx.warm());
+        if (this.boneView) for (let i = 0; i < 4; i++) this.boneView.figure(i);
+        if (this.jetView) for (let i = 0; i < 4; i++) this.jetView.pack(i);
+      } catch (err) { console.error(err); }
+      // Every shader the world can show, the hidden effect pools and the spare guns included, compiled now while the
+      // map loads rather than in the middle of a fight the first time an effect appears. The first frame then draws
+      // it all once (touchWorld).
       if (this.renderer) {
+        const bag = this.bagOf(this.spares());
+        this.scene.add(bag);
         try { this.renderer.compile(this.scene, new THREE.PerspectiveCamera()); } catch (err) { console.error(err); }
+        this.scene.remove(bag);
+        bag.clear();
+        this.fresh = true;
       }
+    }
+
+    // What this map's effects own but only hang in the scene while it is in use (see RH.shelve in src/fx.js).
+    shelved() {
+      const list = this.loose.concat(this.fx.shelved());
+      if (this.boneView) for (const f of this.boneView.figs) if (f) list.push(f.root);
+      if (this.jetView) for (const k of this.jetView.packs) if (k) list.push(k.g);
+      return list;
+    }
+    // All that, and one of each spare model.
+    spares() {
+      const list = this.shelved();
+      for (const pool of [this.pickupPool, this.gunPool]) for (const l of pool.values()) if (l.length) list.push(l[0].root || l[0]);
+      return list;
+    }
+    // Those of list that hang nowhere, gathered in a group.
+    bagOf(list) {
+      const bag = new this.THREE.Group();
+      for (const o of list) if (!o.parent) bag.add(o);
+      return bag;
+    }
+
+    // Draws scene once, a pixel or two in the corner, with everything in list shown (all of the scene when whole)
+    // whether or not it is hidden or in view, and puts it all back. A shader is only finished, and a texture or a
+    // buffer only sent to the card, when something is first drawn: done here, that wait never falls in a fight.
+    // The pane is cleared and drawn over straight after, so nothing of it is seen.
+    speck(scene, list, whole) {
+      const THREE = this.THREE, renderer = this.renderer, sm = renderer.shadowMap;
+      const cam = this.speckCam || (this.speckCam = new THREE.PerspectiveCamera(50, 1, 0.1, 1));
+      cam.position.set(0, -5000, 0);
+      const undo = [], balls = [], due = sm.needsUpdate, bypass = sm.bypassCache;
+      const bag = this.bagOf(list);
+      scene.add(bag);
+      const show = (o, hidden) => {
+        const was = o.visible;
+        // The lights stay exactly as they are: another count of them is another set of shaders.
+        if (o.isLight) { if (hidden && was) { undo.push(o, was, o.frustumCulled); o.visible = false; } } else if (!was || o.frustumCulled) { undo.push(o, was, o.frustumCulled); o.visible = true; o.frustumCulled = false; }
+        // Drawing measures whatever has not been measured yet; a mesh that is filled in later must be measured then.
+        if (o.geometry && o.geometry.boundingSphere === null) balls.push(o.geometry);
+        if (o.boundingSphere === null) balls.push(o);
+        for (const c of o.children) show(c, hidden || !was);
+      };
+      try {
+        if (whole) show(scene, false); else for (const o of list) show(o, false);
+        // The whole world goes through the shadow pass too, the plain way; one model alone leaves the shadows be.
+        sm.needsUpdate = !!whole;
+        if (whole) sm.bypassCache = true;
+        renderer.setScissorTest(true);
+        renderer.setViewport(0, 0, 2, 2);
+        renderer.setScissor(0, 0, 2, 2);
+        renderer.render(scene, cam);
+      } catch (err) { console.error(err); }
+      for (let i = 0; i < undo.length; i += 3) { undo[i].visible = undo[i + 1]; undo[i].frustumCulled = undo[i + 2]; }
+      for (const o of balls) o.boundingSphere = null;
+      if (whole) sm.bypassCache = bypass;
+      sm.needsUpdate = whole ? true : due;
+      scene.remove(bag);
+      bag.clear();
+    }
+
+    // The first frame of a map: all of it once, the guns in hand under its light, and the aiming overlay.
+    touchWorld() {
+      this.fresh = false;
+      this.speck(this.scene, this.spares(), true);
+      for (const eye of this.eyes) if (Object.keys(eye.guns).length) this.touchHands(eye, Object.values(eye.guns));
+      this.renderer.render(this.overlayScene, this.overlayCam);
+    }
+    touchHands(eye, guns) {
+      this.makeBrass(eye);
+      // Both the brass and the hull paint, on whichever cases happen to be there.
+      const [a, b] = eye.brass, was = [a.m.material, b.m.material];
+      a.m.material = a.brassMat; b.m.material = b.hullMat;
+      this.speck(eye.vm, [...guns, eye.flash, eye.charge, a.m, b.m], false);
+      a.m.material = was[0]; b.m.material = was[1];
     }
 
     // A pickup model for item: one put back earlier if there is one (building a gun can take a tenth of a second,
     // which showed as a hitch whenever a spot rolled a new one), else a new one.
     takePickup(item) {
       const list = this.pickupPool.get(item);
-      const p = list && list.length ? list.pop() : RH.models.pickup(this.world.kit, item);
+      const p = list && list.length ? list.pop() : RH.models.pickup(this.gear, item);
       p.item = item;
       p.spin.rotation.set(0, 0, 0);
       p.spin.position.y = 0.72;
@@ -385,52 +482,79 @@
       list.push(p);
     }
 
-    // While the menu is up: build, one per frame, the guns the local player can hold and two pickup models of
-    // every item, and compile their shaders, so none of that work lands mid-match.
+    // While the menu is up: make ready, one per frame, every gun for the player's own hands, two pickup models of every
+    // item and two spares of each gun that moves inside for the figures' hands (the plain ones are quick copies), so
+    // none of that work lands mid-match. It is done once: all of it outlasts a change of map.
     prewarm() {
       if (!this.warmList) {
         this.warmList = [];
         // The three cuts of clothes, so the random character a player is dealt never has to be sculpted mid-match.
         for (const k of [0, 1, 2]) this.warmList.push(['kind', k]);
-        const eye = this.eyes && this.eyes[0];
-        if (eye) for (const type of ['pistol', 'smg', 'ar', 'shotgun', 'rifle', 'launcher', 'ray', 'knol', 'stay', 'bottle', 'boogie', 'yeet', 'bone', 'meeuw']) this.warmList.push(['hand', type]);
+        for (const type of Object.keys(RECOIL)) this.warmList.push(['hand', type]);
         for (const item of Object.keys(RH.LABEL || {})) this.warmList.push(['pickup', item], ['pickup', item]);
+        for (const type of Object.keys(RECOIL)) this.warmList.push(['spare', type], ['spare', type]);
       }
       const job = this.warmList.shift();
-      if (!job) return;
+      // Everything is made: draw each once (see speck), the shaders have had time to finish by now.
+      if (!job) { const t = this.touches.shift(); if (t) this.touch([t]); return; }
       const THREE = this.THREE;
       try {
         if (job[0] === 'kind') {
           RH.body.buildPieces(THREE, job[1]);
         } else if (job[0] === 'hand') {
-          const eye = this.eyes[0], type = job[1];
-          if (eye.guns[type]) return;
-          eye.guns[type] = this.handGun(eye, type);
-          eye.guns[type].visible = false;
-          eye.rig.add(eye.guns[type]);
+          const type = job[1];
+          // Whichever seat has it will do (see equip).
+          if (this.eyes.some((e) => e.guns[type])) return;
+          const eye = this.eyes[0], g = (eye.guns[type] = this.handGun(eye, type));
+          g.visible = false;
+          eye.rig.add(g);
           this.renderer.compile(eye.vm, eye.camera);
+          this.touches.push(g);
         } else {
-          const item = job[1], list = this.pickupPool.get(item) || [];
+          const pick = job[0] === 'pickup', pool = pick ? this.pickupPool : this.gunPool, list = pool.get(job[1]) || [];
           if (list.length >= 2) return;
-          const p = RH.models.pickup(this.world.kit, item);
-          p.item = item;
+          const p = pick ? RH.models.pickup(this.gear, job[1]) : RH.models.weapon(this.gear, job[1]), root = pick ? p.root : p;
+          if (!pick && !p.userData.tick && !p.userData.animate) return;
+          if (pick) p.item = job[1];
           const tmp = new THREE.Scene();
-          tmp.add(p.root);
+          tmp.add(root);
           this.renderer.compile(tmp, new THREE.PerspectiveCamera(), this.scene);
-          tmp.remove(p.root);
+          tmp.remove(root);
           list.push(p);
-          this.pickupPool.set(item, list);
+          pool.set(job[1], list);
+          this.touches.push(root);
         }
       } catch (err) { console.error(err); }
+    }
+    // Draws the given models once: a gun in hand in its own little scene, the rest in the world.
+    touch(list) {
+      const world = [];
+      for (const o of list) {
+        const eye = this.eyes.find((e) => o.parent === e.rig);
+        if (eye) this.touchHands(eye, [o]);
+        else if (!o.userData.limbs) world.push(o);
+      }
+      if (world.length) this.speck(this.scene, world, false);
+    }
+    // On the start screen (set by game.js). Leaving it for a match finishes what prewarm had left, up to a couple of
+    // seconds, behind the card that is up at that moment.
+    get showcase() { return !!this.onShow; }
+    set showcase(on) {
+      if (this.onShow && !on) {
+        const t0 = performance.now();
+        while ((!this.warmList || this.warmList.length) && performance.now() - t0 < 2500) this.prewarm();
+      }
+      this.onShow = !!on;
     }
 
     // Makes sure there are fighters for the first n players (2 to 4).
     seat(n) {
       n = Math.min(4, n | 0);
       while (this.fighters.length < n) {
-        const f = RH.models.fighter(this.world.kit, this.fighters.length);
+        const f = RH.models.fighter(this.world.kit, this.fighters.length, undefined, this.rack);
         this.scene.add(f.root);
         this.fighters.push(f);
+        this.touches.push(f.root);
       }
       this.seated = this.fighters.length;
     }
@@ -441,13 +565,27 @@
       for (let i = 0; i < n && i < this.fighters.length; i++) {
         const kind = chars[i] | 0, old = this.fighters[i];
         if (old.kind === kind) continue;
-        const f = RH.models.fighter(this.world.kit, i, kind);
+        const f = RH.models.fighter(this.world.kit, i, kind, this.rack);
         f.root.visible = old.root.visible;
         this.scene.remove(old.root);
-        if (old.body && old.body.material) old.body.material.dispose();
+        old.stow();
+        // Freed a frame later, once the new body has been drawn: with two players this was the last body using the
+        // shader, which was then built all over again.
+        this.retired.push(old);
         this.scene.add(f.root);
         this.fighters[i] = f;
+        this.touches = this.touches.filter((o) => o !== old.root);
+        this.touches.push(f.root);
       }
+    }
+
+    // Frees the figures cast() took off, once their replacements have been drawn.
+    retire() {
+      for (const old of this.retired) {
+        if (old.body && old.body.material) old.body.material.dispose();
+        if (old.skeleton && old.skeleton.dispose) old.skeleton.dispose();
+      }
+      this.retired.length = 0;
     }
 
     // The player nearest to p among the others, the living first; null when alone.
@@ -471,10 +609,18 @@
       return n;
     }
 
-    // Changes map on the same renderer. Eyes and the guns in hand are kept; the guns still
-    // hold materials from the first world's kit, which is fine because nothing here frees them.
+    // Changes map on the same renderer. Eyes, the guns in hand and the spare models are kept.
     setArena(arena) {
       if (arena === this.arena) return;
+      // Pickups and the figures' guns go back to their pools first, out of reach of the clearing below.
+      for (const p of this.pickups.values()) this.dropPickup(p);
+      this.pickups.clear();
+      for (const f of this.fighters) f.stow();
+      this.retire();
+      for (const f of this.fighters) if (f.skeleton && f.skeleton.dispose) f.skeleton.dispose();
+      // The loose things this map's effects made go with it.
+      for (const o of this.shelved()) if (!o.parent) this.scene.add(o);
+      this.touches = this.touches.filter((o) => !this.fighters.some((f) => f.root === o));
       const keep = new Set();
       const mark = (o) => {
         if (o.geometry) keep.add(o.geometry);
@@ -607,7 +753,23 @@
     // Puts a gun in the hands (made once per type and kept).
     equip(eye, type) {
       if (eye.type) eye.guns[eye.type].visible = false;
-      if (!eye.guns[type]) { eye.guns[type] = this.handGun(eye, type); eye.rig.add(eye.guns[type]); }
+      if (!eye.guns[type]) {
+        // The seat online decides whose sleeves these are: a gun made ready for another seat changes hands.
+        const other = this.eyes.find((e) => e !== eye && e.guns[type]);
+        let gun = null;
+        if (other) {
+          const g = other.guns[type];
+          gun = g.userData.gun;
+          other.rig.remove(g);
+          g.remove(gun);
+          g.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+          delete other.guns[type];
+          if (other.type === type) other.type = null;
+        }
+        eye.guns[type] = this.handGun(eye, type, gun);
+        eye.rig.add(eye.guns[type]);
+      }
+      this.makeBrass(eye);
       eye.guns[type].visible = true;
       eye.type = type;
       eye.raise = 0;
@@ -618,13 +780,13 @@
       eye.cp.w = eye.cyw.w = 14 + r.w * 0.35;
     }
 
-    // Weapon plus the two forearms holding it.
-    handGun(eye, type) {
-      const THREE = this.THREE, kit = this.world.kit;
+    // Weapon plus the two forearms holding it. ready: the gun itself, when there is one already.
+    handGun(eye, type, ready) {
+      const THREE = this.THREE, kit = this.gear;
       const team = RH.TEAM[eye.id];
       const coat = kit.flat(new THREE.Color(team.coat).getHex(), 0x100604), glove = kit.flat(0x2e2117, 0x080503), trim = kit.glow(new THREE.Color(team.main).getHex());
       const group = new THREE.Group();
-      const gun = RH.models.weapon(kit, type);
+      const gun = ready || RH.models.weapon(kit, type);
       // Guns are drawn smaller in hand so they do not fill the view.
       const size = { pistol: 0.86, smg: 0.74, ar: 0.72, shotgun: 0.74, rifle: 0.7, launcher: 0.68, ray: 0.66, knol: 0.58, stay: 0.86, bottle: 0.9, boogie: 0.9, yeet: 0.64, bone: 0.72, meeuw: 0.56 }[type] || 0.74;
       gun.scale.setScalar(size);
@@ -662,6 +824,7 @@
       group.userData.sight = gun.userData.sight * size;
       group.userData.animate = gun.userData.animate;
       group.userData.tick = gun.userData.tick;
+      group.userData.gun = gun;
       group.userData.limbs = limbs;
       group.userData.main = main;
       group.userData.support = support;
@@ -1266,20 +1429,7 @@
     // Brass cases flung out of the gun in your own hands: a tiny pool per eye in the gun scene,
     // each one tumbling out to the right and dropping out of the picture.
     ejectBrass(eye, vt, gun, a) {
-      const THREE = this.THREE;
-      if (!eye.brass) {
-        const geo = new THREE.CylinderGeometry(0.0042, 0.0042, 0.019, 8);
-        const mat = new THREE.MeshStandardMaterial({ color: 0xd8a848, metalness: 0.45, roughness: 0.35, emissive: 0x3a2408 });
-        const hull = new THREE.MeshStandardMaterial({ color: 0x9a2018, metalness: 0.2, roughness: 0.5, emissive: 0x1a0402 });
-        eye.brass = [];
-        for (let i = 0; i < 6; i++) {
-          const m = new THREE.Mesh(geo, mat);
-          m.visible = false;
-          m.frustumCulled = false;
-          eye.vm.add(m);
-          eye.brass.push({ m, t: 9, vx: 0, vy: 0, vz: 0, sx: 0, sy: 0, sz: 0, brassMat: mat, hullMat: hull });
-        }
-      }
+      this.makeBrass(eye);
       const s = eye.brass.reduce((o, q) => (q.t > o.t ? q : o));
       const k = BRASS[vt];
       const m = s.m;
@@ -1294,6 +1444,22 @@
       s.sx = 14 + Math.random() * 10; s.sy = Math.random() * 8 - 4; s.sz = 18 + Math.random() * 12;
       s.t = 0;
       m.visible = true;
+    }
+
+    makeBrass(eye) {
+      if (eye.brass) return;
+      const THREE = this.THREE;
+      const geo = new THREE.CylinderGeometry(0.0042, 0.0042, 0.019, 8);
+      const mat = new THREE.MeshStandardMaterial({ color: 0xd8a848, metalness: 0.45, roughness: 0.35, emissive: 0x3a2408 });
+      const hull = new THREE.MeshStandardMaterial({ color: 0x9a2018, metalness: 0.2, roughness: 0.5, emissive: 0x1a0402 });
+      eye.brass = [];
+      for (let i = 0; i < 6; i++) {
+        const m = new THREE.Mesh(geo, mat);
+        m.visible = false;
+        m.frustumCulled = false;
+        eye.vm.add(m);
+        eye.brass.push({ m, t: 9, vx: 0, vy: 0, vz: 0, sx: 0, sy: 0, sz: 0, brassMat: mat, hullMat: hull });
+      }
     }
 
     stepBrass(eye, dt) {
@@ -1409,7 +1575,7 @@
       const renderer = this.renderer, M = RH.M;
       this.time += dt;
       this.adapt(ids.length);
-      if (this.showcase) this.prewarm();
+      if (this.retired.length) this.retire();
       const count = game.players.length;
       this.seat(count);
       if (game.chars) this.cast(game.chars, count);
@@ -1454,6 +1620,11 @@
       this.drawHitboxes(game);
       this.syncPickups(game, dt);
 
+      // Before the pane is cleared: a new map drawn once in full, then in the menu one spare model a frame. A frame
+      // that did such work says nothing about how fast the machine is, so adapt() leaves it out.
+      if (this.fresh) { this.touchWorld(); this.quality.last = 0; }
+      else if (this.showcase) { if (!this.warmList || this.warmList.length || this.touches.length) this.quality.last = 0; this.prewarm(); }
+      else if (this.touches.length) { this.touch(this.touches.splice(0)); this.quality.last = 0; }
       renderer.setScissorTest(true);
       if (this.fly) {
         const f = this.fly, cam = this.flyCam;

@@ -208,15 +208,14 @@
   P.petPack = function () {
     return (this.pets || []).map((d) => [d.id, d.owner, r2(d.x), r2(d.y), r2(d.z), r2(d.vx), r2(d.vy), r2(d.vz), r2(d.yaw), d.state, r2(d.t), d.target, r2(d.lungeT), r2(d.run)]);
   };
+  // A dog keeps its object from one snapshot to the next; between them src/networld.js moves it (t0: its clock as reported).
   P.petUnpack = function (a) {
-    this.pets = a.map((o) => ({ id: o[0], owner: o[1], x: o[2], y: o[3], z: o[4], vx: o[5], vy: o[6], vz: o[7], yaw: o[8], state: o[9], t: o[10], target: o[11], lungeT: o[12], run: o[13] }));
-  };
-  // Between snapshots the guest carries the dogs along.
-  P.petAdvance = function (dt) {
-    for (const d of this.pets || []) {
-      d.x += d.vx * dt; d.y += d.vy * dt; d.t -= dt; d.run += RH.hypot(d.vx, d.vy) * dt;
-      if (d.state === 2) { d.vz -= G * dt; d.z = Math.max(0, d.z + d.vz * dt); d.lungeT += dt; }
-    }
+    const old = this.pets || [];
+    this.pets = a.map((o) => {
+      const d = old.find((q) => q.id === o[0]) || { id: o[0] };
+      d.owner = o[1]; d.x = o[2]; d.y = o[3]; d.z = o[4]; d.vx = o[5]; d.vy = o[6]; d.vz = o[7]; d.yaw = o[8]; d.state = o[9]; d.t = d.t0 = o[10]; d.target = o[11]; d.lungeT = o[12]; d.run = o[13];
+      return d;
+    });
   };
 
   RH.SMILE = SMILE;

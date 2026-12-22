@@ -1317,6 +1317,8 @@ normal = bumpRH(-vViewPosition, normal, vec2(dFdx(bumpRHh), dFdy(bumpRHh)), face
 totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     };
     mat.customProgramCacheKey = () => 'rhbody';
+    // Its own two pictures go when it goes.
+    mat.addEventListener('dispose', () => { detail.dispose(); face.dispose(); });
     return mat;
   }
 
@@ -1378,7 +1380,9 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     const rec = RH.skeleton.create();
     const raw = {}, d = { phase: 0, breathe: Math.random() * 6 };
     const st = { walk: null, feetYaw: null, turning: false, ground: true, vz: 0, fwd: 0, side: 0, squat: 0, squatV: 0, fp: 0, fpV: 0, fr: 0, frV: 0, fy: 0, fyV: 0, init: false };
-    const guns = {};
+    // had: every kind of gun this body has held; again: whether it held one like the present one before.
+    const guns = {}, had = {};
+    let again = false;
     const model = {
       root, body, bones, skeleton: skel, hold, guns, shadow, type: null, dead: 0, rec, kind, drv: d,
       stats: { tris: G.tris, verts: G.verts, ms: G.ms, parts: G.parts },
@@ -1387,10 +1391,23 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
 
     model.equip = (type) => {
       if (model.type === type) return;
-      if (model.type) guns[model.type].visible = false;
+      if (opts.stow) model.stow();
+      else if (model.type) guns[model.type].visible = false;
       if (!guns[type]) { guns[type] = opts.weapon(kit, type); hold.add(guns[type]); }
       guns[type].visible = true;
       model.type = type;
+      again = !!had[type];
+      had[type] = true;
+    };
+    // Hands the gun back to the shared rack (src/view.js), for the next fighter who draws one of its kind.
+    model.stow = () => {
+      const t = model.type;
+      if (!t || !opts.stow) return;
+      const g = guns[t];
+      hold.remove(g);
+      delete guns[t];
+      model.type = null;
+      opts.stow(t, g);
     };
 
     // Hits: the torso and head snap away along the shot.
@@ -1519,7 +1536,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       // The loot guns animate themselves from the same state the first-person view uses.
       if (held.userData.tick) {
         const w = RH.WEAPONS[model.type];
-        const ts = st.tick || (st.tick = {});
+        const ts = st.tick || (st.tick = { who: model });
+        ts.again = again;
         ts.time = (st.clock = (st.clock || 0) + dt);
         // Shots are timed against this body's own clock: a new shot restarts it.
         if (p.shotAt !== st.lastShotAt) { st.lastShotAt = p.shotAt; st.shotClock = ts.time; }
@@ -1586,6 +1604,10 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       d.air += (raw.air - d.air) * ease(raw.air ? 9 : 18);
       d.jet = (d.jet || 0) + ((raw.jet || 0) - (d.jet || 0)) * ease(raw.jet ? 7 : 4);
       d.jetT = raw.jetT;
+      // Swimming: over into it and out of it smoothly; the stroke keeps the sim's, treading water has a clock of its own.
+      d.swim = (d.swim || 0) + ((raw.swim || 0) - (d.swim || 0)) * ease(raw.swim ? 6 : 9);
+      d.swimT = raw.swimT || 0;
+      d.treadT = (d.treadT || 0) + dt;
       // Dash: snaps in, eases out, so the lean and crouch never pop.
       st.dash += (raw.dash - st.dash) * ease(raw.dash > st.dash ? 30 : 7);
       d.dash = st.dash;

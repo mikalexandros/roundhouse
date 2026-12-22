@@ -596,7 +596,10 @@
     constructor(fx) {
       this.fx = fx; this.THREE = fx.THREE; this.scene = fx.scene; this.kit = fx.kit;
       this.dogs = new Map();
+      // Dogs built and not in the world now: the next one to appear is one of these.
+      this.kennel = [];
     }
+    whelp() { return build(this.kit, { light: true }); }
     update(game, dt) {
       const fx = this.fx, seen = new Set();
       for (const e of game.events) {
@@ -620,13 +623,13 @@
         seen.add(d.id);
         let v = this.dogs.get(d.id);
         if (!v) {
-          v = { root: build(this.kit, { light: true }), run: d.run || 0, yaw: d.yaw, x: d.x, y: d.y, z: d.z };
+          v = { root: this.kennel.pop() || this.whelp(), run: d.run || 0, yaw: d.yaw, x: d.x, y: d.y, z: d.z };
           this.scene.add(v.root);
           this.dogs.set(d.id, v);
         }
-        // Smoothed between steps and snapshots.
-        const k = Math.min(1, dt * 18);
-        v.x += (d.x - v.x) * k; v.y += (d.y - v.y) * k; v.z += (d.z - v.z) * Math.min(1, dt * 30);
+        // Smoothed between steps; a guest's dogs come smooth already (src/networld.js), a second time would only trail.
+        const k = game.guest ? 1 : Math.min(1, dt * 18);
+        v.x += (d.x - v.x) * k; v.y += (d.y - v.y) * k; v.z += (d.z - v.z) * (game.guest ? 1 : Math.min(1, dt * 30));
         v.yaw += RH.wrapAngle(d.yaw - v.yaw) * Math.min(1, dt * 12);
         v.root.position.set(v.x * M, v.z * M, v.y * M);
         v.root.rotation.y = -v.yaw;
@@ -638,7 +641,7 @@
         v.root.userData.pose(dt, { speed: d.state === 2 ? 0 : speed, leap: leap > 0 ? Math.max(0.05, leap) : 0, run: v.run, open: d.target >= 0 ? 0.35 : 0.15 });
         if (Math.random() < dt * 6) fx.glows.add(v.x * M + rnd(-0.2, 0.2), v.z * M + rnd(0.3, 0.8), v.y * M + rnd(-0.2, 0.2), 0, rnd(0.1, 0.4), 0, { color: 0xff4010, size: 0.03, end: 0.005, life: 0.8 });
       }
-      for (const [id, v] of this.dogs) if (!seen.has(id)) { this.scene.remove(v.root); this.dogs.delete(id); }
+      for (const [id, v] of this.dogs) if (!seen.has(id)) { this.scene.remove(v.root); this.kennel.push(v.root); this.dogs.delete(id); }
     }
   }
 
@@ -896,6 +899,19 @@
       orig.call(this, game, dt);
       if (this.kit) (this.smileFx || (this.smileFx = new SmileFx(this))).update(game, dt);
     };
+    // Two dogs are built with the map, and drawn once with everything else that is put away (View.touchWorld).
+    const warm = F.warm, shelved = F.shelved;
+    if (warm && shelved) {
+      F.warm = function () {
+        const bits = warm.call(this);
+        if (this.kit) {
+          if (!this.smileFx) this.smileFx = new SmileFx(this);
+          while (this.smileFx.kennel.length < 2) this.smileFx.kennel.push(this.smileFx.whelp());
+        }
+        return bits;
+      };
+      F.shelved = function () { return shelved.call(this).concat(this.smileFx ? this.smileFx.kennel : []); };
+    }
   }
 
   // ---------- sound ----------

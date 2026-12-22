@@ -9,6 +9,10 @@
     return e;
   };
   const text = (node, value) => { if (node.textContent !== String(value)) node.textContent = value; };
+  // A style or a custom property, written only when it is not what the node already has: most of the read-outs stand
+  // still most frames, and every write makes the browser go over the styles again.
+  const css = (node, key, value) => { const v = String(value); if (node.style[key] !== v) node.style[key] = v; };
+  const vary = (node, key, value) => { if (node.style.getPropertyValue(key) !== value) node.style.setProperty(key, value); };
 
   // Styles for the combat read-outs (hit marks, kill feed, ammo warning, reload bar).
   // Kept here so the page's own sheet stays as it is; uses the page's fonts and colours.
@@ -476,17 +480,17 @@
         const type = game.weaponOf(me), w = RH.WEAPONS[type];
         const hp = Math.ceil(me.hp);
         text(pane.hpn, hp);
-        pane.bar.style.width = hp + '%';
+        css(pane.bar, 'width', hp + '%');
         pane.node.classList.toggle('low', hp <= 35 && me.alive);
-        pane.dash.style.width = Math.round((1 - me.dashCd / RH.DASH_COOLDOWN) * 100) + '%';
+        css(pane.dash, 'width', Math.round((1 - me.dashCd / RH.DASH_COOLDOWN) * 100) + '%');
         const power = type === 'knol';
         const wait = me.blastCool > 0 ? Math.ceil(me.blastCool) + 's' : 'Ready';
         // The Yaraskyeet's long wait between its two shots shows as a countdown.
         const yeetWait = type === 'yeet' && me.cool > 0.05 ? Math.ceil(me.cool) + 's' : '';
         text(pane.count, power ? wait : yeetWait || (me.weapon ? me.weapon.mag : me.pistolMag));
         // Blinded: white that holds, then fades over the last second and a half.
-        pane.blind.style.opacity = me.alive && me.blind > 0 ? Math.min(1, me.blind / 1.5).toFixed(3) : 0;
-        pane.stun.style.opacity = me.alive && me.stun > 0 ? Math.min(1, me.stun / 0.2).toFixed(2) : 0;
+        css(pane.blind, 'opacity', me.alive && me.blind > 0 ? Math.min(1, me.blind / 1.5).toFixed(3) : 0);
+        css(pane.stun, 'opacity', me.alive && me.stun > 0 ? Math.min(1, me.stun / 0.2).toFixed(2) : 0);
         const dancing = me.alive && me.dance > 0;
         if (dancing) {
           const NE = ['255,43,214', '41,240,255', '157,255,46', '255,232,58', '138,75,255'];
@@ -531,8 +535,9 @@
           const name = t === 'knol' ? 'Knol' : RH.WEAPONS[t].name;
           text(s.name, name);
           const full = t === 'knol' ? 1 - me.blastCool / me.blastTotal : wp ? wp.ammo / RH.WEAPONS[t].ammo : 1;
-          s.fill.style.width = (RH.clamp(full, 0, 1) * 100).toFixed(0) + '%';
-          s.d.style.color = me.active === i ? '' : RH.ITEM_COLOR[t] ? RH.ITEM_COLOR[t] + 'aa' : '';
+          css(s.fill, 'width', (RH.clamp(full, 0, 1) * 100).toFixed(0) + '%');
+          const col = me.active === i ? '' : RH.ITEM_COLOR[t] ? RH.ITEM_COLOR[t] + 'aa' : '';
+          if (s.col !== col) { s.col = col; s.d.style.color = col; }
           s.d.classList.toggle('on', me.active === i);
         });
         pane.boost.classList.toggle('on', !!(me.alive && me.boost > 0));
@@ -542,7 +547,7 @@
         if (jetOn) {
           const left = Math.ceil(me.jet);
           if (pane.jetLeft !== left) { pane.jetLeft = left; pane.jetTxt.textContent = `Jetpack ${left}s`; }
-          pane.jetFill.style.width = (RH.clamp(me.jet / (RH.JET_FUEL || 30), 0, 1) * 100).toFixed(1) + '%';
+          css(pane.jetFill, 'width', (RH.clamp(me.jet / (RH.JET_FUEL || 30), 0, 1) * 100).toFixed(1) + '%');
         }
         this.breath(pane, game, me, dt);
         if (me.switchAt !== pane.lastSwitch) {
@@ -554,7 +559,7 @@
 
         pane.hurt = Math.max(0, pane.hurt - dt * 1.5);
         const low = me.alive && me.hp < 40 ? (40 - me.hp) / 60 : 0;
-        pane.vig.style.opacity = me.alive ? Math.min(1, pane.hurt * 0.9 + low) : 0.75;
+        css(pane.vig, 'opacity', me.alive ? Math.min(1, pane.hurt * 0.9 + low) : 0.75);
 
         // The gap shows how far a shot can stray from the middle right now.
         const eye = view.eyes[pane.id];
@@ -568,19 +573,19 @@
         const reloading = me.reload > 0;
         const charging = me.charge > 0;
         const recharging = power && me.blastCool > 0;
-        pane.cross.style.setProperty('--gap', gap.toFixed(1) + 'px');
+        vary(pane.cross, '--gap', gap.toFixed(1) + 'px');
         const ring = reloading ? 1 - me.reload / w.reload : charging ? me.charge / w.charge : recharging ? 1 - me.blastCool / me.blastTotal : 0;
-        pane.cross.style.setProperty('--charge', (ring * 100).toFixed(0) + '%');
-        pane.cross.style.setProperty('--tint', power ? '#ff3a2a' : charging ? '#c6ff4f' : '#f6f0da');
+        vary(pane.cross, '--charge', (ring * 100).toFixed(0) + '%');
+        vary(pane.cross, '--tint', power ? '#ff3a2a' : charging ? '#c6ff4f' : '#f6f0da');
         pane.cross.classList.toggle('charging', reloading || charging || recharging);
         pane.cross.classList.toggle('ads', aiming);
         pane.cross.classList.toggle('power', power);
-        pane.scope.style.opacity = me.alive ? Math.min(1, (eye.scopeZ || 0) * 1.25).toFixed(3) : 0;
+        css(pane.scope, 'opacity', me.alive ? Math.min(1, (eye.scopeZ || 0) * 1.25).toFixed(3) : 0);
         pane.node.classList.toggle('scoped', eye.scoped && me.alive);
         // Hit marks pop in a little large, settle, and fade out at the end.
         pane.markT = Math.max(0, pane.markT - dt);
         const mk = pane.markDur > 0 ? pane.markT / pane.markDur : 0;
-        pane.mark.style.opacity = pane.markT > 0 ? Math.min(1, mk * 4).toFixed(2) : 0;
+        css(pane.mark, 'opacity', pane.markT > 0 ? Math.min(1, mk * 4).toFixed(2) : 0);
         const pop = pane.markKind === 'kill' ? 0.45 : pane.markKind === 'head' ? 0.35 : 0.22;
         pane.mark.style.transform = `scale(${(1 + pop * Math.pow(mk, 3)).toFixed(3)})`;
         pane.hot = Math.max(0, pane.hot - dt);
@@ -608,7 +613,7 @@
         pane.ammo.classList.toggle('lowammo', lowAmmo && mag > 0);
         pane.ammo.classList.toggle('empty', lowAmmo && mag <= 0);
         pane.ammo.classList.toggle('reloading', reloading && !!w.reload);
-        if (reloading && w.reload) pane.reloadBar.style.width = (RH.clamp(1 - me.reload / w.reload, 0, 1) * 100).toFixed(1) + '%';
+        if (reloading && w.reload) css(pane.reloadBar, 'width', (RH.clamp(1 - me.reload / w.reload, 0, 1) * 100).toFixed(1) + '%');
 
         const cam = view.eyes[pane.id].camera;
         for (let i = pane.numbers.length - 1; i >= 0; i--) {
@@ -624,7 +629,7 @@
         // Banner: deaths and kills, then the countdown back.
         pane.bannerT = Math.max(0, pane.bannerT - dt);
         const showBanner = pane.bannerT > 0 || !me.alive;
-        pane.banner.style.opacity = showBanner ? 1 : 0;
+        css(pane.banner, 'opacity', showBanner ? 1 : 0);
         if (!me.alive && pane.bannerT <= 0.8 && !game.over) {
           text(pane.bannerTop, Math.max(1, Math.ceil(me.respawn)));
           text(pane.bannerSub, 'Back in');
@@ -647,7 +652,7 @@
         }
         if (!prompt && this.arena.turntable && game.turntable.state !== 'idle' && RH.hypot(me.x, me.y) < this.arena.turntable.radius + 70) prompt = 'Table turning';
         text(pane.prompt, prompt);
-        pane.prompt.style.opacity = prompt ? 1 : 0;
+        css(pane.prompt, 'opacity', prompt ? 1 : 0);
 
         this.plan(pane, game, me);
       }
@@ -667,7 +672,7 @@
         });
       }
       const dark = low ? 1 - air / 3.2 : 0;
-      pane.cold.style.opacity = (dark * (0.8 + 0.2 * Math.sin(game.time * 7))).toFixed(2);
+      css(pane.cold, 'opacity', (dark * (0.8 + 0.2 * Math.sin(game.time * 7))).toFixed(2));
       if (me.alive && me.swim && !pane.swimTold) { pane.swimTold = true; pane.swimTip = 4.5; }
       pane.swimTip = Math.max(0, pane.swimTip - dt);
     }
