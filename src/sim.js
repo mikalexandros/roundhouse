@@ -39,16 +39,19 @@
     // adds an A to the cry, up to fifteen seconds. Let go and the cry flies out as letters, KAAAAH!!, and the
     // more A's the harder (and bigger) it hits. A miss lies on the floor flapping for a while. Rare.
     meeuw:    { name: 'Karel', dmg: 21.85, rate: 0.5, speed: 3100, pellets: 1, ammo: 6, life: 2.4, kick: 1.6, value: 4.3, ideal: 520, hold: 15, gravity: 100, hip: 0.006, aim: 0.002, move: 0.02, bloom: 0, punch: 0.05, drift: 0.008, zoom: 0.78, adsTime: 0.16, adsMove: 0.6, head: 1.4, draw: 0.55 },
+    // Die Groene: spits a glob of slime. A hit that does not kill melts the target into goo for 8 s: small, helpless
+    // and very slow. Shots at the goo mostly soak in, but knock lumps off it that burn whoever they touch (src/groene.js).
+    groen:    { name: 'Die Groene', dmg: 16, rate: 1.05, semi: true, speed: 2600, pellets: 1, ammo: 6, life: 1.5, kick: 1.7, value: 4.5, ideal: 420, goo: 8, fat: 6, gravity: 260, hip: 0.01, aim: 0.0025, move: 0.018, bloom: 0, punch: 0.05, drift: 0.008, zoom: 0.78, adsTime: 0.16, adsMove: 0.75, head: 1.3, draw: 0.6 },
     knol:     { name: 'Knol-powerblast', dmg: 74, rate: 8, hitRate: 5, speed: 2300, pellets: 1, ammo: Infinity, life: 1.8, kick: 4.6, value: 5, ideal: 420, rocket: true, charge: 0.45, splash: 70, radius: 160, hip: 0.006, aim: 0, move: 0.01, bloom: 0, punch: 0.17, drift: 0.02, zoom: 0.7, adsTime: 0.2, adsMove: 0.65 },
   };
-  const RESPAWN = { jetpack: 26, smg: 9, ar: 11, shotgun: 11, rifle: 14, launcher: 22, ray: 30, medkit: 16, knol: 20, stay: 30, bottle: 14, yeet: 34, boogie: 18, bone: 48, meeuw: 28, smile: 36, boots: 20 };
+  const RESPAWN = { jetpack: 26, smg: 9, ar: 11, shotgun: 11, rifle: 14, launcher: 22, ray: 30, medkit: 16, knol: 20, stay: 30, bottle: 14, yeet: 34, boogie: 18, bone: 48, meeuw: 28, groen: 32, smile: 36, boots: 20 };
   // Which gun lies on a weapon spot is decided by the match's loot rotation (src/rotation.js): a roster
   // drawn per match, mirrored spots stocked alike, guns that stay put for a few refills and then move on.
   // LOOT stays as the rough overall weights, for anyone reading them.
-  const LOOT = [['smg', 24], ['ar', 20], ['shotgun', 20], ['rifle', 15], ['launcher', 10], ['bottle', 12], ['boogie', 8], ['ray', 7], ['stay', 4], ['bone', 3], ['meeuw', 4], ['yeet', 3], ['smile', 3], ['boots', 8], ['jetpack', 6]];
+  const LOOT = [['smg', 24], ['ar', 20], ['shotgun', 20], ['rifle', 15], ['launcher', 10], ['bottle', 12], ['boogie', 8], ['ray', 7], ['stay', 4], ['bone', 3], ['meeuw', 4], ['groen', 4], ['yeet', 3], ['smile', 3], ['boots', 8], ['jetpack', 6]];
   // Sky spots: loot on high tops (wall heads, roofs, wagons) that takes the Spring Boots or a jetpack to
   // reach. They hold the strong end: what lies there is drawn from this list, both copies of a pair alike.
-  const SKY_LOOT = [['bone', 3], ['ray', 3], ['knol', 2], ['meeuw', 2], ['yeet', 1], ['stay', 1]];
+  const SKY_LOOT = [['bone', 3], ['ray', 3], ['knol', 2], ['meeuw', 2], ['groen', 2], ['yeet', 1], ['stay', 1]];
   // Jetpack: 30 s of burn, spent only while Space is held in the air. Flying is loud and shown on every
   // map, shots from it stray more and hit for less, so the sky is a way round, not a safe perch.
   const JET_FUEL = 30, JET_ACC = 1500, JET_CLIMB = 300, JET_DMG = 0.75, JET_SPREAD = 0.03;
@@ -125,7 +128,16 @@
     const i = low < 1 ? 0 : 1, u = sstep(low - i);
     return tab[i] + (tab[i + 1] - tab[i]) * u;
   }
-  const eyeOf = (p) => lowLerp(STANCE_EYE, p.low);
+  // Die Groene's goo, in seconds left on p.goo: MELT to go down, from HOME the lumps crawl back, from RISE it stands
+  // up. PACE: its share of a runner's speed. SOAK: how much of a shot still hurts it.
+  const GOO = { MELT: 0.7, HOME: 2.5, RISE: 1.3, PACE: 0.17, SOAK: 0.3 };
+  // How upright a goo is: 1 a person, 0 flat on the floor.
+  const gooTall = (p) => {
+    if (!(p.goo > 0)) return 1;
+    const ease = (k) => k * k * (3 - 2 * k);
+    return Math.max(1 - ease(RH.clamp(((p.gooLen || 0) - p.goo) / GOO.MELT, 0, 1)), ease(RH.clamp(1 - p.goo / GOO.RISE, 0, 1)));
+  };
+  const eyeOf = (p) => (p.goo > 0 ? RH.lerp(14, STANCE_EYE[0], gooTall(p)) : lowLerp(STANCE_EYE, p.low));
   const bodyOf = (p) => lowLerp(STANCE_BODY, p.low);
   // Lying down the sights cannot go far up or down.
   function pitchLimit(p, q) {
@@ -192,6 +204,7 @@
   // skel: optional reusable RH.skeleton.create() record.
   function buildHitboxes(p, out, skel) {
     out = out || [];
+    if (p.goo > 0 && p.alive && RH.gooBoxes) return RH.gooBoxes(p, out);
     const S = RH.skeleton;
     let J = S && S.pose && p.alive ? S.pose(p, skel || S.create()) : null;
     if (!J || !J.alive) J = fallbackPose(p);
@@ -240,7 +253,7 @@
   }
 
   // Player fields the pose depends on; the cached hitboxes are rebuilt when any changes.
-  const HB_KEYS = ['x', 'y', 'z', 'aim', 'pitch', 'walk', 'stride', 'vx', 'vy', 'vz', 'ground', 'ads', 'dashT', 'recoil', 'reload', 'alive', 'low', 'stance', 'stanceN', 'swim'];
+  const HB_KEYS = ['x', 'y', 'z', 'aim', 'pitch', 'walk', 'stride', 'vx', 'vy', 'vz', 'ground', 'ads', 'dashT', 'recoil', 'reload', 'alive', 'low', 'stance', 'stanceN', 'swim', 'goo', 'gooOut'];
 
   // Damage scale for a part kind; headMult is the weapon's headshot multiplier.
   const partMult = (kind, headMult) => (kind === 'head' ? headMult : kind === 'limb' ? LIMB_MULT : 1);
@@ -335,7 +348,7 @@
         id, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, aim: 0, pitch: 0, hp: 100, alive: false, respawn: 0, score: 0,
         weapon: null, cool: 0, charge: 0, dashT: 0, dashCd: 0, dashX: 0, dashY: 0, invuln: 0, ground: true,
         swapHeld: false, dashHeld: false, jumpHeld: false, reloadHeld: false, cycleHeld: false, ads: 0, bloom: 0, punchP: 0, punchY: 0, shots: 0, reload: 0, pistolMag: 12, blaster: false, blastCool: 0, blastTotal: 8, rewarded: false, walk: 0, stride: 0, recoil: 0, flash: 0, lastHit: -9, shotAt: -9, input: blankInput(),
-        fireHeld: false, fireBuf: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null, stun: 0, blind: 0, hand: 0, dance: 0, danceLen: 0, danceMove: 0, bone: 0, boneLen: 0,
+        fireHeld: false, fireBuf: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null, stun: 0, blind: 0, hand: 0, dance: 0, danceLen: 0, danceMove: 0, bone: 0, boneLen: 0, goo: 0, gooLen: 0, gooOut: 0,
         slots: [null, null], active: 0, switchAt: -9, slot1Held: false, slot2Held: false,
         slow: 0, boost: 0, jet: 0, jetOn: false, jetPuff: 0, dashV0: 0, selfFly: false, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fx1: 0, fy1: 0, lag: 0,
         veh: -1, chute: 0, chuteT: 0, seatT: 0, hitBy: -1, hitByT: -99,
@@ -417,7 +430,7 @@
       const rows = [
         ['smg', 'ar', 'shotgun', 'rifle', 'medkit'],
         ['launcher', 'bottle', 'boogie', 'boots', 'jetpack', 'knol'],
-        ['ray', 'stay', 'meeuw', 'yeet', 'bone', 'smile'],
+        ['ray', 'stay', 'meeuw', 'yeet', 'bone', 'groen', 'smile'],
       ];
       const GAP = 120, ROW = 130, NEAR = 190, MIN = 100;
       // A spot is free when nothing pushes a body standing there (walls, props, the pit, machines).
@@ -610,7 +623,7 @@
       p.dashT = 0; p.dashCd = 0; p.invuln = 1.4; p.flash = 0; p.recoil = 0;
       p.ads = 0; p.bloom = 0; p.punchP = 0; p.punchY = 0; p.shots = 0; p.reload = 0; p.pistolMag = WEAPONS.pistol.mag;
       p.blaster = false; p.blastCool = 0; p.blastTotal = 8;
-      p.fireBuf = 0; p.semiArmed = false; p.jumpBuf = 0; p.coyote = 0; p.stun = 0; p.blind = 0; p.dance = 0; p.bone = 0;
+      p.fireBuf = 0; p.semiArmed = false; p.jumpBuf = 0; p.coyote = 0; p.stun = 0; p.blind = 0; p.dance = 0; p.bone = 0; p.goo = 0; p.gooOut = 0;
       p.bleedT = 0; p.bleedBy = -1; p.bleedTick = 0;
       p.fireHeld = !!p.input.fire; p.jumpHeld = !!p.input.jump;
       p.veh = -1; p.chute = 0;
@@ -637,6 +650,8 @@
       if (this.stepPets) this.stepPets(dt);
       if (this.stepBleed) this.stepBleed(dt);
       this.stepKaahs(dt);
+      // Die Groene's goo and the lumps it loses (src/groene.js).
+      if (this.stepGoo) this.stepGoo(dt);
       for (let i = this.pending.length - 1; i >= 0; i--) {
         const q = this.pending[i];
         q.t -= dt;
@@ -711,6 +726,7 @@
       p.blind = Math.max(0, p.blind - dt);
       p.dance = Math.max(0, p.dance - dt);
       p.bone = Math.max(0, p.bone - dt);
+      p.goo = Math.max(0, p.goo - dt);
       p.slow = Math.max(0, p.slow - dt);
       if (p.linkT > 0) { p.linkT = Math.max(0, p.linkT - dt); if (p.linkT <= 0) { p.linkBy = -1; p.linkHits = 0; } }
       // Driving or flying something: the machine does the moving (src/vehicles.js).
@@ -722,7 +738,7 @@
         return;
       }
       // E next to a free machine climbs in.
-      if (this.vehTryEnter && this.vehTryEnter(p)) { p.swapHeld = inp.swap; return; }
+      if (this.vehTryEnter && !(p.goo > 0) && this.vehTryEnter(p)) { p.swapHeld = inp.swap; return; }
       if (p.chute && this.stepChute) this.stepChute(p, dt);
       // Thrown by a Yaraskyeet: only the eyes move until the landing.
       if (p.flyT > 0) {
@@ -746,7 +762,8 @@
       this.stepHands(p, dt);
       this.move(p, dt);
       this.stepWeapon(p, dt);
-      this.stepPickups(p);
+      // (Goo has no hands.)
+      if (!(p.goo > 0)) this.stepPickups(p);
       p.swapHeld = inp.swap;
     }
 
@@ -775,6 +792,7 @@
       p.stun = Math.max(0, p.stun - dt);
       p.dance = Math.max(0, p.dance - dt);
       p.bone = Math.max(0, p.bone - dt);
+      p.goo = Math.max(0, p.goo - dt);
       p.slow = Math.max(0, p.slow - dt);
       if (p.veh >= 0) {
         p.aim = inp.aim; p.pitch = RH.clamp(inp.pitch || 0, -1.5, 1.5);
@@ -829,13 +847,13 @@
       }
       p.reloadHeld = inp.reload;
       if (p.reloadP > 0) p.reloadP = Math.max(0, p.reloadP - dt);
-      const want = inp.ads && p.dashT <= 0 && p.reloadP <= 0 && !(p.dance > 0) && !(p.bone > 0);
+      const want = inp.ads && p.dashT <= 0 && p.reloadP <= 0 && !(p.dance > 0) && !(p.bone > 0) && !(p.goo > 0);
       p.ads = RH.clamp(p.ads + ((want ? 1 : -1) * dt) / WEAPONS[p.typeP || heldType(p)].adsTime, 0, 1);
     }
 
     predictTrigger(p, dt) {
       const type = p.typeP || heldType(p), w = WEAPONS[type];
-      if (p.stun > 0 || p.dance > 0 || p.bone > 0 || !(w.hold || w.charge)) { p.chargeP = 0; return; }
+      if (p.stun > 0 || p.dance > 0 || p.bone > 0 || p.goo > 0 || !(w.hold || w.charge)) { p.chargeP = 0; return; }
       const want = p.input.fire || p.fireBuf > 0;
       if (p.chargeP > 0) {
         p.chargeP += dt;
@@ -852,7 +870,7 @@
       for (const o of near) {
         if (!o || !o.alive) continue;
         if (!(o.veh >= 0) && !(o.flyT > 0) && o.age < 0.25) { o.age += dt; o.x += o.vx * dt; o.y += o.vy * dt; }
-        if (Math.abs(p.z - o.z) > BODY || (this.shielded && this.shielded(o))) continue;
+        if (Math.abs(p.z - o.z) > BODY || (this.shielded && this.shielded(o)) || p.goo > GOO.RISE || o.goo > GOO.RISE) continue;
         const dx = o.x - p.x, dy = o.y - p.y, d = RH.hypot(dx, dy);
         if (d >= m || d < 1e-6) continue;
         const k = (m - d) / 2 / d;
@@ -871,7 +889,7 @@
       run('invuln', 1); run('blind', 1); run('reload', 1); run('blastCool', 1); run('linkT', 1); run('cool', 1);
       run('flash', 4); run('recoil', 6);
       p.flash = Math.min(1, p.flash); p.recoil = Math.min(1, p.recoil);
-      if (!own) { run('stun', 1); run('dance', 1); run('bone', 1); run('slow', 1); run('dashT', 1); }
+      if (!own) { run('stun', 1); run('dance', 1); run('bone', 1); run('goo', 1); run('slow', 1); run('dashT', 1); }
       const w = WEAPONS[heldType(p)];
       if (p.charge > 0 && (w.charge || w.hold)) p.charge = RH.clamp(p.charge + e, 0.001, (w.charge || w.hold) - 0.001);
       if (!(e > 0)) return;
@@ -933,14 +951,16 @@
       // Stunned: the legs stop answering for a moment.
       // Dancing (a Booget bomb): the feet keep to the beat, no dash, no jump.
       // A heap of bones (the Skeleton Gun) does not walk at all.
-      const stunned = p.stun > 0 || p.dance > 0 || p.bone > 0;
-      const shuffle = p.stun <= 0 && p.bone <= 0 && p.dance > 0;
+      // Goo (Die Groene) slides, very slowly, until it starts to stand up.
+      const goo = p.goo > 0;
+      const stunned = p.stun > 0 || p.dance > 0 || p.bone > 0 || goo;
+      const shuffle = p.stun <= 0 && p.bone <= 0 && (goo ? p.goo > GOO.RISE : p.dance > 0);
       let mx = stunned && !shuffle ? 0 : inp.mx, my = stunned && !shuffle ? 0 : inp.my;
       const ml = RH.hypot(mx, my);
       if (ml > 1) { mx /= ml; my /= ml; }
       // The cinema's flood: how far it comes up the body, and what is left of the pace in it (src/tide.js).
       const deep = this.soak ? this.soak(p) : 0, wade = deep > 0 ? this.wadePace(p, deep) : 1;
-      this.stepStance(p, dt, p.dance > 0 || p.bone > 0 || p.swim);
+      this.stepStance(p, dt, p.dance > 0 || p.bone > 0 || p.swim || goo);
       // No lying down in it.
       if (deep > 20 && p.stance === 2) { p.stance = 1; p.stanceDir = -1; }
       // Lying down there is no dash; crouched, a dash comes up out of the crouch.
@@ -1024,7 +1044,7 @@
       } else {
         // Mid-way between crouch and prone the body is busy getting down or up: barely any way on.
         const tween = p.low > 1 && p.low < 2 && p.low !== p.stance ? 1 - 0.7 * Math.sin(Math.PI * (p.low - 1)) : 1;
-        const slow = lowLerp(STANCE_SPEED, p.low) * tween * wade * ((p.chargeP === undefined ? p.charge : p.chargeP) > 0 ? 0.6 : 1) * (p.slow > 0 ? 0.55 : 1) * (p.dance > 0 ? 0.32 : 1) * (1 - (1 - WEAPONS[p.typeP || heldType(p)].adsMove) * p.ads);
+        const slow = goo ? GOO.PACE * wade : lowLerp(STANCE_SPEED, p.low) * tween * wade * ((p.chargeP === undefined ? p.charge : p.chargeP) > 0 ? 0.6 : 1) * (p.slow > 0 ? 0.55 : 1) * (p.dance > 0 ? 0.32 : 1) * (1 - (1 - WEAPONS[p.typeP || heldType(p)].adsMove) * p.ads);
         const tx = mx * SPEED * slow, ty = my * SPEED * slow;
         // In the air with no keys held, momentum carries; keys steer gently.
         if (p.ground || p.swim || ml > 0.1) {
@@ -1050,7 +1070,7 @@
       // leg hitboxes step together, and a change of pace never makes the legs jump.
       const amp = Math.min(1.4, RH.hypot(p.vx, p.vy) / SPEED), ga = RH.clamp((amp - 0.35) / 0.6, 0, 1);
       p.stride = ((p.stride || 0) + moved / (RH.skeleton && RH.skeleton.cycleOf ? RH.skeleton.cycleOf(amp, p.low) : 70 + 54 * ga * ga * (3 - 2 * ga))) % 1;
-      if (p.ground && Math.floor(p.walk / 62) !== before && p.dashT <= 0) {
+      if (!goo && p.ground && Math.floor(p.walk / 62) !== before && p.dashT <= 0) {
         // Creeping with the sights up is quieter than running.
         const pace = Math.min(1, moved / Math.max(1e-6, dt) / SPEED);
         this.emit('step', { x: p.x, y: p.y, z: p.z, id: p.id, pace, foot: Math.floor(p.walk / 62) & 1, wet: deep > 3 });
@@ -1065,7 +1085,8 @@
       const inp = p.input;
       const press = !!inp.stance && !p.stanceHeld;
       p.stanceHeld = !!inp.stance;
-      if (busy) { p.stance = 0; p.stanceDir = 1; }
+      // Goo is as low as someone lying flat, so it fits under what they fit under.
+      if (busy) { p.stance = p.goo > GOO.RISE && !p.swim ? 2 : 0; p.stanceDir = 1; }
       else if (press && p.ground) {
         const from = p.stance | 0;
         const to = from === 0 ? 1 : from === 2 ? 1 : p.stanceDir > 0 ? 2 : 0;
@@ -1125,7 +1146,7 @@
           else if (!p.weapon) p.pistolMag = WEAPONS.pistol.mag;
         }
       }
-      const want = inp.ads && p.dashT <= 0 && p.reload <= 0 && !(p.dance > 0) && !(p.bone > 0);
+      const want = inp.ads && p.dashT <= 0 && p.reload <= 0 && !(p.dance > 0) && !(p.bone > 0) && !(p.goo > 0);
       p.ads = RH.clamp(p.ads + ((want ? 1 : -1) * dt) / w.adsTime, 0, 1);
       p.bloom *= Math.exp(-dt * 7);
       // The sights hold up while firing, then come back down; the change of pace is eased over
@@ -1150,7 +1171,7 @@
         pistol: [1, 1.15, 0.7, 2, 0.9, 0.5], smg: [1.25, 0.3, 1.5, 7, 0.42, 0.25], ar: [1.2, 0.45, 1.1, 6, 0.5, 0.3], shotgun: [1, 1, 0.5, 1, 1.4, 1.6],
         rifle: [1, 1, 0.4, 1, 1.4, 1.6], launcher: [1, 1, 0.4, 1, 1.4, 1.6], ray: [1, 1, 0.4, 1, 1.4, 1.6], knol: [1, 1, 0.6, 1, 1.4, 1.6],
         stay: [1, 0.8, 0.9, 2, 1.6, 0.8], bottle: [0.5, 0.5, 0.2, 1, 1, 0.5], boogie: [0.5, 0.5, 0.2, 1, 1, 0.5], yeet: [1, 1, 0.5, 1, 1.4, 1.2], bone: [1, 1, 0.5, 1, 1.4, 1.1],
-        meeuw: [1, 1, 0.5, 1, 1.4, 1.2],
+        meeuw: [1, 1, 0.5, 1, 1.4, 1.2], groen: [1, 1, 0.5, 1, 1.4, 1.1],
       };
       const k = KICK[type] || KICK.pistol, n = p.shots;
       const steady = (1 - 0.35 * p.ads) * (p.ground ? 1 : 1.25) * lowLerp(STANCE_KICK, p.low);
@@ -1253,6 +1274,8 @@
         for (let j = i + 1; j < list.length; j++) {
           const b = list[j];
           if (!b.alive || Math.abs(a.z - b.z) > BODY) continue;
+          // Goo is stepped over, until it stands up.
+          if (a.goo > GOO.RISE || b.goo > GOO.RISE) continue;
           if (this.shielded && (this.shielded(a) || this.shielded(b))) continue;
           const dx = b.x - a.x, dy = b.y - a.y, d = RH.hypot(dx, dy);
           if (d >= m || d < 1e-6) continue;
@@ -1266,7 +1289,7 @@
 
     stepWeapon(p, dt) {
       const type = this.weaponOf(p), w = WEAPONS[type];
-      if (p.stun > 0 || p.dance > 0 || p.bone > 0) { p.charge = 0; return; }
+      if (p.stun > 0 || p.dance > 0 || p.bone > 0 || p.goo > 0) { p.charge = 0; return; }
       const want = p.input.fire || p.fireBuf > 0;
       // A fresh pull on a gun that cannot answer gives a dry click.
       if (p.fireBuf === FIRE_BUFFER && p.charge <= 0 && (p.reload > 0 || (type === 'knol' && p.blastCool > 0 && p.cool <= 0))) {
@@ -1569,12 +1592,12 @@
           if (t.id === b.owner || !t.alive) continue;
           // Bullets get a little slack round every part; rockets are fat and graze sooner.
           // An online guest's shots are tested against the target where the guest saw it.
-          const h = this.bodyHit(b.lag ? this.ghost(t, b.lag) : t, b.x, b.y, b.z, x2, y2, z2, b.n ? kaahReach(b.n) : WEAPONS[b.type].rocket ? 9 : 2.5);
+          const h = this.bodyHit(b.lag ? this.ghost(t, b.lag) : t, b.x, b.y, b.z, x2, y2, z2, b.n ? kaahReach(b.n) : WEAPONS[b.type].rocket ? 9 : WEAPONS[b.type].fat || 2.5);
           if (h && (!hit || h.t < hit.t)) hit = { t: h.t, player: t, z: h.z, body: h };
         }
         // Machines are hit too (the army base).
         if (this.vehicleRay) {
-          const vh = this.vehicleRay(b.x, b.y, b.z, x2, y2, z2, -1, b.n ? kaahReach(b.n) : WEAPONS[b.type].rocket ? 9 : 2.5);
+          const vh = this.vehicleRay(b.x, b.y, b.z, x2, y2, z2, -1, b.n ? kaahReach(b.n) : WEAPONS[b.type].rocket ? 9 : WEAPONS[b.type].fat || 2.5);
           if (vh && (!hit || vh.t < hit.t)) hit = { t: vh.t, veh: vh.v };
         }
         if (!hit) {
@@ -1621,6 +1644,7 @@
           if (done && b.type === 'knol') this.reward(b.owner);
           if (done && hit.player.alive && w.link) this.connect(hit.player, b.owner, w, hx, hy, hz);
           if (done && hit.player.alive && w.bone) this.skeletonize(hit.player, b.owner, w, ux, uy);
+          if (done && hit.player.alive && w.goo && this.gooify) this.gooify(hit.player, b.owner, w, ux, uy);
         } else if (hit.veh) {
           this.hitVehicleWith(hit.veh, b.dmg * fall, b.owner, b.type);
           this.emit('vhit', { x: hx, y: hy, z: hz, vid: hit.veh.id, weapon: b.type, id: b.owner });
@@ -1635,6 +1659,10 @@
           if (hit.player || hit.veh) this.emit('kaahhit', { x: hx, y: hy, z: hz, n: b.n, a: Math.atan2(b.vy, b.vx), id: hit.player ? hit.player.id : -1 });
           // Under a roof the word drops from just below it, so it falls to the floor inside, not onto the roof.
           else this.dropKaah({ x: hx, y: hy, z: hit.under && hit.roof ? hz - 10 : hz, n: b.n, a: Math.atan2(b.vy, b.vx), nx: hit.nx || 0, ny: hit.ny || 0, up: hit.roof ? !!hit.top : !hit.o || !!hit.top }, b.owner);
+        } else if (b.type === 'groen') {
+          // Slime splats on whatever it meets; on a floor, wall or roof it leaves its mark.
+          const up = hit.veh ? false : hit.roof ? !!hit.top : !hit.o || !!hit.top;
+          this.emit('groensplat', { x: hx, y: hy, z: hz, nx: hit.nx || 0, ny: hit.ny || 0, up, under: !!hit.under, dx: ux, dy: uy, body: !!(hit.player || hit.veh), id: hit.player ? hit.player.id : -1 });
         } else if (!hit.player) {
           this.emit('impact', { x: hx, y: hy, z: hz, nx: hit.nx || 0, ny: hit.ny || 0, up: hit.veh ? false : hit.roof ? !!hit.top : !hit.o || hit.top, kind: hit.veh ? 'vehicle' : hit.o ? hit.o.kind : hit.roof ? 'plank' : 'floor', deck: !!(hit.o && hit.o.deck) });
         }
@@ -1729,7 +1757,7 @@
 
     // Skeleton Gun hit: down to the bone. The flesh comes back when the heap has stood up again.
     skeletonize(t, owner, w, dx, dy) {
-      if (t.flyT > 0) return;
+      if (t.flyT > 0 || t.goo > 0) return;
       t.bone = t.boneLen = w.bone;
       t.charge = 0; t.ads = 0; t.reload = 0; t.dashT = 0; t.dance = 0;
       t.vx *= 0.2; t.vy *= 0.2;
@@ -1860,6 +1888,8 @@
     }
 
     startDance(p, t, owner) {
+      // Goo has no feet to dance with.
+      if (p.goo > 0) return;
       const fresh = p.dance <= 0;
       // danceLen - dance is the dance's own clock, so a longer second dose extends it smoothly.
       if (fresh) { p.danceLen = t; p.danceMove = Math.floor(this.rand() * 5); }
@@ -1943,6 +1973,8 @@
       if (this.sandbox && p.id === 0) return false;
       // Bones cannot be hurt: the skeleton is already as dead as it looks.
       if (p.bone > 0) return false;
+      // Goo (Die Groene) soaks up most of a shot, but bits of it fly off.
+      if (p.goo > 0 && this.gooSplash) dmg *= this.gooSplash(p, from, dx, dy, dmg, weapon, hit);
       // Shots from a jetpack in flight hit for less.
       const flyer = from >= 0 && from !== p.id ? this.players[from] : null;
       if (flyer && flyer.jetOn && !flyer.ground && !(flyer.veh >= 0) && !(flyer.flyT > 0)) dmg *= JET_DMG;
@@ -1971,6 +2003,8 @@
       }
       p.chute = 0;
       p.alive = false;
+      // Killed as goo: whatever was lying about dries up on its own.
+      if (p.goo > 0) { this.emit('goodie', { x: p.x, y: p.y, z: p.z, id: p.id }); p.goo = 0; p.gooOut = 0; if (this.gooDrop) this.gooDrop(p.id); }
       p.charge = 0; p.reload = 0; p.ads = 0; p.boost = 0; p.jetOn = false;
       p.respawn = RESPAWN_TIME;
       // The gun in hand falls; the Knol never does.
@@ -2129,5 +2163,5 @@
     }
   }
 
-  Object.assign(RH, { kaahReach, pitchLimit, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, LOOT, SKY_LOOT, JET_FUEL, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, STAND_H, BOOST_JUMP, PIT_DEPTH, LIMB_MULT, eyeOf, bodyOf, STANCE_EYE, STANCE_BODY, STANCE_SPEED, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
+  Object.assign(RH, { GOO, gooTall, kaahReach, pitchLimit, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, LOOT, SKY_LOOT, JET_FUEL, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, STAND_H, BOOST_JUMP, PIT_DEPTH, LIMB_MULT, eyeOf, bodyOf, STANCE_EYE, STANCE_BODY, STANCE_SPEED, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
 })(globalThis.RH = globalThis.RH || {});

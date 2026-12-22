@@ -94,7 +94,7 @@
   }
 
   // How much each shot opens the crosshair, in pixels.
-  const KICK_PX = { pistol: 5, smg: 2.6, ar: 4, shotgun: 12, rifle: 10, launcher: 12, ray: 9, knol: 14, stay: 6, bottle: 2, boogie: 2, yeet: 10, bone: 8, meeuw: 7 };
+  const KICK_PX = { pistol: 5, smg: 2.6, ar: 4, shotgun: 12, rifle: 10, launcher: 12, ray: 9, knol: 14, stay: 6, bottle: 2, boogie: 2, yeet: 10, bone: 8, meeuw: 7, groen: 7 };
 
   // ---------- the minimap ----------
   // A square window on the map that turns with you: what is ahead is up, and you sit a little below the middle so
@@ -424,7 +424,7 @@
             }
           } else if (e.type === 'death') {
             const hazard = RH.HAZARD_NAMES && RH.HAZARD_NAMES[e.weapon];
-            const weapon = e.weapon === 'blast' ? 'Blast' : e.weapon === 'kaahfloor' ? 'Karel · stepped on the letters' : e.weapon === 'smile' || e.weapon === 'bleed' ? (e.weapon === 'bleed' ? 'Bled out · Smile Dog' : 'Smile Dog') : hazard || (RH.WEAPONS[e.weapon] ? RH.WEAPONS[e.weapon].name : String(e.weapon || ''));
+            const weapon = e.weapon === 'blast' ? 'Blast' : e.weapon === 'kaahfloor' ? 'Karel · stepped on the letters' : e.weapon === 'groenvlek' ? 'Die Groene · touched the goo' : e.weapon === 'smile' || e.weapon === 'bleed' ? (e.weapon === 'bleed' ? 'Bled out · Smile Dog' : 'Smile Dog') : hazard || (RH.WEAPONS[e.weapon] ? RH.WEAPONS[e.weapon].name : String(e.weapon || ''));
             this.feedLine(pane, e, names, weapon);
             if (e.by === pane.id && !e.self) {
               pane.markKind = 'kill';
@@ -732,7 +732,7 @@
         this.mapXY(pane, p.x, p.y, P);
         if (!this.mapIn(P, 6)) continue;
         g.fillStyle = p.item === 'knol' ? '#ff2a1c' : p.item === 'medkit' ? '#ff5a48' : RH.ITEM_COLOR[p.item] || '#ffd27a';
-        const big = p.item === 'ray' || p.item === 'knol' || p.item === 'stay' || p.item === 'yeet' || p.item === 'bone' || p.item === 'meeuw' || p.item === 'smile' || p.item === 'boots' || p.item === 'jetpack' || p.sky;
+        const big = p.item === 'ray' || p.item === 'knol' || p.item === 'stay' || p.item === 'yeet' || p.item === 'bone' || p.item === 'groen' || p.item === 'meeuw' || p.item === 'smile' || p.item === 'boots' || p.item === 'jetpack' || p.sky;
         g.beginPath();
         if (big) { g.moveTo(P.x, P.y - 5); g.lineTo(P.x + 5, P.y); g.lineTo(P.x, P.y + 5); g.lineTo(P.x - 5, P.y); g.closePath(); }
         else g.rect(P.x - 2.5, P.y - 2.5, 5, 5);

@@ -1418,6 +1418,7 @@
 
   // Projectiles drawn by fx: an eyeball trailing its nerve, and a tumbling bottle.
   function projectile(kit, type) {
+    if (type === 'groen') return RH.groene.projectile(kit);
     const { THREE } = kit;
     const g = new THREE.Group();
     if (type === 'stay') {
