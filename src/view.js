@@ -1434,7 +1434,7 @@
           const cx = ex + Math.cos(ang) * want, cy = ey + Math.sin(ang) * want, cz = ez + hgt;
           // Walls pull the camera in at once (it never goes through one) and let it back out gently.
           const want1 = this.camReach(game, ex, ey, ez, cx, cy, cz, 14);
-          eye.camReach = want1 < (eye.camReach === undefined ? 1 : eye.camReach) || eye.danceCam < 0.05 ? want1 : follow(eye.camReach, want1, 3, dt);
+          eye.camReach = !(eye.camReach >= 0) || want1 < eye.camReach || eye.danceCam < 0.05 ? want1 : follow(eye.camReach, want1, 3, dt);
           const reach = eye.camReach;
           tv.pos.set((ex + (cx - ex) * reach) * M, (ez + (cz - ez) * reach) * M, (ey + (cy - ey) * reach) * M);
           // Boned, the eye follows the bones: down to the heap, then up with the body.
