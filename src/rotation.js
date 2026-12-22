@@ -55,14 +55,18 @@
 
   class Rotation {
     // spots: the game's pickups that are loot spots (each with side and center), in arena order.
-    constructor(rand, spots) {
+    // ban: items this map has no use for.
+    // make: what really comes out when an item is drawn, [item, make] (src/drek.js); on dice of its own.
+    constructor(rand, spots, ban, make) {
+      this.make = make || ((item) => [item, 0]);
       this.rand = rand;
+      const allowed = (list) => (ban && ban.length ? list.filter((it) => !ban.includes(it)) : list);
       // Each match leans its own way: the odds are nudged and the roster size varies, so no two feel alike.
       const jit = (v, spread) => Math.max(1, v * (1 + (rand() * 2 - 1) * spread));
       this.odds = {}; this.oddsCenter = {};
       for (const k in ODDS) this.odds[k] = jit(ODDS[k], 0.45);
       for (const k in ODDS_CENTER) this.oddsCenter[k] = ODDS_CENTER[k] ? jit(ODDS_CENTER[k], 0.3) : 0;
-      const casual = shuffle(rand, TIERS.casual), special = shuffle(rand, TIERS.special);
+      const casual = shuffle(rand, allowed(TIERS.casual)), special = shuffle(rand, allowed(TIERS.special));
       const nCasual = 2 + Math.floor(rand() * 2), nSpecial = 2 + Math.floor(rand() * 3);
       const legend = rand() < 0.75;
       this.roster = {
@@ -123,11 +127,12 @@
       if (g.item) held.add(g.item);
       g.tier = tier;
       g.item = this.fromBag(tier, held);
+      [g.lay, g.v] = this.make(g.item);
       const [a, b] = g.center ? STREAK_CENTER : STREAK[tier];
       // Counted in rounds: a round is one fill on each side of a pair (whichever side fills first starts it).
       g.left = a + Math.floor(this.rand() * (b - a + 1));
       // The copy still lying on the other side changes with it, so both sides always match.
-      for (const k of g.spots) if (k.active && !k.dropped) k.item = g.item;
+      for (const k of g.spots) if (k.active && !k.dropped) { k.item = g.lay; k.v = g.v; }
     }
 
     // Spot k (of its group) fills: what goes in it.
@@ -141,7 +146,7 @@
         if (g.left <= 0) this.assign(g);
         g.left--;
       }
-      return g.item;
+      return g.lay;
     }
   }
 

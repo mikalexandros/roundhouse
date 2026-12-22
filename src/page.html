@@ -144,6 +144,9 @@ body { color: var(--paper); font: 500 15px/1.25 var(--body); user-select: none; 
 #wave.leader { --hot: #f2c14a; --hot2: #c8160e; --glow: rgba(230,40,20,.7); }
 /* The cinema's sea: cold green water over ship's steel. */
 #wave.tide { --hot: #9fc4b8; --hot2: #3f7a78; --glow: rgba(96,150,146,.55); }
+/* Plumb: the bar is the colour of the way down. */
+#wave.gravity { --hot: #6fe3de; --hot2: #1f9aa0; --glow: rgba(70,200,205,.5); }
+#wave.gravity.up { --hot: #e0608e; --hot2: #a32a5c; --glow: rgba(210,60,120,.5); }
 #wave .wn { position: relative; flex: 0 0 auto; min-width: 30px; display: grid; place-items: center; padding: 0 7px 0 6px; background: var(--hot2); color: var(--ink); font: 900 15px/1 var(--display); letter-spacing: .04em; clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%); transition: background-color .4s; }
 #wave .wn.idle { background: rgba(14,13,12,.82); color: var(--dim); box-shadow: inset 0 0 0 1px rgba(238,232,218,.16); }
 #wave .wt { position: relative; flex: 1 1 auto; display: flex; gap: 3px; padding: 3px; background: var(--iron); clip-path: polygon(6px 0, 100% 0, 100% 100%, 0 100%); overflow: hidden; }
@@ -521,6 +524,7 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
   <!-- The Leader: the statue's bust, peaked cap and epaulettes. -->
   <symbol id="i-leader" viewBox="0 0 24 24"><path fill="currentColor" d="M5.5 7.6c0-1.4 2.9-2.9 6.5-2.9s6.5 1.5 6.5 2.9l-1.4.8H6.9z"/><path fill="currentColor" d="M8.2 9.3h7.6c0 2.6-1.7 4.6-3.8 4.6S8.2 11.9 8.2 9.3z"/><path fill="currentColor" d="M3 21c.3-3.4 2.6-5.6 6.1-6.2L12 17l2.9-2.2c3.5.6 5.8 2.8 6.1 6.2z"/><rect x="4.6" y="16.4" width="3.2" height="1.6" fill="#0b0a09"/><rect x="16.2" y="16.4" width="3.2" height="1.6" fill="#0b0a09"/></symbol>
   <!-- The night ferry, nose down in the water. -->
+  <symbol id="i-plumb" viewBox="0 0 24 24"><path fill="currentColor" d="M4 2.6h16v2.2H4zM11.3 4.8h1.4v5h-1.4zM9 9.8h6v2.2l1.6 2.4L12 21.8l-4.6-7.4L9 12z"/></symbol>
   <symbol id="i-ferry" viewBox="0 0 24 24"><path fill="currentColor" d="M13.2 2.6l3.4.9-.7 2.7-3.4-.9z"/><path fill="currentColor" d="M8.3 5.6l10.2 2.7-1 3.8L7.3 9.4z"/><path fill="currentColor" d="M2.3 9.3l18.9 5-2.5 3.6c-1.3-1.1-3.4-1-4.7.2-1.4 1.2-3.3 1.2-4.6.1-1.2-1-2.7-1.2-4-.6C3.7 15.5 2.7 12.6 2.3 9.3z"/><g fill="#0b0a09"><circle cx="10.3" cy="8.5" r=".8"/><circle cx="13" cy="9.2" r=".8"/><circle cx="15.7" cy="9.9" r=".8"/></g><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M2 21.2c1.7-1.5 3.3-1.5 5 0s3.3 1.5 5 0 3.3-1.5 5 0 3.3 1.5 5 0"/></symbol>
   <!-- The yard's traps: a swinging crane hook on its chain. -->
   <symbol id="i-yard" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2.5v4"/><circle cx="12" cy="8.3" r="1.8"/><path d="M12 10.1v3.4c0 2.6 1.6 4.4 3.9 4.4s3.6-1.7 3.6-3.6"/><path d="M19.5 14.7l-2.1-1.6"/><path d="M4 21.5h6M5.5 18.8l2-2.2M8.6 21.5l1-3"/></g></symbol>
@@ -555,6 +559,7 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
         <button type="button" data-map="beach">Beach house</button>
         <button type="button" data-map="base">Army base</button>
         <button type="button" data-map="cinema">Cinema</button>
+        <button type="button" data-map="plumb">Plumb</button>
       </div>
       <div class="seg" role="group" aria-label="Number of bots">
         <span>Bots</span>
@@ -573,6 +578,7 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
         <button type="button" class="tog" data-threat="leader" title="The Leader: the statue wakes up and fights"><svg><use href="#i-leader"/></svg>Leader<em></em></button>
         <button type="button" class="tog" data-threat="hazards" title="The yard: slates, steam, hooks and crates come after you"><svg><use href="#i-yard"/></svg>Yard<em></em></button>
         <button type="button" class="tog" data-threat="tide" title="The night ferry: she comes through the screen and the sea comes in after her"><svg><use href="#i-ferry"/></svg>Ferry<em></em></button>
+        <button type="button" class="tog" data-threat="gravity" title="Gravity: it drops you, leans on you, turns the map over and splits it"><svg><use href="#i-plumb"/></svg>Gravity<em></em></button>
       </div>
     </div>
     <p id="notice" role="status" hidden></p>
@@ -658,6 +664,14 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
           <dt>Air</dt><dd>Nine seconds under water, then it hurts. The balcony and the ferry's upper deck stay dry</dd>
         </dl>
       </section>
+      <section class="span">
+        <h3 class="k2">Plumb · when gravity turns</h3>
+        <dl>
+          <dt>Over</dt><dd>You fall to the other plate and land on your feet. The controls stay as you see them</dd>
+          <dt>Shaft</dt><dd>Step into a lit shaft to ride against the pull. It works at any time, both ways</dd>
+          <dt>Drop</dt><dd>The bob tightens on its line, then everything in the air slams down. Be on the ground when it lets go</dd>
+        </dl>
+      </section>
     </div>
   </div>
 </div>
@@ -682,6 +696,7 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
       <button type="button" data-map="beach">Beach house</button>
       <button type="button" data-map="base">Army base</button>
         <button type="button" data-map="cinema">Cinema</button>
+        <button type="button" data-map="plumb">Plumb</button>
     </div>
     <div class="seg" role="group" aria-label="Players in your room" style="--i:3">
       <span>Players</span>
@@ -694,6 +709,7 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
       <button type="button" class="tog" data-threat="leader" title="The Leader: the statue wakes up and fights"><svg><use href="#i-leader"/></svg>Leader<em></em></button>
       <button type="button" class="tog" data-threat="hazards" title="The yard: slates, steam, hooks and crates come after you"><svg><use href="#i-yard"/></svg>Yard<em></em></button>
       <button type="button" class="tog" data-threat="tide" title="The night ferry: she comes through the screen and the sea comes in after her"><svg><use href="#i-ferry"/></svg>Ferry<em></em></button>
+      <button type="button" class="tog" data-threat="gravity" title="Gravity: it drops you, leans on you, turns the map over and splits it"><svg><use href="#i-plumb"/></svg>Gravity<em></em></button>
     </div>
 
     <div class="actions" id="netactions" style="--i:4"><button type="button" class="btn go" id="quick">Quick match</button><button type="button" class="btn" id="host">Host a room</button></div>

@@ -278,7 +278,7 @@
   P.vehMuzzle = function (v, type, pylon) {
     if (!v || !v.alive) return null;
     let m = null, d = null;
-    if (v.kind === 'tank' && (type === 'shell' || type === 'mg')) { d = this.tankGunDir(v); m = this.tankMuzzle(v, d, type === 'mg'); }
+    if (v.kind === 'tank' && (type === 'shell' || type === 'mg' || type === 'konfetti' || type === 'sprinkle')) { d = this.tankGunDir(v); m = this.tankMuzzle(v, d, type === 'mg' || type === 'sprinkle'); }
     else if (v.kind === 'jet') {
       d = v.f;
       if (type === 'cannon') m = this.jetPoint(v, 300, 22, 52);

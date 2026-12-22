@@ -1,7 +1,7 @@
 # Roundhouse
 
 A first-person arena shooter in a railway roundhouse yard at night (and a beach house, an army base full of
-tanks, jets, drones and missile launchers, and an abandoned picture palace). Up to four fighters, everyone against everyone: first to 7 kills wins
+tanks, jets, drones and missile launchers, an abandoned picture palace, and two plates of black stone between two storms). Up to four fighters, everyone against everyone: first to 7 kills wins
 (9 with three fighters, 10 with four).
 It is one web page: open `index.html` in a browser.
 
@@ -23,7 +23,7 @@ first number, a feature the second, a fix the third (the list is `RH.CHANGELOG` 
     empty it again. Bots count towards a full room, so two friends and two bots in a room of four start at once.
     If every person leaves a match with bots the host seated, the host plays on against the bots.
   - **Threat**: the **Leader** (the statue on the Army base), the **Yard** (the Roundhouse's slates, steam, handcars,
-    hooks and hungry crates) and the **Ferry** (the Cinema) each have a switch, on the start screen for solo and in the lobby for the room you host.
+    hooks and hungry crates), the **Ferry** (the Cinema) and **Gravity** (Plumb) each have a switch, on the start screen for solo and in the lobby for the room you host.
     Only the chosen map's own threat shows (the beach house has none). Struck through is off. Guests play with the host's pick.
   - Online games cannot be paused. If a guest leaves mid-match a bot takes their seat and the game goes on; if the host
     leaves, or everyone but the host does, the others go back to the menu.
@@ -45,7 +45,7 @@ far corners. Tall screens get slightly larger read-outs.
 
 The minimap (top left) is a square window that turns with you: the way you face is up, and you sit a little below
 the middle so more of the way ahead shows. It spans more ground on bigger maps (about 1,200 units across on the
-Roundhouse and the Beach house, 1,250 in the Cinema, 3,600 on the Army base). Other fighters show as arrows in their colour, pointing
+Roundhouse and the Beach house, 1,250 in the Cinema, 1,300 on Plumb, 3,600 on the Army base). Other fighters show as arrows in their colour, pointing
 where they face, only inside the ring round you; beyond it you only see someone while their shot or jetpack gives
 them away (held at the frame if they are off the window). The map picture is drawn once per map at the exact scale
 the window uses, and the ring, fog and view cone are one more picture made once, so a frame costs two image draws
@@ -151,6 +151,15 @@ The middle of the map leans towards the strong stuff. Medkits and the Knol stay 
   skull hopping on last, and the flesh comes back in a green flash. While they are bones they can do nothing, and nothing
   can hurt them. Their camera pulls out to watch it under a green x-ray wash. A Skeleton Gun kill falls into the heap
   and stays down.
+- **Beerput** (one launcher in three): a soil pipe with an enamel chamber pot for a muzzle, a jar that empties as you
+  fire and a plunger for a fore-grip. It lobs a brown glob in an arc: 24 damage on a direct hit, 14 close by. Whoever it
+  hits or spatters has 26% of the screen covered in splats, on top of what was already there (52%, 78%, all of it); a new
+  hit starts the clock again, and four seconds after the last one it has run off. One shot every 2.5 seconds, three in
+  all, and a fourth when all three hit somebody. A bot that is covered shoots badly. Rules in `src/drek.js`, look and
+  sound in `src/drekview.js`.
+- **Two makes**: the sidearm, SMG, shotgun, assault rifle, rifle and launcher each come in two makes that look different
+  and do exactly the same (models in `src/guns.js`). Pads change make as they restock; the sidearm is drawn anew every
+  life. `node tools/makes-test.js` checks this and the Beerput.
 - **Die Groene** (rare, green): a cartoon face as a blaster, drawn in its own flat green with thick ink lines round
   everything and the same on every map, day or night. One smooth block carries the face across each flank (heavy lids,
   eyes up and ahead, a crooked grin cut into it) and ends in a fat round barrel; grip, rail and sights are black, a few
@@ -233,6 +242,15 @@ the other player scores.
 
 Bots step out of slate shadows and steam rings and dodge handcars, but not perfectly.
 
+## Burning drums
+
+On every map with oil drums about a third of them burn: the lid is torn open and a flame stands out of it. Come within
+3 m (nothing solid in between, and not in a machine) and the fire leans up; for every full second you stay there is a
+25% chance that it blows up. The flare just before the blast is a third of a second's warning. Step away and the count starts
+again. Shot, it explodes like any other drum, and a new drum rolls its own dice. The rising water in the cinema puts them
+out. Bots walk round them. The rules are in `src/drums.js`, the look in `src/drumfire.js`; `tools/drums-test.js` checks the
+odds of these and of the unicorn tank.
+
 ## Army base
 
 A desert air base, 300 x 190 m inside the fence with over a kilometre of sky around it. Each side has a jet in a
@@ -245,6 +263,9 @@ Walk up to a machine and press **E** to get in; **E** again gets out (in the air
 
 - **Tank**: W/S throttle, A/D turn the hull, the mouse aims the turret. Click fires the 120 mm gun (shells drop over
   range; the gunner's sight on right click has range marks), Q switches to the coaxial machine gun, Shift fires smoke.
+- **Unicorn tank**: each time a tank arrives there is a 32% chance that it is this one: pearl paint, a rainbow mane and
+  tail, eyelashes, and a twisted horn for a barrel. It drives like the other and fires confetti shells and sprinkles, which do
+  a little less damage.
 - **Jet**: hold W for full throttle down the runway (holding it in the air lights the afterburner), S to slow.
   Point with the mouse and the jet flies there; A/D roll. Click fires the cannon (follow the lead pipper),
   right click fires a missile once the seeker has locked on (hold the target in the circle), Space drops a bomb on the
@@ -325,6 +346,31 @@ The film on Screen 1 is a small 3D scene (`src/ferry.js`), graded like an old pr
 
 The timetable is a pure function of the match clock (`src/tide.js`), so every screen online shows the same water.
 `src/tideview.js` draws it. The **Ferry** switch turns it off; the film then plays when the power comes back.
+
+## Plumb
+
+Two plates of black stone hang between two storms: a wide plateau, and a smaller slab face down over the middle of it,
+13 m up. There is no outer wall, only a low kerb. The boss is gravity. Aqua is down, crimson is up, everywhere on the map.
+
+A great lantern on a line, the **bob**, hangs through the middle of both plates. It moves before anything else does:
+
+- **I, the drop** (0:22): everything goes light, then for a moment five times too heavy. Be on the ground when it lets go.
+- **II, the lean** (1:00): down tips over to one side for a few seconds, towards the edge. Get a wall between you and it.
+- **III, the turn** (1:36): the whole map turns over, twice. Under the slab you land on it and fight on, head down; out in
+  the open you fall into the sky. The slab is a full floor with walls and guns of its own.
+- **IV, the split** (2:32, to the end): half the map falls down, half falls up, and the line between them sweeps round.
+
+Two shafts of rain (the **lifts**) always fall the other way, so you can change plates whenever you like. Six pale,
+veined walls stand loose and fall along with everybody; they flatten whoever is under them. Some of the best guns hang in
+the open between the plates. The discs set into the floor count the match down, and the eclipse closes along with them.
+
+Upside down, the view, the controls, the minimap and the bots all work the same: your floor is simply the other one. On the
+minimap a hollow arrow is somebody on the other plate. Smile Dogs do not come here.
+
+Which way things fall is a pure function of the match clock and the place (`src/gravity.js`), so every screen online
+agrees. `src/plumb.js` draws it: every surface comes from one stone shader. `layouts/gen-plumb.js` makes the layout and
+`tools/plumb-test.js` checks it (reach, spawns, landings and falls). The **Gravity** switch turns the boss off; the
+lifts keep running.
 
 ## Host it on GitHub Pages
 

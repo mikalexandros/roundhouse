@@ -22,6 +22,22 @@
         if (ok) for (const o of arena.statics) if (o.move && !o.walk && !(o.base >= (RH.BODY || 74)) && RH.circleTouches(x, y, R, o)) { ok = false; break; }
         this.statics[k] = ok ? 1 : 0;
       }
+      // Two plates, one over the other (Plumb): a grid for each, and layer says which one the walker is on. On the
+      // upper one everything is turned over (src/gravity.js), so what stands there starts at 0.
+      this.layer = 0;
+      this.plates = null;
+      const G = arena.plumb;
+      if (G) {
+        const inside = (S, x, y) => Math.abs(x) < S.x - R && Math.abs(y) < S.y - R && Math.abs(x) + Math.abs(y) < S.x + S.y - S.cut - R * 1.42 && RH.hypot(x, y) > G.well + R;
+        this.plates = [G.low, G.up].map((S, up) => {
+          const own = arena.statics.filter((o) => (up ? G.ceil - o.height : o.base || 0) < 74), grid = new Uint8Array(this.size);
+          for (let k = 0; k < this.size; k++) {
+            const x = this.cx(k), y = this.cy(k);
+            grid[k] = inside(S, x, y) && !own.some((o) => RH.circleTouches(x, y, R, o)) ? 1 : 0;
+          }
+          return grid;
+        });
+      }
       // Floor height per cell where the map has floors to stand on: a path may step up only a stair's
       // height from one cell to the next (any drop is fine), so bots take the steps and the aisles.
       this.floor = null;
@@ -63,15 +79,15 @@
       const step = def ? def.step * Math.PI / 180 : 1;
       const moving = !!def && tt.state === 'turn';
       const slot = moving ? -1 : Math.round(tt.angle / step);
-      const key = slot + ':' + game.worldVersion;
+      const layer = this.plates ? this.layer : 0, key = slot + ':' + game.worldVersion + ':' + layer;
       let grid = this.cache.get(key);
       if (grid) return grid;
       if (this.cache.size > 40) this.cache.clear();
-      grid = this.statics.slice();
+      grid = (this.plates ? this.plates[layer] : this.statics).slice();
       const R = RH.PLAYER_R + 2;
       const angle = slot * step;
       const deck = moving ? [] : RH.deckObstacles(this.arena, angle);
-      const extra = game.crates.concat(game.barrels).filter((o) => !o.dead).concat(deck, game.shipSolids || []);
+      const extra = game.crates.concat(game.barrels).filter((o) => !o.dead).concat(deck, game.shipSolids || [], game.loose ? game.loose.filter((o) => o.up === layer || o.falling) : []);
       for (const o of extra) {
         const i0 = this.index(o.bbox[0] - R, o.bbox[1] - R), i1 = this.index(o.bbox[2] + R, o.bbox[3] + R);
         for (let j = Math.floor(i0 / this.cols); j <= Math.floor(i1 / this.cols); j++) {

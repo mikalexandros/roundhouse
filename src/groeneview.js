@@ -628,8 +628,10 @@
       return out;
     }
 
-    update(game, fighters, dt) {
+    // turner: how the view puts a body head down (Plumb), or null; stands: what each figure hangs in there.
+    update(game, fighters, dt, turner, stands) {
       if (this.game !== game) { this.clear(); this.game = game; }
+      this.turner = turner;
       for (const e of game.events) this.event(e, game);
       for (let id = 0; id < fighters.length; id++) {
         const p = game.players[id];
@@ -643,7 +645,10 @@
             RH.shelve(this.scene, f.root, true);
           }
           f.p = p;
-          this.pose(f, p, game, dt);
+          if (turner && f.root.parent !== stands[id]) stands[id].add(f.root);
+          this.turn(p.inv);
+          this.pose(f, turner ? turner.body(p) : p, game, dt);
+          this.turn(0);
         } else if (f && f.on) {
           if (!p.alive && f.dead) this.dying(f, dt);
           else this.end(f);
@@ -660,9 +665,22 @@
     }
 
     event(e, game) {
-      const fx = this.fx, M = RH.M;
       if (!/^goo|^groen/.test(e.type)) return;
-      const x = (e.x || 0) * M, y = (e.z || 0) * M, z = (e.y || 0) * M, f = this.figs[e.id];
+      const f = this.figs[e.id], who = game.players[e.id];
+      // Head down it is worked out the right way up, and the effects turn it over.
+      const over = game.plumb && e.type !== 'groensplat' && (e.type === 'gooland' || e.type === 'gooburn' || !who ? e.up : who.inv) ? 1 : 0;
+      if (over) { this.turn(1); e = Object.assign({}, e, { y: -e.y, z: game.plumb.ceil - e.z, dy: -(e.dy || 0), ny: -(e.ny || 0), up: 0 }); }
+      this.splash(e, f, this.fx);
+      if (over) this.turn(0);
+    }
+    // The effects as they are for a body head down, or as ever.
+    turn(on) {
+      if (!this.fx0) this.fx0 = this.fx;
+      this.fx = on && this.turner ? this.fxT || (this.fxT = RH.fxTurned(this.fx0, this.turner.C * RH.M)) : this.fx0;
+    }
+
+    splash(e, f, fx) {
+      const M = RH.M, x = (e.x || 0) * M, y = (e.z || 0) * M, z = (e.y || 0) * M;
       if (e.type === 'goo') {
         for (let i = 0; i < 5; i++) spray(fx, x, y + 0.25 + i * 0.3, z, 9, 2.2, e.dx, 0.2, e.dy, 1.6);
         fx.light(x, y + 0.9, z, 0x40ff60, 34, 0.3);
@@ -883,20 +901,43 @@
     drop(l) { RH.shelve(this.scene, l.root, false); RH.shelve(this.scene, l.arm, false); this.spare.push(l); }
 
     lie(q, game, dt) {
-      const M = RH.M;
+      const M = RH.M, T = this.turner, inv = T && q.inv ? 1 : 0;
       let l = this.lumps.get(q.id);
+      const real = q, home0 = q.state === 2 ? game.players[q.owner] : null;
+      if (inv) q = Object.assign({}, q, { y: -q.y, z: T.C - q.z, vy: -q.vy, vz: -q.vz });
+      // It has fallen to the other plate: carry on from the same place, seen the other way up.
+      if (l && l.inv !== inv) { l.inv = inv; l.y = -l.y; l.z = T.C - l.z; }
+      this.turn(inv);
+      this.lump1(q, real, l, inv, home0 && inv ? T.body(home0) : home0, game, dt);
+      this.turn(0);
+      l = this.lumps.get(q.id);
+      if (T) { const g = this.hang(inv); if (l.root.parent !== g) g.add(l.root); if (l.arm.parent && l.arm.parent !== g) g.add(l.arm); }
+    }
+    // What lumps lie in on Plumb: the scene, or the scene given half a turn.
+    hang(inv) {
+      if (!inv) return this.scene;
+      if (!this.under) { this.under = new this.THREE.Group(); this.under.rotation.x = Math.PI; this.under.position.y = this.turner.C * RH.M; }
+      if (this.under.parent !== this.scene) this.scene.add(this.under);
+      return this.under;
+    }
+
+    lump1(q, real, l, inv, home, game, dt) {
+      const M = RH.M;
       if (!l) {
         l = this.spare.pop() || this.lump();
-        l.x = q.x; l.y = q.y; l.z = q.z; l.state = q.state; l.gone = 0; l.t = Math.random() * 9; l.sq.x = l.sq.v = 0; l.pop = Math.random(); l.trail = 0;
+        l.inv = inv; l.x = q.x; l.y = q.y; l.z = q.z; l.state = q.state; l.gone = 0; l.t = Math.random() * 9; l.sq.x = l.sq.v = 0; l.pop = Math.random(); l.trail = 0;
         l.root.scale.setScalar(1); l.root.rotation.set(0, Math.random() * TAU, 0);
         this.lumps.set(q.id, l);
-        RH.shelve(this.scene, l.root, true);
+        RH.shelve(this.turner ? this.hang(inv) : this.scene, l.root, true);
       }
       l.stamp = this.stamp;
       l.t += dt;
       const ox = l.x, oy = l.y;
       // A guest hears of it a few times a second: in the air it carries on by itself, and is drawn towards the news.
-      if (game.guest && q.state === 0) { q.vz -= 900 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z = Math.max(0, q.z + q.vz * dt); }
+      if (game.guest && q.state === 0) {
+        q.vz -= 900 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z = Math.max(game.plumb ? -1e4 : 0, q.z + q.vz * dt);
+        if (inv) { real.x = q.x; real.y = -q.y; real.z = this.turner.C - q.z; real.vz = -q.vz; }
+      }
       const k = game.guest ? 1 - Math.exp(-dt * 14) : 1;
       l.x += (q.x - l.x) * k; l.y += (q.y - l.y) * k; l.z += (q.z - l.z) * k;
       if (l.state !== q.state) { l.sq.v += q.state === 1 ? 9 : -5; l.state = q.state; }
@@ -905,7 +946,6 @@
       const x = l.x * M, z = l.y * M;
       let y = l.z * M;
       l.pool.visible = !air; l.ball.visible = air;
-      const home = q.state === 2 ? game.players[q.owner] : null;
       let hop = 0, near = Infinity;
       if (home) {
         // Crawling back: pulled long towards home, and over the last stretch it leaps.
@@ -936,7 +976,7 @@
       l.bubble.visible = q.state === 1 && l.pop > 0.2;
       if (l.bubble.visible) { const b = r * 0.34 * ease((l.pop - 0.2) / 0.8); l.bubble.position.set(r * 0.4, r * 0.45, r * 0.2); l.bubble.scale.setScalar(b); }
       const tie = !!home && near < 1.7 && near > 0.18;
-      if (tie !== l.arm.visible) RH.shelve(this.scene, l.arm, tie);
+      if (tie !== l.arm.visible) RH.shelve(this.turner ? this.hang(inv) : this.scene, l.arm, tie);
       if (tie) {
         const th = 0.075 * (1 - near / 1.9) + 0.012;
         l.arm.position.set(x, y + hop + r * 0.35, z);
