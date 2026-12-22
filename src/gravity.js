@@ -6,7 +6,8 @@
 //   II  the lean   down tips over to one side for a few seconds, towards the rail and what is past it
 //   III the turn   the whole map turns over and back: under the slab you land on it, anywhere else you fall for good
 //   IV  the split  half the map falls down and half falls up, and the line between them sweeps round like a hand
-// Two lifts run the other way whatever the rest does, and pale loose walls fall along with everybody.
+// Two lifts run the other way whatever the rest does, and pale loose walls fall along with everybody. Stepping into a
+// lift takes a body all the way across, once, and it can then walk about on the plate it was brought to (see orient).
 //
 // Which way things fall, how hard, and where the bob and the loose walls are, is a pure function of the match clock
 // and the place, so every screen online works out the same. No DOM: runs headless.
@@ -34,6 +35,9 @@
   const TURN = { at: [[102, 116], [129, 143]], warn: 4, back: 3 };
   // The split: one turn of the hand takes this long at first and in the end.
   const SPLIT = { warn: 4, slow: 42, fast: 27, ramp: 65 };
+  // A lift takes on whoever comes within ON of its middle ring with their feet no higher than STEP, carries them over at
+  // PACE and sets them down at SOFT; they have to be OFF past the ring before it will take them again.
+  const LIFT = { ON: -4, OFF: 16, STEP: 60, PACE: 460, GAIN: 1500, SOFT: 150, WALL: 14, LET_GO: 70 };
   const LIFT_EDGE = 7, HAND_EDGE = 9; // how far past a line before a body turns over: nobody flickers on it
 
   const NAMES = ['The drop', 'The lean', 'The turn', 'The split'];
@@ -158,7 +162,7 @@
     return { z: c.up ? D * k : D * (1 - k), up: c.up, moving: k < 1, t: c.t };
   }
 
-  RH.gravity = { STARTS, STAGES, FULL, NAMES, DROP, LEAN, TURN, SPLIT, BOB, heat, stage, state, upAt, hand, bob, looseAt, turns };
+  RH.gravity = { LIFT, STARTS, STAGES, FULL, NAMES, DROP, LEAN, TURN, SPLIT, BOB, heat, stage, state, upAt, hand, bob, looseAt, turns };
   // Not for a place where the floor comes and goes: a dog at heel cannot follow you on to a ceiling.
   RH.PLUMB_BAN = ['smile'];
 
@@ -232,6 +236,10 @@
 
   // ---- Which way, and how hard ------------------------------------------------------------------------
   P.upHere = function (x, y, inv, t) { return upAt(this.plumb, state(t === undefined ? this.time : t, this.noGravity), x, y, inv); };
+  // The same leaving the lifts out: for people, whom a lift carries instead.
+  const OPEN = { columns: [] };
+  P.upAbout = function (x, y, inv, t) { return upAt(OPEN, state(t === undefined ? this.time : t, this.noGravity), x, y, inv); };
+  P.liftAt = function (x, y, pad) { for (const c of this.plumb.columns) if (RH.hypot(x - c.x, y - c.y) < c.r + pad) return c; return null; };
   // The pull on something in the air at (x, y): minus when it goes up.
   P.pullAt = function (x, y) { const s = this.gravState(); return upAt(this.plumb, s, x, y) ? -s.g : s.g; };
   // Is there a slab over this place (with room to land on it)?
@@ -253,10 +261,30 @@
     if (p.input) { q.input = Object.assign(q.ownInput || (q.ownInput = {}), p.input); q.input.aim = -p.input.aim; q.input.pitch = -p.input.pitch; }
     return q;
   };
-  // Turns a body over when down has changed where it is: about its middle, so nothing jumps.
+  // Turns a body over when down has changed where it is, or when it steps into a lift.
+  // p.lift: 1 while one carries it, 2 once it is across and until it has walked clear, 0 otherwise. Nothing turns it
+  // over on the way. p.grip: it stands on the plate it was brought to although things fall the other way there; that
+  // holds until down agrees with it again (from then on the plain rules), or it goes over the edge of that plate.
   P.orient = function (p) {
-    const up = this.upHere(p.x, p.y, p.inv);
-    if (up === p.inv) return;
+    const C = this.plumb.ceil, about = this.upAbout(p.x, p.y, p.inv);
+    if (p.lift === 1) {
+      if (this.liftAt(p.x, p.y, 40)) return;
+      // Thrown out of it on the way: on to the plate it was bound for.
+      p.lift = 0; p.grip = about !== p.inv ? 1 : 0;
+    }
+    if (p.lift === 2 && !this.liftAt(p.x, p.y, LIFT.OFF)) p.lift = 0;
+    if (p.grip && (about === p.inv || (p.inv ? p.z - C : -p.z) > LIFT.LET_GO)) p.grip = 0;
+    if (!p.grip && about !== p.inv) {
+      // Set down inside a lift by the turning of the map: that is no reason to be sent straight back.
+      p.lift = this.liftAt(p.x, p.y, LIFT.OFF) ? 2 : 0;
+      this.turnOver(p, about);
+    } else if (!p.lift && (p.inv ? C - p.z : p.z) < LIFT.STEP && this.liftAt(p.x, p.y, LIFT.ON)) {
+      p.lift = 1; p.grip = 0; p.vz = 0; p.dashT = 0;
+      this.turnOver(p, 1 - p.inv);
+    }
+  };
+  // About its middle, so nothing jumps.
+  P.turnOver = function (p, up) {
     const tall = RH.bodyOf(p);
     p.z += up ? tall : -tall;
     p.inv = up;
@@ -281,6 +309,7 @@
     this.orient(p);
     const s = this.gravState(), n = this.events.length;
     this.pull = s.g;
+    if (p.lift === 1) { this.ride(p, dt); return; }
     // Leaning: feet on the floor slide a little, less the lower the body is; in the air there is nothing to hold on to.
     if (s.lean && !(p.dashT > 0)) {
       const k = s.lean.k * (p.ground ? LEAN.ground * (1 - 0.42 * Math.min(2, p.low || 0)) : LEAN.air) * dt;
@@ -288,6 +317,16 @@
     }
     if (p.inv) this.inMirror(p, () => move.call(this, p, dt)); else move.call(this, p, dt);
     for (let i = n; i < this.events.length; i++) { const e = this.events[i]; if (e.type === 'land' && e.id === p.id) p.landV = e.v; }
+  };
+  // Carried by a lift: at its own even pace, whatever the pull, slower at both ends, and kept inside it.
+  P.ride = function (p, dt) {
+    const c = this.liftAt(p.x, p.y, 40), far = p.inv ? this.plumb.ceil - p.z : p.z, way = p.inv ? 1 : -1;
+    const v = Math.min(LIFT.PACE, Math.abs(p.vz) + LIFT.GAIN * dt, Math.sqrt(LIFT.SOFT * LIFT.SOFT + 2 * LIFT.GAIN * Math.max(0, far)));
+    p.vz = v * way; this.pull = 0; p.jumpBuf = 0; p.jumpHeld = true;
+    if (p.inv) this.inMirror(p, () => move.call(this, p, dt)); else move.call(this, p, dt);
+    const dx = p.x - c.x, dy = p.y - c.y, d = RH.hypot(dx, dy), most = c.r - LIFT.WALL;
+    if (d > most) { p.x = c.x + (dx / d) * most; p.y = c.y + (dy / d) * most; }
+    if (p.ground) { p.lift = 2; p.grip = this.upAbout(p.x, p.y, p.inv) !== p.inv ? 1 : 0; }
   };
   P.collide = function (p) {
     if (!this.plumb || !p.inv || this._mirror) return collide.call(this, p);
@@ -384,8 +423,7 @@
   };
   // Can this bit of loot be walked to from where p is, and is it a sane idea?
   P.gravReach = function (p, k, travel) {
-    const up = this.upHere(k.x, k.y);
-    if ((k.up ? 1 : 0) !== up) return false;
+    if ((k.up ? 1 : 0) !== (p.grip ? p.inv : this.upAbout(k.x, k.y))) return false;
     const h = k.up ? this.plumb.ceil - k.z : k.z || 0;
     if (h > 40 && !(p.jet > 3)) return false;
     return this.gravDoom(k.x, k.y, travel + 3) === Infinity;

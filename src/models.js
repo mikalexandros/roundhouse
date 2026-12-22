@@ -11,7 +11,7 @@
     { main: '#f2d23a', coat: '#a88a1a', dark: '#5c4a0c' },
   ];
 
-  const LABEL = { knol: 'KNOL-POWERBLAST', smg: 'SMG', ar: 'AR', shotgun: 'SHOTGUN', rifle: 'RIFLE', launcher: 'LAUNCHER', ray: 'RAY GUN', medkit: 'MEDKIT', pistol: 'SIDEARM', stay: 'STAY CONNECTED', bottle: 'FLES-BENG', boogie: 'BOOGET BOMB', yeet: 'YARASKYEET', bone: 'SKELETON GUN', groen: 'DIE GROENE', drek: 'BEERPUT', meeuw: 'KAREL', smile: 'SMILE DOG', boots: 'SPRING BOOTS', jetpack: 'JETPACK', storm: 'LIGHTNING CLOUD' };
+  const LABEL = { knol: 'KNOL-POWERBLAST', smg: 'SMG', ar: 'AR', shotgun: 'SHOTGUN', rifle: 'RIFLE', revolver: 'REVOLVER', burst: 'BURST RIFLE', crossbow: 'CROSSBOW', launcher: 'LAUNCHER', ray: 'RAY GUN', medkit: 'MEDKIT', pistol: 'SIDEARM', stay: 'STAY CONNECTED', bottle: 'FLES-BENG', boogie: 'BOOGET BOMB', yeet: 'YARASKYEET', bone: 'SKELETON GUN', groen: 'DIE GROENE', drek: 'BEERPUT', meeuw: 'KAREL', smile: 'SMILE DOG', boots: 'SPRING BOOTS', jetpack: 'JETPACK', storm: 'LIGHTNING CLOUD' };
   // ---------- painted textures ----------
   // Small tiles painted once and shared. They wrap, so UVs can be in metres.
 
@@ -670,7 +670,8 @@
 
   const weapon = (kit, type) => still(kit, type, () => buildWeapon(kit, type));
   // A gun nothing moves inside, baked into a few meshes (compact): for the pads and the figures' hands.
-  const solidWeapon = (kit, type) => still(kit, 'solid ' + type, () => { const g = weapon(kit, type); return g.userData.animate || g.userData.tick ? g : compact(kit, g); });
+  // settled: its works only move in your own hands (a revolver's cylinder, a crossbow's string); elsewhere it holds still.
+  const solidWeapon = (kit, type) => still(kit, 'solid ' + type, () => { const g = weapon(kit, type); if (g.userData.settled) { g.userData.tick = null; return compact(kit, g); } return g.userData.animate || g.userData.tick ? g : compact(kit, g); });
 
   function buildWeapon(kit, type) {
     if (type === 'knol') return RH.knol.build(kit);
@@ -678,8 +679,8 @@
     if (type === 'meeuw') return RH.meeuw.build(kit);
     if (type === 'groen') return RH.groene.build(kit);
     if (type === 'drek') return RH.drekview.build(kit);
-    // The six ordinary guns and their second makes ('smg' and 'smg1'): src/guns.js. What is left below is the ray gun.
-    const plain = /^(pistol|smg|ar|shotgun|rifle|launcher)(1?)$/.exec(type);
+    // The ordinary guns and their second makes ('smg' and 'smg1'): src/guns.js and src/guns2.js. What is left below is the ray gun.
+    const plain = RH.MADE_KEY.exec(type);
     if (plain) return RH.guns.build(kit, plain[1], plain[2] ? 1 : 0);
     const { THREE } = kit;
     const L = look(kit);
@@ -1013,7 +1014,7 @@
 
   // A pickup on the floor: ring, turning model, name and refill meter. make: the item, or its second make ('smg1').
   function pickup(kit, make) {
-    const item = /^(pistol|smg|ar|shotgun|rifle|launcher)1$/.test(make) ? make.slice(0, -1) : make;
+    const item = RH.baseMake(make);
     const { THREE } = kit;
     const root = new THREE.Group();
     const tier = RH.rarityOf(item), rank = tier.rank, hue = new THREE.Color(tier.main).getHex();

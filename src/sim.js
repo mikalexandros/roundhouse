@@ -13,6 +13,13 @@
     shotgun:  { name: 'Shotgun',  dmg: 11.1, rate: 0.85,  speed: 8000, pellets: 8, ammo: 18, life: 0.1, kick: 2.6, value: 2.8, ideal: 150, hip: 0.082, aim: 0.06,   move: 0.012, bloom: 0,     punch: 0.075, drift: 0.012, zoom: 0.85, adsTime: 0.17, adsMove: 0.75, mag: 6,  reload: 2.0 },
     // AR: the all-rounder between the two: full-auto, steadier and harder-hitting than the SMG at range.
     ar:       { name: 'AR',       dmg: 16.15, rate: 0.11,  speed: 14000, pellets: 1, ammo: 90, life: 0.2,  kick: 0.9, value: 3.3, ideal: 430, hip: 0.034, aim: 0.0035, move: 0.026, bloom: 0.0032, punch: 0.0135, drift: 0.007, zoom: 0.62, adsTime: 0.17, adsMove: 0.65, mag: 30, reload: 1.9, head: 1.5 },
+    // Revolver: three to the body, or one to the head and one more. push: every shot shoves whoever fires it the other
+    // way (see recoilPush), in the air nearly as fast as they run.
+    revolver: { name: 'Revolver', dmg: 36, rate: 0.45, semi: true, push: 330, speed: 15000, pellets: 1, ammo: 24, life: 0.2, kick: 2.3, value: 3.0, ideal: 330, hip: 0.018, aim: 0.0016, move: 0.03, bloom: 0.03, punch: 0.07, drift: 0.011, zoom: 0.76, adsTime: 0.14, adsMove: 0.75, mag: 6, reload: 2.2, head: 1.9 },
+    // Burst rifle: a pull of the trigger is three rounds, gap seconds apart. Two whole bursts put a body down.
+    burst:    { name: 'Burst rifle', dmg: 17, rate: 0.46, semi: true, burst: 3, gap: 0.055, speed: 15000, pellets: 1, ammo: 72, life: 0.2, kick: 0.9, value: 3.4, ideal: 480, hip: 0.03, aim: 0.0022, move: 0.026, bloom: 0.004, punch: 0.011, drift: 0.005, zoom: 0.58, adsTime: 0.18, adsMove: 0.62, mag: 24, reload: 1.9, head: 1.5 },
+    // Crossbow: one bolt, slow enough to lead with and falling a little. quiet: nobody hears it, no map shows it.
+    crossbow: { name: 'Crossbow', dmg: 78, rate: 0.5, semi: true, quiet: true, speed: 3600, gravity: 420, pellets: 1, ammo: 10, life: 1.4, kick: 0.8, value: 3.5, ideal: 460, hip: 0.02, aim: 0.0008, move: 0.03, bloom: 0, punch: 0.02, drift: 0.006, zoom: 0.55, adsTime: 0.2, adsMove: 0.6, mag: 1, reload: 1.45, head: 1.5 },
     rifle:    { name: 'Rifle',    dmg: 50, rate: 0.85,  speed: 20000, pellets: 1, ammo: 15, life: 0.155, kick: 2.4, value: 3.6, ideal: 650, hip: 0.07,  aim: 0.0006, move: 0.08,  bloom: 0.02,  punch: 0.085, drift: 0.01,  zoom: 0.3,  adsTime: 0.24, adsMove: 0.45, mag: 5,  reload: 2.1, head: 1.9 },
     launcher: { name: 'Launcher', dmg: 33.25, rate: 1.0,   speed: 1350, pellets: 1, ammo: 6,  life: 2.6,  kick: 3.0, value: 4.0, ideal: 420, rocket: true, splash: 68, radius: 140, hip: 0.01, aim: 0.002, move: 0.015, bloom: 0, punch: 0.06, drift: 0.01, zoom: 0.75, adsTime: 0.2, adsMove: 0.65, mag: 1, reload: 1.3 },
     // Beerput: the launcher that was filled at the cesspit. Little damage, but every hit covers a quarter of what the
@@ -104,6 +111,8 @@
   // heap, an earth bank, a car, a tall dune, a boat hull) can be jumped onto; taller things are walls.
   const JUMP = 335;
   const GRAVITY = 700;
+  // The revolver's push (recoilPush): the fastest it drives anybody back, and the fastest it leaves them going up.
+  const PUSH_MOST = 400, PUSH_LIFT = 380;
   const STAND_H = 80;
   // Spring Boots: the second jump in the air sets the climb to this, good for 520^2 / 1400 = 193 more.
   // Used at the top of a normal jump that is 273 up: over the beach house ridge (249) and the base's
@@ -457,7 +466,7 @@
       const me = this.players[0];
       // A gallery in the order of the rarity ladder, nearest row first.
       const rows = [
-        ['smg', 'shotgun', 'ar', 'rifle', 'bottle', 'medkit'],
+        ['smg', 'shotgun', 'revolver', 'ar', 'rifle', 'burst', 'crossbow', 'bottle', 'medkit'],
         ['launcher', 'drek', 'boots', 'jetpack', 'boogie', 'storm', 'stay'],
         ['meeuw', 'yeet', 'ray', 'groen', 'smile', 'bone', 'knol'],
       ];
@@ -686,7 +695,7 @@
         }).sort((a, b) => b.v - a.v);
         spot = ranked[0].s;
       }
-      p.x = spot.x; p.y = spot.y; p.z = 0; p.vx = p.vy = p.vz = 0; p.ground = true; p.inv = 0;
+      p.x = spot.x; p.y = spot.y; p.z = 0; p.vx = p.vy = p.vz = 0; p.ground = true; p.inv = 0; p.lift = 0; p.grip = 0;
       if (spot.up) { p.z = this.plumb.ceil; p.inv = 1; }
       // In a flood (src/tide.js) you come back afloat, with full lungs.
       p.air = 9; p.swim = p.wet = false;
@@ -697,6 +706,7 @@
       p.ads = 0; p.bloom = 0; p.punchP = 0; p.punchY = 0; p.shots = 0; p.reload = 0; p.pistolMag = WEAPONS.pistol.mag;
       p.blaster = false; p.blastCool = 0; p.blastTotal = 8;
       p.fireBuf = 0; p.semiArmed = false; p.jumpBuf = 0; p.coyote = 0; p.stun = 0; p.blind = 0; p.dance = 0; p.bone = 0; p.goo = 0; p.gooOut = 0; p.muck = 0; p.muckT = 0;
+      p.burstN = 0; p.burstT = 0; p.kicks = 0;
       // Which make of sidearm this life comes with.
       p.pv = this.makeOf ? this.makeOf('pistol')[1] : 0;
       p.bleedT = 0; p.bleedBy = -1; p.bleedTick = 0;
@@ -1225,6 +1235,7 @@
       if (inp.reload && !p.reloadHeld) this.startReload(p);
       p.reloadHeld = inp.reload;
       const w = WEAPONS[heldType(p)];
+      if (p.ground) p.kicks = 0;
       if (p.reload > 0) {
         p.reload -= dt;
         if (p.reload <= 0) {
@@ -1256,6 +1267,7 @@
     punch(p, type, w) {
       const KICK = {
         pistol: [1, 1.15, 0.7, 2, 0.9, 0.5], smg: [1.25, 0.3, 1.5, 7, 0.42, 0.25], ar: [1.2, 0.45, 1.1, 6, 0.5, 0.3], shotgun: [1, 1, 0.5, 1, 1.4, 1.6],
+        revolver: [1, 1.1, 0.7, 1, 1.2, 1], burst: [1, 0.9, 0.8, 3, 0.8, 0.35], crossbow: [1, 1, 0.3, 1, 1.4, 0.8],
         rifle: [1, 1, 0.4, 1, 1.4, 1.6], launcher: [1, 1, 0.4, 1, 1.4, 1.6], drek: [1, 1, 0.4, 1, 1.4, 1.6], ray: [1, 1, 0.4, 1, 1.4, 1.6], knol: [1, 1, 0.6, 1, 1.4, 1.6],
         stay: [1, 0.8, 0.9, 2, 1.6, 0.8], bottle: [0.5, 0.5, 0.2, 1, 1, 0.5], boogie: [0.5, 0.5, 0.2, 1, 1, 0.5], yeet: [1, 1, 0.5, 1, 1.4, 1.2], bone: [1, 1, 0.5, 1, 1.4, 1.1],
         meeuw: [1, 1, 0.5, 1, 1.4, 1.2], groen: [1, 1, 0.5, 1, 1.4, 1.1],
@@ -1376,7 +1388,16 @@
 
     stepWeapon(p, dt) {
       const type = this.weaponOf(p), w = WEAPONS[type];
-      if (p.stun > 0 || p.dance > 0 || p.bone > 0 || p.goo > 0) { p.charge = 0; return; }
+      if (p.stun > 0 || p.dance > 0 || p.bone > 0 || p.goo > 0) { p.charge = 0; p.burstN = 0; return; }
+      // The rest of a burst follows by itself, unless the gun went away or ran dry.
+      if (p.burstN > 0) {
+        if (p.burstOf !== type || p.reload > 0 || this.loaded(p) <= 0) p.burstN = 0;
+        else if ((p.burstT -= dt) <= 1e-6) {
+          const cool = p.cool, left = p.burstN - 1, late = p.burstT;
+          this.fire(p, type, w);
+          p.cool = cool; p.burstN = left; p.burstT = w.gap + late;
+        }
+      }
       const want = p.input.fire || p.fireBuf > 0;
       // A fresh pull on a gun that cannot answer gives a dry click.
       if (p.fireBuf === FIRE_BUFFER && p.charge <= 0 && (p.reload > 0 || (type === 'knol' && p.blastCool > 0 && p.cool <= 0))) {
@@ -1460,12 +1481,32 @@
           vx: Math.cos(a) * ch, vy: Math.sin(a) * ch, vz: Math.sin(q) * sp,
           owner: p.id, type, dmg: w.dmg, life: w.life, max: w.life, born: this.time, lag: p.lag || 0,
         });
+        if (type === 'crossbow' && p.weapon && p.weapon.v) this.projectiles[this.projectiles.length - 1].v = 1;
         if (type === 'drek') this.drekShot(this.projectiles[this.projectiles.length - 1], p.weapon);
       }
       this.emit('shot', { x: p.x, y: p.y, z: eye, a: p.aim + p.punchY, q: p.pitch + p.punchP * up, id: p.id, weapon: type, hand: p.hand });
-      this.noise(p.x, p.y, p.id, w.throw ? 500 : 1700);
+      this.noise(p.x, p.y, p.id, w.quiet ? 150 : w.throw ? 500 : 1700);
+      if (w.push) this.recoilPush(p, w);
+      if (w.burst) { p.burstN = w.burst - 1; p.burstT = w.gap; p.burstOf = type; }
       this.punch(p, type, w);
       this.spend(p);
+    }
+
+    // The revolver shoves whoever fires it away from where it points. On the feet that is a stumble, less the lower the
+    // body is; in the air there is nothing to brace against. Fired at the floor in mid-air it lifts as well: once well,
+    // a second time by half, and then no more until the feet have been down, so nobody can climb on it.
+    recoilPush(p, w) {
+      if (p.dashT > 0 || p.swim || p.veh >= 0) return;
+      const up = p.inv ? -1 : 1, flat = Math.cos(p.pitch), low = RH.clamp(p.low || 0, 0, 2);
+      const k = w.push * flat * (p.ground ? (low < 1 ? 1 - 0.45 * low : 0.55 - 0.43 * (low - 1)) : 0.88), bx = -Math.cos(p.aim), by = -Math.sin(p.aim);
+      // Never beyond a good sprint that way.
+      const add = Math.max(0, Math.min(k, PUSH_MOST - (p.vx * bx + p.vy * by)));
+      p.vx += bx * add; p.vy += by * add;
+      const down = -Math.sin(p.pitch) * up;
+      if (p.ground || down < 0.25) return;
+      const lift = [230, 115][p.kicks || 0] || 0, v = p.vz * up;
+      p.kicks = (p.kicks || 0) + 1;
+      if (lift) p.vz = up * Math.max(v, Math.min(v + lift * down, PUSH_LIFT));
     }
 
     // The cry leaves the beak as one word: K, the A's, H!!. More A's: more damage, a bigger word, a slower flight.
@@ -1765,6 +1806,8 @@
           this.emit('groensplat', { x: hx, y: hy, z: hz, nx: hit.nx || 0, ny: hit.ny || 0, up, under: !!hit.under, dx: ux, dy: uy, body: !!(hit.player || hit.veh), id: hit.player ? hit.player.id : -1 });
         } else if (!hit.player) {
           this.emit('impact', { x: hx, y: hy, z: hz, nx: hit.nx || 0, ny: hit.ny || 0, up: hit.veh ? false : hit.roof ? !!hit.top : !hit.o || hit.top, kind: hit.veh ? 'vehicle' : hit.o ? hit.o.kind : hit.roof ? 'plank' : 'floor', deck: !!(hit.o && hit.o.deck) });
+          // A bolt stays where it struck, unless that is something that moves or breaks.
+          if (b.type === 'crossbow') this.emit('boltstick', { x: hx, y: hy, z: hz, dx: ux, dy: uy, dz: uz, keep: !hit.veh && !(hit.o && (hit.o.hp !== undefined || hit.o.deck || hit.o.loose !== undefined || hit.o.kind === 'bob')), v: b.v || 0 });
         }
       }
     }

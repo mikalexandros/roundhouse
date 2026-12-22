@@ -17,7 +17,7 @@
   const QUIET = new Set(['step', 'stance', 'jump', 'land', 'dash', 'reload', 'switch', 'dry', 'empty', 'pickup', 'charge', 'knolready', 'knolhit', 'clink', 'link', 'bleed', 'hop', 'creak', 'bonk', 'hit', 'death', 'kaahtick', 'kaahdrop', 'smilegrowl', 'splash', 'stroke', 'gulp', 'drowning', 'splish']);
   const LOUD = new Set(['looseland', 'looseoff', 'explosion', 'flashbang', 'slate', 'cartcrash', 'vent', 'break', 'screencrack', 'surgewarn', 'surge']);
   const HUGE = new Set(['ferryhorn', 'breach', 'ferryland', 'tidestage', 'gravstage', 'gravwarn', 'gravslam', 'gravlean', 'gravturn']);
-  const LOUDGUN = new Set(['launcher', 'drek', 'knol', 'rifle', 'shotgun']);
+  const LOUDGUN = new Set(['launcher', 'drek', 'knol', 'rifle', 'shotgun', 'revolver']);
   function soundClass(ev) {
     if (!ev) return 'normal';
     if (ev.type === 'shot') return LOUDGUN.has(ev.weapon) ? 'loud' : 'normal';
@@ -390,6 +390,17 @@
         pump(long * 0.86);
       } else if (weapon === 'rifle') {
         slide(long * 0.05); out(long * 0.3); into(long * 0.6); slide(long * 0.84);
+      } else if (weapon === 'revolver') {
+        // The latch, the cylinder out, six empties on the floor, the loader home, and shut with a flick.
+        const tick = (t, f) => { this.hiss(0.2 * v, 0.018, f, 'bandpass', null, 12, t); this.tone(0.06 * v, 0.02, f * 0.4, f * 0.3, 'square', null, t); };
+        tick(long * 0.08, 3000); this.hiss(0.16 * v, 0.06, 1700, 'bandpass', null, 4, long * 0.12);
+        for (let i = 0; i < 6; i++) this.tone(0.045 * v, 0.07, 2500 + ((i * 371) % 900), 2300 + ((i * 371) % 900), 'triangle', null, long * 0.33 + 0.2 + i * 0.045 + (i % 2) * 0.02);
+        into(long * 0.64); for (let i = 0; i < 4; i++) tick(long * 0.76 + i * 0.035, 3600); slide(long * 0.86);
+      } else if (weapon === 'crossbow') {
+        // The string creaks back until it catches; a bolt drops in the groove.
+        for (let i = 0; i < 7; i++) this.tone(0.035 * v, 0.05, 210 + i * 26, 230 + i * 28, 'sawtooth', null, long * (0.25 + i * 0.037));
+        this.hiss(0.26 * v, 0.025, 2100, 'bandpass', null, 9, long * 0.53); this.tone(0.1 * v, 0.04, 420, 260, 'square', null, long * 0.53);
+        this.hiss(0.12 * v, 0.05, 3300, 'bandpass', null, 6, long * 0.78);
       } else if (weapon === 'launcher') {
         this.hiss(0.2 * v, 0.3, 900, 'bandpass', null, 1.5, long * 0.25); into(long * 0.62); slide(long * 0.85);
       } else {
@@ -399,7 +410,12 @@
 
     shot(weapon, v, own) {
       // Your own gun has weight under it; others crack and fade with distance.
-      if (own) this.tone(0.22 * v, 0.09, 110, 42, 'sine');
+      if (own && weapon !== 'crossbow') this.tone(0.22 * v, 0.09, 110, 42, 'sine');
+      // The deepest of the hand guns, with the yard answering.
+      if (weapon === 'revolver') { this.hiss(0.6 * v, 0.17, 2300, 'lowpass'); this.tone(0.42 * v, 0.17, 185, 40, 'square'); this.tone(0.26 * v, 0.28, 74, 34, 'sine'); this.hiss(0.2 * v, 0.014, 6800, 'highpass'); this.hiss(0.12 * v, 0.42, 700, 'lowpass', null, 0, 0.07); return; }
+      if (weapon === 'burst') { this.hiss(0.34 * v, 0.06, 4400, 'lowpass'); this.tone(0.2 * v, 0.055, 310, 76, 'square'); this.hiss(0.15 * v, 0.01, 7800, 'highpass'); this.hiss(0.06 * v, 0.14, 1300, 'lowpass', null, 0, 0.04); return; }
+      // A thrum of the string and a whisper.
+      if (weapon === 'crossbow') { this.tone(0.24 * v, 0.13, 165, 118, 'triangle'); this.tone(0.1 * v, 0.2, 330, 300, 'sine'); this.hiss(0.2 * v, 0.03, 1500, 'bandpass', null, 5); this.hiss(0.08 * v, 0.16, 3600, 'bandpass', null, 1.5, 0.02); return; }
       if (weapon === 'pistol') { this.hiss(0.36 * v, 0.09, 2800, 'lowpass'); this.tone(0.2 * v, 0.07, 280, 70, 'square'); this.hiss(0.14 * v, 0.012, 6500, 'highpass'); }
       else if (weapon === 'smg') { this.hiss(0.28 * v, 0.055, 3600, 'lowpass'); this.tone(0.13 * v, 0.045, 340, 90, 'square'); this.hiss(0.1 * v, 0.01, 7000, 'highpass'); }
       else if (weapon === 'ar') { this.hiss(0.4 * v, 0.09, 4000, 'lowpass'); this.tone(0.22 * v, 0.07, 260, 60, 'square'); this.hiss(0.15 * v, 0.012, 7600, 'highpass'); this.hiss(0.07 * v, 0.2, 1100, 'lowpass', null, 0, 0.05); }
@@ -487,6 +503,7 @@
           this.wet = own ? 0.16 : 0.26;
           this.shot(ev.weapon, own ? v * 0.9 : v, own);
           if (ear && ev.id !== ear.id && ear.alive) this.whiz(ev, ear, base);
+        } else if (ev.type === 'boltstick') { this.hiss(0.3 * v, 0.03, 1100, 'bandpass', pan, 6); this.tone(0.2 * v, 0.12, 240, 190, 'triangle', pan);
         } else if (ev.type === 'charge') {
           if (ev.weapon === 'yeet') { this.tone(0.2 * v, 0.34, 120, 380, 'sawtooth', pan, 0, 0.3); this.hiss(0.12 * v, 0.3, 1400, 'bandpass', pan, 2); }
           else if (ev.weapon === 'knol') { this.tone(0.26 * v, 0.45, 60, 420, 'sawtooth', pan, 0, 0.2); this.tone(0.14 * v, 0.45, 300, 1800, 'triangle', pan, 0, 0.3); }

@@ -29,7 +29,7 @@ const start = (m, seed, o) => { const g = new RH.Game(maps[m], Object.assign({ s
   }
   const L = c.launcher0 + c.launcher1 + c.drek0;
   near(c.drek0 / L, D.odds, 0.03, 'share of launchers that are dirty'); near(c.launcher1 / L, 0.335, 0.03, 'share of the other launcher');
-  for (const t of ['smg', 'ar', 'shotgun', 'rifle']) near(c[t + 1] / (c[t + 0] + c[t + 1]), 0.5, 0.04, 'second make of the ' + t);
+  for (const t of ['smg', 'ar', 'shotgun', 'rifle', 'revolver', 'burst', 'crossbow']) near(c[t + 1] / (c[t + 0] + c[t + 1]), 0.5, 0.04, 'second make of the ' + t);
   near(side[1] / (side[0] + side[1]), 0.5, 0.06, 'second make of the sidearm'); ok(pairs > 5000, 'too few pairs seen');
 }
 

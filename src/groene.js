@@ -133,7 +133,8 @@
         }
       } else {
         // Down has changed where it lies or flies (Plumb): it comes off and falls the other way.
-        if (this.plumb && this.upHere(g.x, g.y, g.inv) !== g.inv) { g.inv = 1 - g.inv; g.z += g.inv ? 4 : -4; g.state = 0; }
+        // Lumps of somebody who holds on to the other plate stay there with them.
+        if (this.plumb && !(home && home.grip) && this.upHere(g.x, g.y, g.inv) !== g.inv) { g.inv = 1 - g.inv; g.z += g.inv ? 4 : -4; g.state = 0; }
         if (g.state === 0 && !this.gooFly(g, dt)) {
           list.splice(i, 1);
           if (home) home.gooOut = Math.max(0, (home.gooOut || 0) - 1);

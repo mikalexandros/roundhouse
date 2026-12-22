@@ -34,7 +34,7 @@
   // its far end (sideways, up/down), in sim units.
   const LENS = [[0, 0], [13, 0], [-13, 0], [0, 10], [0, -10]];
   // Guns that throw a brass case out of the right side in your own hands.
-  const BRASS = { pistol: 1, smg: 0.85, ar: 0.95, rifle: 1.25, shotgun: 1.6 };
+  const BRASS = { pistol: 1, smg: 0.85, ar: 0.95, burst: 0.95, rifle: 1.25, shotgun: 1.6 };
 
   // How each gun kicks in the hands (viewmodel) and how much it rocks the camera.
   // w: spring stiffness (snappy for light guns, slow for heavy). Distances in metres, angles in radians.
@@ -43,6 +43,9 @@
     smg:      { w: 32, back: 0.017, up: 0.002, side: 0.003, pitch: 0.035, yaw: 0.016, roll: 0.022, camP: 0.0028, camY: 0.0016, camR: 0.003 },
     shotgun:  { w: 15, back: 0.08, up: 0.018, side: 0.006, pitch: 0.27, yaw: 0.04, roll: 0.08, camP: 0.022, camY: 0.004, camR: 0.012 },
     ar:       { w: 26, back: 0.026, up: 0.004, side: 0.003, pitch: 0.06, yaw: 0.018, roll: 0.03, camP: 0.0048, camY: 0.0019, camR: 0.004 },
+    revolver: { w: 15, back: 0.062, up: 0.02, side: 0.005, pitch: 0.36, yaw: 0.04, roll: 0.08, camP: 0.017, camY: 0.004, camR: 0.009 },
+    burst:    { w: 28, back: 0.021, up: 0.003, side: 0.003, pitch: 0.042, yaw: 0.014, roll: 0.022, camP: 0.004, camY: 0.0016, camR: 0.003 },
+    crossbow: { w: 17, back: 0.03, up: 0.006, side: 0.003, pitch: 0.07, yaw: 0.016, roll: 0.035, camP: 0.005, camY: 0.002, camR: 0.004 },
     rifle:    { w: 16, back: 0.075, up: 0.012, side: 0.005, pitch: 0.19, yaw: 0.03, roll: 0.06, camP: 0.017, camY: 0.003, camR: 0.01 },
     launcher: { w: 12, back: 0.1, up: 0.028, side: 0.006, pitch: 0.12, yaw: 0.03, roll: 0.05, camP: 0.022, camY: 0.004, camR: 0.012 },
     ray:      { w: 16, back: 0.05, up: 0.01, side: 0.004, pitch: 0.13, yaw: 0.02, roll: 0.05, camP: 0.012, camY: 0.002, camR: 0.008 },
@@ -57,19 +60,20 @@
     knol:     { w: 10, back: 0.13, up: 0.04, side: 0.01, pitch: 0.32, yaw: 0.05, roll: 0.1, camP: 0.035, camY: 0.006, camR: 0.02 },
   };
   // The plain guns, which come in two makes ('smg' and 'smg1'): same handling, another look (src/guns.js).
-  const MADE = ['pistol', 'smg', 'ar', 'shotgun', 'rifle', 'launcher'];
-  const baseOf = (key) => (/^(pistol|smg|ar|shotgun|rifle|launcher)1$/.test(key) ? key.slice(0, -1) : key);
+  const MADE = RH.MADE;
+  const baseOf = RH.baseMake;
   // Magazine reloads: how far the gun rolls and tips to show the well, and where the free hand goes.
   const MAG = {
     pistol:   { roll: 0.55, pitch: 0.2, hx: -0.04, hy: -0.16, hz: 0.04, slide: 0.8 },
     smg:      { roll: 0.42, pitch: 0.1, hx: -0.07, hy: -0.17, hz: 0.03, slide: 0.8 },
     ar:       { roll: 0.5, pitch: 0.1, hx: -0.08, hy: -0.18, hz: 0.03, slide: 0.8 },
+    burst:    { roll: 0.44, pitch: 0.16, hx: -0.27, hy: -0.15, hz: 0.03, slide: 0.8 },
     rifle:    { roll: 0.62, pitch: 0.08, hx: -0.12, hy: -0.15, hz: 0.03, slide: 0.76 },
     launcher: { roll: 0.2, pitch: -0.18, hx: -0.3, hy: -0.06, hz: 0.04, slide: 2 },
   };
   // Aimed: how far out the gun is held, and the near clip that hides the stock lying along the sight line.
   const ADS = {
-    pistol: { z: -0.5, near: 0 }, smg: { z: -0.56, near: 0.38 }, ar: { z: -0.56, near: 0.36 }, shotgun: { z: -0.54, near: 0.31 }, rifle: { z: -0.54, near: 0.3 },
+    pistol: { z: -0.5, near: 0 }, smg: { z: -0.56, near: 0.38 }, ar: { z: -0.56, near: 0.36 }, revolver: { z: -0.5, near: 0 }, burst: { z: -0.54, near: 0.36 }, crossbow: { z: -0.56, near: 0.34 }, shotgun: { z: -0.54, near: 0.31 }, rifle: { z: -0.54, near: 0.3 },
     launcher: { z: -0.64, near: 0.56 }, drek: { z: -0.64, near: 0.56 }, ray: { z: -0.6, near: 0 }, knol: { z: -0.56, near: 0 },
     stay: { z: -0.5, near: 0 }, bottle: { z: -0.48, near: 0 }, boogie: { z: -0.48, near: 0 }, yeet: { z: -0.6, near: 0 }, bone: { z: -0.56, near: 0 }, groen: { z: -0.6, near: 0 }, meeuw: { z: -0.6, near: 0 },
   };
@@ -661,8 +665,8 @@
         // How far round a body still has to go: jumps to half a turn when it changes over, then runs out.
         roll(list, id, p, dt, len) {
           const s = list[id] || (list[id] = { inv: p.inv, k: 0, dir: 1 });
-          if (s.inv !== p.inv) { s.inv = p.inv; s.k = p.alive ? 1 - s.k : 0; s.dir = Math.random() < 0.5 ? -1 : 1; }
-          s.k = p.alive ? Math.max(0, s.k - dt / len) : 0;
+          if (s.inv !== p.inv) { s.inv = p.inv; s.k = p.alive ? 1 - s.k : 0; s.dir = Math.random() < 0.5 ? -1 : 1; s.slow = p.lift === 1 ? 2.1 : 1; }
+          s.k = p.alive ? Math.max(0, s.k - dt / (len * (s.slow || 1))) : 0; // carried by a lift: one long easy roll
           return s.k * s.k * (3 - 2 * s.k) * Math.PI * s.dir;
         },
         place(i, p, dt) {
@@ -932,7 +936,7 @@
       const gun = ready || RH.models.weapon(kit, type);
       type = baseOf(type);
       // Guns are drawn smaller in hand so they do not fill the view.
-      const size = { pistol: 0.86, smg: 0.74, ar: 0.72, shotgun: 0.74, rifle: 0.7, launcher: 0.68, ray: 0.66, knol: 0.58, stay: 0.86, bottle: 0.9, boogie: 0.9, yeet: 0.64, bone: 0.72, meeuw: 0.56, groen: 0.62, drek: 0.68 }[type] || 0.74;
+      const size = { pistol: 0.86, revolver: 0.86, burst: 0.74, crossbow: 0.72, smg: 0.74, ar: 0.72, shotgun: 0.74, rifle: 0.7, launcher: 0.68, ray: 0.66, knol: 0.58, stay: 0.86, bottle: 0.9, boogie: 0.9, yeet: 0.64, bone: 0.72, meeuw: 0.56, groen: 0.62, drek: 0.68 }[type] || 0.74;
       gun.scale.setScalar(size);
       group.add(gun);
       const limbs = new THREE.Group();
@@ -1070,6 +1074,26 @@
           o[6] -= 0.05 * dip; o[7] -= 0.13 * dip * dip; o[8] += 0.03 * dip;
         }
         if (was >= 0 && Math.floor(u) > Math.floor(was) && Math.floor(u) <= n) { shove(eye.kp, -0.035); shove(eye.ky, -0.005); shove(eye.kz, 0.008); }
+      } else if (reloading && vt === 'revolver') {
+        // Tipped over on its left side, the cylinder swung out; muzzle up to shake out the empties, a loader pushed
+        // home from behind, and a flick of the wrist to shut it (the cylinder itself: src/guns2.js).
+        const pose = seg(rt, 0, 0.14) * (1 - seg(rt, 0.86, 1)), dump = hump(rt, 0.16, 0.42), feed = seg(rt, 0.4, 0.58) * (1 - seg(rt, 0.74, 0.86));
+        o[5] += 0.5 * pose; o[4] -= 0.14 * pose; o[0] -= 0.05 * pose; o[1] += 0.045 * pose; o[2] += 0.02 * pose;
+        o[3] += 0.75 * dump - 0.28 * feed;
+        // The free hand: off the grip, slaps the rod, dips for the loader, brings it to the cylinder.
+        const away = seg(rt, 0.06, 0.16) * (1 - seg(rt, 0.86, 0.97)), dip = hump(rt, 0.3, 0.56);
+        o[6] += (0.075 - 0.13 * feed) * away; o[7] += (0.075 + 0.03 * feed) * away - 0.22 * dip; o[8] -= 0.045 * away;
+        if (passed(prev, rt, 0.12)) { shove(eye.kr, 0.05); shove(eye.ky, -0.006); }
+        if (passed(prev, rt, 0.29)) { shove(eye.kz, 0.014); shove(eye.kp, 0.05); }
+        if (passed(prev, rt, 0.66)) { shove(eye.kz, -0.012); shove(eye.ky, 0.008); }
+        if (passed(prev, rt, 0.88)) { shove(eye.kr, -0.12); shove(eye.kyw, 0.04); }
+      } else if (reloading && vt === 'crossbow') {
+        // Nose down, the string hauled back by hand until it catches, then a bolt laid in the groove.
+        const pose = seg(rt, 0.06, 0.2) * (1 - seg(rt, 0.84, 1)), haul = seg(rt, 0.24, 0.52) * (1 - seg(rt, 0.54, 0.62)), lay = hump(rt, 0.6, 0.9);
+        o[3] -= 0.3 * pose; o[5] -= 0.2 * pose; o[1] -= 0.02 * pose; o[2] += 0.03 * haul;
+        o[6] += (0.05 - 0.21 * haul) * pose; o[7] += 0.075 * pose - 0.14 * lay; o[8] += 0.02 * pose;
+        if (passed(prev, rt, 0.52)) { shove(eye.kz, 0.02); shove(eye.kr, 0.05); }
+        if (passed(prev, rt, 0.8)) { shove(eye.ky, -0.01); shove(eye.kp, -0.05); }
       } else if (reloading && MAG[vt]) {
         // Roll the gun to show the well, free hand drops the old mag and brings a new one, then rack.
         const m = MAG[vt];
@@ -1225,7 +1249,9 @@
       if (dk >= 0 && dk < 1) {
         const off = 1 - smooth(dk);
         if (vt === 'pistol') { o[5] -= 1.1 * off; o[3] += 0.3 * off; }
-        else if (vt === 'smg' || vt === 'ar' || vt === 'rifle' || vt === 'shotgun' || vt === 'launcher' || vt === 'drek') { o[4] += 0.55 * off; o[5] += 0.4 * off; o[0] += 0.05 * off; }
+        // The revolver comes up in a half twirl.
+        else if (vt === 'revolver') { o[3] += 1.5 * off; o[1] -= 0.03 * off; o[5] -= 0.3 * off; }
+        else if (vt === 'smg' || vt === 'ar' || vt === 'burst' || vt === 'crossbow' || vt === 'rifle' || vt === 'shotgun' || vt === 'launcher' || vt === 'drek') { o[4] += 0.55 * off; o[5] += 0.4 * off; o[0] += 0.05 * off; }
         else if (vt === 'bottle') { o[1] += 0.09 * hump(dk, 0, 0.8); o[3] += 1.2 * off; }
         else if (vt === 'boogie') {
           // Up from below, then the free hand reaches over and yanks the ring off the top.
@@ -1248,7 +1274,7 @@
         else if (vt === 'knol') { o[3] -= 0.5 * off; o[1] -= 0.04 * off; }
         else if (vt === 'stay') { o[1] -= 0.02 * off; }
         if (passed(eye.drawK === undefined ? 1 : eye.drawK, dk, 0.78)) {
-          if (vt === 'pistol' || vt === 'smg' || vt === 'ar' || vt === 'rifle' || vt === 'shotgun') { shove(eye.kz, 0.016); shove(eye.kp, 0.05); }
+          if (vt === 'pistol' || vt === 'revolver' || vt === 'smg' || vt === 'ar' || vt === 'burst' || vt === 'crossbow' || vt === 'rifle' || vt === 'shotgun') { shove(eye.kz, 0.016); shove(eye.kp, 0.05); }
           else if (vt === 'yeet' || vt === 'launcher' || vt === 'drek' || vt === 'knol') { shove(eye.ky, -0.012); shove(eye.kr, 0.05); }
           else { shove(eye.kp, 0.035); }
         }
@@ -1434,7 +1460,7 @@
       if (p.flyT > 0) low = Math.max(low, Math.sin(Math.PI * Math.min(1, (1 - p.flyT / RH.FLIGHT) * 1.15)) * 0.9);
       const loose = 1 - a * 0.85, still = 1 - a * 0.7;
       const br = Math.sin(t * 1.7), br2 = Math.sin(t * 0.85 + 1.3), arc = Math.sin(Math.PI * a);
-      const small = vt === 'pistol' || vt === 'stay' || vt === 'bottle' || vt === 'boogie';
+      const small = vt === 'pistol' || vt === 'revolver' || vt === 'stay' || vt === 'bottle' || vt === 'boogie';
       const hipX = small ? 0.14 : 0.17, hipY = small ? -0.15 : -0.165, hipZ = small ? -0.52 : -0.5;
       // The sight line runs through the middle of the screen for every gun.
       const adsY = -gun.sight, adsZ = ADS[vt].z;
@@ -1480,6 +1506,7 @@
         st.ready = w.rate > 1.5 ? 1 - RH.clamp(p.cool / w.rate, 0, 1) : 1;
         st.ammo = wp && Number.isFinite(wp.ammo) ? wp.ammo / w.ammo : 1;
         st.reload = p.reload > 0 && w.reload ? 1 - p.reload / w.reload : -1;
+        st.loaded = wp ? game.loaded(p) : w.mag || 0;
         st.draw = game.time - p.switchAt;
         st.link = this.linkHeld(game, p);
         st.move = Math.min(1, RH.hypot(p.vx, p.vy) / RH.SPEED);
@@ -1505,18 +1532,18 @@
 
       const power = vt === 'knol';
       const firing = !game.over && p.alive && p.shotType === vt && game.time - p.shotAt < (power ? 0.16 : 0.055);
-      eye.flash.visible = firing && vt !== 'ray' && vt !== 'bottle' && vt !== 'boogie' && vt !== 'yeet' && vt !== 'bone' && vt !== 'meeuw' && vt !== 'groen' && vt !== 'drek';
+      eye.flash.visible = firing && vt !== 'crossbow' && vt !== 'ray' && vt !== 'bottle' && vt !== 'boogie' && vt !== 'yeet' && vt !== 'bone' && vt !== 'meeuw' && vt !== 'groen' && vt !== 'drek';
       // Brightest on the first frame, then it shrinks and fades over its short life.
       const fk = firing ? RH.clamp((game.time - p.shotAt) / (power ? 0.16 : 0.055), 0, 1) : 1;
       if (eye.flash.visible) {
-        const size = (power ? 0.7 : vt === 'shotgun' || vt === 'launcher' ? 0.34 : 0.2) * (eye.flashSize || 1) * (1 - a * 0.5) * (1 - 0.45 * fk);
+        const size = (power ? 0.7 : vt === 'shotgun' || vt === 'launcher' ? 0.34 : vt === 'revolver' ? 0.3 : 0.2) * (eye.flashSize || 1) * (1 - a * 0.5) * (1 - 0.45 * fk);
         eye.flash.material.color.setHex(power ? 0xff3818 : 0xffc068);
         eye.flash.material.opacity = 1 - fk * fk;
         eye.flash.position.set(0, gun.bore + 0.005, -gun.muzzle - 0.04);
         eye.flash.scale.set(size * (eye.flashStretch || 1), size, 1);
         eye.flash.material.rotation = eye.flashTurn || 0;
       }
-      eye.flashLight.intensity = firing ? (power ? 5 : 2.8) * (1 - fk) * (1 - fk) : p.charge > 0 ? 1.4 : 0;
+      eye.flashLight.intensity = firing && vt !== 'crossbow' ? (power ? 5 : 2.8) * (1 - fk) * (1 - fk) : p.charge > 0 ? 1.4 : 0;
       eye.flashLight.color.setHex(vt === 'ray' ? 0xb0ff40 : vt === 'bone' ? 0x58ff60 : vt === 'groen' ? 0x3cff5a : vt === 'yeet' ? 0x40b0ff : power ? 0xff3818 : 0xffb050);
       eye.charge.visible = !game.over && p.alive && p.charge > 0 && vt === type;
       if (eye.charge.visible) {
