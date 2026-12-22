@@ -388,7 +388,7 @@
 
   // ---------- skin weights ----------
   const BONES = ['root', 'pelvis', 'torso', 'chest', 'head', 'sh0', 'eh0', 'el0', 'hd0', 'sh1', 'eh1', 'el1', 'hd1',
-    'hip0', 'kh0', 'kn0', 'an0', 'hip1', 'kh1', 'kn1', 'an1', 'c0', 'c1', 'c2', 'c3', 'sabre'];
+    'hip0', 'kh0', 'kn0', 'an0', 'hip1', 'kh1', 'kn1', 'an1', 'c0', 'c1', 'c2', 'c3', 'sabre', 'hilt'];
   const BI = {}; BONES.forEach((n, i) => { BI[n] = i; });
   // The coat and what lies on it: pelvis below the belt, torso above, the chest (which swells) between.
   const bodyW = (p) => {
@@ -914,17 +914,18 @@
       // Chape at the tip.
       tube(part, 16, 6, (s) => { const a = path(0.9), b = path(0.995); return add(a, mul(sub(b, a), s)); }, (s) => 0.0118 * (1 - 0.3 * s), (s) => 0.0185 * (1 - 0.6 * s),
         () => { const n = upAt(0.95); const t = norm(sub(path(0.96), path(0.94))); return cross(t, n); });
-      // Hilt: grip rising forward from the throat, a pommel, a knuckle bow.
+      // Hilt: grip rising forward from the throat, a pommel, a knuckle bow. On a bone of its own, so it can be drawn.
+      const hilt = new Part(one('hilt'));
       const p0 = path(0), t0 = norm(sub(path(0), path(0.03)));
       const gEnd = add(p0, mul(norm(add(t0, [0, 0.25, 0.35])), 0.105));
-      tube(part, 12, 10, (s) => add(p0, mul(sub(gEnd, p0), s)), (s) => 0.0105 + 0.002 * Math.sin(Math.PI * s), (s) => 0.0105 + 0.002 * Math.sin(Math.PI * s), () => [0, 0, 1]);
-      blob(part, gEnd, [1, 0, 0], [0, 0, 1], norm(sub(gEnd, p0)), 0.014, 0.014, 0.011, 0.7, 1, 16, 10);
+      tube(hilt, 12, 10, (s) => add(p0, mul(sub(gEnd, p0), s)), (s) => 0.0105 + 0.002 * Math.sin(Math.PI * s), (s) => 0.0105 + 0.002 * Math.sin(Math.PI * s), () => [0, 0, 1]);
+      blob(hilt, gEnd, [1, 0, 0], [0, 0, 1], norm(sub(gEnd, p0)), 0.014, 0.014, 0.011, 0.7, 1, 16, 10);
       const sideN = upAt(0);
-      tube(part, 8, 24, (s) => {
+      tube(hilt, 8, 24, (s) => {
         const b = add(add(p0, mul(sub(gEnd, p0), s)), mul(sideN, 0.034 * Math.sin(Math.PI * s) + 0.004));
         return b;
       }, () => 0.0042, () => 0.0042, () => [0, 0, 1]);
-      parts.push(part);
+      parts.push(part, hilt);
     }
 
     // ---------- assemble ----------
@@ -1120,6 +1121,7 @@
     panels.forEach(([phi0, follow], i) => { const g = bone('c' + i, pelvis, 0, 0.05, 0); coat.push({ g, leg: follow, front: phi0 === 0 || phi0 === -Math.PI / 2 }); });
     coat[2].leg = 1; coat[3].leg = 0;
     const sabre = bone('sabre', pelvis, 0.22, 0.03, 0.02);
+    const hilt = bone('hilt', sabre, 0, 0, 0);
     const torso = bone('torso', pelvis, 0, 0.05, 0);
     const chest = bone('chest', torso, 0, 0.3, 0);
     const arms = [];
@@ -1165,7 +1167,7 @@
       cv.set(0, 1.05, 0).applyMatrix4(root.matrixWorld);
       ball.set(cv, 1.35 * root.scale.x);
     };
-    return { pelvis, legs, coat, torso, chest, arms, head, sabre, mesh, sync, stats: built, clear: skirtClear() };
+    return { pelvis, legs, coat, torso, chest, arms, head, sabre, hilt, mesh, sync, stats: built, clear: skirtClear() };
   }
 
   RH.statue = { rig, build };

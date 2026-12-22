@@ -746,6 +746,9 @@
           gain = RH.hasType(me, 'knol') ? 0 : 3.2;
         } else if (k.item === 'jetpack') {
           gain = me.jet > 0 ? 0 : 1.3;
+        } else if (k.item === 'storm') {
+          // Two strikes, most of them on somebody else.
+          gain = me.storm >= 2 ? 0 : me.storm > 0 ? 0.8 : 1.9;
         } else if (k.item === 'boots') {
           // Spring Boots: one charge at a time, so worth the walk only without one.
           gain = me.boost > 0 ? 0 : 1.1;
@@ -1394,7 +1397,7 @@
         const heldP = held.type === 'knol' ? Infinity : this.power(held.type, held.ammo);
         const otherP = other && other.type !== 'knol' ? this.power(other.type, other.ammo) : Infinity;
         for (const k of this.game.pickups) {
-          if (!k.active || k.gone || k.item === 'medkit' || k.item === 'smile' || k.item === 'boots' || k.item === 'jetpack' || RH.hasType(me, k.item)) continue;
+          if (!k.active || k.gone || RH.noSlot(k.item) || RH.hasType(me, k.item)) continue;
           if (RH.hypot(k.x - me.x, k.y - me.y) > RH.PICK_R) continue;
           const gain = k.item === 'knol' ? 5 : this.power(k.item, k.ammo == null ? RH.WEAPONS[k.item].ammo : k.ammo);
           if (gain > heldP + 0.25) want = true;

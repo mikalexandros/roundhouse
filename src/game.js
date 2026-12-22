@@ -5,6 +5,7 @@
   // Versions: a big update moves the first number, a feature the second, a fix the third.
   // Each entry: version, a short title, then a few very short lines. Newest first.
   RH.CHANGELOG = [
+    ['5.7', 'The Leader learns new tricks & the lightning cloud', ['The Leader: eight new attacks. He throws his medals, claps up a blast, leaps at you, calls in an air raid, tosses you across the base, charges, draws his sabre and fires quick shots from his eyes', 'He also reacts to what happens around him, and has 11 new gestures between attacks', 'His whole body moves better: hips, shoulders, wrists, breathing and weight', 'New: the lightning cloud. Two strikes, one every 10 seconds (G, d-pad up or Storm). It hits a random player for 45 to 75% of the health they have left. One time in ten that is you', 'New rarities: grey, green, blue, purple, gold and red. The rarer, the less often you find it. Round pad: gun. Hexagon: power-up. Cross: health', 'The Spring Boots are now one big purple sneaker with new feathered wings. They work the same']],
     ['5.6', 'The Beerput & twelve new guns', ['New: the Beerput. One launcher in three is a filthy one: it covers 26% of your screen with every hit, on top of what is already there. It runs off 4 seconds after the last hit', 'It has three shots, one every 2.5 seconds. Hit all three and you get a fourth', 'Sidearm, SMG, shotgun, assault rifle, rifle and launcher rebuilt: the same guns, far better made', 'Each of those six also comes in a second make. It looks different and shoots exactly the same']],
     ['5.5', 'Burning drums & the unicorn tank', ['Some oil drums burn. Stay close and every second there is a 25% chance that it blows up', 'New: the unicorn tank. About one tank in three arrives with a rainbow mane and a horn that fires confetti, a little weaker than the real thing', 'Bomb, air-to-air missile and ballistic missile rebuilt', 'Skeleton Gun: a real skull', 'Yaraskyeet: same gun, same wolf, far more depth', 'Stay Connected: the text on the gun is gone']],
     ['5.4', 'New map: Plumb', ['Two plates of black stone between two storms, one over the other, and no outer wall: you can fall off', 'The boss is gravity. It drops you, leans on the whole map, turns it over and at last splits it down the middle', 'Aqua is down, crimson is up. When the bob on its line moves, it is about to happen', 'Both plates are a full map with guns of their own', 'Two shafts of rain work against the pull, and the loose walls fall when you do', 'Gravity on/off switch', 'Fix: Booget balls and Skeleton Gun shots show again']],
@@ -186,7 +187,7 @@
         game.drive = hostDrive;
       }
       view.reset();
-      hud.setup(viewIds().map((id) => ({ id, name: names[id], swapKey: touch.enabled ? 'USE' : 'E', switchKey: 'Q', touch: touch.enabled, switchNote: touch.enabled ? 'tap SWITCH to change gun' : '' })));
+      hud.setup(viewIds().map((id) => ({ id, name: names[id], swapKey: touch.enabled ? 'USE' : 'E', stormKey: touch.enabled ? 'STORM' : 'G', switchKey: 'Q', touch: touch.enabled, switchNote: touch.enabled ? 'tap SWITCH to change gun' : '' })));
       buildScore();
       resize();
       overAt = 0;
@@ -295,7 +296,7 @@
     }
 
     // ---------- input ----------
-    const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyF', 'KeyQ', 'KeyR', 'Semicolon', 'BracketRight', 'Space', 'ShiftLeft', 'ShiftRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'NumpadEnter', 'Comma', 'Period', 'Slash', 'Quote', 'PageUp', 'PageDown', 'Tab', 'KeyC']);
+    const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyF', 'KeyQ', 'KeyR', 'Semicolon', 'BracketRight', 'Space', 'ShiftLeft', 'ShiftRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'NumpadEnter', 'Comma', 'Period', 'Slash', 'Quote', 'PageUp', 'PageDown', 'Tab', 'KeyC', 'KeyG']);
     window.addEventListener('keydown', (e) => {
       const typing = !!(e.target && e.target.tagName === 'INPUT' && e.target.type !== 'range');
       if (e.code === 'KeyM' && !e.repeat && !typing) toggleSound();
@@ -414,7 +415,7 @@
     function humanInput(id, dt) {
       const p = game.players[id], inp = p.input;
       const pad = padFor(id);
-      let fwd = 0, side = 0, turn = 0, fire = false, dash = false, jump = false, swap = false, ads = false, reload = false, cycle = false, slot1 = false, slot2 = false, stance = false;
+      let fwd = 0, side = 0, turn = 0, fire = false, dash = false, jump = false, swap = false, ads = false, reload = false, cycle = false, slot1 = false, slot2 = false, stance = false, storm = false;
       // Turning slows as the sights zoom in.
       // In a machine (src/vehicles.js) the look speed is the machine's; jets may look straight up.
       const inVeh = p.veh >= 0 && game.vehLookScale;
@@ -442,6 +443,8 @@
         slot2 = held('Digit2', 'Numpad2');
         // Tab: crouch, then lie down; again: crouch, then stand. (C works too, as in many games.)
         stance = held('Tab', 'KeyC');
+        // The lightning cloud, on foot and in a machine.
+        storm = held('KeyG');
         if (wheelPending && !cycle) { cycle = true; wheelPending = false; }
         if (mode === '1p' || online()) {
           fwd = fwd || axis(['ArrowDown'], ['ArrowUp']);
@@ -472,6 +475,8 @@
         slot1 = slot1 || touch.slot(1);
         slot2 = slot2 || touch.slot(2);
         stance = stance || touch.held('stance');
+        touch.show('storm', p.alive && p.storm > 0, p.stormCd > 0);
+        storm = storm || touch.held('storm');
         const [ldx, ldy] = touch.take();
         if (ldx || ldy) {
           stickAim = true;
@@ -499,6 +504,8 @@
         cycle = cycle || b(3);
         // Right stick click: down a stance / up a stance.
         stance = stance || b(11);
+        // Up on the cross: the lightning cloud.
+        storm = storm || b(12);
       }
 
       if (turn) inp.aim = RH.wrapAngle(inp.aim + over * turn * 2.9 * fine * dt);
@@ -523,7 +530,7 @@
       inp.my = s * fwd + c * side;
       inp.hullDrive = false;
       inp.fire = fire; inp.dash = dash; inp.jump = jump; inp.swap = swap;
-      inp.ads = ads; inp.reload = reload; inp.cycle = cycle; inp.slot1 = slot1; inp.slot2 = slot2; inp.stance = stance;
+      inp.ads = ads; inp.reload = reload; inp.cycle = cycle; inp.slot1 = slot1; inp.slot2 = slot2; inp.stance = stance; inp.storm = storm;
     }
 
     // ---------- score line ----------
@@ -580,7 +587,7 @@
     // thumps the bar, sweeps light across it and pops the wave number.
     const waveEl = $('wave');
     const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
-    const WAVE_ACTS = new Set(['stomp', 'swipe', 'throw', 'roar', 'bombs', 'beam', 'snatch', 'quake', 'fissure']);
+    const WAVE_ACTS = new Set(['stomp', 'swipe', 'throw', 'roar', 'bombs', 'beam', 'snatch', 'quake', 'fissure', 'medals', 'clap', 'leap', 'raid', 'pluck', 'charge', 'sabre', 'salvo']);
     let wave = { key: '', segs: [], num: null, stage: -1, surgeT: 0, w: 0, top: 0, look: '', lookT: 0 };
     function waveSource() {
       if (game.leaderOn && game.leaderOn()) {
@@ -711,7 +718,7 @@
       sendT = 0;
     }
     resetNet();
-    const quietInput = (inp) => Object.assign(inp, { mx: 0, my: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false, slot1: false, slot2: false, stance: false });
+    const quietInput = (inp) => Object.assign(inp, { mx: 0, my: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false, slot1: false, slot2: false, stance: false, storm: false });
 
     // ---- host: a guest's fighter ----
     // Time a guest may use at once after a pause in its commands; a slower-filling reserve on top of that lets a

@@ -303,7 +303,9 @@
   // 5: Die Groene (an older page has no such gun, and no goo).
   // 6: Plumb, where a fighter may stand on the ceiling.
   // 7: burning drums and the unicorn tank, whose shells an older page has never heard of.
-  const LOBBY_VERSION = 8;
+  // 8: the Beerput and the second makes of the guns.
+  // 9: the lightning cloud and the Leader's new moves.
+  const LOBBY_VERSION = 9;
 
   let sbLoading = null;
   function loadSupabase() {
@@ -398,7 +400,7 @@
   const P_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'aim', 'pitch', 'hp', 'alive', 'respawn', 'score', 'cool', 'charge', 'dashT', 'dashCd', 'dashX', 'dashY', 'dashV0', 'invuln', 'ground',
     'ads', 'bloom', 'punchP', 'punchY', 'shots', 'reload', 'pistolMag', 'blaster', 'blastCool', 'blastTotal', 'walk', 'stride', 'recoil', 'flash', 'lastHit', 'shotAt', 'shotType',
     'lastHitHead', 'fireBuf', 'semiArmed', 'jumpBuf', 'coyote', 'fireHeld', 'jumpHeld', 'dashHeld', 'swapHeld', 'reloadHeld', 'cycleHeld', 'rewarded', 'stun', 'blind', 'muck', 'muckT', 'pv', 'dance', 'danceLen', 'danceMove', 'bone', 'boneLen', 'goo', 'gooLen', 'gooOut', 'hand',
-    'active', 'switchAt', 'slot1Held', 'slot2Held', 'slow', 'linkT', 'linkBy', 'linkHits', 'flyT', 'selfFly', 'fx0', 'fy0', 'fx1', 'fy1', 'veh', 'chute', 'chuteT', 'bleedT', 'bleedBy', 'stance', 'stanceDir', 'stanceHeld', 'low', 'stanceN', 'boost', 'jet', 'jetOn', 'air', 'swim', 'wet', 'ep', 'inv'];
+    'active', 'switchAt', 'slot1Held', 'slot2Held', 'slow', 'linkT', 'linkBy', 'linkHits', 'flyT', 'selfFly', 'fx0', 'fy0', 'fx1', 'fy1', 'veh', 'chute', 'chuteT', 'bleedT', 'bleedBy', 'stance', 'stanceDir', 'stanceHeld', 'low', 'stanceN', 'boost', 'storm', 'stormCd', 'jet', 'jetOn', 'air', 'swim', 'wet', 'ep', 'inv'];
   // What a guest's replay starts from: a thousandth off in one of these grows into a step you can see (a dash
   // goes 860 a second, a throw further), so they travel with two digits more.
   const P_FINE = new Set(['dashT', 'dashCd', 'dashX', 'dashY', 'fireBuf', 'jumpBuf', 'coyote', 'stun', 'dance', 'bone', 'goo', 'slow', 'flyT', 'low', 'ads', 'stride', 'cool', 'charge', 'reload']);
@@ -550,7 +552,7 @@
   }
 
   // Guest controls: buttons packed into one number.
-  const BUTTONS = ['fire', 'ads', 'dash', 'jump', 'swap', 'reload', 'cycle', 'slot1', 'slot2', 'stance'];
+  const BUTTONS = ['fire', 'ads', 'dash', 'jump', 'swap', 'reload', 'cycle', 'slot1', 'slot2', 'stance', 'storm'];
   const packButtons = (inp) => BUTTONS.reduce((n, k, i) => n | (inp[k] ? 1 << i : 0), 0);
   const unpackButtons = (n, inp) => { for (let i = 0; i < BUTTONS.length; i++) inp[BUTTONS[i]] = !!(n & (1 << i)); return inp; };
 

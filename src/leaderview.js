@@ -15,6 +15,9 @@
   // Smooth wobble in -1..1 (a tremor that shakes without popping from frame to frame).
   const wob = (t, s) => (Math.sin(t * 31.7 + s) * 0.5 + Math.sin(t * 19.3 + 2 * s) * 0.3 + Math.sin(t * 47.9 + 3 * s) * 0.2);
 
+  // Thrown things that burst and are gone, rather than lie there as a wreck.
+  const SMALL = { bomb: 1 };
+
   class LeaderView {
     constructor(THREE, scene, kit, fx, arena, world) {
       this.THREE = THREE; this.scene = scene; this.kit = kit; this.fx = fx; this.arena = arena; this.world = world;
@@ -92,6 +95,7 @@
       for (const q of this.quakes) { this.scene.remove(q.g); q.mats.forEach((m) => m.dispose()); }
       for (const f of this.fissures) { this.scene.remove(f.g); f.warn.material.dispose(); f.crack.material.dispose(); }
       this.quakes.length = 0; this.fissures.length = 0;
+      if (this.showHome) this.showHome();
     }
 
     pointScale(s) {
@@ -100,14 +104,21 @@
     }
 
     // ---- warning markers ----
-    ring(x, z, r, life, kind, a) {
+    ring(x, z, r, life, kind, a, half) {
       const THREE = this.THREE;
       const g = new THREE.Group();
       const color = kind === 'stomp' ? 0xff2a10 : kind === 'swipe' ? 0xff6a10 : 0xff2a10;
       const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.AdditiveBlending });
       const fill = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.AdditiveBlending });
       let edge, disc, grow;
-      if (kind === 'swipe') {
+      if (kind === 'cone') {
+        // A wedge in front of him, filling up from his feet outwards.
+        const arc = half * 2;
+        edge = new THREE.Mesh(new THREE.RingGeometry(0.975, 1, 48, 1, 0, arc), mat);
+        disc = new THREE.Mesh(new THREE.CircleGeometry(1, 48, 0, arc), fill);
+        grow = new THREE.Mesh(new THREE.CircleGeometry(1, 48, 0, arc), fill.clone());
+        for (const m of [edge, disc, grow]) { m.rotation.x = -Math.PI / 2; m.rotation.z = -a - arc / 2; }
+      } else if (kind === 'swipe') {
         // A sector in front of him: the reach of the backhand.
         const arc = 2.74, inner = RH.LEADER_R.swipeIn * RH.M / r;
         edge = new THREE.Mesh(new THREE.RingGeometry(0.97, 1, 48, 1, 0, arc), mat);
@@ -134,7 +145,7 @@
         const r = this.rings[i];
         r.t += dt;
         const u = r.t / r.life;
-        if (u >= 1) { this.scene.remove(r.g); for (const m of r.mats) m.dispose(); if (r.kind === 'swipe') r.g.children.forEach((c) => c.geometry.dispose()); this.rings.splice(i, 1); continue; }
+        if (u >= 1) { this.scene.remove(r.g); for (const m of r.mats) m.dispose(); if (r.kind === 'swipe' || r.kind === 'cone') r.g.children.forEach((c) => c.geometry.dispose()); this.rings.splice(i, 1); continue; }
         // The inner disc fills up as the blow comes; the edge pulses faster and faster.
         if (r.kind !== 'swipe') r.grow.scale.setScalar(Math.max(0.01, u));
         const pulse = 0.55 + 0.45 * Math.sin(r.t * (8 + u * 26));
@@ -339,7 +350,7 @@
           this.hit(1.6);
           break;
         case 'lwarn':
-          this.ring(x, z, e.r * M, e.t, e.kind, e.a);
+          this.ring(x, z, e.r * M, e.t, e.kind, e.a, e.half);
           break;
         case 'lswat':
           fx.light(x, 2, z, 0xffd0a0, 40, 0.2);
@@ -410,7 +421,7 @@
         case 'lland2': {
           // A thrown machine came down: leave it burning where it fell.
           const f = this.flying.get(e.oid);
-          if (f && f.type !== 'bomb') {
+          if (f && !SMALL[f.type]) {
             f.root.position.set(x, 0.6, z);
             f.root.rotation.set(rnd(-0.4, 0.4), Math.random() * TAU, (Math.random() < 0.5 ? Math.PI : 0) + rnd(-0.3, 0.3));
             this.wrecks.push({ root: f.root, t: 0, x, z });
@@ -418,11 +429,13 @@
           } else if (f) { this.scene.remove(f.root); this.flying.delete(e.oid); }
           break;
         }
-        default: break;
+        default: if (this.showEvent) this.showEvent(game, e); break;
       }
     }
 
     model(type) {
+      const own = this.showModel && this.showModel(type);
+      if (own) return own;
       const make = RH.vehModels && RH.vehModels[type];
       let m;
       try { m = make ? make(this.kit, Math.random() < 0.5 ? 0 : 1) : null; } catch (err) { m = null; }
@@ -454,7 +467,7 @@
 
       // Where he stands (on a guest too: src/networld.js puts him between the host's reports, so nothing eases here).
       // The leaps are drawn as they are, without the spring of follow(), or he floats.
-      this.direct = !!(L && (L.act === 'wake' || L.act === 'quake' || L.act === 'yeeted'));
+      this.direct = !!(L && (L.act === 'wake' || L.act === 'quake' || L.act === 'yeeted' || L.act === 'leap'));
       if (L) {
         this.x = L.x * M; this.z = L.y * M; this.h = L.z * M;
         this.yaw += wrap((Math.PI / 2 - L.yaw) - this.yaw) * (1 - Math.exp(-dt * (L.act === 'dormant' ? 30 : 14)));
@@ -478,6 +491,7 @@
       if (rig.sync) rig.sync();
       this.effects(game, L, dt);
       this.things(game, L, dt);
+      if (this.show) this.show(game, L, dt);
     }
 
     // The drawn body chases the sim's: a near-critical spring on position (he carries his momentum
@@ -544,6 +558,8 @@
       const M = RH.M;
       if (L && L.beam) return [L.beam.x * M, 0, L.beam.y * M];
       const act = L ? L.act : '', u = L ? L.t / (L.T || 1) : 0;
+      const own = this.showLook && L ? this.showLook(L, act, u) : undefined;
+      if (own !== undefined) return own;
       if (act === 'snatch' && L.t < 0.8) return [L.tx * M, (L.tz || 0) * M, L.ty * M];
       if ((act === 'stomp' || act === 'throw') && L.t < 1.6) return [L.tx * M, 0, L.ty * M];
       if (act === 'swat') return [L.tx * M, (L.tz || 0) * M, L.ty * M];
@@ -988,7 +1004,12 @@
           else { tb = 0.08; w = 3.5; z = 0.55; }
           eye = 2;
           break;
-        default: break;
+        default: {
+          // Everything in src/leadershow.js: it names only what differs from standing there.
+          const m = this.showPose && L ? this.showPose(L, act, { t, T, u, v, side, sm, su, lerp, lerp3, MR, sw, upFoot }) : null;
+          if (m) ({ tw = tw, tb = tb, tl = tl, crouch = crouch, eye = eye, w = w, z = z, R = R, re = re, Lf = Lf, le = le, rw = rw, lw = lw, rf = rf, lf = lf, point = point, pointLow = pointLow,
+            reach = reach, reachAt = reachAt, hxo = hxo, hyo = hyo, hr = hr, jitter = jitter, mirror = mirror, puff = puff, headW = headW } = m);
+        }
       }
       if (this.eyeFlare) eye = Math.max(eye, 1 + this.eyeFlare);
       if (mirror && side < 0) {
@@ -1001,6 +1022,9 @@
       // Life on top of it all.
       const am = this.ambient(game, L, act, dt);
       tb += am.tb; tl += am.tl; tw += am.tw; hxo += am.hxo; puff += am.puff; rw += am.rw; jitter += am.jit;
+      // Weight, momentum and follow-through, whatever he is doing (src/leadershow.js).
+      const nat = this.natural ? this.natural(L, act, dt, sw, tw, tb) : null;
+      if (nat) { tb += nat.tb; tl += nat.tl; puff += nat.puff; rw += nat.rw; lw += nat.lw; re += nat.re; le += nat.le; hyo += nat.hyo; }
 
       // Springs: frame-rate independent, with a touch of overshoot on the quick moves.
       this.spr('tw', tw + (act === 'dormant' ? this.twD : 0), w, z, dt); this.spr('tb', tb, w, z, dt); this.spr('tl', tl, w * 0.8, z, dt);
@@ -1014,7 +1038,11 @@
       const imp = pose.imp, tt = this.time;
       rig.pelvis.position.y = 0.95 - pose.crouch - 0.03 * imp;
       rig.pelvis.position.x = pose.px;
-      rig.torso.rotation.set(pose.tb + 0.05 * imp + jitter * wob(tt, 0), pose.tw, pose.tl + jitter * wob(tt, 4));
+      // The hips turn and tip on their own; the chest above them stays where the pose wants it.
+      const hip = this.hips, hy0 = hip ? hip.yaw : 0, hr0 = hip ? hip.roll : 0;
+      rig.pelvis.position.z = hip ? hip.back : 0;
+      rig.pelvis.rotation.set(0, hy0, hr0);
+      rig.torso.rotation.set(pose.tb + 0.05 * imp + jitter * wob(tt, 0), pose.tw - hy0, pose.tl - hr0 + jitter * wob(tt, 4));
       if (this.chest) this.chest.scale.set(1 + pose.puff, 1 + pose.puff * 0.3, this.chestZ * (1 + pose.puff * 1.6));
       rig.root.updateMatrixWorld(true);
 
@@ -1048,6 +1076,8 @@
         hd.scale.set(1 + 0.05 * f, 1 - 0.14 * f, 1 + 0.05 * f);
       }
 
+      if (this.shoulders) this.shoulders(dt);
+
       // The head finds its prey; whatever the neck cannot turn, the waist does when he stands still.
       let hy = 0, hx = 0.12;
       if (look) {
@@ -1064,7 +1094,7 @@
       // After a blow the head holds level a moment while the chest nods under it.
       rig.head.rotation.set(pose.hx + pose.hxo - 0.035 * imp, pose.hy + pose.hyo, pose.hr);
       const flick = 0.85 + 0.15 * Math.sin(this.time * 1.3) + (pose.eye > 2 ? rnd(-0.2, 0.2) : 0);
-      rig.eyeMat.color.setRGB(1, 0.18, 0.05).multiplyScalar(pose.eye * flick);
+      rig.eyeMat.color.setRGB(1, 0.18, 0.05).multiplyScalar(pose.eye * flick * (this.lid === undefined ? 1 : this.lid));
       // The sabre swings behind the hips' turns and the stride.
       const yawV = this.ryv;
       this.spr('sab', -0.1 * sw + clamp(yawV * 0.25, -0.5, 0.5) + 0.6 * (pose.v.crouch || 0) * 0.1, 6, 0.3, dt);
@@ -1078,11 +1108,11 @@
     fidget(dt, apply) {
       this.fidAt -= dt;
       if (!this.fid && this.fidAt <= 0) {
-        const kinds = ['glance', 'glance', 'neck', 'shoulders', 'fists', 'shake', 'cap', 'back', 'knuckles', 'brush', 'roll'];
+        const kinds = ['glance', 'glance', 'neck', 'shoulders', 'fists', 'shake', 'cap', 'back', 'knuckles', 'brush', 'roll'].concat(this.moreFidgets || []);
         let k = kinds[(Math.random() * kinds.length) | 0];
         if (k === this.lastFid) k = 'glance';
         this.lastFid = k;
-        const dur = { glance: rnd(0.8, 1.6), neck: 1.6, cap: 1.5, back: rnd(1.6, 2.2), knuckles: 1.9, brush: 1.7, roll: 2.0 };
+        const dur = { glance: rnd(0.8, 1.6), neck: 1.6, cap: 1.5, back: rnd(1.6, 2.2), knuckles: 1.9, brush: 1.7, roll: 2.0, brow: 1.9, behind: 3.4, collar: 1.8, belt: 1.7, sky: 2.4, wrist: 2.1, count: 2.6 };
         this.fid = { k, t: 0, T: dur[k] || rnd(1.2, 1.8), s: Math.random() < 0.5 ? 1 : -1, cracked: 0 };
         this.fidAt = rnd(2.5, 6.5);
       }
@@ -1124,7 +1154,7 @@
         // Rolls his shoulders, arms hanging heavy, chest lifting.
         const a = Math.sin(u * TAU * 2), b = Math.cos(u * TAU * 2);
         apply({ R: [0.2 * a * env, 0, -0.18 - 0.12 * env * (0.5 + 0.5 * b)], re: -0.25, Lf: [0.2 * a * env, 0, 0.18 + 0.12 * env * (0.5 + 0.5 * b)], le: -0.25, tb: -0.05 * env * (0.5 + 0.5 * a), hxo: -0.15 * env });
-      }
+      } else if (this.showFidget) this.showFidget(f, u, env, apply);
       if (u >= 1) this.fid = null;
     }
 
@@ -1151,15 +1181,18 @@
       let py = rig.pelvis.position.y;
       for (let i = 0; i < 2; i++) {
         const leg = rig.legs[i], l = loc[i];
-        const dx = l.x - leg.hip.position.x - rig.pelvis.position.x, dz = l.z;
+        const dx = l.x - leg.hip.position.x - rig.pelvis.position.x, dz = l.z - rig.pelvis.position.z;
         const need = l.y + ANK + Math.sqrt(Math.max(0, (L1 + L2 - 0.012) ** 2 - dx * dx - dz * dz));
         py = Math.min(py, need);
       }
       rig.pelvis.position.y = py;
+      // The hips may be turned and tipped: solve each leg in their own frame, and turn the boot back so it stays planted.
+      const pq = this.tmpQ.copy(rig.pelvis.quaternion).invert(), pyaw = rig.pelvis.rotation.y, proll = rig.pelvis.rotation.z;
       for (let i = 0; i < 2; i++) {
         // Roll the leg's plane sideways (z), then solve the two bones in that plane (x).
         const leg = rig.legs[i], l = loc[i];
-        const dx = l.x - leg.hip.position.x - rig.pelvis.position.x, dy = l.y + ANK - py, dz = l.z;
+        const q = this.tmpV.set(l.x - rig.pelvis.position.x, l.y + ANK - py, l.z - rig.pelvis.position.z).applyQuaternion(pq);
+        const dx = q.x - leg.hip.position.x, dy = q.y, dz = q.z;
         const side = clamp(Math.atan2(dx, -dy), -0.5, 0.5);
         const h = Math.hypot(dx, dy);
         const D = clamp(Math.hypot(h, dz), 0.2, L1 + L2 - 0.001);
@@ -1169,7 +1202,7 @@
         const thigh = phi + off;
         leg.hip.rotation.set(-thigh, 0, side, 'ZXY');
         leg.knee.rotation.set(bend, 0, 0);
-        leg.ankle.rotation.set(thigh - bend + this.footA[i], 0, -side, 'XYZ');
+        leg.ankle.rotation.set(thigh - bend + this.footA[i], -pyaw, -side - proll, 'XYZ');
         leg.thigh = thigh;
       }
       this.cloth(dt);
@@ -1290,6 +1323,7 @@
       let want = '';
       if (L && L.act === 'throw' && L.t >= 0.9 && L.t < 2.3) want = L.carry || 'jet';
       if (L && L.act === 'snatch' && L.t >= 0.6 && L.t < 1.6 && L.carry) want = 'jet';
+      if (this.showHand && L) want = this.showHand(L, want);
       if (this.carried && this.carried.type !== want) { this.carried.root.parent.remove(this.carried.root); this.carried = null; }
       if (want && !this.carried) {
         const root = this.model(want);
@@ -1327,6 +1361,7 @@
           this.flying.set(o.id, f);
         }
         f.root.position.set(o.x * M, o.z * M, o.y * M);
+        if (this.showThrown && this.showThrown(o, f, dt)) continue;
         if (o.type === 'bomb') {
           // Bombs fall nose first along their path.
           const vz = o.vz - RH.LEADER_G * o.t;
@@ -1343,7 +1378,7 @@
       for (const [id, f] of this.flying) {
         if (live.has(id)) continue;
         // Gone without a landing report (a guest that missed it): drop it where it is.
-        if (f.type !== 'bomb') this.wrecks.push({ root: f.root, t: 0, x: f.root.position.x, z: f.root.position.z });
+        if (!SMALL[f.type]) this.wrecks.push({ root: f.root, t: 0, x: f.root.position.x, z: f.root.position.z });
         else this.scene.remove(f.root);
         this.flying.delete(id);
       }
@@ -1361,6 +1396,7 @@
   }
 
   RH.LeaderView = LeaderView;
+  RH.leaderSmall = SMALL;
 
   // ---- sounds ----
   if (RH.Sound) {
@@ -1431,6 +1467,8 @@
       },
       lstage(v) { this.wet = 0.6; this.tone(0.45 * v, 3, 49, 49, 'sawtooth', 0, 0, 0.4); this.tone(0.35 * v, 3, 73.5, 73.5, 'sawtooth', 0, 0, 0.4); for (let i = 0; i < 3; i++) this.tone(0.7 * v, 0.6, 70, 30, 'sine', 0, 0.9 + i * 0.5); },
     };
+    // More of both in src/leadershow.js.
+    RH.leaderSounds = { LS, HUGE };
     const NEAR = { lwarn: 1, lswat: 1, llift: 1, lcrumble: 1, lneck: 1 };
     S.consume = function (events, width, quiet, ids, game) {
       orig.call(this, events, width, quiet, ids, game);
@@ -1469,7 +1507,7 @@
             else { pane.toast = 'The Leader is thrown across the base'; pane.toastT = 2; }
           } else if (e.type === 'lcatch' && e.id === pane.id) this.banner(pane, 'Caught', 'He tore your jet out of the sky', 2);
           else if (e.type === 'lact' && me && me.alive && game.leader.target === pane.id) {
-            const say = { throw: 'He is throwing at you', bombs: 'Bombs incoming', beam: 'His eyes are on you · run', roar: 'Brace', stomp: 'Get out from under his boot', swipe: 'Duck out of his reach', quake: 'Jump the shockwaves', fissure: 'The ground splits toward you · step aside' }[e.act];
+            const say = { throw: 'He is throwing at you', bombs: 'Bombs incoming', beam: 'His eyes are on you · run', roar: 'Brace', stomp: 'Get out from under his boot', swipe: 'Duck out of his reach', quake: 'Jump the shockwaves', fissure: 'The ground splits toward you · step aside' }[e.act] || (RH.leaderSay || {})[e.act];
             if (say) { pane.toast = say; pane.toastT = 1.8; }
           }
         }
@@ -1482,7 +1520,8 @@
       g.strokeStyle = 'rgba(255,40,20,.9)'; g.lineWidth = 1.5;
       const ring = (x, y, r) => { this.mapXY(pane, x, y, P); if (!this.mapIn(P, this.mapLen(pane, r) + 4)) return; g.beginPath(); g.arc(P.x, P.y, Math.max(3, this.mapLen(pane, r)), 0, TAU); g.stroke(); };
       if (L.act === 'stomp' && !L.did) ring(L.tx, L.ty, RH.LEADER_R.stomp);
-      for (const o of L.thrown) ring(o.gx, o.gy, o.type === 'bomb' ? RH.LEADER_R.bomb : RH.LEADER_R.throw);
+      for (const o of L.thrown) ring(o.gx, o.gy, RH.leaderLandR(o.type));
+      if (RH.leaderMarks) for (const m of RH.leaderMarks) if (m.draw) m.draw(this, pane, g, P, Q, ring);
       if (L.beam) { this.mapXY(pane, L.beam.x, L.beam.y, P); g.fillStyle = '#ff2010'; g.beginPath(); g.arc(P.x, P.y, 3, 0, TAU); g.fill(); }
       if (L.quakes) for (const q of L.quakes) { const r = q.t * RH.LEADER_QUAKE.speed; if (r > 0) { g.strokeStyle = 'rgba(255,130,40,.85)'; ring(q.x, q.y, r); } }
       if (L.fis) {

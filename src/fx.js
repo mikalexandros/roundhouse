@@ -1062,7 +1062,15 @@
           for (let i = 0; i < 12; i++) { const a = Math.random() * TAU, v = rnd(1.5, 4); this.debris.add(x + Math.cos(a) * 0.6, 0.1, z + Math.sin(a) * 0.6, Math.cos(a) * v, rnd(1, 3), Math.sin(a) * v, { life: 2.4, floor: 0, r: 0.03, spin: 16, scale: rnd(0.3, 0.7) }); }
           this.quakes.push({ x, z, k: 0.8 });
         } else if (e.type === 'pickup' || e.type === 'restock') {
-          this.burst(this.glows, x, 0.7, z, 14, 1.6, { color: e.item === 'ray' ? 0xc6ff4f : e.item === 'smile' ? 0xff5a2a : e.item === 'boots' ? 0xb48cff : e.item === 'jetpack' ? 0xff8a2a : 0xffd890, size: 0.06, life: 0.45, drag: 3 });
+// In the colour of its rarity, and the rarer the more of it.
+          const T = RH.rarityOf(e.item), c = Number.parseInt(T.main.slice(1), 16), k = T.rank, py = y - 0.5;
+          this.burst(this.glows, x, py + 0.2, z, 10 + k * 5, 1.3 + k * 0.2, { color: c, size: 0.055 + k * 0.006, life: 0.4 + k * 0.06, drag: 3 });
+          if (k >= 3) this.wave(x, py + 0.05, z, 0.8 + k * 0.28, 0.35 + k * 0.05, null, c);
+          if (k >= 4) this.light(x, py + 0.6, z, c, 16 + k * 8, 0.45);
+          if (k >= 5) for (let i = 0; i < 26; i++) {
+            const a = (i / 26) * TAU * 2;
+            this.glows.add(x + Math.cos(a) * 0.5, py + (i / 26) * 1.5, z + Math.sin(a) * 0.5, -Math.sin(a) * 0.8, 1.1, Math.cos(a) * 0.8, { color: i % 3 ? c : 0xffffff, size: 0.07, end: 0.01, life: 0.7 });
+          }
         } else if (e.type === 'jump' && e.boost) {
           // Spring Boots: a violet shock ring kicked out under the feet, sparks flung down and out, a puff of air.
           this.wave(x, y + 0.02, z, 1.6, 0.4, null, 0xb48cff);

@@ -32,6 +32,8 @@ html.touchui.playing #tui { display: block; }
 #tui .tb.fire.down { background: #ff8a6e; color: #fff; }
 #tui .tb.on { background: var(--amber); border-color: #ffe3a0; color: var(--ink); }
 #tui .tb.dim { opacity: .3; }
+#tui .tb.storm { background: rgba(75, 18, 145, .82); border-color: #e6bcff; color: #fff; display: none; }
+#tui .tb.storm.have { display: grid; }
 #tui .tb.hint { border-color: var(--amber); color: var(--amber); animation: tpulse 1.1s ease-out infinite; }
 #tui .tb.hint.down { color: var(--ink); }
 @keyframes tpulse { from { box-shadow: 0 0 0 0 rgba(255, 180, 58, .7), 0 2px 10px rgba(0, 0, 0, .45); } to { box-shadow: 0 0 0 calc(14px * var(--u)) rgba(255, 180, 58, 0), 0 2px 10px rgba(0, 0, 0, .45); } }
@@ -81,10 +83,12 @@ html.touchui .pane .slots div b { top: 9px; }
     ['cycle', 'Switch', 180, 238, 56],
     ['swap', 'Use', 72, 290, 56],
     ['stance', 'Duck', 272, 198, 56],
+    // Only there while you carry a lightning cloud.
+    ['storm', 'Storm', 272, 284, 60],
   ];
   // How far in from the right edge the buttons reach (the furthest one's outer edge), in design pixels.
   const REACH = 276 + 28;
-  const LABEL = { fire: 'Fire', ads: 'Aim', jump: 'Jump', reload: 'Reload', dash: 'Dash', cycle: 'Switch', swap: 'Use', stance: 'Duck' };
+  const LABEL = { fire: 'Fire', ads: 'Aim', jump: 'Jump', reload: 'Reload', dash: 'Dash', cycle: 'Switch', swap: 'Use', stance: 'Duck', storm: 'Storm' };
   // What the buttons do inside a machine (src/vehicles.js); null is a button that does nothing there.
   const MACHINE = {
     tank: { ads: 'Sight', cycle: 'Gun', dash: 'Smoke', jump: null, reload: null, stance: null },
@@ -217,6 +221,13 @@ html.touchui .pane .slots div b { top: 9px; }
       st.el.classList.toggle('down', st.down);
       st.el.classList.toggle('on', st.on);
       if (id === 'ads') st.el.setAttribute('aria-pressed', st.on ? 'true' : 'false');
+    }
+
+    // A button that is only there while there is something to use it for; dim: there, but not ready.
+    show(id, on, dim) {
+      const st = this.state[id];
+      if (st.have !== on) { st.have = on; st.el.classList.toggle('have', on); }
+      if (st.dim !== !!dim) { st.dim = !!dim; st.el.classList.toggle('dim', st.dim); }
     }
 
     // A short buzz (Android; iPhones have no web vibration). ms is a length or a pattern.
