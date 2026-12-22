@@ -782,7 +782,7 @@
             c += vec3(1.25, 1.12, 1.1) * left * (.82 + .18 * sqrt(max(0., 1. - r * r)));
             vec2 bead = vP + normalize(vec2(.8, .6)) * 1.; float gl = smoothstep(.0, .12, uOff);
             c += vec3(.9, .78, .85) * gl * (.26 * exp(-length(bead) * 2.6) + .1 * exp(-length(bead) * .9));
-            c *= smoothstep(6., 3.4, r) ; c += (h21(gl_FragCoord.xy) - .5) * .003 * step(r, 5.);
+            c *= smoothstep(6., 3.4, r) ; c += (h21(gl_FragCoord.xy) - .5) * .0008 * step(r, 5.);
             gl_FragColor = vec4(max(c, 0.), max(sun, dark * smoothstep(3., 1., r)));
             #include <colorspace_fragment>
           }`,
