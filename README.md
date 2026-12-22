@@ -92,12 +92,12 @@ so pressed against a wall you hit the wall, and a rocket fired into it bursts on
 a body, the width of a Karel word and a blast's reach never carry round or through a wall. In the beach house the
 chairs, the toilet and basin and the twin-tub stop bullets and sight but not your feet.
 
-What lies on the weapon spots follows a loot rotation that runs in the background (there is no setting for it):
+What lies about, where and when follows a loot rotation that runs in the background (`src/rotation.js`; there is no setting for it):
 
 - How rare a thing is comes from one ladder (`src/rarity.js`), and everything else follows from it: how often it is drawn,
-  how long its spot stays empty, and its one colour on the pad, the name, the glow, the minimap and the HUD.
+  how long it takes to turn up, and its one colour on the pad, the name, the glow, the minimap and the HUD.
 
-  | Step | Colour | Share of draws | Back after | Guns | Power-ups |
+  | Step | Colour | Share of draws | There after | Guns | Power-ups |
   | --- | --- | --- | --- | --- | --- |
   | Common | grey | 32% | 10 s | SMG, shotgun, revolver (and the sidearm) | |
   | Uncommon | green | 27% | 13 s | AR, rifle, burst rifle, crossbow, Fles-Beng | |
@@ -110,16 +110,27 @@ What lies on the weapon spots follows a loot rotation that runs in the backgroun
   minimap uses the same shapes). In the middle of every pad lies the item's
   own emblem (`src/emblem.js`), drawn flat after its own model on a round medallion, all one size. Under each name is a row of pips, one per step, so the ladder also reads without colour;
   the pads get richer on the way up, and from epic a low curtain of light stands on them.
-- Every match draws its own roster: everything common and uncommon, plus three of the rare things, three or four of the
-  epic ones and two or three of the legendary ones. What is left out stays home that match.
-- A spot and its copy on the other side of the map always hold the same thing, so neither side is better off.
-- Matches are short, so the opening layout counts most: at least one spot starts epic or better and one more at least
-  rare, and spots try not to start with the same gun.
-- A spot keeps its gun for one or two refills, then the gun moves on and the spot draws something else.
-- Draws are kept fair: everything on a step comes round once before any repeats, spots try not to double up,
-  and only a few spots may hold something epic or better at once. Refills still come at uneven times and some spots start empty.
+- **What: the arsenal.** Every match picks its own ten to fourteen things out of the twenty and lives off those. The pick is
+  balanced: always a plain gun for close by, for the middle distance and for far, a way up when there is loot on the
+  roofs, a launcher where there are tanks. What was in the last match is less likely to be in the next.
+- **Strays.** Every draw has a small chance of something from outside the arsenal. The chance grows until one turns up,
+  so most matches see one to three, and never two at once.
+- **Where: the places.** Each map has about twice as many places as there are things lying about. `node tools/survey.js`
+  walks the maps, finds them and measures each one (how far you can see, how far it is from every spawn, how near it is
+  for one side as for the other, how many people pass) and writes `src/places.js`. A rifle goes to a long view, a shotgun
+  to a tight corner; plain guns lie where people come in, strong ones where it is dangerous. After one or two takes a
+  side a thing is used up and something else turns up elsewhere: in the emptiest part of the map, not beside anybody,
+  and something strong only where nobody has a head start.
+- **When.** A match opens with plain guns in reach of every spawn (more of them on the Army base), something rare after about six seconds and a first prize
+  (epic or better) after about a dozen. Then the supply follows the match: quicker when the map is picked clean and with more
+  players, slower when plenty lies about. What nobody wants moves on. The ladder leans to the plain side early and to the
+  strong side late, and after a while without anything strong the next thing is.
+- **Fair.** Everything lies there twice, once a side, at the same moment and for as many takes. On the Beach a place on
+  the middle line holds one, as near for both.
 
-The middle of the map draws only from rare upwards. Medkits and the Knol stay where they are.
+The middle of the map draws only from rare upwards. Medkits, the Knol and the high spots stay where they are; the high spots
+hold the strong part of the arsenal or the Knol. `node tools/loot-test.js` checks all of this and prints how a match works
+out; run the survey again after changing a layout.
 
 - **Balance**: the SMG hits about an eighth harder than it did (a body takes nine rounds, not ten). The guns that made
   one-shot kills easy hit a little softer: the shotgun (a full point-blank pump leaves a sliver), the rifle (a headshot

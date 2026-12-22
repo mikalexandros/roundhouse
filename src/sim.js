@@ -56,11 +56,8 @@
   };
   // Seconds until a taken item is back, by rarity (src/rarity.js).
   const RESPAWN = RH.RARITY_RESPAWN;
-  // Which gun lies on a weapon spot is decided by the match's loot rotation (src/rotation.js): a roster
-  // drawn per match, mirrored spots stocked alike, guns that stay put for a few refills and then move on.
   // Sky spots: loot on high tops (wall heads, roofs, wagons) that takes the Spring Boots or a jetpack to
-  // reach. They hold the top of the ladder: what lies there is drawn from this list, both copies of a pair alike.
-  const SKY_LOOT = RH.RARITY_SKY;
+  // reach. They hold the top of the ladder (Rotation.high), both copies of a pair alike.
   // Jetpack: 30 s of burn, spent only while Space is held in the air. Flying is loud and shown on every
   // map, shots from it stray more and hit for less, so the sky is a way round, not a safe perch.
   const JET_FUEL = 30, JET_ACC = 1500, JET_CLIMB = 300, JET_DMG = 0.75, JET_SPREAD = 0.03;
@@ -356,22 +353,18 @@
       if (this.drumsInit) this.drumsInit(this.seed);
       this.worldVersion = 0;
       if (this.makesInit) this.makesInit(this.seed);
-      this.pickups = arena.pickups.map((p, i) => {
-        // Weapon spots (and the middle spot) are loot spots: the rotation decides what lies there.
-        const loot = !!p.center || (p.item !== 'knol' && p.item !== 'medkit' && !!WEAPONS[p.item]);
-        return { id: i, x: p.x, y: p.y, z: p.z || 0, item: p.item, side: p.side, loot, center: !!p.center, active: false, timer: 0, wait: 0, dropped: false, ammo: null, up: p.up ? 1 : 0, v: 0 };
+      // Medkits and the Knol have spots of their own; everything else is the rotation's (src/rotation.js).
+      this.pickups = arena.pickups.filter((p) => p.item === 'knol' || p.item === 'medkit').map((p, i) => {
+        const wait = p.item === 'knol' ? 6 : 0;
+        return { id: i, x: p.x, y: p.y, z: p.z || 0, item: p.item, side: p.side, loot: false, center: false, active: !wait, timer: wait, wait, dropped: false, ammo: null, up: p.up ? 1 : 0, v: 0 };
       });
-      this.rotation = new RH.Rotation(this.rand, this.pickups.filter((k) => k.loot), this.plumb ? RH.PLUMB_BAN : null, this.makeOf ? (item) => this.makeOf(item) : null);
-      for (const k of this.pickups) {
-        // Some spots start empty and fill at a random moment, so no two matches open the same.
-        const late = k.loot && !k.center && this.rand() < 0.3;
-        k.timer = k.wait = k.center ? 9 : k.item === 'knol' ? 6 : late ? 3 + this.rand() * 12 : 0;
-        k.active = k.timer <= 0;
-        // A spot that starts full counts as its first fill; one that starts empty shows what it will hold.
-        if (k.loot) { const g = this.rotation.groups[k.group]; if (k.active) this.rotation.fill(k); k.item = g.lay; k.v = g.v; }
-      }
+      const sky = this.plumb ? this.plumbSky() : this.skySpots(arena);
+      this.rotation = new RH.Rotation(this, {
+        count, sky, before: opts.before, ban: this.plumb ? RH.PLUMB_BAN : null, must: arena.vehicles && arena.vehicles.length ? ['launcher'] : null,
+        make: this.makeOf ? (item) => this.makeOf(item) : null,
+      });
       this.nextPickupId = this.pickups.length;
-      this.placeSky(arena);
+      this.placeSky(sky);
       // A map without a table keeps an idle one that never turns, so readers need no checks.
       this.turntable = { angle: 0, from: 0, to: 0, state: 'idle', t: arena.turntable ? arena.turntable.period : Infinity, turns: 0 };
       this.deck = RH.deckObstacles(arena, 0);
@@ -412,8 +405,8 @@
 
     // Sky spots: a few high tops on each side (copied to the other side like everything else) get a
     // loot spot each, out of reach of a plain jump: up to 273 with the Spring Boots, any height with a jetpack.
-    placeSky(arena) {
-      if (this.plumb) return this.plumbSky();
+    // Returns them as pairs: [[here, its copy], ...].
+    skySpots(arena) {
       const mirror = arena.symmetry === 'mirror', big = arena.w > 5000;
       const copy = (q) => (mirror ? { x: -q.x, y: q.y, z: q.z } : { x: -q.x, y: -q.y, z: q.z });
       // Indoors a top counts only with a body's room (and some) under the ceiling over it.
@@ -443,23 +436,16 @@
         if (picked.some((o) => RH.hypot(o.x - c.x, o.y - c.y) < gap || RH.hypot(o.x - m.x, o.y - m.y) < gap)) continue;
         picked.push(c);
       }
-      for (const c of picked) {
-        const item = this.skyItem(), a = this.pickups.length;
-        for (const q of [c, copy(c)]) {
-          this.pickups.push({ id: this.nextPickupId++, x: q.x, y: q.y, z: q.z, sky: true, item, side: q === c ? 0 : 1, loot: false, center: false, active: true, timer: 0, wait: 0, dropped: false, ammo: null });
-        }
+      return picked.map((c) => [c, copy(c)]);
+    }
+
+    placeSky(pairs) {
+      for (const pair of pairs) {
+        const item = this.rotation.high(), a = this.pickups.length;
+        pair.forEach((q, side) => this.pickups.push({ id: this.nextPickupId++, x: q.x, y: q.y, z: q.z, up: q.up ? 1 : 0, sky: true, item, side, loot: false, center: false, active: true, timer: 0, wait: 0, dropped: false, ammo: null }));
         this.pickups[a].pair = this.pickups[a + 1].id;
         this.pickups[a + 1].pair = this.pickups[a].id;
       }
-    }
-
-    skyItem() {
-      const list = this.plumb ? SKY_LOOT.filter(([it]) => !RH.PLUMB_BAN.includes(it)) : SKY_LOOT;
-      let total = 0;
-      for (const [, w] of list) total += w;
-      let r = this.rand() * total;
-      for (const [it, w] of list) { r -= w; if (r < 0) return it; }
-      return 'bone';
     }
 
     stockSandbox() {
@@ -2284,30 +2270,33 @@
     }
 
     take(k, p) {
+      let taken = false;
       k.active = false;
       if (k.dropped) k.gone = true;
+      else if (k.loot) { const g = this.rotation.groups[k.group]; if (g && g.spots.includes(k)) taken = true; }
       // Refills come at uneven times.
       else k.timer = k.wait = k.sandbox ? 0.8 : RESPAWN[k.item] * (0.6 + this.rand() * 0.8);
       this.emit('pickup', { x: k.x, y: k.y, z: (k.z || 0) + (k.up ? -20 : 20), item: k.item, id: p.id });
       this.noise(p.x, p.y, p.id, 480);
+      // Last, for it may be somewhere else after this.
+      if (taken) this.rotation.taken(k);
     }
 
     stepWorld(dt) {
+      this.rotation.step();
       for (let i = this.pickups.length - 1; i >= 0; i--) {
         const k = this.pickups[i];
         if (k.dropped) {
           k.ttl -= dt;
           if (k.gone || k.ttl <= 0) this.pickups.splice(i, 1);
-        } else if (!k.active) {
+        } else if (!k.active && !k.gone) {
           k.timer -= dt;
           if (k.timer <= 0) {
             k.active = true;
-            // A loot spot asks the rotation what to hold each time it fills.
-            if (k.loot) { this.rotation.fill(k); const g = this.rotation.groups[k.group]; if (g) { k.item = g.lay; k.v = g.v; } }
             // The gallery shows both makes in turn.
-            else if (k.sandbox) k.v = k.v ? 0 : 1;
+            if (k.sandbox) k.v = k.v ? 0 : 1;
             // A sky spot matches its copy if that still lies there, else both draw anew.
-            if (k.sky) { const o = this.pickups.find((q) => q.id === k.pair); k.item = o && o.active ? o.item : this.skyItem(); }
+            if (k.sky) { const o = this.pickups.find((q) => q.id === k.pair); k.item = o && o.active ? o.item : this.rotation.high(); }
             this.emit('restock', { x: k.x, y: k.y, z: (k.z || 0) + (k.up ? -20 : 20), item: k.item });
           }
         }
@@ -2327,5 +2316,5 @@
     }
   }
 
-  Object.assign(RH, { eyeZ, midZ, VOID, GRAVITY, GOO, gooTall, kaahReach, pitchLimit, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, SKY_LOOT, JET_FUEL, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, STAND_H, BOOST_JUMP, PIT_DEPTH, LIMB_MULT, eyeOf, bodyOf, STANCE_EYE, STANCE_BODY, STANCE_SPEED, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
+  Object.assign(RH, { eyeZ, midZ, VOID, GRAVITY, GOO, gooTall, kaahReach, pitchLimit, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, JET_FUEL, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, STAND_H, BOOST_JUMP, PIT_DEPTH, LIMB_MULT, eyeOf, bodyOf, STANCE_EYE, STANCE_BODY, STANCE_SPEED, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
 })(globalThis.RH = globalThis.RH || {});

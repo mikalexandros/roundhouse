@@ -945,7 +945,7 @@
         const tt = game.arena.turntable, R = tt ? tt.radius + 90 : 0;
         const here = (q) => !game.plumb || ((q.up ? 1 : 0) === me.inv && game.gravDoom(q.x, q.y, 6) === Infinity);
         const places = game.arena.spawns.filter(here).map((s) => [s.x * 0.88, s.y * 0.88])
-          .concat(game.arena.pickups.filter((k) => !k.center && here(k)).map((k) => [k.x, k.y]))
+          .concat(game.pickups.filter((k) => !k.center && !k.dropped && !k.sky && !k.gone && here(k)).map((k) => [k.x, k.y]))
           .concat(tt ? [[R, 0], [-R, 0], [0, R], [0, -R]] : [])
           // With the sea in the building people gather at the back of the stalls, the highest rows.
           .concat(game.waterLevel && game.waterLevel() > 30 ? [[300, -880], [-300, -880]] : []);

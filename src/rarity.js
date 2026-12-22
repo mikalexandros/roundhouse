@@ -1,5 +1,5 @@
 // The rarity ladder: one table that says how special every item is. Everything else reads it: how often a thing turns up
-// (src/rotation.js), how long its spot stays empty (RH.RESPAWN), what may lie on a roof (RH.SKY_LOOT), and the one colour
+// (src/rotation.js), how long it takes to turn up (RH.RESPAWN), what may lie on a roof, and the one colour
 // an item has on its pad, its name, its glow, the minimap and the HUD.
 //
 // Colour says how rare, shape says what it is: guns lie on a round pad, power-ups (no slot) on a hexagon, health on a cross.
@@ -8,7 +8,8 @@
 (function (RH) {
   'use strict';
 
-  // odds: percent of the draws on a plain spot; mid: on the middle spot. wait: seconds until a taken one is back.
+  // odds: percent of the draws, halfway through a match; mid: on the middle spot. wait: seconds until the next one is there,
+  // before the rotation makes it quicker or slower.
   // main / light / deep: the paint, its highlight and its shadow.
   const TIERS = [
     { id: 'common', name: 'Common', odds: 32, mid: 0, wait: 10, main: '#aebac4', light: '#e6edf2', deep: '#4d5963' },
@@ -60,8 +61,5 @@
   const RESPAWN = {};
   for (const it in ITEMS) if (it !== 'pistol') RESPAWN[it] = rarityOf(it).wait + (LONGER[it] || 0);
 
-  // High spots are hard to reach, so they hold the top of the ladder: [item, weight].
-  const SKY = DRAWN.epic.map((it) => [it, 2]).concat(DRAWN.legendary.filter((it) => it !== 'smile').map((it) => [it, 2.5]), [['knol', 2]]);
-
-  Object.assign(RH, { MADE, MADE_KEY, baseMake, RARITY: TIERS, RARITY_BY: BY, ITEM_RARITY: ITEMS, ITEM_COLOR, rarityOf, kindOf, noSlot, RARITY_DRAWN: DRAWN, RARITY_RESPAWN: RESPAWN, RARITY_SKY: SKY });
+  Object.assign(RH, { MADE, MADE_KEY, baseMake, RARITY: TIERS, RARITY_BY: BY, ITEM_RARITY: ITEMS, ITEM_COLOR, rarityOf, kindOf, noSlot, RARITY_DRAWN: DRAWN, RARITY_RESPAWN: RESPAWN });
 })(globalThis.RH = globalThis.RH || {});

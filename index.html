@@ -2501,7 +2501,12 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       makeRect('brick', w / 2 + edge / 2, 0, edge, h, 0, bh),
     ];
 
+    // Where loot may lie, from the survey (src/places.js), if that was made of this very layout.
+    const own = pickups.find((p) => !p.center && p.item !== 'medkit' && p.item !== 'knol'), list = RH.PLACES && RH.PLACES[theme];
+    const places = own && list && list[0].x === own.x && list[0].y === own.y && list[0].away.length === spawns.length ? list : null;
+
     return {
+      places,
       name: layout.name || 'Roundhouse', title: layout.title || layout.name || 'Roundhouse', theme,
       symmetry: mirror ? 'mirror' : 'rotate', w, h, turntable: tt, layout,
       statics: bounds.concat(statics), shots, crates, barrels, lamps, spawns, pickups, decor, deckCover,
@@ -2620,10 +2625,10 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { W, H, PLAYER_R, CELL, KINDS, buildArena: build, roofsOf, roofTop, ceilingAt, deckObstacles, onDeck, pitPush, makeRect, makeCircle, eachSide, eachCopy });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.128)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.127)</script>
 <script>
 // The rarity ladder: one table that says how special every item is. Everything else reads it: how often a thing turns up
-// (src/rotation.js), how long its spot stays empty (RH.RESPAWN), what may lie on a roof (RH.SKY_LOOT), and the one colour
+// (src/rotation.js), how long it takes to turn up (RH.RESPAWN), what may lie on a roof, and the one colour
 // an item has on its pad, its name, its glow, the minimap and the HUD.
 //
 // Colour says how rare, shape says what it is: guns lie on a round pad, power-ups (no slot) on a hexagon, health on a cross.
@@ -2632,7 +2637,8 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
 (function (RH) {
   'use strict';
 
-  // odds: percent of the draws on a plain spot; mid: on the middle spot. wait: seconds until a taken one is back.
+  // odds: percent of the draws, halfway through a match; mid: on the middle spot. wait: seconds until the next one is there,
+  // before the rotation makes it quicker or slower.
   // main / light / deep: the paint, its highlight and its shadow.
   const TIERS = [
     { id: 'common', name: 'Common', odds: 32, mid: 0, wait: 10, main: '#aebac4', light: '#e6edf2', deep: '#4d5963' },
@@ -2684,154 +2690,421 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   const RESPAWN = {};
   for (const it in ITEMS) if (it !== 'pistol') RESPAWN[it] = rarityOf(it).wait + (LONGER[it] || 0);
 
-  // High spots are hard to reach, so they hold the top of the ladder: [item, weight].
-  const SKY = DRAWN.epic.map((it) => [it, 2]).concat(DRAWN.legendary.filter((it) => it !== 'smile').map((it) => [it, 2.5]), [['knol', 2]]);
-
-  Object.assign(RH, { MADE, MADE_KEY, baseMake, RARITY: TIERS, RARITY_BY: BY, ITEM_RARITY: ITEMS, ITEM_COLOR, rarityOf, kindOf, noSlot, RARITY_DRAWN: DRAWN, RARITY_RESPAWN: RESPAWN, RARITY_SKY: SKY });
+  Object.assign(RH, { MADE, MADE_KEY, baseMake, RARITY: TIERS, RARITY_BY: BY, ITEM_RARITY: ITEMS, ITEM_COLOR, rarityOf, kindOf, noSlot, RARITY_DRAWN: DRAWN, RARITY_RESPAWN: RESPAWN });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.135)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.134)</script>
 <script>
-// The loot rotation: which guns turn up in a match, and where. Runs in the background; there is no setting.
+// Written by tools/survey.js: where loot may lie on each map, and what every place is like. Do not edit by hand.
+(function (RH) {
+  'use strict';
+  // [x, y, z, on the upper plate, on the seam (its own copy), view, risk, [tens of units on foot from each spawn]]
+  const LIST = {
+    roundhouse: [
+      [-362.7, -393.9, 0, 0, 0, 0.45, 0.36, [99, 226, 102, 176, 170, 156, 40, 166]],
+      [-852, 18, 0, 0, 0, 0.36, 0.18, [87, 235, 30, 238, 240, 92, 94, 164]],
+      [-968, -492, 0, 0, 0, 0, 0, [34, 288, 64, 243, 229, 137, 71, 222]],
+      [920, -556, 0, 0, 0, 0.27, 0.45, [217, 144, 246, 64, 51, 277, 143, 156]],
+      [-390, 210, 0, 0, 0, 1, 1, [144, 180, 89, 187, 205, 103, 110, 113]],
+      [-510, 600, 0, 0, 0, 0.82, 0.73, [164, 173, 101, 200, 240, 68, 162, 99]],
+      [-60, 600, 0, 0, 0, 0.09, 0.55, [197, 127, 140, 154, 211, 114, 161, 53]],
+      [-690, -300, 0, 0, 0, 0.73, 0.64, [72, 247, 66, 207, 201, 127, 55, 183]],
+      [-1110, 240, 0, 0, 0, 0.64, 0.09, [101, 253, 24, 275, 282, 51, 136, 179]],
+      [-810, 300, 0, 0, 0, 0.91, 0.91, [116, 219, 58, 234, 247, 62, 120, 145]],
+      [-690, -630, 0, 0, 0, 0.18, 0.27, [48, 277, 90, 220, 196, 159, 38, 221]],
+      [-180, 390, 0, 0, 0, 0.55, 0.82, [177, 155, 120, 166, 198, 110, 128, 84]],
+    ],
+    beach: [
+      [-300, -64, 0, 0, 0, 0.4, 0.7, [140, 186, 103, 166, 97, 158, 123, 183]],
+      [-990, -110, 0, 0, 0, 0.1, 0.1, [107, 245, 32, 230, 52, 222, 95, 246]],
+      [-720, 381, 0, 0, 0, 0.9, 0.3, [61, 199, 51, 203, 85, 227, 135, 257]],
+      [0, 450, 0, 0, 1, 0.2, 0.8, [122, 122, 131, 131, 154, 156, 187, 186]],
+      [0, -480, 0, 0, 1, 0.6, 1, [192, 193, 143, 144, 128, 129, 143, 142]],
+      [0, 44, 0, 0, 1, 0.5, 0.9, [150, 151, 134, 135, 132, 132, 159, 157]],
+      [-1110, -540, 0, 0, 0, 0, 0.2, [162, 289, 93, 257, 54, 243, 16, 256]],
+      [-630, -360, 0, 0, 0, 1, 0.5, [133, 234, 79, 200, 57, 185, 73, 199]],
+      [-360, 450, 0, 0, 0, 0.8, 0.6, [86, 160, 92, 162, 122, 186, 154, 216]],
+      [-630, 0, 0, 0, 0, 0.7, 0.4, [97, 209, 57, 196, 63, 191, 95, 216]],
+      [-1110, 420, 0, 0, 0, 0.3, 0, [81, 241, 27, 237, 68, 257, 136, 281]],
+    ],
+    cinema: [
+      [-1290, -170, 0, 0, 0, 0.19, 0.06, [22, 282, 64, 304, 67, 298, 139, 341]],
+      [-300, -410, 0, 0, 0, 0.44, 0.81, [138, 196, 177, 235, 138, 198, 233, 292]],
+      [-470, -930, 60, 0, 0, 0.88, 0.56, [153, 247, 199, 293, 142, 238, 255, 349]],
+      [-190, 450, 24, 0, 0, 0.5, 0.88, [170, 235, 143, 207, 208, 273, 166, 230]],
+      [-930, -520, 0, 0, 0, 0.06, 0.19, [76, 266, 135, 292, 63, 271, 210, 329]],
+      [-1300, 690, 0, 0, 0, 0.31, 0.38, [107, 327, 53, 306, 155, 343, 39, 330]],
+      [-760, 720, 0, 0, 0, 0.25, 0.44, [134, 291, 101, 268, 178, 308, 124, 292]],
+      [-990, -820, 0, 0, 0, 0.13, 0.25, [105, 292, 164, 322, 87, 294, 239, 359]],
+      [-700, 130, 0, 0, 0, 1, 0.63, [95, 233, 94, 232, 131, 249, 132, 269]],
+      [-160, -10, 0, 0, 0, 0.94, 0.94, [143, 173, 157, 184, 157, 189, 193, 221]],
+      [-310, 920, 54, 0, 0, 0.56, 0.75, [194, 256, 167, 228, 232, 295, 190, 252]],
+      [-1510, 230, 0, 0, 0, 0.38, 0, [47, 319, 15, 311, 102, 335, 98, 347]],
+      [-1090, 320, 0, 0, 0, 0.63, 0.31, [80, 281, 46, 267, 124, 297, 113, 302]],
+      [-700, -250, 0, 0, 0, 0.81, 0.69, [84, 222, 116, 248, 93, 238, 170, 285]],
+      [-1300, -580, 0, 0, 0, 0, 0.13, [48, 298, 107, 323, 27, 309, 182, 360]],
+      [-520, 470, 0, 0, 0, 0.69, 0.5, [135, 233, 107, 213, 173, 249, 132, 236]],
+      [-160, -910, 60, 0, 0, 0.75, 1, [184, 214, 230, 260, 173, 205, 286, 317]],
+    ],
+    plumb: [
+      [-930, 60, 0, 0, 0, 0.6, 0.2, [12, 217, 16, 223, 40, 214, 69, 215, 96, 167, 76, 187, 149, 151, 127, 129, 162, 165, 101, 100]],
+      [-690, 20, 0, 0, 0, 0.27, 0.67, [48, 185, 42, 187, 46, 183, 62, 179, 80, 139, 60, 158, 126, 127, 104, 106, 139, 142, 77, 76]],
+      [-690, -650, 0, 0, 0, 1, 0.07, [77, 205, 101, 188, 60, 204, 130, 165, 28, 187, 12, 198, 194, 195, 172, 174, 207, 210, 145, 144]],
+      [-960, 380, 0, 0, 0, 0.33, 0.27, [44, 211, 20, 227, 73, 206, 56, 223, 126, 155, 106, 174, 144, 145, 122, 124, 157, 160, 95, 94]],
+      [-40, -668, 0, 0, 0, 0.53, 0.6, [127, 140, 151, 123, 111, 140, 165, 100, 39, 153, 67, 153, 175, 177, 153, 155, 188, 191, 127, 126]],
+      [-846, -470, 78, 0, 0, 0.4, 0.47, [91, 224, 115, 207, 74, 223, 146, 184, 50, 206, 27, 217, 209, 211, 187, 189, 222, 225, 161, 160]],
+      [-140, 140, 0, 0, 0, 0, 1, [105, 124, 88, 135, 101, 122, 88, 132, 92, 86, 93, 97, 144, 146, 122, 124, 157, 160, 95, 95]],
+      [-500, 620, 0, 0, 0, 0.8, 0.8, [90, 174, 72, 191, 114, 161, 52, 187, 135, 99, 125, 120, 138, 140, 116, 118, 151, 154, 90, 89]],
+      [-320, -280, 0, 0, 0, 0.07, 0.53, [81, 152, 95, 138, 75, 150, 108, 128, 42, 133, 46, 145, 160, 162, 138, 140, 173, 176, 111, 110]],
+      [-200, 500, 0, 0, 0, 0.2, 0.93, [111, 139, 92, 157, 115, 126, 72, 157, 125, 69, 125, 88, 146, 148, 124, 126, 159, 162, 97, 96]],
+      [-680, 350, 0, 0, 0, 0.73, 0.73, [56, 180, 38, 197, 79, 174, 31, 194, 111, 123, 92, 143, 114, 116, 92, 94, 127, 130, 65, 65]],
+      [-560, 250, 520, 1, 0, 0.93, 0.13, [98, 98, 80, 80, 108, 107, 80, 78, 130, 132, 118, 120, 64, 121, 42, 103, 77, 90, 15, 123]],
+      [-540, -290, 520, 1, 0, 0.13, 0, [153, 153, 134, 134, 163, 162, 135, 133, 185, 187, 173, 175, 11, 144, 25, 118, 100, 64, 66, 110]],
+      [-290, 270, 520, 1, 0, 0.47, 0.4, [125, 125, 106, 106, 135, 134, 107, 105, 157, 159, 145, 147, 77, 96, 43, 78, 52, 81, 16, 104]],
+      [-110, -160, 520, 1, 0, 0.87, 0.87, [158, 158, 140, 140, 168, 167, 140, 138, 190, 192, 179, 181, 59, 100, 32, 66, 66, 31, 61, 63]],
+      [-410, 20, 520, 1, 0, 0.67, 0.33, [126, 126, 107, 107, 136, 135, 108, 106, 158, 160, 146, 148, 48, 113, 14, 90, 69, 65, 31, 100]],
+    ],
+    base: [
+      [-5290, -2925, 0, 0, 0, 0.1, 0.05, [69, 1237, 209, 1184, 470, 1063, 334, 987, 570, 921, 291, 1012, 555, 926, 713, 1037]],
+      [-2190, -2080, 0, 0, 0, 0.33, 0.29, [282, 892, 288, 838, 423, 717, 149, 641, 420, 580, 87, 677, 404, 580, 673, 761]],
+      [-5175, -1445, 0, 0, 0, 0.05, 0, [162, 1164, 43, 1111, 301, 1000, 242, 914, 404, 872, 238, 939, 389, 869, 544, 1084]],
+      [-4825, 3105, 0, 0, 0, 0.19, 0.33, [602, 976, 459, 1032, 204, 1121, 481, 874, 212, 1021, 560, 832, 227, 1007, 155, 1243]],
+      [-3610, -730, 0, 0, 0, 0, 0.1, [269, 1001, 183, 948, 322, 865, 80, 760, 326, 746, 133, 776, 309, 734, 572, 967]],
+      [-1380, 1080, 0, 0, 0, 0.38, 0.76, [540, 679, 464, 626, 355, 692, 276, 444, 237, 591, 341, 454, 228, 577, 459, 821]],
+      [-900, -1250, 0, 0, 0, 0.48, 0.81, [446, 728, 393, 675, 470, 570, 225, 477, 399, 443, 218, 513, 382, 439, 667, 664]],
+      [-600, 2400, 0, 0, 0, 1, 1, [692, 546, 580, 579, 451, 668, 437, 421, 309, 577, 505, 379, 317, 559, 467, 846]],
+      [-1900, 1070, 0, 0, 0, 0.76, 0.67, [507, 732, 395, 688, 274, 766, 252, 519, 170, 651, 323, 507, 162, 639, 394, 872]],
+      [-2330, -900, 0, 0, 0, 0.71, 0.24, [323, 857, 270, 804, 316, 721, 80, 615, 304, 602, 106, 632, 287, 590, 560, 823]],
+      [-3300, 1250, 0, 0, 0, 0.43, 0.14, [460, 864, 323, 821, 133, 899, 231, 651, 43, 787, 311, 639, 26, 776, 311, 1009]],
+      [-2980, 3220, 0, 0, 0, 0.14, 0.52, [687, 792, 551, 851, 290, 940, 447, 693, 196, 840, 526, 651, 211, 826, 195, 1070]],
+      [-5380, 820, 0, 0, 0, 0.57, 0.19, [385, 1090, 245, 1046, 107, 1096, 325, 875, 241, 977, 377, 864, 236, 965, 276, 1199]],
+      [-260, 1300, 0, 0, 0, 0.24, 0.95, [629, 558, 568, 514, 455, 589, 371, 341, 328, 493, 412, 333, 328, 474, 550, 728]],
+      [-820, 3380, 0, 0, 0, 0.29, 0.86, [776, 581, 640, 642, 470, 734, 521, 487, 334, 685, 594, 442, 347, 666, 411, 952]],
+      [-3700, -2780, 0, 0, 0, 0.95, 0.48, [105, 1071, 188, 1017, 431, 896, 223, 820, 473, 754, 141, 856, 456, 759, 681, 883]],
+      [-980, -3340, 0, 0, 0, 0.9, 0.9, [400, 860, 461, 775, 601, 647, 326, 597, 598, 505, 268, 665, 581, 510, 851, 591]],
+      [-1540, 2660, 0, 0, 0, 0.81, 0.71, [675, 629, 538, 684, 368, 773, 420, 526, 226, 677, 492, 484, 238, 659, 363, 915]],
+      [-2660, 420, 0, 0, 0, 0.52, 0.38, [404, 834, 292, 781, 225, 807, 149, 593, 155, 688, 229, 609, 138, 677, 421, 910]],
+      [-3940, 580, 0, 0, 0, 0.62, 0.43, [367, 955, 231, 912, 90, 942, 192, 724, 134, 823, 271, 730, 123, 811, 335, 1045]],
+      [-1220, -2140, 0, 0, 0, 0.86, 0.57, [378, 807, 387, 743, 484, 622, 233, 546, 476, 480, 186, 592, 460, 485, 732, 660]],
+      [-1540, -620, 0, 0, 0, 0.67, 0.62, [409, 766, 355, 713, 380, 652, 158, 525, 309, 533, 190, 541, 292, 522, 577, 755]],
+    ],
+  };
+  RH.PLACES = {};
+  for (const m in LIST) RH.PLACES[m] = LIST[m].map(([x, y, z, up, solo, view, risk, away]) => ({ x, y, z, up, solo, view, risk, away: away.map((v) => v * 10) }));
+})(globalThis.RH = globalThis.RH || {});
+</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.141)</script>
+<script>
+// The loot rotation: which guns turn up in a match, where they lie and when. Runs in the background; there is no setting.
 //
-// What can turn up, and how often, follows the rarity ladder (src/rarity.js): the higher the step, the rarer the draw,
-// without exceptions. Every match draws its own roster from it:
-//   - everything common and uncommon is always in it, the backbone of every match;
-//   - three of the rare things, three or four of the epic ones and two or three of the legendary ones, picked at random.
-//     What is not picked stays home this match, so no two matches feel alike.
+// What: the arsenal. Every match picks its own ten to fourteen things out of the twenty there are, and lives off those.
+// The pick is balanced, not blind: always something for close by, for the middle distance and for far; enough of the
+// plain guns; a way up when there is loot on the roofs; what the map needs (a launcher where there are tanks); and what
+// was in the last match is less likely to be in this one. Now and then something from outside the arsenal turns up all
+// the same: a stray. The chance grows with every draw that brings none, so there is nearly always one, and never a run.
+// How rare a thing is still comes from the ladder (src/rarity.js); the ladder leans to the plain side early in a match
+// and to the strong side late, but no step ever overtakes the one below it.
 //
-// Weapon spots are grouped: a spot and its copy on the other side of the map are one group and always
-// hold the same thing, so neither side is better stocked. A group keeps its gun for a streak of a few
-// refills, then the gun moves on and the group draws something else; strong guns keep shorter streaks.
+// Where: the places. Each map has about twice as many places as there are things lying about (src/places.js, worked out
+// by tools/survey.js). A thing goes where it makes sense: a rifle to a long view, a shotgun to a tight corner; the plain
+// guns near where people come in, the strong ones where it is dangerous and as far for one side as for the other. Then
+// it moves on: once both copies are gone, something else turns up somewhere else. New loot fills the emptiest part of the
+// map, not under anybody's nose, and something strong only where no one has a head start.
 //
-// Draws are fair rather than purely random: inside each tier a shuffled bag hands out every gun once
-// before any comes round again, two groups try not to hold the same gun, and only a few groups may hold
-// something epic or better at once. The middle spot (where a map has one) draws only from rare upwards.
-// Matches are short (a spot is refilled only once or twice), so what lies there at the start matters most:
-// the opening layout always shows something epic or better and something else that is at least rare, and spots try not to start with the same gun.
+// When: a match opens with plain guns close to every spawn, a first prize a dozen seconds later. After that the supply
+// follows the match: quicker when the map is picked clean and with more players, slower when plenty lies about. What
+// nobody wants moves on. When there has been nothing strong for a while, the next thing is.
 //
-// All randomness comes from the match's own rand, so the host's match is the one both players see.
+// Fair: everything lies there twice, once for each side, at the same moment and for as many takes; when one copy is
+// used up the other does not stay behind for long. A place on the seam of a mirrored map holds one, as near for both.
+//
+// All dice are the rotation's own, rolled from the match's seed, so the host's match is the one everybody sees.
 (function (RH) {
   'use strict';
 
-  const TIERS = RH.RARITY_DRAWN, LADDER = RH.RARITY.filter((t) => TIERS[t.id].length);
-  // How many of each step a match gets: [least, most]; steps not named here come whole.
-  const PICK = { rare: [3, 3], epic: [3, 4], legendary: [2, 3] };
-  // How many refills a group keeps its item for: [least, most]. Short, so spots keep moving on; strong ones move on at once.
-  const STREAK = { common: [1, 2], uncommon: [1, 2], rare: [1, 2], epic: [1, 1], legendary: [1, 1] };
-  const STREAK_CENTER = [1, 2];
-  // The strong steps: only a few groups may hold one at once.
-  const STRONG = { epic: 1, legendary: 1 };
+  const TIERS = RH.RARITY_DRAWN, LADDER = RH.RARITY.filter((t) => TIERS[t.id].length), STRONG = { epic: 1, legendary: 1 }, PLAIN = { common: 1, uncommon: 1 };
+  // What a thing is for, and the distance it is at home at: 0 in your face, 1 as far as you can see. Power-ups do not mind.
+  const USE = {
+    shotgun: ['close', 0], smg: ['close', 0.2], revolver: ['mid', 0.4], ar: ['mid', 0.5], burst: ['mid', 0.65], crossbow: ['far', 0.8], rifle: ['far', 1], bottle: ['trick', 0.35],
+    launcher: ['blast', 0.5], boots: ['power', null], jetpack: ['power', null],
+    boogie: ['trick', 0.3], meeuw: ['blast', 0.55], stay: ['mid', 0.45], yeet: ['trick', 0.7], storm: ['power', null],
+    ray: ['far', 0.85], groen: ['trick', 0.4], bone: ['blast', 0.7], smile: ['power', null],
+  };
+  const NEEDS = ['close', 'mid', 'far'], UPWARD = ['boots', 'jetpack'];
+  // How dangerous a place each step belongs in.
+  const RISK = { common: 0.2, uncommon: 0.42, rare: 0.62, epic: 0.82, legendary: 0.95 };
+  // How much each step gains (or loses) between the first minute and the last.
+  const TILT = { common: -0.4, uncommon: -0.25, rare: 0.1, epic: 0.7, legendary: 0.9 };
+  // How often each copy fills before the thing moves on: [least, most].
+  const FILLS = { common: [1, 2], uncommon: [1, 2], rare: [1, 2], epic: [1, 1], legendary: [1, 1] };
+  // Seconds something may lie untouched, and what is left of a pair after the other copy is used up.
+  const STALE = { common: 38, uncommon: 44, rare: 52, epic: 65, legendary: 75 }, LINGER = 15;
+  // Strays: the chance on the first draw, what each draw without one adds (more on the big map, with its few draws), and the most it gets to.
+  const STRAY = [0.01, 0.006, 0.2];
+  const DROUGHT = 22;   // seconds without anything strong before the next draw makes up for it
+  const FULL = 270;     // seconds after which a match counts as late, whatever the score
 
   const shuffle = (rand, list) => {
     const a = list.slice();
     for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; }
     return a;
   };
-  const pickTier = (rand, odds, has) => {
-    let total = 0;
-    for (const k in odds) if (has(k)) total += odds[k];
-    if (total <= 0) return 'common';
+  // One of a list by weight; -1 when none has any.
+  const weigh = (rand, w) => {
+    let total = 0; for (const v of w) total += v;
+    if (!(total > 0)) return -1;
     let r = rand() * total;
-    for (const k in odds) { if (!has(k)) continue; r -= odds[k]; if (r < 0) return k; }
-    return 'common';
+    for (let i = 0; i < w.length; i++) { r -= w[i]; if (r < 0) return i; }
+    return w.length - 1;
   };
+  const tierOf = (item) => RH.ITEM_RARITY[item];
 
   class Rotation {
-    // spots: the game's pickups that are loot spots (each with side and center), in arena order.
-    // ban: items this map has no use for.
-    // make: what really comes out when an item is drawn, [item, make] (src/drek.js); on dice of its own.
-    constructor(rand, spots, ban, make) {
-      this.make = make || ((item) => [item, 0]);
-      this.rand = rand;
-      const allowed = (list) => (ban && ban.length ? list.filter((it) => !ban.includes(it)) : list);
-      // Each match leans its own way: the odds are nudged a little (never enough to turn two steps of the ladder round).
-      const jit = (v, spread) => v * (1 + (rand() * 2 - 1) * spread);
-      this.odds = {}; this.oddsCenter = {}; this.roster = {}; this.bags = {};
-      for (const t of LADDER) {
-        this.odds[t.id] = jit(t.odds, 0.08);
-        if (t.mid) this.oddsCenter[t.id] = jit(t.mid, 0.2);
-        const all = shuffle(rand, allowed(TIERS[t.id])), n = PICK[t.id];
-        this.roster[t.id] = n ? all.slice(0, n[0] + Math.floor(rand() * (n[1] - n[0] + 1))) : all;
-        this.bags[t.id] = [];
-      }
-      // Pair each side-0 spot with the copy that follows it (the arena places an item, then its copy).
+    // o.sky: high spots [[a, b], ...]; o.ban: things this map has no use for; o.must: things it cannot do without;
+    // o.before: the arsenal of the match before; o.make: what really comes out when a thing is drawn, [item, make]
+    // (src/drek.js). Puts its own pickups on game.pickups.
+    constructor(game, o) {
+      o = o || {};
+      const arena = (this.arena = game.arena), rand = (this.rand = RH.rng((game.seed ^ 0x2f6e2b1) >>> 0));
+      this.game = game;
+      this.make = o.make || ((item) => [item, 0]);
+      this.ban = o.ban || [];
+      this.sky = o.sky || [];
+      this.count = RH.clamp(o.count || 2, 2, 4);
+      this.big = arena.w > 5000;
+      this.reach = Math.sqrt(arena.w * arena.h) / 6; // two things closer than this are neighbours
+      this.places = this.layPlaces();
+      this.strays = 0; this.dry = 0; this.lastStrong = 0; this.checkT = 0; this.last = new Map();
+      const center = arena.pickups.find((k) => k.center);
+      const n = Math.min(Math.round(this.places.length * 0.5) + this.count - 2, Math.max(1, this.places.length - 1), this.places.length);
+      this.arsenal = this.pick(o.must || [], o.before || []);
+      this.bags = {};
       this.groups = [];
-      for (let i = 0; i < spots.length; i++) {
-        const s = spots[i], next = spots[i + 1];
-        const g = { spots: [s], center: !!s.center, item: null, tier: null, left: 0, round: 0 };
-        if (!s.center && s.side === 0 && next && next.side === 1 && !next.center) { g.spots.push(next); i++; }
-        for (const k of g.spots) k.group = this.groups.length;
-        this.groups.push(g);
-      }
-      const plain = this.groups.filter((g) => !g.center).length;
-      // Epic or better at once on the plain spots: about one group in three, at least two.
-      this.maxStrong = Math.max(2, Math.ceil(plain / 3));
-      for (const g of this.groups) this.assign(g);
-      // The opening layout always has something to run for: one group (the middle spot counts) starts epic or better, and
-      // one more rare or better.
-      const rankOf = (g) => RH.RARITY_BY[g.tier].rank;
-      const plainGroups = shuffle(rand, this.groups.filter((g) => !g.center));
-      for (const [least, tier] of [[4, 'epic'], [3, 'rare']]) {
-        const good = this.groups.filter((g) => rankOf(g) >= least).length;
-        if (good >= (least === 4 ? 1 : 2)) continue;
-        const g = plainGroups.find((o) => rankOf(o) < least);
-        if (g) this.assign(g, tier);
-      }
+      const spot = (g, side) => { const k = { id: game.pickups.length, x: 0, y: 0, z: 0, item: 'smg', side, loot: true, center: g.center, active: false, gone: false, timer: 0, wait: 0, dropped: false, ammo: null, up: 0, v: 0, group: this.groups.length }; g.spots.push(k); game.pickups.push(k); };
+      const group = (mid) => { const g = { spots: [], left: [], center: !!mid, place: null, item: null, tier: null, lay: null, v: 0, stray: false, at: 0, spent: -1 }; spot(g, 0); if (!mid) spot(g, 1); this.groups.push(g); return g; };
+      for (let i = 0; i < n; i++) group(false);
+      this.plain = this.groups.slice();
+      if (center) { const g = group(true); g.place = { x: center.x, y: center.y, z: center.z || 0, up: 0, solo: 1, view: 0.8, risk: 1, away: [] }; }
+      this.open();
     }
 
-    // The next gun from a tier's bag, refilling (reshuffled) when it runs dry.
+    // The places of this map, both copies of each. A map without a survey makes do with the spots in its layout.
+    layPlaces() {
+      const A = this.arena, mirror = A.symmetry === 'mirror';
+      let list = A.places;
+      if (!list) {
+        list = A.pickups.filter((k) => k.side === 0 && !k.center && k.item !== 'medkit' && k.item !== 'knol')
+          .map((k) => ({ x: k.x, y: k.y, z: k.z || 0, up: k.up ? 1 : 0, solo: mirror && k.x === 0 ? 1 : 0, view: 0.5, risk: 0.5, away: A.spawns.map((s) => RH.hypot(s.x - k.x, s.y - k.y) * 1.2) }));
+      }
+      return list.map((p, i) => Object.assign({ i, at: p.solo ? [[p.x, p.y]] : [[p.x, p.y], [-p.x, mirror ? p.y : -p.y]] }, p));
+    }
+
+    // ---- What -------------------------------------------------------------------------------------------
+    allowed(tier) { return TIERS[tier].filter((it) => !this.ban.includes(it)); }
+
+    // The arsenal of this match: smaller on the maps where less lies about.
+    pick(must, before) {
+      const rand = this.rand, small = this.places.length <= 16, out = [], use = (it) => USE[it][0], was = new Set(before);
+      // What fits the map is a little more likely, what everybody had last time a good deal less.
+      const wide = this.places.length ? this.big ? 1 : 0.5 : 0.5;
+      const like = (it) => (was.has(it) ? (PLAIN[tierOf(it)] ? 0.6 : 0.4) : 1) * (USE[it][1] === null ? 1 : 1 + 0.5 * (wide - 0.5) * (USE[it][1] - 0.5));
+      const take = (list, more) => { const free = list.filter((it) => !out.includes(it)), i = weigh(rand, free.map((it) => like(it) * (more ? more(it) : 1))); if (i >= 0) out.push(free[i]); return i >= 0; };
+      for (const it of must) if (!this.ban.includes(it)) out.push(it);
+      // Plain: one for every distance, then up to the number with two of each step at least.
+      const plain = this.allowed('common').concat(this.allowed('uncommon')), size = small ? 5 : this.big ? 7 : 6, of = (t) => out.filter((it) => tierOf(it) === t).length;
+      for (const u of NEEDS) if (!out.some((it) => use(it) === u && PLAIN[tierOf(it)])) take(plain.filter((it) => use(it) === u));
+      while (of('common') < 2) if (!take(this.allowed('common'))) break;
+      while (of('uncommon') < 2) if (!take(this.allowed('uncommon'))) break;
+      while (of('common') + of('uncommon') < size) if (!take(plain)) break;
+      // The special things: rather two that differ than two of a kind.
+      const differ = (it) => Math.pow(0.45, out.filter((q) => !PLAIN[tierOf(q)] && use(q) === use(it)).length);
+      if (this.sky.length && !out.some((it) => UPWARD.includes(it))) take(UPWARD.filter((it) => !this.ban.includes(it)));
+      while (of('rare') < 2) if (!take(this.allowed('rare'), differ)) break;
+      const epic = small ? 2 : 3, legend = small ? 1 + (rand() < 0.5 ? 1 : 0) : 2;
+      while (of('epic') < epic) if (!take(this.allowed('epic'), differ)) break;
+      while (of('legendary') < legend) if (!take(this.allowed('legendary'), differ)) break;
+      return out;
+    }
+
+    // How far along the match is, 0 to 1: by the clock or by the leader's score, whichever is further.
+    heat() {
+      const g = this.game; let top = 0;
+      if (g.players) for (const p of g.players) top = Math.max(top, p.score);
+      return RH.clamp(Math.max(top / (g.toWin || 7), (g.time || 0) / FULL), 0, 1);
+    }
+    odds(center) {
+      const h = this.heat() - 0.5, o = {};
+      for (const t of LADDER) o[t.id] = center ? t.mid : t.odds * (1 + h * TILT[t.id]);
+      return o;
+    }
+    // How many of the plain groups may hold something epic or better at once.
+    most() { const n = this.plain.length; return Math.max(1, Math.round(n * (0.22 + 0.16 * this.heat()))); }
+    strong(but) { return this.plain.filter((g) => g !== but && g.item && STRONG[g.tier]).length; }
+
+    // The next thing of a step out of its bag: everything comes round once before anything does again.
     fromBag(tier, avoid) {
-      const bag = this.bags[tier];
-      if (!bag.length) bag.push(...shuffle(this.rand, this.roster[tier]));
-      // Skip a gun already lying in another group when the bag has something else.
-      const i = bag.findIndex((it) => !avoid.has(it));
-      return bag.splice(i >= 0 ? i : 0, 1)[0];
+      const all = this.arsenal.filter((it) => tierOf(it) === tier), bag = this.bags[tier] || (this.bags[tier] = []);
+      if (!bag.length) bag.push(...shuffle(this.rand, all));
+      let i = bag.findIndex((it) => !avoid.has(it));
+      // Only things that already lie about: look past the end of the bag before doubling up.
+      if (i < 0) { const more = shuffle(this.rand, all).find((it) => !avoid.has(it) && !bag.includes(it)); if (more) return more; i = 0; }
+      return bag.splice(i, 1)[0];
     }
 
-    // force: draw from this tier whatever the odds say (the opening layout uses it).
-    assign(g, force) {
-      const held = new Set(), strong = { n: 0 };
-      for (const o of this.groups) {
-        if (o === g || !o.item) continue;
-        held.add(o.item);
-        if (!o.center && STRONG[o.tier]) strong.n++;
+    // What group g gets next: [item, is it a stray]. want: a list of steps to keep to.
+    what(g, want) {
+      const held = new Set(); for (const q of this.groups) if (q.item) held.add(q.item);
+      const room = g.center || this.strong(g) < this.most(), odds = this.odds(g.center), steps = Object.keys(odds);
+      const ok = (t) => (want ? want.includes(t) : room || !STRONG[t]);
+      // Too long without anything to run for.
+      if (!want && !g.center && room && this.game.time - this.lastStrong > DROUGHT && !this.strong(g)) want = ['epic', 'legendary'];
+      // A match does not open with two of the same while there is something else to put down. Later on it may: the
+      // ladder counts for more then.
+      const have = (t, fresh) => this.arsenal.some((it) => tierOf(it) === t && !(fresh && held.has(it)));
+      let i = weigh(this.rand, steps.map((t) => (ok(t) && have(t, !this.game.time) ? odds[t] : 0)));
+      if (i < 0) i = weigh(this.rand, steps.map((t) => (ok(t) && have(t) ? odds[t] : 0)));
+      const tier = i < 0 ? 'common' : steps[i];
+      // A stray, of the same step: what stayed at home this match.
+      if (this.game.time > 0) {
+        const out = this.allowed(tier).filter((it) => !this.arsenal.includes(it) && !held.has(it)), chance = Math.min(STRAY[2], STRAY[0] + STRAY[1] * this.dry * (this.big ? 2.5 : 1));
+        if (!this.groups.some((q) => q !== g && q.stray) && out.length && this.rand() < chance) { this.dry = 0; this.strays++; return [out[Math.floor(this.rand() * out.length)], true]; }
+        this.dry++;
       }
-      const roomy = g.center || strong.n < this.maxStrong;
-      const has = (k) => this.roster[k].length > 0 && (roomy || !STRONG[k]);
-      const tier = force && this.roster[force] && this.roster[force].length ? force : pickTier(this.rand, g.center ? this.oddsCenter : this.odds, has);
-      // A gun just held here should move on, so avoid it too.
-      if (g.item) held.add(g.item);
-      g.tier = tier;
-      g.item = this.fromBag(tier, held);
-      [g.lay, g.v] = this.make(g.item);
-      const [a, b] = g.center ? STREAK_CENTER : STREAK[tier];
-      // Counted in rounds: a round is one fill on each side of a pair (whichever side fills first starts it).
-      g.left = a + Math.floor(this.rand() * (b - a + 1));
-      // The copy still lying on the other side changes with it, so both sides always match.
-      for (const k of g.spots) if (k.active && !k.dropped) { k.item = g.lay; k.v = g.v; }
+      return [this.fromBag(tier, held), false];
     }
 
-    // Spot k (of its group) fills: what goes in it.
-    fill(k) {
-      const g = this.groups[k.group];
-      if (!g) return k.item;
-      k.fills = (k.fills || 0) + 1;
-      if (k.fills > g.round) {
-        // First fill of a new round: the streak counts down, and moves on when it is spent.
-        g.round = k.fills;
-        if (g.left <= 0) this.assign(g);
-        g.left--;
+    // What lies on a high spot: the strong part of the arsenal or the Knol, seldom a stray.
+    high() {
+      const strong = (list) => list.filter((it) => STRONG[tierOf(it)] && it !== 'smile' && !this.ban.includes(it)), all = strong(Object.keys(USE));
+      const lies = new Set(this.game.pickups.filter((k) => k.sky && !k.gone).map((k) => k.item)); for (const g of this.groups) lies.add(g.item);
+      let list = strong(this.arsenal);
+      if (this.game.time > 0 && this.rand() < 0.12) list = all.filter((it) => !this.arsenal.includes(it));
+      list = list.concat('knol');
+      return list[Math.max(0, weigh(this.rand, list.map((it) => (lies.has(it) ? 0.2 : 1))))];
+    }
+
+    // ---- Where ------------------------------------------------------------------------------------------
+    // Distance from (x, y) to the nearer copy of a place (on the same plate).
+    near(p, x, y, up) { if (up !== undefined && up !== p.up) return Infinity; let d = Infinity; for (const [a, b] of p.at) d = Math.min(d, RH.hypot(a - x, b - y)); return d; }
+    apart(p, q) { let d = Infinity; for (const [x, y] of q.at) d = Math.min(d, this.near(p, x, y, q.up)); return d; }
+    // How far it is on foot to a place (either copy) from spawn i. Spawns come in pairs, one a side.
+    walk(p, i) { const a = p.away; if (!a.length) return Infinity; const j = i ^ 1; return p.solo || a[j] === undefined ? a[i] : Math.min(a[i], a[j]); }
+
+    // Can something lie there right now? (Crates, wagons, tanks, loose walls and ferries move.)
+    clear(p) {
+      const g = this.game; if (!g.deck || !g.players) return true;
+      return p.at.every(([x, y]) => { const q = { x, y, z: p.z, veh: -1, inv: p.up }; g.collide(q); return RH.hypot(q.x - x, q.y - y) < 1; });
+    }
+
+    // Where this thing should lie: every free place weighed. lead: the opening, when reaching everybody comes first.
+    where(g, item, lead) {
+      const tier = tierOf(item), range = USE[item][1], game = this.game, now = game.time || 0, strong = !!STRONG[tier], S = this.arena.spawns.length;
+      const others = this.plain.filter((q) => q !== g && q.place && q.item), folk = (game.players || []).filter((p) => p.alive);
+      const free = this.places.filter((p) => p !== g.place && !others.some((q) => q.place === p));
+      // How far everybody is from a plain gun as it is.
+      let gain = null;
+      if (PLAIN[tier] && S) {
+        const guns = others.filter((q) => PLAIN[q.tier]), base = [];
+        for (let i = 0; i < S; i++) { let d = this.reach * 7; for (const q of guns) d = Math.min(d, this.walk(q.place, i)); base.push(d); }
+        gain = free.map((p) => { let s = 0; for (let i = 0; i < S; i++) s += Math.max(0, base[i] - this.walk(p, i)); return s; });
+        const top = Math.max(...gain) || 1; gain = gain.map((v) => v / top);
       }
-      return g.lay;
+      const w = free.map((p, i) => {
+        let v = Math.exp(-3.4 * Math.abs(RISK[tier] - p.risk)) * (range === null ? 0.4 : Math.exp(-2.6 * Math.abs(range - p.view)));
+        if (strong && p.risk < 0.5) v *= 1e-6;
+        if (gain) v = lead ? Math.sqrt(v) * Math.exp(6 * gain[i]) : v * (0.4 + 1.6 * gain[i]);
+        // Not next to what lies there already, least of all next to the same kind of thing.
+        for (const q of others) { const d = this.apart(p, q.place) / this.reach; if (d < 1) v *= Math.max(0.06, d * d) * (USE[q.item][0] === USE[item][0] ? 0.5 : 1); }
+        // Not where something was just now.
+        const ago = now - (this.last.has(p.i) ? this.last.get(p.i) : -999); if (ago < 45) v *= 0.15 + 0.85 * ago / 45;
+        // A way up belongs near something worth going up for.
+        if (UPWARD.includes(item) && this.sky.length) { let d = Infinity; for (const [q] of this.sky) d = Math.min(d, this.near(p, q.x, q.y)); v *= 1 + 1.5 * Math.exp(-d / this.reach); }
+        // Not under anybody's nose; and something strong where nobody has a head start.
+        if (folk.length) {
+          const d = folk.map((q) => this.near(p, q.x, q.y, this.game.plumb ? q.inv : undefined)).sort((a, b) => a - b);
+          if (d[0] < 280) v *= 0.08;
+          if (strong && d.length > 1 && Number.isFinite(d[1])) v *= Math.exp(-(d[1] - d[0]) / (this.reach * 2.5));
+        }
+        return v;
+      });
+      // The first choice that is not blocked at the moment.
+      for (let n = free.length; n > 0; n--) { const i = weigh(this.rand, w); if (i < 0) break; if (this.clear(free[i])) return free[i]; w[i] = 0; }
+      return g.place || free[0];
+    }
+
+    // ---- When -------------------------------------------------------------------------------------------
+    // Seconds until something of this kind is there, as things are now.
+    pace(item) {
+      let on = 0, all = 0; for (const g of this.plain) for (const k of g.spots) { if (g.place && g.place.solo && k.side) continue; all++; if (k.active) on++; }
+      return RH.RARITY_RESPAWN[item] * (1.12 - 0.12 * this.count) * (0.65 + 0.6 * (all ? on / all : 1)) * (0.9 + 0.2 * this.rand());
+    }
+
+    // The first things of a match.
+    open() {
+      const rand = this.rand, todo = this.plain.slice(), steps = Object.keys(PLAIN), first = Math.max(2, Math.round(todo.length * (this.big ? 0.75 : 0.4)));
+      // Plain guns within reach of every spawn, there from the start, each for another distance as far as that goes.
+      const uses = shuffle(rand, NEEDS);
+      for (let i = 0; i < first; i++) {
+        const g = todo.shift(), lies = this.groups.map((q) => q.item), ours = this.arsenal.filter((it) => PLAIN[tierOf(it)] && it !== 'bottle' && !lies.includes(it));
+        const fit = ours.filter((it) => USE[it][0] === uses[i % 3]), list = fit.length ? fit : ours;
+        this.lay(g, list.length ? list[Math.floor(rand() * list.length)] : this.fromBag('common', new Set()), 0, { lead: true });
+      }
+      // Something to run for: a prize after a dozen seconds, something rare before that.
+      if (todo.length) this.lay(todo.shift(), this.what({ center: false }, ['epic', 'legendary'])[0], 11 + rand() * 4);
+      if (todo.length) this.lay(todo.shift(), this.what({ center: false }, ['rare'])[0], 5 + rand() * 3);
+      for (const g of todo) this.lay(g, this.what(g, steps)[0], 1.5 + rand() * 7);
+      for (const g of this.groups) if (g.center) this.lay(g, this.what(g)[0], 9);
+    }
+
+    // Puts item down for group g, to be there in `wait` seconds.
+    lay(g, item, wait, o) {
+      const now = this.game.time || 0;
+      if (g.place && !g.center) this.last.set(g.place.i, now);
+      if (!g.center) g.place = this.where(g, item, o && o.lead);
+      g.item = item; g.tier = tierOf(item); g.stray = !!(o && o.stray); g.at = now + wait; g.spent = -1;
+      [g.lay, g.v] = this.make(item);
+      const [a, b] = g.stray ? [1, 1] : FILLS[g.tier], n = a + Math.floor(this.rand() * (b - a + 1)), P = g.place;
+      g.spots.forEach((k, i) => {
+        const at = P.at ? P.at[i] : [P.x, P.y];
+        g.left[i] = at ? n : 0;
+        k.gone = !at; k.active = !!at && wait <= 0; k.timer = k.wait = Math.max(0, wait);
+        if (at) { k.x = at[0]; k.y = at[1]; k.z = P.z; k.up = P.up; k.dry = undefined; }
+        k.item = g.lay; k.v = g.v;
+      });
+      if (STRONG[g.tier] && !g.center) this.lastStrong = Math.max(this.lastStrong, g.at);
+    }
+    next(g) { const [item, stray] = this.what(g); this.lay(g, item, this.pace(item), { stray }); }
+
+    // Somebody took k.
+    taken(k) {
+      const g = this.groups[k.group], i = g.spots.indexOf(k);
+      if (STRONG[g.tier] && !g.center) this.lastStrong = this.game.time;
+      g.at = this.game.time;
+      if (--g.left[i] > 0) { k.timer = k.wait = this.pace(g.item); return; }
+      if (g.left.some((n) => n > 0)) { k.gone = true; if (g.spent < 0) g.spent = this.game.time; } else this.next(g);
+    }
+
+    // Now and then: what has lain there too long moves on, if nobody is near it.
+    step() {
+      const now = this.game.time;
+      if (now < this.checkT) return;
+      this.checkT = now + 0.5;
+      const wide = this.big ? 900 : 420, slow = this.big ? 2 : 1;
+      if (this.strong()) this.lastStrong = now;
+      for (const g of this.plain) {
+        const old = now - g.at > STALE[g.tier] * slow, alone = g.spent >= 0 && now - g.spent > LINGER * slow;
+        if (!old && !alone) continue;
+        if (this.game.players.some((p) => p.alive && g.spots.some((k) => !k.gone && RH.hypot(p.x - k.x, p.y - k.y) < wide))) continue;
+        this.next(g);
+      }
     }
   }
 
   RH.Rotation = Rotation;
-  RH.ROTATION_TIERS = TIERS;
+  RH.LOOT_USE = USE;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.142, "Loading the rules")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.148, "Loading the rules")</script>
 <script>
 // The match itself: players, weapons, projectiles, pickups and the turntable.
 // No DOM here so matches can run headless. Units: 40 = 1 metre. z is up.
@@ -2891,11 +3164,8 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   };
   // Seconds until a taken item is back, by rarity (src/rarity.js).
   const RESPAWN = RH.RARITY_RESPAWN;
-  // Which gun lies on a weapon spot is decided by the match's loot rotation (src/rotation.js): a roster
-  // drawn per match, mirrored spots stocked alike, guns that stay put for a few refills and then move on.
   // Sky spots: loot on high tops (wall heads, roofs, wagons) that takes the Spring Boots or a jetpack to
-  // reach. They hold the top of the ladder: what lies there is drawn from this list, both copies of a pair alike.
-  const SKY_LOOT = RH.RARITY_SKY;
+  // reach. They hold the top of the ladder (Rotation.high), both copies of a pair alike.
   // Jetpack: 30 s of burn, spent only while Space is held in the air. Flying is loud and shown on every
   // map, shots from it stray more and hit for less, so the sky is a way round, not a safe perch.
   const JET_FUEL = 30, JET_ACC = 1500, JET_CLIMB = 300, JET_DMG = 0.75, JET_SPREAD = 0.03;
@@ -3191,22 +3461,18 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       if (this.drumsInit) this.drumsInit(this.seed);
       this.worldVersion = 0;
       if (this.makesInit) this.makesInit(this.seed);
-      this.pickups = arena.pickups.map((p, i) => {
-        // Weapon spots (and the middle spot) are loot spots: the rotation decides what lies there.
-        const loot = !!p.center || (p.item !== 'knol' && p.item !== 'medkit' && !!WEAPONS[p.item]);
-        return { id: i, x: p.x, y: p.y, z: p.z || 0, item: p.item, side: p.side, loot, center: !!p.center, active: false, timer: 0, wait: 0, dropped: false, ammo: null, up: p.up ? 1 : 0, v: 0 };
+      // Medkits and the Knol have spots of their own; everything else is the rotation's (src/rotation.js).
+      this.pickups = arena.pickups.filter((p) => p.item === 'knol' || p.item === 'medkit').map((p, i) => {
+        const wait = p.item === 'knol' ? 6 : 0;
+        return { id: i, x: p.x, y: p.y, z: p.z || 0, item: p.item, side: p.side, loot: false, center: false, active: !wait, timer: wait, wait, dropped: false, ammo: null, up: p.up ? 1 : 0, v: 0 };
       });
-      this.rotation = new RH.Rotation(this.rand, this.pickups.filter((k) => k.loot), this.plumb ? RH.PLUMB_BAN : null, this.makeOf ? (item) => this.makeOf(item) : null);
-      for (const k of this.pickups) {
-        // Some spots start empty and fill at a random moment, so no two matches open the same.
-        const late = k.loot && !k.center && this.rand() < 0.3;
-        k.timer = k.wait = k.center ? 9 : k.item === 'knol' ? 6 : late ? 3 + this.rand() * 12 : 0;
-        k.active = k.timer <= 0;
-        // A spot that starts full counts as its first fill; one that starts empty shows what it will hold.
-        if (k.loot) { const g = this.rotation.groups[k.group]; if (k.active) this.rotation.fill(k); k.item = g.lay; k.v = g.v; }
-      }
+      const sky = this.plumb ? this.plumbSky() : this.skySpots(arena);
+      this.rotation = new RH.Rotation(this, {
+        count, sky, before: opts.before, ban: this.plumb ? RH.PLUMB_BAN : null, must: arena.vehicles && arena.vehicles.length ? ['launcher'] : null,
+        make: this.makeOf ? (item) => this.makeOf(item) : null,
+      });
       this.nextPickupId = this.pickups.length;
-      this.placeSky(arena);
+      this.placeSky(sky);
       // A map without a table keeps an idle one that never turns, so readers need no checks.
       this.turntable = { angle: 0, from: 0, to: 0, state: 'idle', t: arena.turntable ? arena.turntable.period : Infinity, turns: 0 };
       this.deck = RH.deckObstacles(arena, 0);
@@ -3247,8 +3513,8 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
 
     // Sky spots: a few high tops on each side (copied to the other side like everything else) get a
     // loot spot each, out of reach of a plain jump: up to 273 with the Spring Boots, any height with a jetpack.
-    placeSky(arena) {
-      if (this.plumb) return this.plumbSky();
+    // Returns them as pairs: [[here, its copy], ...].
+    skySpots(arena) {
       const mirror = arena.symmetry === 'mirror', big = arena.w > 5000;
       const copy = (q) => (mirror ? { x: -q.x, y: q.y, z: q.z } : { x: -q.x, y: -q.y, z: q.z });
       // Indoors a top counts only with a body's room (and some) under the ceiling over it.
@@ -3278,23 +3544,16 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         if (picked.some((o) => RH.hypot(o.x - c.x, o.y - c.y) < gap || RH.hypot(o.x - m.x, o.y - m.y) < gap)) continue;
         picked.push(c);
       }
-      for (const c of picked) {
-        const item = this.skyItem(), a = this.pickups.length;
-        for (const q of [c, copy(c)]) {
-          this.pickups.push({ id: this.nextPickupId++, x: q.x, y: q.y, z: q.z, sky: true, item, side: q === c ? 0 : 1, loot: false, center: false, active: true, timer: 0, wait: 0, dropped: false, ammo: null });
-        }
+      return picked.map((c) => [c, copy(c)]);
+    }
+
+    placeSky(pairs) {
+      for (const pair of pairs) {
+        const item = this.rotation.high(), a = this.pickups.length;
+        pair.forEach((q, side) => this.pickups.push({ id: this.nextPickupId++, x: q.x, y: q.y, z: q.z, up: q.up ? 1 : 0, sky: true, item, side, loot: false, center: false, active: true, timer: 0, wait: 0, dropped: false, ammo: null }));
         this.pickups[a].pair = this.pickups[a + 1].id;
         this.pickups[a + 1].pair = this.pickups[a].id;
       }
-    }
-
-    skyItem() {
-      const list = this.plumb ? SKY_LOOT.filter(([it]) => !RH.PLUMB_BAN.includes(it)) : SKY_LOOT;
-      let total = 0;
-      for (const [, w] of list) total += w;
-      let r = this.rand() * total;
-      for (const [it, w] of list) { r -= w; if (r < 0) return it; }
-      return 'bone';
     }
 
     stockSandbox() {
@@ -5119,30 +5378,33 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     }
 
     take(k, p) {
+      let taken = false;
       k.active = false;
       if (k.dropped) k.gone = true;
+      else if (k.loot) { const g = this.rotation.groups[k.group]; if (g && g.spots.includes(k)) taken = true; }
       // Refills come at uneven times.
       else k.timer = k.wait = k.sandbox ? 0.8 : RESPAWN[k.item] * (0.6 + this.rand() * 0.8);
       this.emit('pickup', { x: k.x, y: k.y, z: (k.z || 0) + (k.up ? -20 : 20), item: k.item, id: p.id });
       this.noise(p.x, p.y, p.id, 480);
+      // Last, for it may be somewhere else after this.
+      if (taken) this.rotation.taken(k);
     }
 
     stepWorld(dt) {
+      this.rotation.step();
       for (let i = this.pickups.length - 1; i >= 0; i--) {
         const k = this.pickups[i];
         if (k.dropped) {
           k.ttl -= dt;
           if (k.gone || k.ttl <= 0) this.pickups.splice(i, 1);
-        } else if (!k.active) {
+        } else if (!k.active && !k.gone) {
           k.timer -= dt;
           if (k.timer <= 0) {
             k.active = true;
-            // A loot spot asks the rotation what to hold each time it fills.
-            if (k.loot) { this.rotation.fill(k); const g = this.rotation.groups[k.group]; if (g) { k.item = g.lay; k.v = g.v; } }
             // The gallery shows both makes in turn.
-            else if (k.sandbox) k.v = k.v ? 0 : 1;
+            if (k.sandbox) k.v = k.v ? 0 : 1;
             // A sky spot matches its copy if that still lies there, else both draw anew.
-            if (k.sky) { const o = this.pickups.find((q) => q.id === k.pair); k.item = o && o.active ? o.item : this.skyItem(); }
+            if (k.sky) { const o = this.pickups.find((q) => q.id === k.pair); k.item = o && o.active ? o.item : this.rotation.high(); }
             this.emit('restock', { x: k.x, y: k.y, z: (k.z || 0) + (k.up ? -20 : 20), item: k.item });
           }
         }
@@ -5162,10 +5424,10 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     }
   }
 
-  Object.assign(RH, { eyeZ, midZ, VOID, GRAVITY, GOO, gooTall, kaahReach, pitchLimit, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, SKY_LOOT, JET_FUEL, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, STAND_H, BOOST_JUMP, PIT_DEPTH, LIMB_MULT, eyeOf, bodyOf, STANCE_EYE, STANCE_BODY, STANCE_SPEED, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
+  Object.assign(RH, { eyeZ, midZ, VOID, GRAVITY, GOO, gooTall, kaahReach, pitchLimit, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, JET_FUEL, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, STAND_H, BOOST_JUMP, PIT_DEPTH, LIMB_MULT, eyeOf, bodyOf, STANCE_EYE, STANCE_BODY, STANCE_SPEED, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.149)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.155)</script>
 <script>
 // The roundhouse wakes up. The longer a match runs, the more the building turns on the players:
 // first it trembles and sheds roof slates, then the machines vent scalding steam and runaway
@@ -5638,7 +5900,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { hazardHeat: heatAt, hookBob, HAZARD_NAMES: NAMES, HAZARD_NEED: NEED, HAZARD_STAGES: STAGES, HAZARD_START: START, SLATE_R, CART_HALF, CART_WIDE, HOP_TIME });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.156)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.162)</script>
 <script>
 // Machines on the army base: tanks, fighter jets, drones and ballistic-missile launchers.
 // Anyone on foot can climb into any free machine (E). Host-side simulation, no DOM: runs headless.
@@ -7110,7 +7372,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { VEH: KIND, ORD, VEH_NAMES: NAMES, VEH_ARMOR: ARMOR, VEH_LABEL: LABEL, UNICORN, vehSpec: specOf, vehLabelOf: labelOf, vehDirOf: dirOf, vehFrame: orthoFrame });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.163)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.168)</script>
 <script>
 // Grid navigation: walkability per turntable position (if the map has one), A*, and path smoothing.
 (function (RH) {
@@ -7399,7 +7661,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.Nav = Nav;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.169, "Training the bots")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.175, "Training the bots")</script>
 <script>
 // Computer opponent. It only knows what it has seen, heard or felt,
 // and it plays through the same inputs a person has.
@@ -8348,7 +8610,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         const tt = game.arena.turntable, R = tt ? tt.radius + 90 : 0;
         const here = (q) => !game.plumb || ((q.up ? 1 : 0) === me.inv && game.gravDoom(q.x, q.y, 6) === Infinity);
         const places = game.arena.spawns.filter(here).map((s) => [s.x * 0.88, s.y * 0.88])
-          .concat(game.arena.pickups.filter((k) => !k.center && here(k)).map((k) => [k.x, k.y]))
+          .concat(game.pickups.filter((k) => !k.center && !k.dropped && !k.sky && !k.gone && here(k)).map((k) => [k.x, k.y]))
           .concat(tt ? [[R, 0], [-R, 0], [0, R], [0, -R]] : [])
           // With the sea in the building people gather at the back of the stalls, the highest rows.
           .concat(game.waterLevel && game.waterLevel() > 30 ? [[300, -880], [-300, -880]] : []);
@@ -8886,7 +9148,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { Bot, SKILLS });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.176)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.182)</script>
 <script>
 // The computer opponent at the army base: walks to a free machine, climbs in, and fights with
 // it — drives a tank and lays the gun with the shell's drop, flies the jet off the runway and
@@ -9276,7 +9538,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.183)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.189)</script>
 <script>
 // The Leader wakes up. On the army base the colossal statue in the middle stirs after a while,
 // steps down off his plinth and goes to war on every player: he stomps across the base (every
@@ -10344,7 +10606,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.190)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.196)</script>
 <script>
 // More of the Leader (src/leader.js wakes, walks and fights him; this adds to it and takes nothing away).
 // Eight blows of his own, each wound up in plain sight:
@@ -10749,7 +11011,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { LEADER_LEAPT: LEAP, LEADER_CLAP: CLAP, LEADER_SABRE: SABRE, LEADER_CHARGE: CHARGE, LEADER_PLUCK: PLUCK, LEADER_MEDALS: MEDALS, LEADER_RAID: RAID, LEADER_SALVO: SALVO });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.197)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.203)</script>
 <script>
 // The cinema's boss: the night ferry. The film on Screen 1 follows her across a moonlit sound, side on at first;
 // then the weather turns, she swings her bow round to the house and comes straight at the seats, through the
@@ -11136,7 +11398,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.204)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.210)</script>
 <script>
 // Plumb's boss: gravity. Two plates share one map, a plateau (its floor at z = 0) and a smaller slab hanging face
 // down over the middle of it (its floor is its underside, z = CEIL). Where down is up, bodies drop on to the slab
@@ -11363,15 +11625,9 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
 
   // The high loot: laid out by hand, both copies.
   P.plumbSky = function () {
-    const G = this.plumb;
-    for (let i = 0; i < G.sky.length; i += 2) {
-      const item = this.skyItem(), a = this.pickups.length;
-      for (const q of [G.sky[i], G.sky[i + 1]]) {
-        this.pickups.push({ id: this.nextPickupId++, x: q.x, y: q.y, z: q.z, up: q.up ? 1 : 0, sky: true, item, side: q.side, loot: false, center: false, active: true, timer: 0, wait: 0, dropped: false, ammo: null });
-      }
-      this.pickups[a].pair = this.pickups[a + 1].id;
-      this.pickups[a + 1].pair = this.pickups[a].id;
-    }
+    const S = this.plumb.sky, out = [];
+    for (let i = 0; i < S.length; i += 2) out.push([S[i], S[i + 1]]);
+    return out;
   };
 
   // ---- Which way, and how hard ------------------------------------------------------------------------
@@ -11581,7 +11837,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.211)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.216)</script>
 <script>
 // Smile Dog: a pickup that is not a weapon. Walk over it and a husky with a wide human grin comes to
 // heel for 40 seconds. It trots beside its owner, picks the nearest fighter it can see and goes for
@@ -11843,7 +12099,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.SMILE = SMILE;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.218)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.223)</script>
 <script>
 // Die Groene: a gun that spits green slime. Whoever it hits melts into a small green puddle of a creature: no gun,
 // no dash, no jump, only a very slow slide over the floor in any direction. The goo soaks up most of what is shot
@@ -12065,7 +12321,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   GOO.DRY = DRY;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.225)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.230)</script>
 <script>
 // Burning oil drums: now and then a drum's bung has blown out and it stands there alight. It is a fuse with no clock on
 // it: every full second that somebody stands close, there is a one in four chance that it goes up.
@@ -12120,7 +12376,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.DRUM = DRUM;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.232)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.237)</script>
 <script>
 // The Beerput: one launcher in three turns out to have been fed from the cesspit. It lobs a brown glob that hurts far
 // less than a rocket, but whoever it lands on (or close to) gets it in the face: a good quarter of their view goes with
@@ -12203,7 +12459,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.DREK = DREK;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.239)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.244)</script>
 <script>
 // The lightning cloud: a power-up with two strikes in it (no gun slot). Call one and a cloud gathers over one fighter picked
 // at random, wherever they are, and a second later the lightning comes down. One time in ten that fighter is you; the other
@@ -12305,7 +12561,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.STORM = STORM;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.246, "Mixing the paint")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.251, "Mixing the paint")</script>
 <script>
 // Everything painted by code: the ground of the yard and the surface textures.
 // Painters work like a sign writer would: lay the material down, then weather it with noise,
@@ -13430,7 +13686,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { STENCIL, art: { weather, weathering, detail, leafLight, consign, canvas, ground, surface, surfaceBump, finish, sign, puff, smoke, flash, weeds, blob, pad, mirrored, noise, valueNoise, disc, ring, box, line, poly } });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.253)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.258)</script>
 <script>
 // Work saved without changing the picture.
 //
@@ -13607,7 +13863,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.tune = { roomy, keep, matrices, env, single, shades, pin, ready };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.260)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.264)</script>
 <script>
 // Models made of many small parts, drawn in a few calls.
 //
@@ -13880,7 +14136,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.fuse = { start(three) { THREE = /[?&]nofuse\b/.test((globalThis.location && location.search) || '') ? null : three; }, watch, release, step, sweep, watched };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.267, "Drawing the yard")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.271, "Drawing the yard")</script>
 <script>
 // The 3D yard: ground, pit, turntable, rolling stock, buildings, sheds, lamps and sky.
 (function (RH) {
@@ -15509,7 +15765,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { World, M, makeKit, makeBatch, mergeProps });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.274)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.278)</script>
 <script>
 // Things every yard has a heap of, built once properly and used on all the maps: nailed-up crates, oil drums,
 // spoked and flanged wheels, heaps of coal, bolts, valves, gauges, pipes with flanges. All made of real parts
@@ -15785,7 +16041,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { stock, stockPiece: piece });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.281, "Drawing the beach")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.285, "Drawing the beach")</script>
 <script>
 // The beach house map in broad daylight: a timber house nobody came back to, its beach, pier and road.
 //
@@ -18773,7 +19029,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.BeachWorld = BeachWorld;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.287)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.292)</script>
 <script>
 // The night ferry and the film she stars in.
 //
@@ -20831,7 +21087,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.ferry.Film = Film;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.294, "Drawing the cinema")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.299, "Drawing the cinema")</script>
 <script>
 // The cinema map: the Majestic, a picture palace on a high street that died around it, shut for years.
 // Two screens (the big house with its balcony and projection booth, and a small one half fallen in), a
@@ -26488,7 +26744,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.cinemaArt = { painters, caseCanvas, filmCanvas, menuCanvas, neonCanvas, signCanvas, streetCanvas };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.301, "Hanging the bob")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.305, "Hanging the bob")</script>
 <script>
 // Plumb: two plates of pale stone, one lying and one hanging face down over it, high up in an evening sky. Nothing on
 // them but what matters in a fight: plain walls with a line of light along the foot, on the side things are falling to
@@ -27210,7 +27466,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.PlumbWorld = PlumbWorld;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.308, "Drawing the base")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.312, "Drawing the base")</script>
 <script>
 // The army base map in late-afternoon sun: two halves of a forward air base facing each other
 // across a central plaza, each with a runway, a hardened aircraft shelter, a control tower,
@@ -29240,7 +29496,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.BaseWorld = BaseWorld;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.315)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.319)</script>
 <script>
 // Small hand-made detail on every map: drums, pallets, sandbags, rope, shells, stains and the soft dark
 // where things meet the floor. None of it changes play. Solid-looking props only stand where a player
@@ -31124,7 +31380,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.props = { dress, makeSpace, THEMES, MODELS };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.322)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.326)</script>
 <script>
 // The Knol-powerblast: a red engine-driven cannon built from the KP mark.
 // The camera held on the open hand is its sight.
@@ -31371,7 +31627,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { knol: { build: knol, logo, badge } });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.329)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.333)</script>
 <script>
 // The emblem in the middle of every pickup's pad, one per item, all of one size and made the way the Yaraskyeet's wolf is:
 // a flat drawing in a few tones with sharp cuts and a heavy dark outline, on a dark medallion with a rim.
@@ -31618,7 +31874,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.emblem = emblem;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.336)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.340)</script>
 <script>
 // The rare loot: Stay Connected (double eyeball pistol), Fles-Beng (blinding bottle)
 // and the Yaraskyeet (wolf cannon). Weapons point along +x with the grip at the origin.
@@ -33371,7 +33627,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { loot: { build, projectile, stayPattern, wolf, wolfBadge, eyeMap, boneMap, boneKit } });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.343)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.347)</script>
 <script>
 // Karel: a cartoon seagull you hold by its legs. Hold the trigger and it draws breath: the chest
 // puffs, the neck stretches, the beak creeps open and trembles, the eye goes small and mad, and a comic
@@ -34137,7 +34393,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.350, "Carving the guns")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.353, "Carving the guns")</script>
 <script>
 // Fighters, weapons and the things lying around to be picked up.
 (function (RH) {
@@ -35217,7 +35473,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { TEAM, LABEL, models: { solidBox, weapon, solidWeapon, stencil, fighter, pickup, label, look, profile, scaleUV, sleeve, roundBox, ringCyl, finish, detailMaps, compact } });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.357)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.360)</script>
 <script>
 // The six ordinary guns, each in two makes: the issue one (v 0) and a second make of the same gun (v 1) that looks
 // different but handles, sounds and shoots exactly alike. Grip at the origin, barrel along +x, y up, metres; the muzzle,
@@ -36035,7 +36291,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.guns = { build, tools, bench, MAKE };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.364)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.367)</script>
 <script>
 // Three more plain guns, each in two makes like those in src/guns.js and made with the same tools: the revolver
 // (the Stationmaster and the Boilerman), the burst rifle (the Dispatcher and the Night Mail) and the crossbow
@@ -36407,7 +36663,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.371)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.374)</script>
 <script>
 // The jetpack: a cartoon rocket pack. Twin candy-red tanks with cream bands and chrome domes, a little
 // bulb on each, fins and flared bells, and fat layered cartoon flames (red, orange, yellow, a white core,
@@ -36640,7 +36896,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.jetpack = { model, JetView };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.378)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.381)</script>
 <script>
 // The Spring Boots pickup: one fat cartoon sneaker in purple. A striped bumper sole rises over the toe,
 // a puffy vamp sits behind it, a tall tongue and a heel collar with a broad trim stand round the opening,
@@ -36978,7 +37234,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.boots = { model };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.385)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.388)</script>
 <script>
 // The lightning cloud's look: a fat cartoon thunderhead that breathes and rolls, lit from inside when it crackles, with
 // bolts jumping about under its belly. The same cloud and the same bolts serve the pickup on its pad and, much larger, the
@@ -37202,7 +37458,7 @@ void main() { gl_FragColor = vec4(color * alpha, 1.0); }`;
   RH.storm = { model, cloud, Bolt, Crackle };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.392)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.395)</script>
 <script>
 // Key art for the jet's 'key' livery: the two gold key pictures the player supplied, as small
 // transparent images, decoded once at load (src/vehmodels.js scatters them over the camouflage).
@@ -37215,7 +37471,7 @@ void main() { gl_FragColor = vec4(color * alpha, 1.0); }`;
   RH.keyArt = typeof Image === 'undefined' ? [] : SRC.map((s) => { const im = new Image(); im.src = s; return im; });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.399)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.401)</script>
 <script>
 // Military machines for the base mode: tank, fighter jet, drone, missile truck and their munitions, with animation rigs.
 (function (RH) {
@@ -40589,7 +40845,7 @@ void main() { gl_FragColor = vec4(color * alpha, 1.0); }`;
   RH.vehModels = { tank, jet, drone, tel, aam, bomb, missile, flare };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.406)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.408)</script>
 <script>
 // Off-screen skinned bodies skipped, never a visible one.
 //
@@ -40675,7 +40931,7 @@ void main() { gl_FragColor = vec4(color * alpha, 1.0); }`;
   RH.cull = { skinned };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.412, "Dressing the fighters")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.415, "Dressing the fighters")</script>
 <script>
 // The fighters' bodies. They are modelled by tools/fighters (every garment its own piece, three levels of detail)
 // and arrive here packed in RH.FIGHTERS (assets/fighters.bin); this unpacks them, dresses them (one shader paints
@@ -41731,7 +41987,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
   RH.body = { fighter, sleeve, arms, KIND, BONES, MAT, buildPieces, BASES, inflate };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.419)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.422)</script>
 <script>
 // Shapes from signed distances, meshed with surface nets and thinned out: the kit the Leader's statue
 // (src/statue.js) is sculpted with. The fighters use its bigger brother at build time (tools/fighters).
@@ -42134,7 +42390,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
   RH.sculpt = { Sculpt, mesh, decimate };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.426)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.429)</script>
 <script>
 // The Leader's statue on the army base: one skinned bronze figure instead of a kit of balls and tubes.
 //
@@ -43311,7 +43567,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
   RH.statue = { rig, build };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.433, "Packing the sparks")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.436, "Packing the sparks")</script>
 <script>
 // Tracers, rockets, the ray beam, particles, bullet marks and explosions.
 (function (RH) {
@@ -44859,7 +45115,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
   RH.HitboxDebug = HitboxDebug;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.440)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.442)</script>
 <script>
 // How a burning oil drum looks (src/drums.js decides which burn and when they go): the lid torn open from inside, paint
 // scorched off round the top, an oily flame standing out of the hole with embers and black smoke, its light on the ground.
@@ -45055,7 +45311,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
   RH.DrumFire = DrumFire;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.447)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.449)</script>
 <script>
 // Paper in the air: confetti flakes, foil and curled streamers, for the unicorn tank (src/vehview.js). Each piece is thrown
 // once; the graphics card works out the rest of its flight (the throw dying in the air, the flutter down, lying on the ground).
@@ -45150,7 +45406,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
   RH.CONFETTI_HUES = HUES;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.454)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.456)</script>
 <script>
 // What the waking roundhouse looks like (src/hazards.js runs it): slate shadows and falling
 // slates, runaway handcars with a pump handle working itself, crane hooks on chains, steam
@@ -45531,7 +45787,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
   RH.HazardView = HazardView;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.461)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.463)</script>
 <script>
 // What the cinema's boss looks like outside the film (src/tide.js runs it): the cloth of the screen bulging,
 // weeping and tearing, the ferry coming through and falling on her nose, the sea behind the hole, the heavy
@@ -47546,7 +47802,7 @@ void main() {
   RH.TideView = TideView;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.468)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.470)</script>
 <script>
 // The Skeleton Gun's victims, drawn. A hit hides the fighter and puts a skeleton in its place,
 // posed bone for bone from the fighter's own joints. It stands a moment and rattles, falls into
@@ -48015,7 +48271,7 @@ void main() {
   RH.BoneView = BoneView;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.475)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.477)</script>
 <script>
 // Shadow cache: the sun's shadow map without redrawing what has not moved.
 //
@@ -48372,7 +48628,7 @@ void main() {
   RH.shadowCache = install;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.482)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.484)</script>
 <script>
 // Cameras, the guns in your own hands and the fly-round behind the menu.
 (function (RH) {
@@ -50394,7 +50650,7 @@ void main() {
   RH.View = View;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.489)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.490)</script>
 <script>
 // Machines on screen: tanks, jets, drones and missile launchers from src/vehicles.js, the
 // ordnance they throw, the smoke, dust, contrails and fire they make, and the cameras a
@@ -51862,7 +52118,7 @@ void main() {
   RH.VehView = VehView;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.496)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.497)</script>
 <script>
 // What sits on top of each player's view: health, ammo, hits, the yard plan.
 (function (RH) {
@@ -52734,7 +52990,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   RH.Hud = Hud;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.503)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.504)</script>
 <script>
 // The read-outs a player sees while driving or flying a machine (src/vehicles.js): a jet's
 // head-up display, a tank's gunner sight, a drone's camera feed and a launcher's strike map.
@@ -53542,7 +53798,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   RH.vehHud = DRAW;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.510, "Tuning the sound")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.511, "Tuning the sound")</script>
 <script>
 // Every sound is synthesised, so the page ships no audio files.
 // With one player on screen, sounds sit around that player: direction, distance, walls between.
@@ -54481,7 +54737,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   RH.Sound = Sound;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.517)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.518)</script>
 <script>
 // Sounds of the army base's machines (src/vehicles.js): engine loops for every tank, jet,
 // drone and launcher, their guns, missiles and blasts, and the cockpit's lock and warning tones.
@@ -54875,7 +55131,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.524)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.525)</script>
 <script>
 // Smile Dog, the part you see and hear: the dog itself (a husky, dark cap and back, white face and
 // chest, a far too wide human grin full of teeth and red gum, round pale staring eyes with pin-prick
@@ -56371,7 +56627,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.531)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.532)</script>
 <script>
 // Die Groene to look at and listen to: the gun (a slime with a smug face, wedged into a worn spray gun), the glob it
 // spits, the goo a victim turns into with that same face, the lumps it loses, how those crawl home and how the goo
@@ -57463,7 +57719,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.537)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.538)</script>
 <script>
 // The Beerput on screen: the launcher somebody built out of a soil pipe, an enamel chamber pot and a plunger, what it
 // fires, what that does to a wall, a coat and above all to the view of whoever gets it in the face, and how it sounds.
@@ -57923,7 +58179,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.544)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.545)</script>
 <script>
 // The Leader brought to life (the sim is src/leader.js): poses the articulated statue that
 // src/basemap.js builds (a body that rolls from step to step on springs, heel-to-toe feet, weight
@@ -59466,7 +59722,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.551)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.552)</script>
 <script>
 // How the rest of the Leader looks and sounds: the blows and beats of src/leadermoves.js, and under everything he does
 // (old and new) a body with weight: hips that turn with the stride and tip onto the standing leg, a pelvis that goes back
@@ -60110,7 +60366,7 @@ void main() {
   RH.leaderSay = { medals: 'Medals incoming · keep moving', clap: 'Get out of the wedge, or lie down', leap: 'He jumps · get off the ring', raid: 'Air raid on you · run across the line', pluck: 'Get out from under his hand', charge: 'He charges · off the lane', sabre: 'Sabre · jump two cuts, step aside for the third', salvo: 'His eyes snap at you · keep changing direction' };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.558)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.559)</script>
 <script>
 // The lightning cloud at work: a thunderhead boils up over whoever it was sent to and follows them about, growling; then the
 // bolt comes down through them, the light goes white, and the cloud thins out. Also its sounds and what the HUD says.
@@ -60306,7 +60562,7 @@ void main() {
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.565)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.566)</script>
 <script>
 // Online play for two over the internet: WebRTC data channels through PeerJS and its free
 // public broker (only used to introduce the two browsers). The host runs the match; the
@@ -60900,7 +61156,7 @@ void main() {
     NET_BUTTONS: BUTTONS, packButtons, unpackButtons, netCommand: command, packCommands, unpackCommands });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.572)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.573)</script>
 <script>
 // Online guest: machines, what they fire, the Leader, the dogs and the moving props, made smooth.
 // The host reports about 30 times a second. Two ways to fill the time between:
@@ -61922,6 +62178,7 @@ html.touchui .pane .slots div b { top: 9px; }
   // Versions: a big update moves the first number, a feature the second, a fix the third.
   // Each entry: version, a short title, then a few very short lines. Newest first.
   RH.CHANGELOG = [
+    ['6.2', 'Loot that thinks', ['Every match picks its own arsenal: ten to fourteen things that go together, and other ones than last time', 'Now and then something turns up that is not in it', 'Guns no longer stay on fixed spots. Used up on both sides, they move on to somewhere else', 'They lie where they make sense: rifles at a long view, shotguns in tight corners, plain guns near where you come in, the strong ones where it is dangerous', 'New guns come quicker when the map is empty or full of players, and what nobody wants moves on', 'Both sides always get the same, at the same moment']],
     ['6.1', 'Three new guns & a calmer Plumb', ['New: the revolver (common). Six heavy shots, three to the body, and every one shoves you back the way you came. Shoot the floor in a jump to go higher', 'New: the burst rifle (uncommon). One click, three rounds', 'New: the crossbow (uncommon). One quiet bolt that falls a little on the way: a head is enough, and no map shows who shot. Bolts stay in the wall', 'Each comes in two makes that look different and play the same', 'Plumb has a new look: plain pale stone, an evening sky, one line of light to say which way is down, fewer walls and guns in the way', 'Fix: the lifts on Plumb. Step in from any side and you are carried up in the middle, turned over once and set down. No more bouncing or flipping at the edge', 'Bots find their way back down']],
     ['6.0', 'New fighters & a much faster game', ['All three fighters modelled again from nothing: new faces, hands, boots and clothes with real folds, seams, straps and buckles. The same outfits as before', 'New walk, run, sidestep, crouch and crawl: feet stay where they are put down and knees bend like knees', 'Your own hands and sleeves are now the real ones of your fighter, and they really hold the gun. While swimming the hand opens', 'The game draws far less for the same picture, so it runs a lot smoother, most of all on the Army base', 'Maps load faster, and going back to a map you already played is much quicker', 'Online: far lighter for the host when bots play along, and a slow computer is no longer thrown out of a room for a short freeze']],
     ['5.7', 'The Leader learns new tricks & the lightning cloud', ['The Leader: eight new attacks. He throws his medals, claps up a blast, leaps at you, calls in an air raid, tosses you across the base, charges, draws his sabre and fires quick shots from his eyes', 'He also reacts to what happens around him, and has 11 new gestures between attacks', 'His whole body moves better: hips, shoulders, wrists, breathing and weight', 'New: the lightning cloud. Two strikes, one every 10 seconds (G, d-pad up or Storm). It hits a random player for 45 to 75% of the health they have left. One time in ten that is you', 'New rarities: grey, green, blue, purple, gold and red. The rarer, the less often you find it. Round pad: gun. Hexagon: power-up. Cross: health', 'Every item has its own emblem on its pad, and now hovers and turns exactly over the middle of it', 'The Spring Boots are now one big purple sneaker with new feathered wings. They work the same']],
@@ -62082,14 +62339,18 @@ html.touchui .pane .slots div b { top: 9px; }
     window.addEventListener('resize', resize);
 
     // cfg: online matches bring their roster, { names: [...every seat's name], seat: your own seat }.
+    let worn = null; // the arsenal of the last match played
     function newGame(next, cfg) {
+      if (game && mode !== 'attract' && !game.guest) worn = game.rotation.arsenal;
       mode = next;
       seed = (seed + 7919) >>> 0;
       cfg = cfg || {};
       const count = next === '1p' ? 1 + botCount : (next === 'host' || next === 'guest') && cfg.names ? RH.clamp(cfg.names.length, 2, 4) : 2;
       mySeat = next === 'guest' ? RH.clamp(cfg.seat | 0, 1, count - 1) : 0;
       const live = mode === 'attract' ? { leader: true, hazards: true, tide: true, gravity: true } : mode === 'guest' ? { leader: cfg.leader !== false, hazards: cfg.hazards !== false, tide: cfg.tide !== false, gravity: cfg.gravity !== false } : threats;
-      game = new RH.Game(arena, { seed, toWin: mode === 'attract' ? 99 : RH.toWinFor(count), count, sandbox: sandbox && mode === '1p', chars: cfg.chars, leader: live.leader, hazards: live.hazards, tide: live.tide, gravity: live.gravity });
+      game = new RH.Game(arena, { seed, toWin: mode === 'attract' ? 99 : RH.toWinFor(count), count, sandbox: sandbox && mode === '1p', chars: cfg.chars, leader: live.leader, hazards: live.hazards, tide: live.tide, gravity: live.gravity,
+        // What the last match had is less likely to be in this one.
+        before: worn });
       sandboxTag.hidden = !(sandbox && mode === '1p');
       game.guest = mode === 'guest';
       if (mode === 'attract') bots = [new RH.Bot(game, nav, 0, 'hard', seed + 1), new RH.Bot(game, nav, 1, 'hard', seed + 2)];

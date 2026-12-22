@@ -223,15 +223,9 @@
 
   // The high loot: laid out by hand, both copies.
   P.plumbSky = function () {
-    const G = this.plumb;
-    for (let i = 0; i < G.sky.length; i += 2) {
-      const item = this.skyItem(), a = this.pickups.length;
-      for (const q of [G.sky[i], G.sky[i + 1]]) {
-        this.pickups.push({ id: this.nextPickupId++, x: q.x, y: q.y, z: q.z, up: q.up ? 1 : 0, sky: true, item, side: q.side, loot: false, center: false, active: true, timer: 0, wait: 0, dropped: false, ammo: null });
-      }
-      this.pickups[a].pair = this.pickups[a + 1].id;
-      this.pickups[a + 1].pair = this.pickups[a].id;
-    }
+    const S = this.plumb.sky, out = [];
+    for (let i = 0; i < S.length; i += 2) out.push([S[i], S[i + 1]]);
+    return out;
   };
 
   // ---- Which way, and how hard ------------------------------------------------------------------------
