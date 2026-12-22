@@ -1107,6 +1107,8 @@
       } else {
         if ((m.t === 'start' || m.t === 'room') && m.v !== RH.NET_VERSION) link.close(RH.NET_OTHER_VERSION);
         else if (m.t === 'start') {
+          // The host builds its match in the same moment, and may be silent for a while.
+          link.grace = performance.now() + GRACE;
           sound.wake();
           setMap(m.map, true, () => {
             newGame('guest', { names: (Array.isArray(m.names) ? m.names : []).map(cleanName), seat: m.seat | 0, match: m.g, chars: Array.isArray(m.chars) ? m.chars.slice(0, 4) : null, leader: m.leader !== false, hazards: m.hazards !== false, tide: m.tide !== false });
@@ -1128,6 +1130,9 @@
         }
       }
     }
+
+    // ms after a start in which the other end may be silent: a slow page can take many seconds to build the map.
+    const GRACE = 20000;
 
     // Host: one snapshot for every guest, each sent as the change from the newest one that guest has.
     function hostSnapshot() {
@@ -1233,19 +1238,26 @@
         link.locked = true;
         const here = link.guests.filter((g) => g.open).sort((a, b) => a.seat - b.seat);
         if (!here.length && !roomBots) return;
+        // Still half way in: too late, and its seat number is about to be given out again.
+        for (const g of link.guests.slice()) if (!g.open) link.turnAway(g, { t: 'full' });
         here.forEach((g, i) => { g.seat = i + 1; });
         hostSeats = [{ name: myName, human: true }].concat(here.map((g) => ({ name: g.name || 'Guest', human: true })));
         // The bots the host seated take the seats after the people.
         for (const n of botNames(hostSeats.length, Math.min(roomBots, 4 - hostSeats.length))) hostSeats.push({ name: n, human: false, picked: true });
         endHosting();
       }
+      // As in play: these need the click itself, and the work below can outlast it.
+      lock();
+      wide();
       const bot = hostSeats.map((s) => !s.human);
       matchNo++;
       newGame('host', { names: hostSeats.map((s) => s.name), bot });
-      for (const g of link.guests) if (g.open) link.send({ t: 'start', v: RH.NET_VERSION, g: matchNo, map: mapName, names: hostSeats.map((s) => s.name), seat: g.seat, chars: game.chars, leader: threats.leader, hazards: threats.hazards, tide: threats.tide }, true, g.seat);
+      for (const g of link.guests) {
+        if (!g.open) continue;
+        g.grace = performance.now() + GRACE;
+        link.send({ t: 'start', v: RH.NET_VERSION, g: matchNo, map: mapName, names: hostSeats.map((s) => s.name), seat: g.seat, chars: game.chars, leader: threats.leader, hazards: threats.hazards, tide: threats.tide }, true, g.seat);
+      }
       show('play');
-      lock();
-      wide();
     }
 
     // ---------- loop ----------

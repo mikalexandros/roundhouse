@@ -35,6 +35,7 @@
   // The host takes up to three guests (seats 1 to 3; the host is seat 0), each with its own pair.
   // Guest side: `rel` / `fast` are the two channels to the host. Host side: `guests` holds one
   // record per guest, { id, seat, rel, fast, raw, rawAt, open, heard, name }.
+  // grace (on either record): until then silence is no reason to let go, the other end is building its match (src/game.js).
   const RAW_ID = 100, RAW_QUIET = 4000;
   // PeerJS refuses JSON messages of 16300 bytes and up: longer ones go in parts. (s: escaped once more on the way.)
   const PART = 9000, BIG = 15000;
@@ -199,17 +200,21 @@
       if (this.timer) return;
       this.timer = setInterval(() => {
         const now = performance.now();
+        // This page itself was held up (a map being built): what came in meanwhile is still waiting to be read, so nobody
+        // is judged silent this time round.
+        const held = now - (this.beatAt || now) > 3000;
+        this.beatAt = now;
         if (this.role === 'host') {
           for (const g of this.guests.slice()) {
             if (!g.open) continue;
             this.send({ t: 'ping' }, true, g.seat);
             this._hi(g);
-            if (now - g.heard > 6000) this._drop(g, 'The other player stopped answering.');
+            if (!held && now - g.heard > 6000 && now > (g.grace || 0)) this._drop(g, 'The other player stopped answering.');
           }
         } else {
           this.send({ t: 'ping' }, true);
           this._hi(this);
-          if (now - this.heard > 6000) this.close('The host stopped answering.');
+          if (!held && now - this.heard > 6000 && now > (this.grace || 0)) this.close('The host stopped answering.');
         }
       }, 1000);
     }

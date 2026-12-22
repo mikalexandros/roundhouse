@@ -1778,8 +1778,12 @@ void main() {
         const x = e.x !== undefined ? e.x : p && p.x, y = e.y !== undefined ? e.y : p && p.y;
         if (x !== undefined && x !== null) this.splash(x, y, lv, clamp(e.k === undefined ? 0.6 : e.k, 0.15, 1.6));
       } else if (e.type === 'stroke' && p && lv > 0.5) {
-        this.ring(p.x, p.y, 0.8, 0.6, 1.2);
-        if (p.z + RH.eyeOf(p) > lv - 4) for (let k = 0; k < 9; k++) this.drop(0, p.x + rnd(-10, 10), p.y + rnd(-10, 10), lv + 2, rnd(-1.2, 1.2), rnd(-1.2, 1.2), rnd(0.8, 2.2), 1, rnd(0.01, 0.024), lv);
+        // Swimming ahead it is where the arm goes in: the left hand and the gun's side in turn (src/skeleton.js), told by
+        // the way swum, to the nearest stroke (a guest sees the others a little late). Any other way, round the body.
+        const c = Math.cos(p.aim), s = Math.sin(p.aim), v = Math.hypot(p.vx || 0, p.vy || 0), ahead = v > 25 && (p.vx * c + p.vy * s) / v > 0.5;
+        const side = Math.round((p.walk || 0) / 90) % 2 ? 8 : -8, x = ahead ? p.x + c * 19 - s * side : p.x, y = ahead ? p.y + s * 19 + c * side : p.y, r = ahead ? 5 : 10;
+        this.ring(x, y, 0.8, 0.6, 1.2);
+        if (p.z + RH.eyeOf(p) > lv - 4) for (let k = 0; k < 9; k++) this.drop(0, x + rnd(-r, r), y + rnd(-r, r), lv + 2, rnd(-1.2, 1.2), rnd(-1.2, 1.2), rnd(0.8, 2.2), 1, rnd(0.01, 0.024), lv);
       } else if (e.type === 'drowning' && p) {
         for (let k = 0; k < 14; k++) this.drop(2, p.x + rnd(-6, 6), p.y + rnd(-6, 6), p.z + 58, rnd(-0.15, 0.15), rnd(-0.15, 0.15), rnd(0.35, 0.8), clamp((lv - p.z - 58) * M / 0.55, 0.2, 2.5), rnd(0.02, 0.07), 0);
       }

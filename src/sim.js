@@ -161,7 +161,7 @@
   // Everything above fits inside this upright cylinder around the player (broad phase),
   // a full running stride with the toe out in front included, and the toes of a fighter lying flat.
   const NO_SHOTS = [];
-  const HIT_REACH = 46; // lying flat the feet reach furthest
+  const HIT_REACH = 60; // diving in the cinema's flood the feet trail furthest
 
   // Joint positions as [x, y, z]; accepts {x,y,z} or arrays from the skeleton module.
   const jx = (j) => (j.x !== undefined ? j.x : j[0]);

@@ -303,6 +303,7 @@ The film on Screen 1 is a small 3D scene (`src/ferry.js`), graded like an old pr
   stays: you can climb it from the bow.
 - Then the water rises in four stages (1:14, 2:00, 2:42 and 3:24; full at 4:00), from the shoes to over your head. It
   pours out of the hole and runs through the doors into the other rooms. From 1:32 a wave surges up the seats now and then.
+- Swimmers stretch out and stroke with the free arm, the gun held clear of the water; Smile Dogs paddle.
 - Hold **Space** to swim up. You have 9 s of air, then you drown a little at a time. The balcony and the wreck stay dry.
 
 The timetable is a pure function of the match clock (`src/tide.js`), so every screen online shows the same water.
@@ -342,5 +343,12 @@ The page is built from `src/` with Node: `node tools/build.js`. It writes `round
   from its own copy. Messages shrink from 3–4.5 KB to well under 1 KB, so most fit in one network packet and a
   lost piece no longer loses a whole snapshot. Snapshots that arrive out of order are skipped rather than applied
   over a newer one. A guest that has never confirmed one (or a page from before this) gets whole snapshots.
+- Every step a guest takes is a numbered command with its own length. The host runs each one exactly as the guest did,
+  whatever the two frame rates, so the guest's prediction and the host's result agree and nobody is pulled back.
+  Controls and snapshots use a second WebRTC channel that never resends (PeerJS's own "unreliable" one does).
+- A guest draws everything on one smoothed copy of the host's clock: other fighters and machines a moment in the past,
+  between two snapshots, its own fighter and machine at once (`src/networld.js` for machines, the Leader and the dogs).
+- Guns, pickups and effects are built and drawn once while a map loads, so their first use in a fight does not stutter.
+- Everyone in a room needs the same version of the page; a different one is told so.
 - Every shader a map can show is compiled while it loads, pickup models are reused rather than rebuilt, and the guns
   and pickup models are prepared while the menu is up, so none of that work lands in the middle of a fight.

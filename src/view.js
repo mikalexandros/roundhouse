@@ -68,6 +68,9 @@
     launcher: { z: -0.64, near: 0.56 }, ray: { z: -0.6, near: 0 }, knol: { z: -0.56, near: 0 },
     stay: { z: -0.5, near: 0 }, bottle: { z: -0.48, near: 0 }, boogie: { z: -0.48, near: 0 }, yeet: { z: -0.6, near: 0 }, bone: { z: -0.56, near: 0 }, meeuw: { z: -0.6, near: 0 },
   };
+  // Swimming: the free hand's way through your own view, an eighth of a stroke apart (right, up, back from the
+  // eye, metres): in ahead, out long, down and past, then round the left side to the front again.
+  const STROKE = [[-0.13, -0.13, -0.62], [-0.12, -0.19, -0.68], [-0.2, -0.27, -0.6], [-0.34, -0.36, -0.42], [-0.5, -0.42, -0.2], [-0.62, -0.3, -0.1], [-0.6, -0.12, -0.2], [-0.36, -0.05, -0.42]];
   // Reload/animation channels: gun x y z, pitch yaw roll, free hand x y z, trigger hand x y z.
   const CH = 12;
   const setRect = (r, x, y, w, h) => { r.x = x; r.y = y; r.w = w; r.h = h; };
@@ -810,6 +813,8 @@
         hand.position.set(hx, hy, hz);
         hand.quaternion.setFromUnitVectors(up, dir);
         into.add(sleeve, cuff, hand);
+        // Where the free hand holds on and which way its arm runs back, for taking it off the gun (swimHand).
+        if (into === support) { group.userData.supHand = hand.position.clone(); group.userData.supDir = dir; }
       };
       arm(-0.025 * size, -0.06 * size, 0.008, -1, -0.5, 0.42);
       into = support;
@@ -860,7 +865,7 @@
       this.pickups.clear();
       for (const f of this.fighters) f.revive();
       for (const e of this.eyes) {
-        e.deadT = 0; e.raise = 0; e.lower = 0; e.landed = e.jumped = 0; e.blink = 0; e.scopeZ = 0; e.scoped = false; e.adsK = 0;
+        e.deadT = 0; e.raise = 0; e.lower = 0; e.landed = e.jumped = 0; e.blink = 0; e.scopeZ = 0; e.scoped = false; e.adsK = 0; e.swimK = e.swimUp = e.swimGo = e.stroke = 0;
         for (const s of e.springs) s.x = s.v = 0;
         e.anim.fill(0);
       }
@@ -1178,6 +1183,19 @@
         // Coming out of it the weight settles forward.
         eye.dashOn = false; shove(eye.cp, 0.005 * Math.max(0, eye.dashF || 0)); shove(eye.cr, 0.012 * (eye.dashS || 0));
       }
+
+      // Swimming (the cinema's flood): swimK is how far into it the view is, swimUp how high the gun is held clear
+      // of the water (a little less with the feet still on the floor), swimGo whether there is way on ahead.
+      const wet = p.alive && p.swim && !(p.veh >= 0), afloat = wet && !p.ground;
+      eye.swimK = follow(eye.swimK || 0, afloat ? 1 : 0, afloat ? 5 : 8, dt);
+      eye.swimUp = follow(eye.swimUp || 0, afloat ? 1 : wet ? 0.6 : 0, 5, dt);
+      eye.swimGo = follow(eye.swimGo || 0, afloat ? smooth(clamp01((fwd - 0.08) / 0.3)) : 0, 5, dt);
+      // One stroke of the free arm every 180 units, as on the body the others see (src/skeleton.js).
+      const sPh = (p.walk / 180) % 1, sW = Math.PI * 2 * sPh, swim = eye.swimK * (1 - a);
+      // Both hands on the gun to shoot, aim, reload, charge, crank or draw; a moment later the free one swims on.
+      const busy = !afloat || p.ads > 0.02 || p.reload > 0 || p.charge > 0 || p.dance > 0 || p.flyT > 0 || eye.lower > 0 || eye.raise < 1
+        || game.time - p.shotAt < (vt === 'knol' ? 2.3 : vt === 'yeet' ? 1.3 : vt === 'rifle' ? 0.9 : 0.6) || game.time - p.switchAt < (w.draw || 0.3);
+      eye.stroke = follow(eye.stroke || 0, busy ? 0 : 1, busy ? 20 : 4.5, dt);
       eye.air = follow(eye.air, p.ground ? 0 : RH.clamp(-p.vz / JUMP_SPEED, -1, 1), 8, dt);
       if (!p.ground) eye.fallV = Math.min(eye.fallV || 0, p.vz); else if (!eye.landed) eye.fallV = 0;
       if (eye.jumped) { shove(eye.vb, -0.016); shove(eye.vr, -0.05); eye.jumped = 0; }
@@ -1269,12 +1287,22 @@
         0.02 * (1 - a) + (eye.sy.x * 1.4 + eye.vr.x + eye.air * 0.03 + 0.004 * br2 * still - 0.012 * amp * dipY) * loose + an[3] + eye.kp.x - 0.85 * low + dkp,
         0.11 * (1 - a) + (eye.sx.x * 1.6 + 0.008 * amp * sway) * loose + an[4] + eye.kyw.x + dkyw,
         (eye.sx.x * 1.8 + 0.014 * amp * sway - eye.tilt * 0.05) * loose + an[5] + lw5 + eye.kr.x + 0.06 * arc + 0.35 * low + dkr);
+      if (eye.swimUp > 0.001) {
+        // Held high and tipped up, clear of the water, riding the swell and dipping as the other arm pulls.
+        const up = eye.swimUp * (1 - a), k = swim * eye.swimGo, s = Math.sin(sW), sl = Math.sin(t * 2.1);
+        eye.rig.position.x += 0.012 * k * s;
+        eye.rig.position.y += 0.035 * up + 0.007 * swim * sl + 0.009 * k * s;
+        eye.rig.position.z += 0.03 * up + 0.012 * k * Math.cos(sW);
+        eye.rig.rotation.x += (0.03 + 0.1 * eye.stroke) * up + 0.012 * swim * Math.sin(t * 2.1 + 0.9);
+        eye.rig.rotation.z += (0.05 * k * s - 0.1 * eye.stroke) * up;
+      }
       if (eye.brassDue) { eye.brassDue = 0; if (p.alive && BRASS[vt]) this.ejectBrass(eye, vt, gun, a); }
       this.stepBrass(eye, dt);
       // The arms drop out of the sight picture when aiming; hands follow the reload.
       gun.limbs.position.y = -a * 0.075;
       gun.support.position.set(an[6], an[7], an[8]);
       gun.main.position.set(an[9], an[10], an[11]);
+      this.swimHand(eye, gun, sPh, a);
       if (gun.tick) {
         const wp = p.weapon && p.weapon.type === vt ? p.weapon : null;
         const st = eye.tickState || (eye.tickState = {});
@@ -1345,7 +1373,8 @@
         const by = (Math.sin(t * 1.3 + 0.4) * 0.0005 + amp * dipY * 0.0008) * sc;
         // Crawling rocks the head from shoulder to shoulder with the elbows.
         const cph = Math.PI * 2 * (p.stride || 0), crw = eye.crawl || 0, ltw = eye.lowTw || 0;
-        cam.position.set(p.x * M, (p.z + RH.eyeOf(p)) * M - dipY * 0.016 * amp + br * 0.0012 * (1 - a) + eye.cl.x - 0.012 * Math.abs(Math.sin(cph)) * crw, p.y * M);
+        // Swimming the head rides the swell and rolls a very little with each stroke (about the sights: the aim is untouched).
+        cam.position.set(p.x * M, (p.z + RH.eyeOf(p)) * M - dipY * 0.016 * amp + br * 0.0012 * (1 - a) + eye.cl.x - 0.012 * Math.abs(Math.sin(cph)) * crw + 0.009 * swim * Math.sin(t * 2.1 - 0.6), p.y * M);
         // The view rides the recoil; the sights go where the shots will.
         // Dazzled by a Fles-Beng the view reels like a drunk; stunned, it trembles; thrown, it tumbles.
         const reel = Math.min(1, p.blind / 2), tremble = p.stun > 0 ? Math.min(1, p.stun * 3) * 0.012 : 0;
@@ -1361,7 +1390,7 @@
         // Getting down the view nods towards the floor; getting up it tips back a little.
         const lowNod = ltw * (eye.lowDown > 0 ? -0.13 : 0.07) * (eye.lowR || 1), lowRoll = ltw * 0.07 * (eye.lowSide || 1) * (eye.lowR || 1);
         cam.rotation.set(pitch + p.punchP + eye.cp.x + by + jx + rx + Math.sin(Math.PI * fk) * 0.25 - dPitch + lowNod + 0.006 * Math.cos(cph * 2) * crw, eye.yaw - p.punchY + eye.cyw.x + bx + jy + ry + 0.012 * Math.sin(cph) * crw,
-          eye.roll * (1 - a) + eye.cr.x + 0.0022 * amp * sway + reel * Math.sin(t * 1.7) * 0.07 + tumble + dRoll + lowRoll + 0.022 * Math.sin(cph) * crw * (1 - a * 0.7));
+          eye.roll * (1 - a) + eye.cr.x + 0.0022 * amp * sway + reel * Math.sin(t * 1.7) * 0.07 + tumble + dRoll + lowRoll + 0.022 * Math.sin(cph) * crw * (1 - a * 0.7) + (0.014 * eye.swimGo * Math.sin(sW) + 0.004 * Math.sin(t * 1.05)) * swim);
         // Made to dance: the camera pulls out in front so you watch yourself, circles slowly to
         // the beat, and comes back in just before the dance ends. Walls push it closer.
         // Down to the bone (the Skeleton Gun): the same camera pulls out lower and closer, to watch
@@ -1408,6 +1437,38 @@
       const rush = p.alive && p.dashT > 0, flying = p.alive && p.flyT > 0;
       // A dash widens the view, most going forward, a little going back or sideways.
       eye.fov = follow(eye.fov, flying ? 22 : rush ? 5 + 8 * Math.max(0, eye.dashF || 0) : 0, flying ? 16 : rush ? 22 : 6, dt);
+    }
+
+    // The free hand while swimming: off the gun and through the view, sleeve and all. Ahead it reaches out over
+    // the water, pulls down past the bottom of the picture and swings round the left edge to the front again;
+    // on the spot it sculls low on the left. ph: how far along the stroke (0..1), hand in at 0.
+    swimHand(eye, gun, ph, a) {
+      const sup = gun.support, k = smooth(RH.clamp((eye.stroke || 0) * (1 - a), 0, 1));
+      if (k < 0.002) { sup.quaternion.identity(); return; }
+      const THREE = this.THREE, go = eye.swimGo;
+      const v = eye.swimV || (eye.swimV = { hand: new THREE.Vector3(), dir: new THREE.Vector3(), q: new THREE.Quaternion(), turn: new THREE.Quaternion() });
+      // The way through the view, eighths of a stroke, as seen from the eye (right, up, back; metres).
+      const s = ph * 8, i = Math.floor(s), u = s - i, u2 = u * u, u3 = u2 * u;
+      const A = STROKE[(i + 7) % 8], B = STROKE[i % 8], C = STROKE[(i + 1) % 8], E = STROKE[(i + 2) % 8];
+      const at = (n) => 0.5 * (2 * B[n] + (C[n] - A[n]) * u + (2 * A[n] - 5 * B[n] + 4 * C[n] - E[n]) * u2 + (3 * B[n] - A[n] - 3 * C[n] + E[n]) * u3);
+      const sc = this.time * 4.2;
+      const x = -0.25 + 0.075 * Math.sin(sc), y = -0.2 + 0.012 * Math.sin(sc * 2), z = -0.56 + 0.04 * Math.cos(sc);
+      v.hand.set(x + (at(0) - x) * go, y + (at(1) - y) * go, z + (at(2) - z) * go);
+      // The forearm runs back to an elbow low on the left, lifted as the arm swings over.
+      const over = seg(ph, 0.52, 0.72) * (1 - seg(ph, 0.84, 1)) * go;
+      v.dir.set(-0.42 - 0.2 * over, -0.4 + 0.42 * over, 0).sub(v.hand);
+      // From the eye into the gun's own space (its x runs forward, its z to the right).
+      v.q.copy(eye.rig.quaternion).invert();
+      v.hand.sub(eye.rig.position).applyQuaternion(v.q);
+      v.dir.applyQuaternion(v.q).normalize();
+      v.hand.set(-v.hand.z, v.hand.y - gun.limbs.position.y, v.hand.x);
+      v.dir.set(-v.dir.z, v.dir.y, v.dir.x);
+      v.turn.setFromUnitVectors(gun.supDir, v.dir);
+      sup.quaternion.identity().slerp(v.turn, k);
+      // The hand itself goes from its place on the gun (with whatever animate() did to it) to that spot.
+      v.hand.sub(gun.supHand).sub(sup.position).multiplyScalar(k).add(gun.supHand).add(sup.position);
+      v.dir.copy(gun.supHand).applyQuaternion(sup.quaternion);
+      sup.position.copy(v.hand).sub(v.dir);
     }
 
     // How far a third-person camera may go from (ox, oy, oz) towards (tx, ty, tz), as a fraction,
