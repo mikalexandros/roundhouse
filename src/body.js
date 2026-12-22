@@ -1430,7 +1430,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       e[8] = F[1][0]; e[9] = F[1][2]; e[10] = F[1][1]; e[11] = 0;
       e[12] = (g[0] - px) * M; e[13] = (g[2] - pz) * M; e[14] = (g[1] - py) * M; e[15] = 1;
       holdM.decompose(hold.position, hold.quaternion, hold.scale);
-      hold.scale.setScalar((RH.skeleton.HOLD[model.type] || RH.skeleton.HOLD.smg).scale);
+      hold.scale.setScalar((RH.skeleton.HOLD[model.type] || RH.skeleton.HOLD[String(model.type).replace(/1$/, '')] || RH.skeleton.HOLD.smg).scale);
     };
 
     // ---- foot locking ----
@@ -1528,20 +1528,20 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
 
     // ---- alive ----
     function alive(p, dt, floor) {
-      model.equip(RH.heldType(p));
+      model.equip(RH.heldMake ? RH.heldMake(p) : RH.heldType(p));
       const held = guns[model.type];
       // Dancing to a Booget bomb: the weapon is put away while the hands are busy.
       held.visible = !(RH.skeleton.danceK && RH.skeleton.danceK(p) > 0.5);
       if (held.userData.animate) held.userData.animate(dt, 1 - p.blastCool / p.blastTotal, p.charge / RH.WEAPONS.knol.charge);
       // The loot guns animate themselves from the same state the first-person view uses.
       if (held.userData.tick) {
-        const w = RH.WEAPONS[model.type];
+        const w = RH.WEAPONS[RH.heldType(p)];
         const ts = st.tick || (st.tick = { who: model });
         ts.again = again;
         ts.time = (st.clock = (st.clock || 0) + dt);
         // Shots are timed against this body's own clock: a new shot restarts it.
         if (p.shotAt !== st.lastShotAt) { st.lastShotAt = p.shotAt; st.shotClock = ts.time; }
-        ts.shotAt = p.shotType === model.type ? st.shotClock : -9; ts.hand = p.hand;
+        ts.shotAt = p.shotType === RH.heldType(p) ? st.shotClock : -9; ts.hand = p.hand;
         ts.charge = w.charge && p.charge > 0 ? Math.min(1, p.charge / w.charge) : 0;
         ts.hold = w.hold && p.charge > 0 ? p.charge : 0;
         ts.ready = w.rate > 1.5 ? 1 - Math.min(1, Math.max(0, p.cool) / w.rate) : 1;
@@ -1747,7 +1747,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         const lists = [G.solids(), G.deck || []], cx = X[0], cy = X[1];
         for (const list of lists) for (const o of list) {
           const b = o.bbox;
-          if (!b || !o.move || o.dead) continue;
+          if (!b || !o.move || o.dead || o.plate) continue;
           if (cx + 90 < b[0] || cx - 90 > b[2] || cy + 90 < b[1] || cy - 90 > b[3]) continue;
           rag.near.push(o);
         }

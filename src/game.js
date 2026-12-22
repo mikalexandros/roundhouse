@@ -5,6 +5,9 @@
   // Versions: a big update moves the first number, a feature the second, a fix the third.
   // Each entry: version, a short title, then a few very short lines. Newest first.
   RH.CHANGELOG = [
+    ['5.6', 'The Beerput & twelve new guns', ['New: the Beerput. One launcher in three is a filthy one: it covers 26% of your screen with every hit, on top of what is already there. It runs off 4 seconds after the last hit', 'It has three shots, one every 2.5 seconds. Hit all three and you get a fourth', 'Sidearm, SMG, shotgun, assault rifle, rifle and launcher rebuilt: the same guns, far better made', 'Each of those six also comes in a second make. It looks different and shoots exactly the same']],
+    ['5.5', 'Burning drums & the unicorn tank', ['Some oil drums burn. Stay close and every second there is a 25% chance that it blows up', 'New: the unicorn tank. About one tank in three arrives with a rainbow mane and a horn that fires confetti, a little weaker than the real thing', 'Bomb, air-to-air missile and ballistic missile rebuilt', 'Skeleton Gun: a real skull', 'Yaraskyeet: same gun, same wolf, far more depth', 'Stay Connected: the text on the gun is gone']],
+    ['5.4', 'New map: Plumb', ['Two plates of black stone between two storms, one over the other, and no outer wall: you can fall off', 'The boss is gravity. It drops you, leans on the whole map, turns it over and at last splits it down the middle', 'Aqua is down, crimson is up. When the bob on its line moves, it is about to happen', 'Both plates are a full map with guns of their own', 'Two shafts of rain work against the pull, and the loose walls fall when you do', 'Gravity on/off switch', 'Fix: Booget balls and Skeleton Gun shots show again']],
     ['5.3', 'Cinema: every room redone', ['Every room of the Cinema gone over: nothing floats, pokes through walls or lies in the way', 'New: upright piano, model of the Majestic, wall lamps, film posters, sweets counter, party tables, coffins and more', 'Real lamps in the back rooms, and far less to draw, so it runs lighter', 'The big screen now rips open: light through the splits, the cloth peels back in torn strips round the ferry', 'Skeleton Gun and Booget Bomb: no more lag when you tap or hold']],
     ['5.2', 'Die Groene', ['New gun: Die Groene. A hit melts you into a small green goo that can only slide, very slowly', 'Shoot the goo and it spreads: the lumps burn everyone they touch', 'When time is up the lumps crawl home and the goo stands up as a person again']],
     ['5.1', 'Smooth online, real swimming', ['Online guests: no more skipping back, others and machines move smoothly', 'Driving and flying answer at once for guests', 'Swimmers really swim: arm strokes, kicking legs, treading water', 'Smile Dog: new run, leap and bite, and it swims', 'Updates list: every missing update added']],
@@ -121,10 +124,10 @@
     let botCount = RH.clamp(Math.floor(Number(store.get('bots', '1'))) || 1, 1, 3);
     // Online: how many seats a room you host has (2 to 4).
     let seats = RH.clamp(Math.floor(Number(store.get('seats', '2'))) || 2, 2, 4);
-    // Threats: the Leader on the Army base, the yard's traps on the Roundhouse and the night ferry in the
-    // Cinema, each on or off.
+    // Threats: the Leader on the Army base, the yard's traps on the Roundhouse, the night ferry in the
+    // Cinema and gravity itself on Plumb, each on or off.
     // Solo and for a room you host; a guest plays with whatever the host picked.
-    const threats = { leader: store.get('leader', 'on') !== 'off', hazards: store.get('hazards', 'on') !== 'off', tide: store.get('tide', 'on') !== 'off' };
+    const threats = { leader: store.get('leader', 'on') !== 'off', hazards: store.get('hazards', 'on') !== 'off', tide: store.get('tide', 'on') !== 'off', gravity: store.get('gravity', 'on') !== 'off' };
     // Online: bots the host has seated in the room's open seats (they sit after the people).
     let roomBots = 0;
     let game, bots, mode = 'attract', screen = 'menu', overAt = 0, names = ['', ''], botsHeld = false, touchSig = '';
@@ -165,8 +168,8 @@
       cfg = cfg || {};
       const count = next === '1p' ? 1 + botCount : (next === 'host' || next === 'guest') && cfg.names ? RH.clamp(cfg.names.length, 2, 4) : 2;
       mySeat = next === 'guest' ? RH.clamp(cfg.seat | 0, 1, count - 1) : 0;
-      const live = mode === 'attract' ? { leader: true, hazards: true, tide: true } : mode === 'guest' ? { leader: cfg.leader !== false, hazards: cfg.hazards !== false, tide: cfg.tide !== false } : threats;
-      game = new RH.Game(arena, { seed, toWin: mode === 'attract' ? 99 : RH.toWinFor(count), count, sandbox: sandbox && mode === '1p', chars: cfg.chars, leader: live.leader, hazards: live.hazards, tide: live.tide });
+      const live = mode === 'attract' ? { leader: true, hazards: true, tide: true, gravity: true } : mode === 'guest' ? { leader: cfg.leader !== false, hazards: cfg.hazards !== false, tide: cfg.tide !== false, gravity: cfg.gravity !== false } : threats;
+      game = new RH.Game(arena, { seed, toWin: mode === 'attract' ? 99 : RH.toWinFor(count), count, sandbox: sandbox && mode === '1p', chars: cfg.chars, leader: live.leader, hazards: live.hazards, tide: live.tide, gravity: live.gravity });
       sandboxTag.hidden = !(sandbox && mode === '1p');
       game.guest = mode === 'guest';
       if (mode === 'attract') bots = [new RH.Bot(game, nav, 0, 'hard', seed + 1), new RH.Bot(game, nav, 1, 'hard', seed + 2)];
@@ -394,7 +397,7 @@
         if (foe.id === id || !foe.alive) continue;
         const d = RH.hypot(foe.x - me.x, foe.y - me.y);
         if (d > 1500 || d < 1) continue;
-        const eye = me.z + RH.eyeOf(me);
+        const eye = RH.eyeZ(me);
         // Heights from the posed body, so a crouched or lying fighter is found where they are.
         const hc = game.aimOffset(foe, 'chest')[2], hh = game.aimOffset(foe, 'head')[2];
         const chest = [hc, hh, hc * 0.6].find((h) => game.clear3(me.x, me.y, eye, foe.x, foe.y, foe.z + h));
@@ -417,6 +420,8 @@
       const inVeh = p.veh >= 0 && game.vehLookScale;
       const fine = inVeh ? game.vehLookScale(p) : 1 + (RH.WEAPONS[game.weaponOf(p)].zoom - 1) * p.ads;
       const pmax = inVeh ? 1.5 : 1.25;
+      // Standing on the underside (src/gravity.js) you see the world turned over: left and right, up and down swap.
+      const over = p.inv ? -1 : 1;
       if (id === 0 || online()) {
         fwd = axis(['KeyS'], ['KeyW']);
         side = axis(['KeyA'], ['KeyD']);
@@ -444,8 +449,8 @@
         }
         // Same scale both ways, so a circle drawn with the mouse is a circle on screen.
         const [mdx, mdy] = takeMouse();
-        inp.aim = RH.wrapAngle(inp.aim + mdx * MOUSE_RAD * look * fine);
-        inp.pitch = RH.clamp(inp.pitch - mdy * MOUSE_RAD * look * fine, -pmax, pmax);
+        inp.aim = RH.wrapAngle(inp.aim + over * mdx * MOUSE_RAD * look * fine);
+        inp.pitch = RH.clamp(inp.pitch - over * mdy * MOUSE_RAD * look * fine, -pmax, pmax);
       }
 
       let stickAim = false;
@@ -470,8 +475,8 @@
         const [ldx, ldy] = touch.take();
         if (ldx || ldy) {
           stickAim = true;
-          inp.aim = RH.wrapAngle(inp.aim + ldx * TOUCH_RAD * look * fine);
-          inp.pitch = RH.clamp(inp.pitch - ldy * TOUCH_RAD * look * fine, -pmax, pmax);
+          inp.aim = RH.wrapAngle(inp.aim + over * ldx * TOUCH_RAD * look * fine);
+          inp.pitch = RH.clamp(inp.pitch - over * ldy * TOUCH_RAD * look * fine, -pmax, pmax);
         }
       }
       if (pad) {
@@ -482,8 +487,8 @@
         if (lx || ly) { side = lx; fwd = -ly; }
         if (rx || ry) {
           stickAim = true;
-          inp.aim = RH.wrapAngle(inp.aim + rx * Math.abs(rx) * 3.4 * look * fine * dt);
-          inp.pitch = RH.clamp(inp.pitch - ry * Math.abs(ry) * 2.3 * look * fine * dt, -pmax, pmax);
+          inp.aim = RH.wrapAngle(inp.aim + over * rx * Math.abs(rx) * 3.4 * look * fine * dt);
+          inp.pitch = RH.clamp(inp.pitch - over * ry * Math.abs(ry) * 2.3 * look * fine * dt, -pmax, pmax);
         }
         fire = fire || b(7) || b(5);
         jump = jump || b(0);
@@ -496,7 +501,7 @@
         stance = stance || b(11);
       }
 
-      if (turn) inp.aim = RH.wrapAngle(inp.aim + turn * 2.9 * fine * dt);
+      if (turn) inp.aim = RH.wrapAngle(inp.aim + over * turn * 2.9 * fine * dt);
 
       // Sticks and keys get help holding the sights on a target.
       const stick = !!pad && onPad[0];
@@ -513,6 +518,7 @@
       }
 
       const c = Math.cos(inp.aim), s = Math.sin(inp.aim);
+      side *= over;
       inp.mx = c * fwd - s * side;
       inp.my = s * fwd + c * side;
       inp.hullDrive = false;
@@ -592,6 +598,13 @@
         const T = RH.tide, t = game.time, s = T.surge(t);
         return { kind: 'tide', stages: T.STAGES, start: T.BREACH, stage: T.stage(t), heat: T.heat(t),
           act: !!s, shake: (t > T.OMEN && t < T.LAND) || !!(s && s.u !== undefined) };
+      }
+      if (game.gravOn && game.gravOn()) {
+        // Plumb: grey while gravity keeps its peace, then a wave per stage. The bar takes the colour of the way down.
+        const G = RH.gravity, t = game.time, s = game.gravState();
+        waveEl.classList.toggle('up', !!(s.warn ? s.warn.kind === 'turn' && s.warn.up : s.up));
+        return { kind: 'gravity', stages: G.STAGES, start: G.STARTS[0], stage: G.stage(t), heat: G.heat(t),
+          act: !!(s.warn || s.lean || s.slam || s.split), shake: !!s.slam };
       }
       return null;
     }
@@ -1017,7 +1030,7 @@
       if (!A || !B) return false;
       const gap = b.time - a.time, k = gap > 0 ? Math.max(0, (t - a.time) / gap) : 1, k1 = Math.min(1, k);
       // Not one unbroken way from the one to the other (dead, just back, in or out of a machine, thrown clear): no in-between.
-      const whole = A.alive && B.alive && (A.veh >= 0) === (B.veh >= 0) && A.ep === B.ep && RH.hypot(B.x - A.x, B.y - A.y) <= Math.max(200, 1500 * gap);
+      const whole = A.alive && B.alive && (A.veh >= 0) === (B.veh >= 0) && A.ep === B.ep && !A.inv === !B.inv && RH.hypot(B.x - A.x, B.y - A.y) <= Math.max(200, 1500 * gap);
       if (!whole) {
         const from = A.alive && B.alive && k < 1 ? A : B;
         for (const key of INTERP) spot[key] = from[key];
@@ -1026,7 +1039,7 @@
       }
       for (const key of INTERP) spot[key] = A[key] + (B[key] - A[key]) * (key === 'low' || key[0] === 'v' ? k1 : k);
       // Carried on in a fall, not through the floor.
-      if (k > 1) spot.z = Math.max(spot.z, Math.min(0, A.z, B.z));
+      if (k > 1 && !arena.plumb) spot.z = Math.max(spot.z, Math.min(0, A.z, B.z));
       spot.aim = RH.wrapAngle(A.aim + RH.wrapAngle(B.aim - A.aim) * k1);
       spot.pitch = A.pitch + (B.pitch - A.pitch) * k1;
       let ds = B.stride - A.stride;
@@ -1073,6 +1086,7 @@
         if (!game.over) { game.flyShots(dt); for (const f of game.players) game.settle(f, dt, f.id === mySeat); }
       }
       if (game.tideLoot) game.tideLoot();
+      if (game.plumb) game.gravSync();
       if (!game.netPose) {
         if (game.vehAdvance) game.vehAdvance(dt);
         if (game.petAdvance) game.petAdvance(dt);
@@ -1113,7 +1127,7 @@
           link.grace = performance.now() + GRACE;
           sound.wake();
           setMap(m.map, true, () => {
-            newGame('guest', { names: (Array.isArray(m.names) ? m.names : []).map(cleanName), seat: m.seat | 0, match: m.g, chars: Array.isArray(m.chars) ? m.chars.slice(0, 4) : null, leader: m.leader !== false, hazards: m.hazards !== false, tide: m.tide !== false });
+            newGame('guest', { names: (Array.isArray(m.names) ? m.names : []).map(cleanName), seat: m.seat | 0, match: m.g, chars: Array.isArray(m.chars) ? m.chars.slice(0, 4) : null, leader: m.leader !== false, hazards: m.hazards !== false, tide: m.tide !== false, gravity: m.gravity !== false });
             show('play');
             lock();
           });
@@ -1257,7 +1271,7 @@
       for (const g of link.guests) {
         if (!g.open) continue;
         g.grace = performance.now() + GRACE;
-        link.send({ t: 'start', v: RH.NET_VERSION, g: matchNo, map: mapName, names: hostSeats.map((s) => s.name), seat: g.seat, chars: game.chars, leader: threats.leader, hazards: threats.hazards, tide: threats.tide }, true, g.seat);
+        link.send({ t: 'start', v: RH.NET_VERSION, g: matchNo, map: mapName, names: hostSeats.map((s) => s.name), seat: g.seat, chars: game.chars, leader: threats.leader, hazards: threats.hazards, tide: threats.tide, gravity: threats.gravity }, true, g.seat);
       }
       show('play');
     }
@@ -1409,6 +1423,14 @@
         'Watch the ferry on the screen. When she turns her bow to the seats, get out of the aisle.',
         'The water comes up in four stages. Swim, or climb: the balcony and the wreck stay above it.',
       ]],
+      plumb: ['Plumb', [
+        'Two plates in empty space. The boss is gravity, and there is no rail high enough to stop it.',
+        'Aqua is down. Crimson is up. The ring under your feet and the bob on its line tell you which is coming.',
+        'When it drops, stand up tall under the slab or get out into the open.',
+        'When it leans, put a wall between you and the edge.',
+        'When it turns, you fall to the other plate and carry on. The loose walls come with you.',
+        'The shafts always pull the other way. That is how you change sides early.',
+      ]],
       base: ['Army base', [
         'Each side has a jet, two tanks, a drone and a missile launcher. E climbs in or out.',
         "The Leader's statue turns to watch whoever is winning.",
@@ -1519,7 +1541,7 @@
     choose('seats', String(seats));
     // Threats: every switch for one threat (the menu's and the lobby's) shows the same; the one the chosen
     // map does not have dims, and says so.
-    const THREAT_MAP = { leader: 'base', hazards: 'roundhouse', tide: 'cinema' };
+    const THREAT_MAP = { leader: 'base', hazards: 'roundhouse', tide: 'cinema', gravity: 'plumb' };
     // Each map has at most one threat: only its switch shows, and a map without one shows none.
     function showThreats() {
       for (const b of document.querySelectorAll('[data-threat]')) {
@@ -1671,7 +1693,7 @@
 
     // ---------- online menu ----------
     // The lobby lists every open room live; a click joins. A code still works too.
-    const MAP_LABEL = { roundhouse: 'Roundhouse', beach: 'Beach house', base: 'Army base', cinema: 'Cinema' };
+    const MAP_LABEL = { roundhouse: 'Roundhouse', beach: 'Beach house', base: 'Army base', cinema: 'Cinema', plumb: 'Plumb' };
     const NAMES = ['Stoker', 'Shunter', 'Brakeman', 'Fireman', 'Signal', 'Switchman', 'Linesman', 'Driver', 'Guard', 'Ganger'];
     function cleanName(v) { return String(v || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16); }
     let myName = cleanName(store.get('name', '')) || `${NAMES[Math.floor(Math.random() * NAMES.length)]} ${10 + Math.floor(Math.random() * 90)}`;

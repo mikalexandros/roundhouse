@@ -139,7 +139,7 @@
       m.castShadow = false;
       m.matrixAutoUpdate = true;
       scene.add(m);
-      list.push({ m, t: 0, life: 1, vx: 0, vy: 0, vz: 0, sx: 0, sy: 0, sz: 0, floor: 0, r: 0.01, s: 1, rest: false, trail: 0, bounced: 0 });
+      list.push({ m, t: 0, life: 1, vx: 0, vy: 0, vz: 0, sx: 0, sy: 0, sz: 0, k: 1, floor: 0, r: 0.01, s: 1, rest: false, trail: 0, bounced: 0 });
     }
     let next = 0;
     return {
@@ -152,7 +152,7 @@
         q.vx = vx; q.vy = vy; q.vz = vz;
         const spin = o.spin || 20;
         q.sx = rnd(-spin, spin); q.sy = rnd(-spin, spin); q.sz = rnd(-spin, spin);
-        q.t = 0; q.life = o.life; q.floor = o.floor || 0; q.r = o.r || 0.01; q.s = o.scale || 1; q.rest = false;
+        q.t = 0; q.life = o.life; q.k = o.over ? -1 : 1; q.floor = o.floor || 0; q.r = o.r || 0.01; q.s = o.scale || 1; q.rest = false;
         q.trail = o.trail || 0; q.bounced = 0;
         q.m.scale.setScalar(q.s);
         q.m.visible = true;
@@ -164,12 +164,12 @@
           if (q.t >= q.life) { q.m.visible = false; continue; }
           const p = q.m.position;
           if (!q.rest) {
-            q.vy -= 9.8 * dt;
+            q.vy -= 9.8 * dt * q.k;
             p.x += q.vx * dt; p.y += q.vy * dt; p.z += q.vz * dt;
             q.m.rotation.x += q.sx * dt; q.m.rotation.y += q.sy * dt; q.m.rotation.z += q.sz * dt;
             if (q.trail > 0 && fx && Math.random() < dt * 30) fx.smoke.add(p.x, p.y, p.z, 0, 0.2, 0, { color: 0x3a3430, size: 0.1 * q.trail, end: 0.5 * q.trail, life: rnd(0.6, 1.1), alpha: 0.35, drag: 2, gravity: -0.3, soft: true });
-            if (p.y < q.floor + q.r && q.vy < 0) {
-              p.y = q.floor + q.r;
+            if ((p.y - q.floor) * q.k < q.r && q.vy * q.k < 0) {
+              p.y = q.floor + q.r * q.k;
               q.bounced++;
               // Each bounce loses most of the fall and some of the slide; the spin settles flat.
               q.vy = -q.vy * 0.38; q.vx *= 0.62; q.vz *= 0.62;
@@ -191,9 +191,12 @@
     };
   }
 
+  // Events that happen to a body, wherever its feet are.
+  const BODILY = new Set(['spawn', 'death', 'land', 'dash', 'jump', 'bone', 'dance', 'stun', 'link', 'yeet', 'yeetland', 'flip']);
+
   // Which floor patch a point is on, for the right kind of dust.
   function floorKind(arena, x, y) {
-    let kind = arena.theme === 'beach' ? 'sand' : arena.theme === 'base' ? 'berm' : arena.theme === 'cinema' ? 'concrete' : 'ground';
+    let kind = arena.theme === 'beach' ? 'sand' : arena.theme === 'base' ? 'berm' : arena.theme === 'cinema' ? 'concrete' : arena.theme === 'plumb' ? 'plate' : 'ground';
     if (!RH.eachCopy || !arena.layout) return kind;
     RH.eachCopy(arena.layout, arena.layout.floors || [], (f) => {
       const a = -((f.a || 0) * Math.PI) / 180, dx = x - f.x, dy = y - f.y;
@@ -205,7 +208,7 @@
 
   // What a bullet kicks off a surface: [dust colour, chip colour, class].
   // Classes: metal (sparks), wood (splinters), stone (grit and dust), sand (a spray), ground (dirt).
-  const WOOD = [0x6a5a48, 0x9a7a50, 'wood'], DARKWOOD = [0x5a4634, 0x8a6a44, 'wood'], METAL = [0x4a4640, 0x2a2826, 'metal'];
+  const WOOD = [0x6a5a48, 0x9a7a50, 'wood'], DARKWOOD = [0x5a4634, 0x8a6a44, 'wood'], METAL = [0x4a4640, 0x2a2826, 'metal'], BLACK = [0x4c4854, 0x625c6c, 'stone'];
   const SURFACE = {
     brick: [0x7a5040, 0x6a3426, 'stone'], coal: [0x1a1a1e, 0x0c0c0e, 'stone'], chimney: [0x7a5040, 0x6a3426, 'stone'],
     rock: [0x6a665e, 0x4a4640, 'stone'], stone: [0x77726a, 0x55504a, 'stone'], road: [0x5a5650, 0x3a3834, 'stone'],
@@ -216,6 +219,8 @@
     log: DARKWOOD, fence: WOOD, low: WOOD, planks: WOOD, house: WOOD, veranda: WOOD, boathouse: WOOD,
     loco: METAL, machine: METAL, tank: [0x4a3a30, 0x3a2418, 'metal'], post: METAL, barrel: [0x4a3a30, 0x5a1a10, 'metal'],
     tower: METAL, car: METAL, rail: METAL,
+    // Plumb: the same black stone all over, a paler one for the walls that fall, and the bob.
+    plate: BLACK, kerb: BLACK, bar: BLACK, block: BLACK, fin: BLACK, beam: BLACK, pier: BLACK, loose: [0x8a8490, 0xaaa4b0, 'stone'], bob: METAL,
     // Army base.
     shelter: [0x8a8478, 0x6a655c, 'stone'], roof: [0x8a8478, 0x6a655c, 'stone'], blast: [0x8a8478, 0x6a655c, 'stone'], ctower: [0x8a8478, 0x6a655c, 'stone'],
     hq: [0x8a7a64, 0x6a5a48, 'stone'], barracks: [0x8a7a64, 0x6a5a48, 'stone'], bunker: [0x8a8478, 0x6a655c, 'stone'], jersey: [0x8a8478, 0x6a655c, 'stone'],
@@ -239,6 +244,23 @@
   RH.shelve = (scene, o, on) => {
     o.visible = on;
     if (on) { if (o.parent !== scene) scene.add(o); } else if (o.parent) o.parent.remove(o);
+  };
+
+  // The effects as they are for something worked out in a world given half a turn (whoever hangs head down on Plumb):
+  // set back where they are. C is the height of the slab, in metres.
+  RH.fxTurned = (fx, C) => {
+    const put = (sys) => ({
+      add: (x, y, z, vx, vy, vz, o) => {
+        const q = o && (o.gravity || o.floor) ? Object.assign({}, o, { gravity: -(o.gravity || 0), floor: false }) : o;
+        sys.add(x, C - y, -z, vx, -vy, -vz, q);
+      },
+    });
+    return {
+      light: (x, y, z, ...r) => fx.light(x, C - y, -z, ...r),
+      decal: (x, y, z, nx, ny, nz, ...r) => fx.decal(x, C - y, -z, nx, -ny, -nz, ...r),
+      wave: (x, y, z, ...r) => fx.wave(x, C - y, -z, ...r),
+      glows: put(fx.glows), smoke: put(fx.smoke),
+    };
   };
 
   class Effects {
@@ -293,7 +315,21 @@
       this.brass = tumblers(THREE, scene, 48, caseGeo, brassMat);
       this.hulls = tumblers(THREE, scene, 14, hullGeo, hullMat);
       const chunk = new THREE.DodecahedronGeometry(0.05, 0);
+      // The height of the slab while something that happens on its underside is being drawn, else 0: it is all
+      // worked out as if on the ground and turned over on the way out (see consume).
+      this.over = 0;
       this.debris = tumblers(THREE, scene, 40, chunk, new THREE.MeshStandardMaterial({ color: 0x2c2622, roughness: 0.95, flatShading: true }));
+
+      for (const s of [this.glows, this.smoke, this.sparks, this.brass, this.hulls, this.debris]) {
+        const add = s.add;
+        s.add = (x, y, z, vx, vy, vz, o) => {
+          if (!this.over) { add(x, y, z, vx, vy, vz, o); return; }
+          const q = Object.assign({}, o, { over: true });
+          if (o.gravity) q.gravity = -o.gravity;
+          q.floor = typeof o.floor === 'number' ? this.over - o.floor : false;
+          add(x, this.over - y, z, vx, -vy, vz, q);
+        };
+      }
 
       this.rockets = [];
       for (let i = 0; i < 8; i++) {
@@ -329,7 +365,7 @@
         // A muzzle flash is not drawn for its own shooter's eye: the gun in hand has its own.
         s.onBeforeRender = (r, sc, cam) => {
           const o = slot.owner;
-          const mine = o && Math.abs(cam.position.x - o.x * RH.M) < 0.6 && Math.abs(cam.position.z - o.y * RH.M) < 0.6 && Math.abs(cam.position.y - (o.z + RH.eyeOf(o)) * RH.M) < 0.6;
+          const mine = o && Math.abs(cam.position.x - o.x * RH.M) < 0.6 && Math.abs(cam.position.z - o.y * RH.M) < 0.6 && Math.abs(cam.position.y - RH.eyeZ(o) * RH.M) < 0.6;
           s.material.opacity = mine ? 0 : slot.op;
         };
         this.sprites.push(slot);
@@ -388,6 +424,7 @@
     wave(x, y, z, r, life, face, color) {
       const w = this.waves.find((q) => !q.m.visible) || this.waves[0];
       w.m.material.color.setHex(color || 0xff3018);
+      if (this.over) y = this.over - y;
       w.m.position.set(x, y, z);
       if (face) w.m.lookAt(x + face.x, y + face.y, z + face.z);
       else w.m.rotation.set(Math.PI / 2, 0, 0);
@@ -419,7 +456,7 @@
         if (!this.discos.length) this.discos.push(this.makeDisco());
         if (!this.marks) this.marks = [];
         while (this.marks.length < 4) this.marks.push(this.makeMark());
-        for (const type of ['stay', 'stay', 'stay', 'stay', 'bottle', 'bottle', 'boogie', 'boogie', 'yeet', 'yeet', 'bone', 'bone', 'groen', 'groen']) {
+        for (const type of ['stay', 'stay', 'stay', 'stay', 'bottle', 'bottle', 'boogie', 'boogie', 'yeet', 'yeet', 'bone', 'bone', 'groen', 'groen', 'drek', 'drek']) {
           const g = this.lootMesh(type);
           if (g) this.lootPool(type).push(g);
         }
@@ -508,11 +545,11 @@
     muzzle(p) {
       const M = RH.M, c = Math.cos(p.aim), s = Math.sin(p.aim), cq = Math.cos(p.pitch), sq = Math.sin(p.pitch);
       // The gun moves to the middle when aiming.
-      const side = 0.16 * (1 - p.ads), drop = 0.14 - 0.07 * p.ads;
+      const over = p.inv ? -1 : 1, side = 0.16 * (1 - p.ads) * over, drop = (0.14 - 0.07 * p.ads) * over;
       let ox = c * cq * 0.6 - s * side, oy = sq * 0.6 - drop, oz = s * cq * 0.6 + c * side;
       // Up against a wall the muzzle would poke out the far side: pull it back to this side,
       // so a shot never seems to start beyond the wall.
-      const g = this.game, eye = p.z + RH.eyeOf(p);
+      const g = this.game, eye = RH.eyeZ(p);
       if (g && g.raycast3) {
         const h = g.raycast3(p.x, p.y, eye, p.x + ox / M, p.y + oz / M, eye + oy / M);
         if (h) { const k = Math.max(0, h.t - 0.15); ox *= k; oy *= k; oz *= k; }
@@ -524,7 +561,7 @@
     light(x, y, z, color, power, life, sharp) {
       let slot = this.lights[0];
       for (const l of this.lights) if (l.light.intensity < slot.light.intensity) slot = l;
-      slot.light.position.set(x, y, z);
+      slot.light.position.set(x, this.over ? this.over - y : y, z);
       slot.light.color.setHex(color);
       // Powers were set for the old flat lighting; against real lamp levels they need halving.
       power *= this.lightScale;
@@ -559,6 +596,7 @@
       m.material.opacity = d.alpha;
       d.t = 0; d.life = scorch ? 24 : 16;
       const lift = scorch ? 0.02 : 0.012;
+      if (this.over) { y = this.over - y; ny = -ny; }
       m.position.set(x + nx * lift, y + ny * lift, z + nz * lift);
       m.lookAt(x + nx, y + ny, z + nz);
       m.rotateZ(Math.random() * TAU);
@@ -568,15 +606,16 @@
 
     // Brass for one shot, flicked out of the right side with a little spin.
     eject(p, m, type, game) {
-      const fx = Math.cos(p.aim), fz = Math.sin(p.aim), up = 1 - p.ads * 0.3;
-      const floor = p.ground ? p.z * RH.M : Math.max(0, game.floorBelow(p.x, p.y)) * RH.M;
-      const sx = m.x - fx * 0.22 - fz * 0.05, sy = m.y + 0.03, sz = m.z - fz * 0.22 + fx * 0.05;
-      const out = rnd(1.4, 2.2), back = rnd(-0.6, 0.1);
+      const over = p.inv ? -1 : 1, up = (1 - p.ads * 0.3) * over;
+      const fx = Math.cos(p.aim), fz = Math.sin(p.aim);
+      const floor = p.inv ? game.plumb.ceil * RH.M : p.ground ? p.z * RH.M : Math.max(0, game.floorBelow(p.x, p.y)) * RH.M;
+      const sx = m.x - fx * 0.22 - fz * 0.05 * over, sy = m.y + 0.03 * over, sz = m.z - fz * 0.22 + fx * 0.05 * over;
+      const out = rnd(1.4, 2.2) * over, back = rnd(-0.6, 0.1);
       // Carry the shooter's motion so brass doesn't hang in the air behind a runner.
       const vx = p.vx * RH.M, vz = p.vy * RH.M;
       const v = [-fz * out + fx * back + vx, rnd(1.4, 2.3) * up, fx * out + fz * back + vz];
-      if (type === 'shotgun') this.hulls.add(sx, sy, sz, v[0] * 0.8, v[1], v[2] * 0.8, { life: 4, floor, r: 0.009, spin: 14 });
-      else this.brass.add(sx, sy, sz, v[0], v[1], v[2], { life: type === 'smg' ? 2.5 : 3.5, floor, r: 0.006, spin: 26, scale: type === 'rifle' ? 1.1 : type === 'ar' ? 0.9 : 0.75 });
+      if (type === 'shotgun') this.hulls.add(sx, sy, sz, v[0] * 0.8, v[1], v[2] * 0.8, { life: 4, floor, over: p.inv, r: 0.009, spin: 14 });
+      else this.brass.add(sx, sy, sz, v[0], v[1], v[2], { life: type === 'smg' ? 2.5 : 3.5, floor, over: p.inv, r: 0.006, spin: 26, scale: type === 'rifle' ? 1.1 : type === 'ar' ? 0.9 : 0.75 });
     }
 
     burst(sys, x, y, z, n, speed, o, nx, ny, nz) {
@@ -657,15 +696,15 @@
         m.thread.visible = on && game.players[p.linkBy] && game.players[p.linkBy].alive;
         if (on) {
           const pulse = 1 + Math.sin(this.time * 9) * 0.08;
-          m.eye.position.set(p.x * M, (p.z + 92) * M + Math.sin(this.time * 3) * 0.03, p.y * M);
+          m.eye.position.set(p.x * M, (p.z + (p.inv ? -92 : 92)) * M + Math.sin(this.time * 3) * 0.03, p.y * M);
           m.eye.scale.set(0.34 * pulse, 0.17 * pulse, 1);
           m.eye.userData.p = p;
           m.eye.userData.op = Math.min(1, p.linkT * 2);
         }
         if (m.thread.visible) {
           const o = game.players[p.linkBy];
-          tmp.set(o.x * M, (o.z + 50) * M, o.y * M);
-          tmp2.set(p.x * M, (p.z + 50) * M, p.y * M);
+          tmp.set(o.x * M, (o.z + (o.inv ? -50 : 50)) * M, o.y * M);
+          tmp2.set(p.x * M, (p.z + (p.inv ? -50 : 50)) * M, p.y * M);
           const len = tmp.distanceTo(tmp2);
           m.thread.position.copy(tmp).add(tmp2).multiplyScalar(0.5);
           m.thread.quaternion.setFromUnitVectors(up, tmp2.sub(tmp).normalize());
@@ -673,7 +712,7 @@
           m.thread.material.opacity = 0.25 + 0.2 * Math.sin(this.time * 12 - len);
         }
         if (p.alive && p.flyT > 0) {
-          for (let k = 0; k < 3; k++) this.glows.add(p.x * M + rnd(-0.2, 0.2), (p.z + 40) * M + rnd(-0.4, 0.4), p.y * M + rnd(-0.2, 0.2), 0, 0, 0, { color: k ? 0x5fd8ff : 0xffffff, size: 0.14, end: 0.02, life: 0.5 });
+          for (let k = 0; k < 3; k++) this.glows.add(p.x * M + rnd(-0.2, 0.2), (p.z + (p.inv ? -40 : 40)) * M + rnd(-0.4, 0.4), p.y * M + rnd(-0.2, 0.2), 0, 0, 0, { color: k ? 0x5fd8ff : 0xffffff, size: 0.14, end: 0.02, life: 0.5 });
         }
       });
     }
@@ -775,7 +814,7 @@
     }
 
     lootPool(type) {
-      const pools = this.loot || (this.loot = { stay: [], bottle: [], boogie: [], yeet: [], bone: [], groen: [] });
+      const pools = this.loot || (this.loot = { stay: [], bottle: [], boogie: [], yeet: [], bone: [], groen: [], drek: [] });
       return pools[type];
     }
 
@@ -795,7 +834,15 @@
       const M = RH.M;
       this.game = game;
       for (const e of game.events) {
-        const x = (e.x || 0) * M, y = (e.z || 0) * M, z = (e.y || 0) * M;
+        const x = (e.x || 0) * M, z = (e.y || 0) * M;
+        let y = (e.z || 0) * M;
+        this.over = 0;
+        if (game.plumb && e.type !== 'shot' && e.type !== 'impact' && e.type !== 'beam' && e.type !== 'howl' && e.type !== 'hit' && e.type !== 'knolready') {
+          // On the underside of the slab: worked out as if it were the ground.
+          const C = game.plumb.ceil, who = BODILY.has(e.type) ? game.players[e.id] : null;
+          if (who ? who.inv : (e.z || 0) > C * 0.6) { this.over = C * M; y = this.over - y; }
+        }
+        const low = (p) => (this.over ? game.plumb.ceil - p.z : p.z || 0);
         if (e.type === 'shot') {
           const p = game.players[e.id], m = this.muzzle(p);
           // Aimed shots flash small, so the glow never covers the sights.
@@ -812,6 +859,7 @@
           if (e.weapon === 'bottle' || e.weapon === 'meeuw') continue;
           // Die Groene spits: drops and a green blink (src/groeneview.js).
           if (e.weapon === 'groen') { RH.groene.shotFx(this, m, { x: Math.cos(e.a) * Math.cos(e.q), y: Math.sin(e.q), z: Math.sin(e.a) * Math.cos(e.q) }, p, dim); continue; }
+          if (e.weapon === 'drek') { RH.drekview.shotFx(this, m, { x: Math.cos(e.a) * Math.cos(e.q), y: Math.sin(e.q), z: Math.sin(e.a) * Math.cos(e.q) }, p, dim); continue; }
           if (e.weapon === 'bone') {
             // A green breath out of the bored-out knee, and a few loose teeth of light.
             const dir = { x: Math.cos(e.a) * Math.cos(e.q), y: Math.sin(e.q), z: Math.sin(e.a) * Math.cos(e.q) };
@@ -911,12 +959,12 @@
         } else if (e.type === 'dance') {
           // A ring of neon pops round whoever is caught.
           const p = game.players[e.id];
-          if (p) for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU; this.glows.add(p.x * M + Math.cos(a) * 0.3, (p.z + 10) * M, p.y * M + Math.sin(a) * 0.3, Math.cos(a) * 1.6, rnd(0.6, 2), Math.sin(a) * 1.6, { color: DISCO[i % DISCO.length], size: 0.1, end: 0.01, life: 0.7, drag: 1.5 }); }
+          if (p) for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU; this.glows.add(p.x * M + Math.cos(a) * 0.3, (low(p) + 10) * M, p.y * M + Math.sin(a) * 0.3, Math.cos(a) * 1.6, rnd(0.6, 2), Math.sin(a) * 1.6, { color: DISCO[i % DISCO.length], size: 0.1, end: 0.01, life: 0.7, drag: 1.5 }); }
         } else if (e.type === 'bone') {
           // Stripped to the bone: a shell of green light bursts off the body.
           const p = game.players[e.id];
           if (p) {
-            const cx = p.x * M, cz = p.y * M, base = (p.z || 0) * M;
+            const cx = p.x * M, cz = p.y * M, base = low(p) * M;
             for (let i = 0; i < 46; i++) {
               const a = Math.random() * TAU, h = Math.random() * 1.75;
               this.glows.add(cx + Math.cos(a) * 0.25, base + h, cz + Math.sin(a) * 0.25, Math.cos(a) * rnd(1, 3), rnd(0.2, 1.6), Math.sin(a) * rnd(1, 3), { color: i % 4 ? 0x4cff5a : 0xffffff, size: rnd(0.05, 0.11), end: 0.01, life: rnd(0.35, 0.7), drag: 2 });
@@ -928,7 +976,7 @@
           // A ring of gold stars round the head.
           this.burst(this.glows, x, y, z, 26, 2.6, { color: 0xffde3a, size: 0.08, end: 0.01, life: 0.55, drag: 2 });
           const p = game.players[e.id];
-          if (p) for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; this.glows.add(p.x * M + Math.cos(a) * 0.25, (p.z + 76) * M, p.y * M + Math.sin(a) * 0.25, -Math.sin(a) * 1.2, 0.1, Math.cos(a) * 1.2, { color: 0xfff2a0, size: 0.07, end: 0.02, life: 0.7 }); }
+          if (p) for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; this.glows.add(p.x * M + Math.cos(a) * 0.25, (low(p) + 76) * M, p.y * M + Math.sin(a) * 0.25, -Math.sin(a) * 1.2, 0.1, Math.cos(a) * 1.2, { color: 0xfff2a0, size: 0.07, end: 0.02, life: 0.7 }); }
         } else if (e.type === 'link') {
           this.burst(this.glows, x, y, z, 10 + 6 * (e.n || 1), 1.8, { color: 0xffde3a, size: 0.05, end: 0.01, life: 0.35, drag: 2 });
           this.burst(this.smoke, x, y, z, 5, 1.4, { color: 0xb02820, size: 0.05, end: 0.02, life: 0.35, gravity: 6, alpha: 0.8 });
@@ -996,6 +1044,23 @@
         } else if (e.type === 'break') {
           this.burst(this.smoke, x, 0.8, z, 30, 4, { color: 0x8a6238, size: 0.13, end: 0.09, life: 0.9, gravity: 11, floor: true });
           this.burst(this.smoke, x, 0.7, z, 8, 1.2, { color: 0x8c8274, size: 0.5, end: 1.6, life: 1.2, alpha: 0.4, drag: 2, soft: true });
+        } else if (e.type === 'flip') {
+          // Let go by one plate: a few streaks past them, the way they are about to fall.
+          const c = e.up ? 0xc8386c : 0x5cd0dc, k = e.up ? 1 : -1;
+          this.over = 0;
+          for (let i = 0; i < 14; i++) this.glows.add(x + rnd(-0.5, 0.5), (e.z || 0) * M + rnd(-0.9, 0.9), z + rnd(-0.5, 0.5), 0, k * rnd(2, 5), 0, { color: c, size: 0.045, end: 0.005, life: rnd(0.25, 0.5) });
+        } else if (e.type === 'gravslam') {
+          // Everything lands at once: dust jumps off both floors, everywhere.
+          for (const p of game.players) if (p.alive) this.quakes.push({ x: p.x * M, z: p.y * M, k: 1 });
+          for (let i = 0; i < 90; i++) { const a = Math.random() * TAU, r = 3 + Math.random() * 20; this.smoke.add(Math.cos(a) * r, 0.06, Math.sin(a) * r * 0.8, Math.cos(a) * 1.4, rnd(0.3, 1.1), Math.sin(a) * 1.4, { color: 0x5a5662, size: 0.22, end: rnd(0.8, 1.5), life: rnd(0.8, 1.5), alpha: 0.3, drag: 2.4, soft: true }); }
+          this.wave(0, 0.08, 0, 24, 0.75, null, 0x5cd0dc);
+        } else if (e.type === 'gravturn' || e.type === 'gravstage' || e.type === 'gravlean') {
+          for (const p of game.players) if (p.alive) this.quakes.push({ x: p.x * M, z: p.y * M, k: e.type === 'gravturn' ? 0.7 : 0.4 });
+        } else if (e.type === 'looseland') {
+          // A wall comes down on its end: grit out from under it all round.
+          for (let i = 0; i < 34; i++) { const a = Math.random() * TAU, v = rnd(1.2, 3.6); this.smoke.add(x + Math.cos(a) * 0.7, 0.06, z + Math.sin(a) * 0.7, Math.cos(a) * v, rnd(0.1, 0.7), Math.sin(a) * v, { color: 0x77717e, size: 0.2, end: rnd(0.7, 1.4), life: rnd(0.8, 1.6), alpha: 0.4, drag: 2.4, soft: true }); }
+          for (let i = 0; i < 12; i++) { const a = Math.random() * TAU, v = rnd(1.5, 4); this.debris.add(x + Math.cos(a) * 0.6, 0.1, z + Math.sin(a) * 0.6, Math.cos(a) * v, rnd(1, 3), Math.sin(a) * v, { life: 2.4, floor: 0, r: 0.03, spin: 16, scale: rnd(0.3, 0.7) }); }
+          this.quakes.push({ x, z, k: 0.8 });
         } else if (e.type === 'pickup' || e.type === 'restock') {
           this.burst(this.glows, x, 0.7, z, 14, 1.6, { color: e.item === 'ray' ? 0xc6ff4f : e.item === 'smile' ? 0xff5a2a : e.item === 'boots' ? 0xb48cff : e.item === 'jetpack' ? 0xff8a2a : 0xffd890, size: 0.06, life: 0.45, drag: 3 });
         } else if (e.type === 'jump' && e.boost) {
@@ -1009,14 +1074,15 @@
           }
           for (let i = 0; i < 8; i++) this.smoke.add(x + rnd(-0.2, 0.2), y + 0.05, z + rnd(-0.2, 0.2), rnd(-0.9, 0.9), rnd(-0.6, -0.1), rnd(-0.9, 0.9), { color: 0xd8d0f0, size: 0.18, end: 0.7, life: 0.55, alpha: 0.25, drag: 2.5, soft: true });
         } else if ((e.type === 'dash' || e.type === 'land') && !(game.waterLevel && game.waterLevel() > (e.z || 0) + 3)) { // no dust off a flooded floor
-          for (let i = 0; i < 9; i++) this.smoke.add(x + rnd(-0.3, 0.3), y + 0.08, z + rnd(-0.3, 0.3), rnd(-0.8, 0.8) - (e.dx || 0), rnd(0.1, 0.4), rnd(-0.8, 0.8) - (e.dy || 0), { color: 0x6c645a, size: 0.2, end: 0.8, life: 0.7, alpha: 0.3, drag: 2, soft: true });
+          for (let i = 0; i < 9; i++) this.smoke.add(x + rnd(-0.3, 0.3), y + 0.08, z + rnd(-0.3, 0.3), rnd(-0.8, 0.8) - (e.dx || 0), rnd(0.1, 0.4), rnd(-0.8, 0.8) - (e.dy || 0), { color: game.plumb ? 0x55515c : 0x6c645a, size: 0.2, end: 0.8, life: 0.7, alpha: 0.3, drag: 2, soft: true });
         }
       }
+      this.over = 0;
     }
 
     // A bullet striking the world, dressed by what it hit.
     impact(game, e, x, y, z) {
-      const nx = e.up ? 0 : e.nx, ny = e.up ? 1 : 0, nz = e.up ? 0 : e.ny;
+      const nx = e.up ? 0 : e.nx, ny = e.up ? 1 : game.plumb && !e.nx && !e.ny ? -1 : 0, nz = e.up ? 0 : e.ny;
       const kind = e.kind === 'floor' ? floorKind(game.arena, e.x, e.y) : e.kind;
       const surf = SURFACE[kind] || SURFACE.brick, cls = surf[2];
       const ox = x + nx * 0.04, oy = y + ny * 0.04, oz = z + nz * 0.04;
@@ -1151,7 +1217,7 @@
       this.game = game;
       let used = 0, rocket = 0, ball = 0;
       const lootUsed = this.lootUsed || (this.lootUsed = {});
-      lootUsed.stay = lootUsed.bottle = lootUsed.boogie = lootUsed.yeet = lootUsed.bone = lootUsed.groen = 0;
+      lootUsed.stay = lootUsed.bottle = lootUsed.boogie = lootUsed.yeet = lootUsed.bone = lootUsed.groen = lootUsed.drek = 0;
       this.time = (this.time || 0) + dt;
       if (this.kit && RH.loot) { this.stepRushes(dt); this.stepMarkers(game, dt); this.stepDiscos(game, dt); this.stepChips(dt); }
       for (const p of game.players) {
@@ -1189,7 +1255,7 @@
           for (let i = 0; i < 4; i++) this.glows.add(x - ux * i * 0.28, y - uy * i * 0.28, z - uz * i * 0.28, rnd(-1, 1), rnd(-1, 1), rnd(-1, 1), { color: i % 2 ? 0xff2010 : 0xff6a40, size: 0.22, end: 0.02, life: 0.3 });
           continue;
         }
-        if (b.type === 'stay' || b.type === 'bottle' || b.type === 'boogie' || b.type === 'yeet' || b.type === 'bone' || b.type === 'groen') {
+        if (b.type === 'stay' || b.type === 'bottle' || b.type === 'boogie' || b.type === 'yeet' || b.type === 'bone' || b.type === 'groen' || b.type === 'drek') {
           // Loot projectiles: eyeballs, bottles and wolf bolts, each from its own small pool.
           const pool = this.lootPool(b.type), n = lootUsed[b.type]++;
           const g = pool[n] || (pool[n] = this.lootMesh(b.type));

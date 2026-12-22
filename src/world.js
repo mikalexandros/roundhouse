@@ -861,6 +861,7 @@
       // Each theme has its own world; a constructor may hand back a different object.
       if (arena.layout.theme === 'beach' && RH.BeachWorld) return new RH.BeachWorld(THREE, arena);
       if (arena.layout.theme === 'base' && RH.BaseWorld) return new RH.BaseWorld(THREE, arena);
+      if (arena.layout.theme === 'plumb' && RH.PlumbWorld) return new RH.PlumbWorld(THREE, arena);
       if (arena.layout.theme === 'cinema' && RH.CinemaWorld) return new RH.CinemaWorld(THREE, arena);
       this.THREE = THREE;
       this.arena = arena;

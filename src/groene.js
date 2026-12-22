@@ -35,6 +35,8 @@
     put(2, 'chest', RH.lerp(9, 7, tall) * small, RH.lerp(5, 4.5, tall), top * 0.72, top * 0.72);
     put(3, 'pelvis', RH.lerp(7, 5, tall) * small, RH.lerp(13, 5, tall), 6, 6);
     out.length = 4;
+    // Head down (Plumb): the same boxes, hanging from the soles.
+    if (p.inv) for (const o of out) { o.az = 2 * z - o.az; o.bz = 2 * z - o.bz; }
     return out;
   };
 
@@ -58,14 +60,14 @@
     // Pulling itself together it holds firm: nothing comes loose any more.
     const room = p.goo > GOO.HOME + 0.2 ? MOST - (p.gooOut || 0) : 0;
     const n = Math.max(0, Math.min(room, dmg > 0 ? 1 + Math.floor(dmg / 16) : 0, 5));
-    const at = hit && hit.x !== undefined ? hit : { x: p.x, y: p.y, z: p.z + 10 };
+    const at = hit && hit.x !== undefined ? hit : { x: p.x, y: p.y, z: p.z + (p.inv ? -10 : 10) }, k = p.inv ? -1 : 1;
     const base = dx || dy ? Math.atan2(dy, dx) : this.rand() * RH.TAU;
     for (let i = 0; i < n; i++) {
       // Mostly onward, but slime goes everywhere, back at the one who shot it as well.
       const a = base + (this.rand() + this.rand() - 1) * Math.PI * 1.05, v = 130 + this.rand() * 270;
       list.push({
-        id: (this.nextGoo = (this.nextGoo || 0) + 1), owner: p.id, x: p.x, y: p.y, z: p.z + 12,
-        vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 190 + this.rand() * 190,
+        id: (this.nextGoo = (this.nextGoo || 0) + 1), owner: p.id, x: p.x, y: p.y, z: p.z + 12 * k, inv: p.inv || 0,
+        vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: (190 + this.rand() * 190) * k,
         r: 10 + this.rand() * 7, state: 0, t: 0, tick: 0, sx: 0, sy: 0, sz: 0, late: this.rand(),
       });
       p.gooOut = (p.gooOut || 0) + 1;
@@ -82,8 +84,10 @@
   // Whether a lump at g touches p: in reach across, and between the soles and the top of the head.
   P.gooTouches = function (g, p) {
     if (!p.alive || p.id === g.owner || p.id === -1 - g.owner || p.flyT > 0 || p.veh >= 0) return false;
-    if (g.z > p.z + RH.bodyOf(p) || g.z < p.z - 16) return false;
-    if (g.state === 1 && p.z > g.z + 14) return false;
+    // How far the lump is above the soles, whichever way up this body is.
+    const h = p.inv ? p.z - g.z : g.z - p.z;
+    if (h > RH.bodyOf(p) || h < -16) return false;
+    if (g.state === 1 && (h < -14 || (g.inv || 0) !== (p.inv || 0))) return false;
     return RH.hypot(p.x - g.x, p.y - g.y) < g.r + RH.PLAYER_R * 0.8;
   };
 
@@ -127,31 +131,44 @@
           this.emit('goojoin', { x: home.x, y: home.y, z: home.z, id: home.id });
           continue;
         }
-      } else if (g.state === 0) this.gooFly(g, dt);
+      } else {
+        // Down has changed where it lies or flies (Plumb): it comes off and falls the other way.
+        if (this.plumb && this.upHere(g.x, g.y, g.inv) !== g.inv) { g.inv = 1 - g.inv; g.z += g.inv ? 4 : -4; g.state = 0; }
+        if (g.state === 0 && !this.gooFly(g, dt)) {
+          list.splice(i, 1);
+          if (home) home.gooOut = Math.max(0, (home.gooOut || 0) - 1);
+          continue;
+        }
+      }
       g.tick = Math.max(0, g.tick - dt);
       if (g.tick > 0) continue;
       for (const p of this.players) {
         if (!this.gooTouches(g, p)) continue;
-        if (g.state === 1 && !this.clear3(g.x, g.y, g.z + 6, p.x, p.y, p.z + 10)) continue;
+        if (g.state === 1 && !this.clear3(g.x, g.y, g.z + (g.inv ? -6 : 6), p.x, p.y, p.z + (p.inv ? -10 : 10))) continue;
         const wet = g.state === 0;
         const by = g.owner >= 0 ? g.owner : -1 - g.owner;
         g.tick = TICK;
-        const done = this.hurt(p, wet ? SPLAT : BURN, by, 0, 0, 'groenvlek', false, { part: 'legs', x: p.x, y: p.y, z: wet ? g.z : p.z + 8 });
+        const done = this.hurt(p, wet ? SPLAT : BURN, by, 0, 0, 'groenvlek', false, { part: 'legs', x: p.x, y: p.y, z: wet ? g.z : p.z + (p.inv ? -8 : 8) });
         if (!done) continue;
         // It sticks to the boots, and a lump that hit a body slides off it.
         p.slow = Math.max(p.slow, 0.35);
-        if (wet) { g.vx *= 0.1; g.vy *= 0.1; g.vz = Math.min(0, g.vz); }
-        this.emit('gooburn', { x: p.x, y: p.y, z: wet ? g.z : p.z + 6, id: p.id, from: by, wet });
+        if (wet) { g.vx *= 0.1; g.vy *= 0.1; g.vz = g.inv ? Math.max(0, g.vz) : Math.min(0, g.vz); }
+        this.emit('gooburn', { x: p.x, y: p.y, z: wet ? g.z : p.z + (p.inv ? -6 : 6), id: p.id, from: by, wet, up: p.inv || 0 });
       }
       if (this.over) return;
     }
   };
 
+  // False once it is gone for good: over the edge of Plumb there is nothing to land on.
   P.gooFly = function (g, dt) {
-    g.vz -= G * dt;
+    g.vz -= (g.inv ? -G : G) * dt;
     const x2 = g.x + g.vx * dt, y2 = g.y + g.vy * dt, z2 = g.z + g.vz * dt;
     const h = this.raycast3(g.x, g.y, g.z, x2, y2, z2);
-    if (!h) { g.x = x2; g.y = y2; g.z = z2; if (g.z > -400) return; g.z = this.floorBelow(g.x, g.y); this.gooLand(g); return; }
+    if (!h) { g.x = x2; g.y = y2; g.z = z2;
+      if (this.plumb) return g.z > -700 && g.z < this.plumb.ceil + 700;
+      if (g.z > -400) return true;
+      g.z = this.floorBelow(g.x, g.y); this.gooLand(g); return true;
+    }
     g.x += (x2 - g.x) * h.t; g.y += (y2 - g.y) * h.t; g.z += (z2 - g.z) * h.t;
     if (h.nx || h.ny) {
       // A wall: it slaps against it and slides down.
@@ -159,7 +176,8 @@
       g.vx = (g.vx - 2 * d * h.nx) * 0.14; g.vy = (g.vy - 2 * d * h.ny) * 0.14; g.vz *= 0.3;
       g.x += h.nx * 3; g.y += h.ny * 3;
       this.emit('gooslap', { x: g.x, y: g.y, z: g.z, nx: h.nx, ny: h.ny, r: g.r });
-    } else if (h.under) { g.vz = -20; g.z -= 3; } else this.gooLand(g);
+    } else if (g.inv ? !h.under : h.under) { g.vz = g.inv ? 20 : -20; g.z += g.inv ? 3 : -3; } else this.gooLand(g);
+    return true;
   };
   P.gooLand = function (g) {
     const q = { x: g.x, y: g.y };
@@ -167,7 +185,7 @@
     g.x = q.x; g.y = q.y;
     g.vx = g.vy = g.vz = 0;
     g.state = 1;
-    this.emit('gooland', { x: g.x, y: g.y, z: g.z, r: g.r, id: g.owner });
+    this.emit('gooland', { x: g.x, y: g.y, z: g.z, r: g.r, id: g.owner, up: g.inv || 0 });
   };
 
   // Lumps on the turntable go round with it.
@@ -185,14 +203,14 @@
   // On the wire: whole units will do, the view evens out the way between two snapshots.
   const r1 = (v) => Math.round(v * 10) / 10;
   P.gooPack = function () {
-    return (this.goos || []).map((g) => [g.id, g.owner, r1(g.x), r1(g.y), r1(g.z), r1(g.r), g.state, r1(g.vx), r1(g.vy), r1(g.vz), r1(g.t)]);
+    return (this.goos || []).map((g) => [g.id, g.owner, r1(g.x), r1(g.y), r1(g.z), r1(g.r), g.state, r1(g.vx), r1(g.vy), r1(g.vz), r1(g.t), g.inv || 0]);
   };
   P.gooUnpack = function (list) {
     const was = new Map();
     for (const g of this.goos || []) was.set(g.id, g);
     this.goos = list.map((a) => {
       const g = was.get(a[0]) || { id: a[0] };
-      g.owner = a[1]; g.x = a[2]; g.y = a[3]; g.z = a[4]; g.r = a[5]; g.state = a[6]; g.vx = a[7]; g.vy = a[8]; g.vz = a[9]; g.t = a[10];
+      g.owner = a[1]; g.x = a[2]; g.y = a[3]; g.z = a[4]; g.r = a[5]; g.state = a[6]; g.vx = a[7]; g.vy = a[8]; g.vz = a[9]; g.t = a[10]; g.inv = a[11] || 0;
       return g;
     });
   };

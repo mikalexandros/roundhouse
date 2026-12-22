@@ -15,6 +15,9 @@
     ar:       { name: 'AR',       dmg: 16.15, rate: 0.11,  speed: 14000, pellets: 1, ammo: 90, life: 0.2,  kick: 0.9, value: 3.3, ideal: 430, hip: 0.034, aim: 0.0035, move: 0.026, bloom: 0.0032, punch: 0.0135, drift: 0.007, zoom: 0.62, adsTime: 0.17, adsMove: 0.65, mag: 30, reload: 1.9, head: 1.5 },
     rifle:    { name: 'Rifle',    dmg: 50, rate: 0.85,  speed: 20000, pellets: 1, ammo: 15, life: 0.155, kick: 2.4, value: 3.6, ideal: 650, hip: 0.07,  aim: 0.0006, move: 0.08,  bloom: 0.02,  punch: 0.085, drift: 0.01,  zoom: 0.3,  adsTime: 0.24, adsMove: 0.45, mag: 5,  reload: 2.1, head: 1.9 },
     launcher: { name: 'Launcher', dmg: 33.25, rate: 1.0,   speed: 1350, pellets: 1, ammo: 6,  life: 2.6,  kick: 3.0, value: 4.0, ideal: 420, rocket: true, splash: 68, radius: 140, hip: 0.01, aim: 0.002, move: 0.015, bloom: 0, punch: 0.06, drift: 0.01, zoom: 0.75, adsTime: 0.2, adsMove: 0.65, mag: 1, reload: 1.3 },
+    // Beerput: the launcher that was filled at the cesspit. Little damage, but every hit covers a quarter of what the
+    // target sees (src/drek.js). Three globs, a long wait between, a fourth if all three were hits.
+    drek:     { name: 'Beerput', dmg: 24, rate: 2.5, speed: 1500, pellets: 1, ammo: 3, life: 2.3, kick: 2.6, value: 4.0, ideal: 400, splash: 14, fat: 6, gravity: 420, hip: 0.01, aim: 0.002, move: 0.015, bloom: 0, punch: 0.06, drift: 0.01, zoom: 0.75, adsTime: 0.2, adsMove: 0.65, head: 1 },
     ray:      { name: 'Ray gun',  dmg: 70, rate: 0.85,  speed: 0,    pellets: 1, ammo: 7,  life: 0,    kick: 2.8, value: 4.7, ideal: 520, beam: true, charge: 0.4, range: 2600, hip: 0.006, aim: 0, move: 0.012, bloom: 0, punch: 0.055, drift: 0.008, zoom: 0.65, adsTime: 0.2, adsMove: 0.65 },
     // Stay Connected: two linked pistols firing eyeballs in turn. A hit slows and "connects" the target:
     // marked through walls, eyeballs bend towards them, and every third connected hit stuns. Rare.
@@ -44,7 +47,7 @@
     groen:    { name: 'Die Groene', dmg: 16, rate: 1.05, semi: true, speed: 2600, pellets: 1, ammo: 6, life: 1.5, kick: 1.7, value: 4.5, ideal: 420, goo: 8, fat: 6, gravity: 260, hip: 0.01, aim: 0.0025, move: 0.018, bloom: 0, punch: 0.05, drift: 0.008, zoom: 0.78, adsTime: 0.16, adsMove: 0.75, head: 1.3, draw: 0.6 },
     knol:     { name: 'Knol-powerblast', dmg: 74, rate: 8, hitRate: 5, speed: 2300, pellets: 1, ammo: Infinity, life: 1.8, kick: 4.6, value: 5, ideal: 420, rocket: true, charge: 0.45, splash: 70, radius: 160, hip: 0.006, aim: 0, move: 0.01, bloom: 0, punch: 0.17, drift: 0.02, zoom: 0.7, adsTime: 0.2, adsMove: 0.65 },
   };
-  const RESPAWN = { jetpack: 26, smg: 9, ar: 11, shotgun: 11, rifle: 14, launcher: 22, ray: 30, medkit: 16, knol: 20, stay: 30, bottle: 14, yeet: 34, boogie: 18, bone: 48, meeuw: 28, groen: 32, smile: 36, boots: 20 };
+  const RESPAWN = { jetpack: 26, smg: 9, ar: 11, shotgun: 11, rifle: 14, launcher: 22, drek: 22, ray: 30, medkit: 16, knol: 20, stay: 30, bottle: 14, yeet: 34, boogie: 18, bone: 48, meeuw: 28, groen: 32, smile: 36, boots: 20 };
   // Which gun lies on a weapon spot is decided by the match's loot rotation (src/rotation.js): a roster
   // drawn per match, mirrored spots stocked alike, guns that stay put for a few refills and then move on.
   // LOOT stays as the rough overall weights, for anyone reading them.
@@ -139,6 +142,13 @@
   };
   const eyeOf = (p) => (p.goo > 0 ? RH.lerp(14, STANCE_EYE[0], gooTall(p)) : lowLerp(STANCE_EYE, p.low));
   const bodyOf = (p) => lowLerp(STANCE_BODY, p.low);
+  // Where the eyes are, and the middle of the body. For someone whose down is up (p.inv, Plumb) both are below the feet.
+  const eyeZ = (p) => (p.inv ? p.z - eyeOf(p) : p.z + eyeOf(p));
+  const midZ = (p) => (p.inv ? p.z - BODY / 2 : p.z + BODY / 2);
+  // The pitch of a shot thrown q above the sights, above being wherever that body's up is.
+  const tilt = (p, q) => (p.inv ? Math.max(-1.4, p.pitch - q) : Math.min(1.4, p.pitch + q));
+  // The floor where there is none.
+  const VOID = -1e5;
   // Lying down the sights cannot go far up or down.
   function pitchLimit(p, q) {
     const k = RH.clamp((p.low || 0) - 1, 0, 1);
@@ -253,7 +263,7 @@
   }
 
   // Player fields the pose depends on; the cached hitboxes are rebuilt when any changes.
-  const HB_KEYS = ['x', 'y', 'z', 'aim', 'pitch', 'walk', 'stride', 'vx', 'vy', 'vz', 'ground', 'ads', 'dashT', 'recoil', 'reload', 'alive', 'low', 'stance', 'stanceN', 'swim', 'goo', 'gooOut'];
+  const HB_KEYS = ['x', 'y', 'z', 'aim', 'pitch', 'walk', 'stride', 'vx', 'vy', 'vz', 'ground', 'ads', 'dashT', 'recoil', 'reload', 'alive', 'low', 'stance', 'stanceN', 'swim', 'inv', 'goo', 'gooOut'];
 
   // Damage scale for a part kind; headMult is the weapon's headshot multiplier.
   const partMult = (kind, headMult) => (kind === 'head' ? headMult : kind === 'limb' ? LIMB_MULT : 1);
@@ -304,11 +314,14 @@
     constructor(arena, opts) {
       opts = opts || {};
       this.arena = arena;
-      this.rand = RH.rng(opts.seed || 1234);
+      // The map where gravity turns over (src/gravity.js), or null: down is down.
+      this.plumb = arena.plumb || null;
+      this.seed = opts.seed || 1234;
+      this.rand = RH.rng(this.seed);
       // Who plays whom: each seat gets one of the three fighters at random every match (its own
       // dice, so the rest of the match rolls the same; online guests are told the host's roll).
       {
-        const pick = RH.rng(((opts.seed || 1234) ^ 0x5bd1e995) >>> 0);
+        const pick = RH.rng((this.seed ^ 0x5bd1e995) >>> 0);
         this.chars = Array.isArray(opts.chars) && opts.chars.length ? opts.chars.map((c) => RH.clamp(c | 0, 0, 2)) : [0, 1, 2, 3].map(() => Math.floor(pick() * 3) % 3);
       }
       // 2 to 4 fighters, everyone against everyone. The target score grows a little with the crowd.
@@ -323,20 +336,22 @@
       this.pending = [];
       this.crates = arena.crates.map((c) => Object.assign({}, c));
       this.barrels = arena.barrels.map((c) => Object.assign({}, c));
+      if (this.drumsInit) this.drumsInit(this.seed);
       this.worldVersion = 0;
+      if (this.makesInit) this.makesInit(this.seed);
       this.pickups = arena.pickups.map((p, i) => {
         // Weapon spots (and the middle spot) are loot spots: the rotation decides what lies there.
         const loot = !!p.center || (p.item !== 'knol' && p.item !== 'medkit' && !!WEAPONS[p.item]);
-        return { id: i, x: p.x, y: p.y, z: p.z || 0, item: p.item, side: p.side, loot, center: !!p.center, active: false, timer: 0, wait: 0, dropped: false, ammo: null };
+        return { id: i, x: p.x, y: p.y, z: p.z || 0, item: p.item, side: p.side, loot, center: !!p.center, active: false, timer: 0, wait: 0, dropped: false, ammo: null, up: p.up ? 1 : 0, v: 0 };
       });
-      this.rotation = new RH.Rotation(this.rand, this.pickups.filter((k) => k.loot));
+      this.rotation = new RH.Rotation(this.rand, this.pickups.filter((k) => k.loot), this.plumb ? RH.PLUMB_BAN : null, this.makeOf ? (item) => this.makeOf(item) : null);
       for (const k of this.pickups) {
         // Some spots start empty and fill at a random moment, so no two matches open the same.
         const late = k.loot && !k.center && this.rand() < 0.3;
         k.timer = k.wait = k.center ? 9 : k.item === 'knol' ? 6 : late ? 3 + this.rand() * 12 : 0;
         k.active = k.timer <= 0;
         // A spot that starts full counts as its first fill; one that starts empty shows what it will hold.
-        if (k.loot) k.item = k.active ? this.rotation.fill(k) : this.rotation.groups[k.group].item;
+        if (k.loot) { const g = this.rotation.groups[k.group]; if (k.active) this.rotation.fill(k); k.item = g.lay; k.v = g.v; }
       }
       this.nextPickupId = this.pickups.length;
       this.placeSky(arena);
@@ -348,7 +363,7 @@
         id, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, aim: 0, pitch: 0, hp: 100, alive: false, respawn: 0, score: 0,
         weapon: null, cool: 0, charge: 0, dashT: 0, dashCd: 0, dashX: 0, dashY: 0, invuln: 0, ground: true,
         swapHeld: false, dashHeld: false, jumpHeld: false, reloadHeld: false, cycleHeld: false, ads: 0, bloom: 0, punchP: 0, punchY: 0, shots: 0, reload: 0, pistolMag: 12, blaster: false, blastCool: 0, blastTotal: 8, rewarded: false, walk: 0, stride: 0, recoil: 0, flash: 0, lastHit: -9, shotAt: -9, input: blankInput(),
-        fireHeld: false, fireBuf: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null, stun: 0, blind: 0, hand: 0, dance: 0, danceLen: 0, danceMove: 0, bone: 0, boneLen: 0, goo: 0, gooLen: 0, gooOut: 0,
+        fireHeld: false, fireBuf: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null, stun: 0, blind: 0, hand: 0, dance: 0, danceLen: 0, danceMove: 0, bone: 0, boneLen: 0, goo: 0, gooLen: 0, gooOut: 0, muck: 0, muckT: 0, pv: 0,
         slots: [null, null], active: 0, switchAt: -9, slot1Held: false, slot2Held: false,
         slow: 0, boost: 0, jet: 0, jetOn: false, jetPuff: 0, dashV0: 0, selfFly: false, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fx1: 0, fy1: 0, lag: 0,
         veh: -1, chute: 0, chuteT: 0, seatT: 0, hitBy: -1, hitByT: -99,
@@ -356,6 +371,8 @@
         stance: 0, stanceDir: 1, stanceHeld: false, low: 0, stanceN: 0,
         // Water (the cinema's flood, src/tide.js): seconds of breath, swimming, feet wet.
         air: 9, swim: false, wet: false,
+        // 1 while down is up for this one (Plumb, src/gravity.js): z is still where the feet are, the head is below them.
+        inv: 0,
       }));
       // Machines to drive and fly (the army base; src/vehicles.js).
       if (this.vehInit) this.vehInit();
@@ -371,12 +388,15 @@
       this.noHazards = opts.hazards === false;
       // ...and the night ferry (Cinema, src/tide.js).
       this.noTide = opts.tide === false;
+      // ...and gravity's own moods (Plumb, src/gravity.js).
+      this.noGravity = opts.gravity === false;
       if (this.sandbox) this.stockSandbox();
     }
 
     // Sky spots: a few high tops on each side (copied to the other side like everything else) get a
     // loot spot each, out of reach of a plain jump: up to 273 with the Spring Boots, any height with a jetpack.
     placeSky(arena) {
+      if (this.plumb) return this.plumbSky();
       const mirror = arena.symmetry === 'mirror', big = arena.w > 5000;
       const copy = (q) => (mirror ? { x: -q.x, y: q.y, z: q.z } : { x: -q.x, y: -q.y, z: q.z });
       // Indoors a top counts only with a body's room (and some) under the ceiling over it.
@@ -417,10 +437,11 @@
     }
 
     skyItem() {
+      const list = this.plumb ? SKY_LOOT.filter(([it]) => !RH.PLUMB_BAN.includes(it)) : SKY_LOOT;
       let total = 0;
-      for (const [, w] of SKY_LOOT) total += w;
+      for (const [, w] of list) total += w;
       let r = this.rand() * total;
-      for (const [it, w] of SKY_LOOT) { r -= w; if (r < 0) return it; }
+      for (const [it, w] of list) { r -= w; if (r < 0) return it; }
       return 'bone';
     }
 
@@ -429,7 +450,7 @@
       // A gallery in rows by kind, nearest row first: the core guns, the casual ones, the specials.
       const rows = [
         ['smg', 'ar', 'shotgun', 'rifle', 'medkit'],
-        ['launcher', 'bottle', 'boogie', 'boots', 'jetpack', 'knol'],
+        ['launcher', 'drek', 'bottle', 'boogie', 'boots', 'jetpack', 'knol'],
         ['ray', 'stay', 'meeuw', 'yeet', 'bone', 'groen', 'smile'],
       ];
       const GAP = 120, ROW = 130, NEAR = 190, MIN = 100;
@@ -503,9 +524,10 @@
       this.noise(p.x, p.y, p.id, 420);
     }
 
-    solids() { return this._solids || (this._solids = (this.shipStatics || this.arena.statics).concat(this.crates, this.barrels, this.shipSolids || NO_SHOTS)); }
+    solids() { if (this.plumb) return this.plumbSolids(); return this._solids || (this._solids = (this.shipStatics || this.arena.statics).concat(this.crates, this.barrels, this.shipSolids || NO_SHOTS)); }
 
     floorBelow(x, y) {
+      if (this.plumb) return VOID;
       const def = this.arena.turntable;
       if (!def || RH.hypot(x, y) >= def.radius) return 0;
       return RH.onDeck(def, x, y, this.turntable.angle, 0) ? 0 : -PIT_DEPTH;
@@ -567,9 +589,10 @@
     }
 
     // Eye-height line across the floor, used for tactics.
-    lineClear(x1, y1, x2, y2) { return this.clear3(x1, y1, EYE, x2, y2, EYE); }
+    // plane: that height for someone standing on the ceiling (Plumb), set while his bot thinks.
+    lineClear(x1, y1, x2, y2) { const z = this.plane || EYE; return this.clear3(x1, y1, z, x2, y2, z); }
 
-    raycast(x1, y1, x2, y2) { return this.raycast3(x1, y1, EYE, x2, y2, EYE); }
+    raycast(x1, y1, x2, y2) { const z = this.plane || EYE; return this.raycast3(x1, y1, z, x2, y2, z); }
 
     // Face the most open way out, leaning towards the middle of the yard.
     outlook(x, y) {
@@ -589,7 +612,7 @@
     }
 
     spawn(p, forced) {
-      const spots = this.arena.spawns;
+      const spots = this.plumb ? this.plumbSpawns() : this.arena.spawns;
       let spot;
       if (forced !== undefined) {
         // The opening spawn: a spot on the given side that nobody else started on.
@@ -614,7 +637,8 @@
         }).sort((a, b) => b.v - a.v);
         spot = ranked[0].s;
       }
-      p.x = spot.x; p.y = spot.y; p.z = 0; p.vx = p.vy = p.vz = 0; p.ground = true;
+      p.x = spot.x; p.y = spot.y; p.z = 0; p.vx = p.vy = p.vz = 0; p.ground = true; p.inv = 0;
+      if (spot.up) { p.z = this.plumb.ceil; p.inv = 1; }
       // In a flood (src/tide.js) you come back afloat, with full lungs.
       p.air = 9; p.swim = p.wet = false;
       if (this.afloat) this.afloat(p);
@@ -623,12 +647,16 @@
       p.dashT = 0; p.dashCd = 0; p.invuln = 1.4; p.flash = 0; p.recoil = 0;
       p.ads = 0; p.bloom = 0; p.punchP = 0; p.punchY = 0; p.shots = 0; p.reload = 0; p.pistolMag = WEAPONS.pistol.mag;
       p.blaster = false; p.blastCool = 0; p.blastTotal = 8;
-      p.fireBuf = 0; p.semiArmed = false; p.jumpBuf = 0; p.coyote = 0; p.stun = 0; p.blind = 0; p.dance = 0; p.bone = 0; p.goo = 0; p.gooOut = 0;
+      p.fireBuf = 0; p.semiArmed = false; p.jumpBuf = 0; p.coyote = 0; p.stun = 0; p.blind = 0; p.dance = 0; p.bone = 0; p.goo = 0; p.gooOut = 0; p.muck = 0; p.muckT = 0;
+      // Which make of sidearm this life comes with.
+      p.pv = this.makeOf ? this.makeOf('pistol')[1] : 0;
       p.bleedT = 0; p.bleedBy = -1; p.bleedTick = 0;
       p.fireHeld = !!p.input.fire; p.jumpHeld = !!p.input.jump;
       p.veh = -1; p.chute = 0;
       p.stance = 0; p.stanceDir = 1; p.low = 0; p.stanceHeld = !!p.input.stance;
+      if (this.plumb) this.plane = p.inv ? this.plumb.ceil - EYE : 0;
       p.aim = this.outlook(p.x, p.y); p.pitch = 0;
+      this.plane = 0;
       p.input.aim = p.aim; p.input.pitch = 0;
       this.emit('spawn', { x: p.x, y: p.y, z: p.z, id: p.id });
     }
@@ -636,6 +664,7 @@
     step(dt) {
       if (this.over) return;
       this.time += dt;
+      if (this.plumb) this.gravSync();
       while (this.noises.length && this.time - this.noises[0].t > 0.6) this.noises.shift();
       this.stepTurntable(dt);
       // Online host: a guest's fighter runs on the guest's own commands (drive, set by src/game.js).
@@ -658,9 +687,11 @@
         if (q.t <= 0) { this.pending.splice(i, 1); this.explode(q.x, q.y, q.z, q.radius, q.damage, q.owner); }
       }
       this.stepWorld(dt);
+      if (this.stepDrums) this.stepDrums(dt);
       if (this.stepHazards) this.stepHazards(dt);
       if (this.stepLeader) this.stepLeader(dt);
       if (this.stepTide) this.stepTide(dt);
+      if (this.plumb) this.stepGravity(dt);
     }
 
     stepTurntable(dt) {
@@ -724,6 +755,7 @@
       p.invuln = Math.max(0, p.invuln - dt);
       p.stun = Math.max(0, p.stun - dt);
       p.blind = Math.max(0, p.blind - dt);
+      if (p.muckT > 0) { p.muckT = Math.max(0, p.muckT - dt); if (p.muckT <= 0) p.muck = 0; }
       p.dance = Math.max(0, p.dance - dt);
       p.bone = Math.max(0, p.bone - dt);
       p.goo = Math.max(0, p.goo - dt);
@@ -758,7 +790,7 @@
       p.flash = Math.max(0, p.flash - dt * 4);
       p.recoil = Math.max(0, p.recoil - dt * 6);
       p.aim = inp.aim;
-      p.pitch = inp.pitch = pitchLimit(p, inp.pitch);
+      p.pitch = inp.pitch = p.inv ? -pitchLimit(p, -(inp.pitch || 0)) : pitchLimit(p, inp.pitch);
       this.stepHands(p, dt);
       this.move(p, dt);
       this.stepWeapon(p, dt);
@@ -777,8 +809,10 @@
       if (!p.alive || this.over) return [];
       const ev = this.events.length, nz = this.noises.length, now = this.time;
       if (at !== undefined) this.time = at;
+      if (this.plumb) this.gravSync();
       this.predictStep(p, dt, near);
       this.time = now;
+      if (this.plumb) this.gravSync();
       this.noises.length = nz;
       return this.events.splice(ev);
     }
@@ -813,7 +847,7 @@
       p.fireHeld = !!inp.fire;
       p.dashCd = Math.max(0, p.dashCd - dt);
       p.aim = inp.aim;
-      p.pitch = inp.pitch = pitchLimit(p, inp.pitch);
+      p.pitch = inp.pitch = p.inv ? -pitchLimit(p, -(inp.pitch || 0)) : pitchLimit(p, inp.pitch);
       this.predictHands(p, dt);
       this.move(p, dt);
       this.predictTrigger(p, dt);
@@ -870,7 +904,7 @@
       for (const o of near) {
         if (!o || !o.alive) continue;
         if (!(o.veh >= 0) && !(o.flyT > 0) && o.age < 0.25) { o.age += dt; o.x += o.vx * dt; o.y += o.vy * dt; }
-        if (Math.abs(p.z - o.z) > BODY || (this.shielded && this.shielded(o)) || p.goo > GOO.RISE || o.goo > GOO.RISE) continue;
+        if (Math.abs(midZ(p) - midZ(o)) > BODY || (this.shielded && this.shielded(o)) || p.goo > GOO.RISE || o.goo > GOO.RISE) continue;
         const dx = o.x - p.x, dy = o.y - p.y, d = RH.hypot(dx, dy);
         if (d >= m || d < 1e-6) continue;
         const k = (m - d) / 2 / d;
@@ -886,7 +920,7 @@
     settle(p, e, own) {
       if (!p.alive || !e) return;
       const run = (k, rate) => { const v = p[k]; if (v > 0) p[k] = Math.max(Math.min(v, 0.001), v - e * rate); };
-      run('invuln', 1); run('blind', 1); run('reload', 1); run('blastCool', 1); run('linkT', 1); run('cool', 1);
+      run('invuln', 1); run('blind', 1); run('muckT', 1); run('reload', 1); run('blastCool', 1); run('linkT', 1); run('cool', 1);
       run('flash', 4); run('recoil', 6);
       p.flash = Math.min(1, p.flash); p.recoil = Math.min(1, p.recoil);
       if (!own) { run('stun', 1); run('dance', 1); run('bone', 1); run('goo', 1); run('slow', 1); run('dashT', 1); }
@@ -904,7 +938,7 @@
     flyShots(dt) { for (const b of this.projectiles) this.flyShot(b, dt); }
     flyShot(b, dt) {
       const g = WEAPONS[b.type].gravity;
-      if (g) b.vz -= g * dt;
+      if (g) b.vz -= g * (this.plumb ? this.pullAt(b.x, b.y) : 1) * dt;
       b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
     }
 
@@ -1169,7 +1203,7 @@
     punch(p, type, w) {
       const KICK = {
         pistol: [1, 1.15, 0.7, 2, 0.9, 0.5], smg: [1.25, 0.3, 1.5, 7, 0.42, 0.25], ar: [1.2, 0.45, 1.1, 6, 0.5, 0.3], shotgun: [1, 1, 0.5, 1, 1.4, 1.6],
-        rifle: [1, 1, 0.4, 1, 1.4, 1.6], launcher: [1, 1, 0.4, 1, 1.4, 1.6], ray: [1, 1, 0.4, 1, 1.4, 1.6], knol: [1, 1, 0.6, 1, 1.4, 1.6],
+        rifle: [1, 1, 0.4, 1, 1.4, 1.6], launcher: [1, 1, 0.4, 1, 1.4, 1.6], drek: [1, 1, 0.4, 1, 1.4, 1.6], ray: [1, 1, 0.4, 1, 1.4, 1.6], knol: [1, 1, 0.6, 1, 1.4, 1.6],
         stay: [1, 0.8, 0.9, 2, 1.6, 0.8], bottle: [0.5, 0.5, 0.2, 1, 1, 0.5], boogie: [0.5, 0.5, 0.2, 1, 1, 0.5], yeet: [1, 1, 0.5, 1, 1.4, 1.2], bone: [1, 1, 0.5, 1, 1.4, 1.1],
         meeuw: [1, 1, 0.5, 1, 1.4, 1.2], groen: [1, 1, 0.5, 1, 1.4, 1.1],
       };
@@ -1189,7 +1223,7 @@
     // top, a container, a roof reached with the Spring Boots).
     fall(p, dt) {
       const WALK_REACH = 10;
-      let floor = 0, ceiling = Infinity;
+      let floor = this.plumb ? VOID : 0, ceiling = Infinity;
       for (const o of this.solids()) {
         if (o.dead) continue;
         const raised = o.base > 0 && o.base >= p.z + bodyOf(p) - 8;
@@ -1214,7 +1248,7 @@
         else if (p.z <= top - 34) ceiling = Math.min(ceiling, top - 4);
       }
       if (p.swim && this.buoy) this.buoy(p, dt);
-      else p.vz -= GRAVITY * dt;
+      else p.vz -= GRAVITY * (this.plumb ? this.pull : 1) * dt;
       p.z += p.vz * dt;
       // A jump under a lintel stops at its underside.
       if (p.vz > 0 && p.z + bodyOf(p) > ceiling) { p.z = ceiling - bodyOf(p); p.vz = 0; }
@@ -1273,7 +1307,7 @@
         if (!a.alive) continue;
         for (let j = i + 1; j < list.length; j++) {
           const b = list[j];
-          if (!b.alive || Math.abs(a.z - b.z) > BODY) continue;
+          if (!b.alive || Math.abs(midZ(a) - midZ(b)) > BODY) continue;
           // Goo is stepped over, until it stands up.
           if (a.goo > GOO.RISE || b.goo > GOO.RISE) continue;
           if (this.shielded && (this.shielded(a) || this.shielded(b))) continue;
@@ -1346,7 +1380,7 @@
       p.invuln = 0;
       p.shotAt = this.time;
       p.shotType = type;
-      const eye = p.z + eyeOf(p);
+      const eye = eyeZ(p);
       // Two guns fire in turn, one from each hand.
       // Each barrel is turned in a touch so both meet the sight line at the gun's best range.
       let sx = p.x, sy = p.y, conv = 0;
@@ -1357,7 +1391,7 @@
         conv = -side / w.ideal;
       }
       // A bottle or a Booget bomb is lobbed: it leaves a little above the sights.
-      const lift = w.throw ? 0.14 : 0;
+      const lift = w.throw ? 0.14 : 0, up = p.inv ? -1 : 1;
       for (let i = 0; i < w.pellets; i++) {
         let da = (this.rand() - 0.5) * 2 * spread, dp = (this.rand() - 0.5) * 2 * spread;
         if (w.pellets > 1 && i > 0) {
@@ -1365,7 +1399,7 @@
           da = Math.cos(ring) * spread * 0.8 + da * 0.35;
           dp = Math.sin(ring) * spread * 0.8 + dp * 0.35;
         }
-        const a = p.aim + p.punchY + da + conv, q = Math.min(1.4, p.pitch + p.punchP + dp + lift);
+        const a = p.aim + p.punchY + da + conv, q = tilt(p, p.punchP + dp * up + lift);
         const sp = w.speed * (w.pellets > 1 ? 0.92 + this.rand() * 0.16 : 1);
         const ch = Math.cos(q) * sp;
         this.projectiles.push({
@@ -1373,8 +1407,9 @@
           vx: Math.cos(a) * ch, vy: Math.sin(a) * ch, vz: Math.sin(q) * sp,
           owner: p.id, type, dmg: w.dmg, life: w.life, max: w.life, born: this.time, lag: p.lag || 0,
         });
+        if (type === 'drek') this.drekShot(this.projectiles[this.projectiles.length - 1], p.weapon);
       }
-      this.emit('shot', { x: p.x, y: p.y, z: eye, a: p.aim + p.punchY, q: p.pitch + p.punchP, id: p.id, weapon: type, hand: p.hand });
+      this.emit('shot', { x: p.x, y: p.y, z: eye, a: p.aim + p.punchY, q: p.pitch + p.punchP * up, id: p.id, weapon: type, hand: p.hand });
       this.noise(p.x, p.y, p.id, w.throw ? 500 : 1700);
       this.punch(p, type, w);
       this.spend(p);
@@ -1385,15 +1420,15 @@
       const n = kaahN(held), spread = this.spreadOf(p);
       p.cool = Math.min(0, p.cool) + w.rate;
       p.recoil = 1; p.invuln = 0; p.shotAt = this.time; p.shotType = 'meeuw';
-      const eye = p.z + eyeOf(p);
-      const a = p.aim + p.punchY + (this.rand() - 0.5) * 2 * spread, q = Math.min(1.4, p.pitch + p.punchP + (this.rand() - 0.5) * 2 * spread + 0.02);
+      const eye = eyeZ(p);
+      const a = p.aim + p.punchY + (this.rand() - 0.5) * 2 * spread, q = tilt(p, p.punchP + (this.rand() - 0.5) * 2 * spread + 0.02);
       const sp = w.speed * (1 - n * 0.004), ch = Math.cos(q) * sp;
       this.projectiles.push({
         id: this.shotNo = (this.shotNo || 0) + 1, x: p.x, y: p.y, z: eye, ox: p.x, oy: p.y, oz: eye,
         vx: Math.cos(a) * ch, vy: Math.sin(a) * ch, vz: Math.sin(q) * sp,
         owner: p.id, type: 'meeuw', dmg: kaahDmg(n), n, life: w.life, max: w.life, born: this.time, lag: p.lag || 0,
       });
-      this.emit('shot', { x: p.x, y: p.y, z: eye, a: p.aim + p.punchY, q: p.pitch + p.punchP, id: p.id, weapon: 'meeuw', hand: p.hand, n });
+      this.emit('shot', { x: p.x, y: p.y, z: eye, a: p.aim + p.punchY, q: p.pitch + p.punchP * (p.inv ? -1 : 1), id: p.id, weapon: 'meeuw', hand: p.hand, n });
       this.noise(p.x, p.y, p.id, 900 + n * 60);
       this.punch(p, 'meeuw', w);
       this.spend(p);
@@ -1405,7 +1440,7 @@
         return;
       }
       p.weapon.mag--;
-      if (--p.weapon.ammo <= 0) this.emptied(p);
+      if (--p.weapon.ammo <= 0) { if (p.weapon.type !== 'drek' || !this.drekHopes(p.weapon)) this.emptied(p); }
       else if (p.weapon.mag <= 0) this.startReload(p);
     }
 
@@ -1436,7 +1471,7 @@
     }
 
     fireKnol(p, w) {
-      const a = p.aim + p.punchY, q = p.pitch + p.punchP, eye = p.z + eyeOf(p);
+      const a = p.aim + p.punchY, q = p.pitch + p.punchP * (p.inv ? -1 : 1), eye = eyeZ(p);
       p.cool = 0.5;
       p.recoil = 1;
       p.invuln = 0;
@@ -1476,7 +1511,11 @@
       let same = k[0] === heldType(p);
       for (let i = 0; same && i < HB_KEYS.length; i++) same = k[i + 1] === p[HB_KEYS[i]];
       if (!same) {
-        buildHitboxes(p, c.boxes, c.skel);
+        if (p.inv) {
+          // Head down: the same body, built the right way up and turned over (as it is drawn: RH.turned, src/gravity.js).
+          buildHitboxes(RH.turned(p, 0, this._hbUp || (this._hbUp = {})), c.boxes, c.skel);
+          for (const o of c.boxes) { o.ay = -o.ay; o.by = -o.by; o.az = -o.az; o.bz = -o.bz; }
+        } else buildHitboxes(p, c.boxes, c.skel);
         k[0] = heldType(p);
         for (let i = 0; i < HB_KEYS.length; i++) k[i + 1] = p[HB_KEYS[i]];
       }
@@ -1531,7 +1570,7 @@
       const r = HIT_REACH + inflate;
       const h = RH.segHit(x1, y1, x2, y2, { circle: true, x: t.x, y: t.y, r, bbox: [t.x - r, t.y - r, t.x + r, t.y + r] });
       if (!h) return null;
-      const top = t.z + BODY + 6 + inflate, bottom = t.z - 3 - inflate;
+      const top = t.z + (t.inv ? 3 : BODY + 6) + inflate, bottom = t.z - (t.inv ? BODY + 6 : 3) - inflate;
       if ((z1 > top && z2 > top) || (z1 < bottom && z2 < bottom)) return null;
       return hitboxRay(t, this.hitboxes(t), x1, y1, z1, x2, y2, z2, inflate, this);
     }
@@ -1541,9 +1580,9 @@
       p.recoil = 1;
       p.invuln = 0;
       p.shotAt = this.time; p.shotType = 'ray';
-      const yaw = p.aim + p.punchY, up = p.pitch + p.punchP, ch = Math.cos(up);
+      const yaw = p.aim + p.punchY, up = p.pitch + p.punchP * (p.inv ? -1 : 1), ch = Math.cos(up);
       const ux = Math.cos(yaw) * ch, uy = Math.sin(yaw) * ch, uz = Math.sin(up);
-      const x1 = p.x, y1 = p.y, z1 = p.z + eyeOf(p);
+      const x1 = p.x, y1 = p.y, z1 = eyeZ(p);
       const ex = x1 + ux * w.range, ey = y1 + uy * w.range, ez = z1 + uz * w.range;
       const skip = new Set();
       let end = 1;
@@ -1583,7 +1622,7 @@
         const b = list[i];
         const step = Math.min(dt, b.life);
         const grav = WEAPONS[b.type].gravity;
-        if (grav) b.vz -= grav * step;
+        if (grav) b.vz -= grav * (this.plumb ? this.pullAt(b.x, b.y) : 1) * step;
         if (b.type === 'stay') this.homeIn(b, step);
         const x2 = b.x + b.vx * step, y2 = b.y + b.vy * step, z2 = b.z + b.vz * step;
         b.life -= dt;
@@ -1604,10 +1643,11 @@
           if (this.splish) this.splish(b.x, b.y, b.z, x2, y2, z2);
           b.x = x2; b.y = y2; b.z = z2;
           const ab = this.airBox, bw = ab ? ab.hw : this.arena.w / 2 + 40, bh = ab ? ab.hh : this.arena.h / 2 + 40, top = ab ? ab.top : 900;
-          if (b.life <= 0 || Math.abs(b.x) > bw || Math.abs(b.y) > bh || b.z > top) {
+          if (b.life <= 0 || Math.abs(b.x) > bw || Math.abs(b.y) > bh || b.z > top || (this.plumb && b.z < -700)) {
             list.splice(i, 1);
             if (WEAPONS[b.type].rocket) this.explode(b.x, b.y, b.z, WEAPONS[b.type].radius, WEAPONS[b.type].splash, b.owner, b.type);
             else if (WEAPONS[b.type].throw && b.life <= 0) this.burst(b.type, b.x, b.y, b.z, b.owner);
+            else if (b.type === 'drek') this.drekLand(b, b.x, b.y, b.z);
             else if (b.type === 'meeuw') this.dropKaah({ x: b.x, y: b.y, z: b.z, n: b.n, a: Math.atan2(b.vy, b.vx), nx: 0, ny: 0, up: false }, b.owner);
           }
           continue;
@@ -1631,16 +1671,18 @@
             this.emit('clink', { x: hx, y: hy, z: hz });
             continue;
           }
-          this.burst(b.type, hx - ux * 6, hy - uy * 6, Math.max(4, hz - uz * 6), b.owner);
+          this.burst(b.type, hx - ux * 6, hy - uy * 6, this.plumb ? hz - uz * 6 : Math.max(4, hz - uz * 6), b.owner);
           continue;
         }
+        let took = false;
         if (hit.player) {
           // Rockets do the same damage wherever they land; bullets care which part they hit.
           const w = WEAPONS[b.type], h = hit.body;
           const head = !w.rocket && h.head;
           const done = this.hurt(hit.player, b.dmg * fall * (w.rocket ? 1 : partMult(h.kind, w.head || 1.5)), b.owner, ux, uy, b.type, head, h);
+          took = done;
           // A long cry knocks them back.
-          if (b.n && hit.player.alive) { const k = Math.min(1, b.n / 30); hit.player.vx += ux * 520 * k; hit.player.vy += uy * 520 * k; if (k > 0.3) { hit.player.vz += 140 * k; hit.player.ground = false; } }
+          if (b.n && hit.player.alive) { const k = Math.min(1, b.n / 30); hit.player.vx += ux * 520 * k; hit.player.vy += uy * 520 * k; if (k > 0.3) { hit.player.vz += (hit.player.inv ? -140 : 140) * k; hit.player.ground = false; } }
           if (done && b.type === 'knol') this.reward(b.owner);
           if (done && hit.player.alive && w.link) this.connect(hit.player, b.owner, w, hx, hy, hz);
           if (done && hit.player.alive && w.bone) this.skeletonize(hit.player, b.owner, w, ux, uy);
@@ -1659,6 +1701,11 @@
           if (hit.player || hit.veh) this.emit('kaahhit', { x: hx, y: hy, z: hz, n: b.n, a: Math.atan2(b.vy, b.vx), id: hit.player ? hit.player.id : -1 });
           // Under a roof the word drops from just below it, so it falls to the floor inside, not onto the roof.
           else this.dropKaah({ x: hx, y: hy, z: hit.under && hit.roof ? hz - 10 : hz, n: b.n, a: Math.atan2(b.vy, b.vx), nx: hit.nx || 0, ny: hit.ny || 0, up: hit.roof ? !!hit.top : !hit.o || !!hit.top }, b.owner);
+        } else if (b.type === 'drek') {
+          const up = hit.veh ? false : hit.roof ? !!hit.top : !hit.o || !!hit.top;
+          this.emit('dreksplat', { x: hx, y: hy, z: hz, nx: hit.nx || 0, ny: hit.ny || 0, up, under: !!hit.under, dx: ux, dy: uy, body: !!(hit.player || hit.veh), id: hit.player ? hit.player.id : -1 });
+          this.noise(hx, hy, b.owner, 700);
+          this.drekLand(b, hx - ux * 5, hy - uy * 5, hz - uz * 5, hit.player, took, hit.veh);
         } else if (b.type === 'groen') {
           // Slime splats on whatever it meets; on a floor, wall or roof it leaves its mark.
           const up = hit.veh ? false : hit.roof ? !!hit.top : !hit.o || !!hit.top;
@@ -1682,10 +1729,11 @@
         if (d > radius) continue;
         // A wall between the blast and the body shields it, however close (only a blast right on
         // the skin skips the check). Seen if the middle of the body, the head or the nearest part is.
-        if (d > 4 && !this.clear3(x, y, z + 2, p.x, p.y, p.z + 40) && !this.clear3(x, y, z + 2, p.x, p.y, p.z + eyeOf(p)) && !this.clear3(x, y, z + 2, near.x, near.y, near.z)) continue;
+        const lip = p.inv ? -2 : 2;
+        if (d > 4 && !this.clear3(x, y, z + lip, p.x, p.y, p.z + lip * 20) && !this.clear3(x, y, z + lip, p.x, p.y, eyeZ(p)) && !this.clear3(x, y, z + lip, near.x, near.y, near.z)) continue;
         const k = 1 - 0.65 * (d / radius);
         p.vx += (dx / flat) * (power ? 900 : 420) * k; p.vy += (dy / flat) * (power ? 900 : 420) * k;
-        p.vz += (power ? 260 : 170) * k; p.ground = false;
+        p.vz += (power ? 260 : 170) * (p.inv ? -k : k); p.ground = false;
         const done = this.hurt(p, damage * k * (p.id === owner ? (power ? 0.35 : 0.55) : 1), owner, dx / flat, dy / flat, power ? 'knol' : 'blast', false, near);
         if (done && power && p.id !== owner) this.reward(owner);
       }
@@ -1705,6 +1753,8 @@
     // A missed word comes down where it stopped and lies across its line of flight, as wide as it
     // was drawn. Anyone but the one who screamed it who steps on or brushes the letters is nipped.
     dropKaah(e, owner) {
+      // Where nothing lies still (Plumb) it bursts where it hit.
+      if (this.plumb) { this.emit('kaahhit', { x: e.x, y: e.y, z: e.z, n: e.n, a: e.a, id: -1 }); return; }
       e.life = KAAH_FLOOR.life;
       const x = e.x + (e.nx || 0) * 8, y = e.y + (e.ny || 0) * 8;
       const down = this.raycast3(x, y, e.z + 4, x, y, e.z - 3000);
@@ -1771,7 +1821,7 @@
       let t = null, bd = Infinity, bx = 0, by = 0, bz = 0, bn = 1;
       for (const q of this.players) {
         if (q.id === b.owner || !q.alive || q.linkBy !== b.owner || q.linkT <= 0) continue;
-        const tx = q.x - b.x, ty = q.y - b.y, tz = q.z + 50 - b.z;
+        const tx = q.x - b.x, ty = q.y - b.y, tz = q.z + (q.inv ? -50 : 50) - b.z;
         const d = Math.sqrt(tx * tx + ty * ty + tz * tz) || 1;
         const ahead = (tx * b.vx + ty * b.vy + tz * b.vz) / (d * sp);
         if (ahead < 0.7 || d >= bd) continue;
@@ -1789,9 +1839,9 @@
       p.cool = Math.min(0, p.cool) + w.rate;
       p.recoil = 1; p.invuln = 0;
       p.shotAt = this.time; p.shotType = 'yeet';
-      const yaw = p.aim + p.punchY, up = p.pitch + p.punchP, ch = Math.cos(up);
+      const yaw = p.aim + p.punchY, up = p.pitch + p.punchP * (p.inv ? -1 : 1), ch = Math.cos(up);
       const ux = Math.cos(yaw) * ch, uy = Math.sin(yaw) * ch, uz = Math.sin(up);
-      const x1 = p.x, y1 = p.y, z1 = p.z + eyeOf(p);
+      const x1 = p.x, y1 = p.y, z1 = eyeZ(p);
       const wall = this.raycast3(x1, y1, z1, x1 + ux * w.range, y1 + uy * w.range, z1 + uz * w.range);
       let end = wall ? wall.t * w.range : w.range;
       let caught = false;
@@ -1800,18 +1850,18 @@
         if (t.id === p.id || !t.alive || t.flyT > 0 || (this.shielded && this.shielded(t))) continue;
         // In the cone if any of head, chest or hips is: near the line, wider the further it reaches.
         for (const part of [[0, 66], [0, 50], [0, 34]]) {
-          const tx = t.x - x1, ty = t.y - y1, tz = t.z + part[1] - z1;
+          const tx = t.x - x1, ty = t.y - y1, tz = t.z + (t.inv ? -part[1] : part[1]) - z1;
           const along = tx * ux + ty * uy + tz * uz;
           if (along < 0 || along > w.range) continue;
           const off = Math.sqrt(Math.max(0, tx * tx + ty * ty + tz * tz - along * along));
           if (off > 26 + along * Math.tan(w.cone)) continue;
-          if (!this.clear3(x1, y1, z1, t.x, t.y, t.z + part[1])) continue;
+          if (!this.clear3(x1, y1, z1, t.x, t.y, z1 + tz)) continue;
           caught = true; end = Math.min(end, along); hits.push(t); break;
         }
       }
       for (const t of hits) if (this.hurt(t, w.dmg, p.id, ux, uy, 'yeet', false, null) && t.alive) this.launch(t, p.id);
       // Aimed down at your own feet with nobody in the cone: it throws you, unhurt, to the far side.
-      if (!caught && up < -0.8 && p.alive && !(p.veh >= 0)) { end = Math.min(end, 60); p.selfFly = true; this.launch(p, p.id); }
+      if (!caught && (p.inv ? -up : up) < -0.8 && p.alive && !(p.veh >= 0)) { end = Math.min(end, 60); p.selfFly = true; this.launch(p, p.id); }
       // The Leader on the Army base can be thrown too, once a minute.
       else if (!caught && this.leaderYeet && this.leaderYeet(p, x1, y1, ux, uy)) caught = true;
       this.emit('howl', { x: x1, y: y1, z: z1, x2: x1 + ux * end, y2: y1 + uy * end, z2: z1 + uz * end, id: p.id, hit: caught });
@@ -1825,12 +1875,12 @@
     // Starts a throw to the far side: the spot nearest the mirror image of where they stand,
     // never one close by.
     launch(t, owner) {
-      const spots = this.arena.spawns;
+      const spots = this.plumb ? this.plumbSpawns(t.inv) : this.arena.spawns, clear = this.plumb ? 500 : 900;
       if (!spots.length) return;
       const mx = -t.x, my = this.arena.symmetry === 'mirror' ? t.y : -t.y;
       let best = spots[0], bv = Infinity;
       for (const s of spots) {
-        if (RH.hypot(s.x - t.x, s.y - t.y) < 900) continue;
+        if (RH.hypot(s.x - t.x, s.y - t.y) < clear) continue;
         const v = RH.hypot(s.x - mx, s.y - my) + this.rand() * 80;
         if (v < bv) { bv = v; best = s; }
       }
@@ -1848,11 +1898,13 @@
       const nx = p.fx0 + (p.fx1 - p.fx0) * e, ny = p.fy0 + (p.fy1 - p.fy0) * e;
       p.vx = (nx - p.x) / Math.max(dt, 1e-4); p.vy = (ny - p.y) / Math.max(dt, 1e-4);
       p.x = nx; p.y = ny;
-      p.z = FLIGHT_H * 4 * k * (1 - k);
-      p.vz = FLIGHT_H * 4 * (1 - 2 * k) / FLIGHT;
+      // Between two plates there is less room to be thrown in, and from the upper one it goes the other way.
+      const H = this.plumb ? 320 : FLIGHT_H, home = p.inv ? this.plumb.ceil : 0, up = p.inv ? -1 : 1;
+      p.z = home + up * H * 4 * k * (1 - k);
+      p.vz = up * H * 4 * (1 - 2 * k) / FLIGHT;
       p.ground = false;
       if (p.flyT <= 0) {
-        p.x = p.fx1; p.y = p.fy1; p.z = 0; p.vx = p.vy = p.vz = 0; p.ground = true;
+        p.x = p.fx1; p.y = p.fy1; p.z = home; p.vx = p.vy = p.vz = 0; p.ground = true;
         if (this.afloat) this.afloat(p);
         this.collide(p);
         // Thrown by your own howl: you land on your feet.
@@ -1873,13 +1925,13 @@
     // can see starts to dance. The thrower dances with nobody.
     boogie(x, y, z, owner) {
       const w = WEAPONS.boogie;
-      const bz = Math.max(z, 56);
+      const bz = this.plumb ? RH.clamp(z, 56, this.plumb.ceil - 56) : Math.max(z, 56);
       this.emit('boogie', { x, y, z: bz, id: owner, t: w.disco, r: w.danceR });
       this.noise(x, y, owner, 1500);
       (this.discos || (this.discos = [])).push({ x, y, z: bz, t: w.disco, owner });
       for (const p of this.players) {
         if (!p.alive || p.id === owner || p.flyT > 0 || (this.shielded && this.shielded(p))) continue;
-        const ex = p.x, ey = p.y, ez = p.z + eyeOf(p) * 0.6;
+        const ex = p.x, ey = p.y, ez = p.z + (eyeZ(p) - p.z) * 0.6;
         const d = Math.sqrt((ex - x) * (ex - x) + (ey - y) * (ey - y) + (ez - bz) * (ez - bz));
         if (d > w.danceR) continue;
         if (d > 8 && !this.clear3(x, y, bz, ex, ey, ez)) continue;
@@ -1911,7 +1963,7 @@
         for (const p of this.players) {
           if (!p.alive || p.id === c.owner || p.dance > 0 || p.flyT > 0 || (this.shielded && this.shielded(p))) continue;
           if (RH.hypot(p.x - c.x, p.y - c.y) > w.danceR * 0.75) continue;
-          if (!this.clear3(c.x, c.y, c.z, p.x, p.y, p.z + eyeOf(p) * 0.6)) continue;
+          if (!this.clear3(c.x, c.y, c.z, p.x, p.y, p.z + (eyeZ(p) - p.z) * 0.6)) continue;
           this.startDance(p, w.dance + this.rand() * (w.danceMax - w.dance) * 0.5, c.owner);
         }
       }
@@ -1923,10 +1975,10 @@
       const w = WEAPONS.bottle;
       this.emit('flashbang', { x, y, z, id: owner });
       this.noise(x, y, owner, 1500);
-      (this.clouds || (this.clouds = [])).push({ x, y, z: Math.max(30, z), t: w.cloud, owner });
+      (this.clouds || (this.clouds = [])).push({ x, y, z: this.plumb ? z : Math.max(30, z), t: w.cloud, owner });
       for (const p of this.players) {
         if (!p.alive || (this.shielded && this.shielded(p))) continue;
-        const ex = p.x, ey = p.y, ez = p.z + eyeOf(p);
+        const ex = p.x, ey = p.y, ez = eyeZ(p);
         const d = Math.sqrt((ex - x) * (ex - x) + (ey - y) * (ey - y) + (ez - z) * (ez - z));
         if (d > w.flash) continue;
         if (d > 8 && !this.clear3(x, y, z, ex, ey, ez)) continue;
@@ -1950,7 +2002,7 @@
         c.t -= dt;
         if (c.t <= 0) { this.clouds.splice(i, 1); continue; }
         for (const p of this.players) {
-          if (!p.alive || RH.hypot(p.x - c.x, p.y - c.y) > w.cloudR || (this.shielded && this.shielded(p))) continue;
+          if (!p.alive || RH.hypot(p.x - c.x, p.y - c.y) > w.cloudR || (this.plumb && Math.abs(midZ(p) - c.z) > w.cloudR) || (this.shielded && this.shielded(p))) continue;
           if (p.blind < 1.1) { if (p.blind <= 0) this.emit('blind', { x: p.x, y: p.y, z: p.z, id: p.id, t: 1.1, from: c.owner }); p.blind = 1.1; }
         }
       }
@@ -1988,7 +2040,7 @@
       const by = from !== p.id ? this.players[from] : null;
       if (by) by.dealt = { t: this.time, head: !!head, dmg, kill: p.hp <= 0, weapon };
       const at = hit && hit.x !== undefined ? hit : null;
-      this.emit('hit', { x: at ? at.x : p.x, y: at ? at.y : p.y, z: at ? at.z : p.z + (head ? 66 : 42), dx, dy, id: p.id, dmg, from, weapon, head: !!head, part: hit ? hit.part : null });
+      this.emit('hit', { x: at ? at.x : p.x, y: at ? at.y : p.y, z: at ? at.z : p.z + (head ? 66 : 42) * (p.inv ? -1 : 1), dx, dy, id: p.id, dmg, from, weapon, head: !!head, part: hit ? hit.part : null });
       // A drone pilot who is hit drops the tablet: the link is lost and the drone flies home.
       if (p.veh >= 0 && this.vehicles && this.vehicles[p.veh] && this.vehicles[p.veh].kind === 'drone' && p.hp > 0) {
         this.exitVehicle(p, true);
@@ -2031,17 +2083,18 @@
     }
 
     drop(x, y, weapon, z) {
+      if (this.plumb) return this.plumbDrop(x, y, weapon, z);
       // Weapons never fall into the pit.
       const q = { x, y };
       RH.pitPush(this.arena.turntable, q, this.turntable.angle);
       // A gun dropped up on something (a raked row, a balcony, a container) lies on it, not inside it.
       const gz = z > 0 ? this.floorUnder(q.x, q.y, z) : 0;
-      this.pickups.push({ id: this.nextPickupId++, x: q.x, y: q.y, z: gz, item: weapon.type, ammo: weapon.ammo, mag: weapon.mag, active: true, timer: 0, dropped: true, ttl: 12 });
+      this.pickups.push({ id: this.nextPickupId++, x: q.x, y: q.y, z: gz, item: weapon.type, v: weapon.v || 0, ammo: weapon.ammo, mag: weapon.mag, hits: weapon.hits, prize: weapon.prize, active: true, timer: 0, dropped: true, ttl: 12 });
     }
 
     // The highest top under (x, y) at or below height z (a body's feet there would come to rest on it).
     floorUnder(x, y, z) {
-      let floor = 0;
+      let floor = this.plumb ? VOID : 0;
       for (const o of this.solids()) {
         if (o.dead || o.bound || o.height > z + 8) continue;
         const b = o.bbox;
@@ -2061,7 +2114,10 @@
         const k = this.pickups[i];
         if (!k.active || k.gone) continue;
         const kz = k.z || 0;
-        if (RH.hypot(p.x - k.x, p.y - k.y) > PICK_R || p.z > kz + 50 || p.z < kz - (k.dry < kz ? 46 : 30)) continue;
+        if (RH.hypot(p.x - k.x, p.y - k.y) > PICK_R) continue;
+        // Loot on the other plate (Plumb) is out of reach, whatever is close by.
+        if (this.plumb) { if ((k.up ? 1 : 0) !== p.inv || Math.abs(p.z - kz) > 50) continue; }
+        else if (p.z > kz + 50 || p.z < kz - (k.dry < kz ? 46 : 30)) continue;
         if (k.item === 'medkit') {
           if (p.hp >= 100) continue;
           p.hp = Math.min(100, p.hp + 50);
@@ -2091,13 +2147,15 @@
         }
         const knol = k.item === 'knol', w = WEAPONS[k.item];
         const ammo = knol ? Infinity : k.ammo == null ? w.ammo : k.ammo;
-        const fresh = () => (knol ? { type: 'knol', ammo: Infinity, mag: Infinity } : { type: k.item, ammo, mag: w.mag ? Math.min(k.mag != null ? k.mag : w.mag, ammo) : ammo });
+        const fresh = () => (knol ? { type: 'knol', ammo: Infinity, mag: Infinity } : { type: k.item, v: k.v || 0, hits: k.hits || 0, prize: !!k.prize, ammo, mag: w.mag ? Math.min(k.mag != null ? k.mag : w.mag, ammo) : ammo });
         // Already carried: top it up.
         const same = p.slots.findIndex((s) => s && s.type === k.item);
         if (same >= 0) {
           const s = p.slots[same];
           if (knol || s.ammo >= w.ammo) continue;
           s.ammo = Math.min(w.ammo, s.ammo + ammo);
+          // Filled up, the Beerput counts its three from the start.
+          if (s.type === 'drek') { s.mag = s.ammo; s.hits = s.air = 0; s.prize = false; s.run = (s.run || 0) + 1; }
           this.take(k, p);
           continue;
         }
@@ -2117,7 +2175,7 @@
         if (knol) p.blastCool = 0;
         this.selectSlot(p, p.active);
         this.take(k, p);
-        if (old && old.type !== 'knol') this.drop(p.x, p.y, old, p.z);
+        if (old && old.type !== 'knol' && old.ammo > 0) this.drop(p.x, p.y, old, p.z);
         break;
       }
     }
@@ -2127,7 +2185,7 @@
       if (k.dropped) k.gone = true;
       // Refills come at uneven times.
       else k.timer = k.wait = k.sandbox ? 0.8 : RESPAWN[k.item] * (0.6 + this.rand() * 0.8);
-      this.emit('pickup', { x: k.x, y: k.y, z: (k.z || 0) + 20, item: k.item, id: p.id });
+      this.emit('pickup', { x: k.x, y: k.y, z: (k.z || 0) + (k.up ? -20 : 20), item: k.item, id: p.id });
       this.noise(p.x, p.y, p.id, 480);
     }
 
@@ -2142,10 +2200,12 @@
           if (k.timer <= 0) {
             k.active = true;
             // A loot spot asks the rotation what to hold each time it fills.
-            if (k.loot) k.item = this.rotation.fill(k);
+            if (k.loot) { this.rotation.fill(k); const g = this.rotation.groups[k.group]; if (g) { k.item = g.lay; k.v = g.v; } }
+            // The gallery shows both makes in turn.
+            else if (k.sandbox) k.v = k.v ? 0 : 1;
             // A sky spot matches its copy if that still lies there, else both draw anew.
             if (k.sky) { const o = this.pickups.find((q) => q.id === k.pair); k.item = o && o.active ? o.item : this.skyItem(); }
-            this.emit('restock', { x: k.x, y: k.y, z: (k.z || 0) + 20, item: k.item });
+            this.emit('restock', { x: k.x, y: k.y, z: (k.z || 0) + (k.up ? -20 : 20), item: k.item });
           }
         }
       }
@@ -2157,11 +2217,12 @@
           if (this.players.some((p) => p.alive && RH.hypot(p.x - o.x, p.y - o.y) < 70)) { o.respawn = 2; continue; }
           o.dead = false;
           o.hp = o.maxHp;
+          if (o.kind === 'barrel' && this.drumRoll) this.drumRoll(o);
           this.worldVersion++;
         }
       }
     }
   }
 
-  Object.assign(RH, { GOO, gooTall, kaahReach, pitchLimit, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, LOOT, SKY_LOOT, JET_FUEL, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, STAND_H, BOOST_JUMP, PIT_DEPTH, LIMB_MULT, eyeOf, bodyOf, STANCE_EYE, STANCE_BODY, STANCE_SPEED, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
+  Object.assign(RH, { eyeZ, midZ, VOID, GRAVITY, GOO, gooTall, kaahReach, pitchLimit, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, LOOT, SKY_LOOT, JET_FUEL, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, STAND_H, BOOST_JUMP, PIT_DEPTH, LIMB_MULT, eyeOf, bodyOf, STANCE_EYE, STANCE_BODY, STANCE_SPEED, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
 })(globalThis.RH = globalThis.RH || {});

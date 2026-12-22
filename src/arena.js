@@ -1,9 +1,12 @@
 // Turns a layout description (one half, copied to the other side) into obstacles.
-// Layout keys: name, title, theme ('roundhouse' | 'beach' | 'base' | 'cinema'), symmetry ('rotate' = 180-degree copy,
+// Layout keys: name, title, theme ('roundhouse' | 'beach' | 'base' | 'cinema' | 'plumb'), symmetry ('rotate' = 180-degree copy,
 // the default; 'mirror' = reflected x -> -x, the half is the west side), turntable (omit for none),
 // center (omit or null for none), knol [{x,y}], size {w,h}, deckCover, half {...}, ceilings [{x0,x1,y0,y1,h}]
 // (indoor maps: flat ceilings over the whole floor), plus free theme data. Pickups may carry z (a raised floor).
 // Any item with solo: true is placed once, with no copy. Any wall or low item may set base and height.
+// open: true leaves out the outer walls: past the edge there is nothing. plumb: the two plates of the map where
+// gravity turns over (src/gravity.js); there an item with up: true belongs to the upper one, whose floor is its
+// underside.
 (function (RH) {
   'use strict';
 
@@ -103,6 +106,16 @@
     stall:    { move: true, height: 84 },   // toilet cubicle partition
     rubble:   { move: true, height: 28 },   // fallen plaster and lath
     standee:  { move: true, height: 84 },   // cardboard film standee, or a claw machine
+    // Plumb. Those on the upper plate hang from it: their base and height are given in the layout.
+    plate:    { move: true, height: 0 },    // the plateau and the slab themselves
+    kerb:     { move: true, height: 34 },   // the rail round every edge
+    bar:      { move: true, height: 42 },   // low wall: crouch behind it, shoot over it
+    block:    { move: true, height: 78 },   // solid block to climb
+    fin:      { move: true, height: 150 },  // tall wall, wide enough to stand on
+    beam:     { move: true, height: 168, base: 98 }, // the top of a wall with a slot through it
+    pier:     { move: true, height: 520 },  // from one plate to the other
+    loose:    { move: true, height: 130 },  // a wall that falls the way everything falls
+    bob:      { move: true, height: 170 },  // the plumb bob on its line (round)
   };
 
   const DEG = Math.PI / 180;
@@ -152,6 +165,7 @@
   // Only what was given in the layout; base and height overrides are optional.
   function shape(it, side) {
     const extra = { side, label: it.label };
+    if (it.up) extra.up = true;
     if (it.base !== undefined) extra.base = it.base;
     if (it.height !== undefined) extra.height = it.height;
     return extra;
@@ -195,8 +209,8 @@
       // Lamp posts are thin but solid, unless the lamp is mounted on something.
       if (!statics.some((o) => RH.circleTouches(x, y, 24, o))) statics.push(makeCircle('post', x, y, 6, { side }));
     });
-    both(half.spawns, (it, x, y, a, side) => spawns.push({ x, y, side }));
-    both(half.pickups, (it, x, y, a, side) => pickups.push({ x, y, z: it.z || 0, item: it.item, side }));
+    both(half.spawns, (it, x, y, a, side) => spawns.push(it.up ? { x, y, side, up: true } : { x, y, side }));
+    both(half.pickups, (it, x, y, a, side) => pickups.push(it.up ? { x, y, z: it.z || 0, item: it.item, side, up: true } : { x, y, z: it.z || 0, item: it.item, side }));
     // Shot blockers: things drawn solid that stop bullets and sight lines but do not block walking
     // (chairs, a toilet, a washing machine). Each is a solid with its own height (and base).
     const shots = [];
@@ -228,7 +242,7 @@
     const edge = 60;
     // Indoors (a map with ceilings) the outer walls reach the roof, so no shot leaves over them.
     const bh = layout.ceilings ? { bound: true, height: 2000 } : { bound: true };
-    const bounds = [
+    const bounds = layout.open ? [] : [
       makeRect('brick', 0, -h / 2 - edge / 2, w + edge * 2, edge, 0, bh),
       makeRect('brick', 0, h / 2 + edge / 2, w + edge * 2, edge, 0, bh),
       makeRect('brick', -w / 2 - edge / 2, 0, edge, h, 0, bh),
@@ -242,7 +256,25 @@
       tracks: layout.tracks || [], floors: layout.floors || [], vehicles, roofs: roofsOf(layout),
       // Where things in the air may go (jets, drones, missiles); the fence otherwise.
       air: layout.air ? { w: layout.air.w, h: layout.air.h, ceiling: layout.air.ceiling } : null,
+      plumb: layout.plumb ? platesOf(layout) : null,
     };
+  }
+
+  // The two plates of Plumb as solids (each one outline, its round hole cut in along a slit), its loose walls, its
+  // two lifts and its high loot, copies and all.
+  function platesOf(layout) {
+    const P = layout.plumb, C = P.ceil, out = { ceil: C, thick: P.thick, well: P.well, low: P.low, up: P.up, rail: P.rail, plates: [], loose: [], columns: [], sky: [] };
+    const plate = (pts, base, height, up) => {
+      const o = Object.assign({ kind: 'plate', x: 0, y: 0, a: 0, pts }, KINDS.plate, { base, height, plate: true, up });
+      o.bbox = RH.bboxOf(o);
+      out.plates.push(o);
+    };
+    plate(P.plateau, -P.thick, 0, false);
+    plate(P.slab, C, C + P.thick, true);
+    eachSide(layout, P.loose, (it, x, y, a, side) => out.loose.push({ x, y, w: it.w, h: it.h, a, side, tall: it.tall }));
+    eachSide(layout, P.columns, (it, x, y, a, side) => out.columns.push({ x, y, r: it.r, side }));
+    eachSide(layout, P.sky, (it, x, y, a, side) => out.sky.push({ x, y, z: it.z, side, up: !!it.up }));
+    return out;
   }
 
   // Pitched roofs that are drawn but are no solids: thin sheets that stop shots (sim.js), and walkable surfaces for

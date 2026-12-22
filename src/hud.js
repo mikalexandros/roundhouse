@@ -94,7 +94,7 @@
   }
 
   // How much each shot opens the crosshair, in pixels.
-  const KICK_PX = { pistol: 5, smg: 2.6, ar: 4, shotgun: 12, rifle: 10, launcher: 12, ray: 9, knol: 14, stay: 6, bottle: 2, boogie: 2, yeet: 10, bone: 8, meeuw: 7, groen: 7 };
+  const KICK_PX = { pistol: 5, smg: 2.6, ar: 4, shotgun: 12, rifle: 10, launcher: 12, drek: 11, ray: 9, knol: 14, stay: 6, bottle: 2, boogie: 2, yeet: 10, bone: 8, meeuw: 7, groen: 7 };
 
   // ---------- the minimap ----------
   // A square window on the map that turns with you: what is ahead is up, and you sit a little below the middle so
@@ -107,16 +107,17 @@
   const MM_PX = Math.round(MM * MM_DPR);
   const MM_CY = MM * 0.6;                             // where you sit, from the top
   // How much map the window spans (sim units across), per map: big maps show more.
-  const MM_SPAN = { roundhouse: 1180, beach: 1120, base: 3600, cinema: 1250 };
+  const MM_SPAN = { roundhouse: 1180, beach: 1120, base: 3600, cinema: 1250, plumb: 1300 };
   const spanOf = (arena) => MM_SPAN[arena.theme] || Math.max(900, Math.min(arena.w, arena.h) * 0.75);
   // The sensing ring, as a share of the span.
   const MM_SENSE = 0.4;
   const INK = '#0c0a09';
-  const GROUND = { roundhouse: '#1d1a17', beach: '#3b3327', base: '#1e211a', cinema: '#1c1818' };
+  const GROUND = { roundhouse: '#1d1a17', beach: '#3b3327', base: '#1e211a', cinema: '#1c1818', plumb: '#1b1a21' };
   const FLOOR = { brickfloor: '#2b2521', concrete: '#292825', asphalt: '#222325', house: '#31291f', veranda: '#3a2f22', deck: '#3a2f22',
     carpet: '#3a2024', stagewood: '#3b2d20', terrazzo: '#302d29', lino: '#27282a', boards: '#33291f', tile: '#2b302f' };
 
-  function mmBase(arena) {
+  // up: the underside of Plumb's slab as a floor, for whoever stands on it.
+  function mmBase(arena, up) {
     const span = spanOf(arena), u = MM_PX / span;      // picture pixels per sim unit
     const pad = 40;                                    // a little ground past the boundary
     const W = Math.ceil((arena.w + pad * 2) * u), Hh = Math.ceil((arena.h + pad * 2) * u);
@@ -127,7 +128,23 @@
     g.translate(arena.w / 2 + pad, arena.h / 2 + pad);
     const hw = arena.w / 2, hh = arena.h / 2;
     g.fillStyle = GROUND[arena.theme] || GROUND.roundhouse;
-    g.fillRect(-hw, -hh, arena.w, arena.h);
+    const P = arena.plumb, plate = (s, d) => {
+      const x = s.x - (d || 0), y = s.y - (d || 0), c = s.cut - (d || 0) * 0.586;
+      g.beginPath();
+      [[x, -y + c], [x, y - c], [x - c, y], [-x + c, y], [-x, y - c], [-x, -y + c], [-x + c, -y], [x - c, -y]].forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])));
+      g.closePath();
+    };
+    if (P) {
+      // Two plates with nothing round them: only the one underfoot, its hole, its orbits and the edge of the other.
+      g.fillStyle = '#07060a'; g.fillRect(-hw - pad, -hh - pad, arena.w + pad * 2, arena.h + pad * 2);
+      plate(up ? P.up : P.low); g.fillStyle = GROUND.plumb; g.fill();
+      g.strokeStyle = up ? '#b83a6c' : '#3fa9b4'; g.lineWidth = 2.5 * px; g.stroke();
+      if (!up) { plate(P.up); g.strokeStyle = 'rgba(200,80,130,.55)'; g.lineWidth = 1.5 * px; g.setLineDash([5 * px, 4 * px]); g.stroke(); g.setLineDash([]); }
+      g.strokeStyle = 'rgba(220,210,235,.12)'; g.lineWidth = px;
+      for (const r of [202, 364]) { g.beginPath(); g.arc(0, 0, r, 0, RH.TAU); g.stroke(); }
+      g.fillStyle = '#07060a'; g.beginPath(); g.arc(0, 0, P.well, 0, RH.TAU); g.fill();
+      for (const o of P.columns) { g.beginPath(); g.arc(o.x, o.y, o.r, 0, RH.TAU); g.fillStyle = up ? 'rgba(70,190,205,.28)' : 'rgba(200,60,115,.28)'; g.fill(); g.strokeStyle = up ? '#46becd' : '#c83c73'; g.lineWidth = 1.5 * px; g.stroke(); }
+    } else g.fillRect(-hw, -hh, arena.w, arena.h);
     if (arena.theme === 'beach') {
       const shore = (arena.layout.beach && arena.layout.beach.shore) || hh - 150;
       g.fillStyle = '#1c3740'; g.fillRect(-hw, shore, arena.w, hh - shore);
@@ -138,8 +155,8 @@
     const step = arena.theme === 'base' ? 500 : 150;
     g.strokeStyle = 'rgba(255,240,210,.045)'; g.lineWidth = px;
     g.beginPath();
-    for (let x = Math.ceil(-hw / step) * step; x <= hw; x += step) { g.moveTo(x, -hh); g.lineTo(x, hh); }
-    for (let y = Math.ceil(-hh / step) * step; y <= hh; y += step) { g.moveTo(-hw, y); g.lineTo(hw, y); }
+    if (!P) for (let x = Math.ceil(-hw / step) * step; x <= hw; x += step) { g.moveTo(x, -hh); g.lineTo(x, hh); }
+    if (!P) for (let y = Math.ceil(-hh / step) * step; y <= hh; y += step) { g.moveTo(-hw, y); g.lineTo(hw, y); }
     g.stroke();
     const run = arena.layout.base && arena.layout.base.runway;
     RH.eachCopy(arena.layout, arena.layout.floors, (f) => {
@@ -180,7 +197,9 @@
       else o.pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])));
       g.closePath();
     };
-    const solids = arena.statics.filter((o) => !o.bound && o.kind !== 'post' && o.kind !== 'statue');
+    let solids = arena.statics.filter((o) => !o.bound && o.kind !== 'post' && o.kind !== 'statue');
+    // Each plate knows its own walls, measured from its own floor.
+    if (P) solids = up ? solids.filter((o) => o.height >= P.ceil).map((o) => Object.assign({}, o, { base: P.ceil - o.height, height: P.ceil - (o.base || 0) })) : solids.filter((o) => !(o.base > 200));
     // Floors to stand on (raked rows, stairs, the stage) are floor, a touch lighter the higher they stand.
     for (const o of solids) if (o.walk && !(o.base > 0) && o.kind !== 'ledge') {
       shape(o, 0);
@@ -198,7 +217,7 @@
     g.save(); g.translate(sh, sh);
     for (const o of standing) if (o.height > 40) { shape(o, 0); g.fill(); }
     g.restore();
-    const tone = (o) => (o.height >= 200 ? '#a39a89' : o.height >= 110 ? '#8c8475' : o.height >= 60 ? '#6c665b' : '#4f4a42');
+    const tone = P ? (o) => (o.height >= 200 ? '#9a94a6' : o.height >= 110 ? '#837d90' : o.height >= 60 ? '#645f70' : '#494553') : (o) => (o.height >= 200 ? '#a39a89' : o.height >= 110 ? '#8c8475' : o.height >= 60 ? '#6c665b' : '#4f4a42');
     for (const o of standing) {
       shape(o, 0);
       g.fillStyle = tone(o); g.fill();
@@ -213,11 +232,11 @@
     }
     // The yard's edge.
     g.strokeStyle = 'rgba(201,151,31,.55)'; g.lineWidth = 2 * px;
-    g.strokeRect(-hw, -hh, arena.w, arena.h);
+    if (!P) g.strokeRect(-hw, -hh, arena.w, arena.h);
     return { c, u, x0: -hw - pad, y0: -hh - pad, w: W / u, h: Hh / u, span, sense: span * MM_SENSE };
   }
-  const mmBaseCache = new WeakMap();
-  const mmBaseFor = (arena) => mmBaseCache.get(arena) || (mmBaseCache.set(arena, mmBase(arena)), mmBaseCache.get(arena));
+  const mmBaseCache = new WeakMap(), mmUpCache = new WeakMap();
+  const mmBaseFor = (arena, up) => { const c = up ? mmUpCache : mmBaseCache; return c.get(arena) || (c.set(arena, mmBase(arena, up)), c.get(arena)); };
 
   // What never moves in the window: fog past the sensing ring, the ring, your view cone, a thin frame.
   let mmTop = null, mmTopR = 0, mmFont = '';
@@ -253,6 +272,7 @@
       this.root = root;
       this.arena = arena;
       this.mm = mmBaseFor(arena);
+      this.mmUp = arena.plumb ? mmBaseFor(arena, true) : null;
       this.panes = [];
       addStyle();
     }
@@ -262,6 +282,7 @@
       if (arena === this.arena) return;
       this.arena = arena;
       this.mm = mmBaseFor(arena);
+      this.mmUp = arena.plumb ? mmBaseFor(arena, true) : null;
     }
 
     // list: [{id, name, swapKey, switchKey, switchNote, touch}]
@@ -402,7 +423,7 @@
               a.from = from;
               a.t = 1.1 + Math.min(0.6, e.dmg / 60);
               a.peak = Math.min(1, Math.max(a.peak, 0.5 + e.dmg / 50));
-              a.node.style.transform = `rotate(${RH.wrapAngle(from - me.aim)}rad)`;
+              a.node.style.transform = `rotate(${RH.wrapAngle(from - me.aim) * (me.inv ? -1 : 1)}rad)`;
             } else if (e.from === pane.id) {
               if (pane.markKind !== 'kill' || pane.markT <= 0) {
                 pane.markKind = e.head ? 'head' : 'hit';
@@ -434,12 +455,19 @@
             }
             // by is -1 when nobody scores: the death cost a point and no name goes with it.
             const scorer = e.by >= 0 && names[e.by] ? names[e.by] : '';
-            if (e.id === pane.id) this.banner(pane, hazard ? (RH.TIDE_NAMES && RH.TIDE_NAMES[e.weapon] ? RH.TIDE_NAMES[e.weapon] : RH.LEADER_NAMES && RH.LEADER_NAMES[e.weapon] ? 'The Leader' : 'The roundhouse') : e.self ? 'Own goal' : 'Down', hazard ? (scorer ? `${weapon} · point to ${scorer}` : `${weapon} · lost a point`) : e.self ? (scorer ? 'Point to ' + scorer : 'Lost a point') : `${scorer} · ${weapon}`, 2.4);
+            if (e.id === pane.id) this.banner(pane, hazard ? (RH.TIDE_NAMES && RH.TIDE_NAMES[e.weapon] ? RH.TIDE_NAMES[e.weapon] : RH.GRAVITY_NAMES && RH.GRAVITY_NAMES[e.weapon] ? RH.GRAVITY_NAMES[e.weapon] : RH.LEADER_NAMES && RH.LEADER_NAMES[e.weapon] ? 'The Leader' : 'The roundhouse') : e.self ? 'Own goal' : 'Down', hazard ? (scorer ? `${weapon} · point to ${scorer}` : `${weapon} · lost a point`) : e.self ? (scorer ? 'Point to ' + scorer : 'Lost a point') : `${scorer} · ${weapon}`, 2.4);
             else if (e.by === pane.id) this.banner(pane, e.self ? 'Free point' : 'Kill', e.head ? 'Headshot' : weapon, 1.4);
           } else if (e.type === 'pickup' && e.id === pane.id) {
             const mine = game.players[pane.id], inHand = mine.weapon && mine.weapon.type === e.item;
             pane.toast = e.item === 'smile' ? `${RH.LABEL.smile}  ·  at heel 40s` : e.item === 'boots' ? `${RH.LABEL.boots}  ·  jump again in the air` : e.item === 'jetpack' ? `${RH.LABEL.jetpack}  ·  hold jump in the air` : e.item === 'medkit' || inHand ? RH.LABEL[e.item] : `${RH.LABEL[e.item]}  ·  ${pane.switchNote || pane.switchKey + ' / wheel to switch'}`;
             pane.toastT = inHand ? 1.1 : 2.2;
+          } else if (e.type === 'drekprize' && e.id === pane.id) {
+            pane.toast = 'Three out of three  ·  one more in the pipe';
+            pane.toastT = 2.2;
+          } else if (e.type === 'gravstage') {
+            // Gravity is up to something new: its name, and what to do about it.
+            pane.toast = ['The drop  ·  be on the ground when the bob lets go', 'The lean  ·  put a wall between you and the edge', 'The turn  ·  get under the slab', 'The split  ·  two halves, two ways down'][e.stage - 1] || '';
+            pane.toastT = 4;
           } else if (e.type === 'knolhit' && e.id === pane.id) {
             pane.toast = 'Blast landed  ·  recharge 5s';
             pane.toastT = 1.6;
@@ -485,8 +513,8 @@
         css(pane.dash, 'width', Math.round((1 - me.dashCd / RH.DASH_COOLDOWN) * 100) + '%');
         const power = type === 'knol';
         const wait = me.blastCool > 0 ? Math.ceil(me.blastCool) + 's' : 'Ready';
-        // The Yaraskyeet's long wait between its two shots shows as a countdown.
-        const yeetWait = type === 'yeet' && me.cool > 0.05 ? Math.ceil(me.cool) + 's' : '';
+        // The long wait between shots of the Yaraskyeet and the Beerput shows as a countdown.
+        const yeetWait = (type === 'yeet' || type === 'drek') && me.cool > 0.05 ? Math.ceil(me.cool) + 's' : '';
         text(pane.count, power ? wait : yeetWait || (me.weapon ? me.weapon.mag : me.pistolMag));
         // Blinded: white that holds, then fades over the last second and a half.
         css(pane.blind, 'opacity', me.alive && me.blind > 0 ? Math.min(1, me.blind / 1.5).toFixed(3) : 0);
@@ -596,7 +624,7 @@
           a.t -= dt;
           if (a.t <= 0) { a.node.remove(); pane.arcs.splice(i, 1); continue; }
           a.node.style.opacity = (Math.min(1, a.t * 1.4) * a.peak).toFixed(2);
-          a.node.style.transform = `rotate(${RH.wrapAngle(a.from - me.aim)}rad)`;
+          a.node.style.transform = `rotate(${RH.wrapAngle(a.from - me.aim) * (me.inv ? -1 : 1)}rad)`;
         }
 
         for (let i = pane.lines.length - 1; i >= 0; i--) {
@@ -640,12 +668,17 @@
         let prompt = pane.toastT > 0 ? pane.toast : '';
         // The first time the water lifts you off your feet: how to stay up.
         if (!prompt && pane.swimTip > 0) prompt = pane.touch ? 'Hold JUMP to swim up' : 'Hold SPACE to swim up';
+        // About to fall into the sky with nothing overhead to land on.
+        if (game.plumb && me.alive && !me.inv && !game.noGravity) {
+          const s = game.gravState(), w = s.warn;
+          if (w && (w.kind === 'turn' ? w.up : w.kind === 'split' && me.x * w.x + me.y * w.y > 0) && !game.underSlab(me.x, me.y, 22)) prompt = 'Get under the slab';
+        }
         if (!prompt && reloading) prompt = 'Reloading';
         // Both slots full: E trades the gun in hand.
         if (me.alive && me.slots && me.slots[0] && me.slots[1]) {
           for (const k of game.pickups) {
             if (!k.active || k.gone || k.item === 'medkit' || k.item === 'smile' || k.item === 'boots' || k.item === 'jetpack' || RH.hasType(me, k.item)) continue;
-            if (RH.hypot(k.x - me.x, k.y - me.y) > RH.PICK_R) continue;
+            if (RH.hypot(k.x - me.x, k.y - me.y) > RH.PICK_R || (game.plumb && ((k.up ? 1 : 0) !== (me.inv || 0) || Math.abs((k.z || 0) - me.z) > 50))) continue;
             prompt = `${pane.swapKey}  Take ${RH.LABEL[k.item]}  ·  drops ${RH.LABEL[me.weapon.type] || ''}`;
             pane.useHint = true;
           }
@@ -680,14 +713,14 @@
     // ---- minimap helpers (also used by the Leader's and the machines' marks) ----
     // A sim point in the window, in CSS pixels: o.x, o.y (o is reused; returns it).
     mapXY(pane, x, y, o) {
-      const f = pane.mmf, dx = (x - f.mx) * f.k, dy = (y - f.my) * f.k;
+      const f = pane.mmf, dx = (x - f.mx) * f.k, dy = (y - f.my) * f.k * f.m;
       o = o || {};
       o.x = MM / 2 + dx * f.c - dy * f.s;
       o.y = MM_CY + dx * f.s + dy * f.c;
       return o;
     }
     // A sim heading as drawn in the window.
-    mapAngle(pane, a) { return a + pane.mmf.th; }
+    mapAngle(pane, a) { return a * pane.mmf.m + pane.mmf.th; }
     // Sim units to window pixels.
     mapLen(pane, d) { return d * pane.mmf.k; }
     // Whether a window point is inside (with a margin), and pulling one back onto the frame (for marks beyond it).
@@ -705,17 +738,26 @@
     // The minimap: the map turned to your heading, pickups, fighters you can sense or who give themselves away,
     // then whatever the Leader and the machines add (RH.Hud.layers), and you on top.
     plan(pane, game, me) {
-      const g = pane.g, a = this.arena, B = this.mm;
-      const k = MM / B.span, th = -Math.PI / 2 - (me.aim || 0);
+      const g = pane.g, a = this.arena, B = me.inv && this.mmUp ? this.mmUp : this.mm;
+      // Seen from over your head, which on the slab is from below: the map lies mirrored.
+      const m = me.inv ? -1 : 1;
+      const k = MM / B.span, th = -Math.PI / 2 - (me.aim || 0) * m;
       const f = pane.mmf || (pane.mmf = {});
-      f.k = k; f.th = th; f.c = Math.cos(th); f.s = Math.sin(th); f.mx = me.x; f.my = me.y;
+      f.k = k; f.th = th; f.m = m; f.c = Math.cos(th); f.s = Math.sin(th); f.mx = me.x; f.my = me.y;
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.fillStyle = '#0d0c0b';
       g.fillRect(0, 0, MM_PX, MM_PX);
       // The map, turned and moved under you.
       g.setTransform(MM_DPR, 0, 0, MM_DPR, 0, 0);
-      g.translate(MM / 2, MM_CY); g.rotate(th); g.scale(k, k); g.translate(-me.x, -me.y);
+      g.translate(MM / 2, MM_CY); g.rotate(th); g.scale(k, k * m); g.translate(-me.x, -me.y);
       g.drawImage(B.c, B.x0, B.y0, B.w, B.h);
+      if (a.plumb) a.plumb.loose.forEach((o, i) => {
+        // The loose walls, on whichever plate they stand now.
+        if (((RH.gravity.looseAt(a.plumb, i, game.time, game.noGravity).z > 100) ? 1 : 0) !== (me.inv || 0)) return;
+        g.save(); g.translate(o.x, o.y); g.rotate(o.a || 0);
+        g.fillStyle = '#cfc8d8'; g.fillRect(-o.w / 2, -o.h / 2, o.w, o.h);
+        g.restore();
+      });
       if (a.turntable) {
         g.rotate(game.turntable.angle);
         g.fillStyle = game.turntable.state === 'idle' ? '#7a6243' : '#e8a91f';
@@ -728,11 +770,11 @@
       // Pickups: small squares, the strong ones a larger diamond.
       g.strokeStyle = INK; g.lineWidth = 1.5;
       for (const p of game.pickups) {
-        if (!p.active || p.gone) continue;
+        if (!p.active || p.gone || (a.plumb && (p.up ? 1 : 0) !== (me.inv || 0))) continue;
         this.mapXY(pane, p.x, p.y, P);
         if (!this.mapIn(P, 6)) continue;
         g.fillStyle = p.item === 'knol' ? '#ff2a1c' : p.item === 'medkit' ? '#ff5a48' : RH.ITEM_COLOR[p.item] || '#ffd27a';
-        const big = p.item === 'ray' || p.item === 'knol' || p.item === 'stay' || p.item === 'yeet' || p.item === 'bone' || p.item === 'groen' || p.item === 'meeuw' || p.item === 'smile' || p.item === 'boots' || p.item === 'jetpack' || p.sky;
+        const big = p.item === 'ray' || p.item === 'knol' || p.item === 'stay' || p.item === 'yeet' || p.item === 'bone' || p.item === 'groen' || p.item === 'drek' || p.item === 'meeuw' || p.item === 'smile' || p.item === 'boots' || p.item === 'jetpack' || p.sky;
         g.beginPath();
         if (big) { g.moveTo(P.x, P.y - 5); g.lineTo(P.x + 5, P.y); g.lineTo(P.x, P.y + 5); g.lineTo(P.x - 5, P.y); g.closePath(); }
         else g.rect(P.x - 2.5, P.y - 2.5, 5, 5);
@@ -754,7 +796,8 @@
           // A clear arrowhead in their colour, pointing where they face.
           g.save(); g.translate(P.x, P.y); g.rotate(this.mapAngle(pane, foe.aim || 0));
           g.beginPath(); g.moveTo(7, 0); g.lineTo(-5, -5); g.lineTo(-2.5, 0); g.lineTo(-5, 5); g.closePath();
-          g.strokeStyle = INK; g.lineWidth = 2.5; g.stroke(); g.fillStyle = col; g.fill();
+          if ((foe.inv || 0) !== (me.inv || 0)) { g.strokeStyle = col; g.lineWidth = 1.5; g.stroke(); } // on the other plate: hollow
+          else { g.strokeStyle = INK; g.lineWidth = 2.5; g.stroke(); g.fillStyle = col; g.fill(); }
           g.restore();
         } else {
           // Heard, not seen: a dot that fades with the shot (held at the frame when off the window).
@@ -766,7 +809,7 @@
       }
       for (const fn of Hud.layers) fn.call(this, pane, game, me, g);
       // North, on the frame.
-      P.x = MM / 2 + Math.sin(th) * 400; P.y = MM_CY - Math.cos(th) * 400; this.mapEdge(P, 9);
+      P.x = MM / 2 + Math.sin(th) * 400 * m; P.y = MM_CY - Math.cos(th) * 400 * m; this.mapEdge(P, 9);
       if (!mmFont) mmFont = '700 10px ' + ((typeof getComputedStyle === 'function' && getComputedStyle(document.documentElement).getPropertyValue('--ui').trim()) || 'sans-serif');
       g.font = mmFont; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillStyle = 'rgba(12,10,9,.75)'; g.beginPath(); g.arc(P.x, P.y, 6.5, 0, RH.TAU); g.fill();

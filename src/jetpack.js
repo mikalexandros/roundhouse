@@ -199,7 +199,7 @@
               const q = this.puffs[this.next++ % this.puffs.length];
               q.s.position.copy(this.tmp);
               q.t = 0; q.life = 0.55 + Math.random() * 0.35;
-              q.vx = (Math.random() - 0.5) * 0.6 - p.vx * M * 0.15; q.vz = (Math.random() - 0.5) * 0.6 - p.vy * M * 0.15; q.vy = -2.2 - Math.random();
+              q.vx = (Math.random() - 0.5) * 0.6 - p.vx * M * 0.15; q.vz = (Math.random() - 0.5) * 0.6 - p.vy * M * 0.15; q.k = p.inv ? -1 : 1; q.vy = (-2.2 - Math.random()) * q.k;
               q.s.visible = true;
             }
           }
@@ -211,7 +211,7 @@
         const u = q.t / q.life;
         if (u >= 1) { q.s.visible = false; continue; }
         q.vy *= 1 - Math.min(1, dt * 3);
-        q.s.position.x += q.vx * dt; q.s.position.y = Math.max(0.1, q.s.position.y + q.vy * dt); q.s.position.z += q.vz * dt;
+        q.s.position.x += q.vx * dt; q.s.position.y = q.k < 0 ? q.s.position.y + q.vy * dt : Math.max(0.1, q.s.position.y + q.vy * dt); q.s.position.z += q.vz * dt;
         q.s.scale.setScalar(0.15 + 0.6 * Math.sqrt(u));
         // Hot and orange at first, then white smoke that fades.
         const hot = clamp(1 - u * 4, 0, 1);

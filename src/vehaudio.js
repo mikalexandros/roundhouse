@@ -209,7 +209,7 @@
       const own = !!ear && ev.id === ear.id && ev.type !== 'vhit' && ev.type !== 'vintercept' && ev.type !== 'icbmhit';
       let v = base, delay = 0;
       this.mf = 0; this.wet = 0.06;
-      const reach = BIG.has(ev.type) || ev.weapon === 'shell' ? 1800 : 700;
+      const reach = BIG.has(ev.type) || ev.weapon === 'shell' || ev.weapon === 'konfetti' ? 1800 : 700;
       if (ear && !own && ev.x !== undefined) {
         // A sonic boom comes off the whole path: it is heard from where the jet passes closest, once it has got there.
         let src = ev, wait = 0;
@@ -238,6 +238,21 @@
           this.hiss(0.55 * v, 1.4, 500, 'lowpass', pan, 0, delay + 0.03);
           this.hiss(0.18 * v, 2.2, 260, 'lowpass', pan, 0, delay + 0.25);
           if (own) { this.hiss(0.2, 0.25, 3000, 'bandpass', 0, 3, 0.9); this.tone(0.12, 0.05, 900, 600, 'square', 0, 1.0); }
+          break;
+        case 'konfetti':
+          // The biggest party popper there is: the same thump under it, a cork on top, paper rattling out, and a run of bells.
+          this.wet = 0.4;
+          this.hiss(0.7 * v, 0.06, 6000, 'lowpass', pan, 0, delay);
+          this.tone(0.7 * v, 0.4, 110, 34, 'sine', pan, delay);
+          this.tone(0.45 * v, 0.09, 900, 180, 'sine', pan, delay);
+          for (let i = 0; i < 14; i++) this.hiss(0.1 * v, 0.03, 3000 + Math.random() * 3000, 'bandpass', pan, 2, delay + 0.05 + Math.random() * 0.5);
+          [1047, 1319, 1568, 2093, 2637].forEach((f, i) => this.tone(0.075 * v, 0.5, f, f * 0.998, 'triangle', pan, delay + 0.06 + i * 0.055));
+          if (own) { this.hiss(0.2, 0.25, 3000, 'bandpass', 0, 3, 0.9); this.tone(0.12, 0.05, 900, 600, 'square', 0, 1.0); }
+          break;
+        case 'sprinkle':
+          this.wet = 0.12;
+          this.hiss(0.24 * v, 0.04, 3200, 'lowpass', pan);
+          this.tone(0.16 * v, 0.06, 420 + (this.trill = ((this.trill || 0) + 1) % 5) * 90, 240, 'triangle', pan);
           break;
         case 'mg':
           this.wet = 0.12;
@@ -274,6 +289,11 @@
       this.tone(0.95 * v, 0.9 * big, 70, 22, 'sine', pan, delay);
       this.hiss(0.7 * v, 1.6 * big, 600, 'lowpass', pan, 0, delay + 0.02);
       this.hiss(0.25 * v, 2.6 * big, 220, 'lowpass', pan, 0, delay + 0.3);
+      if (ev.weapon === 'konfetti') {
+        // Half the bang goes into a chord.
+        [523, 659, 784, 1047, 1568].forEach((f, i) => this.tone(0.1 * v, 0.9, f, f * 0.997, 'triangle', pan, delay + 0.05 + i * 0.03));
+        for (let i = 0; i < 16; i++) this.hiss(0.06 * v, 0.04, 3500 + Math.random() * 2500, 'bandpass', pan, 2, delay + 0.1 + Math.random() * 0.9);
+      }
       // Debris pattering down.
       for (let i = 0; i < 6; i++) this.hiss(0.05 * v, 0.05, 2500 + Math.random() * 2000, 'bandpass', pan, 3, delay + 0.5 + Math.random() * 1.2);
     },

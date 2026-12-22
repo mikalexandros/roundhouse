@@ -8,7 +8,7 @@ const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 // The old form "build.js <layout.json> <out.html>" still works: a .json argument is ignored.
 const outFile = process.argv.slice(2).filter((a) => !a.endsWith('.json'))[0] || 'roundhouse.html';
 // Every map that ships; layouts/<name>.json each.
-const MAPS = ['roundhouse', 'beach', 'base', 'cinema'];
+const MAPS = ['roundhouse', 'beach', 'base', 'cinema', 'plumb'];
 const layouts = {};
 for (const m of MAPS) layouts[m] = JSON.parse(read(`layouts/${m}.json`));
 // Pictures painted onto the loot. Stay Connected's skin is optional: assets/stay.jpg, .jpeg, .png or .webp.
@@ -21,12 +21,12 @@ const stayFile = ['jpg', 'jpeg', 'png', 'webp'].map((e) => `assets/stay.${e}`).f
 // Stills shown on the loading screen while a map builds: assets/load-<map>.jpg, optional.
 const shots = {};
 for (const m of MAPS) if (fs.existsSync(path.join(root, `assets/load-${m}.jpg`))) shots[m] = dataUrl(`assets/load-${m}.jpg`);
-const files = ['geom', 'skeleton', 'arena', 'rotation', 'sim', 'hazards', 'vehicles', 'nav', 'bot', 'vehbot', 'leader', 'tide', 'smile', 'groene', 'art', 'world', 'stock', 'beach', 'ferry', 'cinema', 'basemap', 'props', 'knol', 'loot', 'meeuw', 'models', 'jetpack', 'keyart', 'vehmodels', 'cull', 'body', 'statue', 'fx', 'haunt', 'tideview', 'bones', 'shadowcache', 'view', 'vehview', 'hud', 'vehhud', 'audio', 'vehaudio', 'smileview', 'groeneview', 'leaderview', 'net', 'networld', 'wheel', 'touch', 'game'];
+const files = ['geom', 'skeleton', 'arena', 'rotation', 'sim', 'hazards', 'vehicles', 'nav', 'bot', 'vehbot', 'leader', 'tide', 'gravity', 'smile', 'groene', 'drums', 'drek', 'art', 'world', 'stock', 'beach', 'ferry', 'cinema', 'plumb', 'basemap', 'props', 'knol', 'loot', 'meeuw', 'models', 'guns', 'jetpack', 'keyart', 'vehmodels', 'cull', 'body', 'statue', 'fx', 'drumfire', 'confetti', 'haunt', 'tideview', 'bones', 'shadowcache', 'view', 'vehview', 'hud', 'vehhud', 'audio', 'vehaudio', 'smileview', 'groeneview', 'drekview', 'leaderview', 'net', 'networld', 'wheel', 'touch', 'game'];
 const code = files.map((f) => read(`src/${f}.js`));
 const data = `(globalThis.RH = globalThis.RH || {}).LAYOUTS = ${JSON.stringify(layouts).replace(/</g, '\\u003c')};\nglobalThis.RH.LAYOUT = globalThis.RH.LAYOUTS.roundhouse;\nglobalThis.RH.LOGO_URL = 'data:image/png;base64,${fs.readFileSync(path.join(root, 'assets/kp.png')).toString('base64')}';\nglobalThis.RH.WOLF_URL = '${dataUrl('assets/wolf.png')}';\nglobalThis.RH.STAY_URL = '${stayFile ? dataUrl(stayFile) : ''}';`;
 // Between the parts a one-line script moves the loading bar on (the browser can paint between scripts).
 const step = (i, n, label) => `<script>globalThis.RH && RH.bootStep && RH.bootStep(${(0.1 + 0.5 * i / n).toFixed(3)}${label ? `, ${JSON.stringify(label)}` : ''})</script>`;
-const LABELS = { geom: 'Reading the rules', sim: 'Loading the rules', bot: 'Training the bots', art: 'Mixing the paint', world: 'Drawing the yard', beach: 'Drawing the beach', cinema: 'Drawing the cinema', basemap: 'Drawing the base', models: 'Carving the guns', body: 'Dressing the fighters', fx: 'Packing the sparks', audio: 'Tuning the sound', game: 'Almost there' };
+const LABELS = { geom: 'Reading the rules', sim: 'Loading the rules', bot: 'Training the bots', art: 'Mixing the paint', world: 'Drawing the yard', beach: 'Drawing the beach', cinema: 'Drawing the cinema', plumb: 'Hanging the bob', basemap: 'Drawing the base', models: 'Carving the guns', body: 'Dressing the fighters', fx: 'Packing the sparks', audio: 'Tuning the sound', game: 'Almost there' };
 const scripts = [`<script>\n${data}</script>`, step(0, 1, 'Unpacking')].concat(code.map((s, i) => `<script>\n${s}</script>\n${step(i + 1, code.length, LABELS[files[i + 1]])}`)).join('\n');
 // The loading screen's own script, with the map stills, runs before anything else.
 const boot = `<script>\n(globalThis.RH = globalThis.RH || {}).LOAD_SHOTS = ${JSON.stringify(shots)};\n${read('src/boot.js')}</script>`;

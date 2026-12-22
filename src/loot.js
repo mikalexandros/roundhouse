@@ -8,7 +8,7 @@
   // ---------- painted faces ----------
 
   // Stay Connected's skin: the picture (assets/stay.jpg or .png, when the page was built with one)
-  // repeated over and over. Without it, a stand-in of staring eyes and the name.
+  // repeated over and over. Without it, a stand-in of staring eyes.
   let stayCanvas = null;
   function stayPattern() {
     if (stayCanvas) return stayCanvas;
@@ -34,12 +34,6 @@
       const cx = x * cell + cell / 2 + (y % 2 ? cell / 4 : 0), cy = y * cell + cell / 2;
       for (const ox of [-cell, 0, cell]) eyeball(g, ((cx + ox) % (n + cell)), cy, cell * 0.3, (x + y) % 3);
     }
-    g.save();
-    g.font = `800 ${cell * 0.2}px ${RH.STENCIL || 'sans-serif'}`;
-    g.fillStyle = '#ffde3a';
-    g.textAlign = 'center';
-    for (let y = 0; y < 4; y++) g.fillText('STAY CONNECTED', n / 2, y * cell + cell * 0.95);
-    g.restore();
     return stayCanvas;
   }
 
@@ -207,55 +201,171 @@
       return bake(list);
     }
 
-    // A skull about 2 across, facing +x, y up: cranium, brow, cheekbones, deep sockets, the nose
-    // hole, teeth; the jaw apart so it can move. holes: dark inlays for the sockets and nose.
-    // eyes: where a glow sits in each socket. pivot: the jaw's hinge.
-    function skull() {
-      const g = new THREE.SphereGeometry(1, 44, 32);
-      const p = g.attributes.position;
-      for (let i = 0; i < p.count; i++) {
-        const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-        let X = x * 1.12, Y = y * 0.98, Z = z * 0.9;
-        const low = sm(-y, 0.05, 0.85), front = sm(x, -0.1, 0.85);
-        Z *= 1 - 0.3 * low * front;
-        X += 0.1 * sm(-y, 0.15, 0.7) * sm(x, 0.3, 0.9);
-        if (Y < -0.6) Y = -0.6 + (Y + 0.6) * 0.3;
-        X += 0.1 * gauss(x - 0.9, y - 0.22, z, 0.25, 0.12, 0.75);
-        for (const s of [-1, 1]) {
-          Z += s * 0.12 * gauss(x - 0.5, y + 0.3, z - s * 0.72, 0.25, 0.14, 0.2);
-          X -= 0.42 * gauss(x - 0.92, y - 0.02, z - s * 0.37, 0.2, 0.2, 0.19);
-          Z -= s * 0.09 * gauss(x - 0.2, y - 0.08, z - s * 0.88, 0.3, 0.25, 0.25);
+    // Skins a solid given as a distance field (f(x, y, z) < 0 inside) with a net of quads over a grid of size h, its
+    // normals from the field itself. lo and hi: the box to look in.
+    function carve(f, lo, hi, h) {
+      const nx = Math.ceil((hi[0] - lo[0]) / h) + 1, ny = Math.ceil((hi[1] - lo[1]) / h) + 1, nz = Math.ceil((hi[2] - lo[2]) / h) + 1;
+      const F = new Float32Array(nx * ny * nz), at = (i, j, k) => (k * ny + j) * nx + i;
+      for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) F[at(i, j, k)] = f(lo[0] + i * h, lo[1] + j * h, lo[2] + k * h);
+      const cell = new Int32Array(nx * ny * nz).fill(-1), P = [], N = [], U = [], idx = [];
+      for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+        let sx = 0, sy = 0, sz = 0, n = 0;
+        for (let e = 0; e < 12; e++) {
+          // The twelve edges: axis e >> 2, the other two corners from the low bits.
+          const ax = e >> 2, p = e & 1, q = (e >> 1) & 1;
+          const a = ax === 0 ? [0, p, q] : ax === 1 ? [p, 0, q] : [p, q, 0], b = a.slice(); b[ax] = 1;
+          const va = F[at(i + a[0], j + a[1], k + a[2])], vb = F[at(i + b[0], j + b[1], k + b[2])];
+          if (va < 0 === vb < 0) continue;
+          const t = va / (va - vb);
+          sx += a[0] + (b[0] - a[0]) * t; sy += a[1] + (b[1] - a[1]) * t; sz += a[2] + (b[2] - a[2]) * t; n++;
         }
-        X -= 0.3 * gauss(x - 0.98, y + 0.32, z, 0.12, 0.14, 0.09);
-        p.setXYZ(i, X, Y, Z);
+        if (!n) continue;
+        const x = lo[0] + (i + sx / n) * h, y = lo[1] + (j + sy / n) * h, z = lo[2] + (k + sz / n) * h, d = h * 0.4;
+        let gx = f(x + d, y, z) - f(x - d, y, z), gy = f(x, y + d, z) - f(x, y - d, z), gz = f(x, y, z + d) - f(x, y, z - d);
+        const l = Math.hypot(gx, gy, gz) || 1;
+        gx /= l; gy /= l; gz /= l;
+        cell[at(i, j, k)] = P.length / 3;
+        P.push(x, y, z); N.push(gx, gy, gz); U.push((x + z * 0.6) * 0.13 + 0.4, (y - z * 0.25) * 0.13 + 0.4);
       }
-      g.computeVertexNormals();
-      const teeth = [];
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 7 - 0.5) * 1.9, sharp = i === 1 || i === 6;
-        teeth.push([tooth(0.2, sharp), 0.84 * Math.cos(a) + 0.1, -0.66, 0.45 * Math.sin(a), 0, -a, Math.PI]);
+      const quad = (a, b, c, d, flip) => { if (flip) idx.push(a, c, b, a, d, c); else idx.push(a, b, c, a, c, d); };
+      for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+        const v = F[at(i, j, k)] < 0;
+        if (v !== F[at(i + 1, j, k)] < 0) quad(cell[at(i, j - 1, k - 1)], cell[at(i, j, k - 1)], cell[at(i, j, k)], cell[at(i, j - 1, k)], !v);
+        if (v !== F[at(i, j + 1, k)] < 0) quad(cell[at(i - 1, j, k - 1)], cell[at(i - 1, j, k)], cell[at(i, j, k)], cell[at(i, j, k - 1)], !v);
+        if (v !== F[at(i, j, k + 1)] < 0) quad(cell[at(i - 1, j - 1, k)], cell[at(i, j - 1, k)], cell[at(i, j, k)], cell[at(i - 1, j, k)], !v);
       }
-      const head = bake([[g], ...teeth]);
-      const holes = bake([
-        [new THREE.SphereGeometry(1, 12, 10), 0.66, 0.0, 0.37, 0, 0, 0, 0.1, 0.19, 0.17],
-        [new THREE.SphereGeometry(1, 12, 10), 0.66, 0.0, -0.37, 0, 0, 0, 0.1, 0.19, 0.17],
-        [new THREE.ConeGeometry(1, 1, 3), 0.86, -0.3, 0, 0, 0, Math.PI, 0.06, 0.2, 0.09],
-      ]);
-      const pivot = [-0.12, -0.36, 0];
-      const jaw = [
-        [-0.12, 0.0, -0.6], [-0.05, -0.36, -0.6], [0.3, -0.5, -0.5], [0.72, -0.5, -0.24], [0.86, -0.5, 0],
-        [0.72, -0.5, 0.24], [0.3, -0.5, 0.5], [-0.05, -0.36, 0.6], [-0.12, 0.0, 0.6],
-      ].map(([x, y, z]) => [x - pivot[0], y - pivot[1], z]);
-      const lower = [];
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 7 - 0.5) * 1.8;
-        lower.push([tooth(0.17, i === 1 || i === 6), 0.74 * Math.cos(a) + 0.06 - pivot[0], -0.38 - pivot[1], 0.4 * Math.sin(a), 0, -a, 0]);
-      }
-      const jawGeo = bake([[taper(jaw, (t) => 0.07 + 0.05 * Math.sin(t * Math.PI), 40, 8)], [new THREE.SphereGeometry(1, 10, 8), 0.95 - pivot[0], -0.5 - pivot[1], 0, 0, 0, 0, 0.1, 0.09, 0.14], ...lower]);
-      return { head, holes, jaw: jawGeo, eyes: [[0.7, 0.0, 0.37], [0.7, 0.0, -0.37]], pivot };
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+      g.setIndex(idx);
+      return g;
     }
 
-    boneKitCache = { THREE, merge, bake, longBone, vertebra, tooth, taper, skull };
+    // A human skull about 2 long, facing +x, y up, in its true proportions: the braincase widest well behind the ears, the
+    // brow, square sockets that slope down and out, the pear-shaped hole of the nose under its little bridge, cheekbones
+    // whose arches stand free of the temples, and two full rows of teeth. The jaw is apart so it can move.
+    // holes: what is dark (deep in the sockets and nose, and the seams of the braincase). eyes: where a glow sits in each
+    // socket. pivot: the jaw's hinge.
+    let skullCache = null;
+    function skull() {
+      if (skullCache) return skullCache;
+      // Distances: an ellipsoid, a round bar (its thickness may change along it), and soft ways to join and cut.
+      const egg = (x, y, z, cx, cy, cz, rx, ry, rz) => { const a = (x - cx) / rx, b = (y - cy) / ry, c = (z - cz) / rz, k = Math.sqrt(a * a + b * b + c * c), q = Math.sqrt((a * a) / (rx * rx) + (b * b) / (ry * ry) + (c * c) / (rz * rz)); return q < 1e-6 ? -Math.min(rx, ry, rz) : (k * (k - 1)) / q; };
+      const bar = (x, y, z, a, b, ra, rb) => {
+        const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = x - a[0], vy = y - a[1], vz = z - a[2];
+        const t = Math.min(1, Math.max(0, (vx * ux + vy * uy + vz * uz) / (ux * ux + uy * uy + uz * uz)));
+        return Math.hypot(vx - ux * t, vy - uy * t, vz - uz * t) - (ra + (rb - ra) * t);
+      };
+      const join = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
+      const cut = (a, b, k) => -join(-a, b, k);
+      const cranium = (x, y, z) => {
+        z = Math.abs(z);
+        let d = egg(x, y, z, -0.24, 0.34, 0, 0.92, 0.68, 0.7);
+        d = join(d, egg(x, y, z, 0.24, 0.36, 0, 0.6, 0.52, 0.56), 0.25);
+        d = join(d, egg(x, y, z, -0.42, 0.26, 0.2, 0.56, 0.5, 0.53), 0.2);
+        d = join(d, egg(x, y, z, -0.78, 0.08, 0, 0.42, 0.42, 0.48), 0.2);
+        d = join(d, egg(x, y, z, 0.0, -0.18, 0, 0.62, 0.24, 0.5), 0.2);
+        // The temples: hollowed behind the sockets, the line of the muscle above them.
+        d = cut(d, egg(x, y, z, 0.42, 0.06, 0.84, 0.3, 0.42, 0.27), 0.12);
+        // The face: a wedge down to the gums, the arch that carries the teeth.
+        d = join(d, egg(x, y, z, 0.52, -0.2, 0, 0.36, 0.42, 0.42), 0.14);
+        d = join(d, egg(x, y, z, 0.6, -0.5, 0, 0.33, 0.21, 0.34), 0.1);
+        // Brow: a ridge over each socket, meeting above the nose; the outer rim comes down to the cheekbone.
+        d = join(d, bar(x, y, z, [0.86, 0.16, 0.08], [0.72, 0.22, 0.46], 0.085, 0.075), 0.1);
+        d = join(d, bar(x, y, z, [0.72, 0.2, 0.47], [0.6, -0.1, 0.565], 0.07, 0.062), 0.07);
+        // Cheekbone and its arch, back to the ear, free of the temple.
+        d = join(d, egg(x, y, z, 0.62, -0.27, 0.46, 0.17, 0.13, 0.15), 0.1);
+        d = join(d, bar(x, y, z, [0.58, -0.22, 0.55], [0.26, -0.2, 0.73], 0.075, 0.048), 0.05);
+        d = join(d, bar(x, y, z, [0.26, -0.2, 0.73], [-0.12, -0.12, 0.66], 0.048, 0.055), 0.05);
+        // The knob behind the ear, the ridge the neck pulled on, the ear hole.
+        d = join(d, bar(x, y, z, [-0.26, -0.16, 0.56], [-0.2, -0.46, 0.5], 0.13, 0.07), 0.1);
+        d = join(d, bar(x, y, z, [-1.12, -0.02, 0], [-0.66, -0.12, 0.42], 0.05, 0.05), 0.14);
+        d = cut(d, egg(x, y, z, -0.12, -0.24, 0.66, 0.05, 0.05, 0.14), 0.04);
+        // Underneath it is flat, with the hole for the spine.
+        d = Math.max(d, -y - 0.42 - Math.max(0, x) * 0.75);
+        d = cut(d, egg(x, y, z, -0.42, -0.42, 0, 0.17, 0.2, 0.14), 0.06);
+        d = cut(d, egg(x, y, z, 0.42, -0.72, 0, 0.3, 0.2, 0.2), 0.08);
+        // Sockets: square-shouldered, turned a little outwards, running back to a point.
+        const ox = x - 0.86, oy = y + 0.03 + (z - 0.32) * 0.3, oz = z - 0.31 - (x - 0.86) * 0.22;
+        const w = 0.2 + Math.min(0, ox) * 0.2, hh = 0.175 + Math.min(0, ox) * 0.17;
+        const e = Math.pow(Math.pow(Math.abs(oy / Math.max(0.03, hh)), 2.7) + Math.pow(Math.abs(oz / Math.max(0.03, w)), 2.7), 1 / 2.7);
+        d = cut(d, Math.max((e - 1) * 0.15, -ox - 0.52), 0.045);
+        // Nose: the little bridge, and the hole under it, wide at the foot and split by a blade of bone.
+        d = join(d, bar(x, y, z, [0.86, 0.1, 0], [0.985, -0.14, 0], 0.062, 0.05), 0.05);
+        const ny = y + 0.33, nw = 0.125 - Math.max(0, ny) * 0.42 - Math.max(0, -ny - 0.06) * 0.7;
+        d = cut(d, Math.max(Math.abs(z - 0.012) - nw, ny - 0.18, -ny - 0.12, 0.48 - x), 0.03);
+        d = Math.min(d, Math.max(Math.abs(z) - 0.012, Math.abs(ny + 0.01) - 0.13, x - 0.76, 0.5 - x));
+        // Roots showing through the gums.
+        if (y < -0.44 && x > 0.3) { const a = Math.atan2(z, (x - 0.34) * 0.72); d -= 0.013 * Math.cos(a * 11.5) * sm(-y, 0.44, 0.58); }
+        return d;
+      };
+      const mandible = (x, y, z) => {
+        z = Math.abs(z);
+        // Body: from the chin round to the corner, then up the branch to the hinge and the prong before it.
+        let d = bar(x, y, z, [0.85, -0.93, 0], [0.74, -0.92, 0.2], 0.115, 0.105);
+        d = join(d, bar(x, y, z, [0.74, -0.92, 0.2], [0.42, -0.87, 0.41], 0.105, 0.095), 0.08);
+        d = join(d, bar(x, y, z, [0.42, -0.87, 0.41], [0.08, -0.78, 0.535], 0.095, 0.085), 0.08);
+        d = join(d, bar(x, y, z, [0.74, -0.8, 0.17], [0.4, -0.76, 0.35], 0.075, 0.07), 0.08);
+        d = join(d, bar(x, y, z, [0.8, -0.8, 0], [0.74, -0.8, 0.17], 0.075, 0.075), 0.08);
+        d = join(d, egg(x, y, z, 0.9, -0.98, 0.05, 0.075, 0.065, 0.1), 0.07);
+        const sx = x - 0.1 - (y + 0.5) * -0.12, branch = Math.max(Math.abs(sx) - 0.15, Math.abs(z - 0.555 - (y + 0.5) * 0.09) - 0.046, y + 0.34, -0.82 - y);
+        d = join(d, branch, 0.07);
+        d = join(d, bar(x, y, z, [0.02, -0.42, 0.57], [-0.02, -0.21, 0.575], 0.06, 0.06), 0.05);
+        d = join(d, bar(x, y, z, [0.2, -0.42, 0.56], [0.23, -0.24, 0.55], 0.055, 0.03), 0.05);
+        return d;
+      };
+      // Teeth along an arch: [how wide, how long, how deep] from the middle outwards. up: the upper row, hanging down.
+      const teeth = (rx, rz, x0, y, up) => {
+        const kinds = up ? [[0.105, 0.17, 0.05], [0.085, 0.155, 0.05], [0.085, 0.185, 0.065], [0.085, 0.14, 0.075], [0.085, 0.135, 0.08], [0.115, 0.13, 0.095], [0.11, 0.12, 0.09]]
+          : [[0.07, 0.15, 0.045], [0.075, 0.15, 0.045], [0.08, 0.165, 0.06], [0.085, 0.14, 0.07], [0.085, 0.135, 0.075], [0.115, 0.13, 0.09], [0.11, 0.12, 0.088]];
+        const list = [];
+        for (const s of [-1, 1]) {
+          let a = 0;
+          kinds.forEach(([w, h, dp], i) => {
+            const speed = (q) => Math.hypot(rx * Math.sin(q), rz * Math.cos(q));
+            const mid = a + w / 2 / speed(a + 0.05), x = x0 + rx * Math.cos(mid), z = s * rz * Math.sin(mid);
+            a = mid + w / 2 / speed(mid);
+            // A crown: narrow at the gum, full in the middle, worn off at the edge (the eye teeth keep their point).
+            const g = new THREE.CylinderGeometry(i === 2 ? 0.22 : 0.44, 0.33, 1, 10, 3), q = g.attributes.position;
+            for (let k = 0; k < q.count; k++) { const t = q.getY(k) + 0.5, b = 1 + 0.32 * Math.sin(Math.PI * Math.min(1, t * 1.25)); q.setX(k, q.getX(k) * b); q.setZ(k, q.getZ(k) * b); }
+            g.computeVertexNormals();
+            const out = Math.atan2(rx * Math.sin(mid) * s, rz * Math.cos(mid));
+            list.push([g, x, y + (up ? -h / 2 : h / 2), z, up ? Math.PI : 0, up ? out : -out, 0, dp * 1.55, h, w * 1.0]);
+          });
+        }
+        return list;
+      };
+      const pivot = [-0.02, -0.24, 0];
+      const head = bake([[carve(cranium, [-1.3, -0.8, -0.86], [1.12, 1.12, 0.86], 0.056)], ...teeth(0.5, 0.33, 0.37, -0.63, true)]);
+      const low = bake([[carve(mandible, [-0.16, -1.14, -0.72], [1.06, -0.1, 0.72], 0.05)], ...teeth(0.47, 0.31, 0.36, -0.795, false)]);
+      low.translate(-pivot[0], -pivot[1], -pivot[2]);
+      // Seams of the braincase: across behind the brow, along the crown, and forking down at the back.
+      const seam = (pts, amp) => {
+        const line = new THREE.CatmullRomCurve3(pts.map((q) => V(q[0], q[1], q[2]))), out = [], n = Math.round(line.getLength() / 0.035);
+        for (let i = 0; i <= n; i++) {
+          const c = line.getPointAt(i / n), t = line.getTangentAt(i / n), w = Math.sin(i * 2.4) * amp + Math.sin(i * 5.3) * amp * 0.5;
+          const nrm = V(c.x + 0.24, c.y - 0.34, c.z).normalize(), side = nrm.clone().cross(t);
+          c.addScaledVector(side, w);
+          // Drop it onto the bone.
+          for (let k = 0; k < 6; k++) c.addScaledVector(nrm, -cranium(c.x, c.y, c.z) * 0.9);
+          out.push(c.addScaledVector(nrm, -0.002));
+        }
+        return [new THREE.TubeGeometry(new THREE.CatmullRomCurve3(out), n * 2, 0.0048, 4)];
+      };
+      const holes = bake([
+        [new THREE.SphereGeometry(1, 14, 10), 0.5, -0.03, 0.25, 0, 0, 0, 0.09, 0.15, 0.155],
+        [new THREE.SphereGeometry(1, 14, 10), 0.5, -0.03, -0.25, 0, 0, 0, 0.09, 0.15, 0.155],
+        [new THREE.SphereGeometry(1, 10, 8), 0.53, -0.35, 0.05, 0.3, 0, 0, 0.04, 0.13, 0.05],
+        [new THREE.SphereGeometry(1, 10, 8), 0.53, -0.35, -0.05, -0.3, 0, 0, 0.04, 0.13, 0.05],
+        seam([[0.26, 0.2, 0.62], [0.2, 0.62, 0.45], [0.12, 0.9, 0], [0.2, 0.62, -0.45], [0.26, 0.2, -0.62]], 0.012),
+        seam([[0.12, 0.92, 0], [-0.3, 1.02, 0], [-0.78, 0.82, 0], [-1.0, 0.55, 0]], 0.014),
+        seam([[-0.46, 0.04, 0.72], [-0.8, 0.3, 0.45], [-1.0, 0.55, 0], [-0.8, 0.3, -0.45], [-0.46, 0.04, -0.72]], 0.016),
+      ]);
+      return (skullCache = { head, holes, jaw: low, eyes: [[0.62, -0.03, 0.275], [0.62, -0.03, -0.275]], pivot });
+    }
+
+    boneKitCache = { THREE, carve, merge, bake, longBone, vertebra, tooth, taper, skull };
     return boneKitCache;
   }
 
@@ -638,12 +748,12 @@
 
       // ---- rear sight: the skull ----
       const SK = K.skull();
-      const skull = piece(-0.095, 0.112, 0, 5);
+      const skull = piece(-0.124, 0.117, 0, 5);
       const head = group(0, 0, 0, skull);
-      head.scale.setScalar(0.02);
+      head.scale.setScalar(0.022);
       mesh(SK.head, bone, head);
       mesh(SK.holes, hollow, head);
-      const eyes = SK.eyes.map((e) => mesh(new THREE.SphereGeometry(0.11, 10, 8), eyeMat, head, e[0], e[1], e[2]));
+      const eyes = SK.eyes.map((e) => mesh(new THREE.SphereGeometry(0.095, 12, 9), eyeMat, head, e[0], e[1], e[2]));
       const jaw = group(SK.pivot[0], SK.pivot[1], 0, head);
       mesh(SK.jaw, bone, jaw);
 
@@ -665,7 +775,7 @@
       let who, lastShot = null, chatter = 0, t = 0, flash = 0, lastDraw = null, fid = null, fidT = 4 + Math.random() * 3, wasEmpty = false;
       g.userData.muzzle = 0.45;
       g.userData.height = 0.062;
-      g.userData.sight = 0.13;
+      g.userData.sight = 0.139;
       g.userData.tick = (dt, st) => {
         if (st.who !== who) { who = st.who; lastShot = null; lastDraw = st.again ? 9 : null; }
         t += dt;
@@ -1273,90 +1383,233 @@
     // bristles when it howls. Three cells on top, one per howl.
     function yaraskyeet() {
       const navy = L.paint('#13305a', '#3a3f48', 0.36, 0x02060e), deep = L.paint('#0c1d38', '#33373e', 0.4, 0x01030a);
-      const ice = L.paint('#4cc4ec', '#55606a', 0.34, 0x06202c), pale = L.paint('#c4d4ec', '#55606a', 0.38, 0x0c1218), snow = L.paint('#f2f6fc', '#606870', 0.4, 0x101418);
-      // Body: a tapered barrel and receiver.
-      tube(0.05, 0.3, navy, 0.17, 0.06, 0, 0.044, 8);
+      const ice = L.paint('#4cc4ec', '#55606a', 0.34, 0x06202c), pale = L.paint('#c4d4ec', '#93a3ba', 0.38, 0x0c1218), snow = L.paint('#f2f6fc', '#c3cedb', 0.4, 0x101418);
+      const nosePad = L.paint('#0a1426', '#33373e', 0.16, 0x010204), tongue = L.paint('#2a5f96', '#33373e', 0.3, 0x04101c), tusk = L.plain(0xf4f0e2, 0.3, 0), claw = new THREE.MeshBasicMaterial({ color: 0x5fd8ff });
+      const V = (x, y, z) => new THREE.Vector3(x, y, z);
+      // Cut shapes: a solid through rings of points (all the same count, closed at both ends), every face flat, as if the
+      // logo had been folded out of plate.
+      const solid = (list) => {
+        const P = [], N = [], U = [], ab = V(0, 0, 0), ac = V(0, 0, 0), n = V(0, 0, 0), c = V(0, 0, 0);
+        const mid = (r) => r.reduce((q, p) => q.add(V(...p)), V(0, 0, 0)).multiplyScalar(1 / r.length);
+        const face = (p, q, r, o) => {
+          p = V(...p); q = V(...q); r = V(...r);
+          n.crossVectors(ab.subVectors(q, p), ac.subVectors(r, p));
+          if (n.lengthSq() < 1e-16) return;
+          n.normalize();
+          c.copy(p).add(q).add(r).multiplyScalar(1 / 3).sub(o);
+          if (n.dot(c) < 0) { const t = q; q = r; r = t; n.negate(); }
+          const top = Math.abs(n.y) > 0.7;
+          for (const v of [p, q, r]) { P.push(v.x, v.y, v.z); N.push(n.x, n.y, n.z); U.push(v.x / T, (top ? v.z : v.y) / T); }
+        };
+        for (const rings of list) {
+          const m = rings.map(mid);
+          for (let k = 0; k < rings.length - 1; k++) for (let i = 0; i < rings[k].length; i++) {
+            const j = (i + 1) % rings[k].length, o = m[k].clone().add(m[k + 1]).multiplyScalar(0.5);
+            face(rings[k][i], rings[k][j], rings[k + 1][i], o); face(rings[k][j], rings[k + 1][j], rings[k + 1][i], o);
+          }
+          for (const [k, q] of [[0, 1], [rings.length - 1, rings.length - 2]]) for (let i = 0; i < rings[k].length; i++) face(m[k].toArray(), rings[k][i], rings[k][(i + 1) % rings[k].length], m[q]);
+        }
+        const g2 = new THREE.BufferGeometry();
+        g2.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+        g2.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+        g2.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+        return g2;
+      };
+      // A ring across the head at x: top, the points down one side as [y, z], bottom; the other side mirrors it.
+      const across = (x, top, side, bottom) => [[x, top, 0], ...side.map(([y, z]) => [x, y, z]), [x, bottom, 0], ...side.slice().reverse().map(([y, z]) => [x, y, -z])];
+      // A blade of fur: from p along d (it bends by b on the way), w wide along sd, th thick.
+      const blade = (p, d, sd, len, w, th, b) => {
+        const D = V(...d).normalize(), S = V(...sd).normalize(), Q = D.clone().cross(S).normalize(), B = b ? V(...b) : V(0, 0, 0);
+        return [[0, 0.62, 0.8], [0.3, 1, 1], [0.68, 0.6, 0.7], [1, 0.03, 0.05]].map(([t, kw, kt]) => {
+          const c = V(...p).addScaledVector(D, t * len).addScaledVector(B, t * t);
+          return [c.clone().addScaledVector(S, w * kw), c.clone().addScaledVector(Q, th * kt), c.clone().addScaledVector(S, -w * kw), c.clone().addScaledVector(Q, -th * kt)].map((v) => v.toArray());
+        });
+      };
+
+      // ---- body: the barrel in its collars, the receiver under its armour ----
+      tube(0.05, 0.278, navy, 0.181, 0.06, 0, 0.044, 8);
+      for (const [x, r, w, m] of [[0.0555, 0.056, 0.02, deep], [0.0555, 0.0575, 0.006, ice], [0.158, 0.0525, 0.02, deep], [0.158, 0.054, 0.006, chrome], [0.262, 0.0505, 0.03, deep], [0.262, 0.0525, 0.006, ice], [0.279, 0.0525, 0.005, chrome]]) tube(r, w, m, x, 0.06, 0, r, 8);
       box(0.2, 0.074, 0.074, navy, -0.005, 0.045, 0);
+      // Plates over the flanks with a dark gap round them; a keel under the barrel; a cap on the back.
+      const lerpTo = (v, c, k) => v + (c - v) * k;
+      const slab = (pts, z0, z1, m) => put(solid([[pts.map(([x, y]) => [x, y, z0]), pts.map(([x, y]) => [lerpTo(x, 0.0, 0.03), lerpTo(y, 0.045, 0.05), z1])]]), m, 0, 0, 0);
+      for (const q of [-1, 1]) {
+        slab([[-0.106, 0.014], [-0.106, 0.07], [-0.096, 0.078], [0.03, 0.078], [0.03, 0.07], [0.052, 0.07], [0.07, 0.054], [0.07, 0.02], [0.06, 0.014]], q * 0.034, q * 0.0395, deep);
+        slab([[-0.102, 0.02], [-0.102, 0.068], [-0.094, 0.075], [-0.058, 0.075], [-0.066, 0.045], [-0.058, 0.018], [-0.098, 0.018]], q * 0.038, q * 0.0435, navy);
+        slab([[0.038, 0.075], [0.026, 0.075], [0.046, 0.045], [0.034, 0.018], [0.057, 0.018], [0.066, 0.023], [0.066, 0.052], [0.05, 0.066], [0.038, 0.066]], q * 0.038, q * 0.0435, navy);
+        for (const [x, y] of [[-0.09, 0.066], [-0.09, 0.027], [0.056, 0.027], [0.055, 0.05]]) put(new THREE.CylinderGeometry(0.0034, 0.0034, 0.003, 6), chrome, x, y, q * 0.0435, Math.PI / 2, 0, 0);
+        // Three claw marks torn through the barrel's jacket, cold light showing in them.
+        for (let i = 0; i < 3; i++) {
+          const x = 0.088 + i * 0.017, cut = blade([x + 0.012, 0.083, q * 0.0445], [-0.42, -1, q * -0.05], [1, -0.42, 0], 0.05 - Math.abs(i - 1) * 0.008, 0.0038, 0.0045, [0.006, 0, q * -0.002]);
+          put(solid([cut]), deep, 0, 0, q * 0.0004);
+          put(solid([blade([x + 0.0105, 0.0795, q * 0.0475], [-0.42, -1, q * -0.05], [1, -0.42, 0], 0.04 - Math.abs(i - 1) * 0.007, 0.0016, 0.003, [0.005, 0, q * -0.002])]), claw, 0, 0, 0);
+        }
+        // Hoses from the cells into the collar behind the head.
+        put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0.212, 0.108, q * 0.006), V(0.232, 0.116, q * 0.014), V(0.254, 0.108, q * 0.024), V(0.268, 0.094, q * 0.03)]), 18, 0.0038, 8), rubber, 0, 0, 0);
+      }
+      box(0.018, 0.066, 0.066, deep, -0.112, 0.045, 0);
+      tube(0.022, 0.012, chrome, -0.122, 0.045, 0, 0.019, 24);
+      tube(0.012, 0.014, deep, -0.123, 0.045, 0, 0.012, 24);
+      put(solid([[[[0.06, 0.02, 0.028], [0.06, 0.02, -0.028], [0.05, 0.008, -0.02], [0.05, 0.008, 0.02]], [[0.235, 0.024, 0.022], [0.235, 0.024, -0.022], [0.245, 0.014, -0.012], [0.245, 0.014, 0.012]]]]), deep, 0, 0, 0);
+      // The pump: ribbed, under the barrel.
+      box(0.1, 0.026, 0.05, navy, 0.165, 0.0, 0);
+      for (let i = 0; i < 6; i++) box(0.008, 0.03, 0.054, i % 5 ? deep : ice, 0.125 + i * 0.016, -0.001, 0);
+      // Top plate, slotted.
       box(0.18, 0.012, 0.078, ice, -0.005, 0.085, 0);
+      box(0.186, 0.005, 0.082, deep, -0.005, 0.079, 0);
+      for (let i = 0; i < 4; i++) box(0.005, 0.004, 0.05, deep, -0.066 + i * 0.013, 0.0905, 0);
+      // Grip: swell and finger grooves, an ice foot.
       box(0.05, 0.13, 0.046, rubber, -0.035, -0.04, 0, -0.22);
+      for (let i = 0; i < 4; i++) { const k = -0.012 - i * 0.022; box(0.012, 0.013, 0.042, rubber, -0.035 + 0.026 + k * 0.22 + 0.006, -0.01 + k, 0, -0.22); }
+      for (const q of [-1, 1]) box(0.034, 0.086, 0.004, deep, -0.036, -0.044, q * 0.0235, -0.22);
       box(0.054, 0.014, 0.05, ice, -0.05, -0.104, 0, -0.22);
+      box(0.05, 0.005, 0.046, deep, -0.0478, -0.0945, 0, -0.22);
       put(new THREE.TorusGeometry(0.026, 0.004, 12, 28, Math.PI), chrome, 0.028, 0.0, 0, 0, 0, Math.PI);
       const trig = box(0.006, 0.024, 0.007, chrome, 0.024, -0.004, 0, 0.3);
-      box(0.012, 0.016, 0.006, iron, -0.085, 0.1, 0);
-      // Cells: lit while there is a howl in them.
+      // Rear sight: a notch between two posts.
+      box(0.014, 0.008, 0.026, iron, -0.085, 0.095, 0);
+      for (const q of [-1, 1]) box(0.012, 0.014, 0.006, iron, -0.085, 0.104, q * 0.009);
+      // Cells: lit while there is a howl in them. A rod of light in a glass tube, held in a cradle.
+      const glass = new THREE.MeshStandardMaterial({ color: 0xbfe8ff, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.26, envMap: L.env, envMapIntensity: 1.5, depthWrite: false });
+      box(0.2, 0.012, 0.022, deep, 0.125, 0.0965, 0);
       const cells = [];
       for (let i = 0; i < 3; i++) {
-        const m = new THREE.MeshBasicMaterial({ color: 0x5fd8ff });
-        tube(0.012, 0.05, m, 0.06 + i * 0.065, 0.105, 0, undefined, 10);
-        tube(0.015, 0.008, chrome, 0.033 + i * 0.065, 0.105, 0, undefined, 10);
-        tube(0.015, 0.008, chrome, 0.087 + i * 0.065, 0.105, 0, undefined, 10);
+        const m = new THREE.MeshBasicMaterial({ color: 0x5fd8ff }), x = 0.06 + i * 0.065;
+        tube(0.0085, 0.05, m, x, 0.107, 0, undefined, 10);
+        const gl = tube(0.0128, 0.046, glass, x, 0.107, 0, undefined, 12);
+        gl.userData.noFinish = true;
+        for (const q of [-1, 1]) {
+          tube(0.0155, 0.008, chrome, x + q * 0.027, 0.107, 0, undefined, 10);
+          tube(0.0135, 0.004, deep, x + q * 0.0215, 0.107, 0, undefined, 10);
+        }
+        for (const q of [-1, 1]) box(0.044, 0.003, 0.003, chrome, x, 0.1005, q * 0.0125);
         cells.push(m);
       }
-      // Wolf medallions on the receiver.
+      // Wolf medallions on the receiver: struck like a coin. A turned rim with cut notches, the mark standing out of the enamel.
       const face = new THREE.MeshBasicMaterial({ map: kit.texture(wolfBadge()), transparent: true, alphaTest: 0.4 });
-      for (const s of [-1, 1]) {
-        const holder = group(-0.01, 0.045, s * 0.038);
-        holder.rotation.y = s > 0 ? 0 : Math.PI;
-        put(new THREE.CylinderGeometry(0.045, 0.045, 0.006, 48), chrome, 0, 0, -0.002, Math.PI / 2, 0, 0, holder);
+      const mark = new THREE.MeshBasicMaterial({ map: kit.texture(wolf()), transparent: true, alphaTest: 0.5 });
+      const shade = new THREE.MeshBasicMaterial({ map: kit.texture(wolf()), color: 0x0a1c36, alphaTest: 0.5 });
+      const rim = new THREE.LatheGeometry([[0.0385, 0], [0.0385, 0.0052], [0.0402, 0.0064], [0.0436, 0.0064], [0.0462, 0.0042], [0.0475, 0]].map(([r, y]) => new THREE.Vector2(r, y)), 56);
+      for (const q of [-1, 1]) {
+        const holder = group(-0.01, 0.045, q * 0.0425);
+        holder.rotation.y = q > 0 ? 0 : Math.PI;
+        put(new THREE.CylinderGeometry(0.0475, 0.0475, 0.006, 48), chrome, 0, 0, -0.003, Math.PI / 2, 0, 0, holder);
+        put(rim, chrome, 0, 0, 0, Math.PI / 2, 0, 0, holder);
+        for (let i = 0; i < 24; i++) { const w = (i / 24) * TAU; box(0.0016, 0.004, 0.003, deep, Math.cos(w) * 0.0442, Math.sin(w) * 0.0442, 0.0058, w - Math.PI / 2, holder); }
         put(new THREE.CircleGeometry(0.041, 48), face, 0, 0, 0.0015, 0, 0, 0, holder);
+        const wolfGeo = new THREE.PlaneGeometry(0.041 * 148 / 128, 0.041 * 204 / 128);
+        for (let i = 0; i < 4; i++) put(wolfGeo, i < 3 ? shade : mark, 0, -0.0002, 0.0023 + i * 0.0008, 0, 0, 0, holder);
       }
-      // The head.
+
+      // ---- the head ----
       const head = group(0.33, 0.06, 0);
-      const angular = (r1, r2, h, m, x, y, z, parent) => { const mesh = put(new THREE.CylinderGeometry(r2, r1, h, 4), m, x, y, z, 0, 0, -Math.PI / 2, parent); mesh.rotation.x = Math.PI / 4; return mesh; };
-      // Skull and cheeks.
-      const skull = put(new THREE.IcosahedronGeometry(0.07, 0), navy, 0, 0.004, 0, 0, 0, 0, head);
-      skull.scale.set(1.05, 0.85, 0.95);
-      for (const s of [-1, 1]) {
-        const cheek = put(new THREE.IcosahedronGeometry(0.034, 0), pale, 0.04, -0.018, s * 0.04, 0, 0, 0, head);
-        cheek.scale.set(1.3, 0.8, 0.7);
-      }
-      const brow = put(new THREE.IcosahedronGeometry(0.04, 0), snow, 0.04, 0.03, 0, 0, 0, 0, head);
-      brow.scale.set(1.5, 0.45, 1.05);
-      // Eyes under an angry brow line.
+      // Skull: folded plate, fullest at the cheeks.
+      put(solid([[
+        across(-0.066, 0.036, [[0.028, 0.026], [0.002, 0.04], [-0.03, 0.03]], -0.038),
+        across(-0.03, 0.058, [[0.049, 0.033], [0.008, 0.06], [-0.034, 0.044]], -0.05),
+        across(0.012, 0.056, [[0.047, 0.033], [0.008, 0.058], [-0.034, 0.043]], -0.047),
+        across(0.05, 0.037, [[0.031, 0.026], [0.003, 0.043], [-0.027, 0.032]], -0.036),
+        across(0.07, 0.026, [[0.022, 0.016], [0.002, 0.026], [-0.016, 0.022]], -0.022),
+      ]]), navy, 0, 0, 0, 0, 0, 0, head);
+      // The white mask of the logo: from a point between the ears, wide over the brows, down into the bridge of the nose.
+      const mask = [[-0.036, 0.0605, 0], [-0.004, 0.0585, 0.014], [0.022, 0.0515, 0.0315], [0.046, 0.039, 0.0345], [0.056, 0.0335, 0.019], [0.074, 0.0285, 0.0125], [0.084, 0.0275, 0]];
+      const full = mask.concat(mask.slice(1, -1).reverse().map(([x, y, z]) => [x, y, -z]));
+      put(solid([[full.map(([x, y, z]) => [x, y - 0.012, z * 0.96]), full.map(([x, y, z]) => [x, y + 0.0016, z]), full.map(([x, y, z]) => [x * 0.93 + 0.0015, y + 0.0036 + (z ? 0 : 0.002), z * 0.86])]]), snow, 0, 0, 0, 0, 0, 0, head);
+      // Eyes: slanted, narrow and lit, deep under a hard brow. at() puts [out, up, forward] on the front of the face.
       const eyeMat = new THREE.MeshBasicMaterial({ color: 0x5fd8ff });
       const eyes = [];
-      for (const s of [-1, 1]) {
-        eyes.push(put(new THREE.SphereGeometry(0.0095, 16, 12), eyeMat, 0.06, 0.016, s * 0.028, 0, 0, 0, head));
-        box(0.03, 0.008, 0.014, deep, 0.062, 0.03, s * 0.028, s * 0.0, head).rotation.x = s * 0.45;
+      for (const q of [-1, 1]) {
+        const O = V(0.0655, 0.0135, q * 0.0285), F = V(0.8, 0.1, q * 0.6).normalize(), O2 = V(-0.6, 0.0, q * 0.8).normalize(), Up = V(0, 1, 0).addScaledVector(F, -F.y).normalize();
+        const at = (u, v, w, c) => (c ? V(0, 0, 0) : O.clone()).addScaledVector(O2, u).addScaledVector(Up, v).addScaledVector(F, w).toArray();
+        const ringOf = (pts, w, k, c) => pts.map(([u, v]) => at(u * k, v * k, w, c));
+        const socket = [[-0.019, -0.011], [-0.012, 0.006], [0.004, 0.013], [0.023, 0.0155], [0.017, 0.0], [0.004, -0.0095]];
+        put(solid([[ringOf(socket, -0.014, 1.02), ringOf(socket, 0.0, 1), ringOf(socket, 0.0015, 0.8)]]), deep, 0, 0, 0, 0, 0, 0, head);
+        const slit = [[-0.0125, -0.0066], [-0.004, 0.0012], [0.0045, 0.0052], [0.0165, 0.0094], [0.0105, 0.0005], [0.002, -0.0046]];
+        const e = group(O.x, O.y, O.z, head);
+        put(solid([[ringOf(slit, -0.002, 1, true), ringOf(slit, 0.003, 1, true), ringOf(slit, 0.0052, 0.66, true)]]), eyeMat, 0, 0, 0, 0, 0, 0, e);
+        eyes.push(e);
+        // The brow comes down over it towards the nose.
+        const brow = [[-0.019, -0.0005], [-0.017, 0.0065], [0.004, 0.016], [0.0225, 0.0208], [0.0205, 0.0145], [0.004, 0.0085]];
+        put(solid([[ringOf(brow, -0.008, 1), ringOf(brow, 0.0085, 1), ringOf([[-0.0175, 0.0035], [-0.0165, 0.006], [0.004, 0.0144], [0.021, 0.0194], [0.0202, 0.0165], [0.004, 0.0115]], 0.0105, 1)]]), deep, 0, 0, 0, 0, 0, 0, head);
+      }
+      // Cheeks: the ragged ruff, laid in blades from the corner of the mouth back.
+      for (const q of [-1, 1]) {
+        const fur = (rows) => solid(rows.map(([x, y, z, dx, dy, dz, len, w]) => blade([x, y, q * z], [dx, dy, q * dz], [0.25, 1, 0], len, w, 0.006, [-0.004, 0.0, q * 0.004])));
+        put(fur([[0.066, -0.004, 0.028, -0.86, -0.05, 0.5, 0.058, 0.0125], [0.064, -0.016, 0.026, -0.82, -0.32, 0.42, 0.06, 0.0125], [0.058, -0.026, 0.02, -0.74, -0.62, 0.32, 0.054, 0.011]]), pale, 0, 0, 0, 0, 0, 0, head);
+        put(fur([[0.04, 0.003, 0.043, -0.88, 0.02, 0.44, 0.056, 0.0135], [0.038, -0.013, 0.043, -0.84, -0.24, 0.4, 0.06, 0.0135], [0.034, -0.029, 0.037, -0.76, -0.52, 0.34, 0.058, 0.0125], [0.03, -0.04, 0.022, -0.66, -0.76, 0.22, 0.05, 0.011]]), ice, 0, 0, 0, 0, 0, 0, head);
       }
       // Jaws pivot just behind the cheeks.
       const upper = group(0.05, 0.0, 0, head);
-      angular(0.04, 0.018, 0.12, snow, 0.06, 0.006, 0, upper).scale.set(1, 1, 0.75);
-      put(new THREE.SphereGeometry(0.014, 16, 12), deep, 0.122, 0.012, 0, 0, 0, 0, upper);
+      put(solid([[
+        across(0.0, 0.034, [[0.029, 0.014], [0.007, 0.03], [-0.012, 0.029]], -0.011),
+        across(0.034, 0.0295, [[0.025, 0.0115], [0.0055, 0.0235], [-0.0125, 0.0225]], -0.012),
+        across(0.08, 0.0245, [[0.0205, 0.0098], [0.0045, 0.0185], [-0.0125, 0.0168]], -0.0125),
+        across(0.108, 0.0225, [[0.0185, 0.0098], [0.0045, 0.0162], [-0.011, 0.0132]], -0.0115),
+        across(0.12, 0.016, [[0.013, 0.0065], [0.002, 0.0108], [-0.0085, 0.0085]], -0.0095),
+      ]]), snow, 0, 0, 0, 0, 0, 0, upper);
+      for (const q of [-1, 1]) {
+        // The grey of the lip, a crease above it, whisker pits.
+        const lip = (x0, x1, y0, y1, za, zb, d) => [[x0, y0, q * (za + d)], [x1, y0, q * (zb + d)], [x1 - 0.004, y1, q * (zb + d * 1.1)], [x0 + 0.01, y1, q * (za + d)]];
+        put(solid([[lip(0.004, 0.104, -0.0132, -0.002, 0.024, 0.0115, 0), lip(0.004, 0.104, -0.0132, -0.002, 0.029, 0.0152, 0.0012)]]), pale, 0, 0, 0, 0, 0, 0, upper);
+        for (let i = 0; i < 5; i++) put(new THREE.SphereGeometry(0.0012, 8, 6), deep, 0.066 + (i % 3) * 0.012, 0.0005 - (i > 2 ? 0.0045 : 0), q * (0.0208 - (i % 3) * 0.0011), 0, 0, 0, upper);
+      }
+      // Nose: a cut pad with its nostrils.
+      put(solid([[
+        across(0.104, 0.0252, [[0.0218, 0.009], [0.012, 0.0125], [0.004, 0.006]], 0.0025),
+        across(0.12, 0.0262, [[0.0232, 0.0105], [0.013, 0.0142], [0.004, 0.0075]], 0.0008),
+        across(0.1305, 0.0215, [[0.0195, 0.0075], [0.0125, 0.01], [0.0055, 0.0048]], 0.003),
+      ]]), nosePad, 0, 0, 0, 0, 0, 0, upper);
+      for (const q of [-1, 1]) { const m = put(new THREE.SphereGeometry(0.003, 12, 8), iron, 0.1288, 0.0118, q * 0.0062, 0, 0, 0, upper); m.scale.set(0.7, 0.8, 1.1); }
       const lower = group(0.05, -0.012, 0, head);
-      angular(0.03, 0.014, 0.1, pale, 0.05, -0.008, 0, lower).scale.set(1, 0.7, 0.7);
-      for (let i = 0; i < 4; i++) {
-        for (const s of [-1, 1]) {
-          put(new THREE.ConeGeometry(0.004, 0.016, 5), snow, 0.03 + i * 0.022, -0.012, s * (0.018 - i * 0.003), Math.PI, 0, 0, upper);
-          put(new THREE.ConeGeometry(0.0035, 0.012, 5), snow, 0.03 + i * 0.02, 0.003, s * (0.014 - i * 0.002), 0, 0, 0, lower);
+      put(solid([[
+        across(0.0, 0.002, [[0.003, 0.0235], [-0.008, 0.026], [-0.017, 0.016]], -0.019),
+        across(0.045, 0.0, [[0.002, 0.0175], [-0.007, 0.019], [-0.015, 0.012]], -0.017),
+        across(0.088, 0.001, [[0.003, 0.0115], [-0.005, 0.0132], [-0.013, 0.0085]], -0.0145),
+        across(0.103, 0.0, [[0.001, 0.007], [-0.004, 0.0082], [-0.0095, 0.005]], -0.011),
+      ]]), pale, 0, 0, 0, 0, 0, 0, lower);
+      put(solid([blade([0.0, 0.0035, 0], [1, 0.0, 0], [0, 0, 1], 0.092, 0.011, 0.0035, [0, 0.003, 0])]), tongue, 0, 0, 0, 0, 0, 0, lower);
+      for (const q of [-1, 1]) put(solid([blade([0.03, -0.014, q * 0.014], [-0.8, -0.5, q * 0.2], [0.4, -0.6, 0], 0.045, 0.009, 0.005)]), snow, 0, 0, 0, 0, 0, 0, lower);
+      // Teeth: four long eye teeth that curve back, a rank of small ones in front, shearing teeth behind.
+      const fang = (h, r) => { const c = new THREE.ConeGeometry(r, h, 7, 4), q = c.attributes.position; for (let i = 0; i < q.count; i++) { const t = q.getY(i) / h + 0.5; q.setX(i, q.getX(i) - t * t * h * 0.22); } c.computeVertexNormals(); return c; };
+      const long = fang(0.027, 0.0046), lowLong = fang(0.022, 0.0042), small = fang(0.009, 0.0022), shear = fang(0.012, 0.0036);
+      for (const q of [-1, 1]) {
+        put(long, tusk, 0.097, -0.024, q * 0.0122, Math.PI, 0, 0, upper);
+        put(lowLong, tusk, 0.09, 0.0115, q * 0.0085, 0, 0, 0, lower);
+        for (let i = 0; i < 3; i++) put(small, tusk, 0.112 + (2 - i) * 0.0022, -0.0145, q * (0.0018 + i * 0.0032), Math.PI, 0, 0, upper);
+        for (let i = 0; i < 4; i++) {
+          put(shear, tusk, 0.076 - i * 0.0165, -0.0165, q * (0.0158 + i * 0.0021), Math.PI, 0, 0, upper);
+          put(shear, tusk, 0.07 - i * 0.0165, 0.007, q * (0.0128 + i * 0.0021), 0, 0, 0, lower);
         }
       }
       // The core of light inside the mouth.
       const coreMat = new THREE.MeshBasicMaterial({ color: 0x9ae8ff, transparent: true, opacity: 0.95 });
       const core = put(new THREE.SphereGeometry(0.03, 24, 18), coreMat, 0.08, -0.004, 0, 0, 0, 0, head);
-      // Ears: navy with a pale inside, hinged at the base.
+      // Ears: a thick navy rim round a hollow, ice inside, fur at the root; hinged at the base.
       const ears = [];
-      for (const s of [-1, 1]) {
-        const ear = group(-0.012, 0.05, s * 0.032, head);
-        const shape = new THREE.Shape();
-        shape.moveTo(-0.025, 0); shape.lineTo(0.022, 0); shape.lineTo(-0.012, 0.075); shape.closePath();
-        const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 2 });
-        geo.translate(0, 0, -0.004);
-        put(geo, navy, 0, 0, 0, 0, 0, 0, ear);
-        const inside = new THREE.Shape();
-        inside.moveTo(-0.014, 0.008); inside.lineTo(0.01, 0.008); inside.lineTo(-0.008, 0.052); inside.closePath();
-        put(new THREE.ShapeGeometry(inside), ice, 0, 0, s * 0.0062, 0, s > 0 ? 0 : Math.PI, 0, ear);
-        ear.rotation.x = -s * 0.22;
-        ears.push({ ear, s, twitch: 0 });
+      const outline = (o, k) => { const c = [-0.005, 0.026], m = ([x, y]) => [c[0] + (x - c[0]) * k, c[1] + (y - c[1]) * k]; o.moveTo(...m([-0.026, -0.004])); o.quadraticCurveTo(...m([-0.034, 0.034]), ...m([-0.014, 0.08])); o.quadraticCurveTo(...m([0.014, 0.05]), ...m([0.024, -0.004])); o.closePath(); return o; };
+      const cup = outline(new THREE.Shape(), 1);
+      cup.holes.push(outline(new THREE.Path(), 0.66));
+      const ext = (sh, d, bv) => { const e = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: true, bevelThickness: bv, bevelSize: bv, bevelSegments: 2, curveSegments: 7 }); e.translate(0, 0, -d / 2); return e; };
+      const rimGeo = ext(cup, 0.009, 0.0022), wall = ext(outline(new THREE.Shape(), 0.8), 0.003, 0.0005), lining = ext(outline(new THREE.Shape(), 0.6), 0.0012, 0.0004);
+      for (const q of [-1, 1]) {
+        const ear = group(-0.012, 0.05, q * 0.032, head);
+        const shell = group(0, 0, 0, ear);
+        shell.rotation.y = -q * 0.3;
+        put(rimGeo, navy, 0, 0, 0, 0, 0, 0, shell);
+        put(wall, deep, 0, 0, -q * 0.0015, 0, 0, 0, shell);
+        put(lining, ice, 0, -0.002, q * 0.0016, 0, 0, 0, shell);
+        put(solid([blade([-0.012, 0.0, q * 0.004], [-0.1, 1, q * 0.12], [1, 0.1, 0], 0.034, 0.0055, 0.0026), blade([0.0, -0.001, q * 0.0045], [0.02, 1, q * 0.14], [1, 0, 0], 0.028, 0.005, 0.0026), blade([0.011, -0.002, q * 0.004], [0.14, 1, q * 0.12], [1, -0.1, 0], 0.02, 0.0045, 0.0024)]), snow, 0, 0, 0, 0, 0, 0, shell);
+        ear.rotation.x = -q * 0.22;
+        ears.push({ ear, s: q, twitch: 0 });
       }
-      // Mane: tufts round the back of the head.
+      // Mane: two ranks of blades round the back of the head, longest under the jaw.
       const mane = group(-0.04, 0.0, 0, head);
       const tufts = [];
-      for (let i = 0; i < 14; i++) {
-        const a = (i / 14) * TAU;
-        const tuft = group(0, Math.cos(a) * 0.055, Math.sin(a) * 0.06, mane);
+      for (let i = 0; i < 28; i++) {
+        const back = i > 13, a = ((i % 14) / 14 + (back ? 0.5 / 14 : 0)) * TAU, down = 0.5 - 0.5 * Math.cos(a), len = (back ? 0.066 : 0.058) + down * 0.018 + ((i * 7) % 5) * 0.002;
+        const tuft = group(back ? -0.016 : 0, Math.cos(a) * 0.05, Math.sin(a) * 0.056, mane);
         tuft.rotation.x = -a;
-        const c = put(new THREE.ConeGeometry(0.014, 0.06, 4), i % 2 ? pale : ice, -0.018, 0.022, 0, 0, 0, 0.95, tuft);
+        const c = put(solid([blade([0, -0.03, 0], [0, 1, 0], [0, 0, 1], len, 0.0135, 0.0065, [-0.008, 0, 0])]), back ? navy : i % 2 ? pale : ice, -0.018, 0.018, 0, 0, 0, 0.95, tuft);
         tufts.push({ tuft, c, a });
       }
       const mk = spring(14, 0.35), kick = spring(18, 0.45);
@@ -1400,7 +1653,8 @@
         head.rotation.z = kick.x * 0.08 + Math.sin(t * 40) * 0.01 * charge;
         const glow = ready < 1 ? 0.25 + ready * 0.5 : 0.85 + charge * 0.15;
         eyeMat.color.setRGB(0.37 * glow + charge * 0.5, 0.85 * glow + charge * 0.15, glow);
-        for (const e of eyes) e.scale.setScalar(1 + charge * 0.4 + flare * 0.6);
+        for (const e of eyes) e.scale.setScalar(1 + charge * 0.12 + flare * 0.2);
+        claw.color.copy(eyeMat.color).multiplyScalar(0.35 + charge * 0.65);
         trig.rotation.z = 0.3 - Math.min(1, charge * 2) * 0.3;
         const n = st.ammo === undefined ? 3 : Math.round(st.ammo * 3);
         cells.forEach((m, i) => {
@@ -1440,6 +1694,7 @@
   // Projectiles drawn by fx: an eyeball trailing its nerve, and a tumbling bottle.
   function projectile(kit, type) {
     if (type === 'groen') return RH.groene.projectile(kit);
+    if (type === 'drek') return RH.drekview.projectile(kit);
     const { THREE } = kit;
     const g = new THREE.Group();
     if (type === 'stay') {

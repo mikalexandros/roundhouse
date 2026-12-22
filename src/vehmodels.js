@@ -487,7 +487,26 @@
   // so damage is per vehicle; the program is shared because the patch source is identical.
   let SOOT_TEX = null;
   const SOOT_KEY = 'rh-vm-soot-1';
+  // userData.glitter: flakes per texture repeat. Each flake is a tiny mirror set at its own angle, so it flashes only while
+  // the light, the eye and the flake line up; further off the flakes merge into bigger ones and never turn to noise.
+  const GLITTER = `
+  vec2 glU = vMapUv * uGlitter;
+  float glW = max(length(dFdx(glU)), length(dFdy(glU)));
+  float glL = exp2(ceil(max(0.0, log2(max(glW, 1e-4) * 1.7))));
+  vec2 glP = glU / glL, glC = floor(glP);
+  vec3 glH = fract(sin(vec3(dot(glC, vec2(127.1, 311.7)), dot(glC, vec2(269.5, 183.3)), dot(glC, vec2(419.2, 371.9)))) * 43758.5453);
+  vec3 glN = normalize(normal + (glH - 0.5) * 1.1);
+  vec3 glV = normalize(vViewPosition);
+  float glD = 1.0 - smoothstep(0.24, 0.42, length(fract(glP) - 0.5 + (glH.xy - 0.5) * 0.3));
+  float glS = 0.0;
+  for (int i = 0; i < 3; i++) {
+    vec3 d = i == 0 ? vec3(0.45, 0.8, 0.35) : i == 1 ? vec3(-0.7, 0.55, 0.4) : vec3(0.1, 0.5, -0.85);
+    glS += pow(max(dot(glN, normalize(glV + normalize((viewMatrix * vec4(d, 0.0)).xyz))), 0.0), 240.0);
+  }
+  vec3 glT = 0.5 + 0.5 * cos(6.2832 * (glH.z + vec3(0.0, 0.33, 0.67)));
+  totalEmissiveRadiance += mix(vec3(1.0), glT, 0.8) * glS * glD * 1.5 * (1.0 - sootK);`;
   function sootify(m) {
+    const glitter = m.userData.glitter;
     m.userData.soot = { value: 0 };
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uSoot = m.userData.soot;
@@ -506,8 +525,13 @@
         .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
   roughnessFactor = mix(roughnessFactor, 0.97, sootK);
   metalnessFactor *= 1.0 - sootK * 0.8;`);
+      if (glitter) {
+        sh.uniforms.uGlitter = { value: glitter };
+        sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform float uGlitter;\nvoid main() {')
+          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + GLITTER);
+      }
     };
-    m.customProgramCacheKey = () => SOOT_KEY;
+    m.customProgramCacheKey = () => SOOT_KEY + (glitter ? 'g' : '');
     return m;
   }
 
@@ -536,11 +560,12 @@
     env.wrapS = env.wrapT = THREE.ClampToEdgeWrapping;
 
     // planar: UVs are re-projected from the vehicle frame at bake time, tile metres per texture repeat.
-    const std = (key, o, planar, tile, soot) => {
+    const std = (key, o, planar, tile, soot, glitter) => {
       let m = mats.get(key);
       if (!m) {
         m = new THREE.MeshStandardMaterial(Object.assign({ envMap: env, envMapIntensity: 0.55, vertexColors: true }, o));
         m.userData.planar = !!planar; m.userData.tile = tile || 1;
+        if (glitter) m.userData.glitter = glitter;
         // Roughness and fine relief painted from the colour tile: scuffs, chips and dust break up
         // the sheen so panels do not read as flat plastic.
         if (o.map && !o.bumpMap && o.map.image && o.map.image.getContext && RH.models && RH.models.detailMaps) {
@@ -1095,14 +1120,189 @@
     return TRACK_PATH;
   }
 
-  function tankTemplate(kit, team) {
-    const THREE = kit.THREE, L = lib(kit), T = teamOf(team);
+  // ---- the unicorn: the same tank, repainted by a crew with too much time and one tin of every colour ----
+  const RAINBOW = ['#e23f55', '#f5853a', '#f7cb45', '#52b665', '#3b9be0', '#5a58cf', '#ae55cf'];
+  const PLUM = '#3b2142';
+  const linear = (hex) => rgbOf(hex).map((v) => { const c = v / 255; return c < 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
+  // The colour at t (0..1) along the rainbow, in between two neighbours where it falls there.
+  const rainbowAt = (t) => { const k = clamp(t, 0, 1) * 6, i = Math.min(5, k | 0), a = linear(RAINBOW[i]), b = linear(RAINBOW[i + 1]), f = sstep(0.25, 0.75, k - i); return mixc(a, b, f); };
+  // Dirt over a coat of one colour: the paint itself is white, the colour rides on the vertices.
+  const hued = (c, dirt) => (x, y, z, out) => { if (dirt) dirt(x, y, z, out); else out[0] = out[1] = out[2] = 1; for (let i = 0; i < 3; i++) out[i] *= c[i]; };
+
+  // Mother of pearl, brushed on by hand: broad washes that run into each other, brush marks, a few chips down to the old paint.
+  const paintPearl = (team) => (g, r, n) => {
+    const f = [0, 1, 2].map(() => normalise(noise(n, 3, r, 4))), brush = noise(n, 90, r, 1), old = CAMO['ground' + team].base;
+    const base = team ? [226, 232, 242] : [244, 234, 228], W = [[248, 150, 184], [160, 178, 248], [150, 228, 206]];
+    const img = g.createImageData(n, n), d = img.data;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const i = y * n + x;
+      let c = base;
+      for (let k = 0; k < 3; k++) c = mixc(c, W[k], sstep(0.48, 0.82, f[k][i]) * 0.72);
+      const b = 0.965 + brush[y * n + ((x >> 4) % n)] * 0.05;
+      d[i * 4] = Math.min(255, c[0] * b); d[i * 4 + 1] = Math.min(255, c[1] * b); d[i * 4 + 2] = Math.min(255, c[2] * b); d[i * 4 + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    for (let i = 0; i < 46; i++) {
+      const x = r() * n, y = r() * n, k = 1 + r() * 3.4;
+      g.fillStyle = css(tint(old, 0.8), 0.85); g.beginPath();
+      for (let j = 0; j < 6; j++) { const a = (j / 6) * TAU, q = k * (0.6 + r() * 0.7); g.lineTo(x + Math.cos(a) * q * 1.5, y + Math.sin(a) * q); }
+      g.fill();
+    }
+  };
+  // White enamel with the marks of the brush in it, and hair: light and dark strands side by side.
+  function paintEnamel(g, r, n) {
+    g.fillStyle = '#f4f2f0'; g.fillRect(0, 0, n, n);
+    for (let i = 0; i < 260; i++) { g.fillStyle = r() < 0.5 ? `rgba(255,255,255,${r() * 0.3})` : `rgba(120,100,120,${r() * 0.09})`; g.fillRect(r() * n - 40, r() * n, 40 + r() * 90, 1); }
+  }
+  function paintHair(g, r, n) {
+    for (let y = 0; y < n; y++) { const v = 176 + r() * 78; g.fillStyle = css([v, v, v]); g.fillRect(0, y, n, 1); }
+    for (let i = 0; i < 90; i++) { const v = r() < 0.6 ? 255 : 110; g.strokeStyle = css([v, v, v], 0.22 + r() * 0.3); g.lineWidth = 0.7 + r() * 1.6; const y = r() * n; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(n * 0.3, y + r() * 14 - 7, n * 0.7, y + r() * 14 - 7, n, y); g.stroke(); }
+  }
+  // Cloth in the seven colours, woven: a horse blanket.
+  function paintBlanket(g, r, n) {
+    const w = n / 9;
+    for (let i = 0; i < 9; i++) { g.fillStyle = i % 9 > 6 ? '#efe4d2' : RAINBOW[i % 9]; g.fillRect(0, i * w, n, w + 1); g.fillStyle = 'rgba(59,33,66,.35)'; g.fillRect(0, i * w, n, 1.5); }
+    for (let i = 0; i < n; i += 2) { g.fillStyle = `rgba(40,20,40,${0.05 + r() * 0.07})`; g.fillRect(i, 0, 1, n); g.fillStyle = `rgba(255,250,240,${r() * 0.09})`; g.fillRect(0, i, n, 1); }
+  }
+  // A stroke of a loaded brush through points [x, y, w]: thick in the middle, thin where it lifts.
+  function brushLine(g, pts, color) {
+    g.fillStyle = color;
+    const L2 = [], R2 = [], N2 = 28;
+    const at = (t) => { const k = t * (pts.length - 1), i = Math.min(pts.length - 2, k | 0), f = k - i, q = (j) => pts[clamp(j, 0, pts.length - 1)], a = q(i - 1), b = q(i), c = q(i + 1), d = q(i + 2);
+      return [0, 1, 2].map((m) => 0.5 * (2 * b[m] + (c[m] - a[m]) * f + (2 * a[m] - 5 * b[m] + 4 * c[m] - d[m]) * f * f + (3 * b[m] - a[m] - 3 * c[m] + d[m]) * f * f * f)); };
+    for (let i = 0; i <= N2; i++) { const p = at(i / N2), q = at(Math.min(1, i / N2 + 0.01)), o = at(Math.max(0, i / N2 - 0.01)), dx = q[0] - o[0], dy = q[1] - o[1], l = Math.hypot(dx, dy) || 1, w = Math.max(0.3, p[2]) / 2; L2.push([p[0] - dy / l * w, p[1] + dx / l * w]); R2.push([p[0] + dy / l * w, p[1] - dx / l * w]); }
+    g.beginPath(); L2.concat(R2.reverse()).forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); g.fill();
+  }
+  // Nose art: an eye on each cheek, the nose to the right. One looks, the other winks.
+  function decalEye(wink, flip) {
+    return painted('uni-eye' + (wink ? 'w' : 'o') + (flip ? 'f' : ''), 768, 448, (g, r, w) => {
+      if (flip) { g.translate(w, 0); g.scale(-1, 1); }
+      // Blush: strokes of dry pink, not a dot.
+      for (let i = 0; i < 9; i++) { const x = 400 + i * 24, y = 372 + Math.sin(i * 0.8) * 7; brushLine(g, [[x, y, 3], [x - 14, y + 26, 13 - Math.abs(i - 4)], [x - 26, y + 50 - Math.abs(i - 4) * 5, 2]], 'rgba(233,96,128,.62)'); }
+      const lash = (list) => { for (const [a, b, c, k] of list) brushLine(g, [[a[0], a[1], k], [b[0], b[1], k * 0.75], [c[0], c[1], 1]], PLUM); };
+      if (wink) {
+        brushLine(g, [[196, 196, 6], [282, 268, 26], [402, 296, 31], [520, 262, 24], [596, 190, 5]], PLUM);
+        lash([[[228, 226], [176, 262], [112, 262], 17], [[282, 266], [246, 318], [186, 340], 18], [[350, 290], [334, 348], [288, 388], 17], [[424, 292], [430, 340], [408, 384], 14]]);
+        brushLine(g, [[236, 132, 5], [330, 84, 20], [452, 78, 22], [556, 118, 5]], PLUM);
+        return;
+      }
+      const lid = () => { g.beginPath(); g.moveTo(186, 226); g.bezierCurveTo(238, 92, 470, 44, 598, 196); g.bezierCurveTo(560, 318, 316, 372, 186, 226); g.closePath(); };
+      lid(); g.fillStyle = '#fffaf4'; g.fill();
+      g.save(); lid(); g.clip();
+      g.fillStyle = 'rgba(150,120,180,.28)'; g.beginPath(); g.ellipse(392, 96, 230, 62, 0.08, 0, TAU); g.fill();
+      const ir = g.createLinearGradient(0, 108, 0, 318);
+      ir.addColorStop(0, '#4a2f9c'); ir.addColorStop(0.45, '#7a4fd0'); ir.addColorStop(0.75, '#4a9be6'); ir.addColorStop(1, '#7fe0d8');
+      g.fillStyle = ir; g.beginPath(); g.ellipse(420, 212, 94, 112, 0, 0, TAU); g.fill();
+      g.lineWidth = 9; g.strokeStyle = PLUM; g.stroke();
+      for (let i = 0; i < 40; i++) { const a = r() * TAU, k = 0.55 + r() * 0.3; g.strokeStyle = `rgba(255,255,255,${0.1 + r() * 0.22})`; g.lineWidth = 2.5; g.beginPath(); g.moveTo(420 + Math.cos(a) * 94 * k, 212 + Math.sin(a) * 112 * k); g.lineTo(420 + Math.cos(a) * 88, 212 + Math.sin(a) * 104); g.stroke(); }
+      g.fillStyle = '#1d1030'; g.beginPath(); g.ellipse(424, 214, 46, 62, 0, 0, TAU); g.fill();
+      g.fillStyle = '#fff'; g.beginPath(); g.ellipse(388, 166, 27, 33, -0.4, 0, TAU); g.fill();
+      g.beginPath(); g.ellipse(462, 262, 11, 14, 0, 0, TAU); g.fill();
+      g.restore();
+      brushLine(g, [[170, 236, 8], [250, 122, 30], [392, 72, 40], [522, 112, 30], [612, 208, 6]], PLUM);
+      brushLine(g, [[196, 240, 4], [300, 316, 11], [430, 318, 12], [560, 250, 4]], PLUM);
+      lash([[[196, 204], [134, 196], [76, 150], 24], [[226, 156], [168, 126], [124, 66], 25], [[276, 112], [232, 68], [208, 14], 23], [[334, 86], [306, 44], [300, 4], 17]]);
+    });
+  }
+  // The ribbon down the skirts, one long picture for the whole side: seven brushes side by side, running dry at the tail.
+  function decalRibbon(flip) {
+    return painted('uni-ribbon' + (flip ? 'f' : ''), 2048, 168, (g, r, w, h) => {
+      if (flip) { g.translate(w, 0); g.scale(-1, 1); }
+      const mid = (x) => h * 0.5 + Math.sin(x * 0.0072 + 0.5) * 25 * sstep(0, 500, x) * sstep(2048, 1500, x), wide = (x) => 12.5 + Math.sin(x * 0.0051 + 2) * 2.6;
+      RAINBOW.forEach((c, k) => {
+        const end = 26 + ((k * 53) % 90), from = 2040 - ((k * 37) % 34);
+        g.fillStyle = c;
+        for (let x = end; x < from; x += 2) {
+          const q = wide(x), y = mid(x) + (k - 3.5) * q, thin = sstep(end, end + 90, x) * 0.5 + 0.5;
+          g.fillRect(x, y + (1 - thin) * q * 0.5 + (r() - 0.5) * 0.8, 2.6, q * thin + 0.7);
+        }
+      });
+      g.globalCompositeOperation = 'destination-out';
+      for (let i = 0; i < 230; i++) { const x = Math.pow(r(), 2.2) * 620, y = r() * h; g.fillStyle = `rgba(0,0,0,${0.25 + r() * 0.6})`; g.fillRect(x, y, 20 + r() * 110, 0.8 + r() * 1.7); }
+      for (let i = 0; i < 90; i++) { g.fillStyle = 'rgba(0,0,0,.9)'; g.beginPath(); g.ellipse(r() * w, r() * h, 1 + r() * 4, 0.8 + r() * 2, r() * 3, 0, TAU); g.fill(); }
+      g.globalCompositeOperation = 'source-over';
+    });
+  }
+  // The name a crew gives its tank, in a sign painter's hand.
+  function decalName(text) {
+    return painted('uni-name' + text, 512, 160, (g, r, w, h) => {
+      g.font = `italic 700 ${h * 0.6}px "Brush Script MT", "Segoe Script", "Snell Roundhand", "URW Chancery L", cursive`;
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+      g.lineWidth = 15; g.strokeStyle = PLUM; g.strokeText(text, w / 2, h * 0.46, w - 30);
+      const f = g.createLinearGradient(0, h * 0.18, 0, h * 0.76); f.addColorStop(0, '#ffe59a'); f.addColorStop(0.5, '#ff9fb8'); f.addColorStop(1, '#c86ad8');
+      g.fillStyle = f; g.fillText(text, w / 2, h * 0.46, w - 30);
+      brushLine(g, [[92, h * 0.86, 2], [220, h * 0.79, 8], [400, h * 0.86, 2]], PLUM);
+    });
+  }
+
+  // One lock of hair along points: flat, ribbed, full in the middle, drawn out to a tip.
+  function lockGeo(THREE, pts, w, t, seg) {
+    const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p[0], p[1], p[2]))), n = seg || 15, m = 10, len = curve.getLength();
+    const F = curve.computeFrenetFrames(n, false), P = [], U = [], I = [], v = new THREE.Vector3();
+    for (let i = 0; i <= n; i++) {
+      const k = i / n, c = curve.getPointAt(k), full = (0.5 + 0.5 * sstep(0, 0.3, k)) * Math.pow(Math.max(0.0008, 1 - k), 0.55);
+      // Hair lies flat: the wide side stays level with the ground wherever the lock points.
+      const side = v.set(0, 1, 0).cross(F.tangents[i]).lengthSq() > 0.02 ? v.clone().normalize() : F.normals[i].clone(), up = F.tangents[i].clone().cross(side).normalize();
+      for (let j = 0; j <= m; j++) {
+        const a = (j / m) * TAU, rib = j % 2 ? 0.86 : 1.06, x = Math.cos(a) * w * full * rib, y = Math.sin(a) * t * full * rib;
+        P.push(c.x + side.x * x + up.x * y, c.y + side.y * x + up.y * y, c.z + side.z * x + up.z * y);
+        U.push(k * len * 0.8, j / m);
+        if (i < n && j < m) { const q = i * (m + 1) + j, s = q + m + 1; I.push(q, q + 1, s, q + 1, s + 1, s); }
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+    g.setIndex(I); g.computeVertexNormals();
+    return g;
+  }
+  // A twisted horn along +X from x0 to x1: two ridges winding round it, finer towards the tip.
+  function hornGeo(THREE, x0, x1, r0, r1, turns) {
+    const n = 230, m = 24, P = [], U = [], I = [];
+    for (let i = 0; i <= n; i++) {
+      const k = i / n, x = x0 + (x1 - x0) * k, R = r0 + (r1 - r0) * Math.pow(k, 0.9), tw = turns * TAU * (k + k * k * 0.22);
+      for (let j = 0; j <= m; j++) {
+        const a = (j / m) * TAU, w = Math.abs(Math.cos(a - tw)), q = R * (0.83 + 0.2 * Math.pow(w, 0.7));
+        P.push(x, Math.sin(a) * q, Math.cos(a) * q); U.push(k * 6, j / m);
+        if (i < n && j < m) { const o = i * (m + 1) + j, s = o + m + 1; I.push(o, s, o + 1, o + 1, s, s + 1); }
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+    g.setIndex(I); g.computeVertexNormals();
+    return g;
+  }
+  // What is painted, combed and tied onto the tank. Everything hangs off the tank's own moving parts.
+  function unicornKit(kit, team) {
+    const THREE = kit.THREE, L = lib(kit);
+    const std = (key, o, planar, tile, glitter) => L.std('uni:' + key, o, planar, tile, true, glitter);
+    const U = {
+      pearl: std('pearl' + team, { map: L.tex('vm-pearl' + team, 512, 512, paintPearl(team)), roughness: 0.34, metalness: 0.12, envMapIntensity: 0.8 }, true, 4.5, 300),
+      candy: std('candy', { map: L.tex('vm-enamel', 128, 128, paintEnamel), roughness: 0.3, metalness: 0.1, envMapIntensity: 0.9 }, true, 0.8, 46),
+      hair: std('hair', { map: L.tex('vm-hair', 128, 128, paintHair), roughness: 0.46, metalness: 0.05, envMapIntensity: 0.75, side: THREE.DoubleSide }, false, 1, 34),
+      ivory: std('ivory', { map: L.tex('vm-enamel', 128, 128, paintEnamel), color: 0xffeeda, roughness: 0.28, metalness: 0.15, envMapIntensity: 1 }, false, 1, 30),
+      gold: L.std('uni:gold', { map: L.tex('vm-metal-#e0ad4a', 128, 128, paintMetal('#e0ad4a')), roughness: 0.28, metalness: 0.92, envMapIntensity: 1.1 }, true, 0.8),
+      blanket: std('blanket', { map: L.tex('vm-blanket', 256, 256, paintBlanket), roughness: 0.95, metalness: 0 }, false, 1),
+      plum: L.metal('#5d4158', 0.6, 0.5, false), link: L.metal('#93607c', 0.5, 0.6, true),
+    };
+    U.decal = (key, canvas, glitter) => {
+      const m = L.decal('uni:' + key, canvas, 0.42);
+      if (glitter && !m.userData.glitter) { m.userData.glitter = glitter; sootify(m); }
+      return m;
+    };
+    return U;
+  }
+
+  function tankTemplate(kit, team, uni) {
+    const THREE = kit.THREE, L = lib(kit), T = teamOf(team), U = uni ? unicornKit(kit, team) : null;
     const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-    const paint = L.camo(team, false);
+    const paint = U ? U.pearl : L.camo(team, false);
     const dark = L.metal('#3b3934', 0.68, 0.55, true), steel = L.metal('#6a6861', 0.42, 0.75), rubber = L.rubber();
     const grille = L.grille(), black = L.flat(0x0b0b0b, 0.95), periscope = L.lens(0x2f5248), lensB = L.lens(0x1c2a36);
-    const headL = L.light(0xfff0c8), tailL = L.light(0xff2a12), cloth = L.cloth(team ? '#5c6345' : '#b39a6c');
-    const net = L.cloth(team ? '#4c5434' : '#a08a5c', team ? 'green' : 'sand'), jerry = L.jerry(team ? '#4a5236' : '#8c7a50'), wood = L.wood();
+    const headL = L.light(0xfff0c8), tailL = L.light(0xff2a12), cloth = L.cloth(U ? '#d987a4' : team ? '#5c6345' : '#b39a6c');
+    const net = U ? U.blanket : L.cloth(team ? '#4c5434' : '#a08a5c', team ? 'green' : 'sand'), jerry = L.jerry(U ? '#e08aa8' : team ? '#4a5236' : '#8c7a50'), wood = L.wood();
+    const linkM = U ? U.link : dark;
     const num = team ? '34' : '21';
     const numMat = L.decal('tnum' + num + team, decalText(num, T.main, 256, 128, { outline: 'rgba(20,20,18,.8)' }));
     const chevMat = L.decal('chev' + team, decalChevron(team));
@@ -1185,7 +1385,7 @@
     h.add(B(0.1, 0.16, 0.2), dark, -3.85, 1.2, 0.0);
     h.add(new THREE.TorusGeometry(0.06, 0.02, 6, 12), dark, -3.9, 1.12, 0, 0, 0, Math.PI / 2);
     h.add(B(0.1, 0.22, 0.18), paint, -3.85, 1.28, 0.95);
-    for (const s of [-1, 1]) {
+    if (!U) for (const s of [-1, 1]) {
       h.add(B(0.18, 0.46, 0.34), jerry, -3.92, 1.18, s * 0.55);
       h.add(B(0.06, 0.04, 0.12), dark, -3.92, 1.43, s * 0.55 + s * 0.06);
       h.add(B(0.03, 0.03, 0.4), dark, -4.0, 1.12, s * 0.55);
@@ -1206,6 +1406,15 @@
       }
       h.add(B(0.02, 0.4, 0.66), rubber, -3.5, 0.78, s * 1.42, 0, 0, 0.15);
       h.decal(chevMat, 0.46, 0.4, 3.0, 0.76, s * 1.802, s > 0 ? 'z' : '-z');
+      if (U) {
+        // The ribbon, cut where the panels are.
+        const mat = U.decal('ribbon' + (s < 0 ? 'f' : ''), decalRibbon(s < 0), 420), a0 = -3.48, a1 = 2.33;
+        for (let k = 0; k < 5; k++) {
+          const x0 = 2.33 - k * 1.162, x1 = x0 - 1.14, g = new THREE.PlaneGeometry(1.138, 0.47), uv = g.attributes.uv, u0 = (x1 - a0) / (a1 - a0), u1 = (x0 - a0) / (a1 - a0);
+          for (let i = 0; i < 4; i++) { const f = uv.getX(i); uv.setX(i, s > 0 ? u0 + (u1 - u0) * f : 1 - u1 + (u1 - u0) * f); }
+          h.add(g, mat, (x0 + x1) / 2, 0.755, s * 1.7815, 0, s > 0 ? 0 : Math.PI, 0, 1, 1, 1, { keepUV: true });
+        }
+      }
     }
     // Lower glacis plate seam and bolts.
     for (let i = 0; i < 8; i++) bolt(h, 3.4, 0.79, -0.9 + i * 0.257, 'x');
@@ -1222,7 +1431,7 @@
       const dish = latheZ(THREE, [[0, -0.1], [0.2, -0.075], [0.28, -0.095], [0.28, 0.095], [0.2, 0.075], [0.09, 0.1], [0.07, 0.13], [0, 0.13]], 16);
       const tyre = latheZ(THREE, [[0.28, -0.09], [0.322, -0.09], [0.33, -0.065], [0.33, 0.065], [0.322, 0.09], [0.28, 0.09]], 18);
       const zo = outer ? 0.17 : -0.17;
-      p.add(dish, paint, 0, 0, zo, 0, outer ? 0 : Math.PI, 0);
+      p.add(dish, U ? U.candy : paint, 0, 0, zo, 0, outer ? 0 : Math.PI, 0);
       p.add(tyre, rubber, 0, 0, zo);
       p.add(cylZ(THREE, 0.28, 0.17, 12), paint, 0, 0, -zo);
       p.add(latheZ(THREE, [[0.28, -0.09], [0.33, -0.07], [0.33, 0.07], [0.28, 0.09]], 14), rubber, 0, 0, -zo);
@@ -1258,7 +1467,8 @@
     };
     for (const [s, side] of [[-1, 'L'], [1, 'R']]) {
       const z = s * TK.trackZ, wi = s > 0 ? 1 : 0;
-      TK.wheelX.forEach((x, i) => place(wheelMeshes[wi], 'w' + side + i, x, TK.wheelY, z));
+      // The unicorn's wheels run through the rainbow, red at the nose.
+      TK.wheelX.forEach((x, i) => place(U ? bake(wheelPart(s > 0), null, hued(linear(RAINBOW[6 - i]), wheelDirt), [0, TK.wheelY, 0]) : wheelMeshes[wi], 'w' + side + i, x, TK.wheelY, z));
       place(sprocketMeshes[wi], 'sp' + side, TK.sprocket[0], TK.sprocket[1], z);
       place(idlerMeshes[wi], 'id' + side, TK.idler[0], TK.idler[1], z);
       TK.rollers.forEach((x, i) => place(rollerMeshes, 'rr' + side + i, x, TK.rollerY, z));
@@ -1276,17 +1486,17 @@
     const path = trackPath();
     const nLinks = Math.round(path.len / 0.18), pitch = path.len / nLinks;
     const lp = new Part(kit);
-    lp.add(B(pitch * 0.8, 0.032, TK.trackW - 0.08), dark, 0, 0, 0);
-    for (const z of [-0.17, 0.17]) lp.add(B(pitch * 0.62, 0.024, 0.25), dark, 0, -0.026, z);
+    lp.add(B(pitch * 0.8, 0.032, TK.trackW - 0.08), linkM, 0, 0, 0);
+    for (const z of [-0.17, 0.17]) lp.add(B(pitch * 0.62, 0.024, 0.25), linkM, 0, -0.026, z);
     for (const z of [-0.325, 0.325]) lp.add(B(pitch * 0.98, 0.05, 0.055), steel, 0, 0.0, z);
-    lp.add(B(0.07, 0.09, 0.05), dark, -0.01, 0.06, 0);
+    lp.add(B(0.07, 0.09, 0.05), linkM, -0.01, 0.06, 0);
     const linkDirt = (x, y, z, out) => {
       const pad = y < -0.02 && Math.abs(Math.abs(z) - 0.17) < 0.13;
       const k = pad ? 0.42 : 0.92 + Math.sin(z * 13) * 0.06;
       out[0] = k * (pad ? 1 : 1.04); out[1] = k * (pad ? 0.98 : 0.98); out[2] = k * (pad ? 0.95 : 0.9);
     };
     const linkMeshes = bake(lp, null, linkDirt);
-    const linkGeo = linkMeshes.find((m) => m.material === dark).geometry, steelLink = linkMeshes.find((m) => m.material === steel).geometry;
+    const linkGeo = linkMeshes.find((m) => m.material === linkM).geometry, steelLink = linkMeshes.find((m) => m.material === steel).geometry;
     // Merge the pin into the link geometry: one instanced mesh per side.
     const merged = new THREE.BufferGeometry();
     for (const name of ['position', 'normal', 'uv', 'color']) {
@@ -1296,7 +1506,7 @@
       merged.setAttribute(name, new THREE.BufferAttribute(arr, a.itemSize));
     }
     for (const [s, side] of [[-1, 'L'], [1, 'R']]) {
-      const im = new THREE.InstancedMesh(merged, dark, nLinks);
+      const im = new THREE.InstancedMesh(merged, linkM, nLinks);
       im.name = 'track' + side; im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false;
       im.userData.z = s * TK.trackZ; im.userData.pitch = pitch;
       root.add(im);
@@ -1317,11 +1527,16 @@
       for (let i = 0; i < 4; i++) bolt(tp, 1.85 + i * 0.18, 0.84 - i * 0.05, s * (1.4 - i * 0.24), 'y');
       // Side stowage boxes with latches, smoke launchers ahead of them.
       tp.add(B(1.8, 0.5, 0.2), paint, -1.3, 0.52, s * 1.82);
-      for (const x of [-0.7, -1.9]) tp.add(B(0.08, 0.06, 0.03), dark, x, 0.62, s * 1.93);
-      tp.decal(numMat, 0.62, 0.31, -1.3, 0.52, s * 1.922, s > 0 ? 'z' : '-z');
+      for (const x of [-0.7, -1.9]) tp.add(B(0.08, 0.06, 0.03), dark, x, U ? 0.735 : 0.62, s * 1.93);
+      tp.decal(numMat, 0.62, 0.31, U ? -1.86 : -1.3, 0.52, s * 1.922, s > 0 ? 'z' : '-z');
+      if (U) {
+        tp.decal(U.decal('name' + team, decalName(team ? 'Sproetje' : 'Prinses')), 1.02, 0.32, -1.02, 0.5, s * 1.923, s > 0 ? 'z' : '-z');
+        // An eye on the slope of each cheek.
+        tp.add(new THREE.PlaneGeometry(1.08, 0.63), U.decal('eye' + s, decalEye(s < 0, s < 0)), 2.165 + 0.009, 0.455, s * (1.115 + 0.007), 0, s > 0 ? 0.924 : Math.PI - 0.924, 0, 1, 1, 1, { keepUV: true });
+      }
       tp.add(B(0.5, 0.12, 0.22), dark, 0.35, 0.68, s * 1.74);
       for (let i = 0; i < 4; i++) {
-        tp.add(new THREE.CylinderGeometry(0.048, 0.05, 0.3, 10), dark, 0.17 + i * 0.12, 0.84, s * 1.80, s * 0.6, 0, -0.35);
+        tp.add(new THREE.CylinderGeometry(U ? 0.056 : 0.048, U ? 0.034 : 0.05, 0.3, 10), U ? U.blanket : dark, 0.17 + i * 0.12, 0.84, s * 1.80, s * 0.6, 0, -0.35);
         tp.add(new THREE.CircleGeometry(0.04, 10), black, 0.17 + i * 0.12 - 0.05, 0.97, s * 1.89, -Math.PI / 2 + s * 0.6, 0, -0.35);
       }
       // Grab handles along the roof edge.
@@ -1331,8 +1546,10 @@
     }
     // Roof: armour plates, loader's hatch, ventilator, lifting eyes, wind sensor.
     tp.add(block(THREE, [ringY([[1.6, -1.3], [1.6, 0.3], [0.6, 0.3], [0.6, -1.3]], 0.86), ringY([[1.55, -1.25], [1.55, 0.25], [0.65, 0.25], [0.65, -1.25]], 0.92)]), paint);
-    tp.add(new THREE.CylinderGeometry(0.36, 0.38, 0.06, 20), paint, -0.35, 0.89, -0.78);
-    tp.add(B(0.1, 0.05, 0.3), dark, -0.35, 0.93, -0.78);
+    if (!U) {
+      tp.add(new THREE.CylinderGeometry(0.36, 0.38, 0.06, 20), paint, -0.35, 0.89, -0.78);
+      tp.add(B(0.1, 0.05, 0.3), dark, -0.35, 0.93, -0.78);
+    }
     tp.add(new THREE.CylinderGeometry(0.13, 0.15, 0.08, 12), paint, -1.4, 0.9, 0);
     tp.add(new THREE.CylinderGeometry(0.15, 0.12, 0.04, 12), dark, -1.4, 0.96, 0);
     tp.rod([-2.25, 0.86, 0.3], [-2.25, 1.32, 0.3], 0.018, dark);
@@ -1360,7 +1577,7 @@
     tp.add(B(0.34, 0.14, 0.18), dark, CX + 0.3, 1.22, CZ - 0.36);
     tp.add(cylX(THREE, 0.03, 0.022, 0.9, 10), dark, CX + 0.85, 1.24, CZ - 0.36);
     tp.add(cylX(THREE, 0.03, 0.03, 0.12, 10), black, CX + 1.31, 1.24, CZ - 0.36);
-    tp.add(B(0.22, 0.16, 0.12), L.jerry(team ? '#4a5236' : '#7c6c48'), CX + 0.22, 1.2, CZ - 0.5);
+    tp.add(B(0.22, 0.16, 0.12), L.jerry(U ? '#e08aa8' : team ? '#4a5236' : '#7c6c48'), CX + 0.22, 1.2, CZ - 0.5);
     tp.add(B(0.14, 0.1, 0.12), lensB, CX + 0.33, 1.34, CZ - 0.36);
     // Bustle rack behind the turret, loaded with jerrycans, crates and a rolled camo net.
     const rack = (a, b) => tp.rod(a, b, 0.016, dark);
@@ -1372,12 +1589,13 @@
     tp.add(B(0.6, 0.03, 3.0), dark, -2.75, 0.24, 0);
     for (const z of [-1.2, -0.85]) { tp.add(B(0.46, 0.44, 0.17), jerry, -2.75, 0.48, z, 0, Math.PI / 2, 0); tp.add(B(0.06, 0.05, 0.1), dark, -2.75, 0.72, z); }
     tp.add(B(0.52, 0.34, 0.7), wood, -2.76, 0.43, -0.2);
-    tp.add(B(0.5, 0.3, 0.5), L.jerry(team ? '#56603e' : '#9a8658'), -2.76, 0.41, 0.45);
+    if (U) tp.decal(L.decal('uni:crate', decalText('KONFETTI', PLUM, 256, 96, { wear: 90, size: 0.62 })), 0.62, 0.23, -3.023, 0.44, -0.2, '-x');
+    tp.add(B(0.5, 0.3, 0.5), L.jerry(U ? '#8fc4e6' : team ? '#56603e' : '#9a8658'), -2.76, 0.41, 0.45);
     tp.add(B(0.45, 0.4, 0.4), cloth, -2.74, 0.46, 1.1, 0, 0.2, 0);
     tp.add(cylZ(THREE, 0.2, 2.9, 14), net, -2.72, 0.92, 0);
     for (const z of [-1.0, 0, 1.0]) tp.add(new THREE.TorusGeometry(0.205, 0.015, 6, 14), cloth, -2.72, 0.92, z);
     // Spare track links on the turret rear.
-    tp.add(merged, dark, -2.47, 0.55, -0.0, Math.PI / 2, 0, Math.PI / 2, 0.9);
+    tp.add(merged, linkM, -2.47, 0.55, -0.0, Math.PI / 2, 0, Math.PI / 2, 0.9);
     // Antenna bases.
     for (const s of [-1, 1]) {
       tp.add(new THREE.CylinderGeometry(0.05, 0.07, 0.12, 10), dark, -2.05, 0.92, s * 1.25);
@@ -1425,16 +1643,51 @@
 
     const barrel = group(THREE, 'barrel'); gun.add(barrel);
     const bp = new Part(kit);
-    bp.add(latheX(THREE, [[0.0, 0], [0.0, 0.19], [0.62, 0.19], [0.62, 0.2], [2.0, 0.19], [2.0, 0.205], [2.08, 0.205], [2.08, 0.185], [2.9, 0.18], [3.06, 0.226], [3.84, 0.226], [4.0, 0.166], [4.05, 0.172], [4.12, 0.172], [4.12, 0.16], [5.2, 0.151], [5.25, 0.158], [5.3, 0.158], [5.3, 0.148], [6.1, 0.14], [6.12, 0.15], [6.24, 0.15], [6.25, 0.13], [6.25, 0.07]], 40), paint);
-    bp.add(new THREE.CircleGeometry(0.07, 16), black, 6.251, 0, 0, 0, Math.PI / 2, 0);
-    for (const x of [2.55, 3.45, 4.6, 5.7]) bp.add(new THREE.TorusGeometry(x < 4 ? (x > 3 ? 0.228 : 0.183) : 0.153, 0.012, 6, 24), dark, x, 0, 0, 0, Math.PI / 2, 0);
+    if (U) {
+      // The gun is the horn. A gold wire lies in each groove, and the bore still ends in a steel-dark hole.
+      bp.add(cylX(THREE, 0.2, 0.2, 0.7, 20), paint, 0.35, 0, 0);
+      bp.add(hornGeo(THREE, 0.55, 6.16, 0.232, 0.112, 6.5), U.ivory);
+      for (const o of [0, Math.PI]) {
+        const pts = [];
+        for (let i = 0; i <= 150; i++) { const k = i / 150, a = 6.5 * TAU * (k + k * k * 0.22) + o + Math.PI / 2, q = (0.232 - 0.12 * Math.pow(k, 0.9)) * 0.88; pts.push(new THREE.Vector3(0.55 + 5.61 * k, Math.sin(a) * q, Math.cos(a) * q)); }
+        bp.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 220, 0.0125, 5), U.gold);
+      }
+      bp.add(latheX(THREE, [[6.02, 0.1], [6.02, 0.146], [6.06, 0.158], [6.2, 0.15], [6.25, 0.128], [6.25, 0.07], [6.1, 0.07]], 24), U.gold);
+      bp.add(new THREE.CircleGeometry(0.072, 16), black, 6.2, 0, 0, 0, Math.PI / 2, 0);
+      bp.add(latheX(THREE, [[0.76, 0.2], [0.76, 0.272], [0.84, 0.284], [0.92, 0.268], [0.92, 0.2]], 28), U.gold);
+    } else bp.add(latheX(THREE, [[0.0, 0], [0.0, 0.19], [0.62, 0.19], [0.62, 0.2], [2.0, 0.19], [2.0, 0.205], [2.08, 0.205], [2.08, 0.185], [2.9, 0.18], [3.06, 0.226], [3.84, 0.226], [4.0, 0.166], [4.05, 0.172], [4.12, 0.172], [4.12, 0.16], [5.2, 0.151], [5.25, 0.158], [5.3, 0.158], [5.3, 0.148], [6.1, 0.14], [6.12, 0.15], [6.24, 0.15], [6.25, 0.13], [6.25, 0.07]], 40), paint);
+    if (!U) bp.add(new THREE.CircleGeometry(0.07, 16), black, 6.251, 0, 0, 0, Math.PI / 2, 0);
+    if (!U) for (const x of [2.55, 3.45, 4.6, 5.7]) bp.add(new THREE.TorusGeometry(x < 4 ? (x > 3 ? 0.228 : 0.183) : 0.153, 0.012, 6, 24), dark, x, 0, 0, 0, Math.PI / 2, 0);
     // Muzzle reference sensor near the muzzle.
-    bp.add(B(0.14, 0.07, 0.08), dark, 5.92, 0.2, 0);
-    bp.add(B(0.03, 0.04, 0.05), lensB, 5.84, 0.2, 0);
-    bp.add(B(0.02, 0.06, 0.03), dark, 5.92, 0.15, 0);
+    if (!U) {
+      bp.add(B(0.14, 0.07, 0.08), dark, 5.92, 0.2, 0);
+      bp.add(B(0.03, 0.04, 0.05), lensB, 5.84, 0.2, 0);
+      bp.add(B(0.02, 0.06, 0.03), dark, 5.92, 0.15, 0);
+    }
     // Canvas dust boot between mantlet and barrel.
     bp.add(cylX(THREE, 0.25, 0.21, 0.24, 18), cloth, 0.66, 0, 0);
     bake(bp, barrel, dirt, goff);
+    if (U) {
+      // A garland round the root of the horn: picked by the road, five petals each, no two the same size.
+      const petal = new THREE.SphereGeometry(1, 7, 5), M4 = new THREE.Matrix4(), rf = rng(41), cols = ['#f3e6ee', '#f08aa6', '#f7cb45', '#b99cf0', '#f3e6ee', '#ff9d6a', '#8fc8f4'];
+      const leaves = new Part(kit);
+      for (let i = 0; i < 11; i++) {
+        const a = (i / 11) * TAU + rf() * 0.2, sz = 0.062 + rf() * 0.026, base = new THREE.Object3D();
+        base.position.set(0.74 + rf() * 0.09, Math.sin(a) * 0.3, Math.cos(a) * 0.3);
+        base.lookAt(base.position.x + 0.55 + rf() * 0.3, Math.sin(a) * 1.0, Math.cos(a) * 1.0); base.updateMatrix();
+        const fl = new Part(kit), eye2 = new Part(kit);
+        for (let k = 0; k < 5; k++) {
+          const b = (k / 5) * TAU + rf() * 0.15;
+          fl.addM(petal, U.candy, base.matrix.clone().multiply(M4.compose(new THREE.Vector3(Math.cos(b) * sz * 0.72, Math.sin(b) * sz * 0.72, 0.006), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, b)), new THREE.Vector3(sz * 0.62, sz * 0.42, sz * 0.16))));
+        }
+        eye2.addM(petal, U.candy, base.matrix.clone().multiply(M4.compose(new THREE.Vector3(0, 0, 0.012), new THREE.Quaternion(), new THREE.Vector3(sz * 0.3, sz * 0.3, sz * 0.26))));
+        for (const q of [0.6, 2.5]) leaves.addM(petal, U.candy, base.matrix.clone().multiply(M4.compose(new THREE.Vector3(Math.cos(q + i) * sz, Math.sin(q + i) * sz, -0.02), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.4, q + i)), new THREE.Vector3(sz * 0.95, sz * 0.36, sz * 0.1))));
+        bake(fl, barrel, hued(linear(cols[i % 7]))); bake(eye2, barrel, hued(linear(i % 7 === 2 ? '#8a5a2a' : '#f2b632')));
+      }
+      bake(leaves, barrel, hued(linear('#4f8f4a')));
+      mergeSame(THREE, barrel);
+      unicornHair(kit, U, body, turret);
+    }
     barrel.add(group(THREE, 'muzzle', TK.barrel + 0.02, 0, 0));
 
     // Remaining anchors.
@@ -1444,9 +1697,96 @@
     return root;
   }
 
-  function tank(kit, team) {
+  // The meshes of one group that share a material, as one mesh.
+  function mergeSame(THREE, g) {
+    const by = new Map();
+    for (const m of g.children) if (m.isMesh && !m.isInstancedMesh) (by.get(m.material) || by.set(m.material, []).get(m.material)).push(m);
+    for (const list of by.values()) {
+      if (list.length < 2) continue;
+      const geo = new THREE.BufferGeometry();
+      for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]]) {
+        const arr = new Float32Array(list.reduce((n, m) => n + m.geometry.attributes[name].array.length, 0));
+        let o = 0;
+        for (const m of list) { arr.set(m.geometry.attributes[name].array, o); o += m.geometry.attributes[name].array.length; }
+        geo.setAttribute(name, new THREE.BufferAttribute(arr, size));
+      }
+      geo.computeBoundingSphere();
+      list[0].geometry = geo;
+      for (const m of list.slice(1)) g.remove(m);
+    }
+  }
+  // Mane, ears, tail and the pom-poms on the aerials.
+  function unicornHair(kit, U, body, turret) {
+    const THREE = kit.THREE, r = rng(77), j = (k) => (r() - 0.5) * 2 * k;
+    const lock = (g, pts, w, t, c) => { const p = new Part(kit); p.add(lockGeo(THREE, pts, w, t), U.hair); bake(p, g, hued(c)); };
+    // The mane falls to the left, from between the ears to the back of the turret. Five clumps, each with its own swing.
+    for (let c = 0; c < 5; c++) {
+      const px = 1.2 - c * 0.76, g = group(THREE, 'mane' + c, px, 0.95, 0.06); turret.add(g);
+      for (let i = 0; i < 4; i++) {
+        const k = (c * 4 + i) / 19, col = rainbowAt(k);
+        // Three to a clump: a broad one underneath, one that waves over it, a thin bright one on top. All start in the parting
+        // and are blown back as they fall; each has its own wave, length and curl at the end.
+        for (let q = 0; q < 3; q++) {
+          const x = 0.32 - i * 0.2 + j(0.07), w = [0.17, 0.12, 0.055][q], h = [0.13, 0.19, 0.24][q] + j(0.03), drop = 0.3 + r() * 0.5, back = 0.3 + r() * 0.4, ph = r() * 6, am = 0.05 + r() * 0.06, curl = r() < 0.5 ? 1 : -1;
+          const wv = (t) => x - back * Math.pow(t, 1.5) + Math.sin(ph + t * 7) * am * sstep(0.1, 0.5, t), out = -1.99 - q * 0.05 - r() * 0.1;
+          lock(g, [[x, -0.06, j(0.05)], [wv(0.12), h, -0.24 + j(0.05)], [wv(0.32), h + 0.01, -0.86], [wv(0.52), h - 0.1, -1.5], [wv(0.68), -0.13, out + 0.08], [wv(0.84), -0.16 - drop * 0.55, out], [wv(0.96), -0.16 - drop * 0.95, out - 0.05], [wv(1) + curl * 0.1, -0.16 - drop, out - 0.13], [wv(1) + curl * 0.2, -0.08 - drop, out - 0.12]],
+            w * (0.9 + r() * 0.25), w * 0.42, q === 2 ? mixc(col, [1, 0.9, 0.92], 0.4) : mixc(col, q ? [1, 0.95, 0.9] : [0.1, 0.02, 0.15], q ? 0.1 : 0.16));
+        }
+        // Short ones that fell to the other side of the parting.
+        lock(g, [[0.3 - i * 0.2, -0.05, 0.02], [0.25 - i * 0.2, 0.13 + j(0.03), 0.15], [0.14 - i * 0.2, 0.07, 0.33], [0.02 - i * 0.2 + j(0.06), -0.02, 0.42 + r() * 0.12], [-0.08 - i * 0.2, -0.045, 0.5 + r() * 0.1]], 0.1, 0.04, col);
+      }
+      mergeSame(THREE, g);
+    }
+    // The forelock, over the root of the horn.
+    const fore = group(THREE, 'fore', 1.35, 0.95, -0.02); turret.add(fore);
+    for (const [z, k, l] of [[-0.12, 0, 0.66], [0.02, 0.1, 0.8], [0.13, 0.19, 0.58], [-0.24, 0.02, 0.5]]) lock(fore, [[-0.16, -0.05, z * 0.4], [0.03, 0.16, z * 0.7], [l * 0.55, 0.13, z * 1.2 - 0.05], [l * 0.85, 0.0, z * 1.6 - 0.1], [l, -0.09, z * 2 - 0.13], [l + 0.12, -0.05, z * 2.2 - 0.12]], 0.1, 0.045, rainbowAt(k));
+    mergeSame(THREE, fore);
+    // The tail, tied with a gold ring to the back plate.
+    const tail = group(THREE, 'tail', -3.84, 1.36, 0); body.add(tail);
+    const knot = new Part(kit);
+    knot.add(cylX(THREE, 0.12, 0.1, 0.16, 14), U.gold, -0.04, 0.0, 0);
+    knot.add(new THREE.TorusGeometry(0.115, 0.03, 8, 20), U.gold, -0.13, 0.02, 0, 0, Math.PI / 2, 0);
+    bake(knot, tail);
+    for (let i = 0; i < 15; i++) {
+      const k = i / 14, z = (k - 0.5) * 2, l = 0.9 + r() * 0.24, out = 0.34 + r() * 0.2;
+      lock(tail, [[-0.06, 0, z * 0.05], [-0.22, 0.11 + j(0.04), z * 0.1], [-out - 0.08, 0.05, z * 0.22], [-out - 0.2, -l * 0.35, z * 0.36], [-out - 0.12, -l * 0.7, z * 0.42 + j(0.05)], [-out - 0.2, -l * 0.94, z * 0.44 + j(0.08)], [-out - 0.36, -l, z * 0.46 + j(0.08)]], 0.085, 0.05, rainbowAt(k));
+    }
+    mergeSame(THREE, tail);
+    // Ears: cupped leaves of the same pearl, pink down inside.
+    for (const s of [-1, 1]) {
+      const ear = group(THREE, s < 0 ? 'earL' : 'earR', 1.12, 0.84, s * 1.43); turret.add(ear);
+      const shell = (k, d, th) => {
+        const rows = [], n = 9, m = 9;
+        for (let i = 0; i <= n; i++) {
+          const t = i / n, w = (0.17 * Math.sin(Math.PI * Math.min(1, 0.2 + t * 0.8)) + 0.012) * k, y = t * 0.58 * (0.94 + k * 0.06), ring = [];
+          for (let q = 0; q < m; q++) { const a = (q / (m - 1) - 0.5) * 2; ring.push([-(1 - a * a) * w * 0.72 + d + t * t * 0.07, y, a * w]); }
+          for (let q = m - 1; q >= 0; q--) { const a = (q / (m - 1) - 0.5) * 2; ring.push([-(1 - a * a) * w * 0.72 + d + th + t * t * 0.07, y, a * w * 0.92]); }
+          rows.push(ring);
+        }
+        return loft(THREE, rows, { caps: true });
+      };
+      const p = new Part(kit), q = new Part(kit);
+      p.add(shell(1, 0, 0.028), U.pearl);
+      q.add(shell(0.8, 0.034, 0.008), U.candy, 0, 0.03, 0);
+      bake(p, ear); bake(q, ear, hued(linear('#f08aa6')));
+      mergeSame(THREE, ear);
+      ear.rotation.set(s * 0.2, -s * 0.5, -0.08); ear.scale.setScalar(1.35);
+      // Pom-poms.
+      const tip = turret.getObjectByName('ant' + (s < 0 ? 'L' : 'R') + '3');
+      if (tip) {
+        const f = new Part(kit), ball = new THREE.IcosahedronGeometry(0.075, 2), P = ball.attributes.position;
+        for (let i = 0; i < P.count; i++) { const h = Math.sin(P.getX(i) * 910 + P.getY(i) * 530 + P.getZ(i) * 770), k = 1 + h * 0.2; P.setXYZ(i, P.getX(i) * k, P.getY(i) * k, P.getZ(i) * k); }
+        ball.computeVertexNormals();
+        f.add(ball, U.hair, 0, 0.64, 0);
+        bake(f, tip, hued(linear(s < 0 ? '#f7cb45' : '#f08aa6')));
+      }
+    }
+  }
+
+  function tank(kit, team, livery) {
     team = team ? 1 : 0;
-    const tpl = template(kit, 'tank' + team, () => tankTemplate(kit, team));
+    const uni = livery === 'unicorn';
+    const tpl = template(kit, 'tank' + team + (uni ? 'u' : ''), () => tankTemplate(kit, team, uni));
     const inst = instance(tpl);
     const N = inst.named, path = trackPath();
     const wheels = { L: [], R: [] }, rollers = { L: [], R: [] };
@@ -1461,7 +1801,7 @@
       smokeL: N.smokeL, smokeR: N.smokeR, mg: N.mg,
     };
     // Running state, integrated here so the model needs only speeds.
-    const st = { sL: 0, sR: 0, pitch: 0, pitchV: 0, roll: 0, rollV: 0, ax: 0, axV: 0, az: 0, azV: 0, lastRecoil: 0, t: 0 };
+    const st = { sL: 0, sR: 0, pitch: 0, pitchV: 0, roll: 0, rollV: 0, ax: 0, axV: 0, az: 0, azV: 0, lastRecoil: 0, t: 0, h: 0, hV: 0, lastT: 0 };
     const placeLinks = (im, s) => {
       const arr = im.instanceMatrix.array, n = im.count, pitch = im.userData.pitch, z = im.userData.z, M = path.M, len = path.len;
       let base = s % len; if (base < 0) base += len;
@@ -1547,6 +1887,19 @@
       G.rotation.z = clamp(state.gun || 0, -0.15, 0.35) + recoil * recoil * 0.035;
       N.barrel.position.x = -0.45 * recoil * (2 - recoil);
       N.hatch.rotation.z = clamp(state.hatch || 0, 0, 1) * 1.9;
+      if (uni) {
+        // Hair on the wind of the drive, thrown when the turret swings, the hull brakes or the horn goes off.
+        const spin = clamp((turretA - st.lastT) / Math.max(dt, 0.001), -2, 2), wind = Math.min(1, spd / 9);
+        st.lastT = turretA;
+        st.hV += ((spin * 0.09 - st.h) * 46 - st.hV * 5) * dt + kick * 1.1; st.h += st.hV * dt;
+        for (let i = 0; i < 5; i++) N['mane' + i].rotation.x = 0.015 + st.h * 0.5 + Math.max(-0.02, Math.sin(st.t * (1.5 + wind * 6) - i * 0.8) * (0.018 + wind * 0.05)) + wind * 0.04;
+        N.fore.rotation.z = Math.abs(st.h) * 0.5 + Math.sin(st.t * (1.7 + wind * 7)) * (0.02 + wind * 0.07);
+        N.tail.rotation.z = -wind * 0.5 * Math.sign(state.speed || 1) - clamp((state.accel || 0) * 0.03, -0.2, 0.2) + Math.sin(st.t * 2.1) * 0.04 - (kick ? 0.1 : 0);
+        N.tail.rotation.x = Math.sin(st.t * (1.3 + wind * 3)) * (0.13 + wind * 0.1);
+        // An ear flicks now and then; both go flat when it fires.
+        const fl = (o) => Math.pow(Math.max(0, Math.sin(st.t * 0.7 + o)), 40) * Math.sin(st.t * 34) * 0.35;
+        N.earL.rotation.z = -0.08 + recoil * 0.9 + fl(0); N.earR.rotation.z = -0.08 + recoil * 0.9 + fl(2.2);
+      }
     }
     update({}, 0);
     return { root: inst.root, anchors, update };
@@ -1769,7 +2122,7 @@
     });
     for (const i of [0, 1]) {
       const a = group(THREE, 'bay' + i, bays[i][0], bays[i][1], bays[i][2]); root.add(a);
-      const m = bombT.clone(true); m.name = 'store'; a.add(m);
+      const m = bombT.clone(true); m.name = 'store'; m.position.y = 0.137 - BOMB_R; a.add(m);
     }
   }
 
@@ -2443,32 +2796,86 @@
     if (on) { p.sprite.material.opacity = Math.min(1, k) * (0.8 + Math.sin(t * 71 + seed) * 0.2); p.sprite.scale.setScalar(p.sprite.userData.size * (0.6 + 0.4 * k)); }
   }
 
-  const AAM_LEN = 2.9, AAM_R = 0.0635;
+  // A label bent round a body along X: centred at x, wid along it and hi round it, at angle up from the side (0 the
+  // side itself, PI / 2 the top); s is the side it is read from. R may differ at the two ends (a cone).
+  function wrapped(part, mat, R, x, wid, hi, s, up) {
+    const THREE = part.kit.THREE, nx = 6, na = 8, pos = [], uv = [], idx = [];
+    const R0 = Array.isArray(R) ? R[0] : R, R1 = Array.isArray(R) ? R[1] : R;
+    for (let i = 0; i <= nx; i++) for (let j = 0; j <= na; j++) {
+      const u = i / nx, v = j / na, r = lerp(R0, R1, u), a = (up || 0) + (v - 0.5) * (hi / Math.max(R0, R1));
+      pos.push(x + (u - 0.5) * wid, Math.sin(a) * r, s * Math.cos(a) * r);
+      uv.push(s > 0 ? u : 1 - u, v);
+      if (i < nx && j < na) { const q = i * (na + 1) + j, w = q + na + 1; if (s > 0) idx.push(q, w, q + 1, w, w + 1, q + 1); else idx.push(q, q + 1, w, w, q + 1, w + 1); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx); g.computeVertexNormals();
+    return part.add(g, mat, 0, 0, 0, 0, 0, 0, 1, 1, 1, { keepUV: true });
+  }
+  // A thin ring round a body at x.
+  const hoop = (part, mat, R, x, w, seg) => part.add(cylX(part.kit.THREE, R, R, w, seg || 24, true), mat, x, 0, 0);
+  // A ring of screws round a body.
+  function screws(part, mat, R, x, n, size, phase) {
+    const g = new part.kit.THREE.CylinderGeometry(size, size, size * 0.6, 6);
+    for (let i = 0; i < n; i++) { const a = (phase || 0) + (i / n) * TAU; part.add(g, mat, x, Math.cos(a) * R, Math.sin(a) * R, a, 0, 0); }
+  }
+  // A wing with a real section: thick at the root, thin at the tip, sharp in front and behind. root and tip: [front x, back
+  // x, r, thickness], standing up along +y.
+  function bladeGeo(THREE, root, tip) {
+    const ring = ([f, b, r, t]) => [[f, r, 0], [lerp(f, b, 0.22), r, t / 2], [lerp(f, b, 0.72), r, t / 2], [b, r, t * 0.12], [b, r, -t * 0.12], [lerp(f, b, 0.72), r, -t / 2], [lerp(f, b, 0.22), r, -t / 2]];
+    return loft(THREE, [ring(root), ring(tip)], { caps: 'end', flat: true });
+  }
+
+  // Air-to-air: a heat seeker. A glass eye in a steel collar, the dark steering section with its cranked canards, the
+  // ring of little windows that feels when it is near enough, the live section, and a motor with clipped wings whose
+  // outer corners carry the toothed gyro wheels.
+  const AAM_LEN = 2.9, AAM_R = 0.072;
   function aamTemplate(kit, team) {
     const THREE = kit.THREE, L = lib(kit), T = teamOf(team);
     const root = group(THREE, 'aam');
-    const body = L.missileSkin('#c9ccc8'), dark = L.metal('#4a4c4e', 0.5, 0.6), dome = L.lens(0x3a3020);
-    const yellow = L.flat(0xd8b02a, 0.6, 0.1), brown = L.flat(0x7a5a36, 0.7, 0.05), teamC = L.flat(hexNum(T.main), 0.55, 0.1);
+    const body = L.missileSkin('#c3c8c6'), grey = L.missileSkin('#6d7477'), steel = L.metal('#a4a6a4', 0.3, 0.85), dark = L.metal('#3a3c3e', 0.5, 0.6);
+    const yellow = L.flat(0xd8b02a, 0.6, 0.1), brown = L.flat(0x7a5a36, 0.7, 0.05), teamC = L.flat(hexNum(T.main), 0.55, 0.1), black = L.flat(0x0c0c0d, 0.9);
     const p = new Part(kit);
-    const h = AAM_LEN / 2, r = AAM_R;
-    p.add(latheX(THREE, [[-h, 0], [-h, r * 0.75], [-h + 0.02, r * 0.95], [-h + 0.05, r], [h - 0.17, r], [h - 0.12, r * 0.97]], 16), body);
-    const dg = new THREE.SphereGeometry(r * 0.97, 16, 8, 0, TAU, 0, Math.PI / 2); dg.rotateZ(-Math.PI / 2); dg.scale(1.5, 1, 1);
-    p.add(dg, dome, h - 0.12, 0, 0);
-    // Bands: yellow warhead, brown motor, a thin team stripe.
-    p.add(cylX(THREE, r + 0.002, r + 0.002, 0.03, 16, true), yellow, 0.55, 0, 0);
-    p.add(cylX(THREE, r + 0.002, r + 0.002, 0.03, 16, true), brown, -0.25, 0, 0);
-    p.add(cylX(THREE, r + 0.002, r + 0.002, 0.02, 16, true), teamC, 0.95, 0, 0);
-    // Canards, tail fins with rollerons at their tips, launch shoe on top.
-    const can = finGeo(THREE, [[1.02, r * 0.6], [0.86, r * 0.6], [0.88, r + 0.06], [0.93, r + 0.06]], 0.005);
-    finRing(p, can, dark, 0, 4, Math.PI / 4);
-    const tail = finGeo(THREE, [[-1.05, r * 0.6], [-1.42, r * 0.6], [-1.42, r + 0.11], [-1.32, r + 0.12]], 0.006);
-    finRing(p, tail, body, 0, 4, Math.PI / 4);
+    const h = AAM_LEN / 2, r = AAM_R, B = (x, y, z) => new THREE.BoxGeometry(x, y, z);
+    // Motor tube, live section and window ring, each a hair apart so the joints show.
+    p.add(latheX(THREE, [[-h, r * 0.62], [-h, r * 0.94], [-h + 0.015, r], [0.02, r], [0.022, r * 0.95], [0.034, r * 0.95], [0.036, r], [0.52, r], [0.522, r * 0.95], [0.534, r * 0.95], [0.536, r], [0.66, r]], 24), body);
+    // Steering section: dark, drawn in towards the seeker.
+    p.add(latheX(THREE, [[0.66, r], [0.664, r * 0.94], [0.676, r * 0.94], [0.68, r], [1.02, r], [1.14, r * 0.93], [1.26, r * 0.8], [1.3, r * 0.76]], 24), grey);
+    p.add(latheX(THREE, [[1.3, r * 0.76], [1.302, r * 0.82], [1.335, r * 0.8], [1.34, r * 0.7]], 24), steel);
+    const eye = new THREE.SphereGeometry(r * 0.7, 20, 10, 0, TAU, 0, Math.PI / 2); eye.rotateZ(-Math.PI / 2); eye.scale(1.25, 1, 1);
+    p.add(eye, L.lens(0x5a1c12), 1.338, 0, 0);
+    // The windows of the proximity fuse, in pairs round the body, and the plug that feeds it on the rail.
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + 0.2; p.add(B(0.05, 0.006, 0.026), black, 0.6, Math.cos(a) * r, Math.sin(a) * r, a, 0, 0); }
+    p.add(B(0.09, 0.022, 0.03), dark, 0.78, r + 0.006, 0);
+    // Cranked canards on their hubs.
+    const can = extrudeZ(THREE, [[0.07, 0], [-0.075, 0], [-0.075, 0.075], [-0.052, 0.14], [-0.012, 0.14], [0.012, 0.062]], -0.004, 0.004, 0.002);
+    const hub = new THREE.CylinderGeometry(0.026, 0.03, 0.02, 12);
     for (let i = 0; i < 4; i++) {
-      const a = Math.PI / 4 + (i / 4) * TAU, rr = r + 0.1;
-      p.add(cylZ(THREE, 0.022, 0.006, 10), dark, -1.38, Math.cos(a) * rr, Math.sin(a) * rr, a, 0, 0);
+      const a = Math.PI / 4 + (i / 4) * TAU, m = new THREE.Matrix4().makeRotationX(a);
+      p.addM(can, steel, m.clone().multiply(new THREE.Matrix4().makeTranslation(0.93, r + 0.004, 0)).multiply(new THREE.Matrix4().makeRotationY(i % 2 ? 0.09 : -0.06)));
+      p.addM(hub, dark, m.clone().multiply(new THREE.Matrix4().makeTranslation(0.93, r + 0.004, 0)));
     }
-    p.add(new THREE.BoxGeometry(0.5, 0.02, 0.025), dark, 0.1, r + 0.006, 0);
-    p.add(new THREE.CircleGeometry(r * 0.7, 12), L.flat(0x111111, 0.9), -h - 0.001, 0, 0, 0, -Math.PI / 2, 0);
+    // Wings: clipped, with the gyro wheel let into the outer back corner of each.
+    const wing = bladeGeo(THREE, [-0.93, -1.4, r * 0.8, 0.014], [-1.2, -1.4, r + 0.23, 0.006]);
+    const wheel = gearGeo(THREE, 14, 0.026, 0.032, 0.014, 0);
+    for (let i = 0; i < 4; i++) {
+      const m = new THREE.Matrix4().makeRotationX(Math.PI / 4 + (i / 4) * TAU);
+      p.addM(wing, body, m);
+      p.addM(B(0.4, 0.018, 0.024), body, m.clone().multiply(new THREE.Matrix4().makeTranslation(-1.18, r + 0.004, 0)));
+      p.addM(B(0.085, 0.085, 0.018), dark, m.clone().multiply(new THREE.Matrix4().makeTranslation(-1.362, r + 0.192, 0)));
+      p.addM(wheel, steel, m.clone().multiply(new THREE.Matrix4().makeTranslation(-1.385, r + 0.205, 0)));
+    }
+    // Rail hangers, screws, bands: yellow for what goes off, brown for what burns, and whose it is.
+    for (const x of [0.4, -0.15, -0.85]) { p.add(B(0.1, 0.02, 0.05), dark, x, r + 0.006, 0); p.add(B(0.1, 0.012, 0.075), dark, x, r + 0.02, 0); }
+    screws(p, dark, r, 0.05, 6, 0.006, 0.3); screws(p, dark, r, 0.69, 6, 0.006, 0.3); screws(p, dark, r * 0.99, 1.04, 6, 0.006, 0.5);
+    hoop(p, yellow, r + 0.0015, 0.46, 0.05); hoop(p, brown, r + 0.0015, -0.06, 0.05); hoop(p, teamC, r + 0.0015, -0.8, 0.035); hoop(p, teamC, r + 0.0015, -0.86, 0.012);
+    const text = L.decal('aamtext', decalText('GUIDED MISSILE  AIR LAUNCHED', '#2c3032', 512, 40, { wear: 60, bridges: false }));
+    const care = L.decal('aamcare', decalText('NO STEP', '#a8321e', 128, 40, { wear: 30, bridges: false }));
+    for (const s of [-1, 1]) { wrapped(p, text, r + 0.002, -0.4, 0.6, 0.05, s, 0.15); wrapped(p, care, r + 0.002, 0.25, 0.14, 0.04, s, 0.15); }
+    // The bore, seen from behind: a throat, not a lid.
+    p.add(latheX(THREE, [[-h + 0.12, 0], [-h + 0.1, r * 0.25], [-h, r * 0.62]], 18), black);
+    p.add(new THREE.TorusGeometry(r * 0.62, 0.005, 6, 20), dark, -h, 0, 0, 0, Math.PI / 2, 0);
     bake(p, root, null);
     const noz = group(THREE, 'nozzle', -h - 0.01, 0, 0); noz.rotation.y = Math.PI; root.add(noz);
     const fl = group(THREE, 'flame', -h, 0, 0); root.add(fl);
@@ -2489,84 +2896,163 @@
     };
   }
 
-  const BOMB_LEN = 2.2;
+  // Bomb casing: thick old paint over a rough coat, dribbled, dusty and rubbed bare where the loading straps ran.
+  function paintBomb(g, r, n) {
+    const f = normalise(noise(n, 26, r, 3)), q = normalise(noise(n, 5, r, 4)), img = g.createImageData(n, n), d = img.data;
+    for (let i = 0; i < n * n; i++) { const k = 0.8 + 0.24 * f[i] + 0.14 * (q[i] - 0.5); d[i * 4] = 88 * k; d[i * 4 + 1] = 92 * k; d[i * 4 + 2] = 58 * k; d[i * 4 + 3] = 255; }
+    g.putImageData(img, 0, 0);
+    for (let i = 0; i < 26; i++) streak(g, r, n, r() * n, r() * n, 14 + r() * 50, 1 + r() * 3, [54, 50, 34], 0.16);
+    for (let i = 0; i < 12; i++) chip(g, r, n, r() * n, r() * n, 2 + r() * 5, [116, 112, 100], [60, 62, 40]);
+    scratches(g, r, n, [142, 142, 118], 34, 12, 0.3);
+  }
+  // What the ground crew chalked on it, in a hurry and with a blunt piece.
+  function chalk(text) {
+    return painted('chalk:' + text, 512, 128, (g, r, w, h) => {
+      g.clearRect(0, 0, w, h);
+      g.font = `italic 700 ${h * 0.62}px 'Segoe Print','Bradley Hand','Chalkboard SE','Comic Sans MS',cursive`;
+      g.textBaseline = 'middle'; g.fillStyle = 'rgba(238,236,224,.92)';
+      let x = 0; const full = g.measureText(text).width, k = Math.min(1, (w - 40) / full);
+      for (const c of text) { g.save(); g.translate(20 + x * k, h * 0.5 + (r() - 0.5) * h * 0.12); g.rotate((r() - 0.5) * 0.14); g.scale(k, 1); g.fillText(c, 0, 0); g.restore(); x += g.measureText(c).width; }
+      g.globalCompositeOperation = 'destination-out';
+      for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(0,0,0,${r() * 0.8})`; g.fillRect(r() * w, r() * h, 1 + r() * 2.4, 1 + r() * 1.4); }
+      g.globalCompositeOperation = 'source-over';
+    });
+  }
+
+  // A general purpose bomb: a heavy cast body drawn out to a nose fuse with its little arming propeller, two lugs with the
+  // arming wire strung between them, and a cone behind with four stiffened fins.
+  const BOMB_R = 0.2;
   function bombTemplate(kit, team) {
-    const THREE = kit.THREE, L = lib(kit);
+    const THREE = kit.THREE, L = lib(kit), T = teamOf(team), R = BOMB_R;
     const root = group(THREE, 'bomb');
-    const olive = L.missileSkin('#5e6444'), dark = L.metal('#4b4d48', 0.55, 0.55), yellow = L.flat(0xd6ae26, 0.6, 0.1), steel = L.metal('#9a9c98', 0.35, 0.8);
+    const olive = L.std('bombskin', { map: L.tex('vm-bomb', 256, 256, paintBomb), roughness: 0.86, metalness: 0.08 }, true, 0.9), tail = L.metal('#4c5138', 0.7, 0.3);
+    const dark = L.metal('#35362f', 0.6, 0.55), yellow = L.flat(0xd2a522, 0.7, 0.05), steel = L.metal('#a8a9a4', 0.32, 0.85), brass = L.metal('#b08c46', 0.35, 0.85), black = L.flat(0x101010, 0.9);
+    const teamC = L.flat(hexNum(T.main), 0.6, 0.05), B = (x, y, z) => new THREE.BoxGeometry(x, y, z);
     const p = new Part(kit);
-    p.add(latheX(THREE, [[-1.1, 0], [-1.1, 0.055], [-0.86, 0.09], [-0.7, 0.115], [-0.4, 0.137], [0.25, 0.137], [0.5, 0.128], [0.75, 0.104], [0.92, 0.075], [1.0, 0.05]], 20), olive);
-    p.add(latheX(THREE, [[1.0, 0.05], [1.04, 0.04], [1.08, 0.03], [1.1, 0.0]], 12), steel);
-    p.add(cylX(THREE, 0.13, 0.13, 0.05, 20, true), yellow, 0.62, 0, 0);
-    p.add(cylX(THREE, 0.125, 0.125, 0.03, 20, true), yellow, 0.7, 0, 0);
-    // Conical fin assembly, cruciform fins in an X.
-    const fin = finGeo(THREE, [[-0.72, 0.1], [-1.08, 0.05], [-1.08, 0.19], [-0.98, 0.19]], 0.006);
-    finRing(p, fin, olive, 0, 4, Math.PI / 4);
-    for (const x of [-0.3, 0.3]) { p.add(new THREE.BoxGeometry(0.04, 0.05, 0.03), steel, x, 0.15, 0); p.add(new THREE.TorusGeometry(0.02, 0.006, 6, 10), steel, x, 0.18, 0); }
-    p.add(new THREE.BoxGeometry(0.4, 0.015, 0.04), dark, 0, 0.14, 0);
-    bake(p, root, null);
-    // Retarding petals between the fins: hinge at the tail, folded along the cone until opened.
-    const pp = new Part(kit);
-    pp.add(new THREE.BoxGeometry(0.42, 0.008, 0.11), olive, 0.21, 0.004, 0);
-    pp.add(new THREE.BoxGeometry(0.4, 0.02, 0.012), dark, 0.2, 0.012, 0);
-    const petal = bake(pp, null, null);
+    // Body: fullest a third back from the nose. The profile is the cast one, so it is a curve all the way.
+    const prof = [], X0 = -0.72, X1 = 1.12;
+    const girth = (x) => { const u = (x - X0) / (X1 - X0); return R * (u < 0.55 ? 0.66 + 0.34 * Math.sin((u / 0.55) * Math.PI / 2) : Math.pow(1 - Math.pow((u - 0.55) / 0.45, 2.2) * 0.86, 0.8)); };
+    for (let i = 0; i <= 30; i++) { const x = lerp(X0, X1, i / 30); prof.push([x, girth(x)]); }
+    p.add(latheX(THREE, prof, 36), olive);
+    // Weld bead and the plugged filling hole.
+    p.add(new THREE.TorusGeometry(girth(-0.3) + 0.001, 0.006, 6, 36), olive, -0.3, 0, 0, 0, Math.PI / 2, 0);
+    p.add(new THREE.CylinderGeometry(0.035, 0.035, 0.012, 14), dark, 0.0, R - 0.002, 0);
+    // Nose: steel collar, the fuse stepped down in brass, and the arming propeller on its spindle.
+    const nr = girth(X1);
+    p.add(latheX(THREE, [[X1 - 0.05, nr * 1.12], [X1 - 0.03, nr * 1.2], [X1 + 0.02, nr * 1.2], [X1 + 0.03, nr * 0.95], [X1 + 0.1, nr * 0.86], [X1 + 0.11, nr * 0.6]], 20), steel);
+    p.add(latheX(THREE, [[X1 + 0.1, nr * 0.72], [X1 + 0.17, nr * 0.66], [X1 + 0.18, nr * 0.4], [X1 + 0.23, nr * 0.34], [X1 + 0.235, 0]], 16), brass);
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; p.add(B(0.02, 0.012, 0.02), dark, X1 + 0.005, Math.cos(a) * nr * 1.2, Math.sin(a) * nr * 1.2, a, 0, 0); }
     for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * TAU;
-      const spin = group(THREE, ''); spin.rotation.x = a; root.add(spin);
-      const hinge = group(THREE, 'petal' + i, -1.08, 0.072, 0); hinge.rotation.z = 0.08; spin.add(hinge);
-      for (const m of petal) hinge.add(m.clone());
+      const m = new THREE.Matrix4().makeRotationX((i / 4) * TAU).multiply(new THREE.Matrix4().makeTranslation(X1 + 0.205, 0.045, 0)).multiply(new THREE.Matrix4().makeRotationY(0.75));
+      p.addM(B(0.034, 0.062, 0.004), steel, m);
     }
+    // Yellow bands: live. Laid on the curve so they do not stand off it.
+    const strip = (mat, x, w) => { const q = []; for (let i = 0; i <= 4; i++) { const u = x + (i / 4 - 0.5) * w; q.push([u, girth(u) + 0.0018]); } p.add(latheX(THREE, q, 36), mat); };
+    strip(yellow, 0.76, 0.05); strip(yellow, 0.66, 0.05); strip(teamC, -0.5, 0.03);
+    // Lugs: a boss, the eye, and the saddle plate between them; the wire runs from the fuse back along the top.
+    for (const x of [-0.18, 0.38]) {
+      p.add(new THREE.CylinderGeometry(0.036, 0.042, 0.03, 14), dark, x, girth(x) + 0.004, 0);
+      p.add(new THREE.TorusGeometry(0.03, 0.0105, 8, 16), steel, x, girth(x) + 0.04, 0);
+    }
+    p.add(B(0.34, 0.014, 0.06), dark, 0.1, R + 0.001, 0);
+    const wire = new THREE.CatmullRomCurve3([[X1 + 0.19, 0.03, 0.004], [X1 - 0.1, 0.13, 0.01], [0.72, 0.19, 0.012], [0.38, R + 0.03, 0.006], [0.1, R + 0.016, 0.022], [-0.18, R + 0.03, 0.004], [-0.5, 0.2, 0.012], [-0.84, 0.12, 0.01]].map((q) => new THREE.Vector3(...q)));
+    p.add(new THREE.TubeGeometry(wire, 40, 0.0032, 5), brass);
+    // Tail: a sheet metal cone over the base plate, seams and screws, and an open end.
+    p.add(latheX(THREE, [[-1.34, 0.066], [-1.335, 0.075], [-1.2, 0.082], [-0.74, girth(X0) + 0.008], [-0.7, girth(X0) + 0.008], [-0.695, girth(X0) - 0.01]], 28), tail);
+    p.add(latheX(THREE, [[-1.24, 0], [-1.25, 0.03], [-1.34, 0.066]], 16), black);
+    screws(p, steel, girth(X0) + 0.008, -0.72, 8, 0.008, 0.39);
+    p.add(new THREE.TorusGeometry(0.083, 0.005, 6, 24), tail, -1.19, 0, 0, 0, Math.PI / 2, 0);
+    // Fins: swept, folded over at the outer edge, a rib down the middle and a bracket at the root.
+    const fin = bladeGeo(THREE, [-0.78, -1.32, 0.08, 0.022], [-1.06, -1.36, 0.3, 0.01]);
+    for (let i = 0; i < 4; i++) {
+      const m = new THREE.Matrix4().makeRotationX(Math.PI / 4 + (i / 4) * TAU), at = (x, y, z, rz) => m.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z)).multiply(new THREE.Matrix4().makeRotationZ(rz || 0));
+      p.addM(fin, tail, m);
+      p.addM(B(0.31, 0.01, 0.05), tail, at(-1.21, 0.302, 0));
+      p.addM(B(0.012, 0.2, 0.03), tail, at(-1.2, 0.19, 0, 0.12));
+      p.addM(B(0.2, 0.018, 0.05), dark, at(-1.16, 0.092, 0, 0.03));
+      for (const x of [-1.09, -1.23]) p.addM(new THREE.CylinderGeometry(0.007, 0.007, 0.056, 6), steel, at(x, 0.1, 0).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2)));
+    }
+    // Stencils, and a word from the ground crew on the other side.
+    const st = L.decal('bombst', decalText('BOMB GP 1000 LB', '#d6b23a', 512, 80, { wear: 260 })), lot = L.decal('bomblot', decalText('LOT 38-11  TRITONAL', '#c9c2a0', 512, 56, { wear: 200, bridges: false }));
+    for (const s of [-1, 1]) wrapped(p, lot, girth(-0.05) + 0.003, -0.08, 0.42, 0.04, s, -0.36);
+    wrapped(p, st, R + 0.003, 0.14, 0.6, 0.09, 1, 0.1);
+    wrapped(p, L.decal('chalk' + team, chalk(team ? 'retour afzender' : 'groetjes!')), R + 0.003, 0.14, 0.66, 0.16, -1, 0.08);
+    bake(p, root, null);
     return root;
   }
   function bomb(kit, team) {
     team = team ? 1 : 0;
     const inst = instance(template(kit, 'bomb' + team, () => bombTemplate(kit, team)));
-    const petals = [0, 1, 2, 3].map((i) => inst.named['petal' + i]);
-    return {
-      root: inst.root, anchors: {},
-      update(state) { const o = clamp((state && state.open) || 0, 0, 1); for (const p of petals) p.rotation.z = 0.08 + sstep(0, 1, o) * 1.75; },
-    };
+    return { root: inst.root, anchors: {}, update() {} };
   }
 
-  // Ballistic missile, 9 m long, 0.9 m across: ogive re-entry vehicle, body with stencils, four tail fins, nozzle.
+  // Ballistic missile, 9 m long, 0.9 m across: a stepped warhead with a tip, the guidance bay with its hatches, two tank
+  // sections in raised bands, a skirt with four big fins (each with its own rudder), and jet vanes in the exhaust.
   const BM_LEN = 9, BM_R = 0.45;
   function missileParts(kit, team) {
     const THREE = kit.THREE, L = lib(kit), T = teamOf(team);
-    const skin = L.missileSkin(team ? '#5d6642' : '#d2cab2'), rv = L.missileSkin(team ? '#3e4432' : '#7c766a');
-    const dark = L.metal('#3a3a38', 0.55, 0.6), noz = L.metal('#2c2a28', 0.45, 0.7, true), black = L.flat(0x080808, 0.95);
-    const band = L.flat(hexNum(T.main), 0.55, 0.05);
-    const p = new Part(kit);
-    const R = BM_R;
-    // Nose: blunted ogive to the RV joint, then the body and a slightly flared tail skirt.
-    const nose = [];
-    for (let i = 0; i <= 14; i++) { const u = i / 14; nose.push([2.55 + 1.95 * u, i === 14 ? 0 : R * Math.pow(1 - Math.pow(u, 1.9), 0.62) + (u > 0.93 ? 0 : 0)]); }
-    nose.splice(14, 0, [4.47, 0.05]);
-    p.add(latheX(THREE, nose, 40), rv);
-    // Listed tail to nose so the lathe faces outwards (nose to tail turned it inside out).
-    p.add(latheX(THREE, [[2.55, R], [2.52, R * 0.97], [2.48, R * 0.97], [2.45, R], [1.4, R], [1.38, R * 0.98], [1.34, R * 0.98], [1.32, R], [-3.6, R], [-3.9, R * 1.04], [-4.5, R * 1.04], [-4.5, R * 0.5]].reverse(), 40), skin);
-    p.add(latheX(THREE, [[-4.75, 0.33], [-4.6, 0.3], [-4.5, 0.27]], 20), noz);
-    p.add(latheX(THREE, [[-4.74, 0.31], [-4.55, 0.22], [-4.5, 0.0]], 16), black);
-    for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU; p.add(new THREE.BoxGeometry(0.2, 0.02, 0.18), dark, -4.62, Math.cos(a) * 0.14, Math.sin(a) * 0.14, a, 0, 0); }
-    // Fins with a thick root and bolted base plate.
-    const fin = finGeo(THREE, [[-3.3, R - 0.02], [-4.42, R - 0.02], [-4.42, R + 0.62], [-4.0, R + 0.62]], 0.05);
-    finRing(p, fin, skin, 0, 4, Math.PI / 4);
-    // Cable raceway and fittings along the body.
-    p.add(new THREE.BoxGeometry(5.6, 0.05, 0.09), skin, -0.9, R + 0.02, 0);
-    for (const x of [1.8, -0.5, -2.8]) p.add(new THREE.BoxGeometry(0.12, 0.07, 0.24), dark, x, -R - 0.02, 0);
-    p.add(cylX(THREE, R + 0.003, R + 0.003, 0.16, 28, true), band, 1.0, 0, 0);
-    p.add(cylX(THREE, R + 0.003, R + 0.003, 0.04, 28, true), L.flat(0x1c2024, 0.6), 0.88, 0, 0);
-    p.add(cylX(THREE, R + 0.003, R + 0.003, 0.04, 28, true), L.flat(0x1c2024, 0.6), 1.12, 0, 0);
-    // Stencils wrapped on the body: serial both sides, handling text.
-    const label = team ? 'T-12' : 'A-07';
-    const lm = L.decal('bm' + label + team, decalText(label, team ? '#e6e2d2' : '#2a2620', 512, 128, { bridges: true }));
+    const skin = L.missileSkin(team ? '#5d6642' : '#d2cab2'), rv = L.missileSkin(team ? '#3a3f32' : '#5f5c55'), pale = L.missileSkin(team ? '#c9c4ae' : '#ece7d8');
+    const dark = L.metal('#3a3a38', 0.55, 0.6), steel = L.metal('#8f908c', 0.38, 0.8), noz = L.metal('#2c2a28', 0.45, 0.7, true), black = L.flat(0x0c0c0c, 0.95), ink = L.flat(0x1c2024, 0.6);
+    const band = L.flat(hexNum(T.main), 0.55, 0.05), red = L.flat(0xa8301e, 0.6, 0.05);
+    const p = new Part(kit), B = (x, y, z) => new THREE.BoxGeometry(x, y, z);
+    const R = BM_R, seg = 48;
+    // Warhead: a long cone in two steps, a steel tip.
+    p.add(latheX(THREE, [[2.5, R * 0.97], [2.56, R * 0.97], [2.58, R], [2.7, R], [3.3, R * 0.8], [3.32, R * 0.755], [3.36, R * 0.755], [3.38, R * 0.77], [4.02, R * 0.36], [4.2, R * 0.24]], seg), rv);
+    p.add(latheX(THREE, [[4.2, R * 0.24], [4.205, R * 0.27], [4.25, R * 0.255], [4.4, R * 0.14], [4.48, R * 0.06], [4.5, 0]], 24), steel);
+    p.add(latheX(THREE, [[2.86, R * 0.952], [2.94, R * 0.925]], seg), red);
+    screws(p, steel, R, 2.64, 16, 0.016, 0.1);
+    // Body from tail to nose: joints let in, and stiffening bands standing out round the tanks.
+    const prof = [[-4.42, R * 0.7], [-4.42, R * 1.1], [-3.92, R * 1.1], [-3.62, R]];
+    const rib = (x) => prof.push([x - 0.05, R], [x - 0.036, R + 0.014], [x + 0.036, R + 0.014], [x + 0.05, R]);
+    const gap = (x) => prof.push([x - 0.022, R], [x - 0.018, R - 0.014], [x + 0.018, R - 0.014], [x + 0.022, R]);
+    rib(-3.2); rib(-2.35); gap(-1.5); rib(-0.65); rib(0.2); gap(1.05); gap(1.5); prof.push([2.45, R], [2.47, R * 0.97], [2.5, R * 0.97]);
+    p.add(latheX(THREE, prof, seg), skin);
+    // Roll pattern: four painted quarters above the skirt and four round the guidance bay, so you can see it turn.
+    const quarter = (x, len, a, mat) => { const g = new THREE.CylinderGeometry(R + 0.004, R + 0.004, len, 12, 1, true, a, Math.PI / 2); g.rotateZ(-Math.PI / 2); p.add(g, mat, x, 0, 0); };
+    for (let i = 0; i < 4; i++) { quarter(-3.44, 0.34, (i / 4) * TAU, i % 2 ? ink : pale); quarter(2.18, 0.4, (i / 4) * TAU, i % 2 ? pale : ink); }
+    hoop(p, band, R + 0.004, 1.28, 0.24, seg); hoop(p, ink, R + 0.005, 1.15, 0.025, seg); hoop(p, ink, R + 0.005, 1.41, 0.025, seg);
+    // Guidance bay hatches, filling and draining points, cable ducts down both sides.
     for (const s of [-1, 1]) {
-      const g = new THREE.CylinderGeometry(R + 0.004, R + 0.004, 1.5, 12, 1, true, s > 0 ? Math.PI * 0.25 : Math.PI * 1.25, Math.PI * 0.5);
-      g.rotateZ(-Math.PI / 2);
-      p.add(g, lm, -1.2, 0, 0, 0, 0, 0, 1, 1, 1, { keepUV: true });
+      const m = new THREE.Matrix4().makeRotationX(s * 0.75), at = (x, y, z) => m.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z));
+      p.addM(B(0.42, 0.02, 0.3), skin, at(1.76, R + 0.002, 0));
+      for (const x of [1.59, 1.93]) for (const z of [-0.11, 0.11]) p.addM(new THREE.CylinderGeometry(0.014, 0.014, 0.014, 6), steel, at(x, R + 0.016, z));
+      p.addM(new THREE.CylinderGeometry(0.075, 0.085, 0.03, 16), steel, at(-0.25, R + 0.006, 0));
+      p.addM(new THREE.CylinderGeometry(0.03, 0.03, 0.05, 10), red, at(-0.25, R + 0.02, 0));
+      p.addM(new THREE.CylinderGeometry(0.06, 0.07, 0.03, 16), steel, at(-2.8, R + 0.006, 0));
+      const d = new THREE.Matrix4().makeRotationX(s > 0 ? 0 : Math.PI);
+      p.addM(block(THREE, [rectX(-3.3, R + 0.01, 0, 0.03, 0.06), rectX(-3.12, R + 0.02, 0, 0.09, 0.12, 0.02), rectX(0.92, R + 0.02, 0, 0.09, 0.12, 0.02), rectX(1.08, R + 0.01, 0, 0.03, 0.06)]), skin, d);
+      for (const x of [-2.78, -1.9, -1.05, -0.2, 0.6]) p.addM(B(0.05, 0.02, 0.2), dark, d.clone().multiply(new THREE.Matrix4().makeTranslation(x, R + 0.03, 0)));
     }
-    const roundel = L.decal('roundel' + team, decalRoundel(team));
-    p.decal(roundel, 0.5, 0.5, -2.6, 0, R + 0.006, 'z');
-    p.decal(roundel, 0.5, 0.5, -2.6, 0, -R - 0.006, '-z');
+    // Lifting rings where the crane takes hold.
+    for (const x of [1.05, -1.5]) for (const a of [0.42, -0.42]) {
+      const m = new THREE.Matrix4().makeRotationX(a).multiply(new THREE.Matrix4().makeTranslation(x, R + 0.025, 0));
+      p.addM(new THREE.TorusGeometry(0.04, 0.012, 6, 14), dark, m);
+    }
+    // Fins: thick, swept and clipped, on bolted feet, each with a rudder hung behind it on two hinges.
+    const fin = bladeGeo(THREE, [-3.05, -4.2, R, 0.09], [-3.88, -4.2, R + 0.72, 0.035]), rud = bladeGeo(THREE, [-4.24, -4.5, R + 0.1, 0.05], [-4.24, -4.44, R + 0.68, 0.025]);
+    for (let i = 0; i < 4; i++) {
+      const m = new THREE.Matrix4().makeRotationX(Math.PI / 4 + (i / 4) * TAU), at = (x, y, z) => m.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z));
+      p.addM(fin, i % 2 ? skin : pale, m); p.addM(rud, dark, m);
+      p.addM(B(1.0, 0.05, 0.2), skin, at(-3.68, R + 0.04, 0));
+      for (let k = 0; k < 4; k++) for (const z of [-0.075, 0.075]) p.addM(new THREE.CylinderGeometry(0.014, 0.014, 0.02, 6), steel, at(-3.3 - k * 0.25, R + 0.07, z));
+      for (const y of [0.2, 0.56]) p.addM(B(0.12, 0.05, 0.07), steel, at(-4.21, R + y, 0));
+      // Jet vanes: heat-stained plates that dip into the exhaust.
+      p.addM(B(0.22, 0.16, 0.022), noz, at(-4.72, 0.2, 0));
+      p.addM(B(0.05, 0.22, 0.05), dark, at(-4.6, 0.36, 0));
+    }
+    // Motor bell inside the skirt.
+    p.add(latheX(THREE, [[-4.78, 0.315], [-4.76, 0.33], [-4.6, 0.27], [-4.42, 0.2]], 28), noz);
+    p.add(new THREE.TorusGeometry(0.322, 0.014, 8, 28), steel, -4.77, 0, 0, 0, Math.PI / 2, 0);
+    p.add(latheX(THREE, [[-4.4, 0], [-4.42, 0.12], [-4.6, 0.24], [-4.77, 0.31]], 24), black);
+    p.add(new THREE.RingGeometry(0.2, R * 1.08, 32), dark, -4.415, 0, 0, 0, -Math.PI / 2, 0);
+    // Serial down the side, big enough to read from the tower; handling text and insignia.
+    const label = team ? 'T-12' : 'A-07', lm = L.decal('bm' + label + team, decalText(label, team ? '#e6e2d2' : '#2a2620', 512, 128, { bridges: true }));
+    const care = L.decal('bmcare' + team, decalText('LIFT HERE ONLY', '#a8301e', 512, 56, { wear: 120, bridges: false })), roundel = L.decal('roundel' + team, decalRoundel(team));
+    for (const s of [-1, 1]) {
+      wrapped(p, lm, R + 0.006, -0.42, 1.55, 0.4, s, 0);
+      wrapped(p, roundel, R + 0.006, -2.78, 0.5, 0.5, s, 0.05);
+      wrapped(p, care, R + 0.006, 0.72, 0.5, 0.055, s, 0.3); wrapped(p, care, R + 0.006, -1.9, 0.5, 0.055, s, 0.3);
+    }
     return p;
   }
   function missileTemplate(kit, team) {

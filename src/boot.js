@@ -19,6 +19,8 @@
     'Shoot the waddling barrels before they reach you.',
     'In the Cinema the film gets out. When the horn sounds, leave the seats in front of the screen.',
     'Hold jump to swim. Nine seconds under water is all the air you have.',
+    'On Plumb, gravity is the boss. Watch the bob on its line: it moves before anything else does.',
+    'Aqua is down, crimson is up. The lit shafts always pull the other way.',
     'Karel the seagull draws breath while you hold the trigger.',
     'Press C on the menu for every control, S for look speed.',
   ];
@@ -32,7 +34,7 @@
   // The stills take turns by CSS alone: one layer per map, each on the same loop, a slot apart. Opacity and
   // transform animations run off the main thread, so the pictures keep changing while a long script holds the
   // page up (the timer below would stall there). Each layer fades in, drifts slowly closer, and hands over.
-  const TITLES = { roundhouse: 'Roundhouse', beach: 'Beach house', base: 'Army base', cinema: 'Cinema' };
+  const TITLES = { roundhouse: 'Roundhouse', beach: 'Beach house', base: 'Army base', cinema: 'Cinema', plumb: 'Plumb' };
   const cyc = [];
   if (order.length > 1) {
     const SLOT = 7, FADE = 1.4, n = order.length, P = SLOT * n;
