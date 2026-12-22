@@ -1472,6 +1472,8 @@
         bits.push({ m, a: (i / 6) * TAU, z: -0.05 - (i % 3) * 0.08, r: 0.09 + (i % 2) * 0.03, s: new THREE.Vector3(Math.random() * 9, Math.random() * 9, Math.random() * 9) });
       }
       g.userData.skull = { head, jaw, tail, tail2, core, bits };
+    } else if (type === 'boogie') {
+      const b = build(kit, 'boogie');
       b.scale.setScalar(1.25);
       g.add(b);
       g.userData.tumble = b;

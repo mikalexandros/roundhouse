@@ -159,6 +159,8 @@
     base: { threshold: 0.84, knee: 0.14, bloom: 0.4, clarity: 0.26, low: [0.96, 0.98, 1.05], high: [1.03, 1.0, 0.96] },
     // Dust-dry dark with hot pools of light: a wide soft bloom off the screen, the shafts and the neon.
     cinema: { threshold: 0.62, knee: 0.24, bloom: 0.8, clarity: 0.24, low: [0.95, 0.97, 1.06], high: [1.04, 1.0, 0.94] },
+    // Black stone and two colours: only the lines of light and the sunlit edges glow, the darks stay neutral.
+    plumb: { threshold: 0.72, knee: 0.2, bloom: 0.55, clarity: 0.22, low: [0.98, 0.99, 1.03], high: [1.0, 1.0, 1.01] },
   };
 
   class Post {
@@ -358,8 +360,11 @@
       if (this.eyes) for (const e of this.eyes) this.lightEye(e);
       // Two fighters to begin with; the third and fourth are made when a game first has them.
       this.fighters = [];
+      this.stands = [];
       this.seat(Math.max(2, this.seated || 2));
       this.fx = new RH.Effects(THREE, this.scene, this.world.kit);
+      if (this.turner) this.turner = null;
+      if (arena.plumb) this.turner = this.makeTurner(arena.plumb.ceil);
       // The roundhouse's moving hazards (src/haunt.js); the beach has none.
       // Skeleton Gun victims (src/bones.js).
       this.boneView = RH.BoneView ? new RH.BoneView(THREE, this.scene, this.world.kit, this.fx) : null;
@@ -555,11 +560,89 @@
       n = Math.min(4, n | 0);
       while (this.fighters.length < n) {
         const f = RH.models.fighter(this.world.kit, this.fighters.length, undefined, this.rack);
-        this.scene.add(f.root);
+        this.standOf(this.fighters.length).add(f.root);
         this.fighters.push(f);
         this.touches.push(f.root);
       }
       this.seated = this.fighters.length;
+    }
+
+    // What seat i's figure stands in: the scene, but for the map where bodies turn over (Plumb), a frame of its own.
+    standOf(i) {
+      if (!this.arena.plumb) return this.scene;
+      if (!this.stands[i]) {
+        const g = (this.stands[i] = new this.THREE.Group());
+        g.matrixAutoUpdate = false;
+        this.scene.add(g);
+      }
+      return this.stands[i];
+    }
+
+    // Plumb (src/gravity.js): a body whose down is up is worked out the right way up, in a world given half a turn,
+    // and set back in its place by that same half turn. On the way over it rolls about the way it looks.
+    makeTurner(ceil) {
+      const THREE = this.THREE, M = RH.M, C = ceil * M, view = this;
+      const flip = new THREE.Matrix4().makeRotationX(Math.PI).setPosition(0, C, 0), qFlip = new THREE.Quaternion(1, 0, 0, 0);
+      const m = new THREE.Matrix4(), r = new THREE.Matrix4(), ax = new THREE.Vector3(), mid = new THREE.Vector3(), q = new THREE.Quaternion();
+      const people = [], eyes = [];
+      let solidsOf = null, solids = null;
+      const T = {
+        C: ceil,
+        // p as it would be the right way up (p itself when it is), and the game as seen from there.
+        body(p) { return p.inv ? RH.turned(p, ceil, people[p.id] || (people[p.id] = {})) : p; },
+        game(game, p) {
+          if (!p.inv) return game;
+          const g = Object.create(game);
+          g.players = game.players.map((o) => RH.turned(o, ceil, (T.all || (T.all = []))[o.id] || (T.all[o.id] = {})));
+          g.raycast3 = (x1, y1, z1, x2, y2, z2) => game.raycast3(x1, -y1, ceil - z1, x2, -y2, ceil - z2);
+          g.solids = () => T.solids(game);
+          g.weaponOf = (o) => game.weaponOf(game.players[o.id]);
+          g.loaded = (o) => game.loaded(game.players[o.id]);
+          return g;
+        },
+        // Everything solid, turned over with it (for bodies folding up against it).
+        solids(game) {
+          const list = game.solids();
+          if (solidsOf !== list) { solidsOf = list; solids = list.map((o) => (o.circle ? RH.makeCircle(o.kind, o.x, -o.y, o.r) : Object.assign({}, o, { y: -o.y, pts: o.pts.map((k) => [k[0], -k[1]]), bbox: [o.bbox[0], -o.bbox[3], o.bbox[2], -o.bbox[1]] }))); }
+          list.forEach((o, i) => { const s = solids[i]; s.base = ceil - o.height; s.height = ceil - (o.base || 0); if (o.circle) { s.x = o.x; s.y = -o.y; s.bbox = RH.bboxOf(s); } });
+          return solids;
+        },
+        // The floor under someone the right way up: the plate, if there is one below.
+        floor(game, p) { return (p.inv ? game.underSlab(p.x, p.y, -20) : game.onPlateau(p.x, p.y, -20)) ? 0 : RH.VOID; },
+        // How far round a body still has to go: jumps to half a turn when it changes over, then runs out.
+        roll(list, id, p, dt, len) {
+          const s = list[id] || (list[id] = { inv: p.inv, k: 0, dir: 1 });
+          if (s.inv !== p.inv) { s.inv = p.inv; s.k = p.alive ? 1 - s.k : 0; s.dir = Math.random() < 0.5 ? -1 : 1; }
+          s.k = p.alive ? Math.max(0, s.k - dt / len) : 0;
+          return s.k * s.k * (3 - 2 * s.k) * Math.PI * s.dir;
+        },
+        place(i, p, dt) {
+          const g = view.standOf(i), a = T.roll(people.rolls || (people.rolls = []), i, p, dt, 0.5);
+          m.identity();
+          if (p.inv) m.copy(flip);
+          if (Math.abs(a) > 1e-3) {
+            mid.set(p.x * M, RH.midZ(p) * M, p.y * M); ax.set(Math.cos(p.aim), 0, Math.sin(p.aim));
+            r.makeRotationAxis(ax, a); r.setPosition(mid.x, mid.y, mid.z);
+            r.multiply(new THREE.Matrix4().makeTranslation(-mid.x, -mid.y, -mid.z));
+            m.premultiply(r);
+          }
+          g.matrix.copy(m); g.matrixWorldNeedsUpdate = true;
+        },
+        // The camera, put the way that body sees.
+        eye(cam, id, p, dt) {
+          const a = T.roll(eyes, id, p, dt, 0.42);
+          if (p.inv) { cam.position.set(cam.position.x, C - cam.position.y, -cam.position.z); cam.quaternion.premultiply(qFlip); }
+          if (Math.abs(a) > 1e-3) {
+            // About the middle of the body, so the head swings round it.
+            mid.set(p.x * M, RH.midZ(p) * M, p.y * M);
+            ax.set(0, 0, -1).applyQuaternion(cam.quaternion); q.setFromAxisAngle(ax, a);
+            cam.position.sub(mid).applyQuaternion(q).add(mid);
+            cam.quaternion.premultiply(q);
+          }
+        },
+        clear() { people.length = eyes.length = 0; people.rolls = []; },
+      };
+      return T;
     }
 
     // Gives each seat the fighter the match rolled for it (src/sim.js chars), rebuilding a figure
@@ -570,12 +653,12 @@
         if (old.kind === kind) continue;
         const f = RH.models.fighter(this.world.kit, i, kind, this.rack);
         f.root.visible = old.root.visible;
-        this.scene.remove(old.root);
+        old.root.removeFromParent();
         old.stow();
         // Freed a frame later, once the new body has been drawn: with two players this was the last body using the
         // shader, which was then built all over again.
         this.retired.push(old);
-        this.scene.add(f.root);
+        this.standOf(i).add(f.root);
         this.fighters[i] = f;
         this.touches = this.touches.filter((o) => o !== old.root);
         this.touches.push(f.root);
@@ -702,7 +785,7 @@
     // then turns with the view, so the gun is lit from where the world is), a soft fill from the
     // eye so they always read, and the map's reflections.
     lightEye(eye) {
-      const theme = this.arena.layout.theme || 'roundhouse', night = theme === 'roundhouse' || theme === 'cinema';
+      const theme = this.arena.layout.theme || 'roundhouse', night = theme === 'roundhouse' || theme === 'cinema' || theme === 'plumb';
       const sun = this.sun, hemi = this.hemi;
       eye.vm.environment = this.scene.environment || null;
       if (hemi) {
@@ -719,7 +802,7 @@
       eye.fill.color.copy(eye.hemi.color);
       eye.fill.intensity = night ? 0.55 : 1.1;
       // Night: warm lamp light (it follows the nearest bulbs); day: the bounce off sand and concrete.
-      eye.warm.color.setHex(night ? 0xffa458 : theme === 'beach' ? 0xe8cfa0 : 0xd8b080);
+      eye.warm.color.setHex(theme === 'plumb' ? 0x6fd6ea : night ? 0xffa458 : theme === 'beach' ? 0xe8cfa0 : 0xd8b080);
       eye.warm.intensity = night ? 0.6 : 0.7;
       eye.warm.position.set(0.2, -1, -0.3);
       eye.night = night;
@@ -732,7 +815,7 @@
       if (eye.sunDir) eye.key.position.copy(eye.sunDir).applyQuaternion(q);
       const lamps = eye.night && this.world.lamps;
       if (!lamps) return;
-      const p = game.players[eye.id], M = RH.M, x = p.x * M, z = p.y * M, y = (p.z + RH.eyeOf(p)) * M;
+      const p = game.players[eye.id], M = RH.M, x = p.x * M, z = p.y * M, y = RH.eyeZ(p) * M;
       const d = eye.lampDir || (eye.lampDir = new this.THREE.Vector3());
       d.set(0, 0, 0);
       let sum = 0;
@@ -887,6 +970,7 @@
           this.pickups.set(k.id, p);
         }
         p.root.position.set(k.x * M, (k.z || 0) * M, k.y * M);
+        p.root.rotation.x = k.up ? Math.PI : 0;
         const on = k.active;
         // A sky spot sends a beam up, so it can be found from the ground.
         if (k.sky && !p.beam) {
@@ -1117,6 +1201,26 @@
     }
 
     updateEye(eye, game, dt) {
+      const p = game.players[eye.id], T = this.turner;
+      if (!T) return this.lookOut(eye, game, dt);
+      // Head down (Plumb): looked out of as if the world were the other way up, then turned back over.
+      if (eye.inv !== p.inv) { if (eye.inv !== undefined) { eye.yaw = -eye.yaw - Math.PI; eye.aim = p.inv ? -p.input.aim : p.input.aim; eye.pitch = p.inv ? -p.input.pitch : p.input.pitch; } eye.inv = p.inv; }
+      const g = T.game(game, p);
+      this.lookOut(eye, g, dt);
+      if (!p.alive && T.floor(game, p) < 0) this.lost(eye, game, p, dt);
+      T.eye(eye.camera, eye.id, p, dt);
+    }
+
+    // Gone over the edge: the eye stays out there, turned back to what it fell from.
+    lost(eye, game, p, dt) {
+      const M = RH.M, cam = eye.camera, C = this.turner.C, z = p.inv ? C - p.z : p.z, d = RH.hypot(p.x, p.y) || 1, far = d < 200 ? 0 : 1;
+      const y = Math.max(-560, z) - eye.deadT * 55;
+      cam.position.set((p.x + (p.x / d) * eye.deadT * 40 * far) * M, y * M, ((p.inv ? -p.y : p.y) * (1 + (eye.deadT * 40 * far) / d)) * M);
+      cam.lookAt(0, 0, 0);
+      cam.rotateZ(0.25 + eye.deadT * 0.22);
+    }
+
+    lookOut(eye, game, dt) {
       const M = RH.M, p = game.players[eye.id];
       const type = game.weaponOf(p);
       // Back from the dead: the gun is drawn up, not just there.
@@ -1360,7 +1464,7 @@
       }
 
       const cam = eye.camera;
-      const shake = dt > 0 ? this.fx.shakeAt(p.x * M, p.y * M) * 0.035 + (game.turntable.state === 'turn' ? 0.0022 : 0) + p.flash * 0.008 + ((this.scareShake && this.scareShake[p.id]) || 0) : 0;
+      const shake = dt > 0 ? this.fx.shakeAt(p.x * M, (p.turned ? -p.y : p.y) * M) * 0.035 + (game.turntable.state === 'turn' ? 0.0022 : 0) + p.flash * 0.008 + ((this.scareShake && this.scareShake[p.id]) || 0) : 0;
       const jx = (Math.random() - 0.5) * shake, jy = (Math.random() - 0.5) * shake;
       if (p.alive) {
         eye.deadT = 0;
@@ -1551,6 +1655,7 @@
       if (this.veh) this.veh.pointScale(s);
       if (this.leader) this.leader.pointScale(s);
       if (this.tide) this.tide.pointScale(s);
+      if (this.world.pointScale) this.world.pointScale(s, this.renderer.getPixelRatio());
     }
 
     // Start screen camera: over the shoulder of one attract fighter, kept to the right of the
@@ -1579,8 +1684,8 @@
       s.aim += RH.wrapAngle(p.aim - s.aim) * (cut ? 1 : 1 - Math.exp(-dt * 2.4));
       const fx = Math.cos(s.aim), fy = Math.sin(s.aim), lx = fy, ly = -fx;
       const breathe = Math.sin(this.time * 0.31);
-      const back = 150 + breathe * 14, side = 44, pz = p.z || 0, head = pz + 58;
-      let tx = p.x - fx * back + lx * side, ty = p.y - fy * back + ly * side, tz = pz + 92 + breathe * 6;
+      const back = 150 + breathe * 14, side = 44, pz = p.z || 0, over = p.inv ? -1 : 1, head = pz + 58 * over;
+      let tx = p.x - fx * back + lx * side, ty = p.y - fy * back + ly * side, tz = pz + (92 + breathe * 6) * over;
       // Keep the camera on this side of any wall: the wanted spot is pulled in front of the
       // nearest hit, and the eased spot is checked again, so the camera never slides through a
       // wall on its way to the wanted spot.
@@ -1658,10 +1763,11 @@
       for (const e of game.events) {
         const fig = this.fighters[e.id];
         if (!fig) continue;
-        if (e.type === 'bone' && this.boneView) this.boneView.start(e.id, fig.rec, e.t, false, e.dx, e.dy);
-        if (e.type === 'death' && e.weapon === 'bone' && this.boneView) this.boneView.start(e.id, fig.rec, 1.75, true, e.dx, e.dy);
-        if (e.type === 'death') fig.die(e.dx, e.dy);
-        else if (e.type === 'hit' && fig.hit) fig.hit(e.dx, e.dy, e.dmg, e.head);
+        const dy = game.players[e.id] && game.players[e.id].inv ? -e.dy : e.dy;
+        if (e.type === 'bone' && this.boneView) this.boneView.start(e.id, fig.rec, e.t, false, e.dx, dy);
+        if (e.type === 'death' && e.weapon === 'bone' && this.boneView) this.boneView.start(e.id, fig.rec, 1.75, true, e.dx, dy);
+        if (e.type === 'death') fig.die(e.dx, dy);
+        else if (e.type === 'hit' && fig.hit) fig.hit(e.dx, dy, e.dmg, e.head);
       }
       this.fx.update(game, dt);
       // Machines and the Leader move every frame; a machine that is struggling redraws their shadows every other frame.
@@ -1674,9 +1780,10 @@
         const p = game.players[i];
         // Seats beyond this game's players stay hidden and cost nothing.
         if (!p) { f.root.visible = false; return; }
-        f.pose(p, dt, game.floorBelow(p.x, p.y), game);
+        const T = this.turner;
+        if (T) { T.place(i, p, dt); f.pose(T.body(p), dt, T.floor(game, p), T.game(game, p)); if (T.floor(game, p) < 0) f.shadow.visible = false; } else f.pose(p, dt, game.floorBelow(p.x, p.y), game);
       });
-      if (this.boneView) this.boneView.update(game, this.fighters, dt);
+      if (this.boneView) this.boneView.update(game, this.fighters, dt, this.turner && this.stands);
       if (this.jetView) this.jetView.update(game, this.fighters, this.time, dt);
       this.drawHitboxes(game);
       this.syncPickups(game, dt);

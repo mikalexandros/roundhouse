@@ -1747,7 +1747,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         const lists = [G.solids(), G.deck || []], cx = X[0], cy = X[1];
         for (const list of lists) for (const o of list) {
           const b = o.bbox;
-          if (!b || !o.move || o.dead) continue;
+          if (!b || !o.move || o.dead || o.plate) continue;
           if (cx + 90 < b[0] || cx - 90 > b[2] || cy + 90 < b[1] || cy - 90 > b[3]) continue;
           rag.near.push(o);
         }

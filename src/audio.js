@@ -4,7 +4,7 @@
   'use strict';
 
   // Sounds a player makes with their own body or gun, heard dead centre by that player.
-  const OWN = new Set(['shot', 'step', 'stance', 'jump', 'land', 'reload', 'dash', 'switch', 'dry', 'charge', 'empty', 'knolready', 'knolhit', 'pickup', 'splash', 'stroke', 'gulp', 'drowning']);
+  const OWN = new Set(['shot', 'step', 'stance', 'jump', 'land', 'reload', 'dash', 'switch', 'dry', 'charge', 'empty', 'knolready', 'knolhit', 'pickup', 'splash', 'stroke', 'gulp', 'drowning', 'flip']);
   // Worth a line-of-sight check: heard through a wall, these go dull.
   // ---- distance audio: one curve for every world sound ----
   // ref = distance (units, 40 = 1 m) where a sound is at -6 dB, max = where it is gone.
@@ -15,8 +15,8 @@
     huge: { ref: 3200, max: 24000 },   // jets, the Leader: carries over the whole base
   };
   const QUIET = new Set(['step', 'stance', 'jump', 'land', 'dash', 'reload', 'switch', 'dry', 'empty', 'pickup', 'charge', 'knolready', 'knolhit', 'clink', 'link', 'bleed', 'hop', 'creak', 'bonk', 'hit', 'death', 'kaahtick', 'kaahdrop', 'smilegrowl', 'splash', 'stroke', 'gulp', 'drowning', 'splish']);
-  const LOUD = new Set(['explosion', 'flashbang', 'slate', 'cartcrash', 'vent', 'break', 'screencrack', 'surgewarn', 'surge']);
-  const HUGE = new Set(['ferryhorn', 'breach', 'ferryland', 'tidestage']);
+  const LOUD = new Set(['looseland', 'looseoff', 'explosion', 'flashbang', 'slate', 'cartcrash', 'vent', 'break', 'screencrack', 'surgewarn', 'surge']);
+  const HUGE = new Set(['ferryhorn', 'breach', 'ferryland', 'tidestage', 'gravstage', 'gravwarn', 'gravslam', 'gravlean', 'gravturn']);
   const LOUDGUN = new Set(['launcher', 'knol', 'rifle', 'shotgun']);
   function soundClass(ev) {
     if (!ev) return 'normal';
@@ -45,7 +45,7 @@
     const k = Math.min(1, d / R.max);
     let mf = d > R.ref * 0.4 ? 20000 * Math.pow(350 / 20000, Math.sqrt(k)) : 0;
     if (front < 0) { gain *= 1 + 0.3 * front; mf = Math.min(mf || 20000, 4500 + 7000 * (1 + front)); }
-    if (gain > 0 && occlude && game && d > 60 && game.clear3 && !game.clear3(ear.x, ear.y, (ear.z || 0) + RH.EYE, src.x, src.y, (src.z || 0) + 40)) {
+    if (gain > 0 && occlude && game && d > 60 && game.clear3 && !game.clear3(ear.x, ear.y, ear.inv ? RH.eyeZ(ear) : (ear.z || 0) + RH.EYE, src.x, src.y, (src.z || 0) + 40)) {
       gain *= 0.4; mf = Math.min(mf || 20000, 900);
     }
     if (RH.audioLog) RH.audioLog.push({ type: src.type, cls: typeof cls === 'string' ? cls : 'custom', m: +(d / 40).toFixed(1), gain: +gain.toFixed(4), mf: Math.round(mf) });
@@ -223,6 +223,7 @@
       const t = this.ctx.currentTime;
       const ear = ids.length === 1 ? game.players[ids[0]] : null;
       this.sea(game, ear, this.on && running && ids.length > 0);
+      if (game.plumb) this.storms(game, this.on && running && ids.length > 0);
       for (const p of game.players) {
         const on = this.on && running && ids.length > 0 && p.alive && p.jetOn;
         if (!on && !(this.jets && this.jets[p.id])) continue;
@@ -304,6 +305,16 @@
       V.high.f.frequency.setTargetAtTime(1500 + 700 * suck - 500 * run, t, 0.1);
       V.dull.frequency.setTargetAtTime(mf ? Math.min(6000, mf) : 6000, t, 0.1);
       if (V.pan) V.pan.pan.setTargetAtTime(pan, t, 0.1);
+    }
+
+    // Plumb: the two storms turning, a very low wind that swells when gravity is about to do something.
+    storms(game, on) {
+      const t = this.ctx.currentTime, V = this.pourVoice(), s = game.gravState(), w = s.warn ? s.warn.k : 0, act = s.slam || s.lean ? 1 : 0;
+      V.vol.gain.setTargetAtTime(on ? 0.13 + 0.05 * Math.sin(t * 0.31) + 0.2 * w + 0.14 * act : 0, t, 0.25);
+      V.low.f.frequency.setTargetAtTime(110 + 26 * Math.sin(t * 0.17) + 160 * w * (s.warn && s.warn.up ? 1.6 : 1), t, 0.3);
+      V.high.f.frequency.setTargetAtTime(420 + 110 * Math.sin(t * 0.23 + 2) + 700 * w, t, 0.3);
+      V.dull.frequency.setTargetAtTime(1500 + 1500 * w, t, 0.3);
+      if (V.pan) V.pan.pan.setTargetAtTime(0.35 * Math.sin(t * 0.09), t, 0.4);
     }
 
     // The ferry's horn: two brass reeds a rough third apart, a breath of steam, the pitch settling as the
@@ -827,6 +838,66 @@
       for (let i = 0; i < 9; i++) { const f = 180 + Math.random() * 260; this.tone(0.1 * k, 0.06, f, f * 1.8, 'sine', pan, 0.05 + i * 0.05 + Math.random() * 0.03); }
     },
   };
+
+  // ---- gravity (src/gravity.js) ----
+  Object.assign(SEA, {
+    gravstage(ev, v) {
+      // A great bell, struck once, a long way down. Lower each time.
+      const f = 98 / Math.pow(1.122, ev.stage - 1);
+      this.wet = 0.5;
+      for (const [k, a, d] of [[0.5, 0.5, 1], [1, 0.42, 1], [1.19, 0.22, 1], [1.5, 0.14, 0.9], [2, 0.16, 0.8], [2.74, 0.07, 0.5]]) this.tone(a * v, d, f * k, f * k * 0.995, 'sine', 0, 0, 0.004);
+      for (const [k, a, at] of [[0.5, 0.36, 0.5], [1, 0.26, 0.55], [1.19, 0.14, 0.6], [0.5, 0.2, 1.2]]) this.tone(a * v, 1, f * k, f * k * 0.99, 'sine', 0, at, 0.05);
+      this.hiss(0.3 * v, 0.05, 700, 'lowpass', 0);
+    },
+    gravwarn(ev, v) {
+      this.wet = 0.4;
+      if (ev.kind === 'drop') {
+        // The line draws tight: ticks closing up under a note that climbs.
+        for (let i = 0, at = 0; i < 11; i++) { this.tone(0.1 * v, 0.03, 620 + i * 40, 500, 'triangle', 0, at); at += 0.26 * Math.pow(0.84, i); }
+        for (let i = 0; i < 3; i++) this.tone(0.2 * v, 0.6, 52 + i * 14, 66 + i * 18, 'triangle', 0, i * 0.5, 0.2);
+      } else if (ev.kind === 'lean') {
+        this.groan(1 * v, -0.4, 0, 46); this.groan(0.9 * v, 0.4, 0.8, 52);
+      } else {
+        // Breath drawn in, four times, each deeper: up when it is about to go up, down when it comes back.
+        const n = ev.kind === 'turn' && !ev.up ? 3 : 4;
+        for (let i = 0; i < n; i++) {
+          const k = 0.4 + (0.6 * i) / n, r = ev.kind === 'turn' && !ev.up ? 0.6 : 1.7;
+          this.tone(0.24 * v * k, 0.8, 70 + i * 8, (70 + i * 8) * r, 'sine', 0, i * 0.95, 0.3);
+          this.hiss(0.16 * v * k, 0.7, 420 + i * 150, 'bandpass', i & 1 ? 0.3 : -0.3, 1, i * 0.95);
+        }
+      }
+    },
+    gravslam(ev, v) {
+      this.wet = 0.35;
+      this.tone(1 * v, 1, 66, 17, 'sine', 0);
+      this.tone(0.5 * v, 0.3, 150, 34, 'triangle', 0);
+      this.hiss(0.9 * v, 0.5, 480, 'lowpass', 0);
+      this.hiss(0.35 * v, 1, 900, 'bandpass', 0, 0.7, 0.08);
+      for (let i = 0; i < 7; i++) this.hiss(0.16 * v, 0.05, 900 + Math.random() * 1300, 'bandpass', Math.random() - 0.5, 3, 0.1 + i * 0.09 + Math.random() * 0.05);
+    },
+    gravlean(ev, v) {
+      this.wet = 0.35;
+      this.tone(0.6 * v, 1, 58, 40, 'sine', 0, 0, 0.1);
+      this.groan(1.2 * v, 0, 0, 40); this.groan(0.9 * v, 0.3, 1.1, 48);
+      this.hiss(0.4 * v, 1, 500, 'bandpass', 0, 0.8);
+    },
+    gravturn(ev, v) {
+      // The world lets go. A second of nothing underfoot, then the bell from the other side.
+      this.wet = 0.5;
+      const a = ev.up ? 46 : 120, b = ev.up ? 150 : 38;
+      this.tone(0.8 * v, 1, a, b, 'sine', 0, 0, 0.08); this.tone(0.3 * v, 1, a * 2, b * 2, 'triangle', 0, 0.05, 0.1);
+      this.hiss(0.6 * v, 1, ev.up ? 700 : 1100, 'bandpass', 0, 0.6);
+      this.hiss(0.4 * v, 1, 320, 'lowpass', 0, 0, 0.5);
+      for (const k of [1, 1.19, 1.5]) this.tone(0.14 * v, 1, (ev.up ? 196 : 98) * k, (ev.up ? 196 : 98) * k, 'sine', 0, 0.75, 0.06);
+    },
+    looseoff(ev, v, pan) { this.wet = 0.2; for (let i = 0; i < 5; i++) this.hiss(0.26 * v, 0.14, 420 + Math.random() * 260, 'bandpass', pan, 2, i * 0.07); },
+    looseland(ev, v, pan) {
+      this.wet = 0.3;
+      this.tone(0.9 * v, 0.6, 82, 24, 'sine', pan); this.hiss(0.8 * v, 0.24, 700, 'lowpass', pan);
+      for (let i = 0; i < 6; i++) this.hiss(0.2 * v, 0.05, 1000 + Math.random() * 900, 'bandpass', pan, 3, 0.05 + i * 0.06);
+    },
+    flip(ev, v, pan, own) { if (!own) return; this.wet = 0.1; this.hiss(0.2 * v, 0.5, 620, 'bandpass', 0, 0.8); this.tone(0.14 * v, 0.4, ev.up ? 120 : 190, ev.up ? 190 : 110, 'sine', 0, 0, 0.06); },
+  });
 
   RH.Sound = Sound;
 })(globalThis.RH = globalThis.RH || {});

@@ -55,14 +55,16 @@
 
   class Rotation {
     // spots: the game's pickups that are loot spots (each with side and center), in arena order.
-    constructor(rand, spots) {
+    // ban: items this map has no use for.
+    constructor(rand, spots, ban) {
       this.rand = rand;
+      const allowed = (list) => (ban && ban.length ? list.filter((it) => !ban.includes(it)) : list);
       // Each match leans its own way: the odds are nudged and the roster size varies, so no two feel alike.
       const jit = (v, spread) => Math.max(1, v * (1 + (rand() * 2 - 1) * spread));
       this.odds = {}; this.oddsCenter = {};
       for (const k in ODDS) this.odds[k] = jit(ODDS[k], 0.45);
       for (const k in ODDS_CENTER) this.oddsCenter[k] = ODDS_CENTER[k] ? jit(ODDS_CENTER[k], 0.3) : 0;
-      const casual = shuffle(rand, TIERS.casual), special = shuffle(rand, TIERS.special);
+      const casual = shuffle(rand, allowed(TIERS.casual)), special = shuffle(rand, allowed(TIERS.special));
       const nCasual = 2 + Math.floor(rand() * 2), nSpecial = 2 + Math.floor(rand() * 3);
       const legend = rand() < 0.75;
       this.roster = {

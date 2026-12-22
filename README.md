@@ -1,7 +1,7 @@
 # Roundhouse
 
 A first-person arena shooter in a railway roundhouse yard at night (and a beach house, an army base full of
-tanks, jets, drones and missile launchers, and an abandoned picture palace). Up to four fighters, everyone against everyone: first to 7 kills wins
+tanks, jets, drones and missile launchers, an abandoned picture palace, and two plates of black stone between two storms). Up to four fighters, everyone against everyone: first to 7 kills wins
 (9 with three fighters, 10 with four).
 It is one web page: open `index.html` in a browser.
 
@@ -23,7 +23,7 @@ first number, a feature the second, a fix the third (the list is `RH.CHANGELOG` 
     empty it again. Bots count towards a full room, so two friends and two bots in a room of four start at once.
     If every person leaves a match with bots the host seated, the host plays on against the bots.
   - **Threat**: the **Leader** (the statue on the Army base), the **Yard** (the Roundhouse's slates, steam, handcars,
-    hooks and hungry crates) and the **Ferry** (the Cinema) each have a switch, on the start screen for solo and in the lobby for the room you host.
+    hooks and hungry crates), the **Ferry** (the Cinema) and **Gravity** (Plumb) each have a switch, on the start screen for solo and in the lobby for the room you host.
     Only the chosen map's own threat shows (the beach house has none). Struck through is off. Guests play with the host's pick.
   - Online games cannot be paused. If a guest leaves mid-match a bot takes their seat and the game goes on; if the host
     leaves, or everyone but the host does, the others go back to the menu.
@@ -45,7 +45,7 @@ far corners. Tall screens get slightly larger read-outs.
 
 The minimap (top left) is a square window that turns with you: the way you face is up, and you sit a little below
 the middle so more of the way ahead shows. It spans more ground on bigger maps (about 1,200 units across on the
-Roundhouse and the Beach house, 1,250 in the Cinema, 3,600 on the Army base). Other fighters show as arrows in their colour, pointing
+Roundhouse and the Beach house, 1,250 in the Cinema, 1,300 on Plumb, 3,600 on the Army base). Other fighters show as arrows in their colour, pointing
 where they face, only inside the ring round you; beyond it you only see someone while their shot or jetpack gives
 them away (held at the frame if they are off the window). The map picture is drawn once per map at the exact scale
 the window uses, and the ring, fog and view cone are one more picture made once, so a frame costs two image draws
@@ -308,6 +308,31 @@ The film on Screen 1 is a small 3D scene (`src/ferry.js`), graded like an old pr
 
 The timetable is a pure function of the match clock (`src/tide.js`), so every screen online shows the same water.
 `src/tideview.js` draws it. The **Ferry** switch turns it off; the film then plays when the power comes back.
+
+## Plumb
+
+Two plates of black stone hang between two storms: a wide plateau, and a smaller slab face down over the middle of it,
+13 m up. There is no outer wall, only a low kerb. The boss is gravity. Aqua is down, crimson is up, everywhere on the map.
+
+A great lantern on a line, the **bob**, hangs through the middle of both plates. It moves before anything else does:
+
+- **I, the drop** (0:22): everything goes light, then for a moment five times too heavy. Be on the ground when it lets go.
+- **II, the lean** (1:00): down tips over to one side for a few seconds, towards the edge. Get a wall between you and it.
+- **III, the turn** (1:36): the whole map turns over, twice. Under the slab you land on it and fight on, head down; out in
+  the open you fall into the sky. The slab is a full floor with walls and guns of its own.
+- **IV, the split** (2:32, to the end): half the map falls down, half falls up, and the line between them sweeps round.
+
+Two shafts of rain (the **lifts**) always fall the other way, so you can change plates whenever you like. Six pale,
+veined walls stand loose and fall along with everybody; they flatten whoever is under them. Some of the best guns hang in
+the open between the plates. The discs set into the floor count the match down, and the eclipse closes along with them.
+
+Upside down, the view, the controls, the minimap and the bots all work the same: your floor is simply the other one. On the
+minimap a hollow arrow is somebody on the other plate. Smile Dogs do not come here.
+
+Which way things fall is a pure function of the match clock and the place (`src/gravity.js`), so every screen online
+agrees. `src/plumb.js` draws it: every surface comes from one stone shader. `layouts/gen-plumb.js` makes the layout and
+`tools/plumb-test.js` checks it (reach, spawns, landings and falls). The **Gravity** switch turns the boss off; the
+lifts keep running.
 
 ## Host it on GitHub Pages
 

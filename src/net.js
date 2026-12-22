@@ -300,7 +300,8 @@
   // 2: rooms hold two to four players (older pages only know rooms of two, so they do not see these).
   // 3: the Red Comet and the flooding cinema (an older page would play a different match).
   // 4: movement commands and the lossy channel (another page's host would not understand this one's guest).
-  const LOBBY_VERSION = 4;
+  // 5: Plumb, where a fighter may stand on the ceiling.
+  const LOBBY_VERSION = 5;
 
   let sbLoading = null;
   function loadSupabase() {
@@ -395,7 +396,7 @@
   const P_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'aim', 'pitch', 'hp', 'alive', 'respawn', 'score', 'cool', 'charge', 'dashT', 'dashCd', 'dashX', 'dashY', 'dashV0', 'invuln', 'ground',
     'ads', 'bloom', 'punchP', 'punchY', 'shots', 'reload', 'pistolMag', 'blaster', 'blastCool', 'blastTotal', 'walk', 'stride', 'recoil', 'flash', 'lastHit', 'shotAt', 'shotType',
     'lastHitHead', 'fireBuf', 'semiArmed', 'jumpBuf', 'coyote', 'fireHeld', 'jumpHeld', 'dashHeld', 'swapHeld', 'reloadHeld', 'cycleHeld', 'rewarded', 'stun', 'blind', 'dance', 'danceLen', 'danceMove', 'bone', 'boneLen', 'hand',
-    'active', 'switchAt', 'slot1Held', 'slot2Held', 'slow', 'linkT', 'linkBy', 'linkHits', 'flyT', 'selfFly', 'fx0', 'fy0', 'fx1', 'fy1', 'veh', 'chute', 'chuteT', 'bleedT', 'bleedBy', 'stance', 'stanceDir', 'stanceHeld', 'low', 'stanceN', 'boost', 'jet', 'jetOn', 'air', 'swim', 'wet', 'ep'];
+    'active', 'switchAt', 'slot1Held', 'slot2Held', 'slow', 'linkT', 'linkBy', 'linkHits', 'flyT', 'selfFly', 'fx0', 'fy0', 'fx1', 'fy1', 'veh', 'chute', 'chuteT', 'bleedT', 'bleedBy', 'stance', 'stanceDir', 'stanceHeld', 'low', 'stanceN', 'boost', 'jet', 'jetOn', 'air', 'swim', 'wet', 'ep', 'inv'];
   // What a guest's replay starts from: a thousandth off in one of these grows into a step you can see (a dash
   // goes 860 a second, a throw further), so they travel with two digits more.
   const P_FINE = new Set(['dashT', 'dashCd', 'dashX', 'dashY', 'fireBuf', 'jumpBuf', 'coyote', 'stun', 'dance', 'bone', 'slow', 'flyT', 'low', 'ads', 'stride', 'cool', 'charge', 'reload']);
@@ -413,7 +414,7 @@
       return [o, p.slots.map(pack), p.dealt ? [r3(p.dealt.t), p.dealt.head, r3(p.dealt.dmg), p.dealt.kill, p.dealt.weapon] : null, p.sm ? p.sm.map(r3) : null];
     });
     const shots = game.projectiles.map((b) => [b.x, b.y, b.z, b.vx, b.vy, b.vz, b.ox, b.oy, b.oz, b.life, b.max, b.born, b.owner, b.type, b.dmg, b.n || 0, b.id].map(r3));
-    const items = game.pickups.map((k) => [k.id, r3(k.x), r3(k.y), k.item, k.active ? 1 : 0, r3(k.timer), k.dropped ? 1 : 0, k.gone ? 1 : 0, k.center ? 1 : 0, k.ammo, k.mag, r3(k.ttl), r3(k.wait), r3((k.dry === undefined ? k.z : k.dry) || 0), k.sky ? 1 : 0]);
+    const items = game.pickups.map((k) => [k.id, r3(k.x), r3(k.y), k.item, k.active ? 1 : 0, r3(k.timer), k.dropped ? 1 : 0, k.gone ? 1 : 0, k.center ? 1 : 0, k.ammo, k.mag, r3(k.ttl), r3(k.wait), r3((k.dry === undefined ? k.z : k.dry) || 0), k.sky ? 1 : 0, k.up ? 1 : 0]);
     const props = game.crates.concat(game.barrels).map((o) => (o.dead ? 1 : 0));
     const tt = game.turntable;
     return { t: 'st', ack: acks, time: r3(game.time), over: game.over, winner: game.winner, players, shots, items, props,
@@ -434,7 +435,7 @@
 
   // Where a snapshot has every fighter but the one in seat `me`, for drawing them between two of them. The
   // fourth part of an entry evens out a fighter that moves in hops (an online guest's, see src/game.js).
-  const POSE = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'walk', 'low', 'aim', 'pitch', 'stride', 'alive', 'veh', 'ep'];
+  const POSE = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'walk', 'low', 'aim', 'pitch', 'stride', 'alive', 'veh', 'ep', 'inv'];
   function poses(s, me) {
     return s.players.map((e, i) => {
       if (i === me) return null;
@@ -486,12 +487,13 @@
     game.pickups = s.items.map((a) => {
       const k = items.get(a[0]) || { id: a[0] };
       k.x = a[1]; k.y = a[2]; k.item = a[3]; k.active = !!a[4]; k.timer = a[5]; k.dropped = !!a[6]; k.gone = !!a[7]; k.center = !!a[8]; k.ammo = a[9]; k.mag = a[10];
-      k.ttl = a[11]; k.wait = a[12]; k.z = a[13] || 0; k.sky = !!a[14];
+      k.ttl = a[11]; k.wait = a[12]; k.z = a[13] || 0; k.sky = !!a[14]; k.up = !!a[15];
       k.dry = undefined;
       return k;
     });
     // The cinema's flood is worked out from the clock on each side: the wreck, and loot that floats.
     if (game.tideSync) { game.tideSync(); game.tideLoot(); }
+    if (game.plumb) game.gravSync();
     const props = game.crates.concat(game.barrels);
     s.props.forEach((dead, i) => {
       const o = props[i];

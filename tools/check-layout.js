@@ -11,6 +11,8 @@ const RH = globalThis.RH;
 const file = process.argv[2];
 const out = process.argv[3] || file.replace(/\.json$/i, '') + '.png';
 const layout = JSON.parse(fs.readFileSync(file, 'utf8'));
+// Plumb has two floors and no walls round them; it has a check of its own.
+if (layout.plumb) { console.log('Two floors: run node tools/plumb-test.js instead.'); process.exit(0); }
 const arena = RH.buildArena(layout);
 const tt = arena.turntable;
 const R = RH.PLAYER_R;

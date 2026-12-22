@@ -50,7 +50,7 @@
       this.THREE = THREE;
       this.scene = scene;
       this.kit = kit;
-      this.fx = fx;
+      this.fx = this.fx0 = fx;
       this.geos = null;
       this.figs = [null, null, null, null];
       // Scratch.
@@ -218,7 +218,8 @@
       for (const f of this.figs) if (f) { f.on = false; RH.shelve(this.scene, f.root, false); }
     }
 
-    update(game, fighters, dt) {
+    // stands: what each figure is drawn in, where bodies can hang head down (Plumb); the bones hang in it too.
+    update(game, fighters, dt, stands) {
       for (let id = 0; id < this.figs.length; id++) {
         const f = this.figs[id];
         if (!f || !f.on) continue;
@@ -229,8 +230,18 @@
         else f.t += dt;
         if (!f.die && (!p.alive || (p.bone <= 0 && f.t > HIDE + 0.2 && f.t < f.L - 0.25))) { this.end(f); continue; }
         if (f.die && p.alive && f.t > 0.5) { this.end(f); continue; }
+        if (stands && stands[id] && f.root.parent !== stands[id]) stands[id].add(f.root);
+        this.fx = p.inv ? this.fxTurned(game.plumb.ceil * RH.M) : this.fx0;
         this.step(f, p, fighters[id], game, dt);
+        this.fx = this.fx0;
       }
+    }
+
+    // The effects, for bones worked out in a world given half a turn: set back where they are.
+    fxTurned(C) {
+      if (this.fxT) return this.fxT;
+      const fx = this.fx0, put = (sys) => ({ add: (x, y, z, vx, vy, vz, o) => sys.add(x, C - y, -z, vx, -vy, -vz, o) });
+      return (this.fxT = { light: (x, y, z, ...r) => fx.light(x, C - y, -z, ...r), glows: put(fx.glows), smoke: put(fx.smoke) });
     }
 
     end(f) {
