@@ -5,6 +5,7 @@
   // Versions: a big update moves the first number, a feature the second, a fix the third.
   // Each entry: version, a short title, then a few very short lines. Newest first.
   RH.CHANGELOG = [
+    ['5.3.1', 'Spring Boots: new look', ['The Spring Boots are now one big purple sneaker with a striped sole, a tall tongue and a padded collar', 'New feathered wings that beat as it hops on the spot', 'It works the same as before']],
     ['5.3', 'Cinema: every room redone', ['Every room of the Cinema gone over: nothing floats, pokes through walls or lies in the way', 'New: upright piano, model of the Majestic, wall lamps, film posters, sweets counter, party tables, coffins and more', 'Real lamps in the back rooms, and far less to draw, so it runs lighter', 'The big screen now rips open: light through the splits, the cloth peels back in torn strips round the ferry', 'Skeleton Gun and Booget Bomb: no more lag when you tap or hold']],
     ['5.2', 'Die Groene', ['New gun: Die Groene. A hit melts you into a small green goo that can only slide, very slowly', 'Shoot the goo and it spreads: the lumps burn everyone they touch', 'When time is up the lumps crawl home and the goo stands up as a person again']],
     ['5.1', 'Smooth online, real swimming', ['Online guests: no more skipping back, others and machines move smoothly', 'Driving and flying answer at once for guests', 'Swimmers really swim: arm strokes, kicking legs, treading water', 'Smile Dog: new run, leap and bite, and it swims', 'Updates list: every missing update added']],

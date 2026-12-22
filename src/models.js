@@ -1242,95 +1242,6 @@
     return g;
   }
 
-  // Spring Boots: a pair of laced leather boots, each standing on a fat steel coil with a violet glow
-  // inside it, a little glowing wing on the outer ankle and a glowing cuff. On the pad the coils keep
-  // bouncing (userData.tick), so the pickup reads as "jump" from across the yard.
-  function springBoots(kit) {
-    const { THREE } = kit;
-    const L = look(kit);
-    const g = new THREE.Group(), inner = new THREE.Group();
-    const hide = L.leather('#6a3f27'), sole = L.grip('#242120'), steel = L.metal('#c2bfcc', 0.28, 0.85), lace = L.cloth('#e9e1c9');
-    const glow = L.std('bootglow', { color: 0x2c1c48, emissive: 0xb48cff, emissiveIntensity: 1.3, roughness: 0.4, metalness: 0.1 });
-    const wingMat = L.std('bootwing', { color: 0xe6dcff, emissive: 0x8a5cff, emissiveIntensity: 0.9, roughness: 0.5, metalness: 0, side: THREE.DoubleSide });
-    const add = (parent, geo, mat, x, y, z, rx, ry, rz) => {
-      const m = new THREE.Mesh(geo, mat);
-      m.position.set(x, y, z);
-      m.rotation.set(rx || 0, ry || 0, rz || 0);
-      parent.add(m);
-      return m;
-    };
-    const COIL_H = 0.09, coilPts = [];
-    for (let i = 0; i <= 96; i++) {
-      const u = i / 96, a = u * 4.5 * TAU;
-      coilPts.push(new THREE.Vector3(Math.cos(a) * 0.034, u * COIL_H, Math.sin(a) * 0.034));
-    }
-    const coilCurve = new THREE.CatmullRomCurve3(coilPts);
-    // A feather-edged wing: three rounded lobes sweeping back.
-    const wing = new THREE.Shape();
-    wing.moveTo(0, 0);
-    wing.quadraticCurveTo(-0.02, 0.07, -0.085, 0.085);
-    wing.quadraticCurveTo(-0.07, 0.06, -0.095, 0.055);
-    wing.quadraticCurveTo(-0.07, 0.035, -0.09, 0.022);
-    wing.quadraticCurveTo(-0.055, 0.012, -0.06, -0.004);
-    wing.quadraticCurveTo(-0.03, 0.004, 0, 0);
-    const parts = [];
-    for (const s of [-1, 1]) {
-      const foot = new THREE.Group();
-      foot.position.set(s * 0.068, 0, s * 0.02);
-      foot.rotation.y = s * 0.12;
-      inner.add(foot);
-      // The spring: a foot plate, the coil and the glow inside it.
-      add(foot, ringCyl(kit, 0.045, 0.047, 0.012, 24), steel, 0, 0.006, 0.03);
-      const spring = new THREE.Group();
-      spring.position.set(0, 0.012, 0.03);
-      foot.add(spring);
-      // Each piece gets its own geometry: finish() bakes shading into it.
-      add(spring, new THREE.TubeGeometry(coilCurve, 160, 0.0055, 8, false), steel, 0, 0, 0);
-      add(spring, ringCyl(kit, 0.017, 0.017, COIL_H, 16), glow, 0, COIL_H / 2, 0);
-      // The boot rides on top of the spring.
-      const boot = new THREE.Group();
-      boot.position.y = 0.012 + COIL_H;
-      foot.add(boot);
-      add(boot, roundBox(kit, 0.1, 0.026, 0.27, 0.1, 0.01), sole, 0, 0.013, 0.025);
-      add(boot, roundBox(kit, 0.094, 0.1, 0.14, 0.1, 0.03), hide, 0, 0.075, -0.035);
-      add(boot, roundBox(kit, 0.09, 0.062, 0.13, 0.1, 0.028), hide, 0, 0.056, 0.085);
-      add(boot, roundBox(kit, 0.096, 0.03, 0.05, 0.1, 0.012), L.leather('#4e2d1b'), 0, 0.04, 0.14);
-      add(boot, ringCyl(kit, 0.05, 0.047, 0.11, 22), hide, 0, 0.17, -0.045);
-      add(boot, new THREE.TorusGeometry(0.05, 0.0075, 10, 28), glow, 0, 0.228, -0.045, Math.PI / 2);
-      for (let i = 0; i < 4; i++) add(boot, roundBox(kit, 0.052, 0.006, 0.008, 0.1, 0.002), lace, 0, 0.1 + i * 0.03, 0.006 - i * 0.004, 0.25);
-      // Turned so the lobes sweep back towards the heel, on the outer side of the ankle.
-      add(boot, new THREE.ExtrudeGeometry(wing, { depth: 0.004, bevelEnabled: false }), wingMat, s * (s > 0 ? 0.052 : 0.048), 0.15, -0.03, 0, -Math.PI / 2, 0);
-      // Welt stitching, eyelets, a stacked heel with treads, a buckled ankle strap, a pull loop, brass toe rivets.
-      const brass = L.metal('#a9853f', 0.34, 0.85), strap = L.leather('#4e2d1b');
-      for (let i = 0; i < 11; i++) for (const e of [-1, 1]) add(boot, new THREE.BoxGeometry(0.0022, 0.0022, 0.011), lace, e * 0.0492, 0.0265, -0.09 + i * 0.022);
-      for (let i = 0; i < 4; i++) for (const e of [-1, 1]) { add(boot, new THREE.TorusGeometry(0.0042, 0.0013, 6, 14), brass, e * 0.029, 0.1 + i * 0.03, 0.0095 - i * 0.004, 0.25); }
-      for (let i = 0; i < 8; i++) add(boot, new THREE.BoxGeometry(0.098, 0.006, 0.012), sole, 0, -0.002, -0.085 + i * 0.031);
-      add(boot, roundBox(kit, 0.096, 0.012, 0.075, 0.1, 0.004), strap, 0, 0.032, -0.071);
-      add(boot, ringCyl(kit, 0.0525, 0.0525, 0.018, 24), strap, 0, 0.146, -0.045);
-      add(boot, roundBox(kit, 0.005, 0.024, 0.022, 0.1, 0.002), brass, -s * 0.054, 0.146, -0.04); add(boot, roundBox(kit, 0.007, 0.014, 0.012, 0.1, 0.002), strap, -s * 0.0545, 0.146, -0.04);
-      add(boot, new THREE.TorusGeometry(0.014, 0.0035, 8, 18, Math.PI), strap, 0, 0.226, -0.096, 0, 0, 0);
-      for (const e of [-1, 0, 1]) add(boot, new THREE.SphereGeometry(0.0042, 10, 6), brass, e * 0.028, 0.052, 0.163 - Math.abs(e) * 0.001);
-      parts.push({ spring, boot, s });
-    }
-    inner.position.y = -0.15;
-    g.add(inner);
-    let t = 0;
-    g.userData.tick = (dt) => {
-      t += dt || 0;
-      for (const q of parts) {
-        // Each coil squashes and springs back on its own beat, the boot riding it.
-        const k = 0.72 + 0.28 * Math.abs(Math.sin(t * 3.2 + (q.s > 0 ? 0 : 1.3)));
-        q.spring.scale.y = k;
-        q.boot.position.y = 0.012 + COIL_H * k;
-      }
-      glow.emissiveIntensity = 1.1 + 0.4 * Math.sin(t * 5);
-    };
-    // After the tick is set, so the finished material copies follow the glow pulse.
-    finish(kit, g, { flat: [glow, wingMat] });
-    g.userData.tick(0);
-    return g;
-  }
-
   // Bakes a model whose pieces never move against each other into one mesh per material: the same triangles,
   // normals, UVs and baked shading, drawn in a few calls instead of one per screw. Transparent, hidden or unusual
   // meshes (morphs, skinning, interleaved data) are left as they are. Only for models nothing animates inside.
@@ -1422,10 +1333,10 @@
     const boots = item === 'boots', jet = item === 'jetpack' && RH.jetpack;
     // A plain gun or medkit on its pad turns as one piece: baked into a few meshes, it looks the same for far fewer draws.
     // Loot that moves inside (eyes, bones, the gull, the dog) keeps its parts.
-    const model = dog ? RH.smile.pickupModel(kit) : boots ? springBoots(kit) : jet ? RH.jetpack.model(kit, true)
+    const model = dog ? RH.smile.pickupModel(kit) : boots ? RH.boots.model(kit) : jet ? RH.jetpack.model(kit, true)
       : still(kit, 'pad ' + item, () => { const m = item === 'medkit' ? medkit(kit) : weapon(kit, item); return m.userData.animate || m.userData.tick ? m : compact(kit, m); });
     const power = item === 'knol';
-    if (boots) model.scale.setScalar(1.3);
+    if (boots) model.scale.setScalar(1.5);
     else if (jet) model.scale.setScalar(1.25);
     else if (item !== 'medkit' && !dog) {
       model.scale.setScalar(power ? 1.6 : item === 'bottle' ? 1.9 : item === 'boogie' ? 1.7 : 1.45);
@@ -1446,5 +1357,5 @@
     return { root, ring, ringMat, fill, spin, halo, tag };
   }
 
-  Object.assign(RH, { TEAM, LABEL, ITEM_COLOR, models: { weapon, springBoots, fighter, pickup, label, look, profile, scaleUV, armLook, roundBox, ringCyl, finish, detailMaps, compact } });
+  Object.assign(RH, { TEAM, LABEL, ITEM_COLOR, models: { weapon, fighter, pickup, label, look, profile, scaleUV, armLook, roundBox, ringCyl, finish, detailMaps, compact } });
 })(globalThis.RH = globalThis.RH || {});

@@ -177,9 +177,10 @@ The middle of the map leans towards the strong stuff. Medkits and the Knol stay 
   little), and the leap shoves the victim off their feet. Kills count for the dog's owner; it never bites its owner.
   Being bitten is a jumpscare: the grinning face fills the screen with a shriek and the view shakes, and while you
   bleed the screen edge runs red. When its time is up it vanishes in red smoke.
-- **Spring Boots** (casual, violet): not a weapon and it takes no slot. A pair of laced leather boots on fat steel
-  coils with a violet glow inside, a little glowing wing on each ankle; on the spot the coils keep bouncing. Walk over
-  them for one charge (one at a time; a box above your weapon slots shows it). Press jump again while in the air (not
+- **Spring Boots** (casual, violet): not a weapon and it takes no slot. One big cartoon
+  sneaker in purple (`src/boots.js`): a striped bumper sole, an orchid vamp, a tall tongue, a padded collar and a
+  layered feathered wing on each side of the ankle; on the spot it hops and the wings beat. Walk over
+  it for one charge (one at a time; a box above your weapon slots shows it). Press jump again while in the air (not
   while dropping fast, so a jump pressed just before landing stays a normal one) and the charge goes on a big second jump with a violet shock ring under your feet: about 193 up from wherever you are,
   273 if you use it at the top of a normal jump. That is enough for the beach house roof (132 at the walls, 249 at
   the ridge), the boathouses, the lifeguard hut, the base's halls (236) and the boxcars and cabins in the roundhouse.
