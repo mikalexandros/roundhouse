@@ -730,9 +730,9 @@
       set(T[0], G[1][0], G[1][1], G[1][2]);
       set(T[1], G[2][0] + G[0][0] * 0.28, G[2][1] + G[0][1] * 0.28, G[2][2] + G[0][2] * 0.28);
     } else {
-      // Fore-end cupped from below: palm up and in, the fingers wrap round the left side.
-      set(T[0], G[2][0] * 0.55 + G[1][0] * 0.84, G[2][1] * 0.55 + G[1][1] * 0.84, G[2][2] * 0.55 + G[1][2] * 0.84);
-      set(T[1], -G[0][0], -G[0][1], -G[0][2]);
+      // Fore-end cupped from below: palm up, the fingers slantwise under it and up the right side, the thumb on the left.
+      set(T[0], G[2][0] * 0.9 + G[1][0] * 0.42, G[2][1] * 0.9 + G[1][1] * 0.42, G[2][2] * 0.9 + G[1][2] * 0.42);
+      set(T[1], G[0][0] * 0.8 - G[1][0] * 0.6, G[0][1] * 0.8 - G[1][1] * 0.6, G[0][2] * 0.8 - G[1][2] * 0.6);
     }
     handFrame(hl, T[0], T[1]);
     const wL = place(out.wristL, sup, hl, -HAND_A, -HAND_B, 0);

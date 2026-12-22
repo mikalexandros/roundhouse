@@ -284,7 +284,8 @@ diffuseColor.rgb = cRH * mix(0.42, 1.0, smoothstep(0.0, 0.85, seenRH));
 diffuseColor.rgb *= 1.0 + sheenRH * 1.7 * pow(1.0 - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0), 3.0);
 hRH *= clamp(1.5 - distRH * 0.085, 0.0, 1.0);`;
 
-  function bodyMaterial(THREE, L, id, fit, team, kind) {
+  // still: for an arm cut out of the body and set in one pose (sleeve), which brings its place in the bind pose along.
+  function bodyMaterial(THREE, L, id, fit, team, kind, still) {
     const pal = palette(id, fit, team, kind), col = [], fin = [];
     for (let i = 0; i < NM; i++) {
       const p = pal[i], c = new THREE.Color(p.c);
@@ -297,9 +298,9 @@ hRH *= clamp(1.5 - distRH * 0.085, 0.0, 1.0);`;
     const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMap: L.env, envMapIntensity: 0.4 });
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U);
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', VERT_HEAD).replace('#include <begin_vertex>', `#include <begin_vertex>
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', VERT_HEAD + (still ? '\nattribute vec3 aBind; attribute vec3 aBindN;' : '')).replace('#include <begin_vertex>', `#include <begin_vertex>
 int mRH = int(aDat.x * 255.0 + 0.5); vTint = uCol[mRH].rgb; vFin = vec4(uFin[mRH].xyz, uCol[mRH].w);
-vDat = vec4(aRun, aDat.yzw); vObj = position; vObjN = normal;`);
+vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj = position; vObjN = normal;'}`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', FRAG_HEAD).replace('#include <color_fragment>', FRAG_COLOR)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(roRH, 0.05, 1.0);')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vFin.y > 1.5 ? 0.0 : vFin.y;')
@@ -307,8 +308,67 @@ vDat = vec4(aRun, aDat.yzw); vObj = position; vObjN = normal;`);
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vFin.w;')
         .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= 0.3 + 0.7 * seenRH; reflectedLight.indirectSpecular *= seenRH * seenRH; reflectedLight.directSpecular *= seenRH;');
     };
-    mat.customProgramCacheKey = () => 'rhbody2';
+    mat.customProgramCacheKey = () => (still ? 'rhsleeve1' : 'rhbody2');
     return mat;
+  }
+
+  // ---------- your own arms ----------
+  // The arm of the same body, glove, cuff and sleeve, set in one pose for the first-person view. The origin is the
+  // spot the hand holds; x runs along the gun, y up, z to the right. how: the ways a hand takes hold, as in
+  // RH.skeleton: [palm, fist axis (towards the little finger on the right, the index finger on the left)].
+  const TAKE = {
+    main: ['R', [0.1, 0, -0.98], [-0.2, -1, 0], [-1, -0.3, 0.16], 1, 0],
+    two: ['L', [-0.35, 0.15, 0.92], [0.24, 1, 0], [-0.8, -0.34, -0.5], 0.92, 0],
+    vgrip: ['L', [0, 0, 1], [0.28, 1, 0], [-0.85, -0.45, -0.5], 1, 0],
+    cup: ['L', [0, 0.9, 0.42], [0.8, 0, -0.6], [-0.75, -0.55, -0.8], 0.55, 0],
+    open: ['L', [0.12, -0.95, 0.1], [-0.3, 0.05, 0.95], [-0.75, -0.55, -0.8], 0.05, 0.8],
+  };
+  const ARMS = {};
+  function armShape(THREE, kind, how) {
+    const key = kind + how; if (ARMS[key]) return ARMS[key];
+    const [S, palm, axis, back, grip, flat] = TAKE[how], R = RH.rig, G = buildPieces(THREE, kind), g = G.geo, V = (a) => new THREE.Vector3(...a);
+    const E = BD.E.map((m) => Array.from(m)), put = (n, x, y, z, o) => new THREE.Matrix4().makeBasis(x, y, z).setPosition(o).toArray(E[B[n + S]]);
+    const z = V(axis).normalize(), y = z.clone().cross(V(palm)).normalize(), x = y.clone().cross(z), HA = RH.skeleton.HAND_A * M, HB = RH.skeleton.HAND_B * M;
+    const wrist = x.clone().multiplyScalar(-HA).addScaledVector(y, -HB), dir = V(back).normalize().negate();
+    put('hand_', x, y, z, wrist);
+    const len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), J = BD.J, fore = len(J['elbow' + S], J['wrist' + S]), upper = len(J['shoulder' + S], J['elbow' + S]);
+    // As frames() lays the forearm: halfway between the way the elbow points and the palm. The arm then runs on nearly straight.
+    const square = (a, d) => a.addScaledVector(d, -a.dot(d)).normalize(), pole = V([0, -1, 0]);
+    const fx = square(square(pole.clone(), dir).add(square(x.clone(), dir)), dir), elbow = wrist.clone().addScaledVector(dir, -fore);
+    put('forearm_', fx, dir, fx.clone().cross(dir), elbow);
+    const du = dir.clone().add(V([0.1, 0.12, 0])).normalize(), ux = square(pole.clone(), du);
+    put('upperarm_', ux, du, ux.clone().cross(du), elbow.clone().addScaledVector(du, -upper));
+    const X0 = R.loose(); X0.gripL = X0.gripR = grip; X0.flatL = X0.flatR = flat;
+    R.small(E, X0);
+    const SK = E.map((m, i) => new THREE.Matrix4().fromArray(m).multiply(new THREE.Matrix4().fromArray(BD.inv[i])).elements);
+    const mine = new Uint8Array(ALL.length); ALL.forEach((n, i) => { if (n.endsWith('_' + S) && /^(upperarm|forearm|hand|h_elbow|h_wrist|[ift]\d)_/.test(n)) mine[i] = 1; });
+    const A = g.attributes, si = A.skinIndex.array, sw = A.skinWeight.array, P = A.position.array, N = A.normal.array, ix = g.index.array, [s0, n0] = G.lods[0];
+    // The hand hangs beside the hip in the bind pose, so a few points lean on that a little: only the arm's share counts.
+    const own = (v) => { let t = 0; for (let c = 0; c < 4; c++) if (mine[si[v * 4 + c]]) t += sw[v * 4 + c]; return t; }, ok = (v) => own(v) > 150;
+    const to = new Map(), idx = [], use = (v) => { let q = to.get(v); if (q === undefined) to.set(v, (q = to.size)); return q; };
+    for (let i = s0; i < s0 + n0; i += 3) if (ok(ix[i]) && ok(ix[i + 1]) && ok(ix[i + 2])) idx.push(use(ix[i]), use(ix[i + 1]), use(ix[i + 2]));
+    const n = to.size, pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), bp = new Float32Array(n * 3), bn = new Int8Array(n * 4), dat = new Uint8Array(n * 4), run = new Float32Array(n);
+    for (const [v, q] of to) {
+      let a = 0, b = 0, c = 0, d = 0, e = 0, f = 0; const px = P[v * 3], py = P[v * 3 + 1], pz = P[v * 3 + 2], all = own(v), nx = N[v * 4], ny = N[v * 4 + 1], nz = N[v * 4 + 2];
+      for (let k = 0; k < 4; k++) { const w = mine[si[v * 4 + k]] ? sw[v * 4 + k] / all : 0; if (!w) continue; const m = SK[si[v * 4 + k]]; a += w * (m[0] * px + m[4] * py + m[8] * pz + m[12]); b += w * (m[1] * px + m[5] * py + m[9] * pz + m[13]); c += w * (m[2] * px + m[6] * py + m[10] * pz + m[14]); d += w * (m[0] * nx + m[4] * ny + m[8] * nz); e += w * (m[1] * nx + m[5] * ny + m[9] * nz); f += w * (m[2] * nx + m[6] * ny + m[10] * nz); }
+      pos.set([a, b, c], q * 3); const l = 127 / (Math.hypot(d, e, f) || 1); nor.set([Math.round(d * l), Math.round(e * l), Math.round(f * l)], q * 4);
+      bp.set([px, py, pz], q * 3); bn.set([nx, ny, nz], q * 4); for (let k = 0; k < 4; k++) dat[q * 4 + k] = A.aDat.array[v * 4 + k]; run[q] = A.aRun.array[v];
+    }
+    const geo = new THREE.BufferGeometry(), at = (name, arr, k, norm) => geo.setAttribute(name, new THREE.BufferAttribute(arr, k, !!norm));
+    at('position', pos, 3); at('normal', nor, 4, true); at('aDat', dat, 4, true); at('aRun', run, 1); at('aBind', bp, 3); at('aBindN', bn, 4, true);
+    geo.setIndex(new THREE.BufferAttribute(new Uint16Array(idx), 1)); geo.computeBoundingSphere();
+    geo.userData.back = dir.clone().negate();
+    return (ARMS[key] = geo);
+  }
+  const arms = (THREE, kind) => { for (const how in TAKE) armShape(THREE, kind, how); };
+  const SKINS = new WeakMap();
+  // how: a key of TAKE; kind: whose clothes. Returns the mesh; geometry.userData.back is the way the forearm runs back
+  // from the hand. m: an arm made before, to put into other clothes.
+  function sleeve(kit, id, how, kind, opts, m) {
+    let own = SKINS.get(kit); if (!own) SKINS.set(kit, (own = {}));
+    const mat = own[id + '/' + kind] || (own[id + '/' + kind] = bodyMaterial(kit.THREE, opts.look, id, opts.outfit, opts.team, kind, true));
+    const geo = armShape(kit.THREE, kind, how); if (m) { m.geometry = geo; m.material = mat; } else { m = new kit.THREE.Mesh(geo, mat); m.userData.how = how; }
+    return m;
   }
 
   // ---------- the live fighter ----------
@@ -989,5 +1049,5 @@ vDat = vec4(aRun, aDat.yzw); vObj = position; vObjN = normal;`);
     return model;
   }
 
-  RH.body = { fighter, BONES, MAT, buildPieces, BASES, inflate };
+  RH.body = { fighter, sleeve, arms, KIND, BONES, MAT, buildPieces, BASES, inflate };
 })(globalThis.RH = globalThis.RH || {});

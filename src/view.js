@@ -554,6 +554,7 @@
       try {
         if (job[0] === 'kind') {
           RH.body.buildPieces(THREE, job[1]);
+          RH.body.arms(THREE, job[1]);
         } else if (job[0] === 'splat') {
           RH.drekview.mask(job[1]);
         } else if (job[0] === 'hand') {
@@ -710,8 +711,11 @@
         this.fighters[i] = f;
         this.touches = this.touches.filter((o) => o !== old.root);
         this.touches.push(f.root);
+        // Your own sleeves go with it.
+        for (const e of this.eyes || []) if (e.id === i) for (const t in e.guns) for (const m of e.guns[t].userData.arms) RH.models.sleeve(this.gear, i, m.userData.how, kind, m);
       }
     }
+    kindOf(id) { const f = this.fighters && this.fighters[id]; return f ? f.kind : RH.body.KIND(id); }
 
     // Frees the figures cast() took off, once their replacements have been drawn.
     retire() {
@@ -924,8 +928,6 @@
     // Weapon plus the two forearms holding it. ready: the gun itself, when there is one already.
     handGun(eye, type, ready) {
       const THREE = this.THREE, kit = this.gear;
-      const team = RH.TEAM[eye.id];
-      const coat = kit.flat(new THREE.Color(team.coat).getHex(), 0x100604), glove = kit.flat(0x2e2117, 0x080503), trim = kit.glow(new THREE.Color(team.main).getHex());
       const group = new THREE.Group();
       const gun = ready || RH.models.weapon(kit, type);
       type = baseOf(type);
@@ -933,36 +935,20 @@
       const size = { pistol: 0.86, smg: 0.74, ar: 0.72, shotgun: 0.74, rifle: 0.7, launcher: 0.68, ray: 0.66, knol: 0.58, stay: 0.86, bottle: 0.9, boogie: 0.9, yeet: 0.64, bone: 0.72, meeuw: 0.56, groen: 0.62, drek: 0.68 }[type] || 0.74;
       gun.scale.setScalar(size);
       group.add(gun);
-      const up = new THREE.Vector3(0, 1, 0);
       const limbs = new THREE.Group();
       group.add(limbs);
       // The trigger hand and the free hand move on their own for reloads and bolt work.
       const main = new THREE.Group(), support = new THREE.Group();
       limbs.add(main, support);
-      let into = main;
-      const arm = (hx, hy, hz, dx, dy, dz) => {
-        const dir = new THREE.Vector3(dx, dy, dz).normalize();
-        const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.046, 0.42, 4, 12), coat);
-        sleeve.position.set(hx, hy, hz).addScaledVector(dir, 0.3);
-        sleeve.quaternion.setFromUnitVectors(up, dir);
-        const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.047, 0.008, 6, 16), trim);
-        cuff.position.set(hx, hy, hz).addScaledVector(dir, 0.1);
-        cuff.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
-        const hand = new THREE.Mesh(new THREE.CapsuleGeometry(0.033, 0.036, 4, 10), glove);
-        hand.position.set(hx, hy, hz);
-        hand.quaternion.setFromUnitVectors(up, dir);
-        into.add(sleeve, cuff, hand);
-        // Where the free hand holds on and which way its arm runs back, for taking it off the gun (swimHand).
-        if (into === support) { group.userData.supHand = hand.position.clone(); group.userData.supDir = dir; }
-      };
-      arm(-0.025 * size, -0.06 * size, 0.008, -1, -0.5, 0.42);
-      into = support;
-      if (type === 'knol') arm(0.25 * size, -0.12 * size, -0.012, -0.75, -0.55, -0.8);
-      else if (type === 'pistol' || type === 'ray' || type === 'yeet' || type === 'bottle' || type === 'boogie' || type === 'stay') arm(-0.01 * size, -0.09 * size, -0.032, -0.75, -0.52, -0.82);
-      else if (type === 'bone') arm(0.12 * size, -0.07 * size, -0.014, -0.75, -0.55, -0.8);
-      else if (type === 'groen') arm(0.2 * size, -0.03 * size, -0.006, -0.75, -0.55, -0.8);
-      else if (type === 'meeuw') arm(0.07 * size, 0.0 * size, -0.03, -0.75, -0.55, -0.8);
-      else arm((type === 'launcher' || type === 'drek' ? 0.24 : 0.28) * size, -0.035 * size, -0.012, -0.75, -0.55, -0.8);
+      // The fighter's own arms, holding on where the fighter does (RH.skeleton.HOLD), in the gun's measure here.
+      const H = RH.skeleton.HOLD[type] || RH.skeleton.HOLD.smg, k = size / H.scale, arms = [], kind = this.kindOf(eye.id);
+      const arm = (into, how, x, y, z) => { const m = RH.models.sleeve(kit, eye.id, how, kind); arms.push(m); m.position.set(x * size, y * size, z * size); m.scale.setScalar(k); into.add(m); return m; };
+      arm(main, 'main', -0.028, -0.062, 0);
+      const left = arm(support, H.two ? 'two' : H.vgrip ? 'vgrip' : 'cup', H.sup[0], H.sup[1], H.sup[2]);
+      // Off the gun, in the water, the hand opens. Where it holds on and which way its arm runs back: for swimHand.
+      const open = arm(support, 'open', H.sup[0], H.sup[1], H.sup[2]);
+      open.visible = false;
+      Object.assign(group.userData, { arms, supHand: left.position.clone(), supDir: left.geometry.userData.back.clone(), supShut: left, supOpen: open });
       group.rotation.y = Math.PI / 2;
       group.userData.muzzle = gun.userData.muzzle * size;
       group.userData.bore = gun.userData.height * size;
@@ -1479,8 +1465,8 @@
       }
       if (eye.brassDue) { eye.brassDue = 0; if (p.alive && BRASS[vt]) this.ejectBrass(eye, vt, gun, a); }
       this.stepBrass(eye, dt);
-      // The arms drop out of the sight picture when aiming; hands follow the reload.
-      gun.limbs.position.y = -a * 0.075;
+      // Aimed with the stock clipped away, the arms sink a little so the clip never cuts through a sleeve in view; hands follow the reload.
+      gun.limbs.position.y = ADS[vt].near ? -a * 0.075 : 0;
       gun.support.position.set(an[6], an[7], an[8]);
       gun.main.position.set(an[9], an[10], an[11]);
       this.swimHand(eye, gun, sPh, a);
@@ -1632,6 +1618,7 @@
     // on the spot it sculls low on the left. ph: how far along the stroke (0..1), hand in at 0.
     swimHand(eye, gun, ph, a) {
       const sup = gun.support, k = smooth(RH.clamp((eye.stroke || 0) * (1 - a), 0, 1));
+      gun.supOpen.visible = k > 0.25; gun.supShut.visible = !gun.supOpen.visible;
       if (k < 0.002) { sup.quaternion.identity(); return; }
       const THREE = this.THREE, go = eye.swimGo;
       const v = eye.swimV || (eye.swimV = { hand: new THREE.Vector3(), dir: new THREE.Vector3(), q: new THREE.Quaternion(), turn: new THREE.Quaternion() });

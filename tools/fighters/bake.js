@@ -58,7 +58,18 @@ function arm(W, x, y, z) {
 // q: hand space, the left hand turned into a right one.
 function hand(W, q, L) {
   const [x, y, z] = q, b = (n) => B[n + '_' + L];
-  if (y < 0.03 && !(z < -0.02 && x > 0.008)) { joint(W, 1, (y + 0.012) / 0.04, (k) => put(W, B['forearm_' + L], k), b('h_wrist'), (k) => put(W, b('hand'), k)); return; }
+  if (y < 0.03) {
+    // The wrist; where the ball of the thumb begins it goes over into the thumb's own weights, little by little.
+    const t = smooth(-0.004, 0.024, y) * smooth(-0.01, -0.024, z) * smooth(0, 0.012, x);
+    joint(W, 1 - t, (y + 0.012) / 0.04, (k) => put(W, B['forearm_' + L], k), b('h_wrist'), (k) => put(W, b('hand'), k));
+    if (t < 1e-3) return;
+    const U = {}; palmed(U, q, L); for (const n in U) put(W, +n, U[n] * t);
+    return;
+  }
+  palmed(W, q, L);
+}
+function palmed(W, q, L) {
+  const [x, y, z] = q, b = (n) => B[n + '_' + L];
   const near = (P) => { let bd = 1e9, bi = 0, bt = 0; for (let i = 0; i < P.length - 1; i++) { const a = P[i], d = sub(P[i + 1], a), t = clamp(dot(sub(q, a), d) / dot(d, d), 0, 1), r = Math.hypot(x - a[0] - d[0] * t, y - a[1] - d[1] * t, z - a[2] - d[2] * t); if (r < bd) { bd = r; bi = i; bt = t; } } return [bd, bi, bt, P]; };
   const T = near(outfit.THUMB);
   let F = [1e9], fi = 0;

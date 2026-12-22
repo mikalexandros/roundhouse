@@ -452,6 +452,8 @@ The page is built from `src/` with Node: `node tools/build.js`. It writes `round
 - The fighters are modelled from distance fields in `tools/fighters/` (`sdf.js` the tools, `outfits.js` the bodies and
   clothes) and baked by `node tools/fighters/bake.js` into `assets/fighters.bin`, which the build puts in the page: three
   figures at three levels of detail, chosen by how tall a figure stands on the screen. Nothing is sculpted at start-up.
+  The arms in the first-person view are cut out of the same bodies (`sleeve` in `src/body.js`) and hold each gun where the
+  fighter does (`HOLD` in `src/skeleton.js`).
 - `src/fuse.js` joins the still parts of guns, pickups, machines and scenery that share a material into one mesh, and
   learns which parts move. Every model is checked each frame before it is drawn; the moment a part moves, hides or
   changes, the model is taken apart again in that same frame. `?nofuse` turns it off, for comparing.

@@ -823,16 +823,8 @@
     return RH.body.fighter(kit, id, { look: look(kit), outfit: OUTFIT[id], team: TEAM[id], weapon: rack ? (k, type) => rack.take(type) : weapon, stow: rack ? rack.give : null, kind });
   }
 
-  // Finishes for the first-person arms, so they match the fighter's own jacket and gloves.
-  function armLook(kit, id) {
-    const L = look(kit), THREE = kit.THREE, team = TEAM[id], fit = OUTFIT[id];
-    const glowOf = (hex, k) => new THREE.Color(hex).multiplyScalar(k).getHex();
-    return {
-      sleeve: L.cloth(fit.jacket, glowOf(team.dark, 0.18)),
-      band: L.cloth('#' + new THREE.Color(team.main).multiplyScalar(0.86).getHexString(), glowOf(team.main, 0.08)),
-      glove: L.leather(fit.gloves),
-    };
-  }
+  // An arm of that same body for the first-person view (how: see TAKE in src/body.js).
+  const sleeve = (kit, id, how, kind, m) => RH.body.sleeve(kit, id, how, kind, { look: look(kit), outfit: OUTFIT[id], team: TEAM[id] }, m);
 
   // Name plate that hides behind walls like anything else.
   // tier: a pickup's rarity; the plate gets an edge in its colour and a row of pips, one per step of the ladder.
@@ -1080,5 +1072,5 @@
     return { root, ring, ringMat, fill, spin, halo, tag, veil, rank };
   }
 
-  Object.assign(RH, { TEAM, LABEL, models: { solidBox, weapon, solidWeapon, stencil, fighter, pickup, label, look, profile, scaleUV, armLook, roundBox, ringCyl, finish, detailMaps, compact } });
+  Object.assign(RH, { TEAM, LABEL, models: { solidBox, weapon, solidWeapon, stencil, fighter, pickup, label, look, profile, scaleUV, sleeve, roundBox, ringCyl, finish, detailMaps, compact } });
 })(globalThis.RH = globalThis.RH || {});
