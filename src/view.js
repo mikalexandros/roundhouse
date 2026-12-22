@@ -257,6 +257,8 @@
       this.THREE = THREE;
       this.arena = arena;
       const renderer = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }));
+      // The ferry in the cinema is cut off at the plane of the screen until she is through it (src/tideview.js).
+      renderer.localClippingEnabled = true;
       // Up to 2x on dense screens; the adaptive steps below bring it down if frames run long.
       this.prMax = Math.min(window.devicePixelRatio || 1, 2);
       this.quality = { level: 0, t: 0, n: 0, sum: 0, good: 0, last: 0, drops: [0, 0, 0, 0, 0] };
@@ -353,6 +355,8 @@
       // The Leader on the army base (src/leaderview.js) animates the statue the world built.
       this.leader = RH.LeaderView && this.world.leaderRig ? new RH.LeaderView(THREE, this.scene, this.world.kit, this.fx, arena, this.world) : null;
       this.haunt = RH.HazardView && (arena.theme || 'roundhouse') === 'roundhouse' && arena.turntable ? new RH.HazardView(THREE, this.scene, this.world.kit, arena, this.world, this.fx) : null;
+      // The night ferry in the cinema: the screen breaking, the ship, the water (src/tideview.js).
+      this.tide = RH.TideView && arena.theme === 'cinema' ? new RH.TideView(THREE, this.scene, this.world.kit, this.fx, arena, this.world) : null;
       this.pickups.clear();
       // Pickup models made for this world's kit, kept for reuse (see takePickup), and the menu-time warm-up list.
       this.pickupPool = new Map();
@@ -477,6 +481,9 @@
         for (const m of [].concat(o.material || [])) { keep.add(m); if (m.map) keep.add(m.map); }
       };
       for (const e of this.eyes) e.vm.traverse(mark);
+      // What the map made outside its scene (the cinema's film and its render targets).
+      if (this.tide && this.tide.dispose) this.tide.dispose();
+      if (this.world.dispose) this.world.dispose();
       const textures = new Set();
       this.scene.traverse((o) => {
         if (o.geometry && !keep.has(o.geometry)) o.geometry.dispose();
@@ -683,6 +690,7 @@
     reset() {
       this.fx.clear();
       if (this.leader && this.leader.home) this.leader.home();
+      if (this.tide) this.tide.reset();
       if (this.boneView) this.boneView.clear();
       if (this.jetView) this.jetView.clear();
       for (const p of this.pickups.values()) this.dropPickup(p);
@@ -1315,6 +1323,7 @@
       this.fx.smoke.material.uniforms.scale.value = s;
       if (this.veh) this.veh.pointScale(s);
       if (this.leader) this.leader.pointScale(s);
+      if (this.tide) this.tide.pointScale(s);
     }
 
     // Start screen camera: over the shoulder of one attract fighter, kept to the right of the
@@ -1431,6 +1440,9 @@
       // Machines and the Leader move every frame; a machine that is struggling redraws their shadows every other frame.
       if (this.veh) { this.veh.update(game, dt); this.shadowTick = (this.shadowTick || 0) + 1; if (this.quality.level === 0 || this.shadowTick % 2 === 0) renderer.shadowMap.needsUpdate = true; }
       if (this.leader) this.leader.update(game, dt);
+      // The cinema: the film is drawn to its own texture first, then the ferry and the water.
+      if (this.world.prerender) this.world.prerender(renderer, game, this.time, this.quality.level);
+      if (this.tide && this.tide.update(game, dt, this.time)) renderer.shadowMap.needsUpdate = true;
       this.fighters.forEach((f, i) => {
         const p = game.players[i];
         // Seats beyond this game's players stay hidden and cost nothing.
@@ -1455,6 +1467,7 @@
         renderer.setScissor(0, 0, this.w, this.h);
         this.pointScale(cam, this.h);
         renderer.clear();
+        if (this.tide) this.tide.eye(cam, game);
         renderer.render(this.scene, cam);
         if (this.glowOn()) this.post.apply(0, 0, 0, this.w, this.h);
         return;
@@ -1478,6 +1491,7 @@
         renderer.setScissor(0, 0, this.w, this.h);
         this.pointScale(cam, this.h);
         renderer.clear();
+        if (this.tide) this.tide.eye(cam, game);
         renderer.render(this.scene, cam);
         if (this.glowOn()) this.post.apply(0, 0, 0, this.w, this.h);
         return;
@@ -1526,6 +1540,7 @@
         renderer.setScissor(r.x, y, r.w, r.h);
         this.pointScale(cam, r.h);
         renderer.clear();
+        if (this.tide) this.tide.eye(cam, game);
         renderer.render(this.scene, cam);
         if (alive && !driving && !eye.scoped && !outside) {
           this.updateLights(eye, game);

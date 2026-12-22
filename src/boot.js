@@ -17,6 +17,8 @@
     'On the army base, E climbs into a tank, jet, drone or launcher.',
     'In a jet, Shift drops flares. In a tank, it lays smoke.',
     'Shoot the waddling barrels before they reach you.',
+    'In the Cinema the film gets out. When the horn sounds, leave the seats in front of the screen.',
+    'Hold jump to swim. Nine seconds under water is all the air you have.',
     'Karel the seagull draws breath while you hold the trigger.',
     'Press C on the menu for every control, S for look speed.',
   ];

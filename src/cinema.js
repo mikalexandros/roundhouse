@@ -11,7 +11,9 @@
 // It is never quite still: the power comes and goes on a cycle every screen shares (it runs off the match
 // clock), and while it is on the house lights stutter up, the chandelier burns, the neon buzzes, the
 // arcade wakes, the popcorn kettle turns and the projector in the booth rolls a reel on the big screen
-// (whose light floods the stalls) until the film burns through and the breaker trips again. Daylight comes
+// (whose light floods the stalls) until the film burns through and the breaker trips again. The film is
+// THE NIGHT FERRY (src/ferry.js): a second small scene, shot and printed onto the screen's texture. When the
+// tide is on (src/tide.js) it runs from the first second of the match, power or no power. Daylight comes
 // in shafts through the holes in the roof, dust turning in it. Pigeons roost on the proscenium and the
 // chandelier and scatter at gunfire. The chandelier swings when a shot clips it, bullets punch holes in
 // the screen, water drips into puddles, loose cables spark, and plaster sifts down where a shot hits the
@@ -1085,6 +1087,7 @@
       ageTex.magFilter = ageTex.minFilter = THREE.LinearFilter;
       ageTex.generateMipmaps = false;
       ageTex.needsUpdate = true;
+      this.ageTex = ageTex;                    // the water reads the floor heights from it (src/tideview.js)
       // Tiling noise: three independent fields in r, g, b.
       const N = 256, nd = new Uint8Array(N * N * 4), n1 = makeNoise(901), n2 = makeNoise(902), n3 = makeNoise(903);
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
@@ -4317,22 +4320,24 @@
     // ---------------------------------------------------------------------------------------------
     dynamics() {
       const THREE = this.THREE, Mt = this.M, scene = this.scene;
-      // --- Screen 1: one canvas, the cloth when dark, the film when the projector runs; holes stay.
+      // --- Screen 1: the film prints itself onto one texture, bare cloth included (src/ferry.js); holes stay.
       const s1 = this.screen1;
       const cloth = painters.screenCloth(81);
       this.cloth = cloth.map || cloth;
-      this.film = { c: canvas(640, 240), holes: [], dirty: true, last: -1 };
-      this.film.g = this.film.c.getContext('2d');
-      const tex = new THREE.CanvasTexture(this.film.c);
-      tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-      this.film.tex = tex;
-      this.film.mat = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0, roughness: 0.95 });
-      this.film.mat.envMapIntensity = 0.1;
-      const sm = new THREE.Mesh(new THREE.PlaneGeometry((s1.x1 - s1.x0) * M, (s1.z1 - s1.z0) * M), this.film.mat);
+      const mask = canvas(860, 322), mg = mask.getContext('2d');
+      mg.fillStyle = '#fff'; mg.fillRect(0, 0, mask.width, mask.height);
+      const reel = (this.reel = new RH.ferry.Film(THREE, { cloth: this.stainedCloth(), holes: mask }));
+      const mat = new THREE.MeshStandardMaterial({ map: reel.tex, emissiveMap: reel.tex, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0, roughness: 0.95 });
+      mat.envMapIntensity = 0.1;
+      // Cut fine enough to be pushed out from behind (src/tideview.js bends it).
+      const sm = new THREE.Mesh(new THREE.PlaneGeometry((s1.x1 - s1.x0) * M, (s1.z1 - s1.z0) * M, 96, 36), mat);
       sm.position.set(0, (s1.z0 + s1.z1) / 2 * M, s1.y * M);
       sm.rotation.y = Math.PI;
       sm.receiveShadow = true;
       scene.add(sm);
+      // tex: what the cloth shows now. bright 0..1.2 and tint: the light it throws. holes: [u, v, size], u from -x to +x.
+      this.film = { mesh: sm, mat, tex: reel.tex, bright: 0, tint: reel.tint, holes: [], mask: mg };
+      this.filmStep = 1;
       // --- Screen 2: a test card / no-signal blue when its digital projector wakes; the slash always black.
       const s2 = this.screen2;
       this.tv = { c: canvas(320, 120), holes: [], dirty: true };
@@ -4669,149 +4674,28 @@
     }
 
     // ---------------------------------------------------------------------------------------------
-    // The film: drawn frame by frame onto the screen canvas while the projector runs.
+    // The two screens.
     // ---------------------------------------------------------------------------------------------
-    // ft: seconds into the reel. Returns how bright the picture is (lights the stalls).
-    drawFilm(ft, time) {
-      const F = this.film, g = F.g, w = F.c.width, h = F.c.height;
-      const rnd = RH.rng(Math.floor(time * 18) + 7);
-      let bright = 0.5;
-      g.save();
-      // Gate weave: the whole picture shudders a pixel or two.
-      g.translate((rnd() - 0.5) * 2, (rnd() - 0.5) * 3);
-      if (ft < 4) {
-        // Academy leader: a countdown with the sweep.
-        const n = 4 - Math.floor(ft), u = ft % 1;
-        g.fillStyle = '#9a9690'; g.fillRect(-4, -4, w + 8, h + 8);
-        g.fillStyle = '#5a5650';
-        g.beginPath(); g.moveTo(w / 2, h / 2); g.arc(w / 2, h / 2, h, -Math.PI / 2, -Math.PI / 2 + u * TAU); g.closePath(); g.fill();
-        g.strokeStyle = '#e8e4dc'; g.lineWidth = 3;
-        for (const R of [h * 0.36, h * 0.42]) { g.beginPath(); g.arc(w / 2, h / 2, R, 0, TAU); g.stroke(); }
-        g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.moveTo(w / 2, 0); g.lineTo(w / 2, h); g.stroke();
-        g.fillStyle = '#141210'; g.font = `900 ${Math.round(h * 0.5)}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText(String(Math.max(1, n)), w / 2, h / 2 + 6);
-        bright = 0.75;
-      } else if (ft < 7.5) {
-        // Title card.
-        const a = Math.min(1, (ft - 4) / 0.8) * Math.min(1, (7.5 - ft) / 0.5);
-        g.fillStyle = '#0c0a08'; g.fillRect(-4, -4, w + 8, h + 8);
-        g.globalAlpha = a;
-        g.strokeStyle = '#d8c8a0'; g.lineWidth = 2;
-        g.strokeRect(w * 0.2, h * 0.18, w * 0.6, h * 0.64);
-        g.fillStyle = '#e8dcc0'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.font = `italic 400 ${Math.round(h * 0.08)}px Georgia, serif`; g.fillText('The Majestic presents', w / 2, h * 0.34);
-        g.font = `700 ${Math.round(h * 0.17)}px Georgia, serif`; g.fillText('NIGHT FERRY', w / 2, h * 0.53);
-        g.font = `400 ${Math.round(h * 0.055)}px Georgia, serif`; g.fillText('A PICTURE IN SEVEN REELS', w / 2, h * 0.7);
-        g.globalAlpha = 1;
-        bright = 0.35 * a + 0.05;
-      } else if (ft < 15.5) {
-        // Night: a ferry crossing a moonlit sound, its windows lit, the wake behind it.
-        const u = (ft - 7.5) / 8;
-        const sky = g.createLinearGradient(0, 0, 0, h * 0.6);
-        sky.addColorStop(0, '#0a1420'); sky.addColorStop(1, '#2a3a4a');
-        g.fillStyle = sky; g.fillRect(-4, -4, w + 8, h * 0.6 + 4);
-        g.fillStyle = '#0c1620'; g.fillRect(-4, h * 0.6, w + 8, h * 0.4 + 4);
-        g.fillStyle = '#e8e8d8'; g.beginPath(); g.arc(w * 0.72, h * 0.22, h * 0.07, 0, TAU); g.fill();
-        // The moon's road on the water.
-        for (let i = 0; i < 24; i++) { const y = h * 0.62 + i * 4, ww = 6 + i * 2 + Math.sin(time * 3 + i) * 4; g.fillStyle = `rgba(230,230,210,${0.5 - i * 0.018})`; g.fillRect(w * 0.72 - ww / 2 + Math.sin(i * 1.7 + time * 2) * 6, y, ww, 1.5); }
-        // Far shore lights.
-        g.fillStyle = '#1a2430'; g.fillRect(-4, h * 0.56, w + 8, h * 0.05);
-        for (let i = 0; i < 14; i++) { g.fillStyle = 'rgba(255,220,150,.8)'; g.fillRect((i * 47 + 13) % w, h * 0.57 + (i % 3), 2, 2); }
-        // The ferry.
-        const fx = -w * 0.2 + u * w * 1.1, fy = h * 0.6 + Math.sin(time * 1.6) * 1.5;
-        g.fillStyle = '#05080c';
-        g.beginPath(); g.moveTo(fx - 90, fy - 8); g.lineTo(fx + 100, fy - 8); g.lineTo(fx + 80, fy + 10); g.lineTo(fx - 80, fy + 10); g.fill();
-        g.fillRect(fx - 60, fy - 26, 120, 18); g.fillRect(fx - 30, fy - 40, 50, 14); g.fillRect(fx + 2, fy - 60, 10, 20);
-        g.fillStyle = 'rgba(255,214,140,.95)';
-        for (let i = 0; i < 12; i++) g.fillRect(fx - 54 + i * 9.5, fy - 21, 4, 4);
-        for (let i = 0; i < 5; i++) g.fillRect(fx - 26 + i * 9, fy - 36, 4, 3);
-        g.fillStyle = 'rgba(220,230,240,.25)'; g.fillRect(fx - 200, fy + 6, 110, 2);
-        bright = 0.3;
-      } else if (ft < 19) {
-        // Intertitle.
-        g.fillStyle = '#0c0a08'; g.fillRect(-4, -4, w + 8, h + 8);
-        g.strokeStyle = '#a8986c'; g.lineWidth = 2; g.strokeRect(w * 0.15, h * 0.14, w * 0.7, h * 0.72);
-        g.fillStyle = '#e8dcc0'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.font = `italic 400 ${Math.round(h * 0.1)}px Georgia, serif`;
-        g.fillText('She never came back', w / 2, h * 0.43);
-        g.fillText('to the pier.', w / 2, h * 0.58);
-        bright = 0.4;
-      } else if (ft < 30.5) {
-        // An empty picture house, seen from the screen: rows and rows of seats... and one is taken.
-        // Each cut is closer.
-        const cut = ft < 23 ? 0 : ft < 27 ? 1 : 2, zoom = [1, 1.7, 3.2][cut];
-        g.fillStyle = '#16120e'; g.fillRect(-4, -4, w + 8, h + 8);
-        g.save();
-        g.translate(w / 2, h * 0.35); g.scale(zoom, zoom); g.translate(-w / 2, -h * 0.35);
-        for (let row = 9; row >= 0; row--) {
-          const y = h * 0.18 + row * h * 0.075, sc = 0.55 + row * 0.06, sw = 22 * sc;
-          for (let x = -w; x < w * 2; x += sw) { g.fillStyle = row % 2 ? '#3a1416' : '#321214'; g.fillRect(x + 2, y, sw - 4, 18 * sc); g.fillStyle = '#1e0a0a'; g.fillRect(x + 2, y + 14 * sc, sw - 4, 4 * sc); }
-          if (row === 4) {
-            // The figure: a pale face over a dark coat, sitting very straight.
-            const fx = w * 0.62, fy = y - 12 * sc;
-            g.fillStyle = '#0a0808'; g.fillRect(fx - 7 * sc, fy + 6 * sc, 14 * sc, 18 * sc);
-            g.fillStyle = '#c8c0b0'; g.beginPath(); g.ellipse(fx, fy + 2 * sc, 5 * sc, 6.5 * sc, 0, 0, TAU); g.fill();
-            if (cut === 2) { g.fillStyle = '#0a0808'; g.fillRect(fx - 3 * sc, fy + 1 * sc, 1.6 * sc, 1.6 * sc); g.fillRect(fx + 1.4 * sc, fy + 1 * sc, 1.6 * sc, 1.6 * sc); }
-          }
-        }
-        g.restore();
-        // A cone of projector light from the back, like the real one.
-        const lg = g.createRadialGradient(w / 2, 0, 4, w / 2, 0, w * 0.6);
-        lg.addColorStop(0, 'rgba(255,240,210,.22)'); lg.addColorStop(1, 'rgba(255,240,210,0)');
-        g.fillStyle = lg; g.fillRect(0, 0, w, h);
-        bright = 0.28;
-      } else if (ft < 32.5) {
-        // The film jumps the gate: the last frame shudders, overexposed, rolling.
-        const roll = ((ft - 30.5) * 2 % 1) * h;
-        g.fillStyle = '#d8ccb4'; g.fillRect(-4, -4, w + 8, h + 8);
-        g.fillStyle = '#16120e'; g.fillRect(-4, roll - 10, w + 8, 14);
-        g.fillStyle = 'rgba(40,20,10,.5)'; g.fillRect(w * 0.5, 0, 6, h);
-        bright = 0.9;
-      } else {
-        // And burns: a bubbling brown hole that spreads from the middle until the screen is white.
-        const u = (ft - 32.5) / 2.5;
-        g.fillStyle = '#c8bca4'; g.fillRect(-4, -4, w + 8, h + 8);
-        const R = u * w * 0.8;
-        for (let i = 0; i < 40; i++) {
-          const a = (i / 40) * TAU, rr = R * (0.8 + rnd() * 0.4);
-          g.fillStyle = `rgba(${120 + rnd() * 60},${50 + rnd() * 30},10,.6)`;
-          g.beginPath(); g.arc(w / 2 + Math.cos(a) * rr * 0.7, h / 2 + Math.sin(a) * rr * 0.4, 6 + rnd() * 18, 0, TAU); g.fill();
-        }
-        const wg = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(1, R * 0.8));
-        wg.addColorStop(0, '#fffef8'); wg.addColorStop(0.85, '#fff4d8'); wg.addColorStop(1, 'rgba(160,80,20,0)');
-        g.fillStyle = wg; g.fillRect(0, 0, w, h);
-        bright = 0.8 + u * 0.4;
-      }
-      g.restore();
-      // Grain, dust and scratches over every frame; the flicker of the shutter.
-      if (ft < 32.5) {
-        g.fillStyle = 'rgba(255,255,255,.07)';
-        for (let i = 0; i < 160; i++) g.fillRect(rnd() * w, rnd() * h, 1, 1);
-        g.fillStyle = 'rgba(0,0,0,.25)';
-        for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(rnd() * w, rnd() * h, 0.6 + rnd() * 2, 0, TAU); g.fill(); }
-        g.fillStyle = 'rgba(230,230,220,.25)';
-        for (let i = 0; i < 2; i++) if (rnd() < 0.6) g.fillRect(rnd() * w, 0, 1, h);
-        if (rnd() < 0.15) { g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.ellipse(rnd() * w, rnd() * h, 6, 2, rnd() * 3, 0, TAU); g.fill(); }
-        const fl = 0.08 * rnd();
-        g.fillStyle = `rgba(0,0,0,${fl})`; g.fillRect(0, 0, w, h);
-      }
-      // A soft vignette from the old lens.
-      const vg = g.createRadialGradient(w / 2, h / 2, h * 0.4, w / 2, h / 2, w * 0.6);
-      vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.45)');
-      g.fillStyle = vg; g.fillRect(0, 0, w, h);
-      return bright;
-    }
-    // The screen when the projector is off: the cloth, its stains, and every hole shot through it.
-    drawCloth() {
-      const F = this.film, g = F.g;
-      g.drawImage(this.cloth, 0, 0, F.c.width, F.c.height);
-      // Rust-brown water stains run down from the top where the roof leaked onto it.
-      const r = RH.rng(5);
+    // The bare cloth of the big one, with rust-brown stains run down from the top where the roof leaked onto it.
+    stainedCloth() {
+      const c = canvas(1024, 384), g = c.getContext('2d'), w = c.width, h = c.height, r = RH.rng(5);
+      g.drawImage(this.cloth, 0, 0, w, h);
       for (let i = 0; i < 5; i++) {
-        const x = r() * F.c.width, lg = g.createLinearGradient(0, 0, 0, F.c.height * (0.3 + r() * 0.5));
+        const x = r() * w, lg = g.createLinearGradient(0, 0, 0, h * (0.3 + r() * 0.5));
         lg.addColorStop(0, 'rgba(110,80,40,.45)'); lg.addColorStop(1, 'rgba(110,80,40,0)');
-        g.fillStyle = lg; g.fillRect(x, 0, 14 + r() * 40, F.c.height);
+        g.fillStyle = lg; g.fillRect(x, 0, 22 + r() * 60, h);
       }
+      return c;
+    }
+    // One shot through the big screen, cut out of the mask its film is printed through. The cloth faces north, so
+    // its picture runs from +x to -x.
+    pierce(u, v, s) {
+      const g = this.film.mask, x = (1 - u) * g.canvas.width, y = v * g.canvas.height;
+      g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 0.9;
+      for (let k = 0; k < 4; k++) { const a = (k / 4) * TAU + u * 9; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 4.4 * s, y + Math.sin(a) * 4.4 * s); g.stroke(); }
+      g.fillStyle = 'rgba(0,0,0,.95)';
+      g.beginPath(); g.arc(x, y, 1.6 * s, 0, TAU); g.fill();
+      this.reel.pierced();
     }
     drawHoles(F, lit) {
       const g = F.g, w = F.c.width, h = F.c.height;
@@ -4969,24 +4853,21 @@
       if (this.exitMat) this.exitMat.color.setScalar(Math.sin(time * 17) > 0.985 ? 0.15 : 0.55);
       if (this.neon1) this.neon1.glow.opacity = L * (Math.sin(time * 53) > 0.9 ? 0.4 : 1);
       if (this.neon2) this.neon2.glow.opacity = L * (Math.sin(time * 7.3) * Math.sin(time * 11.7) > 0.6 ? 0.15 : 0.95);
-      // The film.
-      const F = this.film;
-      let bright = 0;
-      if (pw.film >= 0 && p > 0.4) {
-        const frame = Math.floor(time * 15);
-        if (frame !== F.last) { F.last = frame; F.bright = this.drawFilm(pw.film, time); this.drawHoles(F, true); F.tex.needsUpdate = true; F.dirty = true; }
-        bright = F.bright || 0.4;
-        F.mat.emissiveIntensity = 1.15;
-        F.mat.color.setScalar(0.25);
-      } else {
-        if (F.dirty) { this.drawCloth(); this.drawHoles(F, false); F.tex.needsUpdate = true; F.dirty = false; F.last = -1; }
-        F.mat.emissiveIntensity = 0;
-        F.mat.color.setScalar(1);
-      }
-      this.beamMat.opacity = bright > 0 ? 0.055 * (0.6 + bright) : 0;
-      this.beamMotes.opacity = bright > 0 ? 0.3 : 0;
-      this.beamLight.intensity = bright * 260;
-      pts.screen1.intensity = bright * 260;
+      // The film. With the tide on, the match clock is the film's clock and the breaker cannot stop it.
+      const F = this.film, tint = F.tint;
+      if (game.tideOn && game.tideOn()) this.reel.seek(game.time || 0, true, this.filmStep);
+      else if (pw.film >= 0 && p > 0.4) this.reel.seek(pw.film, false, this.filmStep);
+      else this.reel.dark();
+      const lit = this.reel.lit, bright = (F.bright = this.reel.bright);
+      F.mat.emissiveIntensity = lit ? 1.15 : 0;
+      F.mat.color.setScalar(lit ? 0.25 : 1);
+      this.beamMat.opacity = lit ? 0.055 * (0.6 + bright) : 0;
+      this.beamMat.color.copy(tint);
+      this.beamMotes.opacity = lit ? 0.3 : 0;
+      this.beamMotes.color.copy(tint);
+      this.beamLight.intensity = pts.screen1.intensity = bright * 260;
+      this.beamLight.color.copy(tint);
+      pts.screen1.color.copy(tint);
       // Screen 2's little projector runs whenever there is power.
       const on2 = p > 0.4 ? 1 : 0;
       if (on2 || this.tvOn !== on2 || this.tv.dirty) {
@@ -4997,7 +4878,7 @@
       this.tv.mat.emissiveIntensity = on2 ? 0.9 : 0;
       pts.screen2.intensity = on2 ? 22 : 0;
       // Lamps for the gun in hand.
-      this.lamps[0].on = L > 0.5; this.lamps[1].on = bright > 0; this.lamps[2].on = on2 > 0;
+      this.lamps[0].on = L > 0.5; this.lamps[1].on = lit; this.lamps[2].on = on2 > 0;
       this.gunKey = 0.16 + 0.1 * L;
       // Arcades and the claw machine; the popcorn kettle turns.
       const af = Math.floor(time * 10);
@@ -5055,15 +4936,22 @@
       }
       return changed;
     }
+    // Before the picture on the player's screen is drawn (src/view.js): the film's own, if its frame has changed.
+    // quality: 0 best to 4. A machine that is struggling gets every other frame of it.
+    prerender(renderer, game, time, quality) {
+      this.filmStep = quality >= 3 ? 2 : 1;
+      this.reel.render(renderer, quality || 0);
+    }
+    dispose() { this.reel.dispose(); }
     impact(e) {
       const THREE = this.THREE;
       // The screens.
       for (const [S, T] of [[this.screen1, this.film], [this.screen2, this.tv]]) {
         if (!S || Math.abs(e.y - S.y) > 10 || e.x < S.x0 || e.x > S.x1 || e.z < S.z0 || e.z > S.z1) continue;
         if (T.holes.length > 240) T.holes.shift();
-        T.holes.push([(e.x - S.x0) / (S.x1 - S.x0), (S.z1 - e.z) / (S.z1 - S.z0), e.kind === 'blast' ? 4 : 1]);
-        T.dirty = true;
-        if (T === this.film) this.film.last = -1;
+        const hole = [(e.x - S.x0) / (S.x1 - S.x0), (S.z1 - e.z) / (S.z1 - S.z0), e.kind === 'blast' ? 4 : 1];
+        T.holes.push(hole);
+        if (T === this.film) this.pierce(hole[0], hole[1], hole[2]); else T.dirty = true;
       }
       // The chandelier.
       const C = this.chand;

@@ -5,6 +5,7 @@
   // Versions: a big update moves the first number, a feature the second, a fix the third.
   // Each entry: version, a short title, then a few very short lines. Newest first.
   RH.CHANGELOG = [
+    ['5.0', 'The night ferry & the Red Comet', ['Cinema boss: the ferry in the film turns, comes at you and breaks through the screen', 'Then the water rises in four stages. Hold jump to swim, you have 9 s of air', 'A real 3D film on the big screen', 'New jet on the Army base: the Red Comet, faster, with its own red hangar and strip', 'Thunderclap (R in the Red Comet): a supersonic burst that sheds missiles and hits what you pass', 'Ferry on/off switch', 'Fix: wrecks no longer carry over into a rematch']],
     ['4.3', 'Everything looks better', ['Crates, drums, wagons, machines and scenery rebuilt with planks, rivets, bolts and wear on all four maps', 'More detail on the guns, the drone, the medkit and the Spring Boots', 'Tyres, tins, cones, gas bottles and other clutter remade', 'New rings under pickups', 'Same sizes and cover as before']],
     ['4.2', 'New map: Cinema', ['New map: the Majestic, an abandoned cinema, all indoors', 'Two screens, a balcony with a projection booth, a grand lobby and back rooms', 'Raked rows of seats to hide behind and jump over', 'The power comes and goes: lights, arcades and a film on the big screen', 'Pigeons scatter at gunfire, the chandelier swings, bullets hole the screens']],
     ['4.1', 'New minimap, lighter online', ['Minimap rebuilt: square, closer, turns with you', 'Fighters show on it only nearby, or when they give themselves away', 'Online matches send a quarter of the data', 'Fighters and the Leader off screen cost nothing to draw', 'New loading stills that keep turning while the game loads', 'Wider, roomier updates list']],
@@ -104,9 +105,10 @@
     let botCount = RH.clamp(Math.floor(Number(store.get('bots', '1'))) || 1, 1, 3);
     // Online: how many seats a room you host has (2 to 4).
     let seats = RH.clamp(Math.floor(Number(store.get('seats', '2'))) || 2, 2, 4);
-    // Threats: the Leader on the Army base and the yard's traps on the Roundhouse, each on or off.
+    // Threats: the Leader on the Army base, the yard's traps on the Roundhouse and the night ferry in the
+    // Cinema, each on or off.
     // Solo and for a room you host; a guest plays with whatever the host picked.
-    const threats = { leader: store.get('leader', 'on') !== 'off', hazards: store.get('hazards', 'on') !== 'off' };
+    const threats = { leader: store.get('leader', 'on') !== 'off', hazards: store.get('hazards', 'on') !== 'off', tide: store.get('tide', 'on') !== 'off' };
     // Online: bots the host has seated in the room's open seats (they sit after the people).
     let roomBots = 0;
     let game, bots, mode = 'attract', screen = 'menu', overAt = 0, names = ['', ''], botsHeld = false, touchSig = '';
@@ -147,8 +149,8 @@
       cfg = cfg || {};
       const count = next === '1p' ? 1 + botCount : (next === 'host' || next === 'guest') && cfg.names ? RH.clamp(cfg.names.length, 2, 4) : 2;
       mySeat = next === 'guest' ? RH.clamp(cfg.seat | 0, 1, count - 1) : 0;
-      const live = mode === 'attract' ? { leader: true, hazards: true } : mode === 'guest' ? { leader: cfg.leader !== false, hazards: cfg.hazards !== false } : threats;
-      game = new RH.Game(arena, { seed, toWin: mode === 'attract' ? 99 : RH.toWinFor(count), count, sandbox: sandbox && mode === '1p', chars: cfg.chars, leader: live.leader, hazards: live.hazards });
+      const live = mode === 'attract' ? { leader: true, hazards: true, tide: true } : mode === 'guest' ? { leader: cfg.leader !== false, hazards: cfg.hazards !== false, tide: cfg.tide !== false } : threats;
+      game = new RH.Game(arena, { seed, toWin: mode === 'attract' ? 99 : RH.toWinFor(count), count, sandbox: sandbox && mode === '1p', chars: cfg.chars, leader: live.leader, hazards: live.hazards, tide: live.tide });
       sandboxTag.hidden = !(sandbox && mode === '1p');
       game.guest = mode === 'guest';
       if (mode === 'attract') bots = [new RH.Bot(game, nav, 0, 'hard', seed + 1), new RH.Bot(game, nav, 1, 'hard', seed + 2)];
@@ -430,7 +432,7 @@
       if (touch.enabled) {
         // Which machine is under the buttons, and the sights drop with the gun in hand or the fighter.
         const veh = p.veh >= 0 && game.vehicles ? game.vehicles[p.veh] : null;
-        touch.context(veh ? veh.kind : '');
+        touch.context(veh ? (veh.comet ? 'comet' : veh.kind) : '');
         const sig = `${p.alive}|${p.active}|${p.weapon ? p.weapon.type : ''}|${p.veh}`;
         if (sig !== touchSig) { touchSig = sig; touch.clearAim(); }
         const [tx, ty] = touch.stick();
@@ -565,6 +567,12 @@
         return { kind: 'rh', stages: RH.HAZARD_STAGES, start: RH.HAZARD_START || 35, stage: hz ? hz.stage : 0,
           heat: RH.hazardHeat ? RH.hazardHeat(game.time) : hz ? hz.heat : 0, act: false, shake: !!(hz && hz.tremor > 0) };
       }
+      if (game.tideOn && game.tideOn()) {
+        // The cinema: grey until the ferry comes through the screen, then a wave per stage of water.
+        const T = RH.tide, t = game.time, s = T.surge(t);
+        return { kind: 'tide', stages: T.STAGES, start: T.BREACH, stage: T.stage(t), heat: T.heat(t),
+          act: !!s, shake: (t > T.OMEN && t < T.LAND) || !!(s && s.u !== undefined) };
+      }
       return null;
     }
     function waveBar(dt) {
@@ -643,7 +651,7 @@
     // Host: each guest's newest controls, fed to its fighter one report per sim step.
     // Guest: its own inputs kept until the host confirms them, snapshots for the other fighters.
     const EDGES = 0b1111111101; // fire, dash, jump, swap, reload, cycle, slot 1, slot 2, stance: a press must never be lost
-    const OWN = new Set(['jump', 'land', 'step', 'dash', 'stance']);
+    const OWN = new Set(['jump', 'land', 'step', 'dash', 'stance', 'splash', 'stroke']);
     const INTERP = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'walk', 'low'];
     // remote.by[seat]: the controls queue of the guest in that seat (host only).
     const remote = { by: {} };
@@ -777,7 +785,7 @@
         if (m.t === 'start') {
           sound.wake();
           setMap(m.map, true, () => {
-            newGame('guest', { names: (Array.isArray(m.names) ? m.names : []).map(cleanName), seat: m.seat | 0, chars: Array.isArray(m.chars) ? m.chars.slice(0, 4) : null, leader: m.leader !== false, hazards: m.hazards !== false });
+            newGame('guest', { names: (Array.isArray(m.names) ? m.names : []).map(cleanName), seat: m.seat | 0, chars: Array.isArray(m.chars) ? m.chars.slice(0, 4) : null, leader: m.leader !== false, hazards: m.hazards !== false, tide: m.tide !== false });
             show('play');
             lock();
           });
@@ -895,7 +903,7 @@
       }
       const bot = hostSeats.map((s) => !s.human);
       newGame('host', { names: hostSeats.map((s) => s.name), bot });
-      for (const g of link.guests) if (g.open) link.send({ t: 'start', map: mapName, names: hostSeats.map((s) => s.name), seat: g.seat, chars: game.chars, leader: threats.leader, hazards: threats.hazards }, true, g.seat);
+      for (const g of link.guests) if (g.open) link.send({ t: 'start', map: mapName, names: hostSeats.map((s) => s.name), seat: g.seat, chars: game.chars, leader: threats.leader, hazards: threats.hazards, tide: threats.tide }, true, g.seat);
       show('play');
       lock();
       wide();
@@ -1046,6 +1054,8 @@
         'Crouch behind a row of seats and nobody sees you. Jump over the rows, or take the aisles.',
         'Now and then the power comes back on. Then the projector rolls, and the lights die again.',
         'The Knol waits on the balcony, up the stairs beside Screen 1.',
+        'Watch the ferry on the screen. When she turns her bow to the seats, get out of the aisle.',
+        'The water comes up in four stages. Swim, or climb: the balcony and the wreck stay above it.',
       ]],
       base: ['Army base', [
         'Each side has a jet, two tanks, a drone and a missile launcher. E climbs in or out.',
@@ -1157,7 +1167,7 @@
     choose('seats', String(seats));
     // Threats: every switch for one threat (the menu's and the lobby's) shows the same; the one the chosen
     // map does not have dims, and says so.
-    const THREAT_MAP = { leader: 'base', hazards: 'roundhouse' };
+    const THREAT_MAP = { leader: 'base', hazards: 'roundhouse', tide: 'cinema' };
     // Each map has at most one threat: only its switch shows, and a map without one shows none.
     function showThreats() {
       for (const b of document.querySelectorAll('[data-threat]')) {

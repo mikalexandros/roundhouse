@@ -37,6 +37,9 @@
   // Can't fight back right now: a free kill for whoever is quick.
   const helpless = (f) => !!f && f.alive && (f.dance > 0.5 || f.stun > 0.2 || f.blind > 0.6);
 
+  // How high a pickup lies when dry: floating loot (the cinema's flood) is no climb.
+  const dryZ = (k) => (k.dry === undefined ? k.z : k.dry) || 0;
+
   class Bot {
     constructor(game, nav, id, skill, seed) {
       this.game = game;
@@ -386,10 +389,11 @@
       // Jetpack: up to the sky spot it is heading for, and now and then up out of a close fight for a moment.
       if (me.jet > 0) {
         const g = this.goal, k = g && g.kind === 'item' ? game.pickups.find((q) => q.id === g.id) : null;
-        if (k && (k.z || 0) > 40 && RH.hypot(k.x - me.x, k.y - me.y) < 160 && me.z < k.z + 30) inp.jump = true;
+        if (k && dryZ(k) > 40 && RH.hypot(k.x - me.x, k.y - me.y) < 160 && me.z < k.z + 30) inp.jump = true;
         if (see && !(this.jetHop > 0) && this.rand() < dt * 0.25) this.jetHop = 0.5 + this.rand() * 0.9;
         if (this.jetHop > 0) { this.jetHop -= dt; inp.jump = true; }
       } else this.jetHop = 0;
+      this.swim(me, inp);
       this.shoot(me, foe, seen, see, move, dt);
       this.useSwap(me);
       this.handle(me, seen, see, dt);
@@ -571,9 +575,39 @@
       }
     }
 
+    // The cinema's flood: hold jump to stay at the surface, out from under the wreck when the air runs low,
+    // and a fresh press (a hop out of the water) when something is in the way.
+    swim(me, inp) {
+      const game = this.game, lv = game.waterLevel ? game.waterLevel() : 0;
+      if (lv - me.z < 50) return;
+      inp.jump = this.unstick && this.unstick.hop && me.swim ? !me.jumpHeld : true;
+      if (me.air < 5 && game.shipSolids && Math.abs(me.x) < 112 && me.y < -270) { inp.mx = me.x < 0 ? -1 : 1; inp.my = 0; }
+    }
+
+    // How much more a spot counts for lying higher, while the water is up (0 on dry maps).
+    highGround(x, y) {
+      const lv = this.game.waterLevel ? this.game.waterLevel() : 0, fl = this.nav.floor;
+      return lv > 0 && fl ? Math.min(1, lv / 76) * 0.006 * fl[this.nav.index(x, y)] : 0;
+    }
+
+    // Out of the ferry's way while the screen bulges, and off the aisle when a wave gathers: the sharper the
+    // player, the more often it reads the signs in time.
+    dodgeTide(me, move, inp) {
+      const th = this.game.tideThreat ? this.game.tideThreat(me.x, me.y, me.z) : null;
+      if (!th) { this.tideRoll = null; return; }
+      if (!this.tideRoll || this.tideRoll.kind !== th.kind) this.tideRoll = { kind: th.kind, ok: this.rand() < 0.4 + 0.6 * this.skill.aware };
+      if (!this.tideRoll.ok) return;
+      const l = RH.hypot(th.dx, th.dy), k = th.kind === 'ferry' ? 0.9 : 0.65;
+      move[0] = move[0] * (1 - k) + (th.dx / l) * k;
+      move[1] = move[1] * (1 - k) + (th.dy / l) * k;
+      // The seats shut the aisles in: over them, not against them.
+      if (th.kind === 'ferry' && me.ground && !me.jumpHeld && Math.abs(me.vx) < 60) inp.jump = true;
+    }
+
     // The waking roundhouse: step out of slate shadows and steam rings, jump or sidestep a
     // handcar coming down the line. Not perfect, so bots still get caught now and then.
     dodgeHazards(me, move, inp) {
+      this.dodgeTide(me, move, inp);
       const hz = this.game.hz;
       if (!hz || !(hz.heat > 0)) return;
       let px = 0, py = 0;
@@ -665,7 +699,7 @@
         if (k.gone) continue;
         if ((this.banned.get(k.id) || 0) > game.time) continue;
         // A sky spot is out of reach without fuel to fly up to it; with fuel it is worth the climb.
-        if ((k.z || 0) > 40 && !(me.jet > 3)) continue;
+        if (dryZ(k) > 40 && !(me.jet > 3)) continue;
         const travel = this.reach(me.x, me.y, k.x, k.y) / RH.SPEED;
         if (!k.active && !(skill.timers && !k.dropped && k.timer < travel + 1.5)) continue;
         let gain;
@@ -799,7 +833,7 @@
         let m = this.follow(me, k.x, k.y, this.exposure(me.hp < 60 ? seen : null, skill.flank), dt);
         const left = RH.hypot(k.x - me.x, k.y - me.y);
         // A spot on top of something: the path ends at its foot, so close in (or once up level with it) go straight for it.
-        if ((k.z || 0) > 40 && left > 6 && left < 200 && (me.z > (k.z || 0) - 24 || (!m[0] && !m[1]))) m = [(k.x - me.x) / left, (k.y - me.y) / left];
+        if (dryZ(k) > 40 && left > 6 && left < 200 && (me.z > (k.z || 0) - 24 || (!m[0] && !m[1]))) m = [(k.x - me.x) / left, (k.y - me.y) / left];
         // No way there from here (a pocket the grid can't see out of): give it up for a while, and nudge loose.
         if (!m[0] && !m[1] && !this.path && left > RH.PICK_R) {
           this.banned.set(goal.id, game.time + 4);
@@ -830,10 +864,12 @@
         const tt = game.arena.turntable, R = tt ? tt.radius + 90 : 0;
         const places = game.arena.spawns.map((s) => [s.x * 0.88, s.y * 0.88])
           .concat(game.arena.pickups.filter((k) => !k.center).map((k) => [k.x, k.y]))
-          .concat(tt ? [[R, 0], [-R, 0], [0, R], [0, -R]] : []);
+          .concat(tt ? [[R, 0], [-R, 0], [0, R], [0, -R]] : [])
+          // With the sea in the building people gather at the back of the stalls, the highest rows.
+          .concat(game.waterLevel && game.waterLevel() > 30 ? [[300, -880], [-300, -880]] : []);
         let best = null, bs = -Infinity;
         for (const p of places) {
-          let s = this.rand() * 900 - this.reach(me.x, me.y, p[0], p[1]) * 0.35;
+          let s = this.rand() * 900 - this.reach(me.x, me.y, p[0], p[1]) * 0.35 + this.highGround(p[0], p[1]) * 260;
           for (const v of this.visited) if (RH.hypot(p[0] - v[0], p[1] - v[1]) < 260) s -= 600;
           if (s > bs) { bs = s; best = p; }
         }
@@ -897,7 +933,7 @@
               // Cover within a step is worth holding near.
               if (!game.lineClear(x - fy * 55, y + fx * 55, seen.x, seen.y) || !game.lineClear(x + fy * 55, y - fx * 55, seen.x, seen.y)) s += 0.55;
             }
-            s += this.rand() * 0.5;
+            s += this.highGround(x, y) + this.rand() * 0.5;
             if (s > bs) { bs = s; best = [x, y]; }
           }
           this.spot = best;
@@ -928,7 +964,7 @@
           let s = this.reach(me.x, me.y, x, y);
           s -= skill.flank * 130 * Math.max(0, Math.sin(swing * this.flankSide));
           if (this.nearBarrel(x, y, 115)) s += 250;
-          s += this.rand() * 90;
+          s += this.rand() * 90 - this.highGround(x, y) * 110;
           if (s < bs) { bs = s; best = [x, y]; }
         }
         this.spot = best || [seen.x, seen.y];

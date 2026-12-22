@@ -290,7 +290,7 @@ run('berm', -5600, -500, -5600, 0, 60);
 wall('hesco', -1700, -800, 300, 50, 30);
 wall('hesco', -1500, 900, 50, 300, 0);
 wall('hesco', -600, 3300, 360, 50, 0);
-wall('hesco', -2200, 3400, 50, 300, 0);
+wall('hesco', -2200, 3130, 50, 300, 0);
 wall('bunker', -1300, -1500, 280, 190, 20);
 wall('bunker', -900, 2600, 280, 190, -10);
 wall('truck', -2900, 900, 300, 110, 30);
@@ -301,7 +301,7 @@ cover('jersey', -2400, -900, 150, 34, 90);
 cover('sandbag', -260, -700, 140, 34, 90);
 cover('sandbag', -1100, -1100, 160, 34, 0);
 wall('wtower', -5825, 1800, 80, 80);
-wall('wtower', -650, 3575, 80, 80);
+wall('wtower', -650, 3735, 80, 80);
 wall('wtower', -5825, -2300, 80, 80);
 crate(-1650, -760); crate(-640, -1330); barrel(-2880, 980); barrel(-1460, 960);
 art('tirestack', -2950, 820);
@@ -320,6 +320,29 @@ spawn(-3300, 1500);
 for (const x of [-5400, -4300, -3400, -2400, -1500]) art('streetlight', x, -250);
 for (const x of [-4900, -3900, -2900, -1900]) art('streetlight', x, 250, { a: Math.PI });
 for (const y of [-2100, -1000, 1000, 2000]) art('streetlight', -4120, y, { a: Math.PI / 2 });
+
+// ---------------------------------------------------------------------------------------------
+// 14. The Red Hangar, in the corner behind the launcher compound: a half-buried bay with a blast
+// deflector at its back, open to the east onto a short strip of its own. The Red Comet stands in it.
+// Nothing taller than a man stands on the line of the strip (y 3500) from here to the far half.
+// ---------------------------------------------------------------------------------------------
+floor('runway', -3760, 3500, 2720, 380, 0, { lines: 'comet' });
+floor('concrete', -5490, 3500, 740, 500, 0, { lines: 'cometbay' });
+wall('bastion', -5420, 3225, 600, 50);
+wall('bastion', -5420, 3775, 600, 50);
+// Everything fits under the slab, as in the aircraft shelter.
+wall('bastionroof', -5420, 3500, 560, 600);
+wall('deflector', -5790, 3500, 70, 360);
+wall('berm', -5420, 3165, 600, 70);
+wall('generator', -5650, 3281, 90, 60);
+crate(-5560, 3724); barrel(-5510, 3728);
+art('cometbay', -5420, 3500);
+art('cometlights', -3760, 3500, { len: 2720, w: 380 });
+art('runwaysign', -4960, 3735, { text: 'RC' });
+art('floodlight', -5060, 3752);
+pickup('medkit', -5620, 3680);
+spawn(-4900, 3300);
+vehicle('jet', -5400, 3500, 0, { livery: 'comet' });
 
 const layout = {
   name: 'Army base', title: 'Army base', theme: 'base', symmetry: 'rotate',

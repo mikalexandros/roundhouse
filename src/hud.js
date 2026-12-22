@@ -69,6 +69,15 @@
 .pane .jet u { display: block; height: 100%; background: linear-gradient(90deg, #ff4a1a, #ffc23a); }
 .pane .jet.burn u { box-shadow: 0 0 6px #ff8a2a; }
 .pane.narrow .jet { bottom: 158px; }
+.pane .air { position: absolute; left: 50%; bottom: calc(24% + 46px); width: 190px; padding: 5px 9px 7px; background: var(--iron); border-bottom: 2px solid #9fc4b8; color: #d5e4de; font: 700 13px/1 var(--ui); letter-spacing: .06em; text-transform: uppercase; pointer-events: none; opacity: 0; transform: translate(-50%, 6px); transition: opacity .2s, transform .25s, border-color .2s; }
+.pane .air.on { opacity: 1; transform: translate(-50%, 0); }
+.pane .air b { float: right; font: 800 15px/.9 var(--display); }
+.pane .air i { display: flex; gap: 2px; height: 5px; margin-top: 5px; }
+.pane .air u { flex: 1 1 0; height: 100%; background: linear-gradient(90deg, #9fc4b8 var(--f, 100%), rgba(255,255,255,.1) 0); }
+.pane .air.low { border-color: #e2513a; color: #ffd9cf; }
+.pane .air.low b { color: #ff6a4e; }
+.pane .air.low u { background: linear-gradient(90deg, #e2513a var(--f, 100%), rgba(255,255,255,.1) 0); }
+.pane .cold { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at 50% 48%, transparent 28%, rgba(8,26,32,.62) 72%, rgba(3,10,14,.95) 100%); }
 `;
   let styled = false;
   function addStyle() {
@@ -260,6 +269,8 @@
         const scope = el('scope', node);
         el('', scope, 'i');
         const vig = el('vig', node);
+        // Out of breath under water: the dark comes in from the edges.
+        const cold = el('cold', node);
         // Fles-Beng: the whole view goes white, then fades back.
         const blind = el('', node);
         blind.style.cssText = 'position:absolute;inset:0;background:radial-gradient(circle at 50% 50%, #ffffff 0%, #fffdf4 55%, #f4efe0 100%);opacity:0;pointer-events:none;z-index:5';
@@ -314,6 +325,11 @@
         el('', jet, 'b').textContent = '▲';
         const jetTxt = el('', jet, 'span');
         const jetFill = el('', el('', jet, 'i'), 'u');
+        // Breath, a mark per second, while under water or getting it back.
+        const air = el('air', node), airTxt = el('', air, 'b');
+        el('', air, 'span').textContent = 'Air';
+        const airRow = el('', air, 'i'), airMarks = [];
+        for (let i = 0; i < Math.round(RH.tide ? RH.tide.AIR : 9); i++) airMarks.push(el('', airRow, 'u'));
         const slotEls = [0, 1].map((i) => {
           const d = el('', slots);
           el('', d, 'b').textContent = String(i + 1);
@@ -322,7 +338,7 @@
           return { d, name, fill, key: '' };
         });
         return {
-          id: info.id, name: info.name, swapKey: info.swapKey, switchKey: info.switchKey, switchNote: info.switchNote, touch: !!info.touch, useHint: false, scope, reserve, chip, node, vig, blind, stun, disco, danceTag, xray, boneTag, cross, mark, arcs: [], arcRoot: arcs, nums, numbers: [], map, g: map.getContext('2d'), banner, bannerTop, bannerSub, prompt, hpn, bar, dash, count, gun, hurt: 0, markT: 0, bannerT: 0, toast: '', toastT: 0,
+          id: info.id, name: info.name, swapKey: info.swapKey, switchKey: info.switchKey, switchNote: info.switchNote, touch: !!info.touch, useHint: false, cold, air, airTxt, airMarks, airWas: [], swimTip: 0, swimTold: false, scope, reserve, chip, node, vig, blind, stun, disco, danceTag, xray, boneTag, cross, mark, arcs: [], arcRoot: arcs, nums, numbers: [], map, g: map.getContext('2d'), banner, bannerTop, bannerSub, prompt, hpn, bar, dash, count, gun, hurt: 0, markT: 0, bannerT: 0, toast: '', toastT: 0,
           ammo, reloadBar, feed, slotEls, boost, jet, jetTxt, jetFill, lastSwitch: -9, lines: [], markDur: 0.2, markKind: '', gap: 8, kick: 0, hot: 0, state: {},
         };
       });
@@ -414,7 +430,7 @@
             }
             // by is -1 when nobody scores: the death cost a point and no name goes with it.
             const scorer = e.by >= 0 && names[e.by] ? names[e.by] : '';
-            if (e.id === pane.id) this.banner(pane, hazard ? (RH.LEADER_NAMES && RH.LEADER_NAMES[e.weapon] ? 'The Leader' : 'The roundhouse') : e.self ? 'Own goal' : 'Down', hazard ? (scorer ? `${weapon} · point to ${scorer}` : `${weapon} · lost a point`) : e.self ? (scorer ? 'Point to ' + scorer : 'Lost a point') : `${scorer} · ${weapon}`, 2.4);
+            if (e.id === pane.id) this.banner(pane, hazard ? (RH.TIDE_NAMES && RH.TIDE_NAMES[e.weapon] ? RH.TIDE_NAMES[e.weapon] : RH.LEADER_NAMES && RH.LEADER_NAMES[e.weapon] ? 'The Leader' : 'The roundhouse') : e.self ? 'Own goal' : 'Down', hazard ? (scorer ? `${weapon} · point to ${scorer}` : `${weapon} · lost a point`) : e.self ? (scorer ? 'Point to ' + scorer : 'Lost a point') : `${scorer} · ${weapon}`, 2.4);
             else if (e.by === pane.id) this.banner(pane, e.self ? 'Free point' : 'Kill', e.head ? 'Headshot' : weapon, 1.4);
           } else if (e.type === 'pickup' && e.id === pane.id) {
             const mine = game.players[pane.id], inHand = mine.weapon && mine.weapon.type === e.item;
@@ -528,6 +544,7 @@
           if (pane.jetLeft !== left) { pane.jetLeft = left; pane.jetTxt.textContent = `Jetpack ${left}s`; }
           pane.jetFill.style.width = (RH.clamp(me.jet / (RH.JET_FUEL || 30), 0, 1) * 100).toFixed(1) + '%';
         }
+        this.breath(pane, game, me, dt);
         if (me.switchAt !== pane.lastSwitch) {
           pane.lastSwitch = me.switchAt;
           const s = pane.slotEls[me.active];
@@ -616,6 +633,8 @@
         pane.toastT = Math.max(0, pane.toastT - dt);
         pane.useHint = false;
         let prompt = pane.toastT > 0 ? pane.toast : '';
+        // The first time the water lifts you off your feet: how to stay up.
+        if (!prompt && pane.swimTip > 0) prompt = pane.touch ? 'Hold JUMP to swim up' : 'Hold SPACE to swim up';
         if (!prompt && reloading) prompt = 'Reloading';
         // Both slots full: E trades the gun in hand.
         if (me.alive && me.slots && me.slots[0] && me.slots[1]) {
@@ -632,6 +651,25 @@
 
         this.plan(pane, game, me);
       }
+    }
+
+    // The cinema's flood: the breath gauge, the dark closing in, and the one-time word on swimming.
+    breath(pane, game, me, dt) {
+      const full = RH.tide ? RH.tide.AIR : 9, air = me.air === undefined ? full : me.air;
+      const on = me.alive && air < full - 0.05, low = on && air < 3.2;
+      pane.air.classList.toggle('on', on);
+      pane.air.classList.toggle('low', low);
+      if (on) {
+        text(pane.airTxt, air > 0 ? Math.ceil(air) + 's' : 'Out');
+        pane.airMarks.forEach((m, i) => {
+          const f = Math.round(RH.clamp(air - i, 0, 1) * 20) * 5;
+          if (pane.airWas[i] !== f) { pane.airWas[i] = f; m.style.setProperty('--f', f + '%'); }
+        });
+      }
+      const dark = low ? 1 - air / 3.2 : 0;
+      pane.cold.style.opacity = (dark * (0.8 + 0.2 * Math.sin(game.time * 7))).toFixed(2);
+      if (me.alive && me.swim && !pane.swimTold) { pane.swimTold = true; pane.swimTip = 4.5; }
+      pane.swimTip = Math.max(0, pane.swimTip - dt);
     }
 
     // ---- minimap helpers (also used by the Leader's and the machines' marks) ----

@@ -341,6 +341,8 @@
         veh: -1, chute: 0, chuteT: 0, seatT: 0, hitBy: -1, hitByT: -99,
         bleedT: 0, bleedBy: -1, bleedTick: 0,
         stance: 0, stanceDir: 1, stanceHeld: false, low: 0, stanceN: 0,
+        // Water (the cinema's flood, src/tide.js): seconds of breath, swimming, feet wet.
+        air: 9, swim: false, wet: false,
       }));
       // Machines to drive and fly (the army base; src/vehicles.js).
       if (this.vehInit) this.vehInit();
@@ -354,6 +356,8 @@
       // Threats a match can be played without: the Leader (Army base) and the yard's traps (Roundhouse).
       this.noLeader = opts.leader === false;
       this.noHazards = opts.hazards === false;
+      // ...and the night ferry (Cinema, src/tide.js).
+      this.noTide = opts.tide === false;
       if (this.sandbox) this.stockSandbox();
     }
 
@@ -486,7 +490,7 @@
       this.noise(p.x, p.y, p.id, 420);
     }
 
-    solids() { return this._solids || (this._solids = this.arena.statics.concat(this.crates, this.barrels)); }
+    solids() { return this._solids || (this._solids = (this.shipStatics || this.arena.statics).concat(this.crates, this.barrels, this.shipSolids || NO_SHOTS)); }
 
     floorBelow(x, y) {
       const def = this.arena.turntable;
@@ -598,6 +602,9 @@
         spot = ranked[0].s;
       }
       p.x = spot.x; p.y = spot.y; p.z = 0; p.vx = p.vy = p.vz = 0; p.ground = true;
+      // In a flood (src/tide.js) you come back afloat, with full lungs.
+      p.air = 9; p.swim = p.wet = false;
+      if (this.afloat) this.afloat(p);
       p.hp = 100; p.alive = true; p.weapon = null; p.slots = [null, null]; p.active = 0; p.cool = 0.2; p.charge = 0;
       p.slow = 0; p.boost = 0; p.jet = 0; p.jetOn = false; p.linkT = 0; p.linkBy = -1; p.linkHits = 0; p.flyT = 0; p.selfFly = false;
       p.dashT = 0; p.dashCd = 0; p.invuln = 1.4; p.flash = 0; p.recoil = 0;
@@ -610,7 +617,7 @@
       p.stance = 0; p.stanceDir = 1; p.low = 0; p.stanceHeld = !!p.input.stance;
       p.aim = this.outlook(p.x, p.y); p.pitch = 0;
       p.input.aim = p.aim; p.input.pitch = 0;
-      this.emit('spawn', { x: p.x, y: p.y, z: 0, id: p.id });
+      this.emit('spawn', { x: p.x, y: p.y, z: p.z, id: p.id });
     }
 
     step(dt) {
@@ -637,6 +644,7 @@
       this.stepWorld(dt);
       if (this.stepHazards) this.stepHazards(dt);
       if (this.stepLeader) this.stepLeader(dt);
+      if (this.stepTide) this.stepTide(dt);
     }
 
     stepTurntable(dt) {
@@ -744,6 +752,7 @@
     // Online guest: its own fighter's movement, sights and stride run ahead of the host's word
     // so look and move answer at once. Nothing is fired, picked up or announced.
     predictMove(p, dt) {
+      if (this.tideSync) this.tideSync();
       if (!p.alive || this.over) return;
       if (p.veh >= 0) { p.aim = p.input.aim; p.pitch = RH.clamp(p.input.pitch || 0, -1.5, 1.5); return []; }
       const inp = p.input, ev = this.events.length, nz = this.noises.length;
@@ -773,7 +782,11 @@
       let mx = stunned && !shuffle ? 0 : inp.mx, my = stunned && !shuffle ? 0 : inp.my;
       const ml = RH.hypot(mx, my);
       if (ml > 1) { mx /= ml; my /= ml; }
-      this.stepStance(p, dt, p.dance > 0 || p.bone > 0);
+      // The cinema's flood: how far it comes up the body, and what is left of the pace in it (src/tide.js).
+      const deep = this.soak ? this.soak(p) : 0, wade = deep > 0 ? this.wadePace(p, deep) : 1;
+      this.stepStance(p, dt, p.dance > 0 || p.bone > 0 || p.swim);
+      // No lying down in it.
+      if (deep > 20 && p.stance === 2) { p.stance = 1; p.stanceDir = -1; }
       // Lying down there is no dash; crouched, a dash comes up out of the crouch.
       const flat = p.low > 1.05;
       if (inp.dash && !p.dashHeld && p.dashCd <= 0 && !stunned && !flat && p.stance > 0) { p.stance = 0; p.stanceDir = 1; }
@@ -802,10 +815,15 @@
         p.stance = 0; p.stanceDir = 1;
       }
       if (p.jumpBuf > 0 && !stunned && (p.ground || (p.coyote > 0 && p.vz <= 0))) {
-        p.vz = JUMP; p.ground = false; p.jumpBuf = 0; p.coyote = 0;
+        p.vz = JUMP; p.ground = false; p.jumpBuf = 0; p.coyote = 0; p.swim = false;
         this.emit('jump', { x: p.x, y: p.y, z: p.z, id: p.id });
         this.noise(p.x, p.y, p.id, 420);
-      } else if (jumpPress && p.boost > 0 && !p.ground && p.vz > -240 && !stunned && !flat && !p.chute) {
+      } else if (jumpPress && p.swim && deep < 70 && !stunned) {
+        // Treading at the surface, a fresh press throws the body up out of the water: onto a step, a seat, a deck.
+        p.vz = JUMP; p.jumpBuf = 0; p.coyote = 0; p.swim = false;
+        this.emit('jump', { x: p.x, y: p.y, z: p.z, id: p.id });
+        this.noise(p.x, p.y, p.id, 420);
+      } else if (jumpPress && !p.swim && p.boost > 0 && !p.ground && p.vz > -240 && !stunned && !flat && !p.chute) {
         // Spring Boots: a fresh press in the air spends the one charge on a big second jump. Not when
         // dropping fast: a press just before landing (a normal jump, buffered) must not waste it.
         p.boost = 0; p.vz = BOOST_JUMP; p.jumpBuf = 0; p.coyote = 0;
@@ -813,7 +831,7 @@
         this.noise(p.x, p.y, p.id, 640);
       }
       // Jetpack: Space held in the air burns fuel and lifts, up to a ceiling over the tallest tops.
-      const jetOn = p.jet > 0 && !!inp.jump && !p.ground && !stunned && !flat && !p.chute && !(p.veh >= 0);
+      const jetOn = p.jet > 0 && !!inp.jump && !p.ground && !p.swim && !stunned && !flat && !p.chute && !(p.veh >= 0);
       if (jetOn !== p.jetOn) this.emit(jetOn ? 'jeton' : 'jetoff', { x: p.x, y: p.y, z: p.z, id: p.id });
       p.jetOn = jetOn;
       if (jetOn) {
@@ -844,29 +862,34 @@
             p.dashX = Math.cos(a); p.dashY = Math.sin(a);
           }
         }
+        // Water takes the sting out of it.
+        if (deep > 0) sp *= 1 - 0.45 * Math.min(1, deep / 54);
         p.vx = p.dashX * sp; p.vy = p.dashY * sp;
       } else {
         // Mid-way between crouch and prone the body is busy getting down or up: barely any way on.
         const tween = p.low > 1 && p.low < 2 && p.low !== p.stance ? 1 - 0.7 * Math.sin(Math.PI * (p.low - 1)) : 1;
-        const slow = lowLerp(STANCE_SPEED, p.low) * tween * (p.charge > 0 ? 0.6 : 1) * (p.slow > 0 ? 0.55 : 1) * (p.dance > 0 ? 0.32 : 1) * (1 - (1 - WEAPONS[heldType(p)].adsMove) * p.ads);
+        const slow = lowLerp(STANCE_SPEED, p.low) * tween * wade * (p.charge > 0 ? 0.6 : 1) * (p.slow > 0 ? 0.55 : 1) * (p.dance > 0 ? 0.32 : 1) * (1 - (1 - WEAPONS[heldType(p)].adsMove) * p.ads);
         const tx = mx * SPEED * slow, ty = my * SPEED * slow;
         // In the air with no keys held, momentum carries; keys steer gently.
-        if (p.ground || ml > 0.1) {
+        if (p.ground || p.swim || ml > 0.1) {
           const v2 = p.vx * p.vx + p.vy * p.vy;
           const braking = tx * p.vx + ty * p.vy < 0 || tx * tx + ty * ty < v2 - 1;
           const dx = tx - p.vx, dy = ty - p.vy, d = RH.hypot(dx, dy);
-          const m = (braking ? BRAKE : ACCEL) * (p.ground ? 1 : p.jetOn ? 0.7 : AIR) * dt;
+          const m = (braking ? BRAKE : ACCEL) * (p.ground ? 1 : p.jetOn ? 0.7 : p.swim ? 0.5 : AIR) * dt;
           if (d <= m) { p.vx = tx; p.vy = ty; } else { p.vx += (dx / d) * m; p.vy += (dy / d) * m; }
         }
       }
       const ox = p.x, oy = p.y;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
+      if (deep > 0) this.current(p, deep, dt);
       this.collide(p);
+      const vz0 = p.vz;
       this.fall(p, dt);
       const moved = RH.hypot(p.x - ox, p.y - oy);
       const before = Math.floor(p.walk / 62);
       p.walk += moved;
+      if (deep > 0 || p.wet) this.splashes(p, moved, vz0);
       // Stride phase (0..1) for the shared skeleton, integrated here so the drawn legs and the
       // leg hitboxes step together, and a change of pace never makes the legs jump.
       const amp = Math.min(1.4, RH.hypot(p.vx, p.vy) / SPEED), ga = RH.clamp((amp - 0.35) / 0.6, 0, 1);
@@ -874,7 +897,7 @@
       if (p.ground && Math.floor(p.walk / 62) !== before && p.dashT <= 0) {
         // Creeping with the sights up is quieter than running.
         const pace = Math.min(1, moved / Math.max(1e-6, dt) / SPEED);
-        this.emit('step', { x: p.x, y: p.y, z: p.z, id: p.id, pace, foot: Math.floor(p.walk / 62) & 1 });
+        this.emit('step', { x: p.x, y: p.y, z: p.z, id: p.id, pace, foot: Math.floor(p.walk / 62) & 1, wet: deep > 3 });
         this.noise(p.x, p.y, p.id, p.low > 1.5 ? 110 : pace < 0.7 ? 200 : 340);
       }
     }
@@ -1013,7 +1036,8 @@
         if (p.z >= top - 20) { if (top >= floor) { floor = top; slope = true; } }
         else if (p.z <= top - 34) ceiling = Math.min(ceiling, top - 4);
       }
-      p.vz -= GRAVITY * dt;
+      if (p.swim && this.buoy) this.buoy(p, dt);
+      else p.vz -= GRAVITY * dt;
       p.z += p.vz * dt;
       // A jump under a lintel stops at its underside.
       if (p.vz > 0 && p.z + bodyOf(p) > ceiling) { p.z = ceiling - bodyOf(p); p.vz = 0; }
@@ -1358,6 +1382,7 @@
         const h = this.bodyHit(p.lag ? this.ghost(t, p.lag) : t, x1, y1, z1, x1 + (ex - x1) * end, y1 + (ey - y1) * end, z1 + (ez - z1) * end, 4);
         if (h) this.hurt(t, w.dmg * partMult(h.kind, 1.4), p.id, ux, uy, 'ray', h.head, h);
       }
+      if (this.splish) this.splish(x1, y1, z1, x1 + (ex - x1) * end, y1 + (ey - y1) * end, z1 + (ez - z1) * end);
       this.emit('beam', { x: x1, y: y1, z: z1, x2: x1 + (ex - x1) * end, y2: y1 + (ey - y1) * end, z2: z1 + (ez - z1) * end, id: p.id });
       this.emit('shot', { x: x1, y: y1, z: z1, a: yaw, q: up, id: p.id, weapon: 'ray' });
       this.noise(p.x, p.y, p.id, 1900);
@@ -1390,6 +1415,7 @@
           if (vh && (!hit || vh.t < hit.t)) hit = { t: vh.t, veh: vh.v };
         }
         if (!hit) {
+          if (this.splish) this.splish(b.x, b.y, b.z, x2, y2, z2);
           b.x = x2; b.y = y2; b.z = z2;
           const ab = this.airBox, bw = ab ? ab.hw : this.arena.w / 2 + 40, bh = ab ? ab.hh : this.arena.h / 2 + 40, top = ab ? ab.top : 900;
           if (b.life <= 0 || Math.abs(b.x) > bw || Math.abs(b.y) > bh || b.z > top) {
@@ -1400,6 +1426,7 @@
           }
           continue;
         }
+        if (this.splish) this.splish(b.x, b.y, b.z, b.x + (x2 - b.x) * hit.t, b.y + (y2 - b.y) * hit.t, b.z + (z2 - b.z) * hit.t);
         const hx = b.x + (x2 - b.x) * hit.t, hy = b.y + (y2 - b.y) * hit.t, hz = b.z + (z2 - b.z) * hit.t;
         list.splice(i, 1);
         const sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz) || 1, ux = b.vx / sp, uy = b.vy / sp, uz = b.vz / sp;
@@ -1635,12 +1662,13 @@
       p.ground = false;
       if (p.flyT <= 0) {
         p.x = p.fx1; p.y = p.fy1; p.z = 0; p.vx = p.vy = p.vz = 0; p.ground = true;
+        if (this.afloat) this.afloat(p);
         this.collide(p);
         // Thrown by your own howl: you land on your feet.
         if (!p.selfFly) p.stun = Math.max(p.stun, 0.55);
         p.selfFly = false;
-        this.emit('land', { x: p.x, y: p.y, z: 0, id: p.id, v: 700 });
-        this.emit('yeetland', { x: p.x, y: p.y, z: 0, id: p.id });
+        this.emit('land', { x: p.x, y: p.y, z: p.z, id: p.id, v: 700 });
+        this.emit('yeetland', { x: p.x, y: p.y, z: p.z, id: p.id });
         this.noise(p.x, p.y, p.id, 1200);
       }
     }
@@ -1836,7 +1864,7 @@
         const k = this.pickups[i];
         if (!k.active || k.gone) continue;
         const kz = k.z || 0;
-        if (RH.hypot(p.x - k.x, p.y - k.y) > PICK_R || p.z > kz + 50 || p.z < kz - 30) continue;
+        if (RH.hypot(p.x - k.x, p.y - k.y) > PICK_R || p.z > kz + 50 || p.z < kz - (k.dry < kz ? 46 : 30)) continue;
         if (k.item === 'medkit') {
           if (p.hp >= 100) continue;
           p.hp = Math.min(100, p.hp + 50);

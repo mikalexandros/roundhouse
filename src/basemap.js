@@ -672,6 +672,30 @@
         g.strokeStyle = 'rgba(30,26,20,.5)'; g.lineWidth = 0.4 * ppm;
         g.beginPath(); g.arc((W / 2) * ppm, (H / 2) * ppm, 4 * ppm, 0, TAU); g.stroke();
         g.beginPath(); g.arc((W / 2) * ppm, (H / 2) * ppm, 2.5 * ppm, 0, TAU); g.fillStyle = 'rgba(20,16,12,.35)'; g.fill();
+      } else if (f.lines === 'comet' || f.lines === 'cometbay') {
+        const red = (a) => `rgba(158,22,20,${a})`, bay = f.lines === 'cometbay';
+        // The red lead-in: a broad stripe with ivory edges, arrowheads down it, the way out to the right (east).
+        const x0 = bay ? 5.2 : 0, y = H / 2;
+        line(x0, y, W, y, 0.9, red(0.82)); line(x0, y - 0.52, W, y - 0.52, 0.1, worn(0.75)); line(x0, y + 0.52, W, y + 0.52, 0.1, worn(0.75));
+        for (let x = x0 + 6; x < W - 3; x += 9) for (const s of [-1, 1]) {
+          g.fillStyle = red(0.8); g.beginPath(); g.moveTo((x + 2.2) * ppm, (y + s * 0.75) * ppm); g.lineTo(x * ppm, (y + s * 2.6) * ppm); g.lineTo((x - 0.9) * ppm, (y + s * 2.6) * ppm); g.lineTo((x + 1.3) * ppm, (y + s * 0.75) * ppm); g.fill();
+        }
+        if (bay) {
+          // Where the machine stands: a comet's ring, and the ground in front of the deflector cooked black.
+          g.strokeStyle = red(0.8); g.lineWidth = 0.35 * ppm; g.beginPath(); g.arc((W - 7) * ppm, y * ppm, 3.6 * ppm, 0, TAU); g.stroke();
+          g.strokeStyle = worn(0.7); g.lineWidth = 0.1 * ppm; g.beginPath(); g.arc((W - 7) * ppm, y * ppm, 3.95 * ppm, 0, TAU); g.stroke();
+          const q = g.createRadialGradient(3 * ppm, y * ppm, 0, 3 * ppm, y * ppm, 4.6 * ppm);
+          q.addColorStop(0, 'rgba(10,9,9,.85)'); q.addColorStop(0.5, 'rgba(14,12,12,.55)'); q.addColorStop(1, 'rgba(14,12,12,0)');
+          g.fillStyle = q; g.fillRect(0, 0, 8 * ppm, ch);
+          line(5, 0.6, 5, H - 0.6, 0.18, red(0.85), [0.7, 0.5]);
+        } else {
+          line(0, 0.35, W, 0.35, 0.16, worn(0.8)); line(0, H - 0.35, W, H - 0.35, 0.16, worn(0.8));
+          // Numbers to roll past, burnt rubber, and scorch where the burner is lit.
+          g.fillStyle = worn(0.75); g.font = `bold ${Math.round(1.7 * ppm)}px "Arial Narrow", Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+          for (let i = 1; i * 15 < W; i++) { g.save(); g.translate(i * 15 * ppm, (H - 1.7) * ppm); g.rotate(Math.PI / 2); g.fillText(String(i), 0, 0); g.restore(); }
+          for (let i = 0; i < 70; i++) { const s = r() < 0.5 ? -1 : 1; g.fillStyle = `rgba(10,9,9,${0.08 + r() * 0.14})`; g.fillRect(r() * r() * W * 0.7 * ppm, (y + s * 1.12 + (r() - 0.5) * 0.3) * ppm, (3 + r() * 9) * ppm, 0.2 * ppm); }
+          for (let i = 0; i < 24; i++) { const x = r() * 14, q = g.createRadialGradient(x * ppm, y * ppm, 0, x * ppm, y * ppm, (1 + r() * 2.4) * ppm); q.addColorStop(0, 'rgba(12,10,10,.2)'); q.addColorStop(1, 'rgba(12,10,10,0)'); g.fillStyle = q; g.fillRect((x - 4) * ppm, 0, 8 * ppm, ch); }
+        }
       } else if (f.lines === 'plaza') {
         g.strokeStyle = worn(0.75); g.lineWidth = 0.25 * ppm;
         g.beginPath(); g.arc((W / 2) * ppm, (H / 2) * ppm, Math.min(W, H) * 0.42 * ppm, 0, TAU); g.stroke();
@@ -748,6 +772,137 @@
         for (let i = 0; i < cp.count; i++) cu.setXY(i, cp.getZ(i) / 3, cp.getX(i) / 3);
         B.add(cg, P.sand, 0, 0, 0, 0, Math.PI / 2, 0);
       }
+    }
+    // ---- The Red Hangar -------------------------------------------------------------------------
+    get redHangar() {
+      if (this._rh) return this._rh;
+      this._rh = {
+        black: this.surf('concreteBlack', () => painters.concrete(0x3b3834), { rough: 0.88 }),
+        blacker: this.surf('concreteBlacker', () => painters.concrete(0x27252a), { rough: 0.9 }),
+        red: this.col(0x9c1a18, 0.42, 0.3), ivory: this.col(0xded4bc, 0.55),
+      };
+      const dust = [0.9, 0.78, 0.6];
+      for (const m of [this._rh.black, this._rh.blacker]) RH.art.weather(m, { amp: 0.13, scale: 0.24, grime: 0.55, gh: 1.6, tint: dust, rough: 0.12 });
+      RH.art.weather(this._rh.red, { amp: 0.1, scale: 0.4, grime: 0.3, gh: 0.8, tint: dust, rough: 0.2 });
+      return this._rh;
+    }
+    // Its walls: black armoured concrete on a heavy foot, pilasters, a red steel channel along the top.
+    k_bastion(o) {
+      const { w, d, h } = this.dims(o), P = this.P, Q = this.redHangar, B = this.B, kit = this.kit, S = RH.stock(kit);
+      B.add(kit.box(w, h, d, 4), Q.black, 0, h / 2, 0);
+      B.add(kit.box(w + 0.16, 0.7, d + 0.16, 3), Q.blacker, 0, 0.35, 0);
+      const n = Math.round(w / 3);
+      for (let i = 0; i <= n; i++) {
+        const x = -w / 2 + 0.35 + ((w - 0.7) * i) / n;
+        B.add(kit.box(0.7, h - 0.45, d + 0.24, 3), Q.blacker, x, (h - 0.45) / 2, 0);
+        // A steel shoe with its bolts where each one meets the channel.
+        B.add(kit.box(0.8, 0.3, d + 0.3), P.steel, x, h - 0.6, 0);
+        for (const s of [-1, 1]) for (const e of [-0.26, 0.26]) B.add(new this.THREE.CylinderGeometry(0.045, 0.045, 0.05, 6), P.dark, x + e, h - 0.6, s * (d / 2 + 0.165), Math.PI / 2);
+      }
+      B.add(kit.box(w + 0.1, 0.34, d + 0.2), Q.red, 0, h - 0.17, 0);
+      for (const s of [-1, 1]) {
+        B.add(kit.box(w + 0.12, 0.05, 0.08), Q.red, 0, h - 0.36, s * (d / 2 + 0.1));
+        // The red line that runs round the whole place at chest height, with its ivory edge.
+        B.add(kit.box(w - 0.02, 0.36, 0.03), Q.red, 0, 1.55, s * (d / 2 + 0.005));
+        B.add(kit.box(w - 0.02, 0.05, 0.032), Q.ivory, 0, 1.8, s * (d / 2 + 0.005));
+      }
+      // Ends: sheet-steel armour, scarred by things that have been towed past.
+      for (const s of [-1, 1]) { B.add(kit.box(0.06, h - 0.6, d + 0.26), P.steel, s * (w / 2 + 0.06), (h - 0.6) / 2 + 0.1, 0); S.bolts(B, P.dark, s * (w / 2 + 0.095), 1.2, 0, 0.42, 8, 'x', s); S.bolts(B, P.dark, s * (w / 2 + 0.095), 4.6, 0, 0.42, 8, 'x', s); }
+    }
+    // The slab over it: chamfered shoulders, steel ribs beneath, sand thrown over the top, and the name on the front.
+    k_bastionroof(o) {
+      const THREE = this.THREE, { w, d, h, y0 } = this.dims(o), P = this.P, Q = this.redHangar, B = this.B, kit = this.kit;
+      const H = d / 2;
+      // Section across the bay (z, y), drawn out along it.
+      const slab = (pts, len, mat, tile) => {
+        const s = new THREE.Shape(); pts.forEach((p, i) => (i ? s.lineTo(p[0], p[1]) : s.moveTo(p[0], p[1])));
+        const g = new THREE.ExtrudeGeometry(s, { depth: len, bevelEnabled: false, curveSegments: 1 });
+        g.translate(0, 0, -len / 2);
+        const p = g.attributes.position, uv = g.attributes.uv;
+        for (let i = 0; i < p.count; i++) uv.setXY(i, p.getZ(i) / tile, (p.getX(i) + p.getY(i)) / tile);
+        B.add(g, mat, 0, 0, 0, 0, Math.PI / 2, 0);
+      };
+      slab([[-H, 7.5], [-H + 1, h], [H - 1, h], [H, 7.5], [H - 1.25, y0 + 0.05], [H - 2.3, 7.3], [-H + 2.3, 7.3], [-H + 1.25, y0 + 0.05]], w, Q.black, 4);
+      slab([[-H + 1.3, h - 0.04], [-H + 3, h + 0.34], [0, h + 0.5], [H - 3, h + 0.34], [H - 1.3, h - 0.04]], w * 0.93, P.sand, 3);
+      for (let i = 0; i < 6; i++) {
+        const x = -w / 2 + 0.8 + ((w - 1.6) * i) / 5;
+        B.add(kit.box(0.22, 0.3, d - 4.8), P.steel, x, 7.17, 0);
+        for (const s of [-1, 1]) B.add(kit.box(0.22, 0.3, 1.35), P.steel, x, 6.93, s * (H - 1.75), s * 0.64, 0, 0);
+      }
+      // Long lamps slung between the ribs.
+      for (const z of [-2.4, 2.4]) for (let i = 0; i < 5; i++) {
+        const x = -w / 2 + 0.8 + ((w - 1.6) * (i + 0.5)) / 5;
+        B.add(kit.box(1.5, 0.1, 0.28), P.dark, x, 7.18, z); this.G.add(kit.box(1.4, 0.03, 0.18), this.glow(0xffe2b4), x, 7.115, z);
+      }
+      // Front beam with a hazard lip, floodlight hoods, and the sign.
+      const fx = w / 2;
+      B.add(kit.box(0.36, 1.35, d - 2.3), Q.blacker, fx + 0.12, 7.6, 0);
+      B.add(kit.box(0.42, 0.14, d - 2.2), Q.red, fx + 0.12, 8.3, 0);
+      const hz = this.surf('rhHazard', () => {
+        const c = canvas(512, 32), g = c.getContext('2d');
+        g.fillStyle = '#1b1918'; g.fillRect(0, 0, 512, 32); g.fillStyle = '#a81e1a';
+        for (let x = -32; x < 512; x += 64) { g.beginPath(); g.moveTo(x, 32); g.lineTo(x + 32, 32); g.lineTo(x + 64, 0); g.lineTo(x + 32, 0); g.fill(); }
+        return c;
+      }, { rough: 0.6 });
+      this.G.add(new THREE.PlaneGeometry(d - 2.4, 0.24), hz, fx + 0.312, 7.05, 0, 0, Math.PI / 2, 0);
+      const sign = this.surf('rhSign', () => {
+        const W = 1024, Hc = 176, c = canvas(W, Hc), g = c.getContext('2d'), r = RH.rng(31);
+        g.fillStyle = '#8f1512'; g.fillRect(0, 0, W, Hc);
+        g.strokeStyle = '#ded4bc'; g.lineWidth = 5; g.strokeRect(9, 9, W - 18, Hc - 18);
+        // A comet crossing the board from the left, the name in its tail's lee.
+        g.fillStyle = '#ded4bc';
+        for (const [y1, t] of [[150, 26], [96, 30], [50, 18]]) { g.beginPath(); g.moveTo(236, 88 - t); g.quadraticCurveTo(130, 80, 26, y1); g.quadraticCurveTo(130, 104, 236, 88 + t); g.fill(); }
+        g.beginPath(); g.arc(240, 88, 44, 0, TAU); g.fill();
+        g.fillStyle = '#8f1512'; g.beginPath();
+        for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU, q = i % 2 ? 13 : i % 4 ? 26 : 37; g.lineTo(240 + Math.cos(a) * q, 88 + Math.sin(a) * q); }
+        g.fill();
+        g.fillStyle = '#ded4bc'; g.font = 'bold 118px "Arial Narrow", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText('RED COMET', 648, 94, 660);
+        // Sun and sand have been at it.
+        for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(60,40,30,${0.1 + r() * 0.3})`; g.fillRect(r() * W, r() * Hc, 1 + r() * 4, 1 + r() * 2); }
+        return c;
+      }, { rough: 0.55 });
+      B.add(kit.box(0.1, 1.06, 5.9), P.steel, fx + 0.34, 7.72, 0);
+      this.G.add(new THREE.PlaneGeometry(5.8, 0.997), sign, fx + 0.405, 7.72, 0, 0, Math.PI / 2, 0);
+      for (const z of [-2.2, 0, 2.2]) {
+        B.add(kit.box(0.7, 0.04, 0.04), P.steel, fx + 0.65, 8.45, z); B.add(kit.box(0.3, 0.1, 0.5), P.dark, fx + 0.95, 8.4, z, 0, 0, -0.5);
+      }
+    }
+    // The blast deflector: a curved steel slab that turns the exhaust up, burnt where it takes it, on plate ribs.
+    k_deflector(o) {
+      const THREE = this.THREE, { w, d, h } = this.dims(o), P = this.P, Q = this.redHangar, B = this.B, kit = this.kit;
+      const lean = (t) => w / 2 - w * 0.6 * (1 - Math.pow(1 - t, 2.2)), N = 14, pts = [];
+      for (let i = 0; i <= N; i++) pts.push([lean(i / N), (i / N) * h]);
+      for (let i = N; i >= 0; i--) pts.push([lean(i / N) - 0.13, (i / N) * h]);
+      const s = new THREE.Shape(); pts.forEach((p, i) => (i ? s.lineTo(p[0], p[1]) : s.moveTo(p[0], p[1])));
+      const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 1 });
+      g.translate(0, 0, -d / 2);
+      const p = g.attributes.position, uv = g.attributes.uv;
+      for (let i = 0; i < p.count; i++) uv.setXY(i, 0.5 - p.getZ(i) / d, p.getY(i) / h);
+      const face = this.surf('rhDeflector', () => {
+        const W = 1024, H = 448, c = canvas(W, H), g = c.getContext('2d'), r = RH.rng(58);
+        g.fillStyle = '#6f6a64'; g.fillRect(0, 0, W, H);
+        for (let i = 0; i < 260; i++) { g.fillStyle = r() < 0.5 ? 'rgba(40,36,32,.12)' : 'rgba(170,160,146,.1)'; g.fillRect(r() * W, r() * H, 20 + r() * 120, 1 + r() * 3); }
+        // Red and black chevrons along the lip.
+        g.fillStyle = '#1b1918'; g.fillRect(0, 0, W, 46); g.fillStyle = '#a81e1a';
+        for (let x = -46; x < W; x += 92) { g.beginPath(); g.moveTo(x, 46); g.lineTo(x + 46, 46); g.lineTo(x + 92, 0); g.lineTo(x + 46, 0); g.fill(); }
+        // Heat: a blue and straw ring round soot, streaming up the plate.
+        const spot = (rad, col, a, sy) => { g.save(); g.translate(W / 2, H * 0.6); g.scale(1, sy); const q = g.createRadialGradient(0, 0, 0, 0, 0, rad); q.addColorStop(0, `rgba(${col},${a})`); q.addColorStop(0.6, `rgba(${col},${a * 0.6})`); q.addColorStop(1, `rgba(${col},0)`); g.fillStyle = q; g.fillRect(-W / 2, -H, W, H * 2); g.restore(); };
+        spot(430, '150,104,58', 0.5, 0.75); spot(330, '66,70,110', 0.5, 0.8); spot(260, '14,12,12', 0.92, 1.1);
+        for (let i = 0; i < 90; i++) { const x = W / 2 + (r() + r() - 1) * 300, y = H * (0.3 + r() * 0.3); const q = g.createLinearGradient(0, y, 0, y - 180); q.addColorStop(0, 'rgba(12,10,10,.3)'); q.addColorStop(1, 'rgba(12,10,10,0)'); g.fillStyle = q; g.fillRect(x, y - 180, 6 + r() * 22, 180); }
+        // Plate joints and their rivets.
+        for (let x = 0; x <= W; x += W / 6) { g.fillStyle = 'rgba(14,12,12,.8)'; g.fillRect(x - 1.5, 0, 3, H); g.fillStyle = 'rgba(190,180,166,.35)'; for (let y = 60; y < H; y += 18) { g.fillRect(x - 10, y, 3, 3); g.fillRect(x + 8, y, 3, 3); } }
+        g.fillStyle = 'rgba(14,12,12,.7)'; g.fillRect(0, H * 0.52, W, 3);
+        return c;
+      }, { rough: 0.5, metal: 0.55 });
+      B.add(g, face, 0, 0, 0);
+      const rib = new THREE.Shape(); rib.moveTo(-w / 2, 0); rib.lineTo(lean(0.02) - 0.13, 0);
+      for (let i = 1; i <= N; i++) rib.lineTo(lean(i / N) - 0.12, (i / N) * h);
+      rib.lineTo(lean(1) - 0.24, h); rib.lineTo(-w / 2, 0.4);
+      const rg = new THREE.ExtrudeGeometry(rib, { depth: 0.08, bevelEnabled: false, curveSegments: 1 });
+      for (let i = 0; i <= 6; i++) B.add(rg, i % 6 ? P.steel : Q.red, 0, 0, -d / 2 + 0.02 + ((d - 0.12) * i) / 6);
+      B.add(kit.box(0.16, 0.16, d), P.steel, lean(0.75) - 0.24, h * 0.75, 0);
+      B.add(kit.box(0.3, 0.12, d), P.steel, -w / 2 + 0.15, 0.06, 0);
     }
     // T-walls: 1.2 m concrete panels on a wide foot, with lifting eyes.
     k_blast(o, r) {
@@ -1481,6 +1636,90 @@
         // Lens 1 cm proud of the tilted housing's face (it sat almost in it and flickered far off).
         this.G.add(new THREE.PlaneGeometry(0.34, 0.28), this.glow(0xfff2d0), s, 7.1 + 0.11 * Math.sin(0.4), 0.12 + 0.11 * Math.cos(0.4), -0.4, 0, 0);
       }
+    }
+    // What stands about inside the Red Hangar, along its two walls: x towards the door, z across.
+    d_cometbay(it, r) {
+      const THREE = this.THREE, P = this.P, Q = this.redHangar, B = this.B, G = this.G, kit = this.kit, S = RH.stock(kit);
+      const Z = 6.25; // the walls' inner faces
+      for (const s of [-1, 1]) {
+        // Caged wall lamps on a conduit.
+        S.pipe(B, P.steel, [-7.2, 5.3, s * (Z - 0.2)], [7.2, 5.3, s * (Z - 0.2)], 0.035, { flange: false });
+        for (let i = 0; i < 4; i++) {
+          const x = -5.6 + i * 3.7;
+          B.add(kit.box(0.34, 0.16, 0.2), P.dark, x, 4.98, s * (Z - 0.2));
+          G.add(new THREE.CylinderGeometry(0.1, 0.12, 0.2, 12), this.glow(0xff7a4a), x, 4.8, s * (Z - 0.2));
+          for (const y of [4.74, 4.84]) B.add(new THREE.TorusGeometry(0.15, 0.012, 5, 14), P.steel, x, y, s * (Z - 0.2), Math.PI / 2);
+          S.pipe(B, P.steel, [x, 5.05, s * (Z - 0.2)], [x, 5.3, s * (Z - 0.2)], 0.025, { flange: false });
+        }
+      }
+      // Rolling tool chest, one drawer left open, a rag on the lid.
+      const cx = -3.2, cz = -Z + 0.62;
+      B.add(kit.box(1.1, 0.8, 0.5), Q.red, cx, 0.58, cz); B.add(kit.box(1.14, 0.05, 0.54), P.steel, cx, 1.0, cz);
+      for (let i = 0; i < 4; i++) { const out = i === 1 ? 0.22 : 0; B.add(kit.box(1.02, 0.16, 0.03 + out), Q.red, cx, 0.28 + i * 0.19, cz + 0.26 + out / 2); B.add(kit.box(0.9, 0.02, 0.03), P.steel, cx, 0.34 + i * 0.19, cz + 0.29 + out); }
+      for (const e of [-0.42, 0.42]) for (const f of [-0.17, 0.17]) B.add(new THREE.CylinderGeometry(0.08, 0.08, 0.05, 12), P.rubber, cx + e, 0.08, cz + f, Math.PI / 2);
+      B.add(kit.box(0.34, 0.025, 0.26), Q.ivory, cx + 0.2, 1.04, cz, 0, 0.4, 0.03);
+      // Two missiles on a loading dolly.
+      const mx = 3.0, mz = Z - 0.75;
+      for (const f of [-0.32, 0.32]) B.add(kit.box(2.3, 0.07, 0.07), P.yellow, mx, 0.36, mz + f);
+      for (const e of [-0.95, 0, 0.95]) B.add(kit.box(0.08, 0.1, 0.78), P.yellow, mx + e, 0.42, mz);
+      for (const e of [-0.95, 0.95]) for (const f of [-0.4, 0.4]) B.add(new THREE.CylinderGeometry(0.17, 0.17, 0.09, 16), P.rubber, mx + e, 0.17, mz + f, Math.PI / 2);
+      S.pipe(B, P.yellow, [mx + 1.15, 0.36, mz], [mx + 1.8, 0.62, mz], 0.025, { flange: false });
+      for (const f of [-0.2, 0.2]) {
+        B.add(new THREE.CylinderGeometry(0.064, 0.064, 2.6, 14), Q.ivory, mx, 0.55, mz + f, 0, 0, Math.PI / 2);
+        B.add(new THREE.SphereGeometry(0.063, 12, 8), P.dark, mx + 1.32, 0.55, mz + f, 0, 0, 0, 1.6, 1, 1);
+        for (const e of [-1.12, 0.85]) for (let k = 0; k < 2; k++) B.add(kit.box(0.24, 0.44 - (e > 0 ? 0.14 : 0), 0.012), k ? P.steel : Q.red, mx + e, 0.55, mz + f, Math.PI / 4 + (k * Math.PI) / 2);
+      }
+      // Boarding ladder parked against the wall, wheeled extinguisher, hose on its reel.
+      const lz = Z - 0.32;
+      for (const e of [-0.22, 0.22]) B.add(kit.box(0.05, 3.3, 0.08), P.yellow, 5.6 + e, 1.62, lz, 0.12);
+      for (let i = 0; i < 9; i++) B.add(new THREE.CylinderGeometry(0.016, 0.016, 0.44, 8), P.steel, 5.6, 0.3 + i * 0.34, lz + (0.3 + i * 0.34 - 1.62) * 0.12, 0, 0, Math.PI / 2);
+      const ez = -Z + 0.4;
+      B.add(S.turn([[0, 0], [0.17, 0.02], [0.19, 0.08], [0.19, 0.85], [0.12, 1.0], [0.05, 1.05], [0.05, 1.14], [0, 1.15]], 18), P.red, 5.4, 0.16, ez);
+      for (const e of [-0.24, 0.24]) B.add(new THREE.CylinderGeometry(0.17, 0.17, 0.06, 16), P.rubber, 5.4 + e, 0.17, ez - 0.06, 0, 0, Math.PI / 2);
+      B.add(new THREE.CylinderGeometry(0.42, 0.42, 0.08, 20), P.steel, 3.6, 1.0 + 1.6, -Z + 0.2, Math.PI / 2); // on the wall over the red line
+      for (let i = 0; i < 3; i++) B.add(new THREE.TorusGeometry(0.3 + i * 0.045, 0.026, 6, 24), P.rubber, 3.6, 2.6, -Z + 0.27);
+      // Chocks and their rope thrown in a corner.
+      for (let i = 0; i < 3; i++) B.add(kit.box(0.3, 0.16, 0.2), P.yellow, -6.3 + i * 0.36, 0.08 + (i === 2 ? 0.02 : 0), Z - 0.45 - r() * 0.15, 0, r() * 1.2, 0);
+    }
+    // Lamps let into the edges of the red strip. A pulse runs down them the way the jet will go; one draw call each side.
+    d_cometlights(it) {
+      const THREE = this.THREE, L = (it.len || 2400) * M, W = (it.w || 360) * M, step = 2.6, n = Math.floor(L / step) + 1;
+      const x0 = -((n - 1) * step) / 2, rim = RH.stock(this.kit).turn([[0.19, 0], [0.19, 0.025], [0.13, 0.05], [0, 0.05]], 14);
+      const lens = new THREE.SphereGeometry(0.11, 12, 6, 0, TAU, 0, Math.PI / 2);
+      const u = { uTime: { value: 0 }, uLen: { value: L } };
+      const mat = new THREE.ShaderMaterial({
+        uniforms: u,
+        vertexShader: `varying float vX; varying float vUp; uniform float uLen;
+          void main(){
+            vec4 at = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+            vX = at.x / uLen + 0.5; vUp = normal.y;
+            vec4 c = modelMatrix * at;
+            // Far off they are drawn a little larger, or they would be lost between pixels.
+            float big = 1.0 + min(3.0, distance(cameraPosition, c.xyz) * 0.012);
+            gl_Position = projectionMatrix * viewMatrix * (c + modelMatrix * vec4(position * big, 0.0));
+          }`,
+        fragmentShader: `uniform float uTime; varying float vX; varying float vUp;
+          void main(){
+            float p = fract(vX * 2.0 - uTime * 0.7);
+            float lit = pow(p, 9.0);
+            vec3 c = mix(vec3(0.34, 0.03, 0.025), vec3(2.6, 0.5, 0.22), lit) * (0.65 + 0.35 * vUp);
+            gl_FragColor = vec4(c, 1.0);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }`,
+      });
+      const mesh = new THREE.InstancedMesh(lens, mat, n * 2), m4 = new THREE.Matrix4();
+      let k = 0;
+      for (const s of [-1, 1]) for (let i = 0; i < n; i++) {
+        const x = x0 + i * step, z = s * (W / 2 - 0.35);
+        this.G.add(rim, this.P.steel, x, 0.02, z);
+        mesh.setMatrixAt(k++, m4.makeTranslation(x, 0.055, z));
+      }
+      mesh.position.set(it.x * M, 0, it.y * M);
+      mesh.rotation.y = -(it.a || 0);
+      mesh.frustumCulled = false;
+      this.scene.add(mesh);
+      this.uniforms.push(u);
     }
     d_helipad(it) {
       const THREE = this.THREE;

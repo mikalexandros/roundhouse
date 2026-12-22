@@ -81,6 +81,9 @@
     radome:   { move: true, height: 260 },  // radar dome on its drum (round)
     bunker:   { move: true, height: 110 },  // earth-covered ammunition bunker
     generator:{ move: true, height: 60 },
+    bastion:  { move: true, height: 300 },   // the Red Hangar's armoured side walls
+    bastionroof: { move: true, height: 334, base: 262 }, // and the slab over them
+    deflector:{ move: true, height: 150 },   // blast deflector behind the Red Comet
     plinth:   { move: true, height: 520 },  // the statue's stepped pedestal
     statue:   { move: true, height: 2120, base: 520 }, // the Leader himself: only aircraft and shells reach him
     // Cinema. walk: a floor to stand on (raked tiers, stairs, the stage, broken-wall sills). Bots path over

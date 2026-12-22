@@ -134,11 +134,14 @@
       } else if (k === 'jet') {
         const thr = v.throttle || 0, ab = v.burner || 0;
         const spool = 0.25 + thr * 0.75;
-        voice.a.frequency.setTargetAtTime(500 + spool * 1000, t, 0.4);
-        voice.b.frequency.setTargetAtTime(110 + spool * 160, t, 0.4);
-        voice.nf.frequency.setTargetAtTime(500 + spool * 1800, t, 0.3);
+        // The Red Comet's big engine turns lower and has more bottom to it; in the burst all of it opens up at once.
+        const deep = v.comet ? 0.74 : 1, burst = v.boomT > 0 ? 1 : 0;
+        voice.a.frequency.setTargetAtTime((500 + spool * 1000) * deep * (1 + burst * 0.35), t, burst ? 0.12 : 0.4);
+        voice.b.frequency.setTargetAtTime((110 + spool * 160) * deep * (1 + burst * 0.35), t, burst ? 0.12 : 0.4);
+        voice.nf.frequency.setTargetAtTime((500 + spool * 1800) * deep, t, 0.3);
         voice.ng.gain.setTargetAtTime(0.25 + thr * 0.5, t, 0.3);
-        voice.rg.gain.setTargetAtTime(ab * 0.9 + thr * 0.25, t, 0.2);
+        voice.rf.frequency.setTargetAtTime(v.comet ? 190 + burst * 220 : 260, t, 0.2);
+        voice.rg.gain.setTargetAtTime(ab * 0.9 + thr * 0.25 + (v.comet ? 0.15 + thr * 0.2 : 0) + burst * 0.7, t, burst ? 0.05 : 0.2);
         voice.lp.frequency.setTargetAtTime(Math.min(mf || 20000, inside ? 1500 : 3800), t, 0.2);
         // From outside, ahead of a fast jet is quieter than behind (it outruns its noise).
         let ahead = 1;
@@ -146,6 +149,8 @@
           const dx = ear.x - v.x, dy = ear.y - v.y, d = Math.hypot(dx, dy) || 1;
           const f = v.f || [1, 0, 0];
           ahead = 1 - 0.5 * RH.clamp((dx * f[0] + dy * f[1]) / d, 0, 1) * RH.clamp(v.speed / 4000, 0, 1);
+          // Faster than its own sound: nothing at all is heard until it has gone by.
+          if (burst && v.sonic && dx * f[0] + dy * f[1] > 0) ahead = 0.04;
         }
         voice.vol.gain.setTargetAtTime((inside ? 0.11 : 0.3 * far * ahead) * (0.5 + thr * 0.4 + ab * 0.4), t, 0.15);
       } else if (k === 'drone') {
@@ -206,14 +211,21 @@
       this.mf = 0; this.wet = 0.06;
       const reach = BIG.has(ev.type) || ev.weapon === 'shell' ? 1800 : 700;
       if (ear && !own && ev.x !== undefined) {
-        const s = placeFar(this, ev, ear, reach);
-        this.pan = s.pan; this.mf = s.mf; v *= s.gain; delay = BIG.has(ev.type) ? s.delay : 0;
+        // A sonic boom comes off the whole path: it is heard from where the jet passes closest, once it has got there.
+        let src = ev, wait = 0;
+        if (ev.type === 'vsonic') {
+          const along = RH.clamp((ear.x - ev.x) * ev.dx + (ear.y - ev.y) * ev.dy + ((ear.z || 0) - ev.z) * ev.dz, 0, 5200);
+          src = { type: ev.type, x: ev.x + ev.dx * along, y: ev.y + ev.dy * along, z: Math.max(0, ev.z + ev.dz * along) };
+          wait = along / 4700;
+        }
+        const s = placeFar(this, src, ear, reach);
+        this.pan = s.pan; this.mf = s.mf; v *= s.gain; delay = BIG.has(ev.type) ? s.delay + wait : 0;
       } else this.pan = ear ? 0 : RH.clamp((ev.x || 0) / (width / 2) * 0.7, -0.8, 0.8);
       VSND[ev.type].call(this, ev, v, this.pan, delay, own, game);
     }
   };
 
-  const BIG = new Set(['vboom', 'vdestroy', 'icbmhit', 'icbm', 'vcrash']);
+  const BIG = new Set(['vboom', 'vdestroy', 'icbmhit', 'icbm', 'vcrash', 'vsonic']);
   const VSND = {
     vfire(ev, v, pan, delay, own) {
       switch (ev.weapon) {
@@ -323,6 +335,29 @@
     vland(ev, v, pan) { this.hiss(0.35 * v, 0.35, 1800, 'bandpass', pan, 1.2); this.tone(0.15 * v, 0.2, 90, 50, 'sine', pan); },
     vbump(ev, v, pan) { this.tone(0.35 * v, 0.3, 80, 35, 'sine', pan); this.hiss(0.3 * v, 0.2, 900, 'lowpass', pan); },
     vflare(ev, v, pan) { for (let i = 0; i < 4; i++) this.hiss(0.18 * v, 0.12, 2400, 'bandpass', pan, 1.5, i * 0.1); },
+    vthunder(ev, v, pan, delay, own) {
+      // Lit: a sharp intake, then the burner slamming open.
+      this.wet = 0.2;
+      const k = own ? 0.7 : v;
+      this.hiss(0.35 * k, 0.14, 1400, 'bandpass', pan, 1.4);
+      this.tone(0.5 * k, 0.5, 60, 130, 'sine', pan, 0.05, 0.12);
+      this.hiss(0.6 * k, 1, 700, 'lowpass', pan, 0, 0.1);
+      this.hiss(0.3 * k, 1, 200, 'lowpass', pan, 0, 0.15);
+    },
+    vsonic(ev, v, pan, delay, own) {
+      // Its own pilot only feels the thump through the airframe.
+      if (own) { this.wet = 0.05; this.tone(0.5, 0.35, 70, 32, 'sine', 0); this.hiss(0.22, 0.3, 420, 'lowpass', 0); return; }
+      // Everyone else: the double crack off the nose and the tail, the push in the chest, the sky rolling after it.
+      this.wet = 0.5;
+      for (const [at, k] of [[0, 1], [0.115, 0.85]]) {
+        this.hiss(k * v, 0.07, 5200, 'lowpass', pan, 0, delay + at);
+        this.tone(k * v, 0.42, 82, 24, 'sine', pan, delay + at);
+        this.tone(0.4 * k * v, 0.16, 210, 48, 'triangle', pan, delay + at);
+      }
+      this.hiss(0.6 * v, 1, 420, 'lowpass', pan, 0, delay + 0.16);
+      this.hiss(0.3 * v, 1, 190, 'lowpass', pan, 0, delay + 0.6);
+      this.hiss(0.14 * v, 1, 140, 'lowpass', pan, 0, delay + 1.25);
+    },
     vstrike(ev, v, pan, delay, own) {
       if (ev.on) { for (let i = 0; i < 3; i++) this.tone((own ? 0.16 : 0.1 * v), 0.07, 1300, 1300, 'square', own ? 0 : pan, i * 0.09); this.tone((own ? 0.14 : 0.1 * v), 1.4, 500, 2200, 'sawtooth', own ? 0 : pan, 0.3); }
       else if (own) this.tone(0.12, 0.15, 900, 400, 'square', 0);

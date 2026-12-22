@@ -201,6 +201,7 @@
     shelter: [0x8a8478, 0x6a655c, 'stone'], roof: [0x8a8478, 0x6a655c, 'stone'], blast: [0x8a8478, 0x6a655c, 'stone'], ctower: [0x8a8478, 0x6a655c, 'stone'],
     hq: [0x8a7a64, 0x6a5a48, 'stone'], barracks: [0x8a7a64, 0x6a5a48, 'stone'], bunker: [0x8a8478, 0x6a655c, 'stone'], jersey: [0x8a8478, 0x6a655c, 'stone'],
     hall: METAL, container: METAL, container2: METAL, truck: METAL, fueltank: METAL, wtower: METAL, mast: METAL, radome: METAL, generator: METAL, vehicle: METAL,
+    bastion: [0x8a8478, 0x6a655c, 'stone'], bastionroof: [0x8a8478, 0x6a655c, 'stone'], deflector: METAL,
     berm: [0xb09a72, 0x8a7656, 'sand'], hesco: [0xb09a72, 0x8a7656, 'sand'], gravel: [0x8a8274, 0x6a6458, 'stone'], asphalt: [0x3a3836, 0x2a2826, 'stone'], runway: [0x3a3836, 0x2a2826, 'stone'],
     sandbag: [0xa08e68, 0xb8a47a, 'sand'], dune: [0xcbb68c, 0xd8c49a, 'sand'], ridge: [0xcbb68c, 0xd8c49a, 'sand'],
     sand: [0xcbb68c, 0xd8c49a, 'sand'], ground: [0x4a443c, 0x2c2824, 'ground'],
@@ -770,6 +771,11 @@
           const a = this.muzzle(game.players[e.id]);
           const b = new this.THREE.Vector3(e.x2 * M, e.z2 * M, e.y2 * M);
           this.beam(a, b);
+        } else if (e.type === 'splish') {
+          // A shot through the water's surface: a thin spout, a crown of drops, a breath of mist.
+          for (let i = 0; i < 5; i++) this.smoke.add(x + rnd(-0.02, 0.02), y + 0.02, z + rnd(-0.02, 0.02), rnd(-0.2, 0.2), rnd(1.6, 3.2), rnd(-0.2, 0.2), { color: 0xa9bfc0, size: rnd(0.025, 0.05), end: 0.015, life: rnd(0.3, 0.55), gravity: 9.8, alpha: 0.7 });
+          for (let i = 0; i < 5; i++) { const a = Math.random() * TAU, v = rnd(0.5, 1.2); this.smoke.add(x, y + 0.02, z, Math.cos(a) * v, rnd(0.8, 1.6), Math.sin(a) * v, { color: 0xc4d2d0, size: 0.022, end: 0.012, life: rnd(0.2, 0.4), gravity: 9.8, alpha: 0.65 }); }
+          this.smoke.add(x, y + 0.04, z, 0, 0.25, 0, { color: 0x93a8aa, size: 0.07, end: 0.3, life: 0.4, alpha: 0.28, drag: 3, soft: true });
         } else if (e.type === 'impact') {
           this.impact(game, e, x, y, z);
         } else if (e.type === 'explosion') this.explosion(x, y, z, e.radius * M, e.power);
@@ -862,10 +868,10 @@
           this.light(a.x, a.y, a.z, 0x40b8ff, 90, 0.35);
           if (e.hit) this.sprite(b.x, b.y, b.z, 0xffffff, 0.8, 2.6, 0.3);
         } else if (e.type === 'yeetland') {
-          this.wave(x, 0.08, z, 3.2, 0.5, null, 0x5fd8ff);
-          this.wave(x, 0.12, z, 1.8, 0.35, null, 0xffffff);
-          for (let i = 0; i < 20; i++) this.smoke.add(x + rnd(-0.3, 0.3), 0.1, z + rnd(-0.3, 0.3), rnd(-3, 3), rnd(0.2, 1), rnd(-3, 3), { color: 0x6c645a, size: 0.3, end: 1.2, life: 1, alpha: 0.4, drag: 2, soft: true });
-          this.burst(this.glows, x, 0.3, z, 30, 4, { color: 0x8ae8ff, size: 0.08, end: 0.01, life: 0.6, gravity: 6, floor: true });
+          this.wave(x, y + 0.08, z, 3.2, 0.5, null, 0x5fd8ff);
+          this.wave(x, y + 0.12, z, 1.8, 0.35, null, 0xffffff);
+          for (let i = 0; i < 20; i++) this.smoke.add(x + rnd(-0.3, 0.3), y + 0.1, z + rnd(-0.3, 0.3), rnd(-3, 3), rnd(0.2, 1), rnd(-3, 3), { color: 0x6c645a, size: 0.3, end: 1.2, life: 1, alpha: 0.4, drag: 2, soft: true });
+          this.burst(this.glows, x, y + 0.3, z, 30, 4, { color: 0x8ae8ff, size: 0.08, end: 0.01, life: 0.6, gravity: 6, floor: true });
           this.quakes.push({ x, z, k: 0.8 });
         } else if (e.type === 'yeet') {
           // A blue column where they stood, and another where they land.
@@ -920,7 +926,7 @@
             this.glows.add(x + Math.cos(a) * 0.2, y + 0.05, z + Math.sin(a) * 0.2, Math.cos(a) * v, rnd(-1.6, -0.4), Math.sin(a) * v, { color: i % 3 ? 0xb48cff : 0xffffff, size: 0.07, end: 0.01, life: 0.45, drag: 3 });
           }
           for (let i = 0; i < 8; i++) this.smoke.add(x + rnd(-0.2, 0.2), y + 0.05, z + rnd(-0.2, 0.2), rnd(-0.9, 0.9), rnd(-0.6, -0.1), rnd(-0.9, 0.9), { color: 0xd8d0f0, size: 0.18, end: 0.7, life: 0.55, alpha: 0.25, drag: 2.5, soft: true });
-        } else if (e.type === 'dash' || e.type === 'land') {
+        } else if ((e.type === 'dash' || e.type === 'land') && !(game.waterLevel && game.waterLevel() > (e.z || 0) + 3)) { // no dust off a flooded floor
           for (let i = 0; i < 9; i++) this.smoke.add(x + rnd(-0.3, 0.3), y + 0.08, z + rnd(-0.3, 0.3), rnd(-0.8, 0.8) - (e.dx || 0), rnd(0.1, 0.4), rnd(-0.8, 0.8) - (e.dy || 0), { color: 0x6c645a, size: 0.2, end: 0.8, life: 0.7, alpha: 0.3, drag: 2, soft: true });
         }
       }

@@ -22,8 +22,8 @@ first number, a feature the second, a fix the third (the list is `RH.CHANGELOG` 
   - **Bots online**: every open seat in your room has an **Add bot** button (the little robot); a bot's seat has a ✕ to
     empty it again. Bots count towards a full room, so two friends and two bots in a room of four start at once.
     If every person leaves a match with bots the host seated, the host plays on against the bots.
-  - **Threat**: the **Leader** (the statue on the Army base) and the **Yard** (the Roundhouse's slates, steam, handcars,
-    hooks and hungry crates) each have a switch, on the start screen for solo and in the lobby for the room you host.
+  - **Threat**: the **Leader** (the statue on the Army base), the **Yard** (the Roundhouse's slates, steam, handcars,
+    hooks and hungry crates) and the **Ferry** (the Cinema) each have a switch, on the start screen for solo and in the lobby for the room you host.
     Only the chosen map's own threat shows (the beach house has none). Struck through is off. Guests play with the host's pick.
   - Online games cannot be paused. If a guest leaves mid-match a bot takes their seat and the game goes on; if the host
     leaves, or everyone but the host does, the others go back to the menu.
@@ -236,6 +236,10 @@ Walk up to a machine and press **E** to get in; **E** again gets out (in the air
   Point with the mouse and the jet flies there; A/D roll. Click fires the cannon (follow the lead pipper),
   right click fires a missile once the seeker has locked on (hold the target in the circle), Space drops a bomb on the
   CCIP mark, Shift fires flares against missiles. Stay inside the area and above the ground.
+- **Red Comet**: a second, faster jet per side (about 11% more top speed, slightly less armour), in a red hangar of its
+  own behind the launcher compound with its own take-off strip. It flies like the jet, and **R** fires the
+  **Thunderclap**: a 1.3 s supersonic burst that shakes off missiles and locks. Its shock wave hits everything it passes
+  within 20 m; people on the ground are thrown if you go low over them. Ready again after 14 s, in the air only.
 - **Drone**: WASD fly, Space up, Shift down, mouse looks. Click fires the gun, right click zooms, Q drops a grenade,
   R turns it into a kamikaze. Your body stays behind, so hide it first. The battery runs down.
 - **Missile launcher**: drive it like a truck, right click sets it up for firing (jacks down, missile up).
@@ -290,7 +294,19 @@ the balcony front and the menu board and scatter at gunfire, out through the roo
 swings when a shot clips it, bullets punch holes in both screens (they stay), water drips into puddles, a torn
 cable in each boiler room sparks, and plaster sifts down where a shot hits the ceiling.
 
-There is no threat on this map yet.
+### The night ferry
+
+The film on Screen 1 is a small 3D scene (`src/ferry.js`), graded like an old print. The ferry in it is the map's boss:
+
+- **0:50** she turns from side-on towards the seats; from **1:04** she comes head on and the cloth bulges, cracks and leaks.
+- **1:14** she breaks through the screen and falls on her nose in front of it. Stay out of the middle aisle. The wreck
+  stays: you can climb it from the bow.
+- Then the water rises in four stages (1:14, 2:00, 2:42 and 3:24; full at 4:00), from the shoes to over your head. It
+  pours out of the hole and runs through the doors into the other rooms. From 1:32 a wave surges up the seats now and then.
+- Hold **Space** to swim up. You have 9 s of air, then you drown a little at a time. The balcony and the wreck stay dry.
+
+The timetable is a pure function of the match clock (`src/tide.js`), so every screen online shows the same water.
+`src/tideview.js` draws it. The **Ferry** switch turns it off; the film then plays when the power comes back.
 
 ## Host it on GitHub Pages
 
