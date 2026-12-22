@@ -281,7 +281,7 @@ The Majestic, a picture palace on a high street that died around it, shut for ye
 Two houses, a grand lobby and the rooms behind them, mirrored left and right.
 
 - **Screen 1**, the big house: nine raked rows of tip-up seats rising to the back, a stage with steps up each side,
-  the proscenium with its curtains (one half off its runner), an organ console and a piano under a dust sheet. A
+  the proscenium with its curtains (one half off its runner), an organ console and an upright rehearsal piano. A
   **balcony** overhangs the back of the stalls, reached up the long stair corridors either side (or through the
   raised door from them); behind its last row is the **projection booth**. The best rifle lies in the back aisle,
   the Knol on the balcony.
@@ -290,13 +290,16 @@ Two houses, a grand lobby and the rooms behind them, mirrored left and right.
   candles are still lit).
 - **The lobby**: concession stand with its menu board, popcorn kettle and drinks fountain, a glass sweets counter,
   marble columns, a chandelier, arcade cabinets, a claw machine, velvet ropes and cardboard standees for films that
-  never were. **The foyers** either side have the box office, the coat check, a photo booth and the boarded-up
-  entrance doors with daylight between the boards.
+  never were. **The foyers** either side have the box office, the coat check, a photo booth, a glass-cased model of
+  the house and the boarded-up entrance doors with daylight between the boards.
 - **Back of house**: the manager's office, the boiler room, the film vault and the loading bay (north); the
   restrooms and the party rooms (south), joined by service corridors.
 
 Seats are waist-high cover you can jump over (crouch behind them); the aisles are the quick way up and down the rake.
 Holes have been knocked through some walls: climb over the broken sill.
+
+The forty lamps in the back rooms share four real lights: the ones nearest to you burn (`roomLights` in
+`src/cinema.js`), so the map stays light to draw.
 
 It is never quite still. The power comes and goes on one cycle every screen shares (it runs off the match clock):
 the house lights stutter up, the chandelier and neon come on, the arcades wake, and the projector rolls a reel on the
@@ -310,8 +313,9 @@ cable in each boiler room sparks, and plaster sifts down where a shot hits the c
 
 The film on Screen 1 is a small 3D scene (`src/ferry.js`), graded like an old print. The ferry in it is the map's boss:
 
-- **0:50** she turns from side-on towards the seats; from **1:04** she comes head on and the cloth bulges, cracks and leaks.
-- **1:14** she breaks through the screen and falls on her nose in front of it. Stay out of the middle aisle. The wreck
+- **0:50** she turns from side-on towards the seats; from **1:04** she comes head on: the cloth bulges, splits up the stem and
+  along the seams, and light and water come through.
+- **1:14** she breaks through the screen, which peels open in torn petals round her, and falls on her nose in front of it. Stay out of the middle aisle. The wreck
   stays: you can climb it from the bow.
 - Then the water rises in four stages (1:14, 2:00, 2:42 and 3:24; full at 4:00), from the shoes to over your head. It
   pours out of the hole and runs through the doors into the other rooms. From 1:32 a wave surges up the seats now and then.

@@ -1569,6 +1569,7 @@
     }
 
     pointScale(camera, heightPx) {
+      this.world.eye = camera; // where it is being looked at from: the cinema moves its lamps by it
       const s = (heightPx * this.renderer.getPixelRatio()) / (2 * Math.tan((camera.fov * RAD) / 2));
       this.fx.glows.material.uniforms.scale.value = s;
       this.fx.smoke.material.uniforms.scale.value = s;
