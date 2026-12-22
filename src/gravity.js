@@ -323,7 +323,7 @@
     this._mirror = false;
     // Over the edge the gun is gone too.
     if (floor < -1000) return;
-    this.pickups.push({ id: this.nextPickupId++, x, y, z: up ? C - floor : floor, up, item: weapon.type, ammo: weapon.ammo, mag: weapon.mag, active: true, timer: 0, dropped: true, ttl: 12 });
+    this.pickups.push({ id: this.nextPickupId++, x, y, z: up ? C - floor : floor, up, item: weapon.type, v: weapon.v || 0, ammo: weapon.ammo, mag: weapon.mag, hits: weapon.hits, prize: weapon.prize, active: true, timer: 0, dropped: true, ttl: 12 });
   };
 
   // ---- The host's part: what gravity does to people, and the moments worth hearing -------------------------

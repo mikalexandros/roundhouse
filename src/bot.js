@@ -35,7 +35,7 @@
   // Fully automatic guns: worth spraying at a corner and topping up early.
   const AUTO = (w) => !!w && w.rate <= 0.16 && !w.charge && !w.throw;
   // Can't fight back right now: a free kill for whoever is quick.
-  const helpless = (f) => !!f && f.alive && (f.dance > 0.5 || f.stun > 0.2 || f.blind > 0.6);
+  const helpless = (f) => !!f && f.alive && (f.dance > 0.5 || f.stun > 0.2 || f.blind > 0.6 || RH.mucky(f));
 
   // How high a pickup lies when dry: floating loot (the cinema's flood) is no climb.
   const dryZ = (k) => (k.dry === undefined ? k.z : k.dry) || 0;
@@ -346,7 +346,7 @@
       const foe = this.pickTarget(me, dt);
       const seen = this.sense(me, foe, dt);
       // Blinded by a Fles-Beng: it cannot see, so it fights from memory.
-      const blind = me.blind > 0.5;
+      const blind = me.blind > 0.5 || RH.mucky(me);
       const see = this.visible && !blind;
       this.lock = see ? this.lock + dt : Math.max(0, this.lock - dt * 3);
       // Just lost them round a corner: a good player keeps the trigger down where they went.
@@ -455,7 +455,7 @@
       }
       this.wasBone = bone;
       // Blinded: does it keep its head?
-      if (me.blind > 0.5) {
+      if (me.blind > 0.5 || RH.mucky(me)) {
         if (!this.blindT) { this.blindPanic = this.rand() < skill.panic; this.blindDir = null; }
         this.blindT += dt;
       } else this.blindT = 0;
@@ -575,7 +575,7 @@
       }
       const e = this.emote;
       if (!e) return;
-      if (see || me.flyT > 0 || me.blind > 0.5) { this.emote = null; return; }
+      if (see || me.flyT > 0 || me.blind > 0.5 || RH.mucky(me)) { this.emote = null; return; }
       e.t += dt;
       if (e.t >= e.T) { this.emote = null; return; }
       inp.fire = false; inp.ads = false;
@@ -1125,7 +1125,7 @@
       for (const f of this.foes()) {
         if (f === foe || !f.alive || !(f.charge > 0.08)) continue;
         const k = this.know[f.id];
-        if (!k || !k.seen || t - k.t > 0.5 || me.blind > 0.5) continue;
+        if (!k || !k.seen || t - k.t > 0.5 || me.blind > 0.5 || RH.mucky(me)) continue;
         const dx = me.x - f.x, dy = me.y - f.y;
         if (Math.abs(RH.wrapAngle(Math.atan2(dy, dx) - f.aim)) > 0.35) continue;
         return { x: f.x, y: f.y, charge: f.charge, foe: f };
@@ -1189,7 +1189,7 @@
         this.turnToward(me, me.aim + Math.sin(game.time * 3.3 + this.id) * 1.2, Math.sin(game.time * 2.1) * 0.25, dt);
         return true;
       }
-      if (me.blind > 0.5) {
+      if (me.blind > 0.5 || RH.mucky(me)) {
         if (this.blindPanic) {
           this.turnToward(me, me.aim + Math.sin(game.time * 2.7 + this.id * 3) * 1.4, Math.sin(game.time * 1.9) * 0.3, dt);
           inp.fire = !w.throw && !w.howl && Math.sin(game.time * 4.1 + this.id) > 0.6;
@@ -1289,11 +1289,14 @@
         if (!game.clear3(me.x, me.y, eye, tx, ty, tz)) tz = seen.z + skull[2];
       }
 
+      // The glob falls on its way over: aim that much above.
+      if (type === 'drek') tz += (me.inv ? -1 : 1) * 0.5 * w.gravity * flight * flight;
+
       const d = RH.hypot(tx - me.x, ty - me.y) || 1;
       const lateral = Math.abs(seen.vx * -(ty - me.y) + seen.vy * (tx - me.x)) / d;
       // The error never shrinks below floor of itself: an easy bot keeps missing some even at rest.
       const fl = skill.floor === undefined ? 0.3 : skill.floor;
-      const wobble = skill.err * (fl + (1 - fl) * Math.exp(-this.lock * skill.settle)) * (1 + lateral / 420);
+      const wobble = skill.err * (fl + (1 - fl) * Math.exp(-this.lock * skill.settle)) * (1 + lateral / 420) * (me.muckT > 0 ? 1 + 3 * me.muck : 1);
       // Sights up at range, and pull back down against the kick.
       inp.ads = d > (type === 'rifle' ? 200 : 260) && me.reload <= 0 && skill.aim > 0.5 && (skill.aim >= 1 || d > 330 || type === 'rifle');
       // A hit knocks the aim off for a moment (see feel).
@@ -1305,10 +1308,12 @@
       // Fire when the crosshair is on the body: torso half-width across, chest height up and down.
       const tol = Math.atan((this.headAim && !w.rocket ? 7 : 12) / Math.max(30, d)) + spread * 0.6;
       const tolUp = Math.atan((this.headAim && !w.rocket ? 8 : 22) / Math.max(30, d)) + spread * 0.6;
-      const range = { pistol: 1100, smg: 800, ar: 1500, shotgun: 400, rifle: 2600, launcher: 1100, ray: 3000, knol: 900, stay: 900, bottle: 650, boogie: 620, yeet: 1600, bone: 1100, meeuw: 1500, groen: 900 }[type] || 900;
+      const range = { pistol: 1100, smg: 800, ar: 1500, shotgun: 400, rifle: 2600, launcher: 1100, drek: 900, ray: 3000, knol: 900, stay: 900, bottle: 650, boogie: 620, yeet: 1600, bone: 1100, meeuw: 1500, groen: 900 }[type] || 900;
       let ok = off[0] < tol && off[1] < tolUp && d < range;
       // A bottle thrown too close blinds the thrower too.
       if (type === 'bottle' && d < 320) ok = false;
+      // Nor is a splash of your own muck any good.
+      if (type === 'drek' && d < 130) ok = false;
       // A Booget bomb is no use once they are already dancing.
       if (type === 'boogie' && foe.dance > 0.6) ok = false;
       // Bones cannot be hurt: wait for the flesh to come back.
@@ -1347,7 +1352,7 @@
 
     barrelShot(me, seen) {
       const type = this.game.weaponOf(me);
-      if (type === 'shotgun' || type === 'launcher' || type === 'knol' || type === 'bottle' || type === 'boogie' || type === 'yeet') return null;
+      if (type === 'shotgun' || type === 'launcher' || type === 'drek' || type === 'knol' || type === 'bottle' || type === 'boogie' || type === 'yeet') return null;
       for (const b of this.game.barrels) {
         if (b.dead || RH.hypot(b.x - seen.x, b.y - seen.y) > 105) continue;
         const d = RH.hypot(b.x - me.x, b.y - me.y);

@@ -94,7 +94,7 @@
   }
 
   // How much each shot opens the crosshair, in pixels.
-  const KICK_PX = { pistol: 5, smg: 2.6, ar: 4, shotgun: 12, rifle: 10, launcher: 12, ray: 9, knol: 14, stay: 6, bottle: 2, boogie: 2, yeet: 10, bone: 8, meeuw: 7, groen: 7 };
+  const KICK_PX = { pistol: 5, smg: 2.6, ar: 4, shotgun: 12, rifle: 10, launcher: 12, drek: 11, ray: 9, knol: 14, stay: 6, bottle: 2, boogie: 2, yeet: 10, bone: 8, meeuw: 7, groen: 7 };
 
   // ---------- the minimap ----------
   // A square window on the map that turns with you: what is ahead is up, and you sit a little below the middle so
@@ -461,6 +461,9 @@
             const mine = game.players[pane.id], inHand = mine.weapon && mine.weapon.type === e.item;
             pane.toast = e.item === 'smile' ? `${RH.LABEL.smile}  ·  at heel 40s` : e.item === 'boots' ? `${RH.LABEL.boots}  ·  jump again in the air` : e.item === 'jetpack' ? `${RH.LABEL.jetpack}  ·  hold jump in the air` : e.item === 'medkit' || inHand ? RH.LABEL[e.item] : `${RH.LABEL[e.item]}  ·  ${pane.switchNote || pane.switchKey + ' / wheel to switch'}`;
             pane.toastT = inHand ? 1.1 : 2.2;
+          } else if (e.type === 'drekprize' && e.id === pane.id) {
+            pane.toast = 'Three out of three  ·  one more in the pipe';
+            pane.toastT = 2.2;
           } else if (e.type === 'gravstage') {
             // Gravity is up to something new: its name, and what to do about it.
             pane.toast = ['The drop  ·  be on the ground when the bob lets go', 'The lean  ·  put a wall between you and the edge', 'The turn  ·  get under the slab', 'The split  ·  two halves, two ways down'][e.stage - 1] || '';
@@ -510,8 +513,8 @@
         css(pane.dash, 'width', Math.round((1 - me.dashCd / RH.DASH_COOLDOWN) * 100) + '%');
         const power = type === 'knol';
         const wait = me.blastCool > 0 ? Math.ceil(me.blastCool) + 's' : 'Ready';
-        // The Yaraskyeet's long wait between its two shots shows as a countdown.
-        const yeetWait = type === 'yeet' && me.cool > 0.05 ? Math.ceil(me.cool) + 's' : '';
+        // The long wait between shots of the Yaraskyeet and the Beerput shows as a countdown.
+        const yeetWait = (type === 'yeet' || type === 'drek') && me.cool > 0.05 ? Math.ceil(me.cool) + 's' : '';
         text(pane.count, power ? wait : yeetWait || (me.weapon ? me.weapon.mag : me.pistolMag));
         // Blinded: white that holds, then fades over the last second and a half.
         css(pane.blind, 'opacity', me.alive && me.blind > 0 ? Math.min(1, me.blind / 1.5).toFixed(3) : 0);
@@ -771,7 +774,7 @@
         this.mapXY(pane, p.x, p.y, P);
         if (!this.mapIn(P, 6)) continue;
         g.fillStyle = p.item === 'knol' ? '#ff2a1c' : p.item === 'medkit' ? '#ff5a48' : RH.ITEM_COLOR[p.item] || '#ffd27a';
-        const big = p.item === 'ray' || p.item === 'knol' || p.item === 'stay' || p.item === 'yeet' || p.item === 'bone' || p.item === 'groen' || p.item === 'meeuw' || p.item === 'smile' || p.item === 'boots' || p.item === 'jetpack' || p.sky;
+        const big = p.item === 'ray' || p.item === 'knol' || p.item === 'stay' || p.item === 'yeet' || p.item === 'bone' || p.item === 'groen' || p.item === 'drek' || p.item === 'meeuw' || p.item === 'smile' || p.item === 'boots' || p.item === 'jetpack' || p.sky;
         g.beginPath();
         if (big) { g.moveTo(P.x, P.y - 5); g.lineTo(P.x + 5, P.y); g.lineTo(P.x, P.y + 5); g.lineTo(P.x - 5, P.y); g.closePath(); }
         else g.rect(P.x - 2.5, P.y - 2.5, 5, 5);

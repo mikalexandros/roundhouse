@@ -68,7 +68,7 @@
   };
   const NAMES = { shell: 'Tank shell', mg: 'Tank MG', konfetti: 'Confetti cannon', sprinkle: 'Sprinkle gun', cannon: 'Jet cannon', aam: 'Missile', bomb: 'Bomb', dgun: 'Drone gun', grenade: 'Drone grenade', kamikaze: 'Kamikaze drone',
     icbm: 'Ballistic missile', crush: 'Run over', crash: 'Crash', wreck: 'Exploding wreck', thunder: 'Thunderclap' };
-  const BULLETS = new Set(['pistol', 'smg', 'ar', 'shotgun', 'stay', 'bone', 'meeuw', 'groen', 'mg', 'sprinkle', 'dgun']);
+  const BULLETS = new Set(['pistol', 'smg', 'ar', 'shotgun', 'stay', 'bone', 'meeuw', 'groen', 'drek', 'mg', 'sprinkle', 'dgun']);
   const armorClass = (type) => (BULLETS.has(type) ? 'bullet' : type === 'rifle' ? 'rifle' : type === 'cannon' ? 'cannon' : type === 'launcher' ? 'rocket'
     : type === 'knol' ? 'knol' : type === 'ray' ? 'ray' : 'blast');
 

@@ -66,6 +66,7 @@
     shotgun: { scale: 0.78, twist: 0.42, hip: [12.5, -2, -4.5], ads: [12, -6.8, 4.2], sup: [0.27, 0.032, 0] },
     rifle: { scale: 0.74, twist: 0.42, hip: [13.5, -2, -4.5], ads: [13, -6.8, 3.8], sup: [0.3, 0.032, 0] },
     launcher: { scale: 0.78, twist: 0.35, hip: [12, -1.4, -0.2], ads: [11.5, -5.6, 1.4], sup: [0.24, -0.07, 0], vgrip: true },
+    drek: { scale: 0.78, twist: 0.35, hip: [12, -1.4, -0.2], ads: [11.5, -5.6, 1.4], sup: [0.24, -0.09, 0], vgrip: true },
     stay: { scale: 0.85, twist: 0.08, hip: [19.5, -8, -6.5], ads: [21, -8.4, 4.4], sup: [-0.005, -0.045, -0.03], two: true },
     boogie: { scale: 0.9, twist: 0.05, hip: [18, -9, -6], ads: [19, -9, 0], sup: [-0.005, -0.045, -0.03], two: true },
     bottle: { scale: 0.9, twist: 0.05, hip: [18, -9, -6], ads: [19, -9, 0], sup: [-0.005, -0.045, -0.03], two: true },

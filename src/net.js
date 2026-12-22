@@ -303,7 +303,7 @@
   // 5: Die Groene (an older page has no such gun, and no goo).
   // 6: Plumb, where a fighter may stand on the ceiling.
   // 7: burning drums and the unicorn tank, whose shells an older page has never heard of.
-  const LOBBY_VERSION = 7;
+  const LOBBY_VERSION = 8;
 
   let sbLoading = null;
   function loadSupabase() {
@@ -397,7 +397,7 @@
   // ep counts the times the host itself put a fighter somewhere and faced it (a spawn, into a machine, out of one).
   const P_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'aim', 'pitch', 'hp', 'alive', 'respawn', 'score', 'cool', 'charge', 'dashT', 'dashCd', 'dashX', 'dashY', 'dashV0', 'invuln', 'ground',
     'ads', 'bloom', 'punchP', 'punchY', 'shots', 'reload', 'pistolMag', 'blaster', 'blastCool', 'blastTotal', 'walk', 'stride', 'recoil', 'flash', 'lastHit', 'shotAt', 'shotType',
-    'lastHitHead', 'fireBuf', 'semiArmed', 'jumpBuf', 'coyote', 'fireHeld', 'jumpHeld', 'dashHeld', 'swapHeld', 'reloadHeld', 'cycleHeld', 'rewarded', 'stun', 'blind', 'dance', 'danceLen', 'danceMove', 'bone', 'boneLen', 'goo', 'gooLen', 'gooOut', 'hand',
+    'lastHitHead', 'fireBuf', 'semiArmed', 'jumpBuf', 'coyote', 'fireHeld', 'jumpHeld', 'dashHeld', 'swapHeld', 'reloadHeld', 'cycleHeld', 'rewarded', 'stun', 'blind', 'muck', 'muckT', 'pv', 'dance', 'danceLen', 'danceMove', 'bone', 'boneLen', 'goo', 'gooLen', 'gooOut', 'hand',
     'active', 'switchAt', 'slot1Held', 'slot2Held', 'slow', 'linkT', 'linkBy', 'linkHits', 'flyT', 'selfFly', 'fx0', 'fy0', 'fx1', 'fy1', 'veh', 'chute', 'chuteT', 'bleedT', 'bleedBy', 'stance', 'stanceDir', 'stanceHeld', 'low', 'stanceN', 'boost', 'jet', 'jetOn', 'air', 'swim', 'wet', 'ep', 'inv'];
   // What a guest's replay starts from: a thousandth off in one of these grows into a step you can see (a dash
   // goes 860 a second, a throw further), so they travel with two digits more.
@@ -410,13 +410,13 @@
 
   // acks[seat]: the newest command of that seat's guest that the host has dealt with.
   function snapshot(game, acks) {
-    const pack = (w) => (w ? [w.type, w.ammo, w.mag] : null);
+    const pack = (w) => (w ? [w.type, w.ammo, w.mag, w.v || 0] : null);
     const players = game.players.map((p) => {
       const o = P_KEYS.map((k, i) => P_ROUND[i](p[k]));
       return [o, p.slots.map(pack), p.dealt ? [r3(p.dealt.t), p.dealt.head, r3(p.dealt.dmg), p.dealt.kill, p.dealt.weapon] : null, p.sm ? p.sm.map(r3) : null];
     });
     const shots = game.projectiles.map((b) => [b.x, b.y, b.z, b.vx, b.vy, b.vz, b.ox, b.oy, b.oz, b.life, b.max, b.born, b.owner, b.type, b.dmg, b.n || 0, b.id].map(r3));
-    const items = game.pickups.map((k) => [k.id, r3(k.x), r3(k.y), k.item, k.active ? 1 : 0, r3(k.timer), k.dropped ? 1 : 0, k.gone ? 1 : 0, k.center ? 1 : 0, k.ammo, k.mag, r3(k.ttl), r3(k.wait), r3((k.dry === undefined ? k.z : k.dry) || 0), k.sky ? 1 : 0, k.up ? 1 : 0]);
+    const items = game.pickups.map((k) => [k.id, r3(k.x), r3(k.y), k.item, k.active ? 1 : 0, r3(k.timer), k.dropped ? 1 : 0, k.gone ? 1 : 0, k.center ? 1 : 0, k.ammo, k.mag, r3(k.ttl), r3(k.wait), r3((k.dry === undefined ? k.z : k.dry) || 0), k.sky ? 1 : 0, k.up ? 1 : 0, k.v ? 1 : 0]);
     const props = game.crates.concat(game.barrels).map((o) => (o.dead ? 1 : o.lit ? 2 : 0)); // 2: a drum that burns
     const tt = game.turntable;
     return { t: 'st', ack: acks, time: r3(game.time), over: game.over, winner: game.winner, players, shots, items, props,
@@ -457,6 +457,7 @@
     if (!a) return null;
     // Infinity travels as null (the Knol's endless charge).
     const w = was && was.type === a[0] ? was : { type: a[0] };
+    w.v = a[3] || 0;
     w.ammo = a[1] === null ? Infinity : a[1]; w.mag = a[2] === null ? Infinity : a[2];
     return w;
   };
@@ -489,7 +490,7 @@
     game.pickups = s.items.map((a) => {
       const k = items.get(a[0]) || { id: a[0] };
       k.x = a[1]; k.y = a[2]; k.item = a[3]; k.active = !!a[4]; k.timer = a[5]; k.dropped = !!a[6]; k.gone = !!a[7]; k.center = !!a[8]; k.ammo = a[9]; k.mag = a[10];
-      k.ttl = a[11]; k.wait = a[12]; k.z = a[13] || 0; k.sky = !!a[14]; k.up = !!a[15];
+      k.ttl = a[11]; k.wait = a[12]; k.z = a[13] || 0; k.sky = !!a[14]; k.up = !!a[15]; k.v = a[16] || 0;
       k.dry = undefined;
       return k;
     });

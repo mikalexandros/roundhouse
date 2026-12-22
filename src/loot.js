@@ -365,7 +365,7 @@
       return (skullCache = { head, holes, jaw: low, eyes: [[0.62, -0.03, 0.275], [0.62, -0.03, -0.275]], pivot });
     }
 
-    boneKitCache = { THREE, merge, bake, longBone, vertebra, tooth, taper, skull };
+    boneKitCache = { THREE, carve, merge, bake, longBone, vertebra, tooth, taper, skull };
     return boneKitCache;
   }
 
@@ -1694,6 +1694,7 @@
   // Projectiles drawn by fx: an eyeball trailing its nerve, and a tumbling bottle.
   function projectile(kit, type) {
     if (type === 'groen') return RH.groene.projectile(kit);
+    if (type === 'drek') return RH.drekview.projectile(kit);
     const { THREE } = kit;
     const g = new THREE.Group();
     if (type === 'stay') {

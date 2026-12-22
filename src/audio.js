@@ -17,7 +17,7 @@
   const QUIET = new Set(['step', 'stance', 'jump', 'land', 'dash', 'reload', 'switch', 'dry', 'empty', 'pickup', 'charge', 'knolready', 'knolhit', 'clink', 'link', 'bleed', 'hop', 'creak', 'bonk', 'hit', 'death', 'kaahtick', 'kaahdrop', 'smilegrowl', 'splash', 'stroke', 'gulp', 'drowning', 'splish']);
   const LOUD = new Set(['looseland', 'looseoff', 'explosion', 'flashbang', 'slate', 'cartcrash', 'vent', 'break', 'screencrack', 'surgewarn', 'surge']);
   const HUGE = new Set(['ferryhorn', 'breach', 'ferryland', 'tidestage', 'gravstage', 'gravwarn', 'gravslam', 'gravlean', 'gravturn']);
-  const LOUDGUN = new Set(['launcher', 'knol', 'rifle', 'shotgun']);
+  const LOUDGUN = new Set(['launcher', 'drek', 'knol', 'rifle', 'shotgun']);
   function soundClass(ev) {
     if (!ev) return 'normal';
     if (ev.type === 'shot') return LOUDGUN.has(ev.weapon) ? 'loud' : 'normal';
@@ -417,6 +417,8 @@
       // A ghost's wail that falls away, over the clack of bone on bone.
       else if (weapon === 'bone') { this.tone(0.2 * v, 0.5, 820, 210, 'sawtooth', null, 0, 0.03); this.tone(0.14 * v, 0.45, 1230, 330, 'triangle', null, 0.02, 0.03); this.hiss(0.2 * v, 0.03, 2400, 'bandpass', null, 9); this.hiss(0.16 * v, 0.03, 1900, 'bandpass', null, 9, 0.05); this.tone(0.16 * v, 0.12, 160, 60, 'sine'); }
       // A fat wet spit: the cheeks pop, the glob squelches out.
+      // A cork out of a blocked drain: a hollow cough down the pipe, then everything behind it.
+      else if (weapon === 'drek') { this.tone(0.42 * v, 0.2, 190, 44, 'sine'); this.tone(0.2 * v, 0.3, 92, 58, 'sawtooth', null, 0.02, 0.02); this.hiss(0.36 * v, 0.24, 420, 'bandpass', null, 1.6, 0.01); this.hiss(0.22 * v, 0.34, 900, 'bandpass', null, 2.4, 0.07); for (let i = 0; i < 4; i++) this.tone(0.1 * v, 0.07, 130 + i * 38 + Math.random() * 40, 290 + i * 50, 'sine', null, 0.16 + i * 0.075, 0.012); }
       else if (weapon === 'groen') { this.tone(0.3 * v, 0.12, 620, 110, 'sine'); this.hiss(0.32 * v, 0.1, 800, 'bandpass', null, 1.4); this.hiss(0.16 * v, 0.2, 380, 'bandpass', null, 3, 0.04); this.tone(0.14 * v, 0.1, 150, 420, 'sine', null, 0.1, 0.01); }
       // A howl that rises.
       else if (weapon === 'yeet') { this.tone(0.28 * v, 0.55, 380, 980, 'sawtooth', null, 0, 0.05); this.tone(0.18 * v, 0.5, 760, 1900, 'triangle', null, 0.03); this.hiss(0.22 * v, 0.3, 3000, 'bandpass', null, 1); }
@@ -511,6 +513,7 @@
           else if (ev.weapon === 'boogie') { this.tone(0.1 * v, 0.03, 900, 300, 'square', pan, 0.2); this.tone(0.06 * v, 0.05, 1200, 1250, 'square', pan, 0.32); this.tone(0.06 * v, 0.05, 1600, 1650, 'square', pan, 0.38); this.tone(0.06 * v, 0.08, 2000, 2050, 'square', pan, 0.44); }
           else if (ev.weapon === 'yeet') { this.tone(0.12 * v, 0.35, 95, 70, 'sawtooth', pan, 0.1, 0.2); }
           else if (ev.weapon === 'bone') { for (let i = 0; i < 6; i++) this.bonk(v * 0.5, pan, 0.06 + i * 0.05, 1500 + i * 180); this.tone(0.06 * v, 0.3, 300, 600, 'triangle', pan, 0.36); }
+          else if (ev.weapon === 'drek') { this.hiss(0.1 * v, 0.03, 1500, 'bandpass', pan, 9, 0.06); this.tone(0.1 * v, 0.16, 420, 300, 'triangle', pan, 0.1); for (let i = 0; i < 3; i++) this.tone(0.14 * v, 0.11, 110 + i * 26, 250 + i * 40, 'sine', pan, 0.18 + i * 0.12, 0.014); }
           else if (ev.weapon === 'groen') { for (let i = 0; i < 4; i++) this.tone(0.12 * v, 0.09, 150 + i * 40, 380 + i * 70, 'sine', pan, 0.12 + i * 0.1, 0.012); this.hiss(0.1 * v, 0.2, 500, 'bandpass', pan, 2.5, 0.3); }
           else if (ev.weapon === 'knol') { this.tone(0.1 * v, 0.3, 60, 180, 'sawtooth', pan, 0.05); }
         }

@@ -151,6 +151,15 @@ The middle of the map leans towards the strong stuff. Medkits and the Knol stay 
   skull hopping on last, and the flesh comes back in a green flash. While they are bones they can do nothing, and nothing
   can hurt them. Their camera pulls out to watch it under a green x-ray wash. A Skeleton Gun kill falls into the heap
   and stays down.
+- **Beerput** (one launcher in three): a soil pipe with an enamel chamber pot for a muzzle, a jar that empties as you
+  fire and a plunger for a fore-grip. It lobs a brown glob in an arc: 24 damage on a direct hit, 14 close by. Whoever it
+  hits or spatters has 26% of the screen covered in splats, on top of what was already there (52%, 78%, all of it); a new
+  hit starts the clock again, and four seconds after the last one it has run off. One shot every 2.5 seconds, three in
+  all, and a fourth when all three hit somebody. A bot that is covered shoots badly. Rules in `src/drek.js`, look and
+  sound in `src/drekview.js`.
+- **Two makes**: the sidearm, SMG, shotgun, assault rifle, rifle and launcher each come in two makes that look different
+  and do exactly the same (models in `src/guns.js`). Pads change make as they restock; the sidearm is drawn anew every
+  life. `node tools/makes-test.js` checks this and the Beerput.
 - **Die Groene** (rare, green): a cartoon face as a blaster, drawn in its own flat green with thick ink lines round
   everything and the same on every map, day or night. One smooth block carries the face across each flank (heavy lids,
   eyes up and ahead, a crooked grin cut into it) and ends in a fat round barrel; grip, rail and sights are black, a few

@@ -15,6 +15,9 @@
     ar:       { name: 'AR',       dmg: 16.15, rate: 0.11,  speed: 14000, pellets: 1, ammo: 90, life: 0.2,  kick: 0.9, value: 3.3, ideal: 430, hip: 0.034, aim: 0.0035, move: 0.026, bloom: 0.0032, punch: 0.0135, drift: 0.007, zoom: 0.62, adsTime: 0.17, adsMove: 0.65, mag: 30, reload: 1.9, head: 1.5 },
     rifle:    { name: 'Rifle',    dmg: 50, rate: 0.85,  speed: 20000, pellets: 1, ammo: 15, life: 0.155, kick: 2.4, value: 3.6, ideal: 650, hip: 0.07,  aim: 0.0006, move: 0.08,  bloom: 0.02,  punch: 0.085, drift: 0.01,  zoom: 0.3,  adsTime: 0.24, adsMove: 0.45, mag: 5,  reload: 2.1, head: 1.9 },
     launcher: { name: 'Launcher', dmg: 33.25, rate: 1.0,   speed: 1350, pellets: 1, ammo: 6,  life: 2.6,  kick: 3.0, value: 4.0, ideal: 420, rocket: true, splash: 68, radius: 140, hip: 0.01, aim: 0.002, move: 0.015, bloom: 0, punch: 0.06, drift: 0.01, zoom: 0.75, adsTime: 0.2, adsMove: 0.65, mag: 1, reload: 1.3 },
+    // Beerput: the launcher that was filled at the cesspit. Little damage, but every hit covers a quarter of what the
+    // target sees (src/drek.js). Three globs, a long wait between, a fourth if all three were hits.
+    drek:     { name: 'Beerput', dmg: 24, rate: 2.5, speed: 1500, pellets: 1, ammo: 3, life: 2.3, kick: 2.6, value: 4.0, ideal: 400, splash: 14, fat: 6, gravity: 420, hip: 0.01, aim: 0.002, move: 0.015, bloom: 0, punch: 0.06, drift: 0.01, zoom: 0.75, adsTime: 0.2, adsMove: 0.65, head: 1 },
     ray:      { name: 'Ray gun',  dmg: 70, rate: 0.85,  speed: 0,    pellets: 1, ammo: 7,  life: 0,    kick: 2.8, value: 4.7, ideal: 520, beam: true, charge: 0.4, range: 2600, hip: 0.006, aim: 0, move: 0.012, bloom: 0, punch: 0.055, drift: 0.008, zoom: 0.65, adsTime: 0.2, adsMove: 0.65 },
     // Stay Connected: two linked pistols firing eyeballs in turn. A hit slows and "connects" the target:
     // marked through walls, eyeballs bend towards them, and every third connected hit stuns. Rare.
@@ -44,7 +47,7 @@
     groen:    { name: 'Die Groene', dmg: 16, rate: 1.05, semi: true, speed: 2600, pellets: 1, ammo: 6, life: 1.5, kick: 1.7, value: 4.5, ideal: 420, goo: 8, fat: 6, gravity: 260, hip: 0.01, aim: 0.0025, move: 0.018, bloom: 0, punch: 0.05, drift: 0.008, zoom: 0.78, adsTime: 0.16, adsMove: 0.75, head: 1.3, draw: 0.6 },
     knol:     { name: 'Knol-powerblast', dmg: 74, rate: 8, hitRate: 5, speed: 2300, pellets: 1, ammo: Infinity, life: 1.8, kick: 4.6, value: 5, ideal: 420, rocket: true, charge: 0.45, splash: 70, radius: 160, hip: 0.006, aim: 0, move: 0.01, bloom: 0, punch: 0.17, drift: 0.02, zoom: 0.7, adsTime: 0.2, adsMove: 0.65 },
   };
-  const RESPAWN = { jetpack: 26, smg: 9, ar: 11, shotgun: 11, rifle: 14, launcher: 22, ray: 30, medkit: 16, knol: 20, stay: 30, bottle: 14, yeet: 34, boogie: 18, bone: 48, meeuw: 28, groen: 32, smile: 36, boots: 20 };
+  const RESPAWN = { jetpack: 26, smg: 9, ar: 11, shotgun: 11, rifle: 14, launcher: 22, drek: 22, ray: 30, medkit: 16, knol: 20, stay: 30, bottle: 14, yeet: 34, boogie: 18, bone: 48, meeuw: 28, groen: 32, smile: 36, boots: 20 };
   // Which gun lies on a weapon spot is decided by the match's loot rotation (src/rotation.js): a roster
   // drawn per match, mirrored spots stocked alike, guns that stay put for a few refills and then move on.
   // LOOT stays as the rough overall weights, for anyone reading them.
@@ -335,19 +338,20 @@
       this.barrels = arena.barrels.map((c) => Object.assign({}, c));
       if (this.drumsInit) this.drumsInit(this.seed);
       this.worldVersion = 0;
+      if (this.makesInit) this.makesInit(this.seed);
       this.pickups = arena.pickups.map((p, i) => {
         // Weapon spots (and the middle spot) are loot spots: the rotation decides what lies there.
         const loot = !!p.center || (p.item !== 'knol' && p.item !== 'medkit' && !!WEAPONS[p.item]);
-        return { id: i, x: p.x, y: p.y, z: p.z || 0, item: p.item, side: p.side, loot, center: !!p.center, active: false, timer: 0, wait: 0, dropped: false, ammo: null, up: p.up ? 1 : 0 };
+        return { id: i, x: p.x, y: p.y, z: p.z || 0, item: p.item, side: p.side, loot, center: !!p.center, active: false, timer: 0, wait: 0, dropped: false, ammo: null, up: p.up ? 1 : 0, v: 0 };
       });
-      this.rotation = new RH.Rotation(this.rand, this.pickups.filter((k) => k.loot), this.plumb ? RH.PLUMB_BAN : null);
+      this.rotation = new RH.Rotation(this.rand, this.pickups.filter((k) => k.loot), this.plumb ? RH.PLUMB_BAN : null, this.makeOf ? (item) => this.makeOf(item) : null);
       for (const k of this.pickups) {
         // Some spots start empty and fill at a random moment, so no two matches open the same.
         const late = k.loot && !k.center && this.rand() < 0.3;
         k.timer = k.wait = k.center ? 9 : k.item === 'knol' ? 6 : late ? 3 + this.rand() * 12 : 0;
         k.active = k.timer <= 0;
         // A spot that starts full counts as its first fill; one that starts empty shows what it will hold.
-        if (k.loot) k.item = k.active ? this.rotation.fill(k) : this.rotation.groups[k.group].item;
+        if (k.loot) { const g = this.rotation.groups[k.group]; if (k.active) this.rotation.fill(k); k.item = g.lay; k.v = g.v; }
       }
       this.nextPickupId = this.pickups.length;
       this.placeSky(arena);
@@ -359,7 +363,7 @@
         id, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, aim: 0, pitch: 0, hp: 100, alive: false, respawn: 0, score: 0,
         weapon: null, cool: 0, charge: 0, dashT: 0, dashCd: 0, dashX: 0, dashY: 0, invuln: 0, ground: true,
         swapHeld: false, dashHeld: false, jumpHeld: false, reloadHeld: false, cycleHeld: false, ads: 0, bloom: 0, punchP: 0, punchY: 0, shots: 0, reload: 0, pistolMag: 12, blaster: false, blastCool: 0, blastTotal: 8, rewarded: false, walk: 0, stride: 0, recoil: 0, flash: 0, lastHit: -9, shotAt: -9, input: blankInput(),
-        fireHeld: false, fireBuf: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null, stun: 0, blind: 0, hand: 0, dance: 0, danceLen: 0, danceMove: 0, bone: 0, boneLen: 0, goo: 0, gooLen: 0, gooOut: 0,
+        fireHeld: false, fireBuf: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null, stun: 0, blind: 0, hand: 0, dance: 0, danceLen: 0, danceMove: 0, bone: 0, boneLen: 0, goo: 0, gooLen: 0, gooOut: 0, muck: 0, muckT: 0, pv: 0,
         slots: [null, null], active: 0, switchAt: -9, slot1Held: false, slot2Held: false,
         slow: 0, boost: 0, jet: 0, jetOn: false, jetPuff: 0, dashV0: 0, selfFly: false, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fx1: 0, fy1: 0, lag: 0,
         veh: -1, chute: 0, chuteT: 0, seatT: 0, hitBy: -1, hitByT: -99,
@@ -446,7 +450,7 @@
       // A gallery in rows by kind, nearest row first: the core guns, the casual ones, the specials.
       const rows = [
         ['smg', 'ar', 'shotgun', 'rifle', 'medkit'],
-        ['launcher', 'bottle', 'boogie', 'boots', 'jetpack', 'knol'],
+        ['launcher', 'drek', 'bottle', 'boogie', 'boots', 'jetpack', 'knol'],
         ['ray', 'stay', 'meeuw', 'yeet', 'bone', 'groen', 'smile'],
       ];
       const GAP = 120, ROW = 130, NEAR = 190, MIN = 100;
@@ -643,7 +647,9 @@
       p.dashT = 0; p.dashCd = 0; p.invuln = 1.4; p.flash = 0; p.recoil = 0;
       p.ads = 0; p.bloom = 0; p.punchP = 0; p.punchY = 0; p.shots = 0; p.reload = 0; p.pistolMag = WEAPONS.pistol.mag;
       p.blaster = false; p.blastCool = 0; p.blastTotal = 8;
-      p.fireBuf = 0; p.semiArmed = false; p.jumpBuf = 0; p.coyote = 0; p.stun = 0; p.blind = 0; p.dance = 0; p.bone = 0; p.goo = 0; p.gooOut = 0;
+      p.fireBuf = 0; p.semiArmed = false; p.jumpBuf = 0; p.coyote = 0; p.stun = 0; p.blind = 0; p.dance = 0; p.bone = 0; p.goo = 0; p.gooOut = 0; p.muck = 0; p.muckT = 0;
+      // Which make of sidearm this life comes with.
+      p.pv = this.makeOf ? this.makeOf('pistol')[1] : 0;
       p.bleedT = 0; p.bleedBy = -1; p.bleedTick = 0;
       p.fireHeld = !!p.input.fire; p.jumpHeld = !!p.input.jump;
       p.veh = -1; p.chute = 0;
@@ -749,6 +755,7 @@
       p.invuln = Math.max(0, p.invuln - dt);
       p.stun = Math.max(0, p.stun - dt);
       p.blind = Math.max(0, p.blind - dt);
+      if (p.muckT > 0) { p.muckT = Math.max(0, p.muckT - dt); if (p.muckT <= 0) p.muck = 0; }
       p.dance = Math.max(0, p.dance - dt);
       p.bone = Math.max(0, p.bone - dt);
       p.goo = Math.max(0, p.goo - dt);
@@ -913,7 +920,7 @@
     settle(p, e, own) {
       if (!p.alive || !e) return;
       const run = (k, rate) => { const v = p[k]; if (v > 0) p[k] = Math.max(Math.min(v, 0.001), v - e * rate); };
-      run('invuln', 1); run('blind', 1); run('reload', 1); run('blastCool', 1); run('linkT', 1); run('cool', 1);
+      run('invuln', 1); run('blind', 1); run('muckT', 1); run('reload', 1); run('blastCool', 1); run('linkT', 1); run('cool', 1);
       run('flash', 4); run('recoil', 6);
       p.flash = Math.min(1, p.flash); p.recoil = Math.min(1, p.recoil);
       if (!own) { run('stun', 1); run('dance', 1); run('bone', 1); run('goo', 1); run('slow', 1); run('dashT', 1); }
@@ -1196,7 +1203,7 @@
     punch(p, type, w) {
       const KICK = {
         pistol: [1, 1.15, 0.7, 2, 0.9, 0.5], smg: [1.25, 0.3, 1.5, 7, 0.42, 0.25], ar: [1.2, 0.45, 1.1, 6, 0.5, 0.3], shotgun: [1, 1, 0.5, 1, 1.4, 1.6],
-        rifle: [1, 1, 0.4, 1, 1.4, 1.6], launcher: [1, 1, 0.4, 1, 1.4, 1.6], ray: [1, 1, 0.4, 1, 1.4, 1.6], knol: [1, 1, 0.6, 1, 1.4, 1.6],
+        rifle: [1, 1, 0.4, 1, 1.4, 1.6], launcher: [1, 1, 0.4, 1, 1.4, 1.6], drek: [1, 1, 0.4, 1, 1.4, 1.6], ray: [1, 1, 0.4, 1, 1.4, 1.6], knol: [1, 1, 0.6, 1, 1.4, 1.6],
         stay: [1, 0.8, 0.9, 2, 1.6, 0.8], bottle: [0.5, 0.5, 0.2, 1, 1, 0.5], boogie: [0.5, 0.5, 0.2, 1, 1, 0.5], yeet: [1, 1, 0.5, 1, 1.4, 1.2], bone: [1, 1, 0.5, 1, 1.4, 1.1],
         meeuw: [1, 1, 0.5, 1, 1.4, 1.2], groen: [1, 1, 0.5, 1, 1.4, 1.1],
       };
@@ -1400,6 +1407,7 @@
           vx: Math.cos(a) * ch, vy: Math.sin(a) * ch, vz: Math.sin(q) * sp,
           owner: p.id, type, dmg: w.dmg, life: w.life, max: w.life, born: this.time, lag: p.lag || 0,
         });
+        if (type === 'drek') this.drekShot(this.projectiles[this.projectiles.length - 1], p.weapon);
       }
       this.emit('shot', { x: p.x, y: p.y, z: eye, a: p.aim + p.punchY, q: p.pitch + p.punchP * up, id: p.id, weapon: type, hand: p.hand });
       this.noise(p.x, p.y, p.id, w.throw ? 500 : 1700);
@@ -1432,7 +1440,7 @@
         return;
       }
       p.weapon.mag--;
-      if (--p.weapon.ammo <= 0) this.emptied(p);
+      if (--p.weapon.ammo <= 0) { if (p.weapon.type !== 'drek' || !this.drekHopes(p.weapon)) this.emptied(p); }
       else if (p.weapon.mag <= 0) this.startReload(p);
     }
 
@@ -1639,6 +1647,7 @@
             list.splice(i, 1);
             if (WEAPONS[b.type].rocket) this.explode(b.x, b.y, b.z, WEAPONS[b.type].radius, WEAPONS[b.type].splash, b.owner, b.type);
             else if (WEAPONS[b.type].throw && b.life <= 0) this.burst(b.type, b.x, b.y, b.z, b.owner);
+            else if (b.type === 'drek') this.drekLand(b, b.x, b.y, b.z);
             else if (b.type === 'meeuw') this.dropKaah({ x: b.x, y: b.y, z: b.z, n: b.n, a: Math.atan2(b.vy, b.vx), nx: 0, ny: 0, up: false }, b.owner);
           }
           continue;
@@ -1665,11 +1674,13 @@
           this.burst(b.type, hx - ux * 6, hy - uy * 6, this.plumb ? hz - uz * 6 : Math.max(4, hz - uz * 6), b.owner);
           continue;
         }
+        let took = false;
         if (hit.player) {
           // Rockets do the same damage wherever they land; bullets care which part they hit.
           const w = WEAPONS[b.type], h = hit.body;
           const head = !w.rocket && h.head;
           const done = this.hurt(hit.player, b.dmg * fall * (w.rocket ? 1 : partMult(h.kind, w.head || 1.5)), b.owner, ux, uy, b.type, head, h);
+          took = done;
           // A long cry knocks them back.
           if (b.n && hit.player.alive) { const k = Math.min(1, b.n / 30); hit.player.vx += ux * 520 * k; hit.player.vy += uy * 520 * k; if (k > 0.3) { hit.player.vz += (hit.player.inv ? -140 : 140) * k; hit.player.ground = false; } }
           if (done && b.type === 'knol') this.reward(b.owner);
@@ -1690,6 +1701,11 @@
           if (hit.player || hit.veh) this.emit('kaahhit', { x: hx, y: hy, z: hz, n: b.n, a: Math.atan2(b.vy, b.vx), id: hit.player ? hit.player.id : -1 });
           // Under a roof the word drops from just below it, so it falls to the floor inside, not onto the roof.
           else this.dropKaah({ x: hx, y: hy, z: hit.under && hit.roof ? hz - 10 : hz, n: b.n, a: Math.atan2(b.vy, b.vx), nx: hit.nx || 0, ny: hit.ny || 0, up: hit.roof ? !!hit.top : !hit.o || !!hit.top }, b.owner);
+        } else if (b.type === 'drek') {
+          const up = hit.veh ? false : hit.roof ? !!hit.top : !hit.o || !!hit.top;
+          this.emit('dreksplat', { x: hx, y: hy, z: hz, nx: hit.nx || 0, ny: hit.ny || 0, up, under: !!hit.under, dx: ux, dy: uy, body: !!(hit.player || hit.veh), id: hit.player ? hit.player.id : -1 });
+          this.noise(hx, hy, b.owner, 700);
+          this.drekLand(b, hx - ux * 5, hy - uy * 5, hz - uz * 5, hit.player, took, hit.veh);
         } else if (b.type === 'groen') {
           // Slime splats on whatever it meets; on a floor, wall or roof it leaves its mark.
           const up = hit.veh ? false : hit.roof ? !!hit.top : !hit.o || !!hit.top;
@@ -2073,7 +2089,7 @@
       RH.pitPush(this.arena.turntable, q, this.turntable.angle);
       // A gun dropped up on something (a raked row, a balcony, a container) lies on it, not inside it.
       const gz = z > 0 ? this.floorUnder(q.x, q.y, z) : 0;
-      this.pickups.push({ id: this.nextPickupId++, x: q.x, y: q.y, z: gz, item: weapon.type, ammo: weapon.ammo, mag: weapon.mag, active: true, timer: 0, dropped: true, ttl: 12 });
+      this.pickups.push({ id: this.nextPickupId++, x: q.x, y: q.y, z: gz, item: weapon.type, v: weapon.v || 0, ammo: weapon.ammo, mag: weapon.mag, hits: weapon.hits, prize: weapon.prize, active: true, timer: 0, dropped: true, ttl: 12 });
     }
 
     // The highest top under (x, y) at or below height z (a body's feet there would come to rest on it).
@@ -2131,13 +2147,15 @@
         }
         const knol = k.item === 'knol', w = WEAPONS[k.item];
         const ammo = knol ? Infinity : k.ammo == null ? w.ammo : k.ammo;
-        const fresh = () => (knol ? { type: 'knol', ammo: Infinity, mag: Infinity } : { type: k.item, ammo, mag: w.mag ? Math.min(k.mag != null ? k.mag : w.mag, ammo) : ammo });
+        const fresh = () => (knol ? { type: 'knol', ammo: Infinity, mag: Infinity } : { type: k.item, v: k.v || 0, hits: k.hits || 0, prize: !!k.prize, ammo, mag: w.mag ? Math.min(k.mag != null ? k.mag : w.mag, ammo) : ammo });
         // Already carried: top it up.
         const same = p.slots.findIndex((s) => s && s.type === k.item);
         if (same >= 0) {
           const s = p.slots[same];
           if (knol || s.ammo >= w.ammo) continue;
           s.ammo = Math.min(w.ammo, s.ammo + ammo);
+          // Filled up, the Beerput counts its three from the start.
+          if (s.type === 'drek') { s.mag = s.ammo; s.hits = s.air = 0; s.prize = false; s.run = (s.run || 0) + 1; }
           this.take(k, p);
           continue;
         }
@@ -2157,7 +2175,7 @@
         if (knol) p.blastCool = 0;
         this.selectSlot(p, p.active);
         this.take(k, p);
-        if (old && old.type !== 'knol') this.drop(p.x, p.y, old, p.z);
+        if (old && old.type !== 'knol' && old.ammo > 0) this.drop(p.x, p.y, old, p.z);
         break;
       }
     }
@@ -2182,7 +2200,9 @@
           if (k.timer <= 0) {
             k.active = true;
             // A loot spot asks the rotation what to hold each time it fills.
-            if (k.loot) k.item = this.rotation.fill(k);
+            if (k.loot) { this.rotation.fill(k); const g = this.rotation.groups[k.group]; if (g) { k.item = g.lay; k.v = g.v; } }
+            // The gallery shows both makes in turn.
+            else if (k.sandbox) k.v = k.v ? 0 : 1;
             // A sky spot matches its copy if that still lies there, else both draw anew.
             if (k.sky) { const o = this.pickups.find((q) => q.id === k.pair); k.item = o && o.active ? o.item : this.skyItem(); }
             this.emit('restock', { x: k.x, y: k.y, z: (k.z || 0) + (k.up ? -20 : 20), item: k.item });
