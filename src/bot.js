@@ -627,10 +627,24 @@
       if (th.kind === 'ferry' && me.ground && !me.jumpHeld && Math.abs(me.vx) < 60) inp.jump = true;
     }
 
+    // Round a burning drum in a bow, wide enough not to be there when it goes. A beginner cuts it finer.
+    dodgeDrums(me, move) {
+      for (const o of this.game.barrels) {
+        if (!o.lit || o.dead) continue;
+        const dx = me.x - o.x, dy = me.y - o.y, d = RH.hypot(dx, dy) || 1, r = RH.DRUM.reach + 30;
+        if (d > r) continue;
+        const w = (0.25 + 0.6 * this.skill.aware) * Math.min(1, (r - d) / 45);
+        move[0] += (dx / d) * w; move[1] += (dy / d) * w;
+        const l = RH.hypot(move[0], move[1]);
+        if (l > 1) { move[0] /= l; move[1] /= l; }
+      }
+    }
+
     // The waking roundhouse: step out of slate shadows and steam rings, jump or sidestep a
     // handcar coming down the line. Not perfect, so bots still get caught now and then.
     dodgeHazards(me, move, inp) {
       this.dodgeTide(me, move, inp);
+      this.dodgeDrums(me, move);
       const hz = this.game.hz;
       if (!hz || !(hz.heat > 0)) return;
       let px = 0, py = 0;
@@ -931,7 +945,8 @@
     }
 
     nearBarrel(x, y, r) {
-      return this.game.barrels.some((b) => !b.dead && RH.hypot(b.x - x, b.y - y) < r);
+      // One that burns can go up on its own: better further off.
+      return this.game.barrels.some((b) => !b.dead && RH.hypot(b.x - x, b.y - y) < r + (b.lit ? 30 : 0));
     }
 
     fight(me, seen, see, dt) {

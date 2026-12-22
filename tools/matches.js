@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-for (const f of ['geom', 'skeleton', 'arena', 'rotation', 'sim', 'hazards', 'vehicles', 'nav', 'bot', 'vehbot', 'leader', 'tide', 'gravity', 'smile', 'groene']) require(`../src/${f}.js`);
+for (const f of ['geom', 'skeleton', 'arena', 'rotation', 'sim', 'hazards', 'vehicles', 'nav', 'bot', 'vehbot', 'leader', 'tide', 'gravity', 'smile', 'groene', 'drums']) require(`../src/${f}.js`);
 const RH = globalThis.RH;
 
 const [file, count = '10', skillA = 'hard', skillB = 'hard', heatOut] = process.argv.slice(2);

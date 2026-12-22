@@ -580,7 +580,7 @@
       const vh = game.vehicleRay ? game.vehicleRay(p0[0], p0[1], p0[2], p0[0] + look[0] * 12000, p0[1] + look[1] * 12000, p0[2] + look[2] * 12000, v.id, 0) : null;
       if (vh && (!rng || vh.t * 12000 < rng)) rng = vh.t * 12000;
       label(c, rng ? 'RNG ' + String(Math.round(rng / 40)).padStart(4, '0') + ' m' : 'RNG ----', cx + r * 0.45, cy + r * 0.55, col, 'left', 13);
-      label(c, v.weapon === 0 ? 'APFSDS' : 'COAX MG', cx - r * 0.45, cy + r * 0.55, col, 'right', 13);
+      label(c, v.weapon === 0 ? (v.uni ? 'KONFETTI' : 'APFSDS') : v.uni ? 'SPRINKLES' : 'COAX MG', cx - r * 0.45, cy + r * 0.55, col, 'right', 13);
       label(c, '×' + (70 / Math.max(1, c.cam.fov)).toFixed(0), cx - r * 0.45, cy - r * 0.55, col, 'right', 12);
       g.restore();
     } else {
@@ -602,7 +602,7 @@
     }
     // Bottom-right panel: weapon, reload, MG heat, smoke, speed.
     const px = W - 20, py = H - 120 * c.scale;
-    label(c, v.weapon === 0 ? '120 mm  APFSDS' : '7.62 mm  COAX', px, py, v.weapon === 0 ? WHITE : AMBER, 'right', 16);
+    label(c, v.weapon === 0 ? (v.uni ? '120 mm  KONFETTI' : '120 mm  APFSDS') : v.uni ? '7.62 mm  SPRINKLES' : '7.62 mm  COAX', px, py, v.weapon === 0 ? WHITE : AMBER, 'right', 16);
     if (v.weapon === 0) {
       bar(c, px - 160 * c.scale, py + 14, 160 * c.scale, 7, reloadK, reloadK >= 1 ? '#9fe07a' : AMBER);
       label(c, reloadK >= 1 ? 'READY' : 'LOADING ' + v.cool.toFixed(1) + 's', px, py + 32 * c.scale, reloadK >= 1 ? '#9fe07a' : AMBER, 'right', 12);

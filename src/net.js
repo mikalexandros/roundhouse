@@ -302,7 +302,8 @@
   // 4: movement commands and the lossy channel (another page's host would not understand this one's guest).
   // 5: Die Groene (an older page has no such gun, and no goo).
   // 6: Plumb, where a fighter may stand on the ceiling.
-  const LOBBY_VERSION = 6;
+  // 7: burning drums and the unicorn tank, whose shells an older page has never heard of.
+  const LOBBY_VERSION = 7;
 
   let sbLoading = null;
   function loadSupabase() {
@@ -416,7 +417,7 @@
     });
     const shots = game.projectiles.map((b) => [b.x, b.y, b.z, b.vx, b.vy, b.vz, b.ox, b.oy, b.oz, b.life, b.max, b.born, b.owner, b.type, b.dmg, b.n || 0, b.id].map(r3));
     const items = game.pickups.map((k) => [k.id, r3(k.x), r3(k.y), k.item, k.active ? 1 : 0, r3(k.timer), k.dropped ? 1 : 0, k.gone ? 1 : 0, k.center ? 1 : 0, k.ammo, k.mag, r3(k.ttl), r3(k.wait), r3((k.dry === undefined ? k.z : k.dry) || 0), k.sky ? 1 : 0, k.up ? 1 : 0]);
-    const props = game.crates.concat(game.barrels).map((o) => (o.dead ? 1 : 0));
+    const props = game.crates.concat(game.barrels).map((o) => (o.dead ? 1 : o.lit ? 2 : 0)); // 2: a drum that burns
     const tt = game.turntable;
     return { t: 'st', ack: acks, time: r3(game.time), over: game.over, winner: game.winner, players, shots, items, props,
       tt: [r5(tt.angle), r5(tt.from), r5(tt.to), tt.state, Number.isFinite(tt.t) ? r3(tt.t) : -1, tt.turns],
@@ -496,8 +497,9 @@
     if (game.tideSync) { game.tideSync(); game.tideLoot(); }
     if (game.plumb) game.gravSync();
     const props = game.crates.concat(game.barrels);
-    s.props.forEach((dead, i) => {
-      const o = props[i];
+    s.props.forEach((v, i) => {
+      const o = props[i], dead = v === 1;
+      if (o && v !== 1) o.lit = v === 2;
       if (o && o.dead !== !!dead) { o.dead = !!dead; if (!dead) o.hp = o.maxHp; game.worldVersion++; }
     });
     const tt = game.turntable, [angle, from, to, state, t, turns] = s.tt;

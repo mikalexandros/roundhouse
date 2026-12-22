@@ -232,6 +232,15 @@ the other player scores.
 
 Bots step out of slate shadows and steam rings and dodge handcars, but not perfectly.
 
+## Burning drums
+
+On every map with oil drums about a third of them burn: the lid is torn open and a flame stands out of it. Come within
+3 m (nothing solid in between, and not in a machine) and the fire leans up; for every full second you stay there is a
+25% chance that it blows up. The flare just before the blast is a third of a second's warning. Step away and the count starts
+again. Shot, it explodes like any other drum, and a new drum rolls its own dice. The rising water in the cinema puts them
+out. Bots walk round them. The rules are in `src/drums.js`, the look in `src/drumfire.js`; `tools/drums-test.js` checks the
+odds of these and of the unicorn tank.
+
 ## Army base
 
 A desert air base, 300 x 190 m inside the fence with over a kilometre of sky around it. Each side has a jet in a
@@ -244,6 +253,9 @@ Walk up to a machine and press **E** to get in; **E** again gets out (in the air
 
 - **Tank**: W/S throttle, A/D turn the hull, the mouse aims the turret. Click fires the 120 mm gun (shells drop over
   range; the gunner's sight on right click has range marks), Q switches to the coaxial machine gun, Shift fires smoke.
+- **Unicorn tank**: each time a tank arrives there is a 32% chance that it is this one: pearl paint, a rainbow mane and
+  tail, eyelashes, and a twisted horn for a barrel. It drives like the other and fires confetti shells and sprinkles, which do
+  a little less damage.
 - **Jet**: hold W for full throttle down the runway (holding it in the air lights the afterburner), S to slow.
   Point with the mouse and the jet flies there; A/D roll. Click fires the cannon (follow the lead pipper),
   right click fires a missile once the seeker has locked on (hold the target in the circle), Space drops a bomb on the

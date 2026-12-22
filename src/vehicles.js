@@ -36,14 +36,20 @@
   // What this very machine can do: its kind's numbers, or the Red Comet's own.
   const specOf = (v) => (v.comet ? COMET : KIND[v.kind]);
   const RESPAWN = { tank: 30, jet: 40, drone: 20, tel: 45 };
+  // Now and then the depot sends the unicorn (UNICORN: how often) in place of a tank: the same machine to drive, with a
+  // horn for a gun that fires confetti, a little weaker than the real thing.
+  const UNICORN = 0.32;
   const LABEL = { tank: 'Tank', jet: 'Jet', drone: 'Drone', tel: 'Missile launcher' };
   // A machine's name for the player to read.
-  const labelOf = (v) => (v && v.comet ? 'Red Comet' : v ? LABEL[v.kind] || v.kind : '');
+  const labelOf = (v) => (v && v.comet ? 'Red Comet' : v && v.uni ? 'Unicorn tank' : v ? LABEL[v.kind] || v.kind : '');
 
   // ---- Ordnance -----------------------------------------------------------------------------
   // dmg: hit on a person; vdmg: hit on a machine; r/splash/vsplash: blast radius and its damage.
   const ORD = {
     shell:   { speed: 6200, grav: G, life: 3.2, dmg: 120, vdmg: 340, r: 210, splash: 105, vsplash: 140, inflate: 8 },
+    // The unicorn's: a shell packed with confetti, and sprinkles.
+    konfetti: { speed: 6200, grav: G, life: 3.2, dmg: 106, vdmg: 300, r: 200, splash: 92, vsplash: 124, inflate: 8 },
+    sprinkle: { speed: 15000, grav: 0, life: 0.24, dmg: 12.5, vdmg: 12.5, inflate: 2.5, bullet: true },
     mg:      { speed: 15000, grav: 0, life: 0.24, dmg: 14, vdmg: 14, inflate: 2.5, bullet: true },
     cannon:  { speed: 26000, grav: 0, life: 0.6, dmg: 30, vdmg: 30, r: 46, splash: 8, vsplash: 0, inflate: 6, bullet: true },
     dgun:    { speed: 13000, grav: 0, life: 0.32, dmg: 11, vdmg: 11, inflate: 2.5, bullet: true },
@@ -60,9 +66,9 @@
     jet:   { bullet: 0.85, rifle: 1.4, cannon: 1, rocket: 6, knol: 4, ray: 2, beam: 2, blast: 1.3 },
     drone: { bullet: 1, rifle: 1, cannon: 1, rocket: 3, knol: 3, ray: 2, beam: 2, blast: 1 },
   };
-  const NAMES = { shell: 'Tank shell', mg: 'Tank MG', cannon: 'Jet cannon', aam: 'Missile', bomb: 'Bomb', dgun: 'Drone gun', grenade: 'Drone grenade', kamikaze: 'Kamikaze drone',
+  const NAMES = { shell: 'Tank shell', mg: 'Tank MG', konfetti: 'Confetti cannon', sprinkle: 'Sprinkle gun', cannon: 'Jet cannon', aam: 'Missile', bomb: 'Bomb', dgun: 'Drone gun', grenade: 'Drone grenade', kamikaze: 'Kamikaze drone',
     icbm: 'Ballistic missile', crush: 'Run over', crash: 'Crash', wreck: 'Exploding wreck', thunder: 'Thunderclap' };
-  const BULLETS = new Set(['pistol', 'smg', 'ar', 'shotgun', 'stay', 'bone', 'meeuw', 'groen', 'mg', 'dgun']);
+  const BULLETS = new Set(['pistol', 'smg', 'ar', 'shotgun', 'stay', 'bone', 'meeuw', 'groen', 'mg', 'sprinkle', 'dgun']);
   const armorClass = (type) => (BULLETS.has(type) ? 'bullet' : type === 'rifle' ? 'rifle' : type === 'cannon' ? 'cannon' : type === 'launcher' ? 'rocket'
     : type === 'knol' ? 'knol' : type === 'ray' ? 'ray' : 'blast');
 
@@ -106,6 +112,8 @@
   // ---- Setup ----------------------------------------------------------------------------------
   P.vehInit = function () {
     const a = this.arena;
+    // Its own dice, from the match's seed: nothing else rolls differently for it.
+    this.uniDice = RH.rng(((this.seed || 1234) ^ 0x71c3a5e9) >>> 0);
     this.vehicles = (a.vehicles || []).map((h, i) => this.makeVehicle(h, i));
     this.ord = [];
     this.vsmokes = [];
@@ -130,7 +138,7 @@
       ground: true, burn: 0, dmgT: -9, firedType: '',
     });
     v.version = (v.version || 0) + 1;
-    if (v.kind === 'tank') Object.assign(v, { tur: 0, gun: 0, weapon: 0, heat: 0, overheat: 0, smokeCd: 0, mgCool: 0, trackL: 0, trackR: 0, accel: 0, turnRate: 0 });
+    if (v.kind === 'tank') Object.assign(v, { uni: this.uniDice() < UNICORN, tur: 0, gun: 0, weapon: 0, heat: 0, overheat: 0, smokeCd: 0, mgCool: 0, trackL: 0, trackR: 0, accel: 0, turnRate: 0 });
     if (v.kind === 'jet') {
       Object.assign(v, { f: [Math.cos(h.a), Math.sin(h.a), 0], u: [0, 0, 1], r: [0, 0, 0], throttle: 0, burner: 0, gear: 1, ammo: k.gunAmmo, missiles: k.missiles, bombs: k.bombs, flares: k.flares,
         rearm: 0, flareCd: 0, lock: -1, lockT: 0, lockKind: '', roll: 0, pitchRate: 0, rollRate: 0, yawRate: 0, g: 1, stall: 0, out: 0, ail: 0, elev: 0, rud: 0, gunHeat: 0,
@@ -498,20 +506,20 @@
     const dir = this.tankGunDir(v);
     if (v.weapon === 0) {
       if (v.cool > 0) return;
-      v.cool = k.reload; v.fired = this.time; v.firedType = 'shell'; v.recoil = 1;
+      v.cool = k.reload; v.fired = this.time; v.firedType = v.uni ? 'konfetti' : 'shell'; v.recoil = 1;
       const m = this.tankMuzzle(v, dir);
-      this.vlaunch('shell', m[0], m[1], m[2], dir, ORD.shell.speed, v, p.id, 0.0012);
+      this.vlaunch(v.firedType, m[0], m[1], m[2], dir, ORD.shell.speed, v, p.id, 0.0012);
       v.speed -= Math.cos(v.tur) * 40;
-      this.emit('vfire', { x: m[0], y: m[1], z: m[2], vid: v.id, id: p.id, weapon: 'shell', dx: dir[0], dy: dir[1], dz: dir[2] });
+      this.emit('vfire', { x: m[0], y: m[1], z: m[2], vid: v.id, id: p.id, weapon: v.firedType, dx: dir[0], dy: dir[1], dz: dir[2] });
       this.noise(v.x, v.y, p.id, 3000);
     } else {
       if (v.mgCool > 0 || v.overheat > 0) return;
-      v.mgCool = k.mgRate; v.fired = this.time; v.firedType = 'mg';
+      v.mgCool = k.mgRate; v.fired = this.time; v.firedType = v.uni ? 'sprinkle' : 'mg';
       v.heat += 1;
       if (v.heat >= k.mgHeat) { v.overheat = 3; v.heat = 0; this.emit('voverheat', { x: v.x, y: v.y, z: 100, vid: v.id, id: p.id }); }
       const m = this.tankMuzzle(v, dir, true);
-      this.vlaunch('mg', m[0], m[1], m[2], dir, ORD.mg.speed, v, p.id, 0.006);
-      this.emit('vfire', { x: m[0], y: m[1], z: m[2], vid: v.id, id: p.id, weapon: 'mg', dx: dir[0], dy: dir[1], dz: dir[2] });
+      this.vlaunch(v.firedType, m[0], m[1], m[2], dir, ORD.mg.speed, v, p.id, 0.006);
+      this.emit('vfire', { x: m[0], y: m[1], z: m[2], vid: v.id, id: p.id, weapon: v.firedType, dx: dir[0], dy: dir[1], dz: dir[2] });
       this.noise(v.x, v.y, p.id, 1500);
     }
   };
@@ -1399,7 +1407,7 @@
   const pk = (v, k) => (FINE.has(k) ? r3 : r2)(v[k]);
   const VKEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'yaw', 'speed', 'alive', 'hp', 'driver', 'lastDriver', 'respawn', 'wreck', 'cool', 'fired', 'firedType', 'recoil', 'ground', 'burn', 'dmgT', 'version', 'accel', 'turnRate'];
   const XKEYS = {
-    tank: ['tur', 'gun', 'weapon', 'heat', 'overheat', 'smokeCd', 'trackL', 'trackR', 'turnRate', 'accel'],
+    tank: ['tur', 'gun', 'weapon', 'heat', 'overheat', 'smokeCd', 'trackL', 'trackR', 'turnRate', 'accel', 'uni'],
     jet: ['throttle', 'burner', 'gear', 'ammo', 'missiles', 'bombs', 'flares', 'lock', 'lockT', 'lockKind', 'roll', 'g', 'stall', 'out', 'ail', 'elev', 'rud', 'pitchRate', 'rollRate', 'yawRate', 'boomT', 'boomCd', 'sonic'],
     drone: ['cam', 'camP', 'battery', 'ammo', 'grenades', 'rotor', 'docked', 'auto', 'signal', 'striking', 'sx', 'sy', 'sz', 'strikeT'],
     tel: ['mode', 'erect', 'rig', 'loaded', 'reload', 'tx', 'ty', 'steer', 'missile', 'turnRate', 'accel'],
@@ -1454,5 +1462,5 @@
   };
 
   RH.partMultOf = (kind, head) => (kind === 'head' ? head : kind === 'limb' ? RH.LIMB_MULT : 1);
-  Object.assign(RH, { VEH: KIND, ORD, VEH_NAMES: NAMES, VEH_ARMOR: ARMOR, VEH_LABEL: LABEL, vehSpec: specOf, vehLabelOf: labelOf, vehDirOf: dirOf, vehFrame: orthoFrame });
+  Object.assign(RH, { VEH: KIND, ORD, VEH_NAMES: NAMES, VEH_ARMOR: ARMOR, VEH_LABEL: LABEL, UNICORN, vehSpec: specOf, vehLabelOf: labelOf, vehDirOf: dirOf, vehFrame: orthoFrame });
 })(globalThis.RH = globalThis.RH || {});

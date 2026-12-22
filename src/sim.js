@@ -313,11 +313,12 @@
       this.arena = arena;
       // The map where gravity turns over (src/gravity.js), or null: down is down.
       this.plumb = arena.plumb || null;
-      this.rand = RH.rng(opts.seed || 1234);
+      this.seed = opts.seed || 1234;
+      this.rand = RH.rng(this.seed);
       // Who plays whom: each seat gets one of the three fighters at random every match (its own
       // dice, so the rest of the match rolls the same; online guests are told the host's roll).
       {
-        const pick = RH.rng(((opts.seed || 1234) ^ 0x5bd1e995) >>> 0);
+        const pick = RH.rng((this.seed ^ 0x5bd1e995) >>> 0);
         this.chars = Array.isArray(opts.chars) && opts.chars.length ? opts.chars.map((c) => RH.clamp(c | 0, 0, 2)) : [0, 1, 2, 3].map(() => Math.floor(pick() * 3) % 3);
       }
       // 2 to 4 fighters, everyone against everyone. The target score grows a little with the crowd.
@@ -332,6 +333,7 @@
       this.pending = [];
       this.crates = arena.crates.map((c) => Object.assign({}, c));
       this.barrels = arena.barrels.map((c) => Object.assign({}, c));
+      if (this.drumsInit) this.drumsInit(this.seed);
       this.worldVersion = 0;
       this.pickups = arena.pickups.map((p, i) => {
         // Weapon spots (and the middle spot) are loot spots: the rotation decides what lies there.
@@ -679,6 +681,7 @@
         if (q.t <= 0) { this.pending.splice(i, 1); this.explode(q.x, q.y, q.z, q.radius, q.damage, q.owner); }
       }
       this.stepWorld(dt);
+      if (this.stepDrums) this.stepDrums(dt);
       if (this.stepHazards) this.stepHazards(dt);
       if (this.stepLeader) this.stepLeader(dt);
       if (this.stepTide) this.stepTide(dt);
@@ -2194,6 +2197,7 @@
           if (this.players.some((p) => p.alive && RH.hypot(p.x - o.x, p.y - o.y) < 70)) { o.respawn = 2; continue; }
           o.dead = false;
           o.hp = o.maxHp;
+          if (o.kind === 'barrel' && this.drumRoll) this.drumRoll(o);
           this.worldVersion++;
         }
       }

@@ -370,6 +370,7 @@
       // Skeleton Gun victims (src/bones.js).
       this.boneView = RH.BoneView ? new RH.BoneView(THREE, this.scene, this.world.kit, this.fx) : null;
       // Die Groene's victims and the lumps they lose (src/groeneview.js).
+      this.drumFire = RH.DrumFire && arena.barrels.length ? new RH.DrumFire(THREE, this.scene, this.world.kit, arena, this.world, this.fx) : null;
       this.gooView = RH.GooView ? new RH.GooView(THREE, this.scene, this.world.kit, this.fx) : null;
       // Jetpacks on the fighters' backs, their flames and smoke (src/jetpack.js).
       this.jetView = RH.jetpack ? new RH.jetpack.JetView(THREE, this.scene, this.world.kit) : null;
@@ -1797,6 +1798,7 @@
       this.fx.update(game, dt);
       // Machines and the Leader move every frame; a machine that is struggling redraws their shadows every other frame.
       if (this.veh) { this.veh.update(game, dt); this.shadowTick = (this.shadowTick || 0) + 1; if (this.quality.level === 0 || this.shadowTick % 2 === 0) renderer.shadowMap.needsUpdate = true; }
+      if (this.drumFire) this.drumFire.update(game, dt);
       if (this.leader) this.leader.update(game, dt);
       // The cinema: the film is drawn to its own texture first, then the ferry and the water.
       if (this.world.prerender) this.world.prerender(renderer, game, this.time, this.quality.level);

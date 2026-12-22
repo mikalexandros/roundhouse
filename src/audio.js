@@ -514,6 +514,16 @@
           else if (ev.weapon === 'groen') { for (let i = 0; i < 4; i++) this.tone(0.12 * v, 0.09, 150 + i * 40, 380 + i * 70, 'sine', pan, 0.12 + i * 0.1, 0.012); this.hiss(0.1 * v, 0.2, 500, 'bandpass', pan, 2.5, 0.3); }
           else if (ev.weapon === 'knol') { this.tone(0.1 * v, 0.3, 60, 180, 'sawtooth', pan, 0.05); }
         }
+        else if (ev.type === 'drumlick') {
+          // A burning drum spits: a gulp of air down the hole and a crackle of oil.
+          this.wet = 0.12;
+          this.tone(0.2 * v, 0.28, 130, 62, 'sine', pan, 0, 0.05); this.hiss(0.26 * v, 0.34, 700, 'lowpass', pan, 0, 0.03);
+          for (let i = 0; i < 6; i++) this.hiss(0.1 * v, 0.014, 2200 + Math.random() * 2600, 'bandpass', pan, 4, 0.05 + Math.random() * 0.4);
+        } else if (ev.type === 'drumgo') {
+          // And this is the one: it draws in, the steel groans.
+          this.wet = 0.2;
+          this.hiss(0.6 * v, 0.34, 1500, 'bandpass', pan, 0.8); this.tone(0.4 * v, 0.32, 90, 420, 'sawtooth', pan, 0, 0.18); this.tone(0.2 * v, 0.3, 640, 380, 'triangle', pan, 0.02);
+        } else if (ev.type === 'drumout') { this.hiss(0.4 * v, 0.9, 3800, 'highpass', pan); this.hiss(0.25 * v, 0.6, 900, 'bandpass', pan, 1); }
         else if (ev.type === 'explosion') {
           this.wet = 0.4;
           this.hiss(0.95 * v, 0.8, 620, 'lowpass', pan); this.tone(0.7 * v, 0.6, 110, 24, 'sine', pan); this.hiss(0.25 * v, 0.3, 2800, 'lowpass', pan);

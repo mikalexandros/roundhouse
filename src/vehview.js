@@ -20,6 +20,9 @@
     drone: { fov: 74, zoomFov: 22 },
   };
 
+  // The unicorn's seven colours: its powder, its paper and its tracers.
+  const PARTY = [0xe23f55, 0xf5853a, 0xf7cb45, 0x52b665, 0x3b9be0, 0x5a58cf, 0xae55cf];
+
   // ---- The Red Comet's Thunderclap ---------------------------------------------------------------
   // Shared by the shaders below: smooth 3D value noise and a few octaves of it.
   const NOISE = `
@@ -279,6 +282,8 @@
       // What the Red Comets leave in the air, by machine id: built now, so its shaders compile with the world.
       this.comets = new Map();
       (arena.vehicles || []).forEach((h, i) => { if (h.kind === 'jet' && h.livery === 'comet') this.comets.set(i, new CometFx(THREE, scene, world.sunDir)); });
+      // The unicorn's paper.
+      this.confetti = RH.Confetti && (arena.vehicles || []).some((h) => h.kind === 'tank') ? new RH.Confetti(THREE, scene, world.sunDir) : null;
       this.far = world.far || Math.max(600, (arena.air ? Math.max(arena.air.w, arena.air.h) : arena.w * 3) * M * 1.1);
       this.tmpV = new THREE.Vector3();
       this.tmpQ = new THREE.Quaternion();
@@ -374,14 +379,24 @@
     // ---- Machines -----------------------------------------------------------------------------
     entry(v) {
       let e = this.models.get(v.id);
-      if (e && e.kind === v.kind) return e;
+      if (e && e.kind === v.kind) {
+        // This time the depot sent the other tank: the hull on this spot is swapped for its twin.
+        if (v.kind === 'tank' && e.uni !== !!v.uni) { e.uni = !!v.uni; e.model.root.visible = false; e.model = e.pair[+e.uni]; e.model.root.visible = true; }
+        return e;
+      }
       const team = v.side === undefined ? 0 : v.side;
       const make = RH.vehModels && RH.vehModels[v.kind];
       let model;
       try { model = make ? make(this.kit, team, v.home && v.home.livery) : this.standIn(v.kind, team); } catch (err) { console.error(err); model = this.standIn(v.kind, team); }
-      model.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-      this.scene.add(model.root);
+      const add = (m) => { m.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); this.scene.add(m.root); };
+      add(model);
+      // Both tanks stand ready from the start: building the unicorn in the middle of a match would hold up the picture.
+      let pair = null;
+      if (v.kind === 'tank' && make) {
+        try { const u = make(this.kit, team, 'unicorn'); add(u); pair = [model, u]; pair[+!v.uni].root.visible = false; model = pair[+!!v.uni]; } catch (err) { console.error(err); }
+      }
       e = {
+        pair, uni: pair ? !!v.uni : undefined,
         kind: v.kind, model, version: v.version,
         x: v.x, y: v.y, z: v.z, yaw: v.yaw, pitch: 0, roll: 0, pv: 0, rv: 0, tur: 0, gun: 0, recoil: 0,
         trackL: 0, trackR: 0, wheel: 0, rotor: 0, flapT: 0, gear: 1, canopy: 0, hatch: 0, smoothE: 0, burn: 0,
@@ -422,6 +437,7 @@
       this.updateMushrooms(dt);
       this.updateChutes(game, dt);
       this.updateRings(game, dt);
+      if (this.confetti) this.confetti.update(dt);
       this.glows.update(dt);
       this.smoke.update(dt);
       this.sparks.update(dt);
@@ -560,6 +576,11 @@
       const M = RH.M;
       this.groundExtras(e, v, dt, 1.6, 7.6);
       const speed = Math.abs(v.speed || 0), throttle = RH.clamp(Math.abs(v.accel || 0) / 600 + speed / 700, 0, 1);
+      // The unicorn sheds glitter from its mane, and runs on something that burns pink.
+      if (v.uni && this.confetti && speed > 60 && Math.random() < dt * speed / 40) {
+        const p = e.model.root.position, c = Math.cos(e.yaw), s = Math.sin(e.yaw), a = rnd(-3, 1.4), b = rnd(-2, -0.4);
+        this.confetti.add(this.confetti.flakes, p.x + c * a - s * b, 2.5, p.z + s * a + c * b, -c * 1.5, rnd(0.4, 1.4), -s * 1.5, { size: rnd(0.03, 0.06), life: rnd(1.6, 3) });
+      }
       // Diesel exhaust: a puff each stroke, black when the throttle opens.
       e.emitT -= dt;
       if (e.emitT <= 0) {
@@ -568,7 +589,7 @@
           const p = this.anchor(e, side, [-3.6, 1.6, side === 'exhaustL' ? -1.2 : 1.2]);
           const back = -1, c = Math.cos(e.yaw), s = Math.sin(e.yaw);
           this.smoke.add(p.x, p.y, p.z, c * back * 0.8 + rnd(-0.2, 0.2), 0.6 + rnd(0, 0.4), s * back * 0.8 + rnd(-0.2, 0.2),
-            { color: throttle > 0.6 ? 0x1a1816 : 0x3a3834, size: 0.25, end: 1.6 + throttle, life: rnd(0.8, 1.4), alpha: 0.18 + throttle * 0.35, drag: 1.4, gravity: -0.4, soft: true });
+            { color: v.uni ? pick([0xe89ab8, 0xc9a0e0, 0xf0b8c8]) : throttle > 0.6 ? 0x1a1816 : 0x3a3834, size: 0.25, end: 1.6 + throttle, life: rnd(0.8, 1.4), alpha: 0.18 + throttle * 0.35, drag: 1.4, gravity: -0.4, soft: true });
           if (throttle > 0.4) this.glows.add(p.x, p.y, p.z, 0, 0.2, 0, { color: 0x8a6040, size: 0.05, end: 0.01, life: 0.08, alpha: 0.5 });
         }
       }
@@ -891,6 +912,27 @@
           if (e) { e.recoil = 1; e.kick = 0.9; }
           break;
         }
+        case 'konfetti': {
+          // The horn goes off: a pink-white pop, a cone of paper, puffs of powder paint, and the same kick as the real gun.
+          this.fx.light(X, Y, Z, 0xffb0d8, 200, 0.2, true);
+          this.fx.sprite(X + dx * 1.2, Y + dy * 1.2, Z + dz * 1.2, 0xffe6f4, 1.2, 5, 0.12, 1, true);
+          if (this.confetti) this.confetti.pop(X, Y, Z, dx, dy, dz, 260, 34);
+          for (let i = 0; i < 24; i++) {
+            const k = rnd(0.1, 1);
+            this.smoke.add(X + dx * k * 3, Y + dy * k * 3, Z + dz * k * 3, dx * rnd(3, 13) + rnd(-1.4, 1.4), dy * rnd(3, 13) + rnd(-0.2, 1.3), dz * rnd(3, 13) + rnd(-1.4, 1.4),
+              { color: PARTY[i % 7], size: 0.6, end: rnd(2.6, 4), life: rnd(1.2, 2.2), alpha: 0.55, drag: 1.9, gravity: 0.1, soft: true });
+          }
+          for (let i = 0; i < 16; i++) { const a = rnd(0, TAU); this.smoke.add(X + dx * 2, 0.2, Z + dz * 2, Math.cos(a) * rnd(4, 9) + dx * 4, rnd(0.2, 0.8), Math.sin(a) * rnd(4, 9) + dz * 4, { color: 0x9a8a70, size: 0.7, end: 3.2, life: rnd(1.2, 2), alpha: 0.28, drag: 2.2, soft: true }); }
+          this.fx.quakes.push({ x: X, z: Z, k: 0.8 });
+          if (e) { e.recoil = 1; e.kick = 0.9; }
+          break;
+        }
+        case 'sprinkle': {
+          this.hue = ((this.hue || 0) + 1) % 7;
+          this.fx.sprite(X + dx * 0.3, Y + dy * 0.3, Z + dz * 0.3, PARTY[this.hue], 0.25, 0.75, 0.05, 1, true);
+          if (this.confetti && Math.random() < 0.6) this.confetti.pop(X, Y, Z, dx, dy, dz, 2, 9);
+          break;
+        }
         case 'mg':
         case 'dgun': {
           const s = ev.weapon === 'mg' ? 1 : 0.5;
@@ -920,6 +962,11 @@
       const up = ev.up ? 1 : 0;
       const nx = ev.nx || 0, nz = ev.ny || 0;
       const ny = up;
+      if (ev.weapon === 'sprinkle') {
+        this.smoke.add(X, Y, Z, nx + rnd(-0.4, 0.4), ny * 1.4 + 0.3, nz + rnd(-0.4, 0.4), { color: pick(PARTY), size: 0.12, end: 0.7, life: rnd(0.4, 0.7), alpha: 0.6, drag: 2.5, soft: true });
+        if (this.confetti) this.confetti.burst(X, Y + 0.02, Z, 3, 3);
+        return;
+      }
       if (ev.weapon === 'cannon' || ev.weapon === 'mg' || ev.weapon === 'dgun') {
         // Cannon shells kick up a fountain of dirt; on metal they spark.
         const big = ev.weapon === 'cannon' ? 1 : 0.5;
@@ -933,7 +980,26 @@
       }
     }
 
+    // A confetti shell: paper to the tops of the hangars, clouds of powder paint, streamers. Still a shell: it digs its hole.
+    party(X, Y, Z, r) {
+      this.fx.sprite(X, Y + 0.6, Z, 0xfff0fa, 2, 8, 0.16, 1, true);
+      this.fx.light(X, Y + 1, Z, 0xffa8d8, 240, 0.5);
+      this.fx.wave(X, Math.max(0.15, Y), Z, r * 1.25, 0.45, null, 0xff9ad0);
+      this.fx.wave(X, Math.max(0.2, Y), Z, r * 0.85, 0.55, null, 0x8fd8ff);
+      if (this.confetti) this.confetti.burst(X, Math.max(0.3, Y), Z, 620, 17);
+      for (let i = 0; i < 44; i++) {
+        const a = (i / 44) * TAU * 3, s = r * rnd(0.5, 1.7), u = rnd(0.1, 1);
+        this.smoke.add(X + rnd(-0.5, 0.5), Math.max(0.3, Y) + rnd(0, 0.6), Z + rnd(-0.5, 0.5), Math.cos(a) * s * (1 - u * 0.5), u * r * 1.3, Math.sin(a) * s * (1 - u * 0.5),
+          { color: PARTY[i % 7], size: 0.9, end: rnd(3.2, 5.2), life: rnd(1.6, 3.2), alpha: 0.62, drag: 1.9, gravity: 0.5, soft: true });
+      }
+      for (let i = 0; i < 30; i++) { const a = rnd(0, TAU), u = rnd(0.1, 1), s = r * rnd(1.5, 3.5); this.sparks.add(X, Y + 0.2, Z, Math.cos(a) * s, u * s, Math.sin(a) * s, { color: PARTY[i % 7], life: rnd(0.4, 1), len: 0.035 }); }
+      if (Y < 3) for (let i = 0; i < 16; i++) { const a = rnd(0, TAU), s = r * rnd(1.1, 2); this.smoke.add(X, 0.3, Z, Math.cos(a) * s, rnd(0.2, 0.8), Math.sin(a) * s, { color: 0x8a7a62, size: 0.9, end: 3.4, life: rnd(1.3, 2.4), alpha: 0.3, drag: 2.2, soft: true }); }
+      if (Y < 3) this.fx.decal(X, 0, Z, 0, 1, 0, r * 0.7, true);
+      this.fx.quakes.push({ x: X, z: Z, k: 1.1 });
+    }
+
     blast(X, Y, Z, r, weapon) {
+      if (weapon === 'konfetti') { this.party(X, Y, Z, r); return; }
       // The game's own explosion, sized up, plus more fire and a heavier cloud for big warheads.
       const fxR = Math.min(r * 0.32, 4.5);
       this.fx.explosion(X, Math.max(0.2, Y), Z, fxR, false);
@@ -971,6 +1037,8 @@
         for (let i = 0; i < 60; i++) this.glows.add(X + rnd(-0.6, 0.6), Y + 2.2, Z + rnd(-0.6, 0.6), rnd(-1.5, 1.5), rnd(14, 32), rnd(-1.5, 1.5), { color: pick([0xffd080, 0xff9a30, 0xff6018]), size: rnd(1.2, 2.2), end: 0.4, life: rnd(0.4, 0.9), drag: 1.8, gravity: 6 });
         this.fx.light(X, Y + 6, Z, 0xffa040, 320, 1.2);
       }
+      const lost = this.models.get(ev.vid);
+      if (lost && lost.uni && this.confetti) this.confetti.burst(X, Y + 2.4, Z, 900, 20);
       // Bits flung off, trailing smoke.
       for (let i = 0; i < 14; i++) {
         const a = rnd(0, TAU), s = rnd(6, 16);
@@ -1034,7 +1102,8 @@
 
     smokeLaunch(game, ev) {
       // Grenades arc out from the turret dischargers and burst into a wall of white.
-      const M = RH.M;
+      const M = RH.M, lit = this.models.get(ev.vid);
+      if (lit && lit.uni && this.confetti) for (let i = 0; i < 6; i++) { const a = (ev.a || 0) + (i - 2.5) * 0.3; this.confetti.pop(ev.x * M + Math.cos(a) * 1.6, 2.6, ev.y * M + Math.sin(a) * 1.6, Math.cos(a) * 0.8, 0.6, Math.sin(a) * 0.8, 34, 13); }
       for (let i = 0; i < 8; i++) {
         const a = (ev.a || 0) + (i - 3.5) * 0.18;
         this.sparks.add(ev.x * M, 2.6, ev.y * M, Math.cos(a) * 9, 5, Math.sin(a) * 9, { color: 0xffd090, life: 0.6, len: 0.05, gravity: 9 });
@@ -1064,20 +1133,27 @@
         const X = o.x * M, Y = o.z * M, Z = o.y * M;
         const sp = Math.hypot(o.vx, o.vy, o.vz) || 1;
         const dx = o.vx / sp, dy = o.vz / sp, dz = o.vy / sp;
-        if (o.type === 'shell' || o.type === 'mg' || o.type === 'cannon' || o.type === 'dgun') {
+        const uni = o.type === 'konfetti' || o.type === 'sprinkle';
+        if (o.type === 'shell' || o.type === 'mg' || o.type === 'cannon' || o.type === 'dgun' || uni) {
           if (tracer >= this.tracerPool.length) continue;
           const m = this.tracerPool[tracer++];
           // The streak trails the round by a frame or two of travel, clipped near the muzzle.
           const travelled = Math.hypot(o.x - o.ox, o.y - o.oy, o.z - o.oz) * M;
-          const len = Math.min(travelled, o.type === 'shell' ? 9 : o.type === 'cannon' ? 14 : 5);
+          const len = Math.min(travelled, o.type === 'shell' ? 9 : o.type === 'konfetti' ? 7 : o.type === 'cannon' ? 14 : 5);
           if (len < 0.05) { m.visible = false; continue; }
           m.position.set(X - dx * len / 2, Y - dy * len / 2, Z - dz * len / 2);
           m.lookAt(X, Y, Z);
-          const w = o.type === 'shell' ? 0.14 : o.type === 'cannon' ? 0.07 : 0.045;
+          const w = o.type === 'shell' ? 0.14 : o.type === 'konfetti' ? 0.2 : o.type === 'cannon' ? 0.07 : 0.045;
           m.scale.set(w, w, len);
-          m.material.color.setHex(o.type === 'shell' ? 0xffd090 : o.type === 'cannon' ? 0xffb060 : 0xff9040);
+          m.material.color.setHex(uni ? PARTY[(o.type === 'sprinkle' ? o.id : Math.floor(this.time * 40) + o.id) % 7] : o.type === 'shell' ? 0xffd090 : o.type === 'cannon' ? 0xffb060 : 0xff9040);
           m.material.opacity = o.type === 'mg' || o.type === 'dgun' ? (o.id % 3 === 0 ? 1 : 0.25) : 1;
           m.visible = true;
+          if (o.type === 'konfetti') {
+            // It leaks on the way: a line of paper left hanging, one colour after another.
+            const n = Math.min(4, dt * 220);
+            for (let i = 0; i < n && this.confetti; i++) { const q = -Math.random() * sp * M * dt; this.confetti.add(this.confetti.flakes, X + dx * q, Y + dy * q, Z + dz * q, dx * 7 + rnd(-1, 1), dy * 7 + rnd(-0.5, 1.4), dz * 7 + rnd(-1, 1), { life: rnd(2, 3.6) }); }
+            this.smoke.add(X, Y, Z, 0, 0.1, 0, { color: PARTY[Math.floor(this.time * 40) % 7], size: 0.25, end: 0.8, life: 0.6, alpha: 0.4, drag: 1, soft: true });
+          }
           if (o.type === 'shell' && Math.random() < dt * 60) this.smoke.add(X, Y, Z, 0, 0.1, 0, { color: 0xb0aaa0, size: 0.2, end: 0.6, life: 0.5, alpha: 0.18, drag: 1, soft: true });
           continue;
         }

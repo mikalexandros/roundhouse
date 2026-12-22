@@ -1440,7 +1440,8 @@
     halo.position.y = 0.7;
     halo.scale.set(1.2, 1.2, 1);
     root.add(halo);
-    const tag = label(kit, LABEL[item], hue || '#f1e8cc');
+    // Stay Connected goes without a name over it: the eyes say enough.
+    const tag = item === 'stay' ? new THREE.Group() : label(kit, LABEL[item], hue || '#f1e8cc');
     tag.position.y = 1.28;
     root.add(tag);
     return { root, ring, ringMat, fill, spin, halo, tag };
