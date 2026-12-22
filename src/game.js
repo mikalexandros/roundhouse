@@ -5,6 +5,7 @@
   // Versions: a big update moves the first number, a feature the second, a fix the third.
   // Each entry: version, a short title, then a few very short lines. Newest first.
   RH.CHANGELOG = [
+    ['6.3', 'Jets that listen', ['Jets fly where you point, at once: small corrections no longer roll you over, turns are quicker and stop where you aim', 'The camera follows your mouse without delay and stays inside the hangar', 'Easier take-offs, landings and pulling out of a dive. Let go of the power in the air and the air brake comes out', 'Your own jet flies much smoother in online games', 'The Red Comet is lighter to draw, and one slow computer no longer puts the whole online match in slow motion', 'Bots fly round the statue']],
     ['6.2', 'Loot that thinks', ['Every match picks its own arsenal: ten to fourteen things that go together, and other ones than last time', 'Now and then something turns up that is not in it', 'Guns no longer stay on fixed spots. Used up on both sides, they move on to somewhere else', 'They lie where they make sense: rifles at a long view, shotguns in tight corners, plain guns near where you come in, the strong ones where it is dangerous', 'New guns come quicker when the map is empty or full of players, and what nobody wants moves on', 'Both sides always get the same, at the same moment', 'The burst rifle no longer looks cut open when you aim it']],
     ['6.1', 'Three new guns & a calmer Plumb', ['New: the revolver (common). Six heavy shots, three to the body, and every one shoves you back the way you came. Shoot the floor in a jump to go higher', 'New: the burst rifle (uncommon). One click, three rounds', 'New: the crossbow (uncommon). One quiet bolt that falls a little on the way: a head is enough, and no map shows who shot. Bolts stay in the wall', 'Each comes in two makes that look different and play the same', 'Plumb has a new look: plain pale stone, an evening sky, one line of light to say which way is down, fewer walls and guns in the way', 'Fix: the lifts on Plumb. Step in from any side and you are carried up in the middle, turned over once and set down. No more bouncing or flipping at the edge', 'Bots find their way back down']],
     ['6.0', 'New fighters & a much faster game', ['All three fighters modelled again from nothing: new faces, hands, boots and clothes with real folds, seams, straps and buckles. The same outfits as before', 'New walk, run, sidestep, crouch and crawl: feet stay where they are put down and knees bend like knees', 'Your own hands and sleeves are now the real ones of your fighter, and they really hold the gun. While swimming the hand opens', 'The game draws far less for the same picture, so it runs a lot smoother, most of all on the Army base', 'Maps load faster, and going back to a map you already played is much quicker', 'Online: far lighter for the host when bots play along, and a slow computer is no longer thrown out of a room for a short freeze']],
@@ -1325,10 +1326,13 @@
         events.push(...guest.events);
         guest.events.length = 0;
       } else if (running && real > 0) {
-        const steps = Math.max(1, Math.ceil(real / STEP - 0.05));
-        const dt = real / steps;
+        // Hosting, the match belongs to everyone: a host whose picture stutters still plays it at full speed
+        // (else a few heavy frames there are slow motion for all of them).
+        const run = mode === 'host' ? Math.min(0.15, elapsed) : real;
+        const steps = Math.max(1, Math.ceil(run / STEP - 0.05));
+        const dt = run / steps;
         // The part of a stall the match does not make up for has gone by at the guests: they may still use it.
-        if (elapsed > real) for (const id in remote.by) remote.by[id].credit = Math.min(CREDIT, remote.by[id].credit + elapsed - real);
+        if (elapsed > run) for (const id in remote.by) remote.by[id].credit = Math.min(CREDIT, remote.by[id].credit + elapsed - run);
         for (let i = 0; i < steps && !game.over; i++) {
           if (screen === 'play') humanInput(0, dt);
           else if (mode === 'host') quietInput(game.players[0].input);
@@ -1346,7 +1350,7 @@
       if (game.over && mode === 'attract') newGame('attract');
       if (mode === 'host' && link) {
         if (events.length) link.send({ t: 'ev', e: events }, true);
-        sendT += real;
+        sendT += Math.min(0.15, elapsed);
         if (sendT >= 1 / 30) { sendT = Math.min(sendT - 1 / 30, 1 / 30); hostSnapshot(); }
       }
       if (game.over && (screen === 'play' || (online() && screen === 'pause'))) {

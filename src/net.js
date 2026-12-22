@@ -309,7 +309,8 @@
   // 8: the Beerput and the second makes of the guns.
   // 9: the lightning cloud and the Leader's new moves.
   // 10: the new walk, which the leg hitboxes follow.
-  const LOBBY_VERSION = 10;
+  // 11: the new way the jets fly, which a guest works out for itself.
+  const LOBBY_VERSION = 11;
 
   let sbLoading = null;
   function loadSupabase() {

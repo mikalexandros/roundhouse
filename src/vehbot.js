@@ -367,6 +367,15 @@
       const h = game.raycast3(v.x, v.y, v.z + 60, v.x + v.f[0] * 2600, v.y + v.f[1] * 2600, v.z + 60 + Math.max(0, v.f[2]) * 2600);
       if (h && h.o) { aim = Math.atan2(v.f[1], v.f[0]); pitch = 0.7; st.extend = 1.5; boom = false; }
     }
+    // Higher up too, something tall may stand in the way (the statue, a tower), ahead or where it is about to turn:
+    // round it, by the side it is less on, and no turning in while it is there.
+    if (!st.low && v.z < 2600 && v.boomT <= 0) {
+      const look = (a, far) => { const c = Math.max(0.3, Math.sqrt(1 - v.f[2] * v.f[2])), h = game.raycast3(v.x, v.y, v.z + 60, v.x + Math.cos(a) * c * far, v.y + Math.sin(a) * c * far, v.z + 60 + v.f[2] * far); return h && h.o; };
+      const turn = RH.wrapAngle(aim - v.yaw), ahead = look(v.yaw, 900 + sp * 0.9);
+      const o = ahead || (Math.abs(turn) > 0.15 && (look(v.yaw + RH.clamp(turn, -0.45, 0.45), 1900) || look(v.yaw + RH.clamp(turn, -1, 1), 1700)));
+      if (o) { st.dodge = ahead ? 0.6 : 0.25; st.dodgeA = v.yaw + (RH.wrapAngle(Math.atan2(o.y - v.y, o.x - v.x) - v.yaw) > 0 ? -1 : 1) * (ahead ? 0.9 : 0.15); }
+    }
+    if (st.dodge > 0) { st.dodge -= dt; aim = st.dodgeA; pitch = Math.max(pitch, 0.35); boom = false; }
     // Something coming: flares and a hard turn.
     let incoming = false;
     for (const o of game.ord || []) if (o.type === 'aam' && o.target && o.target.kind === 'veh' && o.target.ref === v.id) incoming = true;

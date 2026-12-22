@@ -22,8 +22,10 @@
     const attr = (name, array, n) => { const a = new THREE.BufferAttribute(array, n); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(name, a); return a; };
     const attrs = [attr('position', pos, 3), attr('pcolor', col, 3), attr('psize', size, 1), attr('palpha', alpha, 1), attr('prot', rot, 1)];
     const material = new THREE.ShaderMaterial({
-      uniforms: { map: { value: map }, scale: { value: 600 }, tint: { value: tint || 1 } },
-      vertexShader: 'attribute vec3 pcolor; attribute float psize; attribute float palpha; attribute float prot; uniform float scale; uniform float tint; varying vec3 vc; varying float va; varying vec2 vr; void main(){ vc = pcolor * tint; va = palpha; vr = vec2(cos(prot), sin(prot)); vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = min(420.0, psize * scale / max(0.15, -mv.z)); }',
+      uniforms: { map: { value: map }, scale: { value: 600 }, tint: { value: tint || 1 }, near: { value: 0 } },
+      vertexShader: 'attribute vec3 pcolor; attribute float psize; attribute float palpha; attribute float prot; uniform float scale; uniform float near; uniform float tint; varying vec3 vc; varying float va; varying vec2 vr; void main(){ vc = pcolor * tint; va = palpha; vr = vec2(cos(prot), sin(prot)); vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = min(420.0, psize * scale / max(0.15, -mv.z)); ' +
+        // Too thin for the pixels to keep any of it (below): not drawn at all. A cloud is at its largest just then.
+        'if (near > 0.0) va *= smoothstep(0.15, 1.0, -mv.z / (near * psize + 0.3)); if (va < 0.01) { gl_PointSize = 0.0; gl_Position = vec4(2.0, 2.0, 2.0, 1.0); } }',
       fragmentShader: 'uniform sampler2D map; varying vec3 vc; varying float va; varying vec2 vr; void main(){ vec2 c = gl_PointCoord - 0.5; c = vec2(c.x * vr.x - c.y * vr.y, c.x * vr.y + c.y * vr.x) + 0.5; float a = texture2D(map, c).a * va; if (a < 0.01) discard; gl_FragColor = vec4(vc, a); }',
       transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
     });

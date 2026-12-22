@@ -6659,66 +6659,115 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   };
 
   // ---- Jet -----------------------------------------------------------------------------------------
+  // The pilot points, the jet flies there. One rule for every direction, with nothing in it that switches over: the
+  // nose is turned straight towards the point aimed at (as fast as the pull allows, slowing as it gets there), and
+  // the wings bank by how far off to the side that point is, so that the pull is what carries the nose round.
+  const FLY = {
+    k: 6, ease: 16,           // nose: turn rate per radian off, and how fast the rates follow
+    kr: 5.5, easeR: 13,       // the same for the bank
+    level: 0.13,              // radians off to the side that make a 45 degree bank (less: steeper sooner)
+    yaw: 0.5, push: 0.7,      // rudder (rad/s), and how much of the pull there is the other way
+    lever: 1.1, brake: 520,   // throttle lever per second; the air brake (idle in the air), units/s/s
+  };
   P.stepJet = function (v, inp, p, dt) {
     const k = specOf(v), box = this.airBox;
     const [fwd, side] = fwdSide(inp);
     // Throttle: W and S move the lever; held at the top it lights the afterburner.
     if (inp) {
-      v.throttle = RH.clamp(v.throttle + fwd * dt * 0.7, 0, 1);
-      v.burner = RH.clamp(v.burner + (fwd > 0.5 && v.throttle >= 1 ? dt * 3 : -dt * 2), 0, 1);
+      v.throttle = RH.clamp(v.throttle + fwd * dt * FLY.lever, 0, 1);
+      v.burner = RH.clamp(v.burner + (fwd > 0.5 && v.throttle >= 1 ? dt * 4 : -dt * 2.5), 0, 1);
     } else { v.throttle = Math.max(0, v.throttle - dt * 0.4); v.burner = 0; }
     const brake = !!inp && fwd < -0.5 && v.throttle <= 0.02;
+
+    const s = v.speed;
+    const lift = RH.clamp((s / k.stall) * (s / k.stall), 0, 1);
+    const auth = RH.clamp((s - 450) / 1100, 0.12, 1);
+    const ROLL = k.roll * auth, PITCH = Math.min(1.35, (9 * G) / Math.max(400, s)) * auth, YAW = FLY.yaw * auth;
 
     // Where the pilot wants the nose: the eyes (mouse-aim), steered back in near the edge of the air.
     let D = inp ? dirOf(inp.aim, RH.clamp(inp.pitch, -1.5, 1.5)) : [v.f[0], v.f[1], Math.min(v.f[2], 0.05)];
     if (!inp && !v.ground) D = norm([v.f[0], v.f[1], 0.12]);
-    const edgeX = Math.abs(v.x) - (box.hw - 2600), edgeY = Math.abs(v.y) - (box.hh - 2600);
+    // (A fast one flying straight at the edge needs more room to come round, so for it the turn begins sooner.)
+    const R = s / Math.max(0.2, PITCH), wide = Math.max(0, R * 1.5 - 1700);
+    const edgeX = Math.abs(v.x) - (box.hw - 2600) + wide * Math.max(0, v.f[0] * Math.sign(v.x));
+    const edgeY = Math.abs(v.y) - (box.hh - 2600) + wide * Math.max(0, v.f[1] * Math.sign(v.y));
     v.out = Math.max(0, Math.max(edgeX, edgeY) / 1600);
     if (v.out > 0) {
-      const home = norm([-v.x, -v.y, 0]);
-      const k2 = Math.min(1, v.out * 1.4);
-      D = norm([D[0] * (1 - k2) + home[0] * k2, D[1] * (1 - k2) + home[1] * k2, D[2] * (1 - k2) + 0.05 * k2]);
+      // Turned by degrees from where the pilot looks to the way home; looking straight away from it, round by the
+      // side the nose is already on.
+      const k2 = Math.min(1, v.out * 2.5), look = Math.atan2(D[1], D[0]), q = Math.asin(RH.clamp(D[2], -1, 1)) * (1 - k2) + 0.05 * k2;
+      let da = RH.wrapAngle(Math.atan2(-v.y, -v.x) - look);
+      if (Math.abs(da) > 2.4 && da * RH.wrapAngle(Math.atan2(v.f[1], v.f[0]) - look) < 0) da -= Math.sign(da) * 2 * Math.PI;
+      D = dirOf(look + da * k2, q);
     }
     if (v.z > box.top - 500) D = norm([D[0], D[1], Math.min(D[2], -0.2 * (v.z - (box.top - 500)) / 500)]);
-    // Low over the ground with the wheels up, the nose is not allowed into the dirt.
-    if (!v.ground && v.z < 260 && D[2] < 0 && v.vz < 0) D = norm([D[0], D[1], D[2] * RH.clamp(v.z / 260, 0, 1)]);
-    // Landing assist: low, slow-ish and sinking gently with the gear out, it rolls the wings level
-    // and flares the nose a touch so a sensible approach ends on the wheels, not in a fireball.
-    v.landAssist = !v.ground && v.z < 220 && v.gear > 0.5 && v.vz < 40 && v.speed < 2400 ? RH.clamp(1 - v.z / 220, 0, 1) : 0;
+    // The ground: never a steeper dive than can still be pulled out of from this height. With the wheels out and
+    // slow enough a sink is left over that eases off with the height, so aiming at the runway lands on it, gently;
+    // and the last of it the wings are held level (landAssist).
+    v.landAssist = !v.ground && v.z < 220 && v.gear > 0.5 && v.vz < 40 && s < 2400 ? RH.clamp(1 - v.z / 220, 0, 1) : 0;
+    let sunk = 0; // 0..1: the nose is below what the height allows
+    if (inp && !v.ground && Math.min(D[2], v.f[2]) < 0.1) {
+      const room = Math.max(0, v.z - 50 + Math.min(0, v.vz) * 0.12), c1 = RH.clamp(1 - room / (R * 1.35), 0, 1);
+      let low = -Math.sqrt(1 - c1 * c1);
+      if (v.gear > 0.6 && s < 2400) low = Math.min(low, RH.clamp(((1 - lift) * 640 - 60 - Math.max(0, v.z) * 1.1) / Math.max(700, s), -0.19, 0.1));
+      // Under power it does not skim along on its wheels: a little up, until there is some air underneath.
+      if (v.throttle > 0.7 && v.z < 200) low = Math.max(low, 0.12 * (1 - v.z / 200));
+      if (D[2] < low) {
+        const h = RH.hypot(D[0], D[1]), c = Math.sqrt(1 - low * low);
+        const q = h > 1e-3 ? [D[0] / h, D[1] / h] : norm([v.f[0], v.f[1], 0]);
+        D = [q[0] * c, q[1] * c, low];
+      }
+      sunk = RH.clamp((low - 0.02 - v.f[2]) * 6, 0, 1);
+    }
+    // A long way round is flown as a level turn: the shortest way to a point behind may well lead under the horizon.
+    // Never more than a good way round at a time, then; and up before round while too low.
+    const flat = RH.hypot(v.f[0], v.f[1]), hd = RH.hypot(D[0], D[1]);
+    if (!v.ground && flat > 0.3 && hd > 1e-3) {
+      const yaw = Math.atan2(v.f[1], v.f[0]), da = RH.wrapAngle(Math.atan2(D[1], D[0]) - yaw);
+      const most = (1 + (Math.PI - 1) * RH.clamp((0.6 - flat) / 0.3, 0, 1)) * (1 - 0.85 * sunk);
+      if (Math.abs(da) > most) { const a = yaw + Math.sign(da) * most; D = [Math.cos(a) * hd, Math.sin(a) * hd, D[2]]; }
+    }
 
     const df = dot(D, v.f), dr = dot(D, v.r), du = dot(D, v.u);
-    const off = Math.acos(RH.clamp(df, -1, 1));
-    const s = v.speed;
-    const lift = RH.clamp((s / k.stall) * (s / k.stall), 0, 1);
-    const auth = RH.clamp((s - 450) / 1100, 0.12, 1);
-    const ROLL = k.roll, PITCH = Math.min(1.35, (9 * G) / Math.max(400, s)), YAW = 0.32;
+    const off = Math.acos(RH.clamp(df, -1, 1)), across = Math.sqrt(dr * dr + du * du);
 
-    let rollCmd = 0, pitchCmd = 0, yawCmd = 0;
+    let rollCmd = 0, pitchCmd = 0, yawCmd = 0, ease = 1 - Math.exp(-dt * FLY.ease);
     if (!v.ground) {
-      // Bank so the target lies "up", pull towards it; small corrections push the nose without rolling.
-      const push = du < 0 && off < 0.4;
-      const rollTo = push ? Math.atan2(-dr, -du) : Math.atan2(dr, du);
-      const level = Math.atan2(v.r[2], v.u[2]);
-      const w = RH.clamp((off - 0.03) / 0.12, 0, 1);
-      rollCmd = side ? side : RH.clamp((rollTo * w + level * (1 - w)) * 2.2, -1, 1);
-      pitchCmd = RH.clamp(du * 6, -0.45, 1);
-      if (v.landAssist > 0) {
-        rollCmd = RH.clamp(rollCmd * (1 - v.landAssist) + level * 2.4 * v.landAssist, -1, 1);
-        const pitchNow = Math.asin(RH.clamp(v.f[2], -1, 1));
-        if (pitchNow < 0.04) pitchCmd = Math.max(pitchCmd, RH.clamp((0.06 - pitchNow) * 8, 0, 0.6) * v.landAssist);
-      }
-      if (df < 0.25 && !push) pitchCmd = Math.max(pitchCmd, RH.clamp(du / Math.max(0.15, Math.hypot(dr, du)), 0, 1));
-      yawCmd = RH.clamp(dr * 5, -1, 1);
+      // How far off, split along the wings (er) and the canopy (eu). (Dead astern: round by the right.)
+      const er = across > 1e-4 ? (dr / across) * off : df < 0 ? off : 0, eu = across > 1e-4 ? (du / across) * off : 0;
+      pitchCmd = RH.clamp((eu * FLY.k) / PITCH, -FLY.push, 1);
+      // (With the pull at its limit the rudder gives way in step, or the nose would leave the straight way there.)
+      const slack = Math.min(1, PITCH / Math.max(1e-6, Math.abs(eu) * FLY.k));
+      yawCmd = RH.clamp((er * FLY.k * slack) / YAW, -1, 1);
+      // The bank: the wings' top is turned towards where the nose has to go, and towards the sky. The sky counts
+      // for little once the turn is a big one, and for nothing when flying straight up or down.
+      // upR, upU: the world's up, seen from the seat. side, rise: the way still to go, level and upwards.
+      const upR = v.r[2], upU = v.u[2], cosP = RH.hypot(upR, upU);
+      const nr = cosP > 1e-3 ? upR / cosP : 0, nu = cosP > 1e-3 ? upU / cosP : 1;
+      const lat = er * nu - eu * nr;
+      let rise = er * nr + eu * nu;
+      // Straight down is pushed, not rolled over for; down and well to the side is rolled into.
+      if (rise < 0) rise *= Math.abs(lat) / (Math.abs(lat) - rise + 1e-6);
+      const up = FLY.level * cosP + rise;
+      const Lr = lat * nu + up * nr, Lu = -lat * nr + up * nu, L = RH.hypot(Lr, Lu);
+      const bank = L > 1e-5 ? Math.atan2(Lr, Lu) * RH.clamp(L / 0.05, 0, 1) : 0;
+      let auto = RH.clamp((bank * FLY.kr) / Math.max(0.3, ROLL), -1, 1);
+      if (v.landAssist > 0) auto = RH.clamp(auto * (1 - v.landAssist) + Math.atan2(upR, upU) * 2.4 * v.landAssist, -1, 1);
+      // A and D (or the stick) roll it by hand; the nose keeps to its point meanwhile. A stick pushed forward for
+      // the throttle is never quite straight: that much to the side is let go by.
+      const hand = RH.clamp((Math.abs(side) - 0.3) / 0.35, 0, 1);
+      rollCmd = auto * (1 - hand) + side * hand;
     } else {
-      // On the wheels: steer the nose wheel, rotate at take-off speed.
+      // On the wheels: steer the nose wheel, rotate at take-off speed (by itself at full power, once well past it).
       yawCmd = RH.clamp(side + dr * 3, -1, 1);
       pitchCmd = s > k.rotate && du > 0.03 ? RH.clamp(du * 5, 0, 1) : 0;
+      if (inp && s > k.rotate * 1.12 && v.throttle > 0.7 && v.f[2] < 0.12) pitchCmd = Math.max(pitchCmd, 0.45);
+      ease = 1 - Math.exp(-dt * 9);
     }
     // Rates ease in like real controls.
-    const ease = 1 - Math.exp(-dt * 9);
-    v.rollRate += (rollCmd * ROLL * auth - v.rollRate) * ease;
-    v.pitchRate += (pitchCmd * PITCH * auth - v.pitchRate) * ease;
-    v.yawRate += (yawCmd * (v.ground ? 0.75 * RH.clamp(1 - s / 2200, 0.25, 1) : YAW * auth) - v.yawRate) * ease;
+    v.rollRate += (rollCmd * ROLL - v.rollRate) * (v.ground ? ease : 1 - Math.exp(-dt * FLY.easeR));
+    v.pitchRate += (pitchCmd * PITCH - v.pitchRate) * ease;
+    v.yawRate += (yawCmd * (v.ground ? 0.75 * RH.clamp(1 - s / 2200, 0.25, 1) : YAW) - v.yawRate) * ease;
     v.ail = RH.clamp(rollCmd, -1, 1); v.elev = RH.clamp(pitchCmd, -1, 1); v.rud = RH.clamp(yawCmd, -1, 1);
 
     if (v.ground) {
@@ -6747,7 +6796,8 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     if (k.boom) this.cometStep(v, p, inp, k.boom, dt);
     const thrust = (v.throttle * 700) * (1 + v.burner * 0.95) * k.thrust;
     const drag = 1.22e-4 * k.drag * s * s + 0.12 * Math.abs(v.pitchRate) * s * (v.ground ? 0 : 1);
-    const roll = v.ground ? 18 + (brake ? 760 : 0) : 0;
+    // (The air brake lets go before it could bring on a stall.)
+    const roll = v.ground ? 18 + (brake ? 760 : 0) : inp && v.throttle <= 0.02 ? FLY.brake * RH.clamp((s - k.stall * 1.25) / 500, 0, 1) : 0;
     v.speed = Math.max(0, s + (thrust - drag - G * v.f[2] - roll) * dt);
     // In the burst nothing holds it back; afterwards the drag alone brings it down to its own top speed again.
     if (v.boomT > 0) v.speed = Math.max(s, s + (k.boom.vmax - s) * (1 - Math.exp(-dt * 5)));
@@ -6774,7 +6824,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     } else if (v.z <= 0) {
       // Touchdown: gentle, wings level, nose not down and the gear out; anything else is a crash.
       const bank = Math.abs(v.roll), pitch = Math.asin(RH.clamp(v.f[2], -1, 1));
-      if (v.vz < -480 || bank > 0.6 || pitch < -0.2 || v.gear < 0.6 || v.speed > 2700) {
+      if (v.vz < -520 || bank > 0.6 || pitch < -0.25 || v.gear < 0.6 || v.speed > 2700) {
         v.z = 0; this.jetCrash(v); return;
       }
       v.z = 0; v.ground = true; v.vz = 0;
@@ -9519,6 +9569,15 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       const h = game.raycast3(v.x, v.y, v.z + 60, v.x + v.f[0] * 2600, v.y + v.f[1] * 2600, v.z + 60 + Math.max(0, v.f[2]) * 2600);
       if (h && h.o) { aim = Math.atan2(v.f[1], v.f[0]); pitch = 0.7; st.extend = 1.5; boom = false; }
     }
+    // Higher up too, something tall may stand in the way (the statue, a tower), ahead or where it is about to turn:
+    // round it, by the side it is less on, and no turning in while it is there.
+    if (!st.low && v.z < 2600 && v.boomT <= 0) {
+      const look = (a, far) => { const c = Math.max(0.3, Math.sqrt(1 - v.f[2] * v.f[2])), h = game.raycast3(v.x, v.y, v.z + 60, v.x + Math.cos(a) * c * far, v.y + Math.sin(a) * c * far, v.z + 60 + v.f[2] * far); return h && h.o; };
+      const turn = RH.wrapAngle(aim - v.yaw), ahead = look(v.yaw, 900 + sp * 0.9);
+      const o = ahead || (Math.abs(turn) > 0.15 && (look(v.yaw + RH.clamp(turn, -0.45, 0.45), 1900) || look(v.yaw + RH.clamp(turn, -1, 1), 1700)));
+      if (o) { st.dodge = ahead ? 0.6 : 0.25; st.dodgeA = v.yaw + (RH.wrapAngle(Math.atan2(o.y - v.y, o.x - v.x) - v.yaw) > 0 ? -1 : 1) * (ahead ? 0.9 : 0.15); }
+    }
+    if (st.dodge > 0) { st.dodge -= dt; aim = st.dodgeA; pitch = Math.max(pitch, 0.35); boom = false; }
     // Something coming: flares and a hard turn.
     let incoming = false;
     for (const o of game.ord || []) if (o.type === 'aam' && o.target && o.target.kind === 'veh' && o.target.ref === v.id) incoming = true;
@@ -43593,8 +43652,10 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
     const attr = (name, array, n) => { const a = new THREE.BufferAttribute(array, n); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(name, a); return a; };
     const attrs = [attr('position', pos, 3), attr('pcolor', col, 3), attr('psize', size, 1), attr('palpha', alpha, 1), attr('prot', rot, 1)];
     const material = new THREE.ShaderMaterial({
-      uniforms: { map: { value: map }, scale: { value: 600 }, tint: { value: tint || 1 } },
-      vertexShader: 'attribute vec3 pcolor; attribute float psize; attribute float palpha; attribute float prot; uniform float scale; uniform float tint; varying vec3 vc; varying float va; varying vec2 vr; void main(){ vc = pcolor * tint; va = palpha; vr = vec2(cos(prot), sin(prot)); vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = min(420.0, psize * scale / max(0.15, -mv.z)); }',
+      uniforms: { map: { value: map }, scale: { value: 600 }, tint: { value: tint || 1 }, near: { value: 0 } },
+      vertexShader: 'attribute vec3 pcolor; attribute float psize; attribute float palpha; attribute float prot; uniform float scale; uniform float near; uniform float tint; varying vec3 vc; varying float va; varying vec2 vr; void main(){ vc = pcolor * tint; va = palpha; vr = vec2(cos(prot), sin(prot)); vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = min(420.0, psize * scale / max(0.15, -mv.z)); ' +
+        // Too thin for the pixels to keep any of it (below): not drawn at all. A cloud is at its largest just then.
+        'if (near > 0.0) va *= smoothstep(0.15, 1.0, -mv.z / (near * psize + 0.3)); if (va < 0.01) { gl_PointSize = 0.0; gl_Position = vec4(2.0, 2.0, 2.0, 1.0); } }',
       fragmentShader: 'uniform sampler2D map; varying vec3 vc; varying float va; varying vec2 vr; void main(){ vec2 c = gl_PointCoord - 0.5; c = vec2(c.x * vr.x - c.y * vr.y, c.x * vr.y + c.y * vr.x) + 0.5; float a = texture2D(map, c).a * va; if (a < 0.01) discard; gl_FragColor = vec4(vc, a); }',
       transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
     });
@@ -50903,6 +50964,9 @@ void main() {
       const soft = kit.texture(RH.art.puff(false));
       this.glows = RH.fxParticles(THREE, 2600, true, soft);
       this.smoke = RH.fxParticles(THREE, 4200, false, kit.texture(RH.art.smoke()), scene.userData.smokeLight || 1);
+      // A puff the eye is all but inside of thins away: it would only be a flat patch over the whole screen, and dozens
+      // of those on top of each other are more than most graphics cards can lay down in a frame.
+      this.smoke.material.uniforms.near.value = 0.8;
       this.sparks = RH.fxStreaks(THREE, 600);
       scene.add(this.smoke.points, this.glows.points, this.sparks.lines);
 
@@ -51191,7 +51255,7 @@ void main() {
       e.rud = follow(e.rud || 0, v.rud || 0, 14, dt);
       e.throttle = follow(e.throttle || 0, v.throttle || 0, 4, dt);
       e.burnerV = follow(e.burnerV || 0, v.burner || 0, 6, dt);
-      e.brake = follow(e.brake || 0, v.ground && v.throttle < 0.05 && v.speed > 200 ? 1 : 0, 4, dt);
+      e.brake = follow(e.brake || 0, v.driver >= 0 && v.throttle < 0.03 && v.speed > (v.ground ? 200 : 1400) ? 1 : 0, 4, dt);
       e.model.update({
         gear: e.gear, aileron: e.ail, elevator: e.elev, rudder: e.rud, flaps: e.flapT, airbrake: e.brake, throttle: e.throttle, burner: e.burnerV,
         canopy: e.canopy, wheel: e.wheel, missiles: v.missiles, bombs: v.bombs, time: this.time, dmg: 1 - v.hp / v.maxHp, dead: e.dead, pilot: v.driver >= 0,
@@ -51415,11 +51479,15 @@ void main() {
       e.quakeT = (e.quakeT || 0) - dt;
       if (e.quakeT <= 0) { e.quakeT = 0.05; this.fx.quakes.push({ x, z, k: 0.8 + near }); }
       const fl = Math.hypot(F.x, F.z) || 1, rx = -F.z / fl, rz = F.x / fl;
-      const count = Math.min(14, Math.ceil(dt * 420 * (0.4 + near * 0.6)));
+      // (Half as many as it takes to look thick, each half as dense again: the same wall for half the drawing. Counted
+      // over time, so a fast screen does not throw up more of it than a slow one.)
+      e.dust = Math.min(8, (e.dust || 0) + dt * 200 * (0.4 + near * 0.6));
+      const count = Math.floor(e.dust);
+      e.dust -= count;
       for (let i = 0; i < count; i++) {
-        const s = i % 2 ? 1 : -1, back = Math.random() * Math.hypot(vx, vz) * dt, out = rnd(1, 3) + h * 0.35;
+        const s = (e.dustS = -(e.dustS || 1)), back = Math.random() * Math.hypot(vx, vz) * dt, out = rnd(1, 3) + h * 0.35;
         this.smoke.add(x - F.x / fl * back + rx * s * out, 0.25, z - F.z / fl * back + rz * s * out, rx * s * rnd(9, 17) + F.x * rnd(2, 6), rnd(1.5, 5), rz * s * rnd(9, 17) + F.z * rnd(2, 6),
-          { color: pick([0xa8946e, 0xb8a680, 0x94825e]), size: 0.9, end: rnd(4.5, 7), life: rnd(1.3, 2.6), alpha: 0.42 * (0.4 + near * 0.6), drag: 2.1, gravity: 0.6, soft: true });
+          { color: pick([0xa8946e, 0xb8a680, 0x94825e]), size: 0.9, end: rnd(4.5, 7), life: rnd(1.3, 2.6), alpha: 0.66 * (0.4 + near * 0.6), drag: 2.1, gravity: 0.6, soft: true });
       }
     }
 
@@ -52043,9 +52111,8 @@ void main() {
         // screen and the camera rolls a little with it.
         const d = dirTo(aim, RH.clamp(pitch, -1.5, 1.5));
         const speed = Math.hypot(v.vx, v.vy, v.vz);
-        s.aim = wrapFollow(s.aim, aim, 30, dt);
-        s.pitch = follow(s.pitch, pitch, 30, dt);
-        const sd = dirTo(s.aim, s.pitch);
+        // Straight on the hand's aim, place and look alike: any easing here is felt as the controls dragging.
+        const sd = d;
         // The Thunderclap: the jet leaps out ahead of the camera, which drops back, widens and shudders.
         s.boom = follow(s.boom || 0, v.boomT > 0 ? 1 : 0, v.boomT > 0 ? 7 : 2.2, dt);
         s.kick = Math.max(0, (s.kick || 0) - dt * 2.4);
@@ -52062,11 +52129,15 @@ void main() {
         pos.addScaledVector(cu, CAM.jet.up);
         if (v.ground) pos.y = Math.max(pos.y, 1.6);
         else pos.y = Math.max(pos.y, 0.6);
+        // In its hangar, or low between buildings, the camera stays on the jet's side of the wall: in at once, out slowly.
+        if (v.z < 900) {
+          const pivot = new THREE.Vector3(root.x, root.y + 3, root.z), far = pivot.distanceTo(pos), free = pivot.distanceTo(this.pullIn(game, pivot, pos)) / far;
+          s.room = first || !(s.room >= 0) || free < s.room ? free : follow(s.room, free, 2.5, dt);
+        } else s.room = follow(s.room >= 0 ? s.room : 1, 1, 2.5, dt);
+        if (s.room < 0.999) { pos.lerp(this.tmpV.set(root.x, root.y + 3, root.z), 1 - s.room); pos.y += Math.min(1, (1 - s.room) * 5) * (v.ground ? 1.3 : 0); } // (up over its own tail)
         look = pos.clone().addScaledVector(d, 200);
-        // Roll a quarter of the jet's bank into the camera.
-        const U = v.u ? new THREE.Vector3(v.u[0], v.u[2], v.u[1]) : new THREE.Vector3(0, 1, 0);
-        const bank = Math.atan2(U.dot(right), U.dot(cu));
-        s.roll = follow(s.roll, RH.clamp(bank, -1.6, 1.6) * 0.22, 6, dt);
+        // Lean with the jet's bank, by how far its canopy leans to the side: that has no jump in it when it rolls over.
+        s.roll = follow(s.roll, v.u ? 0.3 * (v.u[0] * right.x + v.u[2] * right.y + v.u[1] * right.z) : 0, 6, dt);
         up = cu.clone().applyAxisAngle(sd, -s.roll);
         // Faster = wider; afterburner pushes it wider still; high g pulls in a touch.
         fov = CAM.jet.fov + Math.min(10, speed / 400) + (v.burner || 0) * 4 + s.boom * 15;
@@ -53258,8 +53329,8 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
     g.save();
     g.lineWidth = 1;
     g.strokeStyle = g.fillStyle = color;
-    g.shadowColor = color;
-    g.shadowBlur = s.boomBeat > 0 ? 4 + 22 * s.boomBeat : 4;
+    // (A flash on top of the soft glow everything here has, see glowing.)
+    if (s.boomBeat > 0) { g.shadowColor = color; g.shadowBlur = 22 * s.boomBeat; }
     for (let i = 0; i < n; i++) {
       const a = RH.clamp(k * n - i, 0, 1), px = x + i * (cw + gap);
       // Raked cells, like the slash on its fin.
@@ -53278,6 +53349,24 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
     g.restore();
   }
 
+  // The soft light round the lines and letters of the display: each is first drawn wider and faint. (As canvas shadows
+  // it was a hundred separate blurs a frame, dear on the graphics cards that can least spare it.)
+  function glowing(g, on) {
+    if (!on) { delete g.stroke; delete g.strokeRect; delete g.fillText; return; }
+    const pen = Object.getPrototypeOf(g), wide = (draw, w) => {
+      const lw = g.lineWidth, a = g.globalAlpha;
+      g.lineWidth = lw + w; g.globalAlpha = a * 0.2; draw();
+      g.lineWidth = lw; g.globalAlpha = a;
+    };
+    g.stroke = () => { wide(() => pen.stroke.call(g), 4); pen.stroke.call(g); };
+    g.strokeRect = (x, y, w, h) => { wide(() => pen.strokeRect.call(g, x, y, w, h), 4); pen.strokeRect.call(g, x, y, w, h); };
+    g.fillText = (t, x, y) => {
+      const st = g.strokeStyle;
+      g.lineJoin = 'round'; g.strokeStyle = g.fillStyle; wide(() => pen.strokeText.call(g, t, x, y), 2.5); g.strokeStyle = st;
+      pen.fillText.call(g, t, x, y);
+    };
+  }
+
   // Jet: a green head-up display.
   DRAW.jet = function (c) {
     const { g, W, H, v, game, s } = c;
@@ -53285,8 +53374,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
     const cx = W / 2, cy = H / 2;
     const col = GREEN;
     g.save();
-    g.shadowColor = 'rgba(80,255,140,.6)';
-    g.shadowBlur = 4;
+    glowing(g, true);
     g.strokeStyle = col;
     g.fillStyle = col;
     g.lineWidth = 1.6;
@@ -53425,6 +53513,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
 
     // Targets: boxes round enemy machines and people, range in metres; lead pipper for the gun.
     const cannon = RH.ORD.cannon.speed;
+    g.strokeStyle = g.fillStyle = col;
     for (const t of foes(c)) {
       const p = project(c, t.x, t.y, t.z);
       if (!p) continue;
@@ -53492,6 +53581,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
       }
     }
     g.restore();
+    glowing(g, false);
 
     // Warnings: missile in the air at you, stall, ground, leaving the area.
     const flash = Math.floor(s.blink * 4) % 2 === 0;
@@ -60875,7 +60965,8 @@ void main() {
   // 8: the Beerput and the second makes of the guns.
   // 9: the lightning cloud and the Leader's new moves.
   // 10: the new walk, which the leg hitboxes follow.
-  const LOBBY_VERSION = 10;
+  // 11: the new way the jets fly, which a guest works out for itself.
+  const LOBBY_VERSION = 11;
 
   let sbLoading = null;
   function loadSupabase() {
@@ -62178,6 +62269,7 @@ html.touchui .pane .slots div b { top: 9px; }
   // Versions: a big update moves the first number, a feature the second, a fix the third.
   // Each entry: version, a short title, then a few very short lines. Newest first.
   RH.CHANGELOG = [
+    ['6.3', 'Jets that listen', ['Jets fly where you point, at once: small corrections no longer roll you over, turns are quicker and stop where you aim', 'The camera follows your mouse without delay and stays inside the hangar', 'Easier take-offs, landings and pulling out of a dive. Let go of the power in the air and the air brake comes out', 'Your own jet flies much smoother in online games', 'The Red Comet is lighter to draw, and one slow computer no longer puts the whole online match in slow motion', 'Bots fly round the statue']],
     ['6.2', 'Loot that thinks', ['Every match picks its own arsenal: ten to fourteen things that go together, and other ones than last time', 'Now and then something turns up that is not in it', 'Guns no longer stay on fixed spots. Used up on both sides, they move on to somewhere else', 'They lie where they make sense: rifles at a long view, shotguns in tight corners, plain guns near where you come in, the strong ones where it is dangerous', 'New guns come quicker when the map is empty or full of players, and what nobody wants moves on', 'Both sides always get the same, at the same moment', 'The burst rifle no longer looks cut open when you aim it']],
     ['6.1', 'Three new guns & a calmer Plumb', ['New: the revolver (common). Six heavy shots, three to the body, and every one shoves you back the way you came. Shoot the floor in a jump to go higher', 'New: the burst rifle (uncommon). One click, three rounds', 'New: the crossbow (uncommon). One quiet bolt that falls a little on the way: a head is enough, and no map shows who shot. Bolts stay in the wall', 'Each comes in two makes that look different and play the same', 'Plumb has a new look: plain pale stone, an evening sky, one line of light to say which way is down, fewer walls and guns in the way', 'Fix: the lifts on Plumb. Step in from any side and you are carried up in the middle, turned over once and set down. No more bouncing or flipping at the edge', 'Bots find their way back down']],
     ['6.0', 'New fighters & a much faster game', ['All three fighters modelled again from nothing: new faces, hands, boots and clothes with real folds, seams, straps and buckles. The same outfits as before', 'New walk, run, sidestep, crouch and crawl: feet stay where they are put down and knees bend like knees', 'Your own hands and sleeves are now the real ones of your fighter, and they really hold the gun. While swimming the hand opens', 'The game draws far less for the same picture, so it runs a lot smoother, most of all on the Army base', 'Maps load faster, and going back to a map you already played is much quicker', 'Online: far lighter for the host when bots play along, and a slow computer is no longer thrown out of a room for a short freeze']],
@@ -63498,10 +63590,13 @@ html.touchui .pane .slots div b { top: 9px; }
         events.push(...guest.events);
         guest.events.length = 0;
       } else if (running && real > 0) {
-        const steps = Math.max(1, Math.ceil(real / STEP - 0.05));
-        const dt = real / steps;
+        // Hosting, the match belongs to everyone: a host whose picture stutters still plays it at full speed
+        // (else a few heavy frames there are slow motion for all of them).
+        const run = mode === 'host' ? Math.min(0.15, elapsed) : real;
+        const steps = Math.max(1, Math.ceil(run / STEP - 0.05));
+        const dt = run / steps;
         // The part of a stall the match does not make up for has gone by at the guests: they may still use it.
-        if (elapsed > real) for (const id in remote.by) remote.by[id].credit = Math.min(CREDIT, remote.by[id].credit + elapsed - real);
+        if (elapsed > run) for (const id in remote.by) remote.by[id].credit = Math.min(CREDIT, remote.by[id].credit + elapsed - run);
         for (let i = 0; i < steps && !game.over; i++) {
           if (screen === 'play') humanInput(0, dt);
           else if (mode === 'host') quietInput(game.players[0].input);
@@ -63519,7 +63614,7 @@ html.touchui .pane .slots div b { top: 9px; }
       if (game.over && mode === 'attract') newGame('attract');
       if (mode === 'host' && link) {
         if (events.length) link.send({ t: 'ev', e: events }, true);
-        sendT += real;
+        sendT += Math.min(0.15, elapsed);
         if (sendT >= 1 / 30) { sendT = Math.min(sendT - 1 / 30, 1 / 30); hostSnapshot(); }
       }
       if (game.over && (screen === 'play' || (online() && screen === 'pause'))) {

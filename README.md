@@ -307,14 +307,16 @@ Walk up to a machine and press **E** to get in; **E** again gets out (in the air
 - **Unicorn tank**: each time a tank arrives there is a 32% chance that it is this one: pearl paint, a rainbow mane and
   tail, eyelashes, and a twisted horn for a barrel. It drives like the other and fires confetti shells and sprinkles, which do
   a little less damage.
-- **Jet**: hold W for full throttle down the runway (holding it in the air lights the afterburner), S to slow.
-  Point with the mouse and the jet flies there; A/D roll. Click fires the cannon (follow the lead pipper),
+- **Jet**: hold W for full throttle down the runway (it lifts off by itself; holding W in the air lights the afterburner),
+  S to slow, with the air brake out once the throttle is shut. Point with the mouse and the jet flies there: it uses the
+  rudder for small corrections, banks for big ones, and levels out on your aim. A/D roll by hand. Click fires the cannon (follow the lead pipper),
   right click fires a missile once the seeker has locked on (hold the target in the circle), Space drops a bomb on the
   CCIP mark, Shift fires flares against missiles. Stay inside the area and above the ground.
 - **Red Comet**: a second, faster jet per side (about 11% more top speed, slightly less armour), in a red hangar of its
   own behind the launcher compound with its own take-off strip. It flies like the jet, and **R** fires the
   **Thunderclap**: a 1.3 s supersonic burst that shakes off missiles and locks. Its shock wave hits everything it passes
   within 20 m; people on the ground are thrown if you go low over them. Ready again after 14 s, in the air only.
+  `node tools/jet-test.js` checks how both jets fly, offline and as an online guest sees it.
 - **Drone**: WASD fly, Space up, Shift down, mouse looks. Click fires the gun, right click zooms, Q drops a grenade,
   R turns it into a kamikaze. Your body stays behind, so hide it first. The battery runs down.
 - **Missile launcher**: drive it like a truck, right click sets it up for firing (jacks down, missile up).

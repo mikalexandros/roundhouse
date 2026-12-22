@@ -249,6 +249,9 @@
       const soft = kit.texture(RH.art.puff(false));
       this.glows = RH.fxParticles(THREE, 2600, true, soft);
       this.smoke = RH.fxParticles(THREE, 4200, false, kit.texture(RH.art.smoke()), scene.userData.smokeLight || 1);
+      // A puff the eye is all but inside of thins away: it would only be a flat patch over the whole screen, and dozens
+      // of those on top of each other are more than most graphics cards can lay down in a frame.
+      this.smoke.material.uniforms.near.value = 0.8;
       this.sparks = RH.fxStreaks(THREE, 600);
       scene.add(this.smoke.points, this.glows.points, this.sparks.lines);
 
@@ -537,7 +540,7 @@
       e.rud = follow(e.rud || 0, v.rud || 0, 14, dt);
       e.throttle = follow(e.throttle || 0, v.throttle || 0, 4, dt);
       e.burnerV = follow(e.burnerV || 0, v.burner || 0, 6, dt);
-      e.brake = follow(e.brake || 0, v.ground && v.throttle < 0.05 && v.speed > 200 ? 1 : 0, 4, dt);
+      e.brake = follow(e.brake || 0, v.driver >= 0 && v.throttle < 0.03 && v.speed > (v.ground ? 200 : 1400) ? 1 : 0, 4, dt);
       e.model.update({
         gear: e.gear, aileron: e.ail, elevator: e.elev, rudder: e.rud, flaps: e.flapT, airbrake: e.brake, throttle: e.throttle, burner: e.burnerV,
         canopy: e.canopy, wheel: e.wheel, missiles: v.missiles, bombs: v.bombs, time: this.time, dmg: 1 - v.hp / v.maxHp, dead: e.dead, pilot: v.driver >= 0,
@@ -761,11 +764,15 @@
       e.quakeT = (e.quakeT || 0) - dt;
       if (e.quakeT <= 0) { e.quakeT = 0.05; this.fx.quakes.push({ x, z, k: 0.8 + near }); }
       const fl = Math.hypot(F.x, F.z) || 1, rx = -F.z / fl, rz = F.x / fl;
-      const count = Math.min(14, Math.ceil(dt * 420 * (0.4 + near * 0.6)));
+      // (Half as many as it takes to look thick, each half as dense again: the same wall for half the drawing. Counted
+      // over time, so a fast screen does not throw up more of it than a slow one.)
+      e.dust = Math.min(8, (e.dust || 0) + dt * 200 * (0.4 + near * 0.6));
+      const count = Math.floor(e.dust);
+      e.dust -= count;
       for (let i = 0; i < count; i++) {
-        const s = i % 2 ? 1 : -1, back = Math.random() * Math.hypot(vx, vz) * dt, out = rnd(1, 3) + h * 0.35;
+        const s = (e.dustS = -(e.dustS || 1)), back = Math.random() * Math.hypot(vx, vz) * dt, out = rnd(1, 3) + h * 0.35;
         this.smoke.add(x - F.x / fl * back + rx * s * out, 0.25, z - F.z / fl * back + rz * s * out, rx * s * rnd(9, 17) + F.x * rnd(2, 6), rnd(1.5, 5), rz * s * rnd(9, 17) + F.z * rnd(2, 6),
-          { color: pick([0xa8946e, 0xb8a680, 0x94825e]), size: 0.9, end: rnd(4.5, 7), life: rnd(1.3, 2.6), alpha: 0.42 * (0.4 + near * 0.6), drag: 2.1, gravity: 0.6, soft: true });
+          { color: pick([0xa8946e, 0xb8a680, 0x94825e]), size: 0.9, end: rnd(4.5, 7), life: rnd(1.3, 2.6), alpha: 0.66 * (0.4 + near * 0.6), drag: 2.1, gravity: 0.6, soft: true });
       }
     }
 
@@ -1389,9 +1396,8 @@
         // screen and the camera rolls a little with it.
         const d = dirTo(aim, RH.clamp(pitch, -1.5, 1.5));
         const speed = Math.hypot(v.vx, v.vy, v.vz);
-        s.aim = wrapFollow(s.aim, aim, 30, dt);
-        s.pitch = follow(s.pitch, pitch, 30, dt);
-        const sd = dirTo(s.aim, s.pitch);
+        // Straight on the hand's aim, place and look alike: any easing here is felt as the controls dragging.
+        const sd = d;
         // The Thunderclap: the jet leaps out ahead of the camera, which drops back, widens and shudders.
         s.boom = follow(s.boom || 0, v.boomT > 0 ? 1 : 0, v.boomT > 0 ? 7 : 2.2, dt);
         s.kick = Math.max(0, (s.kick || 0) - dt * 2.4);
@@ -1408,11 +1414,15 @@
         pos.addScaledVector(cu, CAM.jet.up);
         if (v.ground) pos.y = Math.max(pos.y, 1.6);
         else pos.y = Math.max(pos.y, 0.6);
+        // In its hangar, or low between buildings, the camera stays on the jet's side of the wall: in at once, out slowly.
+        if (v.z < 900) {
+          const pivot = new THREE.Vector3(root.x, root.y + 3, root.z), far = pivot.distanceTo(pos), free = pivot.distanceTo(this.pullIn(game, pivot, pos)) / far;
+          s.room = first || !(s.room >= 0) || free < s.room ? free : follow(s.room, free, 2.5, dt);
+        } else s.room = follow(s.room >= 0 ? s.room : 1, 1, 2.5, dt);
+        if (s.room < 0.999) { pos.lerp(this.tmpV.set(root.x, root.y + 3, root.z), 1 - s.room); pos.y += Math.min(1, (1 - s.room) * 5) * (v.ground ? 1.3 : 0); } // (up over its own tail)
         look = pos.clone().addScaledVector(d, 200);
-        // Roll a quarter of the jet's bank into the camera.
-        const U = v.u ? new THREE.Vector3(v.u[0], v.u[2], v.u[1]) : new THREE.Vector3(0, 1, 0);
-        const bank = Math.atan2(U.dot(right), U.dot(cu));
-        s.roll = follow(s.roll, RH.clamp(bank, -1.6, 1.6) * 0.22, 6, dt);
+        // Lean with the jet's bank, by how far its canopy leans to the side: that has no jump in it when it rolls over.
+        s.roll = follow(s.roll, v.u ? 0.3 * (v.u[0] * right.x + v.u[2] * right.y + v.u[1] * right.z) : 0, 6, dt);
         up = cu.clone().applyAxisAngle(sd, -s.roll);
         // Faster = wider; afterburner pushes it wider still; high g pulls in a touch.
         fov = CAM.jet.fov + Math.min(10, speed / 400) + (v.burner || 0) * 4 + s.boom * 15;
