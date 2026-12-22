@@ -26,13 +26,18 @@
   // Which step each item stands on, by what it does for you: plain guns at the bottom, the ones that win a fight on their
   // own at the top.
   const ITEMS = {
-    pistol: 'common', smg: 'common', shotgun: 'common',
-    ar: 'uncommon', rifle: 'uncommon', bottle: 'uncommon',
+    pistol: 'common', smg: 'common', shotgun: 'common', revolver: 'common',
+    ar: 'uncommon', rifle: 'uncommon', burst: 'uncommon', crossbow: 'uncommon', bottle: 'uncommon',
     launcher: 'rare', drek: 'rare', boots: 'rare', jetpack: 'rare',
     boogie: 'epic', meeuw: 'epic', stay: 'epic', yeet: 'epic', storm: 'epic',
     ray: 'legendary', groen: 'legendary', smile: 'legendary', bone: 'legendary',
     knol: 'mythic', medkit: 'supply',
   };
+  // The plain guns come in two makes, 'smg' and 'smg1': the same gun, another look (src/guns.js, src/guns2.js).
+  const MADE = ['pistol', 'smg', 'ar', 'shotgun', 'rifle', 'launcher', 'revolver', 'burst', 'crossbow'];
+  const MADE_KEY = new RegExp(`^(${MADE.join('|')})(1?)$`);
+  // 'smg1' -> 'smg'; anything else as it is.
+  const baseMake = (key) => { const m = MADE_KEY.exec(key); return m ? m[1] : key; };
   const BY = {};
   for (const t of TIERS.concat(SUPPLY)) BY[t.id] = t;
 
@@ -58,5 +63,5 @@
   // High spots are hard to reach, so they hold the top of the ladder: [item, weight].
   const SKY = DRAWN.epic.map((it) => [it, 2]).concat(DRAWN.legendary.filter((it) => it !== 'smile').map((it) => [it, 2.5]), [['knol', 2]]);
 
-  Object.assign(RH, { RARITY: TIERS, RARITY_BY: BY, ITEM_RARITY: ITEMS, ITEM_COLOR, rarityOf, kindOf, noSlot, RARITY_DRAWN: DRAWN, RARITY_RESPAWN: RESPAWN, RARITY_SKY: SKY });
+  Object.assign(RH, { MADE, MADE_KEY, baseMake, RARITY: TIERS, RARITY_BY: BY, ITEM_RARITY: ITEMS, ITEM_COLOR, rarityOf, kindOf, noSlot, RARITY_DRAWN: DRAWN, RARITY_RESPAWN: RESPAWN, RARITY_SKY: SKY });
 })(globalThis.RH = globalThis.RH || {});

@@ -99,8 +99,8 @@ What lies on the weapon spots follows a loot rotation that runs in the backgroun
 
   | Step | Colour | Share of draws | Back after | Guns | Power-ups |
   | --- | --- | --- | --- | --- | --- |
-  | Common | grey | 32% | 10 s | SMG, shotgun (and the sidearm) | |
-  | Uncommon | green | 27% | 13 s | AR, rifle, Fles-Beng | |
+  | Common | grey | 32% | 10 s | SMG, shotgun, revolver (and the sidearm) | |
+  | Uncommon | green | 27% | 13 s | AR, rifle, burst rifle, crossbow, Fles-Beng | |
   | Rare | blue | 21% | 20 s | launcher, Beerput | Spring Boots, jetpack |
   | Epic | purple | 14% | 29 s | Booget Bomb, Karel, Stay Connected, Yaraskyeet | lightning cloud |
   | Legendary | gold | 6% | 40 s | ray gun, Die Groene, Skeleton Gun | Smile Dog |
@@ -127,6 +127,16 @@ The middle of the map draws only from rare upwards. Medkits and the Knol stay wh
   no longer does) and Karel (a long cry still kills, but it takes longer to draw).
 - **AR** (core): a plain full-auto carbine, 30 rounds. Between the SMG and the rifle: harder-hitting and tighter
   down the sights than the SMG, with a climb you can learn.
+- **Revolver** (common): six heavy shots, one per click, 36 damage (three to the body, or a head and one more). Every
+  shot pushes you back the way you came: a stumble on your feet, less crouched, hardly anything lying down, and close to
+  running speed in the air. Aimed at the floor in a jump it lifts you; the second shot half as much, after that nothing
+  until you land. Makes: the Stationmaster (blued steel and walnut) and the Boilerman (copper, a pressure gauge, a puff of steam).
+- **Burst rifle** (uncommon): one click, three rounds in a tenth of a second, 17 damage each. Two whole bursts kill, one never does.
+  Makes: the Dispatcher (cream and slate, three signal lamps) and the Night Mail (oxblood and brass).
+- **Crossbow** (uncommon): one bolt, 78 damage, enough for a head in one. It flies slower than a bullet and falls a
+  little. Hardly anyone hears it and the minimap does not show the shot. Bolts stay in what they hit. Makes: the Poacher
+  (walnut and ash) and the Linesman (a leaf spring and glass insulators).
+  `node tools/guns-test.js` checks all three; their models are in `src/guns2.js`.
 - **Stay Connected** (epic): two linked pistols with live eyeballs in glass tanks, firing eyeballs in turn.
   A hit slows the target and connects them: an eye floats over their head through walls, a gold thread
   runs between you, your eyeballs bend towards them, and every third connected hit stuns them.
@@ -171,8 +181,8 @@ The middle of the map draws only from rare upwards. Medkits and the Knol stay wh
   hit starts the clock again, and four seconds after the last one it has run off. One shot every 2.5 seconds, three in
   all, and a fourth when all three hit somebody. A bot that is covered shoots badly. Rules in `src/drek.js`, look and
   sound in `src/drekview.js`.
-- **Two makes**: the sidearm, SMG, shotgun, assault rifle, rifle and launcher each come in two makes that look different
-  and do exactly the same (models in `src/guns.js`). Pads change make as they restock; the sidearm is drawn anew every
+- **Two makes**: the sidearm, SMG, shotgun, assault rifle, rifle, launcher, revolver, burst rifle and crossbow each come in two makes that look different
+  and do exactly the same (models in `src/guns.js` and `src/guns2.js`). Pads change make as they restock; the sidearm is drawn anew every
   life. `node tools/makes-test.js` checks this and the Beerput.
 - **Die Groene** (legendary): a cartoon face as a blaster, drawn in its own flat green with thick ink lines round
   everything and the same on every map, day or night. One smooth block carries the face across each flank (heavy lids,
@@ -385,7 +395,7 @@ The timetable is a pure function of the match clock (`src/tide.js`), so every sc
 
 ## Plumb
 
-Two plates of black stone hang between two storms: a wide plateau, and a smaller slab face down over the middle of it,
+Two plates of pale stone hang in an evening sky: a wide plateau, and a smaller slab face down over the middle of it,
 13 m up. There is no outer wall, only a low kerb. The boss is gravity. Aqua is down, crimson is up, everywhere on the map.
 
 A great lantern on a line, the **bob**, hangs through the middle of both plates. It moves before anything else does:
@@ -396,9 +406,12 @@ A great lantern on a line, the **bob**, hangs through the middle of both plates.
   the open you fall into the sky. The slab is a full floor with walls and guns of its own.
 - **IV, the split** (2:32, to the end): half the map falls down, half falls up, and the line between them sweeps round.
 
-Two shafts of rain (the **lifts**) always fall the other way, so you can change plates whenever you like. Six pale,
-veined walls stand loose and fall along with everybody; they flatten whoever is under them. Some of the best guns hang in
-the open between the plates. The discs set into the floor count the match down, and the eclipse closes along with them.
+Two columns of light (the **lifts**) always carry the other way, so you can change plates whenever you like. Step in from
+any side: it draws you to its middle, turns you over once and sets you down, and you stay on that plate until you walk
+off it, take a lift back or gravity catches up with you. Four ochre walls stand loose and fall along with everybody; they
+flatten whoever is under them. Some of the best guns hang in the open between the plates. The strokes set into the floor
+count the match down, and the eclipse closes along with them. A line of light along the foot of every wall shows which
+way is down.
 
 Upside down, the view, the controls, the minimap and the bots all work the same: your floor is simply the other one. On the
 minimap a hollow arrow is somebody on the other plate. Smile Dogs do not come here.

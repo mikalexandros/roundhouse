@@ -215,7 +215,7 @@
         let s = 0;
         if (sighted) {
           s += 3 + (1 - RH.clamp(f.hp, 0, 100) / 100) * 1.6 + (f.hp <= 35 ? 0.6 : 0);
-          if (t - f.shotAt < 1) s += 0.7;
+          if (t - f.shotAt < 1 && !(RH.WEAPONS[f.shotType] || {}).quiet) s += 0.7;
         } else if (k && age < skill.memory) s += 1.6 - (age / skill.memory);
         else s -= 1.2;
         const d = k && age < skill.memory ? RH.hypot(k.x - me.x, k.y - me.y) : RH.hypot(f.x - me.x, f.y - me.y);
@@ -897,6 +897,11 @@
       const goal = this.goal, skill = this.skill, game = this.game;
       const out = game.plumb && this.shelter(me, dt);
       if (out) return out;
+      // Brought up by a lift, and nobody there to fight: back down the same way after a while.
+      if (me.grip && !me.lift && !see && !game.players.some((q) => q.alive && q.id !== me.id && q.inv === me.inv)) {
+        this.alone = (this.alone || 0) + dt;
+        if (this.alone > 7 && !(goal.kind === 'item')) { let c = null; for (const q of game.plumb.columns) if (!c || RH.hypot(q.x - me.x, q.y - me.y) < RH.hypot(c.x - me.x, c.y - me.y)) c = q; if (c) return this.follow(me, c.x, c.y, null, dt); }
+      } else this.alone = 0;
       // On a turning deck the only floor is the deck itself.
       if (this.riding(me)) {
         const a = game.turntable.angle, along = me.x * Math.cos(a) + me.y * Math.sin(a);
@@ -1021,7 +1026,7 @@
         if (l < 8) return [0, 0];
         // A beginner plants its feet to shoot; a sharpshooter stops dead for the precise shot.
         if (this.standing && me.cool <= 0 && this.lock > 0.15) return [0, 0];
-        if (skill.counter && (type === 'rifle' || type === 'bone' || type === 'meeuw' || type === 'groen') && this.lock > 0.25 && me.cool <= 0 && d > 350 && !prey) return [0, 0];
+        if (skill.counter && (type === 'rifle' || type === 'crossbow' || type === 'revolver' || type === 'bone' || type === 'meeuw' || type === 'groen') && this.lock > 0.25 && me.cool <= 0 && d > 350 && !prey) return [0, 0];
         if (skill.dodge > 0.5 && (seen.hp < 30 || prey) && d > ideal + 150 && me.dashCd <= 0) me.input.dash = true;
         return [dx / l, dy / l];
       }
@@ -1313,8 +1318,8 @@
         if (!game.clear3(me.x, me.y, eye, tx, ty, tz)) tz = seen.z + skull[2];
       }
 
-      // The glob falls on its way over: aim that much above.
-      if (type === 'drek') tz += (me.inv ? -1 : 1) * 0.5 * w.gravity * flight * flight;
+      // The glob falls on its way over, a crossbow's bolt a little too: aim that much above.
+      if (type === 'drek' || type === 'crossbow') tz += (me.inv ? -1 : 1) * 0.5 * w.gravity * flight * flight;
 
       const d = RH.hypot(tx - me.x, ty - me.y) || 1;
       const lateral = Math.abs(seen.vx * -(ty - me.y) + seen.vy * (tx - me.x)) / d;
@@ -1332,7 +1337,7 @@
       // Fire when the crosshair is on the body: torso half-width across, chest height up and down.
       const tol = Math.atan((this.headAim && !w.rocket ? 7 : 12) / Math.max(30, d)) + spread * 0.6;
       const tolUp = Math.atan((this.headAim && !w.rocket ? 8 : 22) / Math.max(30, d)) + spread * 0.6;
-      const range = { pistol: 1100, smg: 800, ar: 1500, shotgun: 400, rifle: 2600, launcher: 1100, drek: 900, ray: 3000, knol: 900, stay: 900, bottle: 650, boogie: 620, yeet: 1600, bone: 1100, meeuw: 1500, groen: 900 }[type] || 900;
+      const range = { pistol: 1100, revolver: 1300, burst: 1700, crossbow: 1500, smg: 800, ar: 1500, shotgun: 400, rifle: 2600, launcher: 1100, drek: 900, ray: 3000, knol: 900, stay: 900, bottle: 650, boogie: 620, yeet: 1600, bone: 1100, meeuw: 1500, groen: 900 }[type] || 900;
       let ok = off[0] < tol && off[1] < tolUp && d < range;
       // A bottle thrown too close blinds the thrower too.
       if (type === 'bottle' && d < 320) ok = false;

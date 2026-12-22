@@ -84,7 +84,6 @@ put(low, 'block', 232, -660, 116, 116, 0, 78);
 // ---------------------------------------------------------------------------------------------
 put(walls, 'fin', -360, -250, 230, 36, T, 140, UPSIDE);
 put(walls, 'fin', -260, 383, 36, 110, 0, 140, UPSIDE);
-put(low, 'bar', -250, 20, 190, 30, T + 90, 42, UPSIDE);
 put(low, 'block', -622, -20, 92, 92, 0, 66, UPSIDE);
 put(low, 'bar', 110, -280, 170, 30, T, 42, UPSIDE);
 
@@ -94,7 +93,6 @@ put(low, 'bar', 110, -280, 170, 30, T, 42, UPSIDE);
 const lay = (x, y, w, h, a, tall) => loose.push({ x: n(x), y: n(y), w: n(w), h: n(h), a: n(a), tall });
 lay(-500, -40, 34, 170, 0, 130);
 lay(-60, -340, 180, 34, T, 130);
-lay(-370, 170, 150, 34, T, 130);
 
 // The two lifts: columns in which everything falls the other way.
 const columns = [{ x: -560, y: 250, r: 74 }];
@@ -113,15 +111,11 @@ item(-690, 20, 'smg');                // the gate
 item(-690, -650, 'rifle');            // north-west, the end of the gallery
 item(-960, 380, 'shotgun');           // south-west court
 item(-40, -668, 'launcher');          // behind the long wall
-item(-300, -390, 'ar');               // the slab's edge, seen from both
-item(-160, -190, 'shotgun');          // by the hole
-item(-330, 610, 'smg');               // the south gallery
 item(-846, -470, 'rifle', { z: 78 }); // on the second step
 item(-920, -210, 'medkit');
 item(-330, 330, 'medkit');
 item(-560, 250, 'ray', top());        // over the lift
 item(-540, -290, 'shotgun', top());
-item(-150, -160, 'smg', top());
 item(-290, 270, 'rifle', top());
 item(-210, -400, 'medkit', top());
 const knol = [{ x: 330, y: -500 }];

@@ -5,7 +5,7 @@
   const TAU = Math.PI * 2;
   const rnd = (a, b) => a + Math.random() * (b - a);
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
-  const TRACER = { pistol: 0xffd890, smg: 0xffc870, ar: 0xffe0a0, shotgun: 0xffa050, rifle: 0xd8ecff };
+  const TRACER = { pistol: 0xffd890, smg: 0xffc870, ar: 0xffe0a0, shotgun: 0xffa050, rifle: 0xd8ecff, revolver: 0xffd8a0, burst: 0xffe2b0 };
 
   // Point particles. Each turns slowly so lumpy smoke never shows the same face twice.
   // tint scales colour for normal-blended systems (smoke is lit by the scene, roughly).
@@ -538,6 +538,7 @@
       for (const b of this.beams) this.scene.remove(b.group);
       for (const d of this.discos || []) { RH.shelve(this.scene, d.g, false); for (const s of d.spots) s.m.visible = false; }
       this.beams.length = 0;
+      for (const s of this.stuck || []) { s.t = 99; s.g.visible = false; }
       for (const l of this.lights) { l.light.intensity = 0; l.power = 0; }
     }
 
@@ -615,7 +616,53 @@
       const vx = p.vx * RH.M, vz = p.vy * RH.M;
       const v = [-fz * out + fx * back + vx, rnd(1.4, 2.3) * up, fx * out + fz * back + vz];
       if (type === 'shotgun') this.hulls.add(sx, sy, sz, v[0] * 0.8, v[1], v[2] * 0.8, { life: 4, floor, over: p.inv, r: 0.009, spin: 14 });
-      else this.brass.add(sx, sy, sz, v[0], v[1], v[2], { life: type === 'smg' ? 2.5 : 3.5, floor, over: p.inv, r: 0.006, spin: 26, scale: type === 'rifle' ? 1.1 : type === 'ar' ? 0.9 : 0.75 });
+      else this.brass.add(sx, sy, sz, v[0], v[1], v[2], { life: type === 'smg' ? 2.5 : 3.5, floor, over: p.inv, r: 0.006, spin: 26, scale: type === 'rifle' ? 1.1 : type === 'ar' || type === 'burst' ? 0.9 : 0.75 });
+    }
+
+    // The Boilerman blows off a little steam with every shot, out of both sides behind the barrel.
+    steam(m, dir, owner) {
+      for (const s of [-1, 1]) for (let i = 0; i < 4; i++) {
+        const v = rnd(0.5, 1.5);
+        this.smoke.add(m.x - dir.x * 0.22 - dir.z * 0.03 * s, m.y - dir.y * 0.22, m.z - dir.z * 0.22 + dir.x * 0.03 * s, -dir.z * v * s + owner.vx * RH.M, rnd(0.2, 0.7) * (owner.inv ? -1 : 1), dir.x * v * s + owner.vy * RH.M, { color: 0xdfe4e6, size: 0.03, end: rnd(0.2, 0.34), life: rnd(0.3, 0.6), alpha: 0.3, drag: 3, gravity: -0.5, soft: true });
+      }
+    }
+
+    // Crossbow bolts, tip forward along z: those in the air, and the last few that stuck in something.
+    makeBolt(v) {
+      const THREE = this.THREE, kinds = this.boltKinds || (this.boltKinds = [[0xb98a52, 0xa8322a], [0x9aa3a6, 0xe0b52c]].map(([shaft, vane]) => [new THREE.MeshStandardMaterial({ color: shaft, roughness: 0.6 }), new THREE.MeshStandardMaterial({ color: vane, roughness: 0.8, side: THREE.DoubleSide }), new THREE.MeshStandardMaterial({ color: 0x8d9398, roughness: 0.35, metalness: 0.7 })]));
+      const G = this.boltGeo || (this.boltGeo = [new THREE.CylinderGeometry(0.007, 0.007, 0.4, 8).rotateX(Math.PI / 2).translate(0, 0, -0.24), new THREE.PlaneGeometry(0.05, 0.09).translate(0, 0, 0).rotateX(Math.PI / 2).translate(0, 0, -0.38), new THREE.ConeGeometry(0.014, 0.06, 4).rotateX(Math.PI / 2).translate(0, 0, -0.03)]);
+      const g = new THREE.Group(), k = kinds[v ? 1 : 0];
+      g.add(new THREE.Mesh(G[0], k[0]), new THREE.Mesh(G[2], k[2]));
+      for (const a of [0, Math.PI / 2]) { const f = new THREE.Mesh(G[1], k[1]); f.rotation.z = a; g.add(f); }
+      this.scene.add(g);
+      return g;
+    }
+    bolt(i, v) {
+      const all = this.bolts || (this.bolts = [[], []]), k = v ? 1 : 0;
+      return all[k][i] || (all[k][i] = this.makeBolt(k));
+    }
+    stickBolt(e) {
+      const M = RH.M, S = this.stuck || (this.stuck = []);
+      let s = S.length < 16 ? null : S.reduce((a, b) => (b.t > a.t ? b : a));
+      if (s && s.v !== e.v) { this.scene.remove(s.g); s.g = this.makeBolt(e.v); s.v = e.v; }
+      if (!s) S.push((s = { g: this.makeBolt(e.v), v: e.v }));
+      s.t = e.keep ? 0 : 99; s.d = [e.dx, e.dz, e.dy];
+      // The tip a little way in.
+      s.at = [e.x * M + e.dx * 0.05, e.z * M + e.dz * 0.05, e.y * M + e.dy * 0.05];
+      s.g.position.set(...s.at); s.g.lookAt(s.at[0] + e.dx, s.at[1] + e.dz, s.at[2] + e.dy); s.q = s.g.quaternion.clone();
+      s.g.visible = !!e.keep;
+    }
+    stepBolts(flying, dt) {
+      if (this.bolts) for (const l of this.bolts) l.forEach((g, i) => { if (i >= flying) g.visible = false; });
+      for (const s of this.stuck || []) {
+        if (!s.g.visible) continue;
+        s.t += dt;
+        if (s.t > 14) { s.g.visible = false; continue; }
+        // It quivers when it strikes, and fades from the scene by shrinking away.
+        const k = s.t < 0.5 ? Math.sin(s.t * 95) * 0.07 * (1 - s.t * 2) : 0;
+        s.g.quaternion.copy(s.q); s.g.rotateX(k);
+        s.g.scale.setScalar(s.t > 13.4 ? Math.max(0.01, (14 - s.t) / 0.6) : 1);
+      }
     }
 
     burst(sys, x, y, z, n, speed, o, nx, ny, nz) {
@@ -873,7 +920,8 @@
           }
           if (e.weapon === 'yeet') { this.light(m.x, m.y, m.z, 0x40b8ff, 40, 0.3); this.sprite(m.x, m.y, m.z, 0x60c8ff, 0.5, 1.2, 0.18, 1, false, p); continue; }
           if (e.weapon === 'ray') { this.light(m.x, m.y, m.z, 0xc0ff50, 30, 0.25); this.sprite(m.x, m.y, m.z, 0xd0ff70, 0.6, 1.1, 0.16, 1, false, p); continue; }
-          const big = e.weapon === 'shotgun' || e.weapon === 'launcher', rifle = e.weapon === 'rifle';
+          if (e.weapon === 'crossbow') continue; // a string and a stick: nothing to see
+          const big = e.weapon === 'shotgun' || e.weapon === 'launcher', rifle = e.weapon === 'rifle' || e.weapon === 'revolver';
           const dir = { x: Math.cos(e.a) * Math.cos(e.q), y: Math.sin(e.q), z: Math.sin(e.a) * Math.cos(e.q) };
           // A hard, short light pulse that lights the walls around the shooter.
           this.light(m.x + dir.x * 0.2, m.y + 0.05, m.z + dir.z * 0.2, 0xffb058, big ? 40 : rifle ? 34 : 20, big || rifle ? 0.11 : 0.07, true);
@@ -889,8 +937,9 @@
           // A wisp that hangs a moment, rises and drifts off; long strings of fire leave more.
           const wisps = big ? 3 : p.shots > 6 ? 2 : 1;
           if (p.ads < 0.5 || big) for (let i = 0; i < wisps; i++) this.smoke.add(m.x, m.y, m.z, fx * rnd(0.4, 1.2), rnd(0.1, 0.35), fz * rnd(0.4, 1.2), { color: 0x8a867e, size: 0.08, end: big ? 0.8 : 0.42, life: rnd(0.8, 1.4), alpha: 0.26, drag: 2.5, gravity: -0.25, soft: true });
-          if (e.weapon !== 'launcher' && e.weapon !== 'stay') this.eject(p, m, e.weapon, game);
-          if (rifle) {
+          if (e.weapon === 'revolver' && p.weapon && p.weapon.v) this.steam(m, dir, p);
+          if (e.weapon !== 'launcher' && e.weapon !== 'stay' && e.weapon !== 'revolver') this.eject(p, m, e.weapon, game);
+          if (e.weapon === 'rifle') {
             // The round leaves a faint line through the air.
             const range = 3200, c = Math.cos(e.q), ex = e.x + Math.cos(e.a) * c * range, ey = e.y + Math.sin(e.a) * c * range, ez = e.z + Math.sin(e.q) * range;
             const hit = game.raycast3(e.x, e.y, e.z, ex, ey, ez);
@@ -906,6 +955,7 @@
           for (let i = 0; i < 5; i++) this.smoke.add(x + rnd(-0.02, 0.02), y + 0.02, z + rnd(-0.02, 0.02), rnd(-0.2, 0.2), rnd(1.6, 3.2), rnd(-0.2, 0.2), { color: 0xa9bfc0, size: rnd(0.025, 0.05), end: 0.015, life: rnd(0.3, 0.55), gravity: 9.8, alpha: 0.7 });
           for (let i = 0; i < 5; i++) { const a = Math.random() * TAU, v = rnd(0.5, 1.2); this.smoke.add(x, y + 0.02, z, Math.cos(a) * v, rnd(0.8, 1.6), Math.sin(a) * v, { color: 0xc4d2d0, size: 0.022, end: 0.012, life: rnd(0.2, 0.4), gravity: 9.8, alpha: 0.65 }); }
           this.smoke.add(x, y + 0.04, z, 0, 0.25, 0, { color: 0x93a8aa, size: 0.07, end: 0.3, life: 0.4, alpha: 0.28, drag: 3, soft: true });
+        } else if (e.type === 'boltstick') { this.over = 0; this.stickBolt(e);
         } else if (e.type === 'impact') {
           this.impact(game, e, x, y, z);
         } else if (e.type === 'explosion') this.explosion(x, y, z, e.radius * M, e.power);
@@ -1223,7 +1273,7 @@
     update(game, dt) {
       const M = RH.M;
       this.game = game;
-      let used = 0, rocket = 0, ball = 0;
+      let used = 0, rocket = 0, ball = 0, flying = 0;
       const lootUsed = this.lootUsed || (this.lootUsed = {});
       lootUsed.stay = lootUsed.bottle = lootUsed.boogie = lootUsed.yeet = lootUsed.bone = lootUsed.groen = lootUsed.drek = 0;
       this.time = (this.time || 0) + dt;
@@ -1309,6 +1359,11 @@
           }
           continue;
         }
+        if (b.type === 'crossbow') {
+          const g = this.bolt(flying++, b.v);
+          g.visible = travelled > 0.5; g.position.set(x, y, z); g.lookAt(x + ux, y + uy, z + uz);
+          continue;
+        }
         if (b.type === 'launcher') {
           const g = this.rockets[rocket++];
           if (!g) continue;
@@ -1327,7 +1382,7 @@
           this.shown.set(b, lit);
         }
         if (!lit) continue;
-        const len = Math.min(b.type === 'rifle' ? 5 : b.type === 'ar' ? 3 : b.type === 'shotgun' ? 1.1 : 2.2, travelled);
+        const len = Math.min(b.type === 'rifle' ? 5 : b.type === 'ar' || b.type === 'burst' || b.type === 'revolver' ? 3 : b.type === 'shotgun' ? 1.1 : 2.2, travelled);
         // Thin up close, a little wider with distance so it still reads as a line far off.
         const w = (b.type === 'rifle' ? 0.016 : b.type === 'shotgun' ? 0.01 : 0.012) * (1 + Math.min(4, travelled / 7));
         // Fades in clear of the muzzle so it never smears across the shooter's own view.
@@ -1343,6 +1398,7 @@
       }
       for (let i = used; i < this.tracers.length; i++) this.tracers[i].visible = false;
       for (let i = rocket; i < this.rockets.length; i++) this.rockets[i].visible = false;
+      this.stepBolts(flying, dt);
       for (let i = ball; i < this.orbs.length; i++) this.orbs[i].visible = false;
       if (this.loot) for (const t in this.loot) for (let i = lootUsed[t] || 0; i < this.loot[t].length; i++) if (this.loot[t][i] && this.loot[t][i].visible) RH.shelve(this.scene, this.loot[t][i], false);
       for (const w of this.waves) {

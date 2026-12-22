@@ -1,9 +1,7 @@
-// Plumb: two plates of black stone hanging between two storms. Far below turns an aqua one, far above a wine-red one,
-// and out of each grows a range of mountains, points towards each other, like teeth that have not closed. In the gap
-// stands an eclipse. It closes as the match goes on: that is the boss arriving.
-// Every wall is carved with blind lancets, pointing the way that is up for whoever built it: up from the plateau, down
-// from the slab, tip to tip on the great piers. There is light a long way in behind some of them. The side things
-// are falling to is awake and the other sleeps, so a glance at the walls says which way is down.
+// Plumb: two plates of pale stone, one lying and one hanging face down over it, high up in an evening sky. Nothing on
+// them but what matters in a fight: plain walls with a line of light along the foot, on the side things are falling to
+// (aqua for the plateau, rose for the slab, so a glance at any wall says which way is down), warm ochre for the walls
+// that are loose, and a clear column of light for each lift. The sun is slowly covered as the match goes on.
 //
 // Contract (as src/beach.js): RH.World hands over here when arena.layout.theme === 'plumb'. The state of the
 // boss comes from RH.gravity (src/gravity.js); nothing here changes the game.
@@ -24,7 +22,7 @@
   class Mason {
     constructor(THREE) { this.THREE = THREE; this.p = []; this.n = []; this.u = []; this.s = []; this.c = []; this.seed = 11; }
     // A convex face, its corners in order either way round, facing n.
-    // cel: how deep in a carving it is (0 the face, 1 the back of a lancet, -1 a worn edge) and which lancet.
+    // cel: -1 for an edge taken off, else 0.
     face(pts, n, uv, pan, cel) {
       const a = pts[0], b = pts[1], c = pts[2];
       const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
@@ -36,8 +34,7 @@
     }
     // A block w by h (sim units) round (x, y), turned a radians, from z0 to z1 (metres), its edges taken off by b.
     // hang: laid out from the top down, as what hangs from the slab is.
-    // carve: 'up', 'down', 'meet' (both, tip to tip) or 'eye' (pointed at both ends).
-    block(x, y, w, h, a, z0, z1, b, hang, tall, carve) {
+    block(x, y, w, h, a, z0, z1, b, hang, tall) {
       const c = Math.cos(a), s = Math.sin(a), W = (w * M) / 2, H = (h * M) / 2, X = x * M, Y = y * M;
       const at = (lx, ly, z) => [X + lx * c - ly * s, z, Y + lx * s + ly * c];
       const dir = (lx, ly, z) => [lx * c - ly * s, z, lx * s + ly * c];
@@ -49,7 +46,7 @@
         const P = (t, d, z) => (nx ? at(nx * d, t, z) : at(t, ny * d, z));
         const n = Math.max(1, Math.round((2 * len) / 2.4)), pan = [(2 * len) / n, T / rows];
         const q = [[-len + b, lo], [len - b, lo], [len - b, hi], [-len + b, hi]];
-        if (!carve || !this.relief(P, dep, len - b, lo, hi, dir(nx, ny, 0), carve)) this.face(q.map(([t, z]) => P(t, dep, z)), dir(nx, ny, 0), q.map(([t, z]) => [t + len, up(z)]), pan);
+        this.face(q.map(([t, z]) => P(t, dep, z)), dir(nx, ny, 0), q.map(([t, z]) => [t + len, up(z)]), pan);
         // The bevels along its top and bottom.
         for (const [e, i] of [[z1, hi], [z0, lo]]) {
           this.face([P(-len + b, dep, i), P(len - b, dep, i), P(len - b, dep - b, e), P(-len + b, dep - b, e)], dir(nx * r, ny * r, e > i ? r : -r), [[0.5, 0.5], [0.5, 0.5], [0.5, 0.5], [0.5, 0.5]], [9, 9], [-1, 0]);
@@ -62,72 +59,6 @@
       }
       const cap = [[-W + b, -H + b], [W - b, -H + b], [W - b, H - b], [-W + b, H - b]], nw = Math.max(1, Math.round((2 * W) / 2.4)), nh = Math.max(1, Math.round((2 * H) / 2.4));
       for (const [e, k] of [[z1, 1], [z0, -1]]) this.face(cap.map(([lx, ly]) => at(lx, ly, e)), [0, k, 0], cap.map(([lx, ly]) => [lx + W, ly + H]), [(2 * W) / nw, (2 * H) / nh]);
-    }
-    // One side of a wall cut with a row of lancets, each stepped in twice. P(t, depth, z) places a point; the side
-    // runs from -L to L and from lo to hi. False when there is no room for one.
-    relief(P, dep, L, lo, hi, n, carve) {
-      const T = hi - lo, W = 2 * L;
-      if (W < 0.42 || T < 0.5) return false;
-      const THREE = this.THREE, small = T < 1.3, great = T > 6;
-      const ms = small ? 0.09 : 0.15, gap = small ? 0.15 : great ? 0.26 : 0.19, pitch = small ? 0.66 : great ? 1.05 : 0.8;
-      const N = Math.max(1, Math.round((W - 2 * ms) / pitch)), pw = (W - 2 * ms) / N, bw = pw - gap;
-      if (bw < 0.12) return false;
-      const plinth = small ? 0.1 : great ? 0.5 : 0.26, crown = small ? 0.12 : 0.24, mid = (lo + hi) / 2;
-      const rows = carve === 'meet' ? [[lo + plinth, mid - 0.12, 1], [hi - plinth, mid + 0.12, 1]] : carve === 'down' ? [[hi - plinth, lo + crown, 1]] : carve === 'eye' ? [[lo + 0.3, hi - 0.3, 2]] : [[lo + plinth, hi - crown, 1]];
-      const steps = small ? [[0.045, 0.028]] : great ? [[0.07, 0.03], [0.09, 0.05]] : [[0.05, 0.024], [0.07, 0.04]];
-      // The outline of a lancet: foot, tip, half width; two pointed ends for an eye.
-      const outline = (c, w, foot, tip, ends) => {
-        const k = tip > foot ? 1 : -1, H = Math.abs(tip - foot), rise = Math.min(w * 2.5, H * (ends === 2 ? 0.5 : 0.62)), R = (rise * rise + w * w) / (2 * w), S = 7, out = [];
-        const arch = (z, d) => { const q = []; for (let i = 0; i <= S; i++) { const an = Math.asin(Math.min(1, rise / R)) * (i / S); q.push([w - R + R * Math.cos(an), z + d * R * Math.sin(an)]); } return q; };
-        const top = arch(tip - k * rise, k);
-        const right = ends === 2 ? arch(foot + k * rise, -k).reverse().concat(top) : [[w, foot]].concat(top);
-        for (const q of right) out.push([c + q[0], q[1]]);
-        for (let i = right.length - (1 + 1); i >= (ends === 2 ? 1 : 0); i--) out.push([c - right[i][0], right[i][1]]);
-        return out;
-      };
-      const sh = new THREE.Shape([[-L, lo], [L, lo], [L, hi], [-L, hi]].map((q) => new THREE.Vector2(q[0], q[1])));
-      const uv = (q) => [q[0] + L, q[1] - lo];
-      for (let i = 0; i < N; i++) for (const [foot, tip, ends] of rows) {
-        this.seed = (this.seed * 16807) % 2147483647;
-        const c = -L + ms + pw * (i + 0.5), id = (this.seed % 9973) / 9973, k = tip > foot ? 1 : -1;
-        let w = bw / 2, f = foot, t = tip, d = dep, o = outline(c, w, f, t, ends);
-        sh.holes.push(new THREE.Path(o.map((q) => new THREE.Vector2(q[0], q[1]))));
-        steps.forEach(([deep, inn], j) => {
-          const w2 = w - inn, f2 = f + k * inn, t2 = t - k * inn * 2.2, d2 = d - deep, p = outline(c, w2, f2, t2, ends);
-          for (let a = 0; a < o.length; a++) {
-            const b = (a + 1) % o.length, A = P(o[a][0], d, o[a][1]), B = P(o[b][0], d, o[b][1]), C = P(p[b][0], d2, p[b][1]), D = P(p[a][0], d2, p[a][1]);
-            const u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], v = [D[0] - A[0], D[1] - A[1], D[2] - A[2]];
-            let m = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-            const l = Math.hypot(...m) || 1, g = m[0] * n[0] + m[1] * n[1] + m[2] * n[2] < 0 ? -1 / l : 1 / l;
-            m = m.map((q) => q * g);
-            this.face([A, B, C, D], m, [uv(o[a]), uv(o[b]), uv(p[b]), uv(p[a])], [9, 9], [(j + 0.5) / steps.length, id]);
-          }
-          if (j < steps.length - 1) {
-            // A narrow ledge between one step and the next.
-            const w3 = w2 - 0.035, f3 = f2 + k * 0.035, t3 = t2 - k * 0.08, q3 = outline(c, w3, f3, t3, ends);
-            for (let a = 0; a < p.length; a++) { const b = (a + 1) % p.length; this.face([P(p[a][0], d2, p[a][1]), P(p[b][0], d2, p[b][1]), P(q3[b][0], d2, q3[b][1]), P(q3[a][0], d2, q3[a][1])], n, [uv(p[a]), uv(p[b]), uv(q3[b]), uv(q3[a])], [9, 9], [0.4, id]); }
-            w = w3; f = f3; t = t3; o = q3;
-          } else this.face(p.map((q) => P(q[0], d2, q[1])), n, p.map((q) => [(q[0] - c) / w2, ends === 2 ? Math.abs(q[1] - (f2 + t2) / 2) : Math.abs(q[1] - f2)]), [9, 9], [1, id]);
-          d = d2;
-        });
-      }
-      const g = new THREE.ShapeGeometry(sh, 1), pos = g.attributes.position, ix = g.index;
-      for (let i = 0; i < ix.count; i += 3) {
-        const q = [0, 1, 2].map((j) => { const v = ix.getX(i + j); return [pos.getX(v), pos.getY(v)]; });
-        this.face(q.map((v) => P(v[0], dep, v[1])), n, q.map(uv), [9, 9]);
-      }
-      g.dispose();
-      return true;
-    }
-    // A six-sided column of basalt between two heights, its free end (z1) broken off a little askew.
-    prism(x, y, r, turn, z0, z1, id) {
-      const at = [], k = z1 > z0 ? 1 : -1;
-      for (let i = 0; i < 6; i++) { const a = turn + (i * TAU) / 6; at.push([x + Math.cos(a) * r, y + Math.sin(a) * r, z1 + (Math.cos(a + id * 9) * 0.12 + k * 0.02) * r]); }
-      for (let i = 0; i < 6; i++) {
-        const A = at[i], B = at[(i + 1) % 6], m = turn + ((i + 0.5) * TAU) / 6;
-        this.face([[A[0], z0, A[1]], [B[0], z0, B[1]], [B[0], B[2], B[1]], [A[0], A[2], A[1]]], [Math.cos(m), 0, Math.sin(m)], [[0, 0], [r, 0], [r, 1], [0, 1]], [9, 9], [0, id]);
-      }
-      this.face(at.map((q) => [q[0], q[2], q[1]]), [0, k, 0], at.map(() => [0.5, 0.5]), [9, 9], [-1, id]);
     }
     // A flat outline with a round hole, facing up or down at height z.
     sheet(oct, hole, z, k, pan) {
@@ -192,13 +123,13 @@
       this.arena = arena;
       this.G = arena.plumb;
       const kit = (this.kit = RH.makeKit(THREE)), scene = (this.scene = new THREE.Scene());
-      this.exposure = 1.18;
+      this.exposure = 1.0;
       this.gunKey = 0.5;
-      scene.background = new THREE.Color(0x040309);
-      scene.fog = new THREE.FogExp2(0x0b0912, 0.0042);
-      scene.userData.smokeLight = 0.6;
+      scene.background = new THREE.Color(0x4a4258);
+      scene.fog = new THREE.FogExp2(0x8d7480, 0.0036);
+      scene.userData.smokeLight = 0.9;
       scene.userData.fxLight = 0.55;
-      // The storm above, the storm below, how much sun is left.
+      // The colour of up, the colour of down, how much sun is left.
       this.uSky = { value: new THREE.Vector4(1, 1, 1, 0) };
       this.uniforms();
       this.lights();
@@ -215,7 +146,7 @@
       this.makeBob();
       this.veil();
       this.sky();
-      this.storms();
+      this.clouds();
       this.eclipse();
       this.dust();
       this.last = -1;
@@ -231,27 +162,27 @@
         uHand: V(),                            // the split: which way its upper half lies (x, y), and how much of it there is
         uLean: V(), uAlarm: { value: 0 },      // the lean's way and strength; how loudly the open floor warns
         uSlam: { value: 9 }, uCharge: { value: 0 }, uTell: V(), // seconds since the last slam; the next one gathering; which way the bob points
-        uBreath: { value: 0 },                 // the light behind the lancets rises and falls with it
+        uBreath: { value: 0 },                 // the light along the walls swells with it when something is coming
         uProg: { value: 0 },                   // how much of the dial is lit
         uSafe: S(G.up), uEdge: S(G.low),
         uLift: { value: G.columns.map((c) => new THREE.Vector3(c.x * M, c.y * M, c.r * M)) },
       };
     }
 
-    // One stone for everything: black, dressed by hand. The floors are laid in rings round the well.
+    // One stone for everything: pale and smooth, with hardly a mark on it. The loose walls are ochre.
     stoneMat(o) {
       const THREE = this.THREE, U = this.U, floor = o.floor;
-      const m = new THREE.MeshStandardMaterial({ color: o.pale ? 0x77727c : floor ? 0x2d2c34 : 0x3d3a46, roughness: o.pale ? 0.8 : floor ? 0.86 : 0.62, metalness: 0 });
+      const m = new THREE.MeshStandardMaterial({ color: o.pale ? 0xc98d4e : floor ? 0x6f6d74 : 0x9b9591, roughness: o.pale ? 0.8 : floor ? 0.86 : 0.78, metalness: 0 });
       m.userData.detailed = true; // it has a surface of its own already (RH.art.detail)
       const own = floor ? { tPlan: { value: this.plan[floor - 1] }, tDial: { value: this.dial } } : {};
       m.defines = Object.assign({ PLUMB: 1 }, floor ? { PLATE: floor } : {}, o.pale ? { PALE: 1 } : {});
       m.customProgramCacheKey = () => 'plumb' + (floor || 0) + (o.pale ? 'p' : '');
       m.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, U, own);
-        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 cel; varying vec2 vCel, vIn; varying vec3 vW, vWN, vL;')
-          .replace('#include <project_vertex>', '#include <project_vertex>\nvCel = cel; vIn = uv; vL = transformed; vW = (modelMatrix * vec4(transformed, 1.)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 cel; varying vec2 vCel; varying vec3 vW, vWN, vL;')
+          .replace('#include <project_vertex>', '#include <project_vertex>\nvCel = cel; vL = transformed; vW = (modelMatrix * vec4(transformed, 1.)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-  varying vec2 vCel, vIn; varying vec3 vW, vWN, vL;
+  varying vec2 vCel; varying vec3 vW, vWN, vL;
   uniform float uT, uCeil, uTurned, uAlarm, uSlam, uCharge, uProg, uBreath;
   uniform vec3 uAqua, uRose, uHand, uLean, uTell, uSafe, uEdge, uLift[2];
   ${floor ? 'uniform sampler2D tPlan, tDial;' : ''}
@@ -265,48 +196,41 @@
     vec2 q = an.y > .75 ? vW.xz : an.x > an.z * 1.07 ? vW.zy : vW.xy;
     float dist = length(cameraPosition - vW), near = 1. - smoothstep(5., 20., dist);
     float cloud = vn(q * .23 + 7.) * .6 + vn(q * .9 + 3.) * .4, fine = vn(q * 7.) * .5 + vn(q * 19.) * .5;
-    diffuseColor.rgb *= .72 + .5 * cloud + near * (.24 * (fine - .5) + .3 * (1. - smoothstep(1.5, 7., dist)) * (vn(q * 46.) * .6 + vn(q * 101.) * .4 - .5));
-    gH = 0.; gMetal = 0.; gRough = .16 * (fine - .5) * near; gGlow = vec3(0.);
+    diffuseColor.rgb *= .92 + .16 * cloud + near * .07 * (fine - .5);
+    gH = 0.; gMetal = 0.; gRough = .1 * (fine - .5) * near; gGlow = vec3(0.);
     vec2 P = vW.xz;
     float up = upAt(P), low = mix(1., .1, up), high = mix(.16, 1.1, up), hF = vW.y, hC = uCeil - vW.y;
     #ifdef PLATE
       vec4 plan = texture2D(tPlan, vec2(P.x / 67. + .5, P.y / 50. + .5));
       vec3 mine = PLATE == 1 ? uAqua : uRose;
       float amt = PLATE == 1 ? low : high, r = length(P);
-      // Flagstones in rings round the well, no two rings alike.
-      const float RW = 1.72;
-      float ring = floor(r / RW), n = max(6., floor(6.28319 * (ring + .5) * RW / (2.1 + 1.3 * h21(vec2(ring, 2.)))));
-      float c = (atan(P.y, P.x) / 6.28319 + .5 + h21(vec2(ring, 9.))) * n, tile = mod(floor(c), n);
-      float px = (length(dFdx(P)) + length(dFdy(P))) * .7, ea = min(fract(c), 1. - fract(c)) * 6.28319 * r / n, er = min(fract(r / RW), 1. - fract(r / RW)) * RW;
-      float joint = max(ink(ea, .007, px), ink(er, .007, px)), id = h21(vec2(tile, ring) + 5.);
-      diffuseColor.rgb *= (.66 + .56 * id) * mix(1., plan.g, .8);
-      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.12, .94, 1.1), step(.8, h21(vec2(ring, tile))));
-      diffuseColor.rgb *= 1. - .85 * joint;
-      gRough += .22 * (id - .5) - .12 * smoothstep(.35, .75, cloud);
-      gH += near * (.0016 * fine - .006 * (exp(-ea * 26.) + exp(-er * 26.)));
-      gGlow += mine * amt * plan.r * plan.r * .95;
-      // Let into it in pale metal: the orbits round the well, the line under the edge of the slab, the lifts.
+      // Great square slabs with a thread of a joint between them.
+      vec2 sl = abs(fract(P / 4.2 + .5) - .5) * 4.2; float px = (length(dFdx(P)) + length(dFdy(P))) * .7;
+      float joint = max(ink(sl.x, .008, px), ink(sl.y, .008, px)), id = h21(floor(P / 4.2 + .5) + 5.);
+      diffuseColor.rgb *= (.96 + .08 * id) * mix(.72, 1., plan.g) * (1. - .28 * joint);
+      gH += near * .0006 * fine;
+      gGlow += mine * amt * plan.r * plan.r * .3;
+      // Let into it in pale metal: the clock round the well, the line under the edge of the slab.
       float inlay = 0., lamp = 0.;
       if (r < 9.4) {
         vec4 dl = texture2D(tDial, vec2(P.x, PLATE == 1 ? -P.y : P.y) / 19. + .5);
         float a01 = fract(atan(P.x, PLATE == 1 ? -P.y : P.y) / 6.28319 + 1. + .5 / 24.);
         inlay = dl.r;
-        diffuseColor.rgb *= 1. - .7 * dl.g;
+        diffuseColor.rgb *= 1. - .45 * dl.g;
         lamp += dl.g * mix(.05, 1.15, step(floor(a01 * 24.) / 24., uProg - .001));
-        // The bob leans: the orbits light up on that side.
+        // The bob leans: the clock lights up on that side.
         float side = r > .5 ? max(0., dot(P / r, uTell.xy)) : 0.;
         lamp += max(dl.r, dl.g) * uTell.z * pow(side, 10.) * 5.;
       }
       #if PLATE == 1
-        float sd = octa(P, uSafe), safe = max(inkLine(sd, .016), inkLine(sd - .17, .007));
+        float sd = octa(P, uSafe), safe = inkLine(sd, .022);
         inlay = max(inlay, safe);
         lamp += safe * uAlarm * 1.6;
         // About to fall into the sky: the open floor fills with the colour of up, running for shelter.
         float open = smoothstep(.0, .05, sd), dread = uAlarm * open * mix(1., smoothstep(-.3, .3, dot(P, uHand.xy)), uHand.z);
         float run = smoothstep(.4, 1., sin(sd * 2.6 + uT * 6. + 3. * vn(P * .5)) * .5 + .5);
-        gGlow += uRose * dread * (.05 + .3 * run * run);
+        gGlow += uRose * dread * (.12 + .5 * run * run);
       #endif
-      for (int i = 0; i < 2; i++) { float d = length(P - uLift[i].xy) - uLift[i].z; inlay = max(inlay, max(inkLine(d - .12, .03), inkLine(d - .26, .008))); }
       // The slam rolls out from the middle; while it gathers, rings are drawn in to it.
       float roll = r - uSlam * 26.;
       gGlow += mine * exp(-roll * roll * 1.4) * max(0., 1. - uSlam * 1.1) * 1.3 * step(uSlam, 1.);
@@ -322,54 +246,23 @@
         gGlow += (uAqua * step(hd, 0.) + uRose * step(0., hd)) * uHand.z * (.6 * exp(-abs(hd) * 1.7));
         lamp += inkLine(hd, .02) * uHand.z * 4.;
       }
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.36, .33, .38), inlay);
-      gMetal = inlay; gRough -= .26 * inlay;
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .58, .55), inlay);
+      gRough -= .2 * inlay;
       gGlow += (mine * .85 + .06) * lamp * (.35 + .65 * amt);
     #else
-      float rec = max(vCel.x, 0.), worn = max(-vCel.x, 0.), pick = vCel.y;
-      // Dressed with a toothed chisel, up and down; the backs of the lancets are left smooth.
-      if (an.y < .7) {
-        float skew = vn(q * 2.1) * 9., face = 1. - step(.3, rec);
-        gH += near * face * (.0003 * sin(q.x * 120. + q.y * 34. + skew) * smoothstep(.5, .85, vn(q * vec2(2.7, 1.9) + 4.)) + .0032 * vn(q * vec2(2.9, 3.4)) + .0002 * fine);
-        #ifndef PALE
-          // Laid in courses, each stone its own shade.
-          float row = floor(hF / .98), off = h21(vec2(row, 4.)) * 7., wide = 1.7 + .9 * h21(vec2(row, 8.));
-          float bx = (q.x + off) / wide, id = h21(vec2(floor(bx), row) + 3.);
-          float jx = min(fract(bx), 1. - fract(bx)) * wide, jy = min(fract(hF / .98), 1. - fract(hF / .98)) * .98;
-          float pw = (length(dFdx(q)) + length(dFdy(q))) * .7, seam = max(ink(jx, .006, pw), ink(jy, .006, pw)) * face;
-          diffuseColor.rgb *= (.74 + .46 * id) * (1. - .75 * seam);
-          gRough += .2 * (id - .5) * face;
-          gH -= near * face * .005 * (exp(-jx * 30.) + exp(-jy * 30.));
-        #endif
-      } else gH += near * .003 * fine;
-      diffuseColor.rgb *= 1. + worn * (.5 + .7 * vn(q * 3.));
-      gRough += .1 * worn - .12 * rec;
-      // Dark gathers in the carving and in the corner with the floor.
-      diffuseColor.rgb *= (1. - .55 * rec) * (1. - .55 * exp(-max(min(hF, hC), 0.) * 3.5));
-      // Far in behind some of the lancets there is light. It stands deepest at the foot and it moves, slowly.
-      float a1 = exp(-max(hF, 0.) * .62) * step(-.02, hF), a2 = exp(-max(hC, 0.) * .62) * step(-.02, hC);
-      float lit = smoothstep(.22, .95, pick) * (.62 + .38 * uBreath * sin(uT * (.5 + pick) + pick * 40.));
-      float move = .5 + vn(vec2(q.x * 1.6 + pick * 30., q.y * .9 - uT * .16));
-      // On the back wall it is a low flame out of sight behind the sill: bright at the foot, gone by the tip.
-      float back = step(.99, rec), flame = mix(.16 * rec * rec, .07 + 1.15 * exp(-vIn.y * 2.1 - vIn.x * vIn.x * 1.1), back);
-      float seep = flame * lit * move;
+      // Edges catch the light; a soft dark where wall and floor meet.
+      diffuseColor.rgb *= 1. + .22 * max(-vCel.x, 0.);
+      if (an.y < .7) gH += near * .0012 * vn(q * vec2(2.9, 3.4));
+      diffuseColor.rgb *= 1. - .35 * exp(-max(min(hF, hC), 0.) * 3.);
       #ifdef PALE
-        // Clouded like smoke in ice, with wine-dark veins through it. They fall with the wall.
-        vec3 lN = abs(normalize(cross(dFdx(vL), dFdy(vL))));
-        vec2 l = lN.y > .8 ? vL.xz : lN.x > lN.z * 1.25 ? vL.zy : vL.xy; l += vL.y * .37;
-        vec2 bend = vec2(vn(l * .8 + 3.), vn(l * .8 + 31.)) * 2.4 + vec2(vn(l * 3.1), vn(l * 3.1 + 9.)) * .45;
-        float v1 = abs(vn((l + bend) * vec2(.62, .4)) - .5), v2 = abs(vn((l - bend) * vec2(1.5, 1.1) + 17.) - .5);
-        float vein = exp(-v1 * 34.) + .45 * exp(-v2 * 46.) * smoothstep(.4, .7, vn(l * .6 + 50.));
-        diffuseColor.rgb *= .5 + .75 * smoothstep(.15, .85, vn(l * .55 + bend * .6));
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.05, .012, .032), min(.82, vein * .8));
-        gRough -= .2 * vein;
-        seep *= .22;
+        // A darker band at half height: this one is not fixed to anything.
+        if (an.y < .7) diffuseColor.rgb *= 1. - .3 * smoothstep(.012, .0, abs(abs(vL.y - 1.625) - .12) - .02);
       #endif
-      gGlow += (uAqua + vec3(.10, .06, .05) * flame) * low * a1 * seep * 1.25 + (uRose + vec3(.10, .04, .03) * flame) * high * a2 * seep * 1.5;
-      // What the storms send up through the wells and over the edge.
-      gGlow += uAqua * mix(1., .35, up) * smoothstep(-1., -15., hF) * .5 * smoothstep(3.4, 2.7, length(P));
-      gGlow += uRose * mix(.35, 1., up) * smoothstep(-1., -13., hC) * .5 * smoothstep(3.4, 2.7, length(P));
-      gGlow += diffuseColor.rgb * (uAqua * smoothstep(-1., -18., hF) + uRose * smoothstep(-1., -16., hC)) * 1.6;
+      // One line of light along the foot, on the side things are falling to.
+      if (an.y < .7) {
+        float w1 = smoothstep(.02, .0, abs(hF - .1) - .02), w2 = smoothstep(.02, .0, abs(hC - .1) - .02), swell = .75 + .35 * uBreath + .1 * uBreath * sin(uT * 3.);
+        gGlow += (uAqua * (w1 * 1.5 + .16 * exp(-max(hF, 0.) * 3.)) * low * step(-.02, hF) + uRose * (w2 * 1.9 + .2 * exp(-max(hC, 0.) * 3.)) * high * step(-.02, hC)) * swell;
+      }
     #endif
   }`)
           .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + gRough, .24, 1.);')
@@ -385,9 +278,9 @@
     lights() {
       const THREE = this.THREE, scene = this.scene;
       // Up from the plateau comes aqua, down from the slab purple-red: whoever stands between them is lit by both.
-      this.hemi = new THREE.HemisphereLight(0x6a5a78, 0x3f8ea0, 3);
+      this.hemi = new THREE.HemisphereLight(0xb8b0c8, 0x8a98a8, 3);
       scene.add(this.hemi);
-      const sun = (this.sun = new THREE.DirectionalLight(0xe9e2f2, 4.2));
+      const sun = (this.sun = new THREE.DirectionalLight(0xffdcb8, 4.2));
       sun.position.set(SUN[0] * 60, SUN[1] * 60, SUN[2] * 60);
       sun.target.position.set(0, 4, 0);
       sun.castShadow = true;
@@ -406,7 +299,7 @@
       for (let i = 0; i < pos.count; i++) {
         v.fromBufferAttribute(pos, i).normalize();
         const dn = Math.pow(clamp01(-v.y), 1.4), up = Math.pow(clamp01(v.y), 1.6), k = Math.pow(clamp01(v.dot(s)), 6);
-        for (let c = 0; c < 3; c++) col.push(0.02 + AQUA[c] * 0.2 * dn + ROSE[c] * 0.2 * up + [0.9, 1, 1.15][c] * k * 0.9);
+        for (let c = 0; c < 3; c++) col.push([0.2, 0.17, 0.2][c] + AQUA[c] * 0.2 * dn + ROSE[c] * 0.15 * up + [1.15, 1, 0.85][c] * k * 0.9);
       }
       geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
       env.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
@@ -453,8 +346,8 @@
       });
     }
 
-    // Round the well, let into the floor: orbits, two of them off centre, and an eclipse in twenty-four parts, from the
-    // whole disc to nothing but its edge. Those in g light up one by one as the match goes on. 19 m across.
+    // Round the well, let into the floor: one ring, and a clock in twenty-four strokes that light up one by one as the
+    // match goes on. 19 m across.
     dialTexture() {
       const N = 2048, c = document.createElement('canvas');
       c.width = c.height = N;
@@ -462,23 +355,11 @@
       g.fillStyle = '#000'; g.fillRect(0, 0, N, N);
       g.translate(N / 2, N / 2);
       const ring = (x, y, r, w) => { g.strokeStyle = '#f00'; g.lineWidth = w * S; g.beginPath(); g.arc(x * S, y * S, r * S, 0, TAU); g.stroke(); };
-      ring(0, 0, 4.9, 0.05); ring(0, 0, 5.05, 0.016); ring(0, 0, 9.1, 0.05); ring(0, 0, 8.94, 0.016);
-      ring(0.62, -0.36, 6.05, 0.018); ring(-0.62, 0.36, 6.05, 0.018);
-      ring(0, 0, 7.55, 0.014);
-      for (let i = 0; i < 72; i++) {
-        const a = (i * TAU) / 72;
-        g.strokeStyle = '#f00'; g.lineWidth = 0.016 * S;
-        g.beginPath(); g.moveTo(Math.cos(a) * 8.94 * S, Math.sin(a) * 8.94 * S); g.lineTo(Math.cos(a) * (i % 3 ? 8.86 : 8.74) * S, Math.sin(a) * (i % 3 ? 8.86 : 8.74) * S); g.stroke();
-      }
+      ring(0, 0, 4.9, 0.045);
+      g.lineCap = 'butt';
       for (let i = 0; i < 24; i++) {
-        const a = (i * TAU) / 24 - Math.PI / 2, x = Math.cos(a) * 7.55, y = Math.sin(a) * 7.55, r = i % 6 ? 0.25 : 0.36;
-        g.save();
-        g.translate(x * S, y * S); g.rotate(a);
-        g.beginPath(); g.arc(0, 0, r * S, 0, TAU); g.clip();
-        g.fillStyle = '#0f0'; g.fillRect(-S, -S, 2 * S, 2 * S);
-        g.fillStyle = '#000'; g.beginPath(); g.arc(0, (1 - (i + 1) / 24) * 2 * r * S, r * 0.97 * S, 0, TAU); g.fill();
-        g.restore();
-        ring(x, y, r + 0.035, 0.022);
+        const a = (i * TAU) / 24 - Math.PI / 2, half = TAU / 24 / 2 - 0.018;
+        g.strokeStyle = '#0f0'; g.lineWidth = 0.1 * S; g.beginPath(); g.arc(0, 0, 7.4 * S, a - half, a + half); g.stroke();
       }
       const t = new this.THREE.CanvasTexture(c);
       t.anisotropy = 8;
@@ -495,17 +376,6 @@
         B.sheet(oct(S, 0), R, z + k * T, k, pan);
       }
       B.build(this.scene, this.stone);
-      // Behind each of them, columns of basalt grown out into the storm: short at the edge, long over the middle.
-      for (const [S, z, k, seed, most] of [[G.low, -T, -1, 5, 15], [G.up, C + T, 1, 9, 9]]) {
-        const rand = rng(seed * 991), r = 0.98, dx = r * 1.5, dy = r * Math.sqrt(3), X = S.x * M, Y = S.y * M;
-        for (let i = -Math.ceil(X / dx); i * dx <= X; i++) for (let j = -Math.ceil(Y / dy) - 1; j * dy <= Y + dy; j++) {
-          const x = i * dx, y = j * dy + (i & 1 ? dy / 2 : 0), e = Math.min(X - Math.abs(x), Y - Math.abs(y), (X + Y - S.cut * M - Math.abs(x) - Math.abs(y)) * 0.707) - r - 0.25, a = rand(), b = rand();
-          if (e < 0 || Math.hypot(x, y) < R + r * 0.8) continue;
-          const wave = 0.5 + 0.5 * Math.sin(x * 0.31 + seed) * Math.cos(y * 0.37 - seed), deep = 0.5 + most * Math.pow(Math.min(1, e / (Math.min(X, Y) * 0.8)), 1.25) * (0.35 + 0.65 * wave) + a * a * 2.4 + (k > 0 && b > 0.9 ? 5 * a : 0), far = Math.hypot(x, y);
-          B.prism(x, y, r, 0, z, z + k * (far < R + 2.6 ? Math.max(deep, (k < 0 ? 15 : 9) + a * 2) : deep), a);
-        }
-      }
-      B.build(this.scene, this.stone, false);
     }
 
     lamp(col, k) {
@@ -520,20 +390,18 @@
       const B = new Mason(this.THREE), C = this.G.ceil;
       for (const o of this.arena.statics) {
         if (!o.w) continue;
-        const z0 = (o.base || 0) * M, z1 = o.height * M, low = !(o.base > 0), high = o.height >= C;
-        const carve = low && high ? 'meet' : high ? 'down' : 'up', rail = o.kind === 'kerb';
+        const z0 = (o.base || 0) * M, z1 = o.height * M;
         // The slot wall is stacked: its two posts butt between the sill and the beam.
         const butt = o.label === 'slot' && o.kind === 'fin' ? 4 : 0;
-        B.block(o.x, o.y, o.w - butt, o.h - butt, o.a || 0, z0, z1 - (butt ? 0.02 : 0), rail ? 0.03 : 0.045, high && !low, 1.95, butt || o.label === 'well' ? null : carve);
+        B.block(o.x, o.y, o.w - butt, o.h - butt, o.a || 0, z0, z1 - (butt ? 0.02 : 0), 0.03, o.height >= C && o.base > 0, 1.95);
       }
       B.build(this.scene, this.stone);
     }
 
     // ---- The wells -------------------------------------------------------------------------------------
-    // Both holes go on through the columns behind the plate, with the light of the storm coming in at the far end.
     wells() {
       const G = this.G, C = G.ceil * M, R = G.well * M, B = new Mason(this.THREE), T = G.thick * M;
-      B.shaft(R, -T - 15, 0, [R * TAU / 12, 1.65]); B.shaft(R, C, C + T + 9, [R * TAU / 12, 1.65]);
+      B.shaft(R, -T, 0, [R * TAU / 12, 1.65]); B.shaft(R, C, C + T, [R * TAU / 12, 1.65]);
       B.build(this.scene, this.stone);
     }
 
@@ -542,7 +410,7 @@
       const THREE = this.THREE, B = new Mason(THREE);
       this.falling = this.G.loose.map((o) => {
         const g = new THREE.Group(), a = o.a || 0, T = o.tall * M;
-        B.block(0, 0, o.w, o.h, a, 0, T, 0.05, false, 1.95, 'eye');
+        B.block(0, 0, o.w, o.h, a, 0, T, 0.05, false, 1.95);
         B.build(g, this.pale);
         g.position.set(o.x * M, 0, o.y * M);
         this.scene.add(g);
@@ -550,47 +418,37 @@
       });
     }
 
-    // The two lifts: rain that falls the wrong way, onto a ring of wet stone at the other end.
+    // The two lifts: a column of light with rings running along it the way it carries, and a lit ring on the floor at
+    // either end to step into.
     lifts() {
       const THREE = this.THREE, C = this.G.ceil * M;
-      this.shafts = this.G.columns.map((c, ci) => {
+      const vertexShader = 'varying vec2 vU; varying vec3 vN2, vW2; void main(){ vU = uv; vN2 = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.); vW2 = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }';
+      this.shafts = this.G.columns.map((c) => {
         const r = c.r * M, U = { uT: this.U.uT, uUp: { value: 1 }, uCol: { value: new THREE.Vector3() }, uH: { value: C } };
-        const rand = rng(31 + ci), n = 620, pos = new Float32Array(n * 12), end = new Float32Array(n * 12), ix = [];
-        for (let i = 0; i < n; i++) {
-          const a = rand() * TAU, d = r * Math.sqrt(0.12 + 0.86 * rand()), y = rand() * C, sp = 4 + 3 * rand(), len = 0.5 + 1.5 * rand(), wd = 0.0035 + 0.004 * rand();
-          for (let k = 0; k < 4; k++) { pos.set([Math.cos(a) * d, y, Math.sin(a) * d], (i * 4 + k) * 3); end.set([(k & 1 ? 1 : -1) * wd, k < 2 ? 0 : len, sp], (i * 4 + k) * 3); }
-          ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2);
-        }
-        const g = new THREE.BufferGeometry();
-        g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('end', new THREE.BufferAttribute(end, 3)); g.setIndex(ix);
-        const rain = new THREE.Mesh(g, new THREE.ShaderMaterial({
-          uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
-          vertexShader: `attribute vec3 end; uniform float uT, uUp, uH; varying vec3 vS;
-            void main(){ vec3 q = position; float k = uUp * 2. - 1.; q.y = mod(q.y + k * uT * end.z, uH); float y = clamp(q.y - k * end.y, 0., uH);
-              vec4 w = modelMatrix * vec4(q.x, y, q.z, 1.); vec3 to = cameraPosition - w.xyz; vec3 side = normalize(cross(vec3(0., 1., 0.), to));
-              float d = length(to); w.xyz += side * end.x * max(1., d * .09);
-              vS = vec3(1. - end.y / 2. * step(.001, end.y), smoothstep(0., 1.5, q.y) * smoothstep(uH, uH - 1.5, q.y) / max(1., d * .06), (uUp > .5 ? q.y : uH - q.y) / uH);
-              gl_Position = projectionMatrix * viewMatrix * w; }`,
-          fragmentShader: `uniform vec3 uCol; varying vec3 vS; void main(){ gl_FragColor = vec4((uCol * 1.25 + .05) * vS.x * vS.x * vS.y * (.35 + .75 * vS.z), 1.);
-            #include <colorspace_fragment>
-          }`,
+        const tube = new THREE.Mesh(new THREE.CylinderGeometry(r, r, C, 72, 1, true), new THREE.ShaderMaterial({
+          uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, vertexShader,
+          fragmentShader: `uniform float uT, uUp, uH; uniform vec3 uCol; varying vec2 vU; varying vec3 vN2, vW2;
+            void main(){ vec3 to = normalize(cameraPosition - vW2); float y = vU.y * uH, side = 1. - abs(dot(normalize(vN2.xz), normalize(to.xz)));
+              float f = fract((y - (uUp * 2. - 1.) * uT * 3.2) / 3.25), ring = smoothstep(.035, .0, abs(f - .5) - .012);
+              float ends = exp(-y * 1.1) + exp(-(uH - y) * 1.1), near = smoothstep(.15, 1.4, length(cameraPosition - vW2));
+              vec3 c = uCol * 1.5 + .12;
+              gl_FragColor = vec4(c, (.07 + .3 * pow(side, 4.) + .34 * ring + .22 * ends) * near);
+              #include <colorspace_fragment>
+            }`,
         }));
-        rain.position.set(c.x * M, 0, c.y * M); rain.frustumCulled = false; rain.renderOrder = 3;
-        this.scene.add(rain);
-        // Where it lands, and where it comes from: water standing on the stone, struck by drops.
-        const pool = new THREE.ShaderMaterial({
-          uniforms: Object.assign({}, U), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, side: THREE.DoubleSide,
-          vertexShader: 'varying vec2 vU; void main(){ vU = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-          fragmentShader: `uniform float uT; uniform vec3 uCol; varying vec2 vU; ${NOISE}
-            void main(){ float r = length(vU); if (r > 1.) discard; float g = 0.;
-              for (int i = 0; i < 6; i++) { float fi = float(i), t = uT * .9 + fi * .37, k = floor(t); vec2 c = (vec2(h21(vec2(k, fi)), h21(vec2(fi + 9., k))) - .5) * 1.3;
-                float d = length(vU - c), a = fract(t); g += smoothstep(.05, .0, abs(d - a * .5)) * (1. - a) * (1. - a); }
-              gl_FragColor = vec4(uCol * (.10 + .22 * smoothstep(.5, 1., r) + .8 * g) + .05 * g, .8);
+        tube.position.set(c.x * M, C / 2, c.y * M); tube.renderOrder = 3;
+        this.scene.add(tube);
+        const ring = new THREE.ShaderMaterial({
+          uniforms: U, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, side: THREE.DoubleSide, fog: false, vertexShader,
+          fragmentShader: `uniform float uT; uniform vec3 uCol; varying vec2 vU;
+            void main(){ float r = length(vU * 2. - 1.), w = fwidth(r) + .004; if (r > 1.) discard;
+              float edge = smoothstep(w, 0., abs(r - .955) - .03), p = fract(uT * .55), pulse = smoothstep(.09, 0., abs(r - (1. - p) * .9)) * p * (1. - p) * 4.;
+              gl_FragColor = vec4(uCol * 1.7 + .1, .16 + .8 * edge + .35 * pulse);
               #include <colorspace_fragment>
             }`,
         });
         for (const z of [0.004, C - 0.004]) {
-          const m = new THREE.Mesh(new THREE.CircleGeometry(r, 64), pool);
+          const m = new THREE.Mesh(new THREE.CircleGeometry(r, 72), ring);
           m.rotation.x = -Math.PI / 2; m.position.set(c.x * M, z, c.y * M); m.renderOrder = 1;
           this.scene.add(m);
         }
@@ -612,7 +470,7 @@
       const heart = new THREE.LatheGeometry([[0, 0.78], [0.02, 0.7], [0.07, 0.5], [0.17, 0.34], [0.3, 0.2], [0.4, 0.08], [0.42, 0]].map(([q, z]) => new THREE.Vector2(q * r, z * h)), 24);
       this.tips = [1, -1].map((k) => {
         const m = new THREE.Group();
-        for (let i = 0; i < 12; i++) { const f = new THREE.Mesh(blade, iron); f.rotation.y = (i * TAU) / 12; f.castShadow = true; m.add(f); }
+        for (let i = 0; i < 6; i++) { const f = new THREE.Mesh(blade, iron); f.rotation.y = (i * TAU) / 6; f.castShadow = true; m.add(f); }
         const e = new THREE.Mesh(heart, this.bobLamp), c = new THREE.Mesh(new THREE.TorusGeometry(0.3 * r, 0.014, 8, 48).rotateX(Math.PI / 2), iron);
         c.position.y = 0.5 * h; m.add(e, c);
         if (k < 0) m.rotation.x = Math.PI;
@@ -649,12 +507,12 @@
     // ---- Outside ------------------------------------------------------------------------------------------
     sky() {
       const THREE = this.THREE, rand = rng(77), sun = new THREE.Vector3(...SUN).normalize();
-      // Stars as they are: a few bright, most of them barely there, thicker along one band. No twinkle, there is no air.
-      const n = 1500, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), size = new Float32Array(n), v = new THREE.Vector3(), pole = new THREE.Vector3(0.5, 0.35, -0.79).normalize();
+      // The first stars, high up only.
+      const n = 260, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), size = new Float32Array(n), v = new THREE.Vector3();
       for (let i = 0; i < n; i++) {
         do {
           v.set(rand() * 2 - 1, rand() * 2 - 1, rand() * 2 - 1);
-        } while (v.lengthSq() > 1 || v.lengthSq() < 0.01 || (v.normalize(), rand() > 0.24 + 0.76 * Math.exp(-Math.pow(v.dot(pole) * 4.2, 2))));
+        } while (v.lengthSq() > 1 || v.lengthSq() < 0.01 || (v.normalize(), v.y < 0.3));
         pos.set([v.x * 360, v.y * 360, v.z * 360], i * 3);
         const mag = Math.pow(rand(), 7), warm = rand(), b = 0.07 + 0.6 * mag;
         col.set([b * (warm > 0.8 ? 1 : 0.84), b * 0.9, b * (warm > 0.8 ? 0.76 : 1)], i * 3);
@@ -671,16 +529,20 @@
       stars.frustumCulled = false; stars.renderOrder = -10;
       this.scene.add(stars);
 
-      // Behind them no plain black: the last of the light of both storms, in long veils.
+      // An evening sky: peach along the horizon, violet overhead, teal below, a few long thin clouds.
       const dome = new THREE.Mesh(new THREE.SphereGeometry(388, 48, 32), new THREE.ShaderMaterial({
         uniforms: { uAqua: this.U.uAqua, uRose: this.U.uRose, uSky: this.uSky }, side: THREE.BackSide, depthWrite: false, fog: false,
         vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.); gl_Position = p; }',
         fragmentShader: `uniform vec3 uAqua, uRose; uniform vec4 uSky; varying vec3 vD; ${NOISE}
           void main(){ vec3 d = normalize(vD); float s = max(0., dot(d, normalize(vec3(${SUN.join()}))));
-            vec2 q = d.xz / (abs(d.y) + .55) ; float v = fbm(q * 2.2 + vec2(d.y * 5., 1.)), w = fbm(q * 4.4 + v * 2.2 + 9.);
-            vec3 c = vec3(.0062, .0048, .0118) * (.3 + 2.8 * v * v);
-            c += uRose * .075 * uSky.x * smoothstep(.02, .75, d.y) * w * w * 2. + uAqua * .06 * uSky.y * smoothstep(.12, -.4, d.y) * w * w * 2.;
-            c += vec3(.055, .032, .058) * pow(s, 9.) * (.2 + 1.2 * w) * uSky.z + vec3(.13, .09, .13) * pow(s, 90.) * uSky.z * .4;
+            float h = d.y, day = .45 + .55 * uSky.z;
+            vec3 c = mix(vec3(.66, .36, .25), vec3(.27, .16, .27), smoothstep(-.02, .28, h)); c = mix(c, vec3(.06, .055, .15), smoothstep(.2, .85, h));
+            c = mix(c, vec3(.13, .15, .21), smoothstep(-.02, -.3, h)); c = mix(c, vec3(.03, .085, .125), smoothstep(-.25, -.9, h));
+            vec2 q = vec2(atan(d.z, d.x) * 2.2, h * 11.); float band = smoothstep(.5, .85, fbm(q + 4.)) * smoothstep(.0, .1, h) * smoothstep(.62, .2, h);
+            c = mix(c, vec3(.78, .44, .33), band * .32);
+            // Whichever way things fall, that end of the sky has more colour in it.
+            c += uRose * .10 * (uSky.x - .6) * smoothstep(.1, .8, h) + uAqua * .10 * (uSky.y - .6) * smoothstep(-.1, -.8, h);
+            c = c * day + vec3(.5, .27, .14) * pow(s, 6.) * uSky.z * .55 + vec3(.6, .42, .28) * pow(s, 60.) * uSky.z * .5;
             c += (h21(gl_FragCoord.xy) - .5) * .0016;
             gl_FragColor = vec4(max(c, 0.), 1.);
             #include <colorspace_fragment>
@@ -690,77 +552,25 @@
       this.scene.add(dome);
     }
 
-    // The two storms, one far below and one far above, turning slowly the same way round, and the mountains that stand
-    // in them: one range rooted in each, points towards one another.
-    storms() {
-      const THREE = this.THREE, sunAt = Math.atan2(SUN[2], SUN[0]);
-      const h2 = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
-      const vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y), f = smooth(x - i), g = smooth(y - j); return (h2(i, j) * (1 - f) + h2(i + 1, j) * f) * (1 - g) + (h2(i, j + 1) * (1 - f) + h2(i + 1, j + 1) * f) * g; };
-      const ridge = (x, y) => { let s = 0, a = 0.5, w = 1; for (let i = 0; i < 6; i++) { let v = 1 - Math.abs(vn(x, y) * 2 - 1); v = v * v * w; w = clamp01(v * 1.9); s += v * a; a *= 0.5; const t = x * 1.7 + y * 1.1 + 5.2; y = y * 1.7 - x * 1.1 + 1.3; x = t; } return s; };
-      this.storm = [-1, 1].map((k) => {
-        const U = { uT: this.U.uT, uCol: k < 0 ? this.U.uAqua : this.U.uRose, uAwake: { value: 1 }, uK: { value: k }, uSun: { value: new THREE.Vector3(...SUN).normalize() }, uSky: this.uSky };
-        const base = (r) => (k < 0 ? -60 - 26 * Math.exp(-r / 34) : 92 + 0.4 * r + 30 * Math.exp(-r / 40));
-        // The cloud.
-        const cg = new THREE.RingGeometry(0.5, 385, 128, 40), cp = cg.attributes.position;
-        for (let i = 0; i < cp.count; i++) { const x = cp.getX(i), y = cp.getY(i), q = Math.hypot(x, y), r = (q * q) / 385; cp.setXYZ(i, (x / q) * r, base(r), (y / q) * r); }
-        const cloud = new THREE.Mesh(cg, new THREE.ShaderMaterial({
-          uniforms: U, side: THREE.DoubleSide, fog: false,
-          vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-          fragmentShader: `uniform float uT, uAwake, uK; uniform vec3 uCol; uniform vec4 uSky; varying vec3 vW; ${NOISE}
-            void main(){ float r = length(vW.xz), a = 2.35 * log(r + 9.) - uT * .035; mat2 R = mat2(cos(a), -sin(a), sin(a), cos(a));
-              vec2 q = R * vW.xz * mix(.05, .016, smoothstep(20., 160., r));
-              float w = fbm(q * 1.4 + uT * .012), n = fbm(q * vec2(2.4, 2.4) + w * 2.6), arm = .5 + .5 * sin(atan(q.y, q.x) * 2. + n * 5.);
-              float body = smoothstep(.25, .85, n), vein = pow(1. - abs(n * 2. - 1.), 9.) * smoothstep(.3, .6, w);
-              float core = exp(-r / 26.), reach = exp(-r / 120.);
-              vec3 c = vec3(.006, .005, .011) + vec3(.03, .028, .045) * body * (.3 + .7 * arm) * reach;
-              c += uCol * uAwake * ((.5 * body * body * (.35 + .65 * arm) + .55 * vein) * reach * .5 + core * (.25 + .5 * n));
-              c += vec3(.8, .8, .9) * core * core * .16 * uAwake * n;
-              c = mix(c, vec3(.0085, .0065, .014) + uCol * .02 * uAwake, smoothstep(170., 370., r));
-              c += (h21(gl_FragCoord.xy) - .5) * .002;
-              gl_FragColor = vec4(max(c, 0.), 1.);
-              #include <colorspace_fragment>
-            }`,
-        }));
-        cloud.renderOrder = -8;
-        // The mountains.
-        const A = 420, Rn = 64, pos = new Float32Array((A + 1) * Rn * 3), hh = new Float32Array((A + 1) * Rn), ix = [], off = k < 0 ? 0 : 41.7;
-        for (let j = 0; j < Rn; j++) for (let i = 0; i <= A; i++) {
-          const a = ((i % A) / A) * TAU, r = 84 + 280 * Math.pow(j / (Rn - 1), 1.25), x = Math.cos(a) * r, z = Math.sin(a) * r;
-          // Low before the eclipse, so that it stands free.
-          let da = Math.abs(((a - sunAt) % TAU + TAU * 1.5) % TAU - Math.PI); da = smooth((da - 0.2) / 0.6);
-          const env = smooth((r - 84) / 90) * (0.55 + 0.45 * vn(Math.cos(a) * 2.3 + off, Math.sin(a) * 2.3 + 8)) * (k < 0 ? 0.55 + 0.45 * da : 0.12 + 0.88 * da);
-          const h = Math.pow(ridge(x * 0.0135 + off, z * 0.0135 + 3), 1.75) * (k < 0 ? 175 : 205) * env - 7, n = j * (A + 1) + i;
-          pos.set([x, base(r) - k * h, z], n * 3); hh[n] = h;
-          if (j && i) ix.push(n, n - 1, n - A - 1, n - 1, n - A - 2, n - A - 1);
-        }
-        const mg = new THREE.BufferGeometry();
-        mg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); mg.setAttribute('hh', new THREE.BufferAttribute(hh, 1)); mg.setIndex(ix); mg.computeVertexNormals();
-        const peaks = new THREE.Mesh(mg, new THREE.ShaderMaterial({
-          uniforms: U, side: THREE.DoubleSide, fog: false,
-          vertexShader: 'attribute float hh; varying vec3 vW, vN2; varying float vH; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vN2 = normal; vH = hh; gl_Position = projectionMatrix * viewMatrix * w; }',
-          fragmentShader: `uniform float uT, uAwake, uK; uniform vec3 uCol, uSun; uniform vec4 uSky; varying vec3 vW, vN2; varying float vH; ${NOISE}
-            void main(){ vec3 to = normalize(cameraPosition - vW), n = normalize(vN2); n *= sign(dot(n, vec3(0., -uK, 0.)));
-              vec2 p = vec2(atan(vW.z, vW.x) * 60., vW.y * .35); n = normalize(n + (vec3(vn(p), vn(p + 7.), vn(p + 13.)) - .5) * .5 + (vec3(vn(p * 3.1), vn(p * 3.1 + 7.), vn(p * 3.1 + 13.)) - .5) * .22);
-              float r = length(vW.xz), sun = max(0., dot(n, uSun)), rim = pow(1. - max(0., dot(n, to)), 3.);
-              vec3 c = vec3(.009, .008, .013);
-              c += vec3(.34, .29, .35) * sun * uSky.z * .13 + vec3(.2, .16, .22) * rim * .10 * uSky.z;
-              // The storm lights them from the root.
-              c += uCol * uAwake * exp(-max(vH, 0.) / 24.) * (.05 + .2 * max(0., dot(n, normalize(vec3(-vW.x, uK * 60., -vW.z)))));
-              vec3 haze = vec3(.009, .007, .015) + uCol * .022 * uAwake;
-              c = mix(c, haze, smoothstep(110., 400., r) * .75);
-              c = mix(c, haze + uCol * .03 * uAwake, smoothstep(14., -4., vH + 6. * vn(p * .7 + uT * .02)));
-              c += (h21(gl_FragCoord.xy) - .5) * .002;
-              gl_FragColor = vec4(max(c, 0.), 1.);
-              #include <colorspace_fragment>
-            }`,
-        }));
-        peaks.renderOrder = -7;
-        for (const m of [cloud, peaks]) { m.frustumCulled = false; this.scene.add(m); }
-        return U;
-      });
+    // A sea of cloud far below, turning slowly, that runs out into the haze of the horizon.
+    clouds() {
+      const THREE = this.THREE, g = new THREE.CircleGeometry(385, 96).rotateX(-Math.PI / 2);
+      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+        uniforms: { uT: this.U.uT, uSky: this.uSky }, side: THREE.DoubleSide, transparent: true, depthWrite: false, fog: false,
+        vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+        fragmentShader: `uniform float uT; uniform vec4 uSky; varying vec3 vW; ${NOISE}
+          void main(){ float r = length(vW.xz), a = uT * .004; vec2 q = mat2(cos(a), -sin(a), sin(a), cos(a)) * vW.xz * .017;
+            float n = fbm(q + fbm(q * 1.7 + uT * .006) * .9), lit = smoothstep(.2, .8, n - fbm(q + vec2(.12, .1)) * .45 + .22);
+            vec3 c = mix(vec3(.075, .115, .165), vec3(.62, .40, .33), lit * .8) * (.45 + .55 * uSky.z);
+            gl_FragColor = vec4(c, smoothstep(.22, .55, n) * smoothstep(385., 150., r) * .85);
+            #include <colorspace_fragment>
+          }`,
+      }));
+      m.position.y = -52; m.renderOrder = -8; m.frustumCulled = false;
+      this.scene.add(m);
     }
 
-    // The eclipse: a pale sun, and what is moving in front of it. Both storms drink from it.
+    // The eclipse: a pale sun, and what is moving in front of it.
     eclipse() {
       const THREE = this.THREE, d = new THREE.Vector3(...SUN).normalize(), R = 25;
       this.eclU = { uOff: { value: 1 }, uTotal: { value: 0 }, uT: this.U.uT, uAqua: this.U.uAqua, uRose: this.U.uRose, uSky: this.uSky };
@@ -771,7 +581,7 @@
           void main(){ float r = length(vP), aw = fwidth(r) * 1.2; vec2 mc = vP - normalize(vec2(.8, .6)) * uOff; float rm = length(mc);
             float sun = smoothstep(1. + aw, 1. - aw, r), dark = smoothstep(1.025 + aw, 1.025 - aw, rm), a = atan(vP.y, vP.x);
             vec2 u = vP / max(r, .001);
-            // The corona: brushed outward, longest where the storms pull.
+            // The corona: brushed outward, longest up and down.
             float hair = fbm(u * 3.1 + vec2(r * .22, uT * .012)) * .65 + fbm(u * 9. + vec2(r * .35, 4.)) * .35, pull = .55 + .45 * abs(u.y);
             float o = max(r - .98, 0.), cor = exp(-o * mix(6., 2.9, uTotal) / (.25 + 3.4 * hair * hair * hair * 2.)) * pull;
             vec3 c = vec3(.93, .86, .92) * cor * mix(.3, .62, uTotal) * step(.98, r);
@@ -793,7 +603,7 @@
 
     // Fine dust in the air between the plates. It falls the way everything falls, as fast as the pull is strong.
     dust() {
-      const THREE = this.THREE, C = this.G.ceil * M, rand = rng(5), n = 900, pos = new Float32Array(n * 3), sd = new Float32Array(n);
+      const THREE = this.THREE, C = this.G.ceil * M, rand = rng(5), n = 200, pos = new Float32Array(n * 3), sd = new Float32Array(n);
       for (let i = 0; i < n; i++) { pos.set([(rand() - 0.5) * 50, rand() * C, (rand() - 0.5) * 34], i * 3); sd[i] = rand(); }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('sd', new THREE.BufferAttribute(sd, 1));
@@ -844,13 +654,12 @@
 
       // The room takes the colour of the plate that is down.
       const H = this.hemi, half = k.hand * 0.5, u = k.up * (1 - k.hand) + half;
-      H.color.setRGB(0.09 + 0.12 * u, 0.09, 0.13 + 0.03 * u, this.THREE.LinearSRGBColorSpace);
-      H.groundColor.setRGB(0.06 + 0.01 * u, 0.13 - 0.06 * u, 0.165 - 0.06 * u, this.THREE.LinearSRGBColorSpace);
-      // The storm things are falling to wakes. The sun goes: covered by the time it all turns over for the first time.
-      this.storm[0].uAwake.value = 0.45 + 0.75 * (1 - u); this.storm[1].uAwake.value = 0.45 + 0.75 * u;
+      H.color.setRGB(0.30 + 0.07 * u, 0.27, 0.36, this.THREE.LinearSRGBColorSpace);
+      H.groundColor.setRGB(0.27 + 0.06 * u, 0.29 - 0.03 * u, 0.34 - 0.03 * u, this.THREE.LinearSRGBColorSpace);
+      // The sun goes: covered by the time it all turns over for the first time.
       const cover = off ? 0.25 : smooth(t / g.TURN.at[0][0]), gone = off ? 0 : smooth((t - g.TURN.at[0][0] + 9) / 9), back = off ? 0 : smooth((t - g.STARTS[3]) / 12);
       this.eclU.uOff.value = 1.5 * (1 - cover) + 0.13 * back; this.eclU.uTotal.value = gone * (1 - 0.35 * back);
-      const sunLeft = 1 - 0.3 * cover - 0.36 * gone + 0.14 * back;
+      const sunLeft = 1 - 0.2 * cover - 0.25 * gone + 0.1 * back;
       this.uSky.value.set(0.6 + 0.9 * u, 0.6 + 0.9 * (1 - u), sunLeft, 0);
       this.sun.intensity = 4.4 * (0.05 + 0.95 * sunLeft);
       U.uBreath.value = 1 + Math.min(1.2, k.charge + k.tell + (w ? w.k : 0));

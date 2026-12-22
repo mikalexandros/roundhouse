@@ -13,7 +13,7 @@
   // odds: how many launchers are dirty. other: how many of the plain guns are of the second make (for launchers: of
   // the clean ones). cover: of the view, per hit. last: seconds since the newest hit. reach: how far it spatters.
   const DREK = { odds: 0.33, other: 0.5, cover: 0.26, most: 1.04, last: 4, reach: 84, prize: 1 };
-  const MAKES = new Set(['pistol', 'smg', 'ar', 'shotgun', 'rifle', 'launcher']);
+  const MAKES = new Set(RH.MADE);
 
   P.makesInit = function (seed) { this.makeDice = RH.rng((seed ^ 0x3b9ac9e7) >>> 0); };
   // What lies there when `item` is stocked: [item, make].

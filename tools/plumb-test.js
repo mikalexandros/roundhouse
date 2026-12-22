@@ -64,7 +64,7 @@ const put = (g, p, x, y, up, t) => {
     if (up) q.x = 560, q.y = 60;
     const base = g.time, G0 = g.gravState().g;
     g.gravState = () => ({ g: G0, up: !!up, slam: false, warn: null, lean: null, split: null });
-    g.upHere = () => (up ? 1 : 0);
+    g.upHere = g.upAbout = () => (up ? 1 : 0);
     for (let i = 0; i < 90; i++) {
       p.input.mx = i > 10 && i < 60 ? -0.6 : 0; p.input.my = 0; p.input.jump = i > 20 && i < 24; p.input.dash = i === 40; p.input.stance = i === 70;
       g.time = base; g.stepPlayer(p, 1 / 60);
@@ -112,8 +112,12 @@ const put = (g, p, x, y, up, t) => {
   put(g, p, c.x, c.y, 0, 5); put(g, g.players[1], 900, 300, 0);
   for (let i = 0; i < 180; i++) g.step(1 / 60);
   ok(p.inv === 1 && near(p.z, C, 0.01) && p.alive, 'the lift does not carry a body up');
-  for (let i = 0; i < 200; i++) { p.input.mx = 1; g.step(1 / 60); }
-  ok(p.inv === 0 && near(p.z, 0, 40), 'stepping out of it does not bring the body down again');
+  for (let i = 0; i < 200; i++) { p.input.mx = i < 60 ? 1 : 0; g.step(1 / 60); }
+  ok(p.inv === 1 && near(p.z, C, 0.01) && RH.hypot(p.x - c.x, p.y - c.y) > c.r + 60, 'once up it cannot walk about on the slab');
+  // Back in: it brings the body down, once.
+  for (let i = 0; i < 260; i++) { p.input.mx = p.x > c.x + 5 && p.inv ? -1 : 0; g.step(1 / 60); }
+  ok(p.inv === 0 && near(p.z, 0, 0.01), 'walking back into the lift does not bring the body down');
+  p.input.mx = 0;
   const D = V.DROP.at[0];
   put(g, p, 0, 220, 0, D - 0.6); put(g, g.players[1], 300, 220, 0);
   for (let i = 0; i < 70; i++) { p.input.jump = i > 0 && i < 4; g.step(1 / 60); }
@@ -122,6 +126,66 @@ const put = (g, p, x, y, up, t) => {
   put(g, p, 1000, 0, 0, 5);
   for (let i = 0; i < 120; i++) { p.input.mx = 1; p.input.dash = i === 30; g.step(1 / 60); }
   ok(p.alive && p.z === 0, 'a dash slips through the rail');
+}
+
+// ---- walking into a lift, any way at all: over once, smoothly, and on across the other plate ----
+{
+  const c = G.columns[0], g = newGame(), p = g.players[0];
+  put(g, g.players[1], 900, 300, 0);
+  let runs = 0, flips = [], odd = 0, jerk = 0, out = 0, slow = 0, hurt = 0;
+  for (const from of [0, 1]) for (let a = 0; a < 12; a++) for (const how of ['walk', 'dash', 'jump', 'skim', 'creep', 'dither']) {
+    const an = (a / 12) * 6.2832, cx = Math.cos(an), cy = Math.sin(an);
+    // Skimming: aimed past the middle, so it only cuts the edge.
+    const off = how === 'skim' ? c.r - 10 : 0;
+    put(g, p, c.x - cx * 150 - cy * off, c.y - cy * 150 + cx * off, from, 5);
+    p.lift = 0; p.grip = from; p.hp = 100; p.dashCd = 0; g.events.length = 0;
+    // Only from where there is room to start.
+    const x0 = p.x, y0 = p.y; g.collide(p); if (RH.hypot(p.x - x0, p.y - y0) > 1 || !g.underSlab(x0, y0, 30)) continue;
+    runs++;
+    let n = 0, last = RH.midZ(p), t = 0, seen = 0, crossed = null;
+    for (let i = 0; i < 200; i++) {
+      const k = how === 'creep' ? 0.4 : how === 'dither' && i > 28 && p.lift === 1 ? Math.sign(Math.sin(i * 1.3)) : 1;
+      const go = !crossed || i < crossed + 25;
+      p.input.mx = go ? cx * k : 0; p.input.my = go ? cy * k : 0; p.input.dash = how === 'dash' && i === 8; p.input.jump = how === 'jump' && i > 8 && i < 14;
+      g.step(1 / 60);
+      for (const e of g.events) if (e.type === 'flip' && e.id === 0) n++;
+      g.events.length = 0;
+      const m = RH.midZ(p); if (!(p.lift === 0 && how === 'jump')) jerk = Math.max(jerk, Math.abs(m - last)); last = m;
+      if (p.lift === 1) { t++; seen = 1; if (RH.hypot(p.x - c.x, p.y - c.y) > c.r) out++; } else if (seen && !crossed) crossed = i;
+    }
+    if (n > 1 || (how !== 'skim' && how !== 'creep' && how !== 'jump' && n !== 1)) flips.push(`${from}/${a}/${how}:${n}`);
+    if (n === 1 && (p.inv === from || Math.abs(p.z - (from ? 0 : C)) > 0.01)) odd++;
+    if (t > 60 * 1.8) slow++;
+    if (p.hp < 100) hurt++;
+  }
+  ok(runs > 60, `only ${runs} ways into a lift could be tried`);
+  ok(!flips.length, `turned over more than once or not at all: ${flips.slice(0, 6)}`);
+  ok(!odd, `${odd} do not end up standing on the other plate`);
+  ok(jerk < 12, `the ride jumps ${jerk.toFixed(1)} in one step`);
+  ok(!out && !slow && !hurt, `out of the lift on the way ${out}, too slow ${slow}, hurt ${hurt}`);
+  // Brought up against the pull: stays up when the map turns, comes down with everybody after; and over the edge it falls back.
+  const T = V.TURN.at[0];
+  put(g, p, 0, 200, 1, T[0] - 1); p.grip = 1; p.lift = 0; p.input.mx = p.input.my = 0; p.input.jump = p.input.dash = false;
+  while (g.time < T[1] - 0.5) { g.step(1 / 60); if (p.inv !== 1) break; }
+  ok(p.inv === 1 && !p.grip && p.alive, 'holding on to the slab goes wrong when the map turns');
+  while (g.time < T[1] + 3) g.step(1 / 60);
+  ok(p.inv === 0 && near(p.z, 0, 0.01), 'it does not come down after the turn');
+  put(g, p, 0, 200, 1, 5); p.grip = 1; p.lift = 0; p.z = C + 90; g.step(1 / 60);
+  ok(p.inv === 0 && !p.grip, 'over the edge of the slab it keeps falling up');
+}
+// ---- a guest rides just as the host has it ----
+{
+  const c = G.columns[0], host = newGame(), guest = newGame(), a = host.players[0], b = guest.players[0];
+  for (const g of [host, guest]) { put(g, g.players[0], c.x + 140, c.y, 0, 60); put(g, g.players[1], 600, 0, 0); }
+  let worst = 0, rode = 0;
+  for (let i = 0; i < 60 * 8; i++) {
+    const inp = { mx: Math.floor(i / 130) % 2 ? 1 : -1, my: Math.cos(i / 9) * 0.2, jump: i % 70 < 5, dash: i % 200 === 100 };
+    Object.assign(a.input, inp); Object.assign(b.input, inp);
+    host.step(1 / 60); guest.predictMove(b, 1 / 60, host.time);
+    if (a.lift === 1) rode++;
+    worst = Math.max(worst, Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.z - b.z));
+  }
+  ok(rode > 60 && worst < 1e-6 && a.lift === b.lift && a.grip === b.grip, `on a lift the guest parts from the host by ${worst.toFixed(3)} (${rode} steps on it)`);
 }
 
 // ---- the same for everyone: the clock asked in any order, and a guest running ahead of the host ----

@@ -105,7 +105,7 @@
   }
 
   // How much each shot opens the crosshair, in pixels.
-  const KICK_PX = { pistol: 5, smg: 2.6, ar: 4, shotgun: 12, rifle: 10, launcher: 12, drek: 11, ray: 9, knol: 14, stay: 6, bottle: 2, boogie: 2, yeet: 10, bone: 8, meeuw: 7, groen: 7 };
+  const KICK_PX = { pistol: 5, smg: 2.6, ar: 4, revolver: 11, burst: 3.4, crossbow: 5, shotgun: 12, rifle: 10, launcher: 12, drek: 11, ray: 9, knol: 14, stay: 6, bottle: 2, boogie: 2, yeet: 10, bone: 8, meeuw: 7, groen: 7 };
 
   // ---------- the minimap ----------
   // A square window on the map that turns with you: what is ahead is up, and you sit a little below the middle so
@@ -826,7 +826,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
       for (const foe of game.players) {
         if (foe === me || !foe.alive) continue;
         const dx = foe.x - me.x, dy = foe.y - me.y, near = dx * dx + dy * dy <= sense2;
-        const shot = game.time - foe.shotAt < 1.3, jet = !!foe.jetOn;
+        const shot = game.time - foe.shotAt < 1.3 && !(RH.WEAPONS[foe.shotType] || {}).quiet, jet = !!foe.jetOn;
         if (!near && !shot && !jet) continue;
         const col = (RH.TEAM[foe.id] || RH.TEAM[0]).main;
         this.mapXY(pane, foe.x, foe.y, P);
