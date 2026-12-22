@@ -71,12 +71,14 @@
       const R = RH.PLAYER_R + 2;
       const angle = slot * step;
       const deck = moving ? [] : RH.deckObstacles(this.arena, angle);
-      const extra = game.crates.concat(game.barrels).filter((o) => !o.dead).concat(deck);
+      const extra = game.crates.concat(game.barrels).filter((o) => !o.dead).concat(deck, game.shipSolids || []);
       for (const o of extra) {
         const i0 = this.index(o.bbox[0] - R, o.bbox[1] - R), i1 = this.index(o.bbox[2] + R, o.bbox[3] + R);
         for (let j = Math.floor(i0 / this.cols); j <= Math.floor(i1 / this.cols); j++) {
           for (let i = i0 % this.cols; i <= i1 % this.cols; i++) {
             const k = j * this.cols + i;
+            // The ferry's stern hangs over the stage: a body walks under where it fits.
+            if (o.ship && o.base - (this.floor ? this.floor[k] : 0) >= RH.BODY + 4) continue;
             if (grid[k] && RH.circleTouches(this.cx(k), this.cy(k), R, o)) grid[k] = 0;
           }
         }

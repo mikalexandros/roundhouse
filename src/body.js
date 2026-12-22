@@ -1317,6 +1317,8 @@ normal = bumpRH(-vViewPosition, normal, vec2(dFdx(bumpRHh), dFdy(bumpRHh)), face
 totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     };
     mat.customProgramCacheKey = () => 'rhbody';
+    // Its own two pictures go when it goes.
+    mat.addEventListener('dispose', () => { detail.dispose(); face.dispose(); });
     return mat;
   }
 
@@ -1378,7 +1380,9 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
     const rec = RH.skeleton.create();
     const raw = {}, d = { phase: 0, breathe: Math.random() * 6 };
     const st = { walk: null, feetYaw: null, turning: false, ground: true, vz: 0, fwd: 0, side: 0, squat: 0, squatV: 0, fp: 0, fpV: 0, fr: 0, frV: 0, fy: 0, fyV: 0, init: false };
-    const guns = {};
+    // had: every kind of gun this body has held; again: whether it held one like the present one before.
+    const guns = {}, had = {};
+    let again = false;
     const model = {
       root, body, bones, skeleton: skel, hold, guns, shadow, type: null, dead: 0, rec, kind, drv: d,
       stats: { tris: G.tris, verts: G.verts, ms: G.ms, parts: G.parts },
@@ -1387,10 +1391,23 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
 
     model.equip = (type) => {
       if (model.type === type) return;
-      if (model.type) guns[model.type].visible = false;
+      if (opts.stow) model.stow();
+      else if (model.type) guns[model.type].visible = false;
       if (!guns[type]) { guns[type] = opts.weapon(kit, type); hold.add(guns[type]); }
       guns[type].visible = true;
       model.type = type;
+      again = !!had[type];
+      had[type] = true;
+    };
+    // Hands the gun back to the shared rack (src/view.js), for the next fighter who draws one of its kind.
+    model.stow = () => {
+      const t = model.type;
+      if (!t || !opts.stow) return;
+      const g = guns[t];
+      hold.remove(g);
+      delete guns[t];
+      model.type = null;
+      opts.stow(t, g);
     };
 
     // Hits: the torso and head snap away along the shot.
@@ -1519,7 +1536,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       // The loot guns animate themselves from the same state the first-person view uses.
       if (held.userData.tick) {
         const w = RH.WEAPONS[model.type];
-        const ts = st.tick || (st.tick = {});
+        const ts = st.tick || (st.tick = { who: model });
+        ts.again = again;
         ts.time = (st.clock = (st.clock || 0) + dt);
         // Shots are timed against this body's own clock: a new shot restarts it.
         if (p.shotAt !== st.lastShotAt) { st.lastShotAt = p.shotAt; st.shotClock = ts.time; }
@@ -1541,7 +1559,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
         st.init = true; st.walk = p.walk || 0; st.vx = p.vx; st.vy = p.vy; feet[0].on = feet[1].on = false; feet[0].ox = feet[0].oy = feet[1].ox = feet[1].oy = 0; st.feetYaw = p.aim; st.fwd = raw.fwd; st.side = raw.side; st.ground = p.ground !== false;
         st.aim = raw.aim; st.pitch = raw.pitch; st.z = pz; st.dash = raw.dash; st.flail = 0; st.flailT = 0; st.stunK = 0; st.stunT = 0; st.blindK = 0; st.hurtK = 0; st.clutchK = 0;
         st.lw = 0; st.lwV = 0; st.fk = 0; st.fkV = 0; st.lastSwitchBody = p.switchAt;
-        Object.assign(d, raw, { phase: d.phase || 0, breathe: d.breathe || 0 });
+        Object.assign(d, raw, { phase: d.phase || 0, breathe: d.breathe || 0, kickT: d.kickT || Math.random() * 8, treadT: d.treadT || Math.random() * 8 });
+        st.climb = 1; st.climbOff = true; st.swam = !!raw.swim; st.armT = 0;
         st.stanceN = p.stanceN; st.stance = p.stance; st.flatHit = (raw.hipsDown || 0) > 0.9;
       }
       // The drawn body damps towards the sim (never past it): the aim, so a bot's snap turn or
@@ -1586,11 +1605,33 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       d.air += (raw.air - d.air) * ease(raw.air ? 9 : 18);
       d.jet = (d.jet || 0) + ((raw.jet || 0) - (d.jet || 0)) * ease(raw.jet ? 7 : 4);
       d.jetT = raw.jetT;
+      // Swimming: over into it and out of it smoothly. The stroke keeps to the sim's way covered; the legs and
+      // the hand on the spot have clocks of their own (the kick quicker in the push for the surface, idle while
+      // sinking), added up here so a change of pace never makes them jump.
+      d.swim = (d.swim || 0) + ((raw.swim || 0) - (d.swim || 0)) * ease(raw.swim ? 6 : 9);
+      d.swimW = (d.swimW || 0) + ((raw.swimW || 0) - (d.swimW || 0)) * ease(5);
+      d.swimV = (d.swimV || 0) + ((raw.swimV || 0) - (d.swimV || 0)) * ease(5);
+      d.swimT = raw.swimT || 0;
+      d.treadT = (d.treadT || 0) + dt;
+      d.kickT = (d.kickT || 0) + dt * (1.1 + 1.2 * (d.swimRise || 0) - 0.5 * (d.swimSink || 0) * (1 - (d.swimLeg || 0)) - 1.1 * (d.swimLeg || 0));
+      // Well under way it settles on a whole kick, so the legs beat with the stroke alone, as the hitboxes do.
+      d.kickT += (Math.round(d.kickT) - d.kickT) * ease(1.8 * d.swim * smooth(0.6, 1, d.swimLeg || 0) * (1 - (d.swimRise || 0)));
+      // The free hand snaps back to the gun to shoot, aim or reload, stays on it a moment, then swims on.
+      if (raw.swimArm < 0.6 || p.charge > 0) st.armT = 0.5; else st.armT = Math.max(0, (st.armT || 0) - dt);
+      d.swimArm += ((st.armT > 0 ? 0 : 1) - d.swimArm) * ease(st.armT > 0 ? 22 : 4.5);
+      // Hopping out of the water: the free arm goes over the edge and pushes down, over half a second.
+      if (st.swam && !raw.swim && raw.air && raw.vz > 150 && !raw.jet) { st.climb = 0; st.climbOff = false; }
+      st.swam = !!raw.swim;
+      if (st.climb < 1) st.climb = Math.min(1, st.climb + dt / 0.55);
+      if (raw.swim || raw.jet || st.armT > 0) st.climbOff = true;
+      d.climbU = st.climb;
+      d.climbK += ((st.climb < 1 && !st.climbOff ? 1 - smooth(0.7, 1, st.climb) : 0) - d.climbK) * ease(16);
       // Dash: snaps in, eases out, so the lean and crouch never pop.
       st.dash += (raw.dash - st.dash) * ease(raw.dash > st.dash ? 30 : 7);
       d.dash = st.dash;
       // Turning on the spot: the feet hold until the twist gets too much, then shuffle round.
       if (d.move > 0.4) { st.feetYaw = d.aim + d.legYaw; st.turning = false; }
+      else if (d.swim > 0.3) { st.feetYaw += RH.wrapAngle(d.aim + d.legYaw - st.feetYaw) * ease(6); st.turning = false; d.shuffle = 0; }
       else {
         const diff = RH.wrapAngle(d.aim - st.feetYaw);
         if (Math.abs(diff) > 0.75) st.turning = true;
@@ -1665,6 +1706,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       setBones(p.x, p.y, zd);
       placeGun(p.x, p.y, zd);
       shadow.position.y = floor * M - root.position.y + 0.015;
+      // Swimming, the floor is far below in the dark water.
+      shadow.material.opacity = 0.65 * (1 - 0.85 * d.swim);
       shadow.visible = true;
     }
 
@@ -1716,16 +1759,19 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       const X = rag.x, O = rag.o, step = 1 / 120;
       rag.acc = Math.min(rag.acc + dt, 0.1);
       rag.t += dt;
+      // Shot in the water the body goes limp and sinks slowly instead of dropping.
+      const lv = rag.game && rag.game.waterLevel ? rag.game.waterLevel() : 0, wl = lv > 0 ? lv : -Infinity; // no water: nothing is wet, not even down a pit
       while (rag.acc >= step) {
         rag.acc -= step;
         // Settles: free fall at first, then heavier damping so a body comes to rest instead of twitching.
         const damp = rag.t > 2.2 ? 0.9 : rag.t > 1.2 ? 0.975 : 0.996;
         for (let i = 0; i < NP; i++) {
           const a = i * 3;
+          const wet = X[a + 2] < wl;
           for (let c = 0; c < 3; c++) {
-            const x = X[a + c], v = (x - O[a + c]) * damp;
+            const x = X[a + c], v = (x - O[a + c]) * (wet ? Math.min(damp, 0.965) : damp);
             O[a + c] = x;
-            X[a + c] = x + v + (c === 2 ? -620 * step * step : 0);
+            X[a + c] = x + v + (c === 2 ? (wet ? -90 : -620) * step * step : 0);
           }
         }
         for (let it = 0; it < 8; it++) {

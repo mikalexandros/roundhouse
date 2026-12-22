@@ -665,7 +665,24 @@
   // ---------- weapons ----------
 
   // Weapons point along +x with the grip at the origin.
-  function weapon(kit, type) {
+  // Models nothing moves inside (no tick, no animate) are built once per kit and handed out as copies that share
+  // the geometry and the materials: the same picture, without the tenth of a second a new build takes.
+  const STILL = new WeakMap();
+  function still(kit, key, make) {
+    let by = STILL.get(kit);
+    if (!by) STILL.set(kit, (by = new Map()));
+    let g = by.get(key);
+    if (!g) {
+      g = make();
+      if (g.userData.tick || g.userData.animate) return g;
+      by.set(key, g);
+    }
+    return g.clone();
+  }
+
+  const weapon = (kit, type) => still(kit, type, () => buildWeapon(kit, type));
+
+  function buildWeapon(kit, type) {
     if (type === 'knol') return RH.knol.build(kit);
     if (type === 'stay' || type === 'bottle' || type === 'boogie' || type === 'yeet' || type === 'bone') return RH.loot.build(kit, type);
     if (type === 'meeuw') return RH.meeuw.build(kit);
@@ -1142,8 +1159,9 @@
   // RH.skeleton, holding the same weapon models as before.
   // Returns { root, body, bones, hold, guns, shadow, type, dead, equip(type), pose(p, dt, floor),
   // hit(dx, dy, dmg, head), die(dx, dy), revive() }.
-  function fighter(kit, id, kind) {
-    return RH.body.fighter(kit, id, { look: look(kit), outfit: OUTFIT[id], team: TEAM[id], weapon, kind });
+  // rack (optional): { take(type), give(type, gun) }, where its guns come from and go back to (src/view.js).
+  function fighter(kit, id, kind, rack) {
+    return RH.body.fighter(kit, id, { look: look(kit), outfit: OUTFIT[id], team: TEAM[id], weapon: rack ? (k, type) => rack.take(type) : weapon, stow: rack ? rack.give : null, kind });
   }
 
   // Finishes for the first-person arms, so they match the fighter's own jacket and gloves.
@@ -1401,7 +1419,10 @@
     // Smile Dog sits on its pad, not a gun: its model lives in src/smileview.js.
     const dog = item === 'smile' && RH.smile;
     const boots = item === 'boots', jet = item === 'jetpack' && RH.jetpack;
-    const model = item === 'medkit' ? medkit(kit) : dog ? RH.smile.pickupModel(kit) : boots ? springBoots(kit) : jet ? RH.jetpack.model(kit, true) : weapon(kit, item);
+    // A plain gun or medkit on its pad turns as one piece: baked into a few meshes, it looks the same for far fewer draws.
+    // Loot that moves inside (eyes, bones, the gull, the dog) keeps its parts.
+    const model = dog ? RH.smile.pickupModel(kit) : boots ? springBoots(kit) : jet ? RH.jetpack.model(kit, true)
+      : still(kit, 'pad ' + item, () => { const m = item === 'medkit' ? medkit(kit) : weapon(kit, item); return m.userData.animate || m.userData.tick ? m : compact(kit, m); });
     const power = item === 'knol';
     if (boots) model.scale.setScalar(1.3);
     else if (jet) model.scale.setScalar(1.25);
@@ -1409,9 +1430,6 @@
       model.scale.setScalar(power ? 1.6 : item === 'bottle' ? 1.9 : item === 'boogie' ? 1.7 : 1.45);
       model.position.x = -model.userData.muzzle * 0.45;
     }
-    // A plain gun or medkit on its pad turns as one piece: baked into a few meshes, it looks the same for far fewer draws.
-    // Loot that moves inside (eyes, bones, the gull, the dog) keeps its parts.
-    if (!model.userData.animate && !model.userData.tick && !dog) compact(kit, model);
     spin.add(model);
     spin.position.y = 0.72;
     root.add(spin);

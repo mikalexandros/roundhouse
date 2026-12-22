@@ -89,11 +89,13 @@ html.touchui .pane .slots div b { top: 9px; }
   const MACHINE = {
     tank: { ads: 'Sight', cycle: 'Gun', dash: 'Smoke', jump: null, reload: null, stance: null },
     jet: { ads: 'Missile', jump: 'Bomb', dash: 'Flares', swap: 'Eject', cycle: null, reload: null, stance: null },
+    // The Red Comet: a jet whose Reload button is the Thunderclap.
+    comet: { ads: 'Missile', jump: 'Bomb', dash: 'Flares', swap: 'Eject', cycle: null, reload: 'Boom', stance: null },
     drone: { ads: 'Strike', jump: 'Up', dash: 'Down', cycle: 'Grenade', reload: 'Dive', stance: null },
     tel: { ads: 'Set up', jump: null, dash: null, cycle: null, reload: null, stance: null },
   };
   // Sights are held on foot and in a tank; in the others the button is a one-off command.
-  const MOMENTARY = new Set(['jet', 'drone', 'tel']);
+  const MOMENTARY = new Set(['jet', 'comet', 'drone', 'tel']);
 
   const MOVE_SPLIT = 0.46; // left of this a touch is the stick, right of it the look drag
   const DEAD = 0.1;
@@ -394,9 +396,10 @@ html.touchui .pane .slots div b { top: 9px; }
     // The sights toggle comes off when the gun changes or the fighter dies.
     clearAim() { const st = this.state.ads; if (st.on) { st.on = false; this.paint('ads'); } }
 
-    // What the buttons are called and do: on foot (''), or in a machine ('tank', 'jet', 'drone', 'tel').
+    // What the buttons are called and do: on foot (''), or in a machine ('tank', 'jet', 'comet', 'drone', 'tel').
+    // The game only knows a jet as a jet; the read-out (src/vehhud.js) says when the one being flown is the Red Comet.
     context(kind) {
-      kind = kind || '';
+      kind = kind === 'jet' && RH.flyingComet ? 'comet' : kind || '';
       if (kind === this.kind) return;
       this.kind = kind;
       const m = MACHINE[kind] || {};

@@ -4,7 +4,7 @@
   'use strict';
 
   // Sounds a player makes with their own body or gun, heard dead centre by that player.
-  const OWN = new Set(['shot', 'step', 'stance', 'jump', 'land', 'reload', 'dash', 'switch', 'dry', 'charge', 'empty', 'knolready', 'knolhit', 'pickup']);
+  const OWN = new Set(['shot', 'step', 'stance', 'jump', 'land', 'reload', 'dash', 'switch', 'dry', 'charge', 'empty', 'knolready', 'knolhit', 'pickup', 'splash', 'stroke', 'gulp', 'drowning']);
   // Worth a line-of-sight check: heard through a wall, these go dull.
   // ---- distance audio: one curve for every world sound ----
   // ref = distance (units, 40 = 1 m) where a sound is at -6 dB, max = where it is gone.
@@ -14,14 +14,16 @@
     loud: { ref: 1600, max: 12000 },   // explosions, launcher, Knol blast, tank gun: gone at 300 m
     huge: { ref: 3200, max: 24000 },   // jets, the Leader: carries over the whole base
   };
-  const QUIET = new Set(['step', 'stance', 'jump', 'land', 'dash', 'reload', 'switch', 'dry', 'empty', 'pickup', 'charge', 'knolready', 'knolhit', 'clink', 'link', 'bleed', 'hop', 'creak', 'bonk', 'hit', 'death', 'kaahtick', 'kaahdrop', 'smilegrowl']);
-  const LOUD = new Set(['explosion', 'flashbang', 'slate', 'cartcrash', 'vent', 'break']);
+  const QUIET = new Set(['step', 'stance', 'jump', 'land', 'dash', 'reload', 'switch', 'dry', 'empty', 'pickup', 'charge', 'knolready', 'knolhit', 'clink', 'link', 'bleed', 'hop', 'creak', 'bonk', 'hit', 'death', 'kaahtick', 'kaahdrop', 'smilegrowl', 'splash', 'stroke', 'gulp', 'drowning', 'splish']);
+  const LOUD = new Set(['explosion', 'flashbang', 'slate', 'cartcrash', 'vent', 'break', 'screencrack', 'surgewarn', 'surge']);
+  const HUGE = new Set(['ferryhorn', 'breach', 'ferryland', 'tidestage']);
   const LOUDGUN = new Set(['launcher', 'knol', 'rifle', 'shotgun']);
   function soundClass(ev) {
     if (!ev) return 'normal';
     if (ev.type === 'shot') return LOUDGUN.has(ev.weapon) ? 'loud' : 'normal';
     if (QUIET.has(ev.type)) return 'quiet';
     if (LOUD.has(ev.type)) return 'loud';
+    if (HUGE.has(ev.type)) return 'huge';
     return 'normal';
   }
   // Loudness 0..1 at distance d: inverse-square-ish near, eased to exactly 0 at max.
@@ -79,7 +81,11 @@
           this.out.attack.value = 0.002; this.out.release.value = 0.16;
           this.gain = c.createGain();
           this.gain.gain.value = 0.5;
-          this.out.connect(this.gain);
+          // Head under water (the cinema's flood): the whole mix closes down through this.
+          this.under = c.createBiquadFilter();
+          this.under.type = 'lowpass'; this.under.frequency.value = 20000; this.under.Q.value = 0.4;
+          this.out.connect(this.under);
+          this.under.connect(this.gain);
           this.gain.connect(c.destination);
           const len = c.sampleRate;
           this.noise = c.createBuffer(1, len, len);
@@ -128,12 +134,16 @@
       }
       tail.connect(this.out);
       const wet = Math.min(this.wet, MAX_WET);
+      let send = null;
       if (this.verb && wet > 0.001) {
-        const s = c.createGain();
-        s.gain.value = wet;
-        tail.connect(s); s.connect(this.verb);
+        send = c.createGain();
+        send.gain.value = wet;
+        tail.connect(send); send.connect(this.verb);
       }
-      return { g, t, dec: decay, end: t + attack + decay + 0.02 };
+      // done: for the source's onended. Unhooks the finished sound at once, rather than whenever the browser
+      // gets round to it: a long burst of fire makes hundreds of them.
+      const done = () => { tail.disconnect(); if (send) send.disconnect(); };
+      return { g, t, dec: decay, end: t + attack + decay + 0.02, done };
     }
 
     hiss(vol, decay, freq, type, pan, q, delay) {
@@ -148,6 +158,7 @@
       src.connect(f); f.connect(e.g);
       src.start(e.t, Math.random() * 0.4);
       src.stop(e.end);
+      src.onended = e.done;
       if (this.track) this.track.push(src);
     }
 
@@ -165,6 +176,7 @@
       } else o.connect(e.g);
       o.start(e.t);
       o.stop(e.end);
+      o.onended = e.done;
       if (this.track) this.track.push(o);
     }
 
@@ -210,6 +222,7 @@
       if (!this.ctx) return;
       const t = this.ctx.currentTime;
       const ear = ids.length === 1 ? game.players[ids[0]] : null;
+      this.sea(game, ear, this.on && running && ids.length > 0);
       for (const p of game.players) {
         const on = this.on && running && ids.length > 0 && p.alive && p.jetOn;
         if (!on && !(this.jets && this.jets[p.id])) continue;
@@ -245,6 +258,99 @@
         m.vol.gain.setTargetAtTime(on ? (mine ? 0.13 : 0.09 * far) * (0.7 + k * 0.5) : 0, t, on ? 0.04 : 0.02);
         if (m.pan) m.pan.pan.setTargetAtTime(pan, t, 0.1);
       }
+    }
+
+    // The sea falling in through the screen: a low roar and the hiss of spray over it, looped. Each layer
+    // plays two spans of the noise at odd speeds, so no repeat can be heard.
+    pourVoice() {
+      if (this.pour) return this.pour;
+      const c = this.ctx, vol = c.createGain(), dull = c.createBiquadFilter(), layers = [];
+      vol.gain.value = 0; dull.type = 'lowpass'; dull.frequency.value = 6000;
+      for (const [type, freq, q, k, rates] of [['lowpass', 260, 0.6, 1, [0.5, 0.37]], ['bandpass', 1500, 0.5, 0.4, [1, 0.83]]]) {
+        const f = c.createBiquadFilter(), g = c.createGain();
+        f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = k;
+        for (const rate of rates) {
+          const src = c.createBufferSource();
+          src.buffer = this.noise; src.loop = true; src.playbackRate.value = rate;
+          src.connect(f); src.start(0, rate * 0.6);
+        }
+        f.connect(g); g.connect(dull);
+        layers.push({ f, g });
+      }
+      dull.connect(vol);
+      let pan = null;
+      if (c.createStereoPanner) { pan = c.createStereoPanner(); vol.connect(pan); pan.connect(this.out); } else vol.connect(this.out);
+      return (this.pour = { vol, dull, pan, low: layers[0], high: layers[1] });
+    }
+
+    // Every frame: how loud the pour is from here, what a surge does to it, and the mix under water.
+    sea(game, ear, on) {
+      const t = this.ctx.currentTime, T = RH.tide, wet = !!(T && on && game.tideOn && game.tideOn() && game.time > T.BREACH);
+      const head = wet && ear && ear.alive && (ear.z || 0) + RH.eyeOf(ear) < game.waterLevel() - 1;
+      if (this.under) this.under.frequency.setTargetAtTime(head ? 420 : 20000, t, head ? 0.05 : 0.09);
+      if (!wet && !this.pour) return;
+      const V = this.pourVoice();
+      if (!wet) { V.vol.gain.setTargetAtTime(0, t, 0.05); return; }
+      let pan = 0, far = 0.5, mf = 0;
+      if (ear) {
+        const s = this.place({ x: 0, y: T.SCREEN.y - 40, z: 70 }, ear, game, false, { ref: 560, max: 3200 });
+        pan = s.pan; far = s.gain; mf = s.mf;
+      }
+      // A surge: the water draws back first (thinner, higher), then comes in with everything it has.
+      const s = T.surge(game.time), run = s && s.u !== undefined ? Math.sin(Math.PI * Math.min(1, s.u * 0.9 + 0.1)) : 0, suck = s && !run ? s.warn : 0;
+      const start = RH.clamp((game.time - T.BREACH) * 2, 0, 1);
+      V.vol.gain.setTargetAtTime((0.3 + 0.12 * T.heat(game.time) + 0.5 * run - 0.2 * suck) * far * start, t, 0.08);
+      V.low.f.frequency.setTargetAtTime(260 + 320 * run - 110 * suck, t, 0.1);
+      V.high.f.frequency.setTargetAtTime(1500 + 700 * suck - 500 * run, t, 0.1);
+      V.dull.frequency.setTargetAtTime(mf ? Math.min(6000, mf) : 6000, t, 0.1);
+      if (V.pan) V.pan.pan.setTargetAtTime(pan, t, 0.1);
+    }
+
+    // The ferry's horn: two brass reeds a rough third apart, a breath of steam, the pitch settling as the
+    // pressure comes up and sagging as it goes, and the hall's far wall giving it back twice.
+    horn(v, pan, long) {
+      const c = this.ctx, t = c.currentTime + 0.01, end = t + long + 0.7;
+      const g = c.createGain(), lp = c.createBiquadFilter();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.34 * v), t + 0.22);
+      g.gain.setValueAtTime(Math.max(0.0002, 0.34 * v), t + long);
+      g.gain.exponentialRampToValueAtTime(0.0001, end);
+      lp.type = 'lowpass'; lp.Q.value = 0.7;
+      const top = this.mf ? Math.min(this.mf, 1100) : 1100;
+      lp.frequency.setValueAtTime(Math.min(top, 240), t);
+      lp.frequency.linearRampToValueAtTime(top, t + 0.4);
+      lp.frequency.linearRampToValueAtTime(Math.min(top, 300), end);
+      for (const [f, k] of [[73, 0.5], [73.6, 0.35], [87.5, 0.42], [146.5, 0.14]]) {
+        const o = c.createOscillator(), og = c.createGain();
+        o.type = 'sawtooth'; og.gain.value = k;
+        o.frequency.setValueAtTime(f * 0.94, t);
+        o.frequency.linearRampToValueAtTime(f, t + 0.28);
+        o.frequency.setValueAtTime(f, t + long);
+        o.frequency.linearRampToValueAtTime(f * 0.9, end);
+        o.connect(og); og.connect(g);
+        o.start(t); o.stop(end + 0.02);
+      }
+      const air = c.createBufferSource(), af = c.createBiquadFilter(), ag = c.createGain();
+      air.buffer = this.noise; air.loop = true; af.type = 'bandpass'; af.frequency.value = 520; af.Q.value = 0.8; ag.gain.value = 0.16;
+      air.connect(af); af.connect(ag); ag.connect(g);
+      air.start(t); air.stop(end + 0.02);
+      g.connect(lp);
+      const place = (gain, side, wait) => {
+        const q = c.createGain(); q.gain.value = gain;
+        let n = lp;
+        if (wait) { const d = c.createDelay(1); d.delayTime.value = wait; lp.connect(d); n = d; }
+        n.connect(q);
+        if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = RH.clamp(side, -0.9, 0.9); q.connect(p); p.connect(this.out); } else q.connect(this.out);
+        if (this.verb && !wait) { const w = c.createGain(); w.gain.value = 0.5; q.connect(w); w.connect(this.verb); }
+      };
+      place(1, pan, 0); place(0.3, -pan - 0.3, 0.27); place(0.16, pan + 0.4, 0.52);
+    }
+
+    // Plates and frames taking a load: a slow bend in pitch, with the grain of steel on steel.
+    groan(v, pan, at, low) {
+      this.tone(0.2 * v, 1, low, low * 0.7, 'sawtooth', pan, at, 0.25);
+      this.tone(0.1 * v, 0.9, low * 2.7, low * 2.05, 'triangle', pan, at + 0.08, 0.2);
+      this.hiss(0.1 * v, 0.8, low * 6, 'bandpass', pan, 6, at + 0.05);
     }
 
     // Where a sound at (src.x, src.y) sits for the listener: pan, loudness, muffle.
@@ -361,6 +467,7 @@
         // Out of earshot: nothing to play (hits and deaths still give their own confirm sounds).
         if (v <= 0 && ev.type !== 'hit' && ev.type !== 'death') continue;
 
+        if (SEA[ev.type]) { SEA[ev.type].call(this, ev, v, pan, own); continue; }
         if (ev.type === 'shot') {
           this.wet = own ? 0.16 : 0.26;
           this.shot(ev.weapon, own ? v * 0.9 : v, own);
@@ -550,6 +657,8 @@
           this.tone(0.09 * k, 0.055, 120 * pitch, 55, 'sine', tilt);
           this.hiss(0.075 * k, 0.045, 820 * pitch, 'lowpass', tilt);
           this.hiss(0.03 * k, 0.025, 2600 * pitch, 'bandpass', tilt, 2, 0.012);
+          // Wading: the foot goes in, the water closes behind it.
+          if (ev.wet) { this.hiss(0.16 * k, 0.11, 1100 * pitch, 'bandpass', tilt, 1.1); this.hiss(0.1 * k, 0.16, 520 * pitch, 'lowpass', tilt, 0, 0.09); }
         } else if (ev.type === 'stance') {
           // Clothes and kit: a swish down or up; lying down a hand slaps the floor, then the body and
           // its kit land. Every one pitched a little differently.
@@ -622,6 +731,102 @@
       }
     }
   }
+
+  // ---- the night ferry and the sea she lets in (src/tide.js) ----
+  const SEA = {
+    ferryhorn(ev, v, pan) { this.horn(v * (0.35 + 0.65 * ev.k), pan, 1.4 + 1.5 * ev.k); },
+    screencrack(ev, v, pan) {
+      // Threads giving way one after another, then the timber behind them, then something heavy settling.
+      this.wet = 0.25;
+      const k = 0.4 + 0.6 * ev.k, w = v * k;
+      for (let i = 0, n = 5 + Math.round(9 * ev.k); i < n; i++) this.hiss(0.2 * w, 0.03 + Math.random() * 0.03, 1500 + Math.random() * 1700, 'bandpass', pan, 2.5, i * 0.032 + Math.random() * 0.02);
+      this.hiss(0.5 * w, 0.05, 1900, 'lowpass', pan, 0, 0.1);
+      this.tone(0.34 * w, 0.12, 210, 70, 'triangle', pan, 0.1);
+      this.hiss(0.26 * w, 0.07, 800, 'bandpass', pan, 3, 0.24);
+      this.groan(0.8 * w, pan, 0.3, 58);
+    },
+    breach(ev, v, pan) {
+      // The cloth goes with one long rip, the frame bursts, and the stem and the sea come through together.
+      this.wet = 0.3;
+      for (let i = 0; i < 16; i++) this.hiss(0.3 * v, 0.06, 900 + i * 110, 'bandpass', pan, 1.6, i * 0.026);
+      this.hiss(1 * v, 0.9, 900, 'lowpass', pan, 0, 0.12);
+      this.tone(0.95 * v, 1, 74, 21, 'sine', pan, 0.12);
+      this.tone(0.5 * v, 0.4, 150, 40, 'sawtooth', pan, 0.12);
+      for (let i = 0; i < 9; i++) this.hiss(0.32 * v, 0.09, 500 + Math.random() * 900, 'bandpass', pan, 2.5, 0.2 + i * 0.11 + Math.random() * 0.07);
+      this.hiss(0.8 * v, 1, 420, 'lowpass', pan, 0, 0.7);
+      this.hiss(0.55 * v, 1, 1300, 'lowpass', pan, 0, 1.1);
+      this.groan(1.3 * v, pan, 0.5, 47);
+      this.groan(1.1 * v, pan, 1.3, 63);
+    },
+    ferryland(ev, v, pan) {
+      // Forty tonnes on her nose: the floor, the plates, the seats under her, then a long groan as she settles.
+      this.wet = 0.3;
+      this.tone(1 * v, 1, 58, 18, 'sine', pan);
+      this.hiss(0.95 * v, 0.7, 520, 'lowpass', pan);
+      this.tone(0.4 * v, 0.9, 128, 112, 'triangle', pan, 0.02);
+      this.tone(0.24 * v, 1, 311, 290, 'triangle', pan, 0.03);
+      this.tone(0.12 * v, 0.8, 547, 530, 'triangle', pan, 0.03);
+      for (let i = 0; i < 12; i++) this.hiss(0.26 * v, 0.07, 700 + Math.random() * 1300, 'bandpass', pan, 3, 0.05 + i * 0.07 + Math.random() * 0.06);
+      this.tone(0.6 * v, 0.5, 66, 26, 'sine', pan, 0.44);
+      this.hiss(0.4 * v, 0.4, 420, 'lowpass', pan, 0, 0.44);
+      this.groan(1.2 * v, pan, 0.7, 52); this.groan(0.9 * v, pan, 1.6, 44); this.groan(0.6 * v, pan, 2.6, 57);
+    },
+    tidestage(ev, v, pan) {
+      // The first comes with the breach. The others: a plate lets go somewhere, and more of the sea is in.
+      if (ev.stage < 2) return;
+      this.wet = 0.3;
+      this.tone(0.6 * v, 0.7, 70, 26, 'sine', pan);
+      this.groan(1.1 * v, pan, 0.1, 50 + ev.stage * 4);
+      this.hiss(0.6 * v, 1, 700, 'lowpass', pan, 0, 0.35);
+      this.hiss(0.4 * v, 1, 380, 'lowpass', pan, 0, 1);
+    },
+    surgewarn(ev, v, pan) {
+      // The water draws back over the boards.
+      this.wet = 0.2;
+      for (let i = 0; i < 4; i++) this.hiss(0.12 * v * (1 + i * 0.3), 0.7, 1500 - i * 260, 'bandpass', pan, 1.2, i * 0.45);
+      this.groan(0.5 * v, pan, 0.6, 60);
+    },
+    surge(ev, v, pan) {
+      this.wet = 0.25;
+      this.tone(0.7 * v, 0.8, 62, 24, 'sine', pan);
+      this.hiss(0.9 * v, 1, 620, 'lowpass', pan);
+      this.hiss(0.5 * v, 1, 1800, 'lowpass', pan, 0, 0.35);
+      this.hiss(0.3 * v, 1, 900, 'bandpass', pan, 0.8, 1);
+    },
+    splash(ev, v, pan, own) {
+      // The slap, the hole closing, and drops coming back down.
+      const k = (ev.k || 0.3) * (own ? 0.8 : 1.4) * v, pt = 0.9 + Math.random() * 0.2;
+      this.wet = 0.14;
+      this.hiss(0.42 * k, 0.12, 1500 * pt, 'lowpass', pan);
+      this.tone(0.24 * k, 0.16, 190 * pt, 60, 'sine', pan, 0.03);
+      this.hiss(0.3 * k, 0.4, 780 * pt, 'bandpass', pan, 0.8, 0.07);
+      for (let i = 0; i < 5; i++) this.tone(0.035 * k, 0.04, 700 + Math.random() * 900, 1100 + Math.random() * 900, 'sine', pan, 0.18 + Math.random() * 0.35);
+    },
+    stroke(ev, v, pan, own) {
+      const k = (own ? 0.6 : 1.2) * v, pt = 0.85 + Math.random() * 0.3;
+      this.wet = 0.06;
+      this.hiss(0.1 * k, 0.24, 620 * pt, 'bandpass', pan, 1);
+      this.hiss(0.05 * k, 0.16, 1500 * pt, 'bandpass', pan, 1.2, 0.12);
+    },
+    splish(ev, v, pan) {
+      this.wet = 0.04;
+      this.hiss(0.16 * v, 0.05, 1900, 'bandpass', pan, 1.2);
+      this.tone(0.08 * v, 0.07, 420, 160, 'sine', pan, 0.01);
+    },
+    gulp(ev, v, pan, own) {
+      // Air going: a swallow and a string of bubbles, each higher than the last.
+      const k = (own ? 1 : 0.8) * v;
+      this.wet = 0.02;
+      this.tone(0.2 * k, 0.09, 210, 95, 'sine', pan);
+      for (let i = 0; i < 6; i++) { const f = 240 + i * 55 + Math.random() * 60; this.tone(0.1 * k, 0.05, f, f * 1.7, 'sine', pan, 0.12 + i * 0.07 + Math.random() * 0.03); }
+    },
+    drowning(ev, v, pan, own) {
+      const k = (own ? 1 : 0.8) * v;
+      this.wet = 0.02;
+      this.tone(0.34 * k, 0.16, 82, 40, 'sine', pan); this.tone(0.26 * k, 0.16, 74, 38, 'sine', pan, 0.22);
+      for (let i = 0; i < 9; i++) { const f = 180 + Math.random() * 260; this.tone(0.1 * k, 0.06, f, f * 1.8, 'sine', pan, 0.05 + i * 0.05 + Math.random() * 0.03); }
+    },
+  };
 
   RH.Sound = Sound;
 })(globalThis.RH = globalThis.RH || {});

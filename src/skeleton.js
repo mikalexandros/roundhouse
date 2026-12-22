@@ -106,8 +106,25 @@
     d.jetT = p.jet || 0;
     d.lean += d.jet * (0.1 + 0.26 * clamp(fwd, 0, 1.3));
     d.roll += d.jet * 0.2 * clamp(side, -1, 1);
+    // Swimming (the cinema's flood): the body stretches out along the water and the stroke runs on the way
+    // covered. swimT counts whole strokes of the free (left) arm, 180 units each: its hand goes in on every
+    // second splash of the sim (one every 90, src/tide.js), the gun's shoulder rolls down on the others.
+    // swimV: speed up or down, for the dive and the push for the surface. swimW: up to the chest in it, feet
+    // still on the floor.
+    const wet = p.swim && !(p.veh >= 0);
+    d.swim = wet && p.ground === false ? 1 : 0;
+    d.swimW = wet && p.ground !== false ? 1 : 0;
+    d.swimT = (p.walk || 0) / 180;
+    d.swimV = d.swim ? clamp(d.vz, -60, 150) : 0;
+    // Drawn body only: the clocks of the free hand (treadT, seconds) and of the legs (kickT, kicks), and the
+    // arm that hauls itself over an edge when hopping out (climbK how much, climbU how far, both 0..1).
+    d.treadT = 0; d.kickT = 0; d.climbK = 0; d.climbU = 0;
+    // Set by solve() for the legs.
+    d.swimK = 0; d.swimInc = 0; d.swimLat = 0; d.swimLeg = 0; d.swimRise = 0; d.swimSink = 0;
     d.ads = p.ads || 0;
     d.recoil = p.recoil || 0;
+    // The free hand is off the gun to swim (1), or back on it to aim, shoot or reload (0).
+    d.swimArm = p.reload > 0 ? 0 : 1 - clamp(Math.max(d.ads * 1.4, d.recoil * 1.6), 0, 1);
     const type = RH.heldType ? RH.heldType(p) : 'pistol';
     d.type = HOLD[type] ? type : 'smg';
     const w = RH.WEAPONS && RH.WEAPONS[type];
@@ -356,13 +373,31 @@
       const F = F0 + (-22 - F0) * draw, Rr = side * (7.5 + 9.5 * draw), Z = 3 - 3 * draw, tp = 1.45 - 1.2 * draw;
       blendTo(lb, F, Rr, Z, tp, 0.25 * draw, side * (0.35 + 0.65 * draw), -1 + 0.85 * draw);
     }
+    // Swimming: under way (or pushing up for air) the legs trail along the line of the body and flutter from
+    // the hip, three kicks to a stroke, straight on the way up and whipped from the knee on the way down. On
+    // the spot it is an eggbeater: thighs up and wide, the shins going round in turn, one inwards as the
+    // other comes out.
+    const sw = d.swimK || 0, sg = d.swimLeg || 0;
+    if (sw > 0) {
+      const lg = R.thigh + R.shin, half = side > 0 ? Math.PI : 0;
+      const w = Math.PI * 2 * (d.swimT * 3 + d.kickT) + half;
+      const an = d.swimInc * 1.12 + 0.1 + (0.2 + 0.14 * d.swimRise) * Math.sin(w), al = d.swimLat * 1.3;
+      const ln = lg * (0.92 - 0.07 * Math.cos(w - 2.3)), sa = Math.sin(an), ca = Math.cos(an);
+      const kF = hip[0] - sa * ln, kR = hip[1] - side - Math.sin(al) * ca * ln, kZ = hip[2] - Math.cos(al) * ca * ln;
+      const w2 = Math.PI * 2 * d.kickT + half;
+      const tF = hip[0] + 2 + 6 * Math.cos(w2), tR = hip[1] + side * (5 + 6 * Math.sin(w2));
+      const tZ = hip[2] - 22 - 2.5 * Math.cos(w2 + 0.6) - 6 * d.swimSink;
+      const tp = 0.35 + 0.25 * Math.sin(w2), kp = an + 0.9 + 0.2 * Math.cos(w);
+      blendTo(sw, tF + (kF - tF) * sg, tR + (kR - tR) * sg, tZ + (kZ - tZ) * sg - R.ankle, tp + (kp - tp) * sg,
+        ca * sg + 0.8 * (1 - sg), side * (0.1 * sg + 0.75 * (1 - sg)), -sa * sg + 0.3 * (1 - sg));
+    }
     // Rotate by the leg yaw (the leg frame) about the pelvis. Lying down the legs go with the body.
-    const ly = (d.legYaw + d.stanceYaw) * (1 - lb), cy = Math.cos(ly), sy = Math.sin(ly);
+    const ly = (d.legYaw + d.stanceYaw) * (1 - lb) * (1 - sw), cy = Math.cos(ly), sy = Math.sin(ly);
     const ax = fF * cy - fR * sy, ay = fF * sy + fR * cy;
     set(ankle, ax, ay, R.ankle + fZ);
     // Foot forward axis, toes turned out a little at rest.
     const out = (side > 0 ? 0.32 : 0.12) * (1 - m) * (1 - d.air);
-    const fy = ly + side * out;
+    const fy = ly + side * (out + 0.45 * sw * (1 - sg));
     const cfy = Math.cos(fy), sfy = Math.sin(fy), cp = Math.cos(toePitch), sp = Math.sin(toePitch);
     set(footF[0], cfy * cp, sfy * cp, -sp);
     set(footF[2], 0, 0, 1);
@@ -490,6 +525,19 @@
     return o;
   }
 
+  // One crawl stroke of the left arm: where the hand is from the shoulder [forward, right, up], level with the
+  // water, at each eighth of it. In ahead of the head, out long, down and back under the chest, past the hip,
+  // then out of the water and wide round the side to the front again. strokeAt runs a smooth curve through them.
+  const STROKE = [[19, 1, -4], [20, 0.5, -8], [12, 1.5, -17], [0, 0, -19.5], [-10, -4.5, -16], [-14, -7, -5], [-4, -16, 3], [11, -9, 3]];
+  function strokeAt(o, ph) {
+    const s = ph * 8, i = Math.floor(s), u = s - i, u2 = u * u, u3 = u2 * u;
+    const a = STROKE[(i + 7) % 8], b = STROKE[i % 8], c = STROKE[(i + 1) % 8], e = STROKE[(i + 2) % 8];
+    for (let k = 0; k < 3; k++) o[k] = 0.5 * (2 * b[k] + (c[k] - a[k]) * u + (2 * a[k] - 5 * b[k] + 4 * c[k] - e[k]) * u2 + (3 * b[k] - a[k] - 3 * c[k] + e[k]) * u3);
+    return o;
+  }
+  // How much of the arm is over the water at that point of the stroke (0..1).
+  const overAt = (ph) => smooth(0.52, 0.68, ph) * (1 - smooth(0.86, 1, ph));
+
   const tmpD = {};
   function pose(p, out) {
     out = out || create();
@@ -525,6 +573,23 @@
     const stw = Math.sin((d.stunT || 0) * 5.3), stw2 = Math.sin((d.stunT || 0) * 8.1 + 1);
     const bk = (d.blindK || 0) * (1 - dk) * (1 - fl), hk = (d.hurtK || 0) * (1 - dk) * (1 - fl);
     const bsw = Math.sin((d.stunT || 0) * 1.7);
+    // Swimming. go: under way (1) or treading water (0), split over the way it goes: ahead, astern, sideways.
+    const sw = (d.swim || 0) * (1 - dk) * (1 - fl), sV = Math.sqrt(d.fwd * d.fwd + d.side * d.side), go = smooth(0.06, 0.42, sV);
+    const cF = d.fwd / Math.max(sV, 0.05), cS = d.side / Math.max(sV, 0.05);
+    const goF = go * smooth(0, 0.6, cF), goB = go * smooth(0, 0.6, -cF), goS = go - goF - goB;
+    // Sinking under way is a dive, nose down and legs up; the push for the surface stands the body up.
+    const rise = smooth(20, 110, d.swimV || 0), sink = smooth(14, 38, -(d.swimV || 0));
+    // How far the body lies over, forwards and sideways, and the roll of the shoulders with the stroke: the
+    // left one goes down with the pull of its arm and comes up as the arm swings over.
+    const sInc = sw * (0.08 + 0.78 * clamp(d.fwd / 0.5, 0, 1) + 0.3 * clamp(d.fwd / 0.5, -1, 0) + sink * (0.06 + 0.24 * goF) - rise * 0.3 * goF);
+    const sLat = sw * 0.4 * clamp(d.side / 0.5, -1, 1);
+    const sPh = (((d.swimT || 0) % 1) + 1) % 1, sW = Math.PI * 2 * sPh;
+    const sRoll = -sw * Math.sin(sW) * (0.24 * goF - 0.14 * goB), sYaw = sw * 0.15 * goF * Math.cos(sW);
+    d.swimK = sw; d.swimInc = sInc; d.swimLat = sLat; d.swimRise = rise; d.swimSink = sink;
+    { const g = goF + 0.4 * goB + 0.65 * goS; d.swimLeg = g + (1 - g) * 0.85 * rise; }
+    // The free arm: swimming with it, or hauling the body out over an edge.
+    const swh = sw * (1 - bk) * clamp(d.swimArm === undefined ? 1 : d.swimArm, 0, 1) * (1 - ins);
+    const clb = (d.climbK || 0) * (1 - dk) * (1 - fl) * (1 - bk), free = Math.max(swh, clb);
     let pelvisZ = -2.2 * sk - 0.8 * bk - 1.1 * hk + (DP.lift - DP.pz) * dk + R.pelvis - 0.9 * (1 - d.air) - (1.0 * run * m + 0.6 * d.ads) * up1 - d.squat + bob * (1 - 0.55 * cr) - 0.6 * d.air;
     // Crouched the hips sink over the heels (a little lower still on one knee); on both knees
     // they sit up over them; lying down the pelvis rests on the floor and sways with the crawl.
@@ -535,9 +600,9 @@
     const H = HOLD[d.type] || HOLD.smg;
     // Long guns blade the chest: the left shoulder comes forward to reach the fore-end.
     const tw = d.flinchY + H.twist * (1 - 0.35 * m) * (1 - 0.5 * d.air);
-    frame(FP, (d.legYaw * 0.55 + d.stanceYaw * 0.6 + swingSide * 0.12 * m * (1 - d.air)) * (1 - lb) + tw * 0.25 + DP.py * dk + 0.16 * cs * crawl + 0.12 * kl,
-      d.lean * 0.45 * up1 + d.squat * 0.012 + 0.2 * cr * (1 - kn) - 0.1 * kn + 1.42 * (0.45 * pf + 0.55 * lb),
-      (d.roll * 0.3 + swingSide * 0.035 * m) * up1 + DP.pr * dk + shift * 0.06 + 0.1 * cc * crawl + 0.05 * kl);
+    frame(FP, (d.legYaw * 0.55 * (1 - 0.5 * sw) + d.stanceYaw * 0.6 + swingSide * 0.12 * m * (1 - d.air)) * (1 - lb) + tw * 0.25 + DP.py * dk + 0.16 * cs * crawl + 0.12 * kl,
+      d.lean * 0.45 * up1 + d.squat * 0.012 + 0.2 * cr * (1 - kn) - 0.1 * kn + 1.42 * (0.45 * pf + 0.55 * lb) + sInc,
+      (d.roll * 0.3 + swingSide * 0.035 * m * (1 - sw)) * up1 + DP.pr * dk + shift * 0.06 + 0.1 * cc * crawl + 0.05 * kl + sLat + sRoll * 0.35);
     // Weight on one leg: the hips slide over that foot and drop a touch on the free side.
     // Lying, the pelvis sits back of the feet's spot so the body lies across it.
     const pelvis = set(out.pelvis, -1.5 * kl - 4 * hd, shift * 1.3 + 1.4 * cs * crawl, pelvisZ - Math.abs(shift) * 0.35);
@@ -548,8 +613,16 @@
     // knees it straightens; lying it tips forward until the chest is propped on the elbows, and
     // the sights lift the chest. A crawl rolls the shoulders from side to side.
     const lowLean = cr * (0.2 + 0.06 * side0) * (1 - kn) - 0.12 * kn;
-    frame(FS, (d.legYaw * 0.2) * (1 - lb) + tw * 0.55 + (DP.py + DP.cy * 0.4) * dk - 0.1 * cs * crawl, d.lean * 0.8 * up1 + 0.03 - qb * 0.12 * (1 + pf) + d.flinchP * 0.6 + DP.cp * 0.4 * dk + 0.1 * sk - 0.25 * fl + 0.06 * bk + 0.07 * hk + lowLean + 1.34 * pf, d.roll * 0.7 * up1 + d.flinchR * 0.6 + (DP.pr + DP.cr * 0.4) * dk + 0.06 * stw * sk - shift * 0.07 - 0.08 * cc * crawl);
-    frame(FC, tw * (1 - dk) + (DP.py + DP.cy) * dk + swY * 0.3 - 0.06 * cs * crawl, d.lean * up1 + 0.06 - qb * 0.28 * (1 + 0.6 * pf) + d.flinchP + breathe * 0.01 * (1 - 0.5 * pf) + d.ads * 0.04 * up1 + ins * 0.05 + DP.cp * dk + 0.14 * sk - 0.2 * fl + 0.13 * bk + 0.1 * hk + lowLean * 0.5 + 1.16 * pf, d.roll * up1 + d.flinchR - d.ads * 0.03 + (DP.pr + DP.cr) * dk + 0.1 * stw * sk + 0.08 * bsw * bk + 0.04 * hk - shift * 0.05 - 0.1 * cc * crawl + 0.05 * side0 * (d.brace || 0));
+    frame(FS, (d.legYaw * 0.2) * (1 - lb) + tw * 0.55 + sYaw * 0.5 + (DP.py + DP.cy * 0.4) * dk - 0.1 * cs * crawl, d.lean * 0.8 * up1 + 0.03 - qb * 0.12 * (1 + pf) + d.flinchP * 0.6 + DP.cp * 0.4 * dk + 0.1 * sk - 0.25 * fl + 0.06 * bk + 0.07 * hk + lowLean + 1.34 * pf + sInc * 0.85, d.roll * 0.7 * up1 + d.flinchR * 0.6 + (DP.pr + DP.cr * 0.4) * dk + 0.06 * stw * sk - shift * 0.07 - 0.08 * cc * crawl + sLat * 0.9 + sRoll * 0.7);
+    frame(FC, tw * (1 - dk) + sYaw + (DP.py + DP.cy) * dk + swY * 0.3 - 0.06 * cs * crawl, d.lean * up1 + 0.06 - qb * 0.28 * (1 + 0.6 * pf) + d.flinchP + breathe * 0.01 * (1 - 0.5 * pf) + d.ads * 0.04 * up1 + ins * 0.05 + DP.cp * dk + 0.14 * sk - 0.2 * fl + 0.13 * bk + 0.1 * hk + lowLean * 0.5 + 1.16 * pf + sInc * 0.5, d.roll * up1 + d.flinchR - d.ads * 0.03 + (DP.pr + DP.cr) * dk + 0.1 * stw * sk + 0.08 * bsw * bk + 0.04 * hk - shift * 0.05 - 0.1 * cc * crawl + 0.05 * side0 * (d.brace || 0) + sLat * 0.7 + sRoll);
+    // Swimming, the head keeps its place over the water (the eyes, and the shots, are there), so the body hangs
+    // from the neck: the hips swing back and up behind it as it lies over. It all rides a slow swell.
+    if (sw > 0) {
+      const a = 0.4, b = R.chest - R.pelvis, c = R.neck - R.chest;
+      pelvis[0] += (1.2 - FS[2][0] * b - FC[0][0] * a - FC[2][0] * c - pelvis[0]) * sw;
+      pelvis[1] += (-FS[2][1] * b - FC[0][1] * a - FC[2][1] * c - pelvis[1]) * sw;
+      pelvis[2] += (R.neck - 0.6 + 0.7 * Math.sin((d.treadT || 0) * 2.1) - FS[2][2] * b - FC[0][2] * a - FC[2][2] * c - pelvis[2]) * sw;
+    }
     const chest = place(out.chest, pelvis, FS, 0, 0, R.chest - R.pelvis);
     const neck = place(out.neck, chest, FC, 0.4, 0, R.neck - R.chest + breathe * 0.12);
     // Head follows the aim, cants onto the stock when aiming.
@@ -557,7 +630,7 @@
     // Head follows the aim pitch most of the way; the rest is in the back.
     const hp = -q * 0.9 + (d.lookP || 0) + ins * 0.3 + d.ads * 0.08 + d.flinchP * 0.6 + (0.3 + 0.15 * stw2) * sk - 0.35 * fl + 0.35 * bk + 0.08 * hk;
     // Blinded, the head turns aside from the glare and sways, looking for a way out of it.
-    frame(FH, d.flinchY * 0.4 + (d.lookY || 0) * (1 - dk) - ins * 0.12 + (DP.py + DP.cy + DP.hy) * dk + 0.2 * stw2 * sk + (0.45 + 0.25 * bsw) * bk, hp * (1 - dk) + DP.hp * dk, d.ads * 0.12 + d.flinchR * 0.8 + d.cant + DP.hr * dk + 0.25 * stw * sk);
+    frame(FH, d.flinchY * 0.4 + (d.lookY || 0) * (1 - dk) - ins * 0.12 + (DP.py + DP.cy + DP.hy) * dk + 0.2 * stw2 * sk + (0.45 + 0.25 * bsw) * bk - sRoll * 0.5, hp * (1 - dk) + DP.hp * dk, d.ads * 0.12 + d.flinchR * 0.8 + d.cant + DP.hr * dk + 0.25 * stw * sk + sRoll * 0.4);
     place(out.head, neck, FH, 0.9, 0.35 * d.ads, R.head - R.neck);
     // Lying, the chin comes forward off the chest instead of the head sitting straight over the
     // neck (which would stack it like a periscope).
@@ -585,12 +658,13 @@
     // thrown, the arms wave the gun about.
     const fw = Math.PI * 2 * 1.7 * (d.flailT || 0);
     // Inspected, the gun comes in and up and rolls over onto its side to be looked at.
-    frame(FA, d.flinchY * 0.4 + 0.25 * Math.sin(fw * 0.6) * fl + swY - ins * 0.35, (-q - kick * 0.09 + rl * 0.35 + swP) * (1 - 0.5 * low) * (1 - fl) + 0.85 * low - (0.9 + 0.5 * Math.sin(fw)) * fl + ins * 0.12, rl * 0.55 + d.flinchR * 0.3 + 0.2 * low + 0.5 * Math.sin(fw * 0.7) * fl - ins * 1.0);
+    frame(FA, d.flinchY * 0.4 + 0.25 * Math.sin(fw * 0.6) * fl + swY - ins * 0.35, (-q - kick * 0.09 + rl * 0.35 + swP) * (1 - 0.5 * low) * (1 - fl) + 0.85 * low - (0.9 + 0.5 * Math.sin(fw)) * fl + ins * 0.12 - 0.2 * swh, rl * 0.55 + d.flinchR * 0.3 + 0.2 * low + 0.5 * Math.sin(fw * 0.7) * fl - ins * 1.0 + 0.12 * swh);
     // Lying down the gun is always in the shoulder; the crawl pushes it forward and draws it back.
     const a = d.ads + (1 - d.ads) * 0.7 * pf, hp0 = H.hip, ap = H.ads;
     const of = hp0[0] + (ap[0] - hp0[0]) * a - kick * 1.4 - rl * 3 - 4 * low - 4 * fl - ins * 4 + 1.8 * cs * crawl;
     const orr = hp0[1] + (ap[1] - hp0[1]) * a + rl * 1.5 + 1.5 * low - ins * 3;
-    const ou = hp0[2] + (ap[2] - hp0[2]) * a - rl * 5 - 4 * low + 6 * fl + ins * 6.5 + 2.8 * pf;
+    // Swimming, or up to the chest in it, it is held high, clear of the water.
+    const ou = hp0[2] + (ap[2] - hp0[2]) * a - rl * 5 - 4 * low + 6 * fl + ins * 6.5 + 2.8 * pf + ((1 - hp0[2]) * Math.max(sw, 0.8 * (d.swimW || 0)) + 6 * Math.max(0, sLat)) * (1 - a);
     // The stock rides the shoulder: the grip swings about the right shoulder with the aim.
     const gun = place(out.gun, shR, FA, of, orr, ou);
     copyF(out.gunF, FA);
@@ -623,11 +697,11 @@
     const wL = place(out.wristL, sup, hl, -HAND_A, -HAND_B, 0);
     // Both hands must really reach the gun: when a hold would stretch an arm past its length
     // (long guns at the hip, steep aim), the whole gun comes back towards the chest instead
-    // of a hand floating off the fore-end.
+    // of a hand floating off the fore-end. A free hand that is off swimming has no say in it.
     {
       const reach = (R.upperArm + R.foreArm) * 0.97;
       for (let it = 0; it < 3; it++) {
-        const eL = len(sub(T[6], wL, shL)) - reach, eR = len(sub(T[7], wR, shR)) - reach;
+        const eL = (len(sub(T[6], wL, shL)) - reach) * (1 - free), eR = len(sub(T[7], wR, shR)) - reach;
         const e = Math.max(eL, eR);
         if (e <= 0.05) break;
         // Pull back along the line from the stretched shoulder to its hand.
@@ -664,6 +738,31 @@
       const tl = place(T[4], chest, FC, DP.wl[0], DP.wl[1], DP.wl[2]);
       for (let i = 0; i < 3; i++) { wR[i] += (tr[i] - wR[i]) * dk; wL[i] += (tl[i] - wL[i]) * dk; }
     }
+    // Swimming with the gun held clear of the water, the free arm does the work: ahead it is a crawl stroke
+    // (strokeAt), astern the same turned round to push the water forwards, sideways the hand sweeps under from
+    // the leading side. On the spot it sculls to and fro just under the surface, drifts up while sinking, and
+    // pulls wide from over the head down to the hip in the push for the surface. Shooting, aiming or
+    // reloading brings it back to the gun. All about the shoulder, level with the water, not the leaning chest.
+    let up = 0; // how far the elbow is up, the arm swinging over the water
+    if (swh > 0) {
+      const back = (1 - sPh) % 1, under = Math.max(sink, rise);
+      const tf = strokeAt(T[3], sPh), tb = strokeAt(T[4], back), oF = overAt(sPh), oB = overAt(back);
+      // Under water the arm comes forward close under the body instead.
+      up = (goF * oF + goB * oB) * (1 - under);
+      const t0 = 1 - go, tr = t0 * rise, tt = t0 - tr, sc = (d.treadT || 0) * 4.2;
+      const pu = Math.PI * (d.kickT || 0), pc = Math.cos(pu), ps = Math.sin(pu), dn = smooth(0, 1, ps), rc = smooth(0, 1, -ps);
+      const th = Math.sin(sW);
+      const x = goF * tf[0] + goB * tb[0] + goS * (12 - th) + tt * (12 + 2 * Math.cos(sc) - sink) + tr * (6 + 2 * pc + 6 * rc);
+      const y = goF * tf[1] + goB * tb[1] + goS * (-8 + 8 * cS * Math.cos(sW)) + tt * (-9 + 5.5 * Math.sin(sc) - 4 * sink) + tr * (-7 - 12 * dn);
+      const z = goF * tf[2] + goB * tb[2] + goS * (-9 - 5 * th) + tt * (-8 + 1.2 * Math.sin(sc * 2) + 9 * sink) + tr * 17 * pc
+        - 9 * under * (goF * oF + goB * oB);
+      wL[0] += (shL[0] + x - wL[0]) * swh; wL[1] += (shL[1] + y - wL[1]) * swh; wL[2] += (shL[2] + z - wL[2]) * swh;
+    }
+    // Hopping out of the water: the arm goes over the edge ahead and pushes the body up past it.
+    if (clb > 0) {
+      const u = smooth(0, 1, d.climbU || 0);
+      wL[0] += (shL[0] + 15 - 9 * u - wL[0]) * clb; wL[1] += (shL[1] - 3 - 3 * u - wL[1]) * clb; wL[2] += (shL[2] + 9 - 27 * u - wL[2]) * clb;
+    }
     // Blinded: the free hand flies up to shield the eyes, trembling a little.
     if (bk > 0) {
       const tr = Math.sin((d.stunT || 0) * 9) * 0.6;
@@ -694,6 +793,11 @@
     if (pf > 0) { pl[0] += (-0.15 - pl[0]) * pf; pl[1] += (-0.6 - pl[1]) * pf; pl[2] += (-1 - pl[2]) * pf; }
     // A hand on the floor takes the weight with the elbow up and out behind it.
     if (bra > 0) { pl[0] += (-0.55 - pl[0]) * bra; pl[1] += (-0.7 - pl[1]) * bra; pl[2] += (0.45 - pl[2]) * bra; }
+    // A swimming arm keeps its elbow out to the side, high over the water as the arm swings forward.
+    if (free > 0) {
+      const dn = 0.5 * (1 - go) * swh + 0.4 * clb;
+      pl[0] += (-0.15 - pl[0]) * free; pl[1] += (-1 + 0.4 * up - pl[1]) * free; pl[2] += (0.1 + 0.95 * up - dn - pl[2]) * free;
+    }
     norm(pl, pl);
     ik(out.elbowR, wR, shR, wR, R.upperArm, R.foreArm, pr);
     ik(out.elbowL, wL, shL, wL, R.upperArm, R.foreArm, pl);
@@ -708,6 +812,19 @@
         norm(pa, pa);
         handFrame(si ? out.handRF : out.handLF, pa, cross(T[7], v, pa));
       }
+    }
+
+    // The swimming hand: flat, the fingers on down the forearm and the palm turned against the water, which
+    // is down as the arm reaches out, back in the pull and up behind the hip.
+    if (free > 0) {
+      const F = out.handLF, v = norm(T[5], sub(T[5], wL, out.elbowL));
+      const pa = set(T[6], v[2], 0.25, -0.35 - v[0]);
+      madd(pa, pa, v, -dot(pa, v));
+      if (len(pa) < 0.05) set(pa, 0, 1, 0);
+      norm(pa, pa);
+      const ax = cross(T[7], v, pa), k = sm(clamp(free * 1.3, 0, 1));
+      for (let i = 0; i < 3; i++) { pa[i] = F[0][i] + (pa[i] - F[0][i]) * k; ax[i] = F[2][i] + (ax[i] - F[2][i]) * k; }
+      if (len(cross(T[8], pa, ax)) > 0.05) handFrame(F, pa, ax);
     }
 
     // Frames out.

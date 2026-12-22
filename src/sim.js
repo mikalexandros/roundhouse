@@ -161,7 +161,7 @@
   // Everything above fits inside this upright cylinder around the player (broad phase),
   // a full running stride with the toe out in front included, and the toes of a fighter lying flat.
   const NO_SHOTS = [];
-  const HIT_REACH = 46; // lying flat the feet reach furthest
+  const HIT_REACH = 60; // diving in the cinema's flood the feet trail furthest
 
   // Joint positions as [x, y, z]; accepts {x,y,z} or arrays from the skeleton module.
   const jx = (j) => (j.x !== undefined ? j.x : j[0]);
@@ -240,7 +240,7 @@
   }
 
   // Player fields the pose depends on; the cached hitboxes are rebuilt when any changes.
-  const HB_KEYS = ['x', 'y', 'z', 'aim', 'pitch', 'walk', 'stride', 'vx', 'vy', 'vz', 'ground', 'ads', 'dashT', 'recoil', 'reload', 'alive', 'low', 'stance', 'stanceN'];
+  const HB_KEYS = ['x', 'y', 'z', 'aim', 'pitch', 'walk', 'stride', 'vx', 'vy', 'vz', 'ground', 'ads', 'dashT', 'recoil', 'reload', 'alive', 'low', 'stance', 'stanceN', 'swim'];
 
   // Damage scale for a part kind; headMult is the weapon's headshot multiplier.
   const partMult = (kind, headMult) => (kind === 'head' ? headMult : kind === 'limb' ? LIMB_MULT : 1);
@@ -337,10 +337,12 @@
         swapHeld: false, dashHeld: false, jumpHeld: false, reloadHeld: false, cycleHeld: false, ads: 0, bloom: 0, punchP: 0, punchY: 0, shots: 0, reload: 0, pistolMag: 12, blaster: false, blastCool: 0, blastTotal: 8, rewarded: false, walk: 0, stride: 0, recoil: 0, flash: 0, lastHit: -9, shotAt: -9, input: blankInput(),
         fireHeld: false, fireBuf: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null, stun: 0, blind: 0, hand: 0, dance: 0, danceLen: 0, danceMove: 0, bone: 0, boneLen: 0,
         slots: [null, null], active: 0, switchAt: -9, slot1Held: false, slot2Held: false,
-        slow: 0, boost: 0, jet: 0, jetOn: false, jetPuff: 0, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fx1: 0, fy1: 0, lag: 0,
+        slow: 0, boost: 0, jet: 0, jetOn: false, jetPuff: 0, dashV0: 0, selfFly: false, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fx1: 0, fy1: 0, lag: 0,
         veh: -1, chute: 0, chuteT: 0, seatT: 0, hitBy: -1, hitByT: -99,
         bleedT: 0, bleedBy: -1, bleedTick: 0,
         stance: 0, stanceDir: 1, stanceHeld: false, low: 0, stanceN: 0,
+        // Water (the cinema's flood, src/tide.js): seconds of breath, swimming, feet wet.
+        air: 9, swim: false, wet: false,
       }));
       // Machines to drive and fly (the army base; src/vehicles.js).
       if (this.vehInit) this.vehInit();
@@ -354,6 +356,8 @@
       // Threats a match can be played without: the Leader (Army base) and the yard's traps (Roundhouse).
       this.noLeader = opts.leader === false;
       this.noHazards = opts.hazards === false;
+      // ...and the night ferry (Cinema, src/tide.js).
+      this.noTide = opts.tide === false;
       if (this.sandbox) this.stockSandbox();
     }
 
@@ -486,7 +490,7 @@
       this.noise(p.x, p.y, p.id, 420);
     }
 
-    solids() { return this._solids || (this._solids = this.arena.statics.concat(this.crates, this.barrels)); }
+    solids() { return this._solids || (this._solids = (this.shipStatics || this.arena.statics).concat(this.crates, this.barrels, this.shipSolids || NO_SHOTS)); }
 
     floorBelow(x, y) {
       const def = this.arena.turntable;
@@ -598,6 +602,9 @@
         spot = ranked[0].s;
       }
       p.x = spot.x; p.y = spot.y; p.z = 0; p.vx = p.vy = p.vz = 0; p.ground = true;
+      // In a flood (src/tide.js) you come back afloat, with full lungs.
+      p.air = 9; p.swim = p.wet = false;
+      if (this.afloat) this.afloat(p);
       p.hp = 100; p.alive = true; p.weapon = null; p.slots = [null, null]; p.active = 0; p.cool = 0.2; p.charge = 0;
       p.slow = 0; p.boost = 0; p.jet = 0; p.jetOn = false; p.linkT = 0; p.linkBy = -1; p.linkHits = 0; p.flyT = 0; p.selfFly = false;
       p.dashT = 0; p.dashCd = 0; p.invuln = 1.4; p.flash = 0; p.recoil = 0;
@@ -610,7 +617,7 @@
       p.stance = 0; p.stanceDir = 1; p.low = 0; p.stanceHeld = !!p.input.stance;
       p.aim = this.outlook(p.x, p.y); p.pitch = 0;
       p.input.aim = p.aim; p.input.pitch = 0;
-      this.emit('spawn', { x: p.x, y: p.y, z: 0, id: p.id });
+      this.emit('spawn', { x: p.x, y: p.y, z: p.z, id: p.id });
     }
 
     step(dt) {
@@ -618,7 +625,8 @@
       this.time += dt;
       while (this.noises.length && this.time - this.noises[0].t > 0.6) this.noises.shift();
       this.stepTurntable(dt);
-      for (const p of this.players) this.stepPlayer(p, dt);
+      // Online host: a guest's fighter runs on the guest's own commands (drive, set by src/game.js).
+      for (const p of this.players) if (!this.drive || !this.drive(p, dt)) this.stepPlayer(p, dt);
       this.separatePlayers();
       this.record();
       this.stepProjectiles(dt);
@@ -637,6 +645,7 @@
       this.stepWorld(dt);
       if (this.stepHazards) this.stepHazards(dt);
       if (this.stepLeader) this.stepLeader(dt);
+      if (this.stepTide) this.stepTide(dt);
     }
 
     stepTurntable(dt) {
@@ -742,24 +751,180 @@
     }
 
     // Online guest: its own fighter's movement, sights and stride run ahead of the host's word
-    // so look and move answer at once. Nothing is fired, picked up or announced.
-    predictMove(p, dt) {
-      if (!p.alive || this.over) return;
-      if (p.veh >= 0) { p.aim = p.input.aim; p.pitch = RH.clamp(p.input.pitch || 0, -1.5, 1.5); return []; }
-      const inp = p.input, ev = this.events.length, nz = this.noises.length;
-      p.aim = inp.aim;
-      p.pitch = pitchLimit(p, inp.pitch);
-      p.dashCd = Math.max(0, p.dashCd - dt);
+    // so look and move answer at once. Nothing is fired, picked up or announced. It must do the same
+    // sums in the same order as stepPlayer: the host runs the very same commands.
+    // at: the host's clock when it will run this command (the water is where it is then).
+    // near: stand-ins for the other fighters (see nudge). Returns what happened, for its own sounds.
+    predictMove(p, dt, at, near) {
+      if (this.tideSync) this.tideSync();
+      if (!p.alive || this.over) return [];
+      const ev = this.events.length, nz = this.noises.length, now = this.time;
+      if (at !== undefined) this.time = at;
+      this.predictStep(p, dt, near);
+      this.time = now;
+      this.noises.length = nz;
+      return this.events.splice(ev);
+    }
+
+    predictStep(p, dt, near) {
+      const inp = p.input;
+      const held = () => {
+        p.fireHeld = !!inp.fire; p.jumpHeld = !!inp.jump; p.dashHeld = inp.dash; p.reloadHeld = inp.reload;
+        p.swapHeld = inp.swap; p.cycleHeld = inp.cycle; p.slot1Held = !!inp.slot1; p.slot2Held = !!inp.slot2;
+      };
       p.stun = Math.max(0, p.stun - dt);
       p.dance = Math.max(0, p.dance - dt);
       p.bone = Math.max(0, p.bone - dt);
       p.slow = Math.max(0, p.slow - dt);
-      if (p.flyT > 0) { p.stance = 0; p.stanceDir = 1; p.low = 0; this.fly(p, dt); this.noises.length = nz; return this.events.splice(ev); }
-      const want = inp.ads && p.dashT <= 0 && p.reload <= 0 && !(p.dance > 0) && !(p.bone > 0);
-      p.ads = RH.clamp(p.ads + ((want ? 1 : -1) * dt) / WEAPONS[heldType(p)].adsTime, 0, 1);
+      if (p.veh >= 0) {
+        p.aim = inp.aim; p.pitch = RH.clamp(inp.pitch || 0, -1.5, 1.5);
+        p.stance = 0; p.stanceDir = 1; p.low = 0; p.stanceHeld = !!inp.stance;
+        held();
+        return;
+      }
+      if (p.chute && this.stepChute) this.stepChute(p, dt);
+      if (p.flyT > 0) {
+        p.stance = 0; p.stanceDir = 1; p.low = 0; p.stanceHeld = !!inp.stance;
+        p.aim = inp.aim; p.pitch = RH.clamp(inp.pitch || 0, -1.3, 1.3);
+        this.fly(p, dt);
+        held();
+        return;
+      }
+      if (inp.fire && !p.fireHeld) p.fireBuf = FIRE_BUFFER;
+      else p.fireBuf = Math.max(0, p.fireBuf - dt);
+      p.fireHeld = !!inp.fire;
+      p.dashCd = Math.max(0, p.dashCd - dt);
+      p.aim = inp.aim;
+      p.pitch = inp.pitch = pitchLimit(p, inp.pitch);
+      this.predictHands(p, dt);
       this.move(p, dt);
-      this.noises.length = nz;
-      return this.events.splice(ev);
+      this.predictTrigger(p, dt);
+      p.swapHeld = inp.swap;
+      if (near) this.nudge(p, near, dt);
+    }
+
+    // What a switch, a reload and a wind-up do to the running pace and the sights, worked out ahead of the
+    // host's word. Kept in fields of their own (typeP, activeP, reloadP, chargeP, coolP), so the gun drawn, its
+    // sounds and its rounds still follow the host (coolP: the same for the wait between shots). predictFrom: start from what the host just said.
+    predictFrom(p) { p.typeP = null; p.activeP = p.active; p.reloadP = p.reload; p.chargeP = p.charge; p.coolP = p.cool; }
+
+    predictHands(p, dt) {
+      const inp = p.input;
+      if (p.activeP === undefined) this.predictFrom(p);
+      p.coolP = inp.fire || p.fireBuf > 0 ? Math.max(-dt, p.coolP - dt) : Math.max(0, p.coolP - dt);
+      let to = -1;
+      if (inp.slot1 && !p.slot1Held) to = 0;
+      else if (inp.slot2 && !p.slot2Held) to = 1;
+      else if (inp.cycle && !p.cycleHeld) to = 1 - p.activeP;
+      p.cycleHeld = inp.cycle; p.slot1Held = !!inp.slot1; p.slot2Held = !!inp.slot2;
+      if (to >= 0 && to !== p.activeP) {
+        p.activeP = to;
+        p.typeP = p.slots[to] ? p.slots[to].type : 'pistol';
+        p.ads = 0; p.reloadP = 0; p.chargeP = 0; p.fireBuf = 0;
+        p.coolP = Math.max(p.coolP, WEAPONS[p.typeP].draw || 0.28);
+      }
+      if (inp.reload && !p.reloadHeld && !p.typeP && !(p.reloadP > 0)) {
+        const w = WEAPONS[heldType(p)];
+        if (w.mag && this.loaded(p) < Math.min(w.mag, p.weapon ? p.weapon.ammo : w.mag)) p.reloadP = w.reload;
+      }
+      p.reloadHeld = inp.reload;
+      if (p.reloadP > 0) p.reloadP = Math.max(0, p.reloadP - dt);
+      const want = inp.ads && p.dashT <= 0 && p.reloadP <= 0 && !(p.dance > 0) && !(p.bone > 0);
+      p.ads = RH.clamp(p.ads + ((want ? 1 : -1) * dt) / WEAPONS[p.typeP || heldType(p)].adsTime, 0, 1);
+    }
+
+    predictTrigger(p, dt) {
+      const type = p.typeP || heldType(p), w = WEAPONS[type];
+      if (p.stun > 0 || p.dance > 0 || p.bone > 0 || !(w.hold || w.charge)) { p.chargeP = 0; return; }
+      const want = p.input.fire || p.fireBuf > 0;
+      if (p.chargeP > 0) {
+        p.chargeP += dt;
+        if (w.hold ? !p.input.fire || p.chargeP >= w.hold : p.chargeP >= w.charge) { p.chargeP = 0; p.coolP = type === 'knol' ? 0.5 : Math.min(0, p.coolP) + w.rate; }
+      } else if (want && p.coolP <= 0 && (w.hold ? p.reloadP <= 0 : !(type === 'knol' && p.blastCool > 0))) {
+        p.chargeP = dt; p.fireBuf = 0;
+      }
+    }
+
+    // Two bodies in one place are pushed apart (as in separatePlayers). near holds stand-ins for the other
+    // fighters where the host last had them, { x, y, z, vx, vy, low, alive, veh, flyT, age }, carried on for a moment.
+    nudge(p, near, dt) {
+      const m = RH.PLAYER_R * 2;
+      for (const o of near) {
+        if (!o || !o.alive) continue;
+        if (!(o.veh >= 0) && !(o.flyT > 0) && o.age < 0.25) { o.age += dt; o.x += o.vx * dt; o.y += o.vy * dt; }
+        if (Math.abs(p.z - o.z) > BODY || (this.shielded && this.shielded(o))) continue;
+        const dx = o.x - p.x, dy = o.y - p.y, d = RH.hypot(dx, dy);
+        if (d >= m || d < 1e-6) continue;
+        const k = (m - d) / 2 / d;
+        p.x -= dx * k; p.y -= dy * k;
+        o.x += dx * k; o.y += dy * k;
+        this.collide(p); this.collide(o);
+      }
+    }
+
+    // Online guest: the clocks and gauges of a fighter, e seconds on from where the host reported them (e can be
+    // a little under 0). They run on here but never out: that something has ended is the host's to say.
+    // own: this guest's fighter, whose stun, dance and the like go with its commands (predictMove).
+    settle(p, e, own) {
+      if (!p.alive || !e) return;
+      const run = (k, rate) => { const v = p[k]; if (v > 0) p[k] = Math.max(Math.min(v, 0.001), v - e * rate); };
+      run('invuln', 1); run('blind', 1); run('reload', 1); run('blastCool', 1); run('linkT', 1); run('cool', 1);
+      run('flash', 4); run('recoil', 6);
+      p.flash = Math.min(1, p.flash); p.recoil = Math.min(1, p.recoil);
+      if (!own) { run('stun', 1); run('dance', 1); run('bone', 1); run('slow', 1); run('dashT', 1); }
+      const w = WEAPONS[heldType(p)];
+      if (p.charge > 0 && (w.charge || w.hold)) p.charge = RH.clamp(p.charge + e, 0.001, (w.charge || w.hold) - 0.001);
+      if (!(e > 0)) return;
+      p.bloom *= Math.exp(-e * 7);
+      const held = (this.time - p.shotAt - (Math.min(w.rate, 0.4) * 1.15 + 0.03)) / 0.08;
+      const back = held <= 0 ? 0 : held >= 1 ? 1 : held * held * (3 - 2 * held);
+      const s = 1 - Math.exp(-e * (1.4 + 7.6 * back));
+      p.punchP -= p.punchP * s; p.punchY -= p.punchY * s;
+    }
+
+    // Online guest: shots in flight, dt seconds further along (or back).
+    flyShots(dt) { for (const b of this.projectiles) this.flyShot(b, dt); }
+    flyShot(b, dt) {
+      const g = WEAPONS[b.type].gravity;
+      if (g) b.vz -= g * dt;
+      b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+    }
+
+    // Online guest: the turntable at host time t, worked out from the host's report n (its fields, and at: the
+    // time it was made). It runs like stepTurntable; out is filled in and returned.
+    tableAt(n, t, out) {
+      const def = this.arena.turntable;
+      Object.assign(out, n);
+      if (!def) return out;
+      let e = Math.max(0, t - n.at);
+      for (let i = 0; i < 4 && e >= out.t; i++) {
+        e -= out.t;
+        if (out.state === 'idle') { out.state = 'warn'; out.t = TURN_WARN; }
+        else if (out.state === 'warn') {
+          const wild = this.hz && this.hz.heat >= (RH.HAZARD_NEED ? RH.HAZARD_NEED.frenzy : 2) ? 2 : 1;
+          out.state = 'turn'; out.t = TURN_TIME;
+          out.from = out.angle; out.to = out.angle + def.step * wild * Math.PI / 180;
+        } else {
+          out.state = 'idle'; out.t = def.period * (this.hz ? 1 - 0.55 * this.hz.heat : 1); out.turns++;
+          out.angle = out.to % Math.PI;
+        }
+      }
+      out.t -= e;
+      if (out.state === 'turn') {
+        const k = RH.clamp(1 - out.t / TURN_TIME, 0, 1);
+        out.angle = RH.lerp(out.from, out.to, k * k * (3 - 2 * k));
+      }
+      return out;
+    }
+
+    // Carries a fighter standing on the table round with it, from angle a by da (as rotateDeck does). True if it was on it.
+    rideTable(p, a, da) {
+      const def = this.arena.turntable;
+      if (!def || !da || !p.alive || RH.hypot(p.x, p.y) > def.radius + 4 || !RH.onDeck(def, p.x, p.y, a, 0)) return false;
+      const c = Math.cos(da), s = Math.sin(da), x = p.x * c - p.y * s;
+      p.y = p.x * s + p.y * c;
+      p.x = x;
+      return true;
     }
 
     // Dash, jump, running, collision, falling and the stride.
@@ -773,7 +938,11 @@
       let mx = stunned && !shuffle ? 0 : inp.mx, my = stunned && !shuffle ? 0 : inp.my;
       const ml = RH.hypot(mx, my);
       if (ml > 1) { mx /= ml; my /= ml; }
-      this.stepStance(p, dt, p.dance > 0 || p.bone > 0);
+      // The cinema's flood: how far it comes up the body, and what is left of the pace in it (src/tide.js).
+      const deep = this.soak ? this.soak(p) : 0, wade = deep > 0 ? this.wadePace(p, deep) : 1;
+      this.stepStance(p, dt, p.dance > 0 || p.bone > 0 || p.swim);
+      // No lying down in it.
+      if (deep > 20 && p.stance === 2) { p.stance = 1; p.stanceDir = -1; }
       // Lying down there is no dash; crouched, a dash comes up out of the crouch.
       const flat = p.low > 1.05;
       if (inp.dash && !p.dashHeld && p.dashCd <= 0 && !stunned && !flat && p.stance > 0) { p.stance = 0; p.stanceDir = 1; }
@@ -802,10 +971,15 @@
         p.stance = 0; p.stanceDir = 1;
       }
       if (p.jumpBuf > 0 && !stunned && (p.ground || (p.coyote > 0 && p.vz <= 0))) {
-        p.vz = JUMP; p.ground = false; p.jumpBuf = 0; p.coyote = 0;
+        p.vz = JUMP; p.ground = false; p.jumpBuf = 0; p.coyote = 0; p.swim = false;
         this.emit('jump', { x: p.x, y: p.y, z: p.z, id: p.id });
         this.noise(p.x, p.y, p.id, 420);
-      } else if (jumpPress && p.boost > 0 && !p.ground && p.vz > -240 && !stunned && !flat && !p.chute) {
+      } else if (jumpPress && p.swim && deep < 70 && !stunned) {
+        // Treading at the surface, a fresh press throws the body up out of the water: onto a step, a seat, a deck.
+        p.vz = JUMP; p.jumpBuf = 0; p.coyote = 0; p.swim = false;
+        this.emit('jump', { x: p.x, y: p.y, z: p.z, id: p.id });
+        this.noise(p.x, p.y, p.id, 420);
+      } else if (jumpPress && !p.swim && p.boost > 0 && !p.ground && p.vz > -240 && !stunned && !flat && !p.chute) {
         // Spring Boots: a fresh press in the air spends the one charge on a big second jump. Not when
         // dropping fast: a press just before landing (a normal jump, buffered) must not waste it.
         p.boost = 0; p.vz = BOOST_JUMP; p.jumpBuf = 0; p.coyote = 0;
@@ -813,7 +987,7 @@
         this.noise(p.x, p.y, p.id, 640);
       }
       // Jetpack: Space held in the air burns fuel and lifts, up to a ceiling over the tallest tops.
-      const jetOn = p.jet > 0 && !!inp.jump && !p.ground && !stunned && !flat && !p.chute && !(p.veh >= 0);
+      const jetOn = p.jet > 0 && !!inp.jump && !p.ground && !p.swim && !stunned && !flat && !p.chute && !(p.veh >= 0);
       if (jetOn !== p.jetOn) this.emit(jetOn ? 'jeton' : 'jetoff', { x: p.x, y: p.y, z: p.z, id: p.id });
       p.jetOn = jetOn;
       if (jetOn) {
@@ -844,29 +1018,34 @@
             p.dashX = Math.cos(a); p.dashY = Math.sin(a);
           }
         }
+        // Water takes the sting out of it.
+        if (deep > 0) sp *= 1 - 0.45 * Math.min(1, deep / 54);
         p.vx = p.dashX * sp; p.vy = p.dashY * sp;
       } else {
         // Mid-way between crouch and prone the body is busy getting down or up: barely any way on.
         const tween = p.low > 1 && p.low < 2 && p.low !== p.stance ? 1 - 0.7 * Math.sin(Math.PI * (p.low - 1)) : 1;
-        const slow = lowLerp(STANCE_SPEED, p.low) * tween * (p.charge > 0 ? 0.6 : 1) * (p.slow > 0 ? 0.55 : 1) * (p.dance > 0 ? 0.32 : 1) * (1 - (1 - WEAPONS[heldType(p)].adsMove) * p.ads);
+        const slow = lowLerp(STANCE_SPEED, p.low) * tween * wade * ((p.chargeP === undefined ? p.charge : p.chargeP) > 0 ? 0.6 : 1) * (p.slow > 0 ? 0.55 : 1) * (p.dance > 0 ? 0.32 : 1) * (1 - (1 - WEAPONS[p.typeP || heldType(p)].adsMove) * p.ads);
         const tx = mx * SPEED * slow, ty = my * SPEED * slow;
         // In the air with no keys held, momentum carries; keys steer gently.
-        if (p.ground || ml > 0.1) {
+        if (p.ground || p.swim || ml > 0.1) {
           const v2 = p.vx * p.vx + p.vy * p.vy;
           const braking = tx * p.vx + ty * p.vy < 0 || tx * tx + ty * ty < v2 - 1;
           const dx = tx - p.vx, dy = ty - p.vy, d = RH.hypot(dx, dy);
-          const m = (braking ? BRAKE : ACCEL) * (p.ground ? 1 : p.jetOn ? 0.7 : AIR) * dt;
+          const m = (braking ? BRAKE : ACCEL) * (p.ground ? 1 : p.jetOn ? 0.7 : p.swim ? 0.5 : AIR) * dt;
           if (d <= m) { p.vx = tx; p.vy = ty; } else { p.vx += (dx / d) * m; p.vy += (dy / d) * m; }
         }
       }
       const ox = p.x, oy = p.y;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
+      if (deep > 0) this.current(p, deep, dt);
       this.collide(p);
+      const vz0 = p.vz;
       this.fall(p, dt);
       const moved = RH.hypot(p.x - ox, p.y - oy);
       const before = Math.floor(p.walk / 62);
       p.walk += moved;
+      if (deep > 0 || p.wet) this.splashes(p, moved, vz0);
       // Stride phase (0..1) for the shared skeleton, integrated here so the drawn legs and the
       // leg hitboxes step together, and a change of pace never makes the legs jump.
       const amp = Math.min(1.4, RH.hypot(p.vx, p.vy) / SPEED), ga = RH.clamp((amp - 0.35) / 0.6, 0, 1);
@@ -874,7 +1053,7 @@
       if (p.ground && Math.floor(p.walk / 62) !== before && p.dashT <= 0) {
         // Creeping with the sights up is quieter than running.
         const pace = Math.min(1, moved / Math.max(1e-6, dt) / SPEED);
-        this.emit('step', { x: p.x, y: p.y, z: p.z, id: p.id, pace, foot: Math.floor(p.walk / 62) & 1 });
+        this.emit('step', { x: p.x, y: p.y, z: p.z, id: p.id, pace, foot: Math.floor(p.walk / 62) & 1, wet: deep > 3 });
         this.noise(p.x, p.y, p.id, p.low > 1.5 ? 110 : pace < 0.7 ? 200 : 340);
       }
     }
@@ -1013,7 +1192,8 @@
         if (p.z >= top - 20) { if (top >= floor) { floor = top; slope = true; } }
         else if (p.z <= top - 34) ceiling = Math.min(ceiling, top - 4);
       }
-      p.vz -= GRAVITY * dt;
+      if (p.swim && this.buoy) this.buoy(p, dt);
+      else p.vz -= GRAVITY * dt;
       p.z += p.vz * dt;
       // A jump under a lintel stops at its underside.
       if (p.vz > 0 && p.z + bodyOf(p) > ceiling) { p.z = ceiling - bodyOf(p); p.vz = 0; }
@@ -1166,7 +1346,7 @@
         const sp = w.speed * (w.pellets > 1 ? 0.92 + this.rand() * 0.16 : 1);
         const ch = Math.cos(q) * sp;
         this.projectiles.push({
-          x: sx, y: sy, z: eye, ox: sx, oy: sy, oz: eye,
+          id: this.shotNo = (this.shotNo || 0) + 1, x: sx, y: sy, z: eye, ox: sx, oy: sy, oz: eye,
           vx: Math.cos(a) * ch, vy: Math.sin(a) * ch, vz: Math.sin(q) * sp,
           owner: p.id, type, dmg: w.dmg, life: w.life, max: w.life, born: this.time, lag: p.lag || 0,
         });
@@ -1186,7 +1366,7 @@
       const a = p.aim + p.punchY + (this.rand() - 0.5) * 2 * spread, q = Math.min(1.4, p.pitch + p.punchP + (this.rand() - 0.5) * 2 * spread + 0.02);
       const sp = w.speed * (1 - n * 0.004), ch = Math.cos(q) * sp;
       this.projectiles.push({
-        x: p.x, y: p.y, z: eye, ox: p.x, oy: p.y, oz: eye,
+        id: this.shotNo = (this.shotNo || 0) + 1, x: p.x, y: p.y, z: eye, ox: p.x, oy: p.y, oz: eye,
         vx: Math.cos(a) * ch, vy: Math.sin(a) * ch, vz: Math.sin(q) * sp,
         owner: p.id, type: 'meeuw', dmg: kaahDmg(n), n, life: w.life, max: w.life, born: this.time, lag: p.lag || 0,
       });
@@ -1243,7 +1423,7 @@
       p.rewarded = false;
       const ch = Math.cos(q) * w.speed;
       this.projectiles.push({
-        x: p.x, y: p.y, z: eye, ox: p.x, oy: p.y, oz: eye,
+        id: this.shotNo = (this.shotNo || 0) + 1, x: p.x, y: p.y, z: eye, ox: p.x, oy: p.y, oz: eye,
         vx: Math.cos(a) * ch, vy: Math.sin(a) * ch, vz: Math.sin(q) * w.speed,
         owner: p.id, type: 'knol', dmg: w.dmg, life: w.life, max: w.life, born: this.time,
       });
@@ -1283,11 +1463,18 @@
     // Lag compensation. The host keeps the last half second of each fighter's pose; a shot by a
     // player who sees the world lag seconds late (the online guest) is tested against the target
     // as it stood then, so what the guest hit on screen is what counts.
+    // An online guest's fighter moves here in the hops its commands come in; the others see it evened out
+    // (p.sm, see src/game.js), so that is where it is kept.
     record() {
       const past = this.past || (this.past = []);
-      const e = past.length >= 64 ? past.shift() : { t: 0, s: this.players.map(() => ({})) };
+      const e = past.length && this.time - past[0].t > 0.5 ? past.shift() : { t: 0, s: this.players.map(() => ({})) };
+      while (past.length && this.time - past[0].t > 0.5) past.shift();
       e.t = this.time;
-      for (const p of this.players) { const o = e.s[p.id]; for (const k of HB_KEYS) o[k] = p[k]; }
+      for (const p of this.players) {
+        const o = e.s[p.id];
+        for (const k of HB_KEYS) o[k] = p[k];
+        if (p.sm) { o.x += p.sm[0]; o.y += p.sm[1]; o.z += p.sm[2]; o.walk += p.sm[3]; o.stride = (o.stride + p.sm[4] + 1) % 1; }
+      }
       past.push(e);
     }
 
@@ -1358,6 +1545,7 @@
         const h = this.bodyHit(p.lag ? this.ghost(t, p.lag) : t, x1, y1, z1, x1 + (ex - x1) * end, y1 + (ey - y1) * end, z1 + (ez - z1) * end, 4);
         if (h) this.hurt(t, w.dmg * partMult(h.kind, 1.4), p.id, ux, uy, 'ray', h.head, h);
       }
+      if (this.splish) this.splish(x1, y1, z1, x1 + (ex - x1) * end, y1 + (ey - y1) * end, z1 + (ez - z1) * end);
       this.emit('beam', { x: x1, y: y1, z: z1, x2: x1 + (ex - x1) * end, y2: y1 + (ey - y1) * end, z2: z1 + (ez - z1) * end, id: p.id });
       this.emit('shot', { x: x1, y: y1, z: z1, a: yaw, q: up, id: p.id, weapon: 'ray' });
       this.noise(p.x, p.y, p.id, 1900);
@@ -1390,6 +1578,7 @@
           if (vh && (!hit || vh.t < hit.t)) hit = { t: vh.t, veh: vh.v };
         }
         if (!hit) {
+          if (this.splish) this.splish(b.x, b.y, b.z, x2, y2, z2);
           b.x = x2; b.y = y2; b.z = z2;
           const ab = this.airBox, bw = ab ? ab.hw : this.arena.w / 2 + 40, bh = ab ? ab.hh : this.arena.h / 2 + 40, top = ab ? ab.top : 900;
           if (b.life <= 0 || Math.abs(b.x) > bw || Math.abs(b.y) > bh || b.z > top) {
@@ -1400,6 +1589,7 @@
           }
           continue;
         }
+        if (this.splish) this.splish(b.x, b.y, b.z, b.x + (x2 - b.x) * hit.t, b.y + (y2 - b.y) * hit.t, b.z + (z2 - b.z) * hit.t);
         const hx = b.x + (x2 - b.x) * hit.t, hy = b.y + (y2 - b.y) * hit.t, hz = b.z + (z2 - b.z) * hit.t;
         list.splice(i, 1);
         const sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz) || 1, ux = b.vx / sp, uy = b.vy / sp, uz = b.vz / sp;
@@ -1635,12 +1825,13 @@
       p.ground = false;
       if (p.flyT <= 0) {
         p.x = p.fx1; p.y = p.fy1; p.z = 0; p.vx = p.vy = p.vz = 0; p.ground = true;
+        if (this.afloat) this.afloat(p);
         this.collide(p);
         // Thrown by your own howl: you land on your feet.
         if (!p.selfFly) p.stun = Math.max(p.stun, 0.55);
         p.selfFly = false;
-        this.emit('land', { x: p.x, y: p.y, z: 0, id: p.id, v: 700 });
-        this.emit('yeetland', { x: p.x, y: p.y, z: 0, id: p.id });
+        this.emit('land', { x: p.x, y: p.y, z: p.z, id: p.id, v: 700 });
+        this.emit('yeetland', { x: p.x, y: p.y, z: p.z, id: p.id });
         this.noise(p.x, p.y, p.id, 1200);
       }
     }
@@ -1836,7 +2027,7 @@
         const k = this.pickups[i];
         if (!k.active || k.gone) continue;
         const kz = k.z || 0;
-        if (RH.hypot(p.x - k.x, p.y - k.y) > PICK_R || p.z > kz + 50 || p.z < kz - 30) continue;
+        if (RH.hypot(p.x - k.x, p.y - k.y) > PICK_R || p.z > kz + 50 || p.z < kz - (k.dry < kz ? 46 : 30)) continue;
         if (k.item === 'medkit') {
           if (p.hp >= 100) continue;
           p.hp = Math.min(100, p.hp + 50);
@@ -1938,5 +2129,5 @@
     }
   }
 
-  Object.assign(RH, { kaahReach, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, LOOT, SKY_LOOT, JET_FUEL, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, STAND_H, BOOST_JUMP, PIT_DEPTH, LIMB_MULT, eyeOf, bodyOf, STANCE_EYE, STANCE_BODY, STANCE_SPEED, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
+  Object.assign(RH, { kaahReach, pitchLimit, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, LOOT, SKY_LOOT, JET_FUEL, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, STAND_H, BOOST_JUMP, PIT_DEPTH, LIMB_MULT, eyeOf, bodyOf, STANCE_EYE, STANCE_BODY, STANCE_SPEED, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
 })(globalThis.RH = globalThis.RH || {});

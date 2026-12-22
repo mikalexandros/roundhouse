@@ -99,10 +99,11 @@
     const t = noise3(x * freq, y * freq, z * freq), s = noise3(x * freq * 2.7 + 5, y * freq * 2.7, z * freq * 2.7);
     return amp * (0.15 + 1.2 * Math.pow(t, 3) + 0.5 * s * s);
   };
-  // A tube with a varying radius and colour: tail, lips.
-  function tube(THREE, pts, ref, segs, ring, rad, colour) {
+  // A tube with a varying radius and colour: legs, tail, lips. out: the faces look outward (the lips show their
+  // far inside, which is how the grin was drawn from the start).
+  function tube(THREE, pts, ref, segs, ring, rad, colour, out) {
     const curve = new THREE.CatmullRomCurve3(pts.map((a) => new THREE.Vector3(a[0], a[1], a[2])));
-    const P = [], C = [], idx = [];
+    const P = [], C = [], T2 = [], idx = [];
     const R = new THREE.Vector3(...ref), B = new THREE.Vector3(), N = new THREE.Vector3(), D = new THREE.Vector3();
     for (let i = 0; i <= segs; i++) {
       const s = i / segs, c = curve.getPointAt(s), T = curve.getTangentAt(s);
@@ -110,18 +111,20 @@
       for (let j = 0; j <= ring; j++) {
         const a = j / ring * TAU;
         D.copy(N).multiplyScalar(Math.cos(a)).addScaledVector(B, Math.sin(a));
-        const r = rad(s, a, i, j);
+        const r = rad(s, a, i, j, D, c);
         P.push(c.x + D.x * r, c.y + D.y * r, c.z + D.z * r);
         C.push(...colour(s, a, D));
+        T2.push(j / ring, s);
       }
     }
     for (let i = 0; i < segs; i++) for (let j = 0; j < ring; j++) {
       const a = i * (ring + 1) + j, b = a + ring + 1;
-      idx.push(a, b, a + 1, b, b + 1, a + 1);
+      if (out) idx.push(a, a + 1, b, b, a + 1, b + 1); else idx.push(a, b, a + 1, b, b + 1, a + 1);
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(T2, 2));
     g.setIndex(idx);
     g.computeVertexNormals();
     return g;
@@ -144,6 +147,73 @@
     g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
     return g;
+  }
+
+  // ---------- the skeleton under the fur ----------
+  // The whole coat but the head's is one skin over these bones, so back, legs and tail bend without a seam.
+  // [name, parent, x, y, z]: where each joint is as it stands, in metres (paws' soles at GROUND). z is to its right.
+  const GROUND = 0.07;
+  const BONES = [['pelvis', -1, -0.16, 0.47, 0], ['loin', 0, -0.04, 0.5, 0], ['chest', 1, 0.08, 0.5, 0], ['ribs', 2, 0.05, 0.42, 0], ['neck', 2, 0.2, 0.56, 0]];
+  const PELVIS = 0, LOIN = 1, CHEST = 2, RIBS = 3, NECK = 4, TAIL = 5, LEGS = 10;
+  // The tail curls up over the back; its five bones sit on the curve (filled in by makeParts).
+  const TAIL_PTS = [[-0.31, 0.5, 0], [-0.39, 0.59, 0], [-0.38, 0.71, 0.01], [-0.28, 0.77, 0.02], [-0.19, 0.72, 0.02], [-0.18, 0.65, 0.01]];
+  // Joints of a leg, from the top: shoulder, elbow, wrist, paw; hip, stifle, hock (pointing back), paw.
+  const FORE = [[0.19, 0.42], [0.145, 0.285], [0.165, 0.145], [0.185, 0.098]];
+  const HIND = [[-0.21, 0.43], [-0.165, 0.3], [-0.262, 0.185], [-0.235, 0.098]];
+  // Left fore, right fore, left hind, right hind: [joints, side].
+  const LIMBS = [[FORE, -1], [FORE, 1], [HIND, -1], [HIND, 1]];
+  const LEG_Z = 0.1;
+  for (let k = 0; k < 5; k++) BONES.push(['tail' + k, k ? TAIL + k - 1 : PELVIS, 0, 0, 0]);
+  LIMBS.forEach(([J, s], n) => J.forEach((q, k) => BONES.push(['leg' + n + k, k ? LEGS + n * 4 + k - 1 : n < 2 ? CHEST : PELVIS, q[0], q[1], s * LEG_Z])));
+
+  // Several pieces of coat into one skin: [{ geo, m (Matrix4 or null), skin(put, x, y, z, i) }]; skin calls put(bone, weight).
+  function flesh(THREE, list) {
+    const P = [], N = [], C = [], U = [], SI = [], SW = [], idx = [];
+    const got = [];
+    const put = (b, w) => { if (w > 0.001) got.push([w, b]); };
+    let base = 0;
+    for (const it of list) {
+      const g = it.geo.clone();
+      if (it.m) g.applyMatrix4(it.m);
+      const A = g.attributes, p = A.position;
+      for (let i = 0; i < p.count; i++) {
+        P.push(p.getX(i), p.getY(i), p.getZ(i)); N.push(A.normal.getX(i), A.normal.getY(i), A.normal.getZ(i));
+        C.push(A.color.getX(i), A.color.getY(i), A.color.getZ(i)); U.push(A.uv.getX(i), A.uv.getY(i));
+        got.length = 0;
+        it.skin(put, p.getX(i), p.getY(i), p.getZ(i), i);
+        got.sort((a, b) => b[0] - a[0]);
+        got.length = Math.min(4, got.length);
+        const sum = got.reduce((a, b) => a + b[0], 0);
+        for (let k = 0; k < 4; k++) { SI.push(got[k] ? got[k][1] : 0); SW.push(got[k] ? got[k][0] / sum : 0); }
+      }
+      for (let i = 0; i < g.index.count; i++) idx.push(base + g.index.getX(i));
+      base += p.count;
+      g.dispose();
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(SI, 4));
+    g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(SW, 4));
+    g.setIndex(idx);
+    return g;
+  }
+  // Weights along a chain: bones[k] hands over to bones[k + 1] round at[k], over w to either side.
+  function along(put, s, bones, at, w) {
+    let k = 0;
+    while (k < at.length && s > at[k] - w) k++;
+    if (!k) { put(bones[0], 1); return; }
+    const t = sm(at[k - 1] - w, at[k - 1] + w, s);
+    put(bones[k - 1], 1 - t); put(bones[k], t);
+  }
+  // A radius out of a list of [way along, radius].
+  function girth(table, a) {
+    let i = 1;
+    while (i < table.length - 1 && a > table[i][0]) i++;
+    const p = table[i - 1], q = table[i], t = sm(p[0], q[0], a);
+    return p[1] + (q[1] - p[1]) * t;
   }
 
   // Fur detail: short combed strokes, grey, multiplied over the vertex colour.
@@ -203,6 +273,8 @@
     const eyeTex = kit.texture(eyeCanvas());
     const mat = {
       fur: glowMat(THREE, { map: furTex }),
+      // (Its own copy: one material on both skinned and plain meshes is set up afresh at every change between them.)
+      coat: glowMat(THREE, { map: furTex }),
       wet: glowMat(THREE, { roughness: 0.42, emissiveIntensity: 0.75 }),
       tooth: glowMat(THREE, { roughness: 0.3, emissive: 0xff7a40, emissiveIntensity: 0.5 }),
       nose: glowMat(THREE, { roughness: 0.22, emissiveIntensity: 0.4 }),
@@ -430,34 +502,332 @@
     // The chest: a deep cream bib.
     geo.bib = sculpt(THREE, S(32, 24), (x, y, z) => [x * 0.12, y * 0.18 * (y < 0 ? 1.1 : 1), z * 0.16],
       (x, y, z) => mix(WHITE, CREAM, sm(0.2, -0.6, x) + 0.3 * sm(0.2, 0.9, Math.abs(z))), tuft(0.018, 8));
-    // Legs: tapered, feathered at the back, dark on the outer shoulder, cream below.
-    const lathe = (prof) => new THREE.LatheGeometry(prof.map((a) => new THREE.Vector2(a[0] * 1.3, a[1])), 16);
-    const legCol = (front) => (x, y, z) => {
-      const outer = Math.max(0, -z) + Math.max(0, -x) * 0.6;
-      return mix(CREAM, DARK, sm(-0.1, 0.0, y) * sm(0.1, 0.5, outer + (front ? 0 : 0.3)));
+    // Legs: one tapered, feathered tube each from inside the body down through elbow and wrist (or stifle and hock)
+    // into the paw, dark on the outer thigh, cream below, with the bony points of elbow and hock at the back.
+    const list = [];
+    const at = (x, y, z, turn) => new THREE.Matrix4().makeRotationZ(turn || 0).setPosition(x, y, z);
+    const paw = sculpt(THREE, S(18, 12), (x, y, z) => [x * 0.05 * (1 + 0.07 * Math.max(0, x) * Math.cos(z * 9.4)), y * 0.028, z * 0.042], () => WHITE, tuft(0.006, 8));
+    const GIRTH = {
+      fore: [[0, 0.035], [0.05, 0.062], [0.08, 0.07], [0.15, 0.06], [0.192, 0.05], [0.25, 0.041], [0.31, 0.034], [0.334, 0.036], [0.36, 0.032], [0.39, 0.03]],
+      hind: [[0, 0.035], [0.05, 0.052], [0.12, 0.057], [0.188, 0.049], [0.25, 0.042], [0.31, 0.031], [0.338, 0.033], [0.37, 0.028], [0.429, 0.03]],
     };
-    const legify = (g, front) => {
-      const p = g.attributes.position, c = [];
-      for (let i = 0; i < p.count; i++) {
-        const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = Math.hypot(x, z) || 1;
-        const f = tuft(0.012, 120)(x, y, z) * (1 + 1.5 * Math.max(0, -x / r)) * sm(-0.3, -0.05, y + 0.05) + 0.004;
-        p.setXYZ(i, x + x / r * f, y, z + z / r * f);
-        c.push(...mul(legCol(front)(x, y, z), 0.85 + 0.3 * hash3(x * 400, y * 400, z * 400)));
-      }
-      g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
-      return smoothNormals(g);
-    };
-    geo.legF = legify(lathe([[0.001, 0.05], [0.045, 0.04], [0.058, -0.02], [0.05, -0.1], [0.033, -0.17], [0.027, -0.24], [0.028, -0.3], [0.001, -0.31]]), true);
-    geo.legH = legify(lathe([[0.001, 0.02], [0.04, 0.0], [0.036, -0.08], [0.028, -0.18], [0.026, -0.26], [0.028, -0.3], [0.001, -0.31]]), false);
-    geo.thigh = sculpt(THREE, S(24, 18), (x, y, z) => [x * 0.085, y * 0.12, z * 0.065],
-      (x, y, z) => mix(CREAM, DARK, sm(-0.3, 0.3, y + z * 0.5)), tuft(0.02, 6));
-    geo.paw = sculpt(THREE, S(16, 12), (x, y, z) => [x * 0.05 + 0.012, y * 0.028, z * 0.042], () => WHITE, tuft(0.006, 8));
+    LIMBS.forEach(([J, s], n) => {
+      const front = n < 2, b = LEGS + n * 4, trunk = front ? CHEST : PELVIS, z0 = s * LEG_Z;
+      const pts = [[J[0][0], J[0][1] + 0.05, z0]].concat(J.map((q) => [q[0], q[1], z0])), cut = [0];
+      for (let i = 1; i < pts.length; i++) cut.push(cut[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+      const len = cut[4], bend = [cut[2] / len, cut[3] / len], ring = 16;
+      const tab = GIRTH[front ? 'fore' : 'hind'], tuftOf = tuft(0.012, 120);
+      const g = tube(THREE, pts, [0, 0, 1], 38, ring, (v, a, i, j, D, c) => {
+        const l = v * len, back = Math.max(0, -D.x), fwd = Math.max(0, D.x);
+        const near = (x, w) => Math.exp(-(((l - x) / w) ** 2));
+        let r = girth(tab, l);
+        if (front) r += 0.013 * back * near(cut[2] - 0.004, 0.022);
+        else r += 0.015 * back * near(cut[3], 0.018) + 0.012 * fwd * near(cut[2], 0.035);
+        // The coat, longer down the back of the leg, short from the wrist down.
+        return r + 0.004 + tuftOf(D.x * r, c.y, D.z * r * s + n * 0.13) * (1 + 1.5 * back) * sm(len - 0.03, len * 0.55, l);
+      }, (v, a, D) => {
+        const l = v * len, out = Math.max(0, D.z * s) * 0.05 + Math.max(0, -D.x) * 0.03;
+        const col = mix(CREAM, DARK, sm(0.17, 0.06, l) * sm(0.1, 0.5, out + (front ? 0 : 0.3)));
+        return mul(mix(col, WHITE, sm(0.8, 1, v) * 0.6), 0.85 + 0.3 * hash3(v * 97, D.x * 31, D.z * 17 + n));
+      }, true);
+      smoothNormals(g);
+      list.push({ geo: g, m: null, skin: (put, x, y, z, i) => {
+        const v = Math.floor(i / (ring + 1)) / 38, hold = 0.55 * sm(0.3, 0.04, v);
+        put(trunk, hold);
+        along((q, w) => put(q, w * (1 - hold)), v, [b, b + 1, b + 2], bend, 0.065);
+      } });
+      // The muscle over its top joint: shoulder, or thigh.
+      const big = front
+        ? sculpt(THREE, S(22, 16), (x, y, z) => [x * 0.072, y * 0.105, z * 0.055], (x, y, z) => mix(CREAM, DARK, sm(0.0, 0.8, y + z * s * 0.3)), tuft(0.018, 6))
+        : sculpt(THREE, S(24, 18), (x, y, z) => [x * 0.085, y * 0.12, z * 0.065], (x, y, z) => mix(CREAM, DARK, sm(-0.3, 0.3, y + z * s * 0.5)), tuft(0.02, 6));
+      list.push({ geo: big, m: front ? at(J[0][0] - 0.015, J[0][1] - 0.04, z0 * 0.95, -0.32) : at(J[0][0] + 0.008, J[0][1] - 0.05, z0, 0.3),
+        skin: (put, x, y) => { const k = sm(J[0][1] - 0.02, J[0][1] + 0.07, y) * 0.75; put(trunk, k); put(b, 1 - k); } });
+      list.push({ geo: paw, m: at(J[3][0] + 0.012, J[3][1], z0), skin: (put) => put(b + 3, 1) });
+    });
     // Tail: thick, curled up over the back, dark on top and cream beneath.
-    geo.tail = tube(THREE, [[0, 0, 0], [-0.08, 0.09, 0], [-0.07, 0.21, 0.01], [0.03, 0.27, 0.02], [0.12, 0.22, 0.02], [0.13, 0.15, 0.01]], [0, 0, 1], 28, 12,
-      (s, a, i, j) => (0.02 + 0.05 * Math.sin(Math.min(1, s * 1.15) * Math.PI) ** 0.6) * (0.75 + 0.7 * Math.pow(noise3(i * 1.3, j * 1.7, 2), 2)) + 0.002,
-      (s, a, D) => mix(DARK, CREAM, sm(0.2, -0.5, D.x * 0.3 + D.y) * 0.9 + sm(0.85, 1, s) * 0.4));
+    {
+      const curve = new THREE.CatmullRomCurve3(TAIL_PTS.map((a) => new THREE.Vector3(...a)));
+      for (let k = 0; k < 5; k++) { const p = curve.getPointAt(k / 5), B = BONES[TAIL + k]; B[2] = p.x; B[3] = p.y; B[4] = p.z; }
+      const tail = tube(THREE, TAIL_PTS, [0, 0, 1], 34, 14,
+        (s, a, i, j) => (0.02 + 0.05 * Math.sin(Math.min(1, s * 1.15) * Math.PI) ** 0.6) * (0.75 + 0.7 * Math.pow(noise3(i * 1.07, (j % 14) * 1.5, 2), 2)) + 0.002,
+        (s, a, D) => mix(DARK, CREAM, sm(0.2, -0.5, D.x * 0.3 + D.y) * 0.9 + sm(0.85, 1, s) * 0.4), true);
+      smoothNormals(tail);
+      list.push({ geo: tail, m: null, skin: (put, x, y, z, i) => {
+        const v = Math.floor(i / 15) / 34, hold = 0.6 * sm(0.09, 0, v);
+        put(PELVIS, hold);
+        along((q, w) => put(q, w * (1 - hold)), v, [TAIL, TAIL + 1, TAIL + 2, TAIL + 3, TAIL + 4], [0.2, 0.4, 0.6, 0.8], 0.09);
+      } });
+    }
+    // Trunk, bib and ruff. The ribs swell with its breath; the ruff follows the neck, its foot stays on the shoulders.
+    list.push({ geo: geo.torso, m: null, skin: (put, x) => {
+      const c = sm(-0.02, 0.14, x), p = sm(-0.06, -0.2, x), l = Math.max(0, 1 - c - p), r = 0.75 * Math.exp(-(((x - 0.07) / 0.13) ** 2));
+      put(CHEST, c * (1 - r)); put(LOIN, l * (1 - r)); put(PELVIS, p); put(RIBS, (c + l) * r);
+    } });
+    list.push({ geo: geo.bib, m: at(0.2, 0.42, 0), skin: (put, x, y) => { const k = 0.4 * sm(0.46, 0.62, y); put(NECK, k); put(CHEST, 1 - k); } });
+    list.push({ geo: geo.ruff, m: at(0.2, 0.56, 0), skin: (put, x, y) => { const k = sm(0.45, 0.63, y); put(NECK, k); put(CHEST, 1 - k); } });
+    geo.coat = flesh(THREE, list);
     parts = { mat, geo };
     return parts;
+  }
+
+  // ---------- how it moves ----------
+  // Everything is worked out in the plane of its spine (x ahead, y up, metres): first where chest, pelvis, neck and head
+  // are wanted, then where each paw is, then the legs are bent to reach. Paws on the ground stay put, because the
+  // stride runs on the way it has covered (d.run), not on the clock.
+  const lerp = (a, b, k) => a + (b - a) * k;
+  const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
+  const frac = (v) => v - Math.floor(v);
+  const lerp3 = (a, b, c, k1, k2) => lerp(lerp(a, b, k1), c, k2);
+  // When each leg (left fore, right fore, left hind, right hind) comes down, in strides: a four-beat walk, a trot on
+  // the diagonals, and a gallop: hinds one after the other, flight stretched out, fores one after the other, flight gathered.
+  const BEAT = { walk: [0.25, 0.75, 0, 0.5], trot: [0.5, 1, 0, 0.5], gallop: [0.44, 0.54, 0, 0.1] };
+  // Pace in metres a second at which walk gives way to trot and trot to gallop.
+  const TROT0 = 1.2, TROT1 = 2.1, GALLOP0 = 3.9, GALLOP1 = 5.4;
+  const segment = (p, q) => ({ l: Math.hypot(q[0] - p[0], q[1] - p[1]), a: Math.atan2(q[1] - p[1], q[0] - p[0]) });
+  const GAUGE = LIMBS.map(([J]) => [segment(J[0], J[1]), segment(J[1], J[2]), segment(J[2], J[3])]);
+  // Resting, with nothing asked of it.
+  const STILL = { speed: 0 };
+
+  // The pose of one dog. B: its bones by number; R: root, head, jaw, ears, eyes, glow.
+  function rig(B, R) {
+    const A = {};
+    const TA = []; // which way each bone of the tail points at rest
+    for (let k = 0; k < 5; k++) {
+      const p = BONES[TAIL + k], q = k < 4 ? BONES[TAIL + k + 1] : [0, 0, TAIL_PTS[5][0], TAIL_PTS[5][1]];
+      TA.push(Math.atan2(q[3] - p[3], q[2] - p[2]));
+    }
+    // Back to a dog that has just stood up: all that is remembered from frame to frame is in A.
+    const reset = () => {
+      A.t = rnd(0, 10); A.sp = 0; A.ph = 0; A.leap = 0; A.lp = 0; A.swim = 0; A.sit = 0; A.hunt = 0; A.cr = 0; A.fall = 0; A.turn = 0; A.look = 0;
+      A.open = 0.15; A.pant = 0; A.br = rnd(0, TAU); A.pad = 0; A.wade = 0; A.wag = 0;
+      A.earIn = rnd(1, 4); A.earT = 9; A.ear = 0; A.sniffIn = rnd(5, 12); A.sniffT = 9; A.calm = 0;
+    };
+    reset();
+
+    // Bends leg n so that its paw is at (x, y), its last bone turned by lean from rest and its paw by flat, seen from the
+    // joint at (jx, jy) on a trunk turned by ta. roll: the trunk's roll, to be undone; aside: the paw's way out (metres).
+    function bend(n, x, y, lean, flat, jx, jy, ta, roll, aside) {
+      const G = GAUGE[n], b = LEGS + n * 4, l1 = G[0].l, l2 = G[1].l, l3 = G[2].l;
+      const wx = x - l3 * Math.cos(G[2].a + lean) - jx, wy = y - l3 * Math.sin(G[2].a + lean) - jy;
+      const d = clamp(Math.sqrt(wx * wx + wy * wy), 0.04, (l1 + l2) * 0.997), to = Math.atan2(wy, wx);
+      const open = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1));
+      // Elbows point back, stifles forward.
+      const a1 = to + (n < 2 ? -open : open);
+      const a2 = Math.atan2(d * Math.sin(to) - l1 * Math.sin(a1), d * Math.cos(to) - l1 * Math.cos(a1));
+      const r1 = a1 - G[0].a, r2 = a2 - G[1].a;
+      B[b].rotation.set(-roll - aside / 0.33, 0, r1 - ta);
+      B[b + 1].rotation.z = r2 - r1;
+      B[b + 2].rotation.z = lean - r2;
+      B[b + 3].rotation.z = flat - lean;
+    }
+
+    // s: speed (m/s), dist (metres covered since the last frame), turn (rad/s, to the right +), leap (0..1 through a
+    // lunge, 0 on the ground), crouch, swim, wade, sit, hunt (0..1), fall (speed down, m/s), open (the jaw), look (where
+    // to stare, radians to its right), bite, land, shake (seconds since; left out or < 0: not now).
+    const pose = (dt, s) => {
+      const t = (A.t += dt), lp = s.leap || 0;
+      const sp = (A.sp += ((s.speed || 0) - A.sp) * ease(12, dt));
+      const lw = (A.leap += ((lp > 0 ? 1 : 0) - A.leap) * ease(lp > 0 ? 32 : 13, dt));
+      if (lp > 0) A.lp = lp;
+      const sw = (A.swim += ((s.swim || 0) - A.swim) * ease(7, dt));
+      const wade = (A.wade += ((s.wade || 0) - A.wade) * ease(7, dt));
+      const sitTo = s.sit || 0, sit = (A.sit += (sitTo - A.sit) * ease(sitTo > A.sit ? 3.2 : 9, dt));
+      const hunt = (A.hunt += ((s.hunt || 0) - A.hunt) * ease(5, dt));
+      const cr = (A.cr += ((s.crouch || 0) - A.cr) * ease(24, dt));
+      const fall = (A.fall += (sm(1.6, 3.4, s.fall || 0) - A.fall) * ease(12, dt)) * (1 - lw) * (1 - sw);
+      const turn = (A.turn += (clamp(s.turn || 0, -5, 5) - A.turn) * ease(7, dt));
+      const look = (A.look += (clamp(s.look || 0, -1.25, 1.25) - A.look) * ease(hunt > 0.3 ? 9 : 2.6, dt));
+      const go = sm(0.06, 0.45, sp), w1 = sm(TROT0, TROT1, sp), w2 = sm(GALLOP0, GALLOP1, sp);
+      const still = (1 - go) * (1 - lw) * (1 - sw);
+
+      // ---- the stride: its length, the share of it a paw is down and the way the body goes over it meanwhile ----
+      const long = lerp3(0.36 + 0.16 * sp, 0.8 + 0.16 * sp, 1.2 + 0.15 * sp, w1, w2);
+      if (s.dist > 0) A.ph = frac(A.ph + s.dist / long);
+      const down = Math.min(0.72, lerp3(0.27, 0.33, 0.38, w1, w2) / long), way = down * long * go, ph = A.ph;
+      const lift = (lerp3(0.045, 0.085, 0.13, w1, w2) + 0.05 * wade) * go;
+      // F: gathered under itself (1) and stretched out (-1) in the gallop's two flights.
+      const F = Math.cos(TAU * (ph - 0.85)) * w2;
+
+      // ---- the moments ----
+      const la = s.land >= 0 ? s.land : 9, squash = sm(0, 0.05, la) * sm(0.42, 0.09, la);
+      const ba = s.bite >= 0 ? s.bite : 9, tear = sm(0, 0.05, ba) * sm(0.7, 0.45, ba), rip = Math.sin(ba * TAU * 6.4);
+      const sa = s.shake >= 0 ? s.shake : 9, dry = sm(0, 0.16, sa) * sm(1.25, 0.85, sa), wob = sa * TAU * 5.4;
+      // Now and then, at rest: a sniff at the ground, a flick of an ear.
+      A.calm = still > 0.9 && hunt < 0.1 && dry < 0.01 ? A.calm + dt : 0;
+      if (A.sniffT > 3 && A.calm > 1 && (A.sniffIn -= dt) <= 0) { A.sniffT = 0; A.sniffIn = rnd(7, 16); }
+      if (A.sniffT < 3) A.sniffT += A.calm > 0 ? dt : dt * 6;
+      const sniff = sm(0, 0.5, A.sniffT) * sm(2.7, 2.1, A.sniffT) * still * (1 - sit) * (1 - hunt);
+      if ((A.earIn -= dt) <= 0) { A.earIn = Math.random() < 0.3 ? 0.35 : rnd(1.6, 5.5); A.earT = 0; A.ear = Math.random() < 0.5 ? 0 : 1; }
+      A.earT += dt;
+      const flick = A.earT < 0.3 ? Math.sin(A.earT / 0.3 * Math.PI) * Math.sin(A.earT * 52) : 0;
+
+      // Breath: slow and deep at rest, panting after a run.
+      const hot = sm(2, 7, sp);
+      A.pant += (hot - A.pant) * ease(hot > A.pant ? 0.6 : 0.16, dt);
+      A.br += dt * (1.7 + 13 * A.pant);
+      const breath = Math.sin(A.br), swell = 0.02 + 0.012 * A.pant;
+      B[RIBS].scale.set(1, 1 + swell * breath, 1 + 1.3 * swell * breath);
+
+      // ---- the trunk on the ground ----
+      const low = 0.006 * go + 0.006 * w1 + 0.022 * w2 + 0.045 * hunt * (1 - sit);
+      const bob = 0.005 * go * (1 - w1) * Math.cos(2 * TAU * ph) - 0.013 * w1 * (1 - w2) * Math.cos(2 * TAU * (ph - 0.13)) + 0.02 * w2 * Math.cos(2 * TAU * (ph - 0.345));
+      const rock = 0.022 * w2 * Math.cos(TAU * (ph - 0.3));
+      const hind = -low + bob - rock - 0.085 * cr - 0.05 * squash, fore = -low + bob + rock - 0.05 * cr - 0.09 * squash - 0.015 * hunt - 0.075 * sniff;
+      const slope = (fore - hind) / 0.24, arch = 0.04 * w2 + 0.2 * F + 0.13 * cr + 0.09 * squash + 0.05 * sniff + 0.012 * breath * (1 - go);
+      let px = -0.16 + 0.018 * F - 0.02 * cr, py = 0.47 + hind;
+      let aP = slope + arch, aL = slope - arch, aC = slope - 1.2 * arch;
+      // Neck and head, as angles in the world: low and forward on the hunt, nodding with the stride.
+      let nk = 0.025 * breath * (1 - go) - 0.1 * w1 - 0.2 * w2 + 0.07 * w2 * Math.cos(TAU * (ph - 0.25)) + 0.03 * go * (1 - w2) * Math.sin(2 * TAU * ph) - 0.52 * hunt * (1 - 0.35 * w2) - 0.22 * cr - 0.18 * squash - 1.3 * sniff;
+      let hd = 0.04 * Math.sin(t * 1.3) * still + 0.08 * hunt - 0.04 * w2 * Math.cos(TAU * (ph - 0.25)) - 0.75 * sniff + 0.05 * sniff * Math.sin(t * 24);
+
+      // ---- afloat: level, hindquarters a little lower, the head held up out of it ----
+      A.pad = frac(A.pad + dt * Math.min(3.1, 1.35 + 0.3 * sp));
+      const pd = A.pad * TAU;
+      px = lerp(px, -0.16, sw); py = lerp(py, 0.47 + 0.006 * Math.sin(pd * 2), sw);
+      aP = lerp(aP, 0.03, sw); aL = lerp(aL, 0, sw); aC = lerp(aC, 0.05, sw);
+      nk = lerp(nk, 0.42 + 0.04 * Math.sin(pd * 2), sw); hd = lerp(hd, 0.02 + 0.03 * Math.sin(pd * 2 + 1), sw);
+
+      // ---- the leap: driven off the hind legs, stretched, gathering for the landing ----
+      const p = A.lp, late = sm(0.62, 1, p), up = sm(0.06, 0.34, p), la1 = lerp(-0.2, 0.15, late);
+      const nose = lerp(0.36, -0.2, sm(0.1, 0.95, p)) * lw + 0.1 * sw * (1 - lw);
+      px = lerp(px, -0.16, lw); py = lerp(py, 0.47, lw);
+      aP = lerp(aP, la1, lw); aL = lerp(aL, -la1, lw); aC = lerp(aC, -1.2 * la1, lw);
+      nk = lerp(nk, lerp(-0.35, 0.05, up), lw); hd = lerp(hd, 0.18 - 0.5 * nose, lw);
+
+      // ---- sitting: rump on the ground, forelegs straight, chest up ----
+      px = lerp(px, -0.17, sit); py = lerp(py, 0.205, sit);
+      aP = lerp(aP, 1, sit); aL = lerp(aL, 0.8 + 0.01 * breath, sit); aC = lerp(aC, 0.74 + 0.012 * breath, sit);
+      nk = lerp(nk, 0.06 + 0.02 * breath, sit); hd = lerp(hd, 0.02 + 0.04 * Math.sin(t * 1.3), sit);
+
+      // Rolls: weight from one side to the other at rest, the churn of the paddling, a coat shaken dry from nose to tail.
+      const shift = (Math.sin(t * 0.43) + 0.5 * Math.sin(t * 0.91 + 2)) * still * (1 - sit) * (1 - hunt);
+      const churn = 0.075 * sw * Math.sin(pd);
+      const rP = 0.02 * shift + churn + 0.3 * dry * Math.sin(wob - 1.7), rC = -0.012 * shift + churn + 0.34 * dry * Math.sin(wob - 0.8), sway = 0.011 * shift;
+      const lean = clamp(turn * sp * 0.011, -0.3, 0.3) * (1 - lw) * (1 - 0.6 * sw);
+      const curve = -clamp(turn * 0.05, -0.22, 0.22) * (go + sw * (1 - go)) * (1 - lw);
+
+      // The body as a whole tips about its middle, and leans into a turn from the ground.
+      R.root.rotation.set(lean, 0, nose);
+      R.root.position.set(0.45 * Math.sin(nose), -GROUND + 0.45 * (1 - Math.cos(nose)), 0);
+      B[PELVIS].position.set(px, py, sway);
+      B[PELVIS].rotation.set(rP, 0, aP);
+      B[LOIN].rotation.set((rC - rP) * 0.5, curve * 0.5, aL - aP);
+      B[CHEST].rotation.set((rC - rP) * 0.5, curve * 0.5 - 0.12 * tear * rip, aC - aL);
+      // In the gallop the back shortens as it gathers.
+      const short = 0.012 * F * (1 - sw) * (1 - lw);
+      B[LOIN].position.x = 0.12 - short; B[CHEST].position.x = 0.12 - short;
+
+      // ---- neck, head, jaw, ears, eyes ----
+      const stare = look * (1 - 0.7 * dry) * (1 - tear);
+      // The uncanny one: the head goes over slowly, too far, stays there, and comes slowly back the other way.
+      const q = Math.sin(t * 0.47), tilt = (q < 0 ? -1 : 1) * sm(0.12, 0.85, Math.abs(q)) * 0.4 * still * (1 - 0.6 * hunt) * (1 - sniff) + 0.05 * Math.sin(t * 0.7);
+      B[NECK].position.y = 0.06 + 0.035 * sw * (1 - lw);
+      B[NECK].rotation.set(0.4 * tilt - rC * 0.5 * (1 - dry) + 0.3 * dry * Math.sin(wob - 0.3) - rC * dry, -0.45 * stare - 0.45 * tear * rip, nk - aC);
+      R.head.rotation.set(0.75 * tilt + 0.45 * dry * Math.sin(wob) + 0.3 * tear * Math.cos(ba * TAU * 6.4) + 0.04 * lw * Math.sin(t * 13), -0.55 * stare - 0.75 * tear * rip, hd - nk);
+      const base = s.open != null ? s.open : 0.15;
+      let open = base + 0.12 * A.pant * (0.6 + 0.4 * Math.sin(A.br)) + 0.25 * cr;
+      open = lerp(open, 0.35 + 0.65 * sm(0, 0.45, p), lw);
+      open = lerp(open, 0.32 + 0.22 * Math.abs(rip), tear);
+      A.open += (clamp(open, 0, 1) - A.open) * ease(24, dt);
+      R.jaw.rotation.z = -0.5 * A.open;
+      const back = 0.6 * Math.max(lw, cr, 0.6 * hunt, 0.4 * w2, 0.45 * sw);
+      for (let k = 0; k < 2; k++) {
+        const side = k ? 1 : -1;
+        R.ears[k].rotation.set(side * (0.75 + 0.2 * back) + (k === A.ear ? side * 0.45 * flick : 0) + 0.5 * dry * Math.sin(wob + 0.9), side * -0.5, 0.15 + back + 0.05 * w1 * Math.sin(2 * TAU * ph));
+        const pupil = 1 - 0.35 * lw;
+        R.eyes[k].pupil.scale.set(0.35, pupil, pupil);
+      }
+      R.glow.material.opacity = 0.22 + 0.08 * Math.sin(t * 5.1) + 0.25 * lw;
+
+      // ---- the tail: curled over the back at rest, streaming behind at speed, a rudder in the water ----
+      let str = 0.1 + 0.4 * w1 + 0.25 * w2, dir = 2.7, curl = -0.13;
+      str = lerp(str, 0.85, hunt); dir = lerp(dir, 3.45, hunt); curl = lerp(curl, -0.05, hunt);
+      str = lerp(str, 0.97, sw); dir = lerp(dir, 3.0, sw); curl = lerp(curl, 0.02, sw);
+      str = lerp(str, 0.9, lw); dir = lerp(dir, 2.85, lw); curl = lerp(curl, 0.04, lw);
+      str = lerp(str, 0.94, sit); dir = lerp(dir, 2.98, sit); curl = lerp(curl, -0.04, sit);
+      const beat = (still > 0.5 ? 1.9 : 3 + 1.2 * Math.min(sp, 6)), wag = lerp(0.1 + 0.05 * w1, 0.16, sw);
+      A.wag = frac(A.wag + dt * beat / TAU);
+      let was = aP;
+      for (let k = 0; k < 5; k++) {
+        const turned = (dir + curl * k - TA[k]) * str;
+        const yaw = wag * Math.sin(A.wag * TAU - k * 0.8) + 0.11 * clamp(turn, -2.5, 2.5) * (0.4 * go + sw) + 0.25 * dry * Math.sin(wob - 2.2 - k * 0.7);
+        // About the body's own upright, whichever way the bone before this one points by now.
+        B[TAIL + k].rotation.set(yaw * Math.sin(was), yaw * Math.cos(was), turned - was);
+        was = turned;
+      }
+
+      // ---- the legs ----
+      const cP = Math.cos(aP), sP = Math.sin(aP), seg = 0.12 - short;
+      const cx = px + seg * cP - 0.03 * sP + seg * Math.cos(aL), cy = py + seg * sP + 0.03 * cP + seg * Math.sin(aL);
+      const cC = Math.cos(aC), sC = Math.sin(aC), tl = Math.sin(lean);
+      for (let n = 0; n < 4; n++) {
+        const front = n < 2, J = front ? FORE : HIND, side = LIMBS[n][1], push = front ? 0.95 : 0.85;
+        const u = frac(ph - lerp3(BEAT.walk[n], BEAT.trot[n], BEAT.gallop[n], w1, w2));
+        let x, y = 0, turnBack, flat;
+        if (u < down) {
+          // Down: it goes back under the body exactly as fast as the body goes on; the heel comes up at the end.
+          const k = u / down, off = sm(0.55, 1, k) * go * (0.45 + 0.55 * w1);
+          x = way * (0.5 - k);
+          turnBack = -push * off; flat = -0.7 * off;
+        } else {
+          // In the air: still going back as it leaves the ground, folded up, thrown forward past its mark and drawn back onto it.
+          const k = (u - down) / (1 - down), k2 = k * k, k3 = k2 * k, m = Math.min(0.9, 0.45 * way * (1 - down) / down);
+          x = -way / 2 * (2 * k3 - 3 * k2 + 1) + way / 2 * (3 * k2 - 2 * k3) - m * (2 * k3 - 3 * k2 + k);
+          y = lift * Math.sin(Math.PI * Math.pow(k, 0.8));
+          const fold = front ? lerp3(1, 1.45, 1.75, w1, w2) : lerp3(0.8, 0.95, 1.15, w1, w2), out = 1 - sm(0.5, 0.93, k);
+          turnBack = -lerp(push * (0.45 + 0.55 * w1), fold, sm(0, 0.35, k)) * out * go;
+          flat = lerp(-0.7 * (0.45 + 0.55 * w1), -0.75 * fold, sm(0, 0.35, k)) * out * go;
+        }
+        x += J[3][0] + (front ? 0.012 * w2 + 0.045 * squash - 0.02 * cr + 0.05 * sniff : 0.03 * w2 + 0.055 * cr + 0.03 * squash);
+        // On its toes the paw needs more room; on a lean the ground is not level to it.
+        y += J[3][1] + 0.035 * Math.abs(Math.sin(flat)) + side * LEG_Z * tl;
+        if (fall > 0.01) {
+          x = lerp(x, front ? 0.29 : -0.27, fall); y = lerp(y, front ? 0.15 : 0.13, fall);
+          turnBack = lerp(turnBack, -0.2, fall); flat = lerp(flat, -0.3, fall);
+        }
+        if (sw > 0.01) {
+          // Dog paddle: up and forward with the paw folded, down and back with it spread; fore and hind in turn.
+          const w = pd + (front === side > 0 ? 0 : Math.PI), c = Math.cos(w), rise = Math.sin(w), f = 0.5 - 0.5 * c;
+          // (w: 0 at the bottom of the round, going back; half way at the top, coming forward.)
+          x = lerp(x, (front ? 0.29 : -0.24) - (front ? 0.125 : 0.1) * rise, sw);
+          y = lerp(y, (front ? 0.235 : 0.215) - (front ? 0.1 : 0.06) * c, sw);
+          turnBack = lerp(turnBack, front ? 0.25 - 1.35 * f * (0.6 + 0.4 * rise) : -0.25 - 0.6 * f, sw);
+          flat = lerp(flat, front ? -1.1 * f : -0.5 - 0.5 * f, sw);
+        }
+        if (lw > 0.01) {
+          let lx, ly, lt, lf;
+          if (front) {
+            // Tucked under the chest, thrown out ahead, coming down to land.
+            lx = lerp(lerp(0.25, 0.53, up), 0.42, late) + 0.02 * side; ly = lerp(lerp(0.25, 0.39, up), 0.15, late);
+            lt = lerp(lerp(-1.3, 0.75, up), 0.15, late); lf = lerp(lerp(-1.2, 0.35, up), -0.1, late);
+          } else {
+            // Straight out behind from the push, drawn up under the body at the end.
+            lx = lerp(-0.5, -0.17, late) - 0.02 * side; ly = lerp(lerp(0.12, 0.26, up), 0.15, late);
+            lt = lerp(-1.15, -0.35, late); lf = lerp(-1.5, -0.3, late);
+          }
+          if (front && tear > 0) { lx = lerp(lx, 0.36, tear); ly = lerp(ly, 0.3 + 0.03 * side * rip, tear); lt = lerp(lt, -0.5, tear); lf = lerp(lf, -0.9, tear); }
+          x = lerp(x, lx, lw); y = lerp(y, ly, lw); turnBack = lerp(turnBack, lt, lw); flat = lerp(flat, lf, lw);
+        }
+        if (sit > 0.01) {
+          x = lerp(x, front ? 0.1 + 0.006 * side : 0.03, sit); y = lerp(y, J[3][1], sit);
+          turnBack = lerp(turnBack, front ? 0.05 : 1.1, sit); flat = lerp(flat, 0, sit);
+        }
+        // The top joint, off the trunk as it now lies; the shoulder blade glides with the reach.
+        let jx, jy;
+        if (front) {
+          const rx = J[0][0] - 0.08, ry = J[0][1] - 0.5, gl = clamp((x - J[3][0]) * 0.22, -0.035, 0.04) * (1 - sit);
+          jx = cx + (rx + gl) * cC - ry * sC; jy = cy + (rx + gl) * sC + ry * cC;
+          B[LEGS + n * 4].position.x = rx + gl;
+        } else {
+          const rx = J[0][0] + 0.16, ry = J[0][1] - 0.47;
+          jx = px + rx * cP - ry * sP; jy = py + rx * sP + ry * cP;
+        }
+        // Closer to one line the faster it goes; planted while the weight shifts over them; knees out when it sits.
+        const aside = (-0.022 * w1 * (1 - lw) * (1 - sw) + (front ? 0 : 0.03 * sit) + 0.015 * cr + 0.02 * dry) * side - sway;
+        bend(n, x, y, turnBack, flat, jx, jy, front ? aC : aP, front ? rC : rP, aside);
+      }
+    };
+    return { pose, reset };
   }
 
   function build(kit, opts) {
@@ -469,19 +839,32 @@
     const pivot = (x, y, z, parent) => { const q = new THREE.Group(); q.position.set(x, y, z); (parent || g).add(q); return q; };
     const add = (gm, m, parent, x, y, z) => { const me = new THREE.Mesh(gm, m); if (x != null) me.position.set(x, y, z); parent.add(me); return me; };
 
-    const root = pivot(0, -0.07, 0);
-    const body = pivot(0, 0, 0, root);
-    add(geo.torso, mat.fur, body);
-    add(geo.bib, mat.fur, body, 0.2, 0.42, 0);
-    const neck = pivot(0.2, 0.56, 0, body);
-    add(geo.ruff, mat.fur, neck);
+    const root = pivot(0, -GROUND, 0);
+    // The bones, and the coat over them.
+    const bones = BONES.map(([name]) => { const b = new THREE.Bone(); b.name = name; return b; });
+    BONES.forEach(([, up, x, y, z], i) => {
+      const q = up < 0 ? null : BONES[up];
+      if (q) { bones[i].position.set(x - q[2], y - q[3], z - q[4]); bones[up].add(bones[i]); } else { bones[i].position.set(x, y, z); root.add(bones[i]); }
+    });
+    const skeleton = new THREE.Skeleton(bones, BONES.map(([, , x, y, z]) => new THREE.Matrix4().makeTranslation(-x, -y, -z)));
+    const coat = new THREE.SkinnedMesh(geo.coat, mat.coat);
+    coat.bind(skeleton, new THREE.Matrix4());
+    if (!(RH.cull && RH.cull.skinned(THREE, coat))) coat.frustumCulled = false;
+    root.add(coat);
+    // The bones' texture goes when the map's things are freed (made anew if this dog is drawn again).
+    const free = () => { geo.coat.removeEventListener('dispose', free); skeleton.dispose(); };
+    geo.coat.addEventListener('dispose', free);
+
     // Head.
+    const neck = bones[NECK];
     const head = pivot(0.1, 0.17, 0, neck);
     head.scale.setScalar(1.22);
     add(geo.head, mat.fur, head);
+    const ears = [];
     for (const s of [-1, 1]) {
       const ear = add(geo.ear, mat.fur, head, -0.04, 0.08, s * 0.085);
-      ear.scale.setScalar(0.8); ear.rotation.set(s * 0.75, s * -0.5, 0.15);
+      ear.scale.setScalar(0.8);
+      ears.push(ear);
     }
     add(geo.nose, mat.nose, head);
     const mouth = pivot(0, 0, 0, head);
@@ -508,30 +891,11 @@
       pupil.scale.set(0.35, 1, 1);
       eyes.push({ e, pupil });
     });
-    // Hair: dark hanks down the sides of the face and over the shoulders, a cream fringe at the throat.
-    // Legs.
-    const legs = [];
-    for (const [x, s] of [[0.18, -1], [0.18, 1], [-0.21, -1], [-0.21, 1]]) {
-      const front = x > 0;
-      const hip = pivot(x, 0.4, s * 0.1, body);
-      const leg = add(front ? geo.legF : geo.legH, mat.fur, hip, 0, front ? 0 : -0.02, 0);
-      leg.scale.set(1, front ? 1 : 0.95, s);
-      if (!front) {
-        leg.rotation.z = 0.12;
-        const th = add(geo.thigh, mat.fur, hip, -0.01, -0.03, 0);
-        th.scale.z = s; th.rotation.z = -0.3;
-      }
-      const paw = add(geo.paw, mat.fur, hip, 0.015, -0.322, 0);
-      legs.push({ hip, front, side: s, paw });
-    }
-    const tailPivot = pivot(-0.31, 0.5, 0, body);
-    add(geo.tail, mat.fur, tailPivot);
-
     // A faint sick glow round the head (the scene's lights stay as they are: a real light per dog
     // would recompile every shader whenever one came or went).
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: kit.texture(RH.art.puff(false)), color: 0xff3a10, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending }));
-    glow.scale.set(0.9, 0.9, 1); glow.position.set(0.32, 0.62, 0);
-    g.add(glow);
+    glow.scale.set(0.9, 0.9, 1); glow.position.set(0.12, 0.13, 0);
+    neck.add(glow);
     const glow2 = new THREE.Sprite(glow.material.clone());
     glow2.material.opacity = 0.14; glow2.scale.set(1.5, 1.1, 1); glow2.position.set(0, 0.45, 0);
     g.add(glow2);
@@ -546,36 +910,12 @@
     }
     g.traverse((q) => { if (q.isMesh) q.castShadow = !o.noShadow; });
 
-    // Pose: run is the stride phase (0..1), speed 0..1, leap 0..1 through a lunge, open 0..1 the jaw.
-    let t = rnd(0, 10);
-    const pose = (dt, s) => {
-      t += dt;
-      const sp = s.speed || 0, leap = s.leap || 0, ph = (s.run || 0) * TAU;
-      const sit = s.sit || 0;
-      for (const L of legs) {
-        const pair = L.front === (L.side > 0) ? 0 : Math.PI;
-        let a = Math.sin(ph + pair) * 0.7 * sp;
-        if (leap > 0) a = L.front ? -1.1 * leap : 0.95 * leap;
-        if (sit > 0) a = L.front ? -0.36 * sit : 1.15 * sit;
-        L.hip.rotation.z = a;
-      }
-      body.position.y = Math.abs(Math.sin(ph)) * 0.03 * sp - 0.13 * sit + 0.06 * leap;
-      body.rotation.z = (leap > 0 ? -0.25 * Math.sin(leap * Math.PI) : 0) + 0.4 * sit;
-      body.position.x = -0.08 * sit;
-      // Head: low and forward on the hunt; at rest it tilts slowly, too far, and stares.
-      const tilt = Math.sin(t * 0.7) * 0.3 * (1 - sp) * (1 - leap);
-      neck.rotation.z = -0.15 * sp + 0.3 * leap - 0.4 * sit;
-      head.rotation.x = tilt + Math.sin(t * 13) * 0.04 * leap;
-      head.rotation.z = 0.04 * Math.sin(t * 1.3) + 0.2 * leap;
-      const open = clamp((s.open != null ? s.open : 0.15) + 0.85 * Math.sin(Math.min(1, leap * 1.4) * Math.PI * 0.5), 0, 1);
-      jaw.rotation.z = -0.5 * open;
-      tailPivot.rotation.x = Math.sin(t * (2 + 9 * sp)) * 0.25;
-      for (const E of eyes) E.pupil.scale.set(0.35, 1 - 0.35 * leap, 1 - 0.35 * leap);
-      glow.material.opacity = 0.22 + 0.08 * Math.sin(t * 5.1) + 0.25 * leap;
-    };
-    g.userData.pose = pose;
+    const R = rig(bones, { root, head, jaw, ears, eyes, glow });
+    g.userData.pose = R.pose;
+    g.userData.reset = R.reset;
+    g.userData.coat = coat;
     g.userData.glow = [glow, glow2];
-    pose(0, { speed: 0 });
+    R.pose(0, STILL);
     return g;
   }
 
@@ -587,18 +927,55 @@
     dog.position.set(-0.05, -0.62, 0);
     holder.add(dog);
     holder.userData.muzzle = 0;
-    holder.userData.animate = (dt) => { dog.rotation.y += dt * 0.7; dog.userData.pose(dt, { sit: 1, open: 0.45 }); };
+    const still = { speed: 0, sit: 1, open: 0.45 };
+    dog.userData.pose(4, still);
+    holder.userData.animate = (dt) => { dog.rotation.y += dt * 0.7; dog.userData.pose(dt, still); };
     return holder;
   }
 
   // ---------- the dogs in the world ----------
+  const EMBER = { color: 0xff4010, size: 0.03, end: 0.005, life: 0.8 };
+  const DROP = { color: 0xa9bfc0, size: 0.028, end: 0.012, life: 0.55, gravity: 9.8, alpha: 0.7, floor: true };
+  const D = RH.SMILE || { LUNGE_R: 250, LUNGE_T: 0.42, LUNGE_CD: 1.6, FLOAT: 21 };
+  const NEVER = 99;
+
+  // All it needs is what a guest has too: where the dog is drawn, its state, its way (run), whom it is after, and the
+  // water on the match clock. What it does between two reports is worked out from those here, on every screen alike.
   class SmileFx {
     constructor(fx) {
       this.fx = fx; this.THREE = fx.THREE; this.scene = fx.scene; this.kit = fx.kit;
       this.dogs = new Map();
+      // Dogs built and not in the world now: the next one to appear is one of these.
+      this.kennel = [];
+      this.game = null;
+      this.tide = null; // the cinema's water as drawn (see the end of this part)
+      this.frame = 0;
+      this.leave = (v, id) => { if (v.seen !== this.frame) { this.scene.remove(v.root); this.kennel.push(v.root); this.dogs.delete(id); } };
+    }
+    whelp() {
+      const g = build(this.kit, { light: true });
+      // How far its shadow can reach, for src/shadowcache.js.
+      g.userData.coat.userData.shadowBall = new this.THREE.Sphere(new this.THREE.Vector3(), 1.1);
+      return g;
+    }
+    // Out of the kennel, with nothing left of the dog it was before.
+    fetch(d) {
+      const root = this.kennel.pop() || this.whelp();
+      root.userData.reset();
+      this.scene.add(root);
+      const v = {
+        root, run: d.run || 0, yaw: d.yaw, x: d.x, y: d.y, z: d.z, seen: 0, state: d.state, float: 0, deep: 0,
+        cd: 0.8, wet: 0, calm: 0, idle: 0, biteT: NEVER, landT: NEVER, shakeT: NEVER, airT: NEVER, ringT: 0, churn: 0, paw: 1,
+        s: { speed: 0, dist: 0, turn: 0, leap: 0, crouch: 0, swim: 0, wade: 0, sit: 0, hunt: 0, fall: 0, open: 0.15, look: 0, bite: -1, land: -1, shake: -1 },
+      };
+      this.dogs.set(d.id, v);
+      return v;
     }
     update(game, dt) {
-      const fx = this.fx, seen = new Set();
+      const fx = this.fx;
+      // Another match: its dogs are other dogs, whatever their numbers.
+      if (this.game !== game) { this.frame++; this.dogs.forEach(this.leave); this.game = game; }
+      this.frame++;
       for (const e of game.events) {
         const x = (e.x || 0) * M, y = (e.z || 0) * M + 0.3, z = (e.y || 0) * M;
         if (e.type === 'smile') {
@@ -611,35 +988,127 @@
         } else if (e.type === 'smilebite') {
           fx.burst(fx.smoke, x, y, z, 14, 2.6, { color: 0x7a0606, size: 0.07, end: 0.03, life: 0.6, gravity: 9, floor: true }, e.dx, 0, e.dy);
           fx.burst(fx.glows, x, y, z, 10, 2, { color: 0xff5020, size: 0.05, life: 0.3, drag: 2 });
+          // Its head tears at what it has hold of. (A guest hears of the bite a moment before it sees the dog get there.)
+          const v = this.dogs.get(e.pet);
+          if (v) v.biteT = game.guest ? -0.09 : 0;
         } else if (e.type === 'hit' && e.weapon === 'bleed' && Math.random() < 0.8) {
           // Drops falling from the wound.
           for (let i = 0; i < 3; i++) fx.smoke.add(x + rnd(-0.12, 0.12), y - 0.2, z + rnd(-0.12, 0.12), rnd(-0.3, 0.3), rnd(-0.2, 0.3), rnd(-0.3, 0.3), { color: 0x6a0404, size: 0.04, end: 0.025, life: 0.7, gravity: 9, floor: true });
         }
       }
-      for (const d of game.pets || []) {
-        seen.add(d.id);
-        let v = this.dogs.get(d.id);
-        if (!v) {
-          v = { root: build(this.kit, { light: true }), run: d.run || 0, yaw: d.yaw, x: d.x, y: d.y, z: d.z };
-          this.scene.add(v.root);
-          this.dogs.set(d.id, v);
-        }
-        // Smoothed between steps and snapshots.
-        const k = Math.min(1, dt * 18);
-        v.x += (d.x - v.x) * k; v.y += (d.y - v.y) * k; v.z += (d.z - v.z) * Math.min(1, dt * 30);
-        v.yaw += RH.wrapAngle(d.yaw - v.yaw) * Math.min(1, dt * 12);
-        v.root.position.set(v.x * M, v.z * M, v.y * M);
-        v.root.rotation.y = -v.yaw;
-        const speed = clamp(Math.hypot(d.vx, d.vy) / 360, 0, 1);
-        v.run = (d.run || 0) / 46;
-        const leap = d.state === 2 ? clamp(d.lungeT / 0.42, 0, 1) : 0;
-        // The last seconds: it flickers.
-        v.root.visible = d.t > 3 || Math.floor(d.t * 10) % 3 !== 0;
-        v.root.userData.pose(dt, { speed: d.state === 2 ? 0 : speed, leap: leap > 0 ? Math.max(0.05, leap) : 0, run: v.run, open: d.target >= 0 ? 0.35 : 0.15 });
-        if (Math.random() < dt * 6) fx.glows.add(v.x * M + rnd(-0.2, 0.2), v.z * M + rnd(0.3, 0.8), v.y * M + rnd(-0.2, 0.2), 0, rnd(0.1, 0.4), 0, { color: 0xff4010, size: 0.03, end: 0.005, life: 0.8 });
-      }
-      for (const [id, v] of this.dogs) if (!seen.has(id)) { this.scene.remove(v.root); this.dogs.delete(id); }
+      const pets = game.pets;
+      if (pets) for (let i = 0; i < pets.length; i++) this.dog(game, pets[i], dt);
+      this.dogs.forEach(this.leave);
     }
+    dog(game, d, dt) {
+      const fx = this.fx, v = this.dogs.get(d.id) || this.fetch(d), s = v.s;
+      v.seen = this.frame;
+      // Blinked back to heel: it does not slide there.
+      if (RH.hypot(d.x - v.x, d.y - v.y) > 300) { v.x = d.x; v.y = d.y; v.z = d.z; v.yaw = d.yaw; v.run = d.run || 0; }
+      // Smoothed between steps; a guest's dogs come smooth already (src/networld.js), a second time would only trail.
+      // The way it has gone trails its place by just as much, so that the paws stay where they are put.
+      const k = game.guest ? 1 : Math.min(1, dt * 18), run0 = v.run, z0 = v.z, yaw0 = v.yaw;
+      v.x += (d.x - v.x) * k; v.y += (d.y - v.y) * k; v.z += (d.z - v.z) * (game.guest ? 1 : Math.min(1, dt * 30));
+      v.run += ((d.run || 0) - v.run) * k;
+      v.yaw += RH.wrapAngle(d.yaw - v.yaw) * Math.min(1, dt * 12);
+
+      // The water: how deep its paws are in it, and whether it hangs in it.
+      const sea = this.tide && this.tide.on && this.tide.lv > 0 ? this.tide : null;
+      const lv = sea ? sea.lv : game.waterLevel ? game.waterLevel() : 0, leaping = d.state === 2;
+      v.deep = lv > 0 ? lv - v.z : 0;
+      const afloat = leaping ? 0 : sm(D.FLOAT - 3, D.FLOAT - 0.8, v.deep);
+      v.float += (afloat - v.float) * ease(9, dt);
+      const lift = sea && v.float > 0.01 ? clamp(sea.swell(v.x, v.y), -8, 8) * v.float : 0;
+      v.root.position.set(v.x * M, (v.z + lift) * M, v.y * M);
+      v.root.rotation.y = -v.yaw;
+      v.root.userData.coat.userData.shadowBall.center.set(v.x * M, v.z * M + 0.45, v.y * M);
+      // The last seconds: it flickers.
+      v.root.visible = d.t > 3 || Math.floor(d.t * 10) % 3 !== 0;
+
+      // What it is up to.
+      const speed = leaping ? 0 : Math.hypot(d.vx, d.vy) * M;
+      const prey = d.target >= 0 ? game.players[d.target] : null, owner = game.players[d.owner];
+      v.biteT = Math.min(NEVER, v.biteT + dt); v.landT = Math.min(NEVER, v.landT + dt); v.shakeT = Math.min(NEVER, v.shakeT + dt); v.airT = Math.min(NEVER, v.airT + dt);
+      v.cd = Math.max(0, v.cd - dt);
+      if (v.state === 2 && !leaping) { v.cd = D.LUNGE_CD; v.landT = v.deep > D.FLOAT - 6 ? NEVER : 0; }
+      if (v.state !== 2 && leaping) { v.airT = 0; v.shakeT = NEVER; }
+      v.state = d.state;
+      // It crouches in the last moments before a leap: when the next one is due (d.cd; a guest counts from the last
+      // landing) and the prey will be in reach.
+      let crouch = 0;
+      if (prey && !leaping && v.float < 0.5) {
+        const r = RH.hypot(prey.x - v.x, prey.y - v.y), cd = d.cd === undefined ? v.cd : d.cd;
+        const due = Math.max(cd, (r - D.LUNGE_R) / 335);
+        // (In reach, ready, and still it does not go: something is in the way.)
+        if (Math.abs(prey.z - v.z) < 120 && !(cd <= 0 && r < D.LUNGE_R - 25)) crouch = sm(0.24, 0.05, due);
+      }
+      // Whom it stares at: its prey, or, standing about, its owner.
+      const at = prey || (speed < 0.6 && owner && owner.alive ? owner : null);
+      let look = 0;
+      if (at && !leaping) { look = RH.wrapAngle(Math.atan2(at.y - v.y, at.x - v.x) - v.yaw); if (Math.abs(look) > 2.4) look = 0; }
+
+      // Out of the water and at ease, it shakes its coat dry.
+      if (v.deep > 6) v.wet = Math.min(1, v.wet + dt * 2); else v.wet = Math.max(0, v.wet - dt / 40);
+      v.calm = v.deep < 2 && !leaping && !prey && speed < 1.7 ? v.calm + dt : 0;
+      if (v.wet > 0.4 && v.calm > 0.45) { v.shakeT = 0; v.wet = 0; }
+      const shaking = v.shakeT < 1.25;
+      // Left standing for long, it sits down.
+      v.idle = v.calm > 0 && speed < 0.12 && !shaking ? v.idle + dt : 0;
+
+      s.speed = speed; s.dist = leaping ? 0 : Math.max(0, v.run - run0) * M;
+      s.turn = dt > 0 ? RH.wrapAngle(v.yaw - yaw0) / dt : 0;
+      s.leap = leaping ? clamp(d.lungeT / D.LUNGE_T, 0.05, 1) : 0;
+      s.crouch = crouch; s.swim = afloat; s.wade = leaping ? 0 : sm(2, 12, v.deep);
+      s.sit = v.idle > 6 ? 1 : 0; s.hunt = prey ? 1 : 0; s.fall = dt > 0 && v.deep < 2 && !leaping ? (z0 - v.z) * M / dt : 0;
+      s.open = prey ? 0.35 : 0.15; s.look = look;
+      s.bite = v.biteT < 0.7 ? v.biteT : -1; s.land = v.landT < 0.5 ? v.landT : -1; s.shake = shaking ? v.shakeT : -1;
+      v.root.userData.pose(dt, s);
+
+      if (Math.random() < dt * 6) fx.glows.add(v.x * M + rnd(-0.2, 0.2), v.z * M + rnd(0.3, 0.8), v.y * M + rnd(-0.2, 0.2), 0, rnd(0.1, 0.4), 0, EMBER);
+      // Water flung off the coat, all round, and still running off it at the start of a leap out of the water.
+      if (shaking && v.shakeT > 0.1 && v.shakeT < 1.05) this.spray(v, dt * 150, 1.5, 0.45);
+      else if (leaping && v.airT < 0.35 && v.wet > 0.3) this.spray(v, dt * 90, 0.5, 0.3);
+    }
+    // n drops off its coat (a fraction: by chance), thrown out across its back at speed out.
+    spray(v, n, out, up) {
+      const c = Math.cos(v.yaw), q = Math.sin(v.yaw);
+      for (n = Math.min(12, Math.floor(n + Math.random())); n > 0; n--) {
+        const f = rnd(-0.32, 0.42), a = rnd(-1.5, 1.5), side = Math.sin(a), h = Math.cos(a), w = out * rnd(0.6, 1.7), l = 0.15 * side;
+        this.fx.smoke.add(v.x * M + c * f - q * l, v.z * M + up + 0.14 * h, v.y * M + q * f + c * l, -q * side * w + rnd(-0.2, 0.2), h * w * 0.9 + 0.3, c * side * w + rnd(-0.2, 0.2), DROP);
+      }
+    }
+    // The water's own rings and drops round a dog that wades or swims (from TideView.bodies). step: seconds.
+    wake(tide, step) {
+      this.tide = tide;
+      if (step <= 0 || tide.lv < 1) return;
+      this.sea = tide; this.seaStep = step;
+      this.dogs.forEach(this.stir || (this.stir = (v) => this.stirred(v, this.sea, this.seaStep)));
+    }
+    stirred(v, tide, step) {
+      v.ringT -= step;
+      if (v.deep < 1 || v.state === 2) return;
+      const lv = tide.lv, sp = v.s.speed, k = Math.min(1, sp / 5), c = Math.cos(v.yaw), q = Math.sin(v.yaw);
+      if (v.ringT <= 0) {
+        v.ringT = sp > 0.6 ? clamp(0.85 / sp, 0.12, 0.6) : 1.1;
+        tide.ring(v.x + c * 6 + rnd(-3, 3), v.y + q * 6 + rnd(-3, 3), 0.45 + 0.5 * k, 0.3 + 0.45 * k, 1.1);
+      }
+      // Kicked up by running paws; by a swimmer's forepaws, one side and then the other.
+      v.churn += step * (v.float > 0.5 ? 2.7 + 0.6 * sp : 1.6 * sp);
+      if (v.churn < 1) return;
+      v.churn %= 1;
+      v.paw = -v.paw;
+      const px = v.x + c * 14 - q * 5 * v.paw, py = v.y + q * 14 + c * 5 * v.paw, n = 2 + Math.floor(4 * k);
+      for (let i = 0; i < n; i++) tide.drop(0, px + rnd(-3, 3), py + rnd(-3, 3), lv + 1, c * sp * rnd(0.2, 0.7) + rnd(-0.6, 0.6), q * sp * rnd(0.2, 0.7) + rnd(-0.6, 0.6), rnd(0.6, 1.3 + k), 1, rnd(0.009, 0.02), lv);
+    }
+  }
+
+  // The flood in the cinema (src/tideview.js) stirs round the dogs as it does round the fighters.
+  if (RH.TideView) {
+    const W = RH.TideView.prototype, bodies = W.bodies;
+    if (bodies) W.bodies = function (game, t, step) {
+      bodies.call(this, game, t, step);
+      if (this.fx && this.fx.smileFx) this.fx.smileFx.wake(this, step);
+    };
   }
 
   // ---------- the face that fills the screen ----------
@@ -896,6 +1365,19 @@
       orig.call(this, game, dt);
       if (this.kit) (this.smileFx || (this.smileFx = new SmileFx(this))).update(game, dt);
     };
+    // Two dogs are built with the map, and drawn once with everything else that is put away (View.touchWorld).
+    const warm = F.warm, shelved = F.shelved;
+    if (warm && shelved) {
+      F.warm = function () {
+        const bits = warm.call(this);
+        if (this.kit) {
+          if (!this.smileFx) this.smileFx = new SmileFx(this);
+          while (this.smileFx.kennel.length < 2) this.smileFx.kennel.push(this.smileFx.whelp());
+        }
+        return bits;
+      };
+      F.shelved = function () { return shelved.call(this).concat(this.smileFx ? this.smileFx.kennel : []); };
+    }
   }
 
   // ---------- sound ----------

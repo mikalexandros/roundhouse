@@ -382,11 +382,17 @@
     g.traverse((o) => { if (o.isMesh && o.material.side !== THREE.BackSide) o.castShadow = true; });
 
     const kick = spring(16, 0.32), flap = spring(10, 0.25), nod = spring(13, 0.4);
-    let lastShot = null, lastDraw = null, t = 0, scream = 0, look = 0, lookTo = 0, glanceT = 2, blink = 0, blinkT = 3, lastN = 0, quiver = 0;
+    let who, lastShot = null, lastDraw = null, t = 0, scream = 0, look = 0, lookTo = 0, glanceT = 2, blink = 0, blinkT = 3, lastN = 0, quiver = 0;
     g.userData.muzzle = 0.34;
     g.userData.height = 0.27;
     g.userData.sight = 0.33;
     g.userData.tick = (dt, st) => {
+      if (st.who !== who) {
+        who = st.who; lastShot = null; lastDraw = st.again ? 9 : null;
+        // Nor does the last one's cry go on in new hands.
+        scream = cryOut = cryN = cryPop.x = cryPop.v = 0;
+        if (cry) cry.sprite.visible = false;
+      }
       t += dt;
       const held = st.hold || 0, k = held / HOLD, n = held > 0 ? countA(held) : 0;
       const since = st.shotAt === undefined ? 9 : (st.time || 0) - st.shotAt;
@@ -493,6 +499,16 @@
       this.featherInk = this.S.ink(0x111111, 0.03);
     }
 
+    // One word in flight, one fading and a feather, to be drawn once while the map loads. The fading paint is kept
+    // for good: as long as it is there, no later word's copy has its shader built again.
+    warm() {
+      const g = new this.THREE.Group(), S = this.S;
+      if (!S.faded) S.faded = this.fadeMats();
+      for (const m of [this.mats, S.faded]) g.add(wordMesh(this.THREE, S, m, 1, 0.5).group);
+      g.add(new this.THREE.Mesh(this.featherGeo, this.featherMat), new this.THREE.Mesh(this.featherGeo, this.featherInk));
+      return g;
+    }
+
     // Each word that lingers gets its own paint, so it can fade out by itself.
     fadeMats() {
       const m = this.mats, c = (x) => { const y = x.clone(); y.transparent = true; return y; };
@@ -573,7 +589,8 @@
         }
       }
       // Words in flight: they grow out of the beak, rock to show their depth, wave like a shout, and the A's tremble.
-      const live = new Set();
+      const live = this.live || (this.live = new Set());
+      live.clear();
       for (const b of game.projectiles) {
         if (b.type !== 'meeuw') continue;
         live.add(b);
@@ -588,7 +605,7 @@
           f.off = [m.x - b.ox * M, m.y - b.oz * M, m.z - b.oy * M];
           this.flying.set(b, f);
         }
-        const age = game.time - b.born, travelled = Math.hypot(b.x - b.ox, b.y - b.oy, b.z - b.oz) * M;
+        const age = Math.max(0, game.time - b.born), travelled = Math.hypot(b.x - b.ox, b.y - b.oy, b.z - b.oz) * M;
         const fade = Math.max(0, 1 - travelled / 5);
         f.root.position.set(b.x * M + f.off[0] * fade, b.z * M + f.off[1] * fade, b.y * M + f.off[2] * fade);
         // Front to the one who screamed it, standing up, rocking from side to side so the depth shows.
@@ -615,7 +632,9 @@
         const left = o.life - o.t;
         if (left <= 0) { this.dispose(o.root, o.mats); this.loose.splice(wi, 1); continue; }
         const op = Math.min(1, left / (o.burst ? 0.6 : 1.5));
-        for (const x of [...o.mats.A, ...o.mats.H, o.mats.ink]) x.opacity = op;
+        for (const x of o.mats.A) x.opacity = op;
+        for (const x of o.mats.H) x.opacity = op;
+        o.mats.ink.opacity = op;
         for (const p of o.parts) {
           const hd = p.holder;
           if (!p.ground) {

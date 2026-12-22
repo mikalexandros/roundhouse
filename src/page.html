@@ -142,6 +142,8 @@ body { color: var(--paper); font: 500 15px/1.25 var(--body); user-select: none; 
 #wave { position: absolute; top: 60px; left: 50%; transform: translateX(-50%); width: 300px; height: 16px; display: none; align-items: stretch; gap: 3px; pointer-events: none; --hot: #ffb43a; --hot2: #ff6a1e; --glow: rgba(255,140,40,.65); }
 #wave.on { display: flex; }
 #wave.leader { --hot: #f2c14a; --hot2: #c8160e; --glow: rgba(230,40,20,.7); }
+/* The cinema's sea: cold green water over ship's steel. */
+#wave.tide { --hot: #9fc4b8; --hot2: #3f7a78; --glow: rgba(96,150,146,.55); }
 #wave .wn { position: relative; flex: 0 0 auto; min-width: 30px; display: grid; place-items: center; padding: 0 7px 0 6px; background: var(--hot2); color: var(--ink); font: 900 15px/1 var(--display); letter-spacing: .04em; clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%); transition: background-color .4s; }
 #wave .wn.idle { background: rgba(14,13,12,.82); color: var(--dim); box-shadow: inset 0 0 0 1px rgba(238,232,218,.16); }
 #wave .wt { position: relative; flex: 1 1 auto; display: flex; gap: 3px; padding: 3px; background: var(--iron); clip-path: polygon(6px 0, 100% 0, 100% 100%, 0 100%); overflow: hidden; }
@@ -518,6 +520,8 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
 <svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
   <!-- The Leader: the statue's bust, peaked cap and epaulettes. -->
   <symbol id="i-leader" viewBox="0 0 24 24"><path fill="currentColor" d="M5.5 7.6c0-1.4 2.9-2.9 6.5-2.9s6.5 1.5 6.5 2.9l-1.4.8H6.9z"/><path fill="currentColor" d="M8.2 9.3h7.6c0 2.6-1.7 4.6-3.8 4.6S8.2 11.9 8.2 9.3z"/><path fill="currentColor" d="M3 21c.3-3.4 2.6-5.6 6.1-6.2L12 17l2.9-2.2c3.5.6 5.8 2.8 6.1 6.2z"/><rect x="4.6" y="16.4" width="3.2" height="1.6" fill="#0b0a09"/><rect x="16.2" y="16.4" width="3.2" height="1.6" fill="#0b0a09"/></symbol>
+  <!-- The night ferry, nose down in the water. -->
+  <symbol id="i-ferry" viewBox="0 0 24 24"><path fill="currentColor" d="M13.2 2.6l3.4.9-.7 2.7-3.4-.9z"/><path fill="currentColor" d="M8.3 5.6l10.2 2.7-1 3.8L7.3 9.4z"/><path fill="currentColor" d="M2.3 9.3l18.9 5-2.5 3.6c-1.3-1.1-3.4-1-4.7.2-1.4 1.2-3.3 1.2-4.6.1-1.2-1-2.7-1.2-4-.6C3.7 15.5 2.7 12.6 2.3 9.3z"/><g fill="#0b0a09"><circle cx="10.3" cy="8.5" r=".8"/><circle cx="13" cy="9.2" r=".8"/><circle cx="15.7" cy="9.9" r=".8"/></g><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M2 21.2c1.7-1.5 3.3-1.5 5 0s3.3 1.5 5 0 3.3-1.5 5 0 3.3 1.5 5 0"/></symbol>
   <!-- The yard's traps: a swinging crane hook on its chain. -->
   <symbol id="i-yard" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2.5v4"/><circle cx="12" cy="8.3" r="1.8"/><path d="M12 10.1v3.4c0 2.6 1.6 4.4 3.9 4.4s3.6-1.7 3.6-3.6"/><path d="M19.5 14.7l-2.1-1.6"/><path d="M4 21.5h6M5.5 18.8l2-2.2M8.6 21.5l1-3"/></g></symbol>
   <!-- A bot: a boxy head with an aerial and two lit eyes. -->
@@ -568,6 +572,7 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
         <span>Threat</span>
         <button type="button" class="tog" data-threat="leader" title="The Leader: the statue wakes up and fights"><svg><use href="#i-leader"/></svg>Leader<em></em></button>
         <button type="button" class="tog" data-threat="hazards" title="The yard: slates, steam, hooks and crates come after you"><svg><use href="#i-yard"/></svg>Yard<em></em></button>
+        <button type="button" class="tog" data-threat="tide" title="The night ferry: she comes through the screen and the sea comes in after her"><svg><use href="#i-ferry"/></svg>Ferry<em></em></button>
       </div>
     </div>
     <p id="notice" role="status" hidden></p>
@@ -641,8 +646,16 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
         <dl>
           <dt>Tank</dt><dd><kbd>W</kbd><kbd>S</kbd> drive, <kbd>A</kbd><kbd>D</kbd> turn, mouse turret · click fire · right click sight · <kbd>Q</kbd> cannon/MG · <kbd>Shift</kbd> smoke</dd>
           <dt>Jet</dt><dd><kbd>W</kbd><kbd>S</kbd> throttle · mouse flies, <kbd>A</kbd><kbd>D</kbd> roll · click cannon · right click missile · <kbd>Space</kbd> bomb · <kbd>Shift</kbd> flares</dd>
+          <dt>Red Comet</dt><dd>the red jet in the Red Hangar, a little faster · in the air <kbd>R</kbd> lights Thunderclap: a burst through the sound barrier that shakes off missiles and strikes whatever you fly past or low over · ready again in 14 seconds</dd>
           <dt>Drone</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> fly, <kbd>Space</kbd>/<kbd>Shift</kbd> up/down · click gun · <kbd>Q</kbd> grenade · <kbd>R</kbd> dive</dd>
           <dt>Launcher</dt><dd>Drive like a truck · right click sets up · mouse aims · click launches</dd>
+        </dl>
+      </section>
+      <section class="span">
+        <h3 class="k2">Cinema · when the water is up</h3>
+        <dl>
+          <dt>Swim</dt><dd>Hold <kbd>Space</kbd> to rise and stay at the surface, let go to sink · tap it at the surface to hop onto a seat, a step or the wreck</dd>
+          <dt>Air</dt><dd>Nine seconds under water, then it hurts. The balcony and the ferry's upper deck stay dry</dd>
         </dl>
       </section>
     </div>
@@ -680,6 +693,7 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
       <span>Threat</span>
       <button type="button" class="tog" data-threat="leader" title="The Leader: the statue wakes up and fights"><svg><use href="#i-leader"/></svg>Leader<em></em></button>
       <button type="button" class="tog" data-threat="hazards" title="The yard: slates, steam, hooks and crates come after you"><svg><use href="#i-yard"/></svg>Yard<em></em></button>
+      <button type="button" class="tog" data-threat="tide" title="The night ferry: she comes through the screen and the sea comes in after her"><svg><use href="#i-ferry"/></svg>Ferry<em></em></button>
     </div>
 
     <div class="actions" id="netactions" style="--i:4"><button type="button" class="btn go" id="quick">Quick match</button><button type="button" class="btn" id="host">Host a room</button></div>

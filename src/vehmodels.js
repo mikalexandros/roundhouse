@@ -1610,12 +1610,203 @@
     return pts;
   }
 
+  // What both fighters share: the office, its pilot, the engine, the gear and the stores.
+  function jetCockpit(kit, air, frame, dark) {
+    const THREE = kit.THREE, L = lib(kit);
+    const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+    // Cockpit coaming, HUD, side consoles.
+    air.add(block(THREE, [rectX(3.55, 2.34, 0, 0.1, 0.62, 0.02), rectX(3.95, 2.38, 0, 0.06, 0.5, 0.02)]), frame);
+    const mfd = L.std('mfd', { map: L.tex('vm-mfd', 256, 160, paintMFD), emissive: 0xffffff, emissiveMap: L.tex('vm-mfd', 256, 160, paintMFD), emissiveIntensity: 0.6, roughness: 0.3 }, false, 1, true);
+    for (const z of [-0.17, 0.17]) air.add(new THREE.PlaneGeometry(0.2, 0.14), mfd, 3.545, 2.28, z, 0, -Math.PI / 2, 0, 1, 1, 1, { keepUV: true });
+    air.add(B(0.04, 0.1, 0.16), frame, 3.82, 2.46, 0);
+    air.add(new THREE.PlaneGeometry(0.16, 0.14), L.glass(0x60ff90, 0.2, 'hud'), 3.8, 2.56, 0, 0, Math.PI / 2, 0.35);
+    for (const s of [-1, 1]) air.add(B(1.2, 0.08, 0.1), frame, 2.95, 2.27, s * 0.33);
+    // Seat: bucket, headbox, firing handle.
+    air.add(B(0.3, 0.12, 0.42), frame, 2.95, 2.2, 0);
+    air.add(B(0.12, 0.7, 0.44), frame, 2.68, 2.48, 0, 0, 0, -0.22);
+    air.add(B(0.16, 0.22, 0.36), dark, 2.6, 2.86, 0, 0, 0, -0.22);
+    air.add(new THREE.TorusGeometry(0.06, 0.012, 6, 12, Math.PI), L.flat(0xe8c020, 0.5), 3.06, 2.22, 0, 0, Math.PI / 2, 0);
+  }
+
+  // Pilot in the seat: helmet with the side's colour, mask and hose, hands on stick and throttle.
+  function jetPilot(kit, root, teamC, dark) {
+    const THREE = kit.THREE, L = lib(kit);
+    const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+    // ---- pilot ----
+    const pilot = group(THREE, 'pilot'); root.add(pilot);
+    const pp = new Part(kit);
+    const suit = L.cloth('#5c6248'), helmet = L.flat(0xcfd0c8, 0.4, 0.1), visor = L.lens(0x7a5a18), mask = L.flat(0x2a2a28, 0.7);
+    pp.add(new THREE.CylinderGeometry(0.17, 0.15, 0.5, 12), suit, 2.86, 2.33, 0, 0, 0, -0.22, 1, 1, 1.25);
+    pp.add(new THREE.SphereGeometry(0.17, 12, 8), suit, 2.84, 2.55, 0, 0, 0, 0, 1, 0.55, 1.35);
+    pp.add(B(0.08, 0.36, 0.06), L.flat(0x3c3a30, 0.8), 2.97, 2.38, 0.08, 0, 0, -0.22);
+    pp.add(B(0.08, 0.36, 0.06), L.flat(0x3c3a30, 0.8), 2.97, 2.38, -0.08, 0, 0, -0.22);
+    pp.add(new THREE.SphereGeometry(0.135, 16, 12), helmet, 2.96, 2.69, 0);
+    const vg = new THREE.SphereGeometry(0.14, 16, 8, -Math.PI * 0.42, Math.PI * 0.84, Math.PI * 0.3, Math.PI * 0.34); vg.rotateY(Math.PI / 2);
+    pp.add(vg, visor, 2.965, 2.69, 0);
+    pp.add(new THREE.TorusGeometry(0.137, 0.012, 6, 20), teamC, 2.96, 2.72, 0, Math.PI / 2, 0, 0.3);
+    pp.add(new THREE.CylinderGeometry(0.045, 0.06, 0.1, 10), mask, 3.08, 2.6, 0, 0, 0, Math.PI / 2 + 0.4);
+    pp.rod([3.1, 2.56, 0], [3.0, 2.38, 0.06], 0.014, mask);
+    for (const s of [-1, 1]) {
+      pp.rod([2.86, 2.5, s * 0.2], [3.06, 2.28, s * 0.24], 0.045, suit);
+      pp.rod([3.06, 2.28, s * 0.24], [3.3, 2.26, s * 0.2], 0.04, suit);
+      pp.add(new THREE.SphereGeometry(0.045, 8, 6), L.flat(0x2a2620, 0.8), 3.32, 2.26, s * 0.2);
+    }
+    pp.rod([3.32, 2.12, 0.2], [3.32, 2.24, 0.2], 0.015, dark);
+    bake(pp, pilot, null);
+  }
+
+  // The engine's back end; q scales its bore.
+  function jetNozzle(kit, root, nozzleM, black, dark, q) {
+    const THREE = kit.THREE;
+    const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+    // ---- engine nozzle: shroud, petals (morph target opens them), turbine face, glow ----
+    const np = new Part(kit);
+    const ncy = JT.cy + 0.04;
+    np.add(latheX(THREE, [[-6.62, 0.535 * q], [-6.45, 0.56 * q], [-6.3, 0.565 * q]], 28), nozzleM, 0, ncy, 0);
+    np.add(latheX(THREE, [[-6.62, 0.5 * q], [-6.5, 0.46 * q], [-6.5, 0.0]], 24), black, 0, ncy, 0);
+    np.add(latheX(THREE, [[-6.62, 0.0], [-6.6, 0.1], [-6.51, 0.16], [-6.5, 0.0]], 12), dark, 0, ncy, 0);
+    np.add(new THREE.TorusGeometry(0.3 * q, 0.02, 6, 24), dark, -6.55, JT.cy + 0.04, 0, 0, Math.PI / 2, 0);
+    const nozDirt = (x, y, z, out) => { const t = sstep(-6.6, -7.15, x); out[0] = lerp(0.95, 0.55, t); out[1] = lerp(0.85, 0.55, t); out[2] = lerp(0.65, 0.75, t); };
+    bake(np, root, nozDirt);
+    const petalPart = (theta) => {
+      const p = new Part(kit);
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * TAU;
+        const o = new THREE.Object3D(); o.rotation.x = a; o.position.set(JT.nozzleX, JT.cy + 0.04, 0);
+        const q1 = new THREE.Object3D(); q1.position.y = 0.535 * q; q1.rotation.z = theta; o.add(q1);
+        const r = new THREE.Object3D(); r.position.x = -0.275; q1.add(r);
+        o.updateMatrixWorld(true);
+        p.addM(B(0.55, 0.018, 0.225 * q), nozzleM, r.matrixWorld);
+        const q2 = new THREE.Object3D(); q2.position.y = 0.52 * q; q2.rotation.z = theta; o.add(q2);
+        q2.rotation.x = 0; o.rotation.x = a + TAU / 32; o.updateMatrixWorld(true);
+        const r2 = new THREE.Object3D(); r2.position.set(-0.27, -0.012, 0); q2.add(r2); r2.updateMatrixWorld(true);
+        p.addM(B(0.52, 0.012, 0.12 * q), dark, r2.matrixWorld);
+      }
+      return p;
+    };
+    const closed = bake(petalPart(0.3), null, nozDirt), open = bake(petalPart(0.03), null, nozDirt);
+    closed.forEach((m, i) => {
+      m.geometry.morphAttributes.position = [open[i].geometry.attributes.position];
+      m.geometry.morphAttributes.normal = [open[i].geometry.attributes.normal];
+      m.morphTargetInfluences = [0];
+      m.name = 'petals' + i;
+      root.add(m);
+    });
+  }
+
+  // Undercarriage, its doors and wells.
+  function jetGear(kit, root, { camo, dark, black, dirt }) {
+    const THREE = kit.THREE, L = lib(kit);
+    const gearPaint = L.flat(0xd8d8d2, 0.45, 0.2), chrome = L.metal('#d4d8dc', 0.15, 0.95), rubber = L.rubber();
+    const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+    // ---- gear ----
+    const wheel = (r, w) => {
+      const p = new Part(kit);
+      p.add(latheZ(THREE, [[r * 0.6, -w / 2], [r * 0.88, -w / 2], [r, -w * 0.3], [r, w * 0.3], [r * 0.88, w / 2], [r * 0.6, w / 2]], 22), rubber);
+      p.add(latheZ(THREE, [[0, -w * 0.45], [r * 0.62, -w * 0.45], [r * 0.62, w * 0.45], [r * 0.25, w * 0.55], [0, w * 0.55]], 16), gearPaint);
+      for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; p.add(new THREE.CylinderGeometry(0.012, 0.012, 0.02, 6), dark, Math.cos(a) * r * 0.32, Math.sin(a) * r * 0.32, w * 0.56, Math.PI / 2, 0, 0); }
+      return p;
+    };
+    // Nose gear: strut, oleo, torque links, taxi light; wheel on its axle.
+    const ng = group(THREE, 'noseGear', JT.noseGear[0], JT.noseGear[1], 0); root.add(ng);
+    const ngp = new Part(kit), NL = JT.noseLen;
+    ngp.add(new THREE.CylinderGeometry(0.06, 0.06, 0.72, 12), gearPaint, 0, -0.36, 0);
+    ngp.add(new THREE.CylinderGeometry(0.044, 0.044, 0.38, 12), chrome, 0, -0.85, 0);
+    ngp.add(B(0.08, 0.08, 0.22), gearPaint, 0, -NL + 0.05, 0);
+    for (const s of [-1, 1]) ngp.add(B(0.05, 0.3, 0.03), gearPaint, 0.03, -NL + 0.14, s * 0.1);
+    ngp.rod([0.06, -0.62, 0], [0.16, -0.78, 0], 0.014, gearPaint); ngp.rod([0.16, -0.78, 0], [0.05, -0.95, 0], 0.014, gearPaint);
+    ngp.add(B(0.09, 0.07, 0.09), dark, 0.08, -0.42, 0);
+    ngp.add(new THREE.CircleGeometry(0.03, 10), L.light(0xfff4d0), 0.126, -0.42, 0, 0, Math.PI / 2, 0);
+    ngp.rod([0, -0.2, 0], [-0.55, 0.0, 0], 0.025, gearPaint);
+    bake(ngp, ng, null);
+    const nw = group(THREE, 'nwheel', 0, -NL, 0); ng.add(nw);
+    bake(wheel(JT.noseR, 0.16), nw, null);
+    // Main gear: tilted strut (tilt straightens as it folds), wheel kept upright.
+    for (const [s, side] of [[-1, 'L'], [1, 'R']]) {
+      const mg = group(THREE, 'main' + side, JT.mainGear[0], JT.mainGear[1], s * JT.mainGear[2]); root.add(mg);
+      const mp = new Part(kit), ML = JT.mainLen;
+      mp.add(new THREE.CylinderGeometry(0.08, 0.08, 0.8, 12), gearPaint, 0, -0.4, 0);
+      mp.add(new THREE.CylinderGeometry(0.06, 0.06, 0.42, 12), chrome, 0, -0.98, 0);
+      mp.add(B(0.12, 0.1, 0.16), gearPaint, 0, -ML + 0.04, 0);
+      mp.rod([0, -0.3, 0], [0.65, 0.02, 0], 0.03, gearPaint);
+      mp.rod([0.08, -0.76, 0], [0.2, -0.92, 0], 0.016, gearPaint); mp.rod([0.2, -0.92, 0], [0.07, -1.08, 0], 0.016, gearPaint);
+      mp.add(B(0.02, 0.18, 0.06), dark, -0.09, -0.5, 0);
+      bake(mp, mg, null);
+      const tilt = group(THREE, 'mainTilt' + side, 0, -ML, 0); mg.add(tilt);
+      const mw = group(THREE, 'mwheel' + side, 0, 0, s * 0.1); tilt.add(mw);
+      bake(wheel(JT.mainR, 0.2), mw, null);
+      // Door hinged on the inboard edge of the well; dark well lining shown while it is open.
+      const door = group(THREE, 'mdoor' + side, 0.12, 1.19, s * 0.52); root.add(door);
+      const dp = new Part(kit);
+      dp.add(B(1.5, 0.025, 0.46), camo, 0, -0.012, s * 0.23);
+      dp.add(B(1.4, 0.01, 0.4), gearPaint, 0, 0.004, s * 0.23);
+      bake(dp, door, dirt, [0.12, 1.19, s * 0.52]);
+      const well = new Part(kit);
+      well.add(B(1.45, 0.02, 0.44), black, 0.12, 1.185, s * 0.76);
+      const wm = bake(well, null, null);
+      const wg = group(THREE, 'mwell' + side); for (const m of wm) wg.add(m); root.add(wg);
+    }
+    for (const [s, side] of [[-1, 'L'], [1, 'R']]) {
+      const d = group(THREE, 'ndoor' + side, 3.15, 1.165, s * 0.15); root.add(d);
+      const dp = new Part(kit);
+      dp.add(B(1.25, 0.02, 0.14), camo, 0, 0, -s * 0.07);
+      bake(dp, d, dirt, [3.15, 1.165, s * 0.15]);
+    }
+    const nwell = group(THREE, 'nwell'); root.add(nwell);
+    bake(new Part(kit).add(B(1.2, 0.02, 0.26), black, 3.15, 1.16, 0), nwell, null);
+  }
+
+  // Four missiles at pyl and two bombs at bays, each [x, y, z].
+  function jetStores(kit, root, team, pyl, bays) {
+    const THREE = kit.THREE;
+    const aamT = template(kit, 'aam' + team, () => aamTemplate(kit, team));
+    const bombT = template(kit, 'bomb' + team, () => bombTemplate(kit, team));
+    pyl.forEach((p, i) => {
+      const a = group(THREE, 'pylon' + i, p[0], p[1], p[2]); root.add(a);
+      const m = aamT.clone(true);
+      m.getObjectByName('flame').visible = false;
+      m.name = 'store'; a.add(m);
+    });
+    for (const i of [0, 1]) {
+      const a = group(THREE, 'bay' + i, bays[i][0], bays[i][1], bays[i][2]); root.add(a);
+      const m = bombT.clone(true); m.name = 'store'; a.add(m);
+    }
+  }
+
+  // Strobes (one at top, one under the belly) and the afterburner for a bore of q.
+  function jetBurner(kit, root, q, top) {
+    const THREE = kit.THREE, L = lib(kit);
+    // ---- lights that blink, and the afterburner ----
+    const strobe = group(THREE, 'strobe'); root.add(strobe);
+    bake(new Part(kit).add(new THREE.SphereGeometry(0.04, 8, 6), L.light(0xffffff), top[0], top[1], top[2]).add(new THREE.SphereGeometry(0.04, 8, 6), L.light(0xff2010), 0.4, 1.15, 0), strobe, null);
+    const ab2 = group(THREE, 'burner', JT.nozzleX - 0.45, JT.cy + 0.04, 0); root.add(ab2);
+    plume(kit, ab2, 0.44 * q, 7, [
+      { tex: 'core', tip: 0.2, base: 0.85, len: 0.3, col: 0xfff0d8, op: 0.8 },
+      { tex: 'mid', tip: 0.4, base: 0.98, len: 0.7, col: 0xff9a50, op: 0.5 },
+      { tex: 'blue', tip: 0.85, base: 1.06, len: 1, col: 0x9a80ff, op: 0.28 },
+    ]);
+    const dtex = L.tex('vm-diamond', 64, 128, paintDiamond);
+    for (let i = 0; i < 5; i++) {
+      const size = (0.62 - i * 0.08) * q;
+      for (const rx of [0, Math.PI / 2]) {
+        const g = new THREE.PlaneGeometry(size * 1.5, size * 0.75);
+        const m = new THREE.Mesh(g, L.additive('diamond', dtex, 0xffe0b0, 0.9));
+        m.position.x = -0.55 - i * 0.62; m.rotation.x = rx; m.name = 'diamond'; m.renderOrder = 12; m.userData.k = i;
+        ab2.add(m);
+      }
+    }
+    // Dull heat glow deep in the nozzle at high dry thrust.
+    const hg = new THREE.Mesh(new THREE.CircleGeometry(0.44 * q, 20), L.additive('heat', L.tex('vm-glow-ff5020', 64, 64, paintGlow('#ff6020')), 0xffffff, 1));
+    hg.position.set(-6.53, JT.cy + 0.04, 0); hg.rotation.y = -Math.PI / 2; hg.name = 'heat'; hg.renderOrder = 9;
+    root.add(hg);
+  }
+
   function jetTemplate(kit, team, livery) {
     const THREE = kit.THREE, L = lib(kit), T = teamOf(team);
     const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
     const skin = livery === 'key' ? L.keyed(team, true, false) : L.skin(team), camo = livery === 'key' ? L.keyed(team, true, true) : L.camo(team, true);
     const radome = L.flat(team ? 0x6d7468 : 0x9a8a6c, 0.5, 0.1), dark = L.metal('#3c3e40', 0.55, 0.6), steel = L.metal('#9a9c9e', 0.35, 0.8);
-    const gearPaint = L.flat(0xd8d8d2, 0.45, 0.2), chrome = L.metal('#d4d8dc', 0.15, 0.95), rubber = L.rubber(), black = L.flat(0x070707, 0.95);
+    const black = L.flat(0x070707, 0.95);
     const nozzleM = L.metal('#7a7670', 0.38, 0.85), glass = L.glass(team ? 0x6a7468 : 0x8a7442, 0.32, 'canopy'), frame = L.flat(0x2a2c2e, 0.5, 0.3);
     const teamC = L.flat(hexNum(T.main), 0.5, 0.1);
     const dirt = (x, y, z, out) => {
@@ -1718,18 +1909,7 @@
     air.add(B(0.14, 0.1, 0.02), dark, 5.0, 1.2, 0, 0, 0, 0.4);
     air.add(B(0.7, 0.05, 0.16), skin, -3.2, 2.35, 0);
     // Belly red anti-collision light sits in the strobe group.
-    // Cockpit coaming, HUD, side consoles.
-    air.add(block(THREE, [rectX(3.55, 2.34, 0, 0.1, 0.62, 0.02), rectX(3.95, 2.38, 0, 0.06, 0.5, 0.02)]), frame);
-    const mfd = L.std('mfd', { map: L.tex('vm-mfd', 256, 160, paintMFD), emissive: 0xffffff, emissiveMap: L.tex('vm-mfd', 256, 160, paintMFD), emissiveIntensity: 0.6, roughness: 0.3 }, false, 1, true);
-    for (const z of [-0.17, 0.17]) air.add(new THREE.PlaneGeometry(0.2, 0.14), mfd, 3.545, 2.28, z, 0, -Math.PI / 2, 0, 1, 1, 1, { keepUV: true });
-    air.add(B(0.04, 0.1, 0.16), frame, 3.82, 2.46, 0);
-    air.add(new THREE.PlaneGeometry(0.16, 0.14), L.glass(0x60ff90, 0.2, 'hud'), 3.8, 2.56, 0, 0, Math.PI / 2, 0.35);
-    for (const s of [-1, 1]) air.add(B(1.2, 0.08, 0.1), frame, 2.95, 2.27, s * 0.33);
-    // Seat: bucket, headbox, firing handle.
-    air.add(B(0.3, 0.12, 0.42), frame, 2.95, 2.2, 0);
-    air.add(B(0.12, 0.7, 0.44), frame, 2.68, 2.48, 0, 0, 0, -0.22);
-    air.add(B(0.16, 0.22, 0.36), dark, 2.6, 2.86, 0, 0, 0, -0.22);
-    air.add(new THREE.TorusGeometry(0.06, 0.012, 6, 12, Math.PI), L.flat(0xe8c020, 0.5), 3.06, 2.22, 0, 0, Math.PI / 2, 0);
+    jetCockpit(kit, air, frame, dark);
     // Windscreen: fixed front part of the bubble with its arch.
     const CN = 22;
     const wsX = [4.55, 4.45, 4.3, 4.12, 4.0];
@@ -1750,27 +1930,7 @@
     for (const s of [-1, 1]) cp.add(tube(cX.map((x) => canopyRing(x, 2, 1.02)[s < 0 ? 1 : 0])), frame);
     bake(cp, canopy, null, [cx0, cy0, 0]);
 
-    // ---- pilot ----
-    const pilot = group(THREE, 'pilot'); root.add(pilot);
-    const pp = new Part(kit);
-    const suit = L.cloth('#5c6248'), helmet = L.flat(0xcfd0c8, 0.4, 0.1), visor = L.lens(0x7a5a18), mask = L.flat(0x2a2a28, 0.7);
-    pp.add(new THREE.CylinderGeometry(0.17, 0.15, 0.5, 12), suit, 2.86, 2.33, 0, 0, 0, -0.22, 1, 1, 1.25);
-    pp.add(new THREE.SphereGeometry(0.17, 12, 8), suit, 2.84, 2.55, 0, 0, 0, 0, 1, 0.55, 1.35);
-    pp.add(B(0.08, 0.36, 0.06), L.flat(0x3c3a30, 0.8), 2.97, 2.38, 0.08, 0, 0, -0.22);
-    pp.add(B(0.08, 0.36, 0.06), L.flat(0x3c3a30, 0.8), 2.97, 2.38, -0.08, 0, 0, -0.22);
-    pp.add(new THREE.SphereGeometry(0.135, 16, 12), helmet, 2.96, 2.69, 0);
-    const vg = new THREE.SphereGeometry(0.14, 16, 8, -Math.PI * 0.42, Math.PI * 0.84, Math.PI * 0.3, Math.PI * 0.34); vg.rotateY(Math.PI / 2);
-    pp.add(vg, visor, 2.965, 2.69, 0);
-    pp.add(new THREE.TorusGeometry(0.137, 0.012, 6, 20), teamC, 2.96, 2.72, 0, Math.PI / 2, 0, 0.3);
-    pp.add(new THREE.CylinderGeometry(0.045, 0.06, 0.1, 10), mask, 3.08, 2.6, 0, 0, 0, Math.PI / 2 + 0.4);
-    pp.rod([3.1, 2.56, 0], [3.0, 2.38, 0.06], 0.014, mask);
-    for (const s of [-1, 1]) {
-      pp.rod([2.86, 2.5, s * 0.2], [3.06, 2.28, s * 0.24], 0.045, suit);
-      pp.rod([3.06, 2.28, s * 0.24], [3.3, 2.26, s * 0.2], 0.04, suit);
-      pp.add(new THREE.SphereGeometry(0.045, 8, 6), L.flat(0x2a2620, 0.8), 3.32, 2.26, s * 0.2);
-    }
-    pp.rod([3.32, 2.12, 0.2], [3.32, 2.24, 0.2], 0.015, dark);
-    bake(pp, pilot, null);
+    jetPilot(kit, root, teamC, dark);
 
     // ---- control surfaces ----
     for (const [s, side] of [[-1, 'L'], [1, 'R']]) {
@@ -1808,133 +1968,15 @@
     abp.add(B(0.6, 0.25, 0.03), dark, -0.9, -0.12, 0);
     bake(abp, ab, dirt, [abx, aby, 0]);
 
-    // ---- engine nozzle: shroud, petals (morph target opens them), turbine face, glow ----
-    const np = new Part(kit);
-    const ncy = JT.cy + 0.04;
-    np.add(latheX(THREE, [[-6.62, 0.535], [-6.45, 0.56], [-6.3, 0.565]], 28), nozzleM, 0, ncy, 0);
-    np.add(latheX(THREE, [[-6.62, 0.5], [-6.5, 0.46], [-6.5, 0.0]], 24), black, 0, ncy, 0);
-    np.add(latheX(THREE, [[-6.62, 0.0], [-6.6, 0.1], [-6.51, 0.16], [-6.5, 0.0]], 12), dark, 0, ncy, 0);
-    np.add(new THREE.TorusGeometry(0.3, 0.02, 6, 24), dark, -6.55, JT.cy + 0.04, 0, 0, Math.PI / 2, 0);
-    const nozDirt = (x, y, z, out) => { const t = sstep(-6.6, -7.15, x); out[0] = lerp(0.95, 0.55, t); out[1] = lerp(0.85, 0.55, t); out[2] = lerp(0.65, 0.75, t); };
-    bake(np, root, nozDirt);
-    const petalPart = (theta) => {
-      const p = new Part(kit);
-      for (let i = 0; i < 16; i++) {
-        const a = (i / 16) * TAU;
-        const o = new THREE.Object3D(); o.rotation.x = a; o.position.set(JT.nozzleX, JT.cy + 0.04, 0);
-        const q = new THREE.Object3D(); q.position.y = 0.535; q.rotation.z = theta; o.add(q);
-        const r = new THREE.Object3D(); r.position.x = -0.275; q.add(r);
-        o.updateMatrixWorld(true);
-        p.addM(B(0.55, 0.018, 0.225), nozzleM, r.matrixWorld);
-        const q2 = new THREE.Object3D(); q2.position.y = 0.52; q2.rotation.z = theta; o.add(q2);
-        q2.rotation.x = 0; o.rotation.x = a + TAU / 32; o.updateMatrixWorld(true);
-        const r2 = new THREE.Object3D(); r2.position.set(-0.27, -0.012, 0); q2.add(r2); r2.updateMatrixWorld(true);
-        p.addM(B(0.52, 0.012, 0.12), dark, r2.matrixWorld);
-      }
-      return p;
-    };
-    const closed = bake(petalPart(0.3), null, nozDirt), open = bake(petalPart(0.03), null, nozDirt);
-    closed.forEach((m, i) => {
-      m.geometry.morphAttributes.position = [open[i].geometry.attributes.position];
-      m.geometry.morphAttributes.normal = [open[i].geometry.attributes.normal];
-      m.morphTargetInfluences = [0];
-      m.name = 'petals' + i;
-      root.add(m);
-    });
-    // ---- gear ----
-    const wheel = (r, w) => {
-      const p = new Part(kit);
-      p.add(latheZ(THREE, [[r * 0.6, -w / 2], [r * 0.88, -w / 2], [r, -w * 0.3], [r, w * 0.3], [r * 0.88, w / 2], [r * 0.6, w / 2]], 22), rubber);
-      p.add(latheZ(THREE, [[0, -w * 0.45], [r * 0.62, -w * 0.45], [r * 0.62, w * 0.45], [r * 0.25, w * 0.55], [0, w * 0.55]], 16), gearPaint);
-      for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; p.add(new THREE.CylinderGeometry(0.012, 0.012, 0.02, 6), dark, Math.cos(a) * r * 0.32, Math.sin(a) * r * 0.32, w * 0.56, Math.PI / 2, 0, 0); }
-      return p;
-    };
-    // Nose gear: strut, oleo, torque links, taxi light; wheel on its axle.
-    const ng = group(THREE, 'noseGear', JT.noseGear[0], JT.noseGear[1], 0); root.add(ng);
-    const ngp = new Part(kit), NL = JT.noseLen;
-    ngp.add(new THREE.CylinderGeometry(0.06, 0.06, 0.72, 12), gearPaint, 0, -0.36, 0);
-    ngp.add(new THREE.CylinderGeometry(0.044, 0.044, 0.38, 12), chrome, 0, -0.85, 0);
-    ngp.add(B(0.08, 0.08, 0.22), gearPaint, 0, -NL + 0.05, 0);
-    for (const s of [-1, 1]) ngp.add(B(0.05, 0.3, 0.03), gearPaint, 0.03, -NL + 0.14, s * 0.1);
-    ngp.rod([0.06, -0.62, 0], [0.16, -0.78, 0], 0.014, gearPaint); ngp.rod([0.16, -0.78, 0], [0.05, -0.95, 0], 0.014, gearPaint);
-    ngp.add(B(0.09, 0.07, 0.09), dark, 0.08, -0.42, 0);
-    ngp.add(new THREE.CircleGeometry(0.03, 10), L.light(0xfff4d0), 0.126, -0.42, 0, 0, Math.PI / 2, 0);
-    ngp.rod([0, -0.2, 0], [-0.55, 0.0, 0], 0.025, gearPaint);
-    bake(ngp, ng, null);
-    const nw = group(THREE, 'nwheel', 0, -NL, 0); ng.add(nw);
-    bake(wheel(JT.noseR, 0.16), nw, null);
-    // Main gear: tilted strut (tilt straightens as it folds), wheel kept upright.
-    for (const [s, side] of [[-1, 'L'], [1, 'R']]) {
-      const mg = group(THREE, 'main' + side, JT.mainGear[0], JT.mainGear[1], s * JT.mainGear[2]); root.add(mg);
-      const mp = new Part(kit), ML = JT.mainLen;
-      mp.add(new THREE.CylinderGeometry(0.08, 0.08, 0.8, 12), gearPaint, 0, -0.4, 0);
-      mp.add(new THREE.CylinderGeometry(0.06, 0.06, 0.42, 12), chrome, 0, -0.98, 0);
-      mp.add(B(0.12, 0.1, 0.16), gearPaint, 0, -ML + 0.04, 0);
-      mp.rod([0, -0.3, 0], [0.65, 0.02, 0], 0.03, gearPaint);
-      mp.rod([0.08, -0.76, 0], [0.2, -0.92, 0], 0.016, gearPaint); mp.rod([0.2, -0.92, 0], [0.07, -1.08, 0], 0.016, gearPaint);
-      mp.add(B(0.02, 0.18, 0.06), dark, -0.09, -0.5, 0);
-      bake(mp, mg, null);
-      const tilt = group(THREE, 'mainTilt' + side, 0, -ML, 0); mg.add(tilt);
-      const mw = group(THREE, 'mwheel' + side, 0, 0, s * 0.1); tilt.add(mw);
-      bake(wheel(JT.mainR, 0.2), mw, null);
-      // Door hinged on the inboard edge of the well; dark well lining shown while it is open.
-      const door = group(THREE, 'mdoor' + side, 0.12, 1.19, s * 0.52); root.add(door);
-      const dp = new Part(kit);
-      dp.add(B(1.5, 0.025, 0.46), camo, 0, -0.012, s * 0.23);
-      dp.add(B(1.4, 0.01, 0.4), gearPaint, 0, 0.004, s * 0.23);
-      bake(dp, door, dirt, [0.12, 1.19, s * 0.52]);
-      const well = new Part(kit);
-      well.add(B(1.45, 0.02, 0.44), black, 0.12, 1.185, s * 0.76);
-      const wm = bake(well, null, null);
-      const wg = group(THREE, 'mwell' + side); for (const m of wm) wg.add(m); root.add(wg);
-    }
-    for (const [s, side] of [[-1, 'L'], [1, 'R']]) {
-      const d = group(THREE, 'ndoor' + side, 3.15, 1.165, s * 0.15); root.add(d);
-      const dp = new Part(kit);
-      dp.add(B(1.25, 0.02, 0.14), camo, 0, 0, -s * 0.07);
-      bake(dp, d, dirt, [3.15, 1.165, s * 0.15]);
-    }
-    const nwell = group(THREE, 'nwell'); root.add(nwell);
-    bake(new Part(kit).add(B(1.2, 0.02, 0.26), black, 3.15, 1.16, 0), nwell, null);
+    jetNozzle(kit, root, nozzleM, black, dark, 1);
+    jetGear(kit, root, { camo, dark, black, dirt });
 
     // ---- stores: two wingtip and two underwing missiles, two bombs on the inboard pylons ----
-    const aamT = template(kit, 'aam' + team, () => aamTemplate(kit, team));
-    const bombT = template(kit, 'bomb' + team, () => bombTemplate(kit, team));
     const pyl = [[wingLE(2.75) - 0.15 - 0.75, JT.wingY - 0.3 - 0.1, -2.75], [wingLE(2.75) - 0.15 - 0.75, JT.wingY - 0.3 - 0.1, 2.75], [-1.35, JT.wingY - 0.02, -4.43], [-1.35, JT.wingY - 0.02, 4.43]];
-    pyl.forEach((p, i) => {
-      const a = group(THREE, 'pylon' + i, p[0], p[1], p[2]); root.add(a);
-      const m = aamT.clone(true);
-      m.getObjectByName('flame').visible = false;
-      m.name = 'store'; a.add(m);
-    });
-    for (const [i, s] of [[0, -1], [1, 1]]) {
-      const a = group(THREE, 'bay' + i, wingLE(1.75) - 0.15 - 0.85, JT.wingY - 0.34 - 0.155, s * 1.75); root.add(a);
-      const m = bombT.clone(true); m.name = 'store'; a.add(m);
-    }
+    const bay = (s) => [wingLE(1.75) - 0.15 - 0.85, JT.wingY - 0.34 - 0.155, s * 1.75];
+    jetStores(kit, root, team, pyl, [bay(-1), bay(1)]);
 
-    // ---- lights that blink, and the afterburner ----
-    const strobe = group(THREE, 'strobe'); root.add(strobe);
-    bake(new Part(kit).add(new THREE.SphereGeometry(0.04, 8, 6), L.light(0xffffff), -5.3, 4.66, 0).add(new THREE.SphereGeometry(0.04, 8, 6), L.light(0xff2010), 0.4, 1.15, 0), strobe, null);
-    const ab2 = group(THREE, 'burner', JT.nozzleX - 0.45, JT.cy + 0.04, 0); root.add(ab2);
-    plume(kit, ab2, 0.44, 7, [
-      { tex: 'core', tip: 0.2, base: 0.85, len: 0.3, col: 0xfff0d8, op: 0.8 },
-      { tex: 'mid', tip: 0.4, base: 0.98, len: 0.7, col: 0xff9a50, op: 0.5 },
-      { tex: 'blue', tip: 0.85, base: 1.06, len: 1, col: 0x9a80ff, op: 0.28 },
-    ]);
-    const dtex = L.tex('vm-diamond', 64, 128, paintDiamond);
-    for (let i = 0; i < 5; i++) {
-      const size = 0.62 - i * 0.08;
-      for (const rx of [0, Math.PI / 2]) {
-        const g = new THREE.PlaneGeometry(size * 1.5, size * 0.75);
-        const m = new THREE.Mesh(g, L.additive('diamond', dtex, 0xffe0b0, 0.9));
-        m.position.x = -0.55 - i * 0.62; m.rotation.x = rx; m.name = 'diamond'; m.renderOrder = 12; m.userData.k = i;
-        ab2.add(m);
-      }
-    }
-    // Dull heat glow deep in the nozzle at high dry thrust.
-    const hg = new THREE.Mesh(new THREE.CircleGeometry(0.44, 20), L.additive('heat', L.tex('vm-glow-ff5020', 64, 64, paintGlow('#ff6020')), 0xffffff, 1));
-    hg.position.set(-6.53, JT.cy + 0.04, 0); hg.rotation.y = -Math.PI / 2; hg.name = 'heat'; hg.renderOrder = 9;
-    root.add(hg);
+    jetBurner(kit, root, 1, [-5.3, 4.66, 0]);
 
     // ---- anchors ----
     root.add(group(THREE, 'gun', 2.62, 2.03, -0.6));
@@ -1945,13 +1987,341 @@
     return root;
   }
 
+  // ======================================================================
+  // THE RED COMET: the Army's one-off. A canard on the shoulders and no tailplane, a cranked delta, twin canted fins
+  // and one very large engine in the same length and span as the ordinary jet, so it stands on the same gear, carries
+  // the same stores and answers to the same rig.
+  // ======================================================================
+
+  const CM = { cy: 1.72, wingY: 1.78, hinge: -3.1, te: -3.7, crank: 2.3, q: 1.15, finY: 1.72, finZ: 0.76, cant: 0.36, finHinge: -5.8, rud0: 0.55, rud1: 1.95, finH: 2.5 };
+  const cmLE = (z) => (z <= 1 ? 2 : z <= CM.crank ? lerp(2, -0.2, (z - 1) / 1.3) : lerp(-0.2, -2.3, (z - CM.crank) / 2));
+  const cmT = (z) => lerp(0.046, 0.038, clamp((z - 1) / 3.3, 0, 1));
+  const cmFinLE = (y) => -3.2 - y * 0.94;
+  const cmFinTE = (y) => -6.25 - y * 0.12;
+  // Smooth curve through a table of rows whose first number falls (x, nose to tail): the values at x.
+  function curve(tab, x) {
+    const n = tab.length;
+    if (x >= tab[0][0]) return tab[0].slice(1);
+    if (x <= tab[n - 1][0]) return tab[n - 1].slice(1);
+    let i = 0;
+    while (x < tab[i + 1][0]) i++;
+    const a = tab[i], b = tab[i + 1], w = b[0] - a[0], t = (x - a[0]) / w, t2 = t * t, t3 = t2 * t, out = [];
+    const slope = (j, k) => { const p = tab[Math.max(0, j - 1)], q = tab[Math.min(n - 1, j + 1)]; return (q[k] - p[k]) / (q[0] - p[0]); };
+    for (let k = 1; k < a.length; k++) out.push((2 * t3 - 3 * t2 + 1) * a[k] + (t3 - 2 * t2 + t) * w * slope(i, k) + (3 * t2 - 2 * t3) * b[k] + (t3 - t2) * w * slope(i + 1, k));
+    return out;
+  }
+  // Fuselage: [x, top, bot, half, squareness, axis offset], a needle nose growing into a barrel round the engine.
+  const CMF = [
+    [7.7, 0.012, 0.012, 0.012, 2, -0.17], [7.1, 0.085, 0.085, 0.095, 2, -0.16], [6.4, 0.17, 0.17, 0.2, 2.1, -0.13], [5.6, 0.28, 0.27, 0.33, 2.2, -0.1],
+    [4.8, 0.42, 0.4, 0.46, 2.3, -0.06], [3.8, 0.54, 0.52, 0.56, 2.4, -0.02], [2.6, 0.6, 0.55, 0.63, 2.6, 0], [1, 0.62, 0.56, 0.66, 2.8, 0],
+    [-2.5, 0.63, 0.56, 0.7, 2.8, 0], [-4.5, 0.65, 0.56, 0.7, 2.5, 0.03], [-5.8, 0.655, 0.62, 0.67, 2.1, 0.04], [-6.45, 0.644, 0.64, 0.644, 2, 0.04],
+  ];
+  // Canopy and the spine it runs out into: [x, height over the fuselage, half-width].
+  const CMC = [
+    [4.75, 0.01, 0.05], [4.4, 0.2, 0.22], [4, 0.4, 0.34], [3.6, 0.53, 0.41], [3.2, 0.6, 0.45], [2.8, 0.62, 0.46], [2.4, 0.6, 0.45], [2, 0.54, 0.42],
+    [1.6, 0.46, 0.38], [1, 0.34, 0.32], [0.3, 0.22, 0.25], [-0.4, 0.11, 0.18], [-1.1, 0.02, 0.1],
+  ];
+  function cmRing(x, n, grow) {
+    const [h, w] = curve(CMC, x), f = curve(CMF, x), k = grow || 1, sill = CM.cy + f[4] + f[0] * 0.8, pts = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i / (n - 1)) * Math.PI, c = Math.cos(a), sn = Math.sin(a);
+      pts.push([x, sill + (h + f[0] * 0.2) * Math.pow(Math.max(0, sn), 0.78) * k, w * Math.sign(c) * Math.pow(Math.abs(c), 0.82) * k]);
+    }
+    return pts;
+  }
+
+  // Deep crimson lacquer over aluminium: panel joints and rivets, panels a shade apart, a little streaking behind the
+  // hatches, and paint worn thin along the joints. Kept clean: somebody polishes this one.
+  function paintComet(g, r, n) {
+    const base = [172, 13, 18];
+    g.fillStyle = css(base); g.fillRect(0, 0, n, n);
+    for (let i = 0; i < 50; i++) blot(g, n, r() * n, r() * n, 40 + r() * 150, r() < 0.6 ? [104, 4, 12] : [204, 26, 22], 0.12 + r() * 0.1);
+    const rows = [];
+    for (let y = 0; y < n;) { rows.push(y); y += 70 + Math.floor(r() * 90); }
+    rows.forEach((y0, i) => {
+      const y1 = i + 1 < rows.length ? rows[i + 1] : n, cuts = [];
+      for (let x = r() * 90; x < n; x += 90 + r() * 170) cuts.push(x);
+      cuts.forEach((x, j) => {
+        const x1 = j + 1 < cuts.length ? cuts[j + 1] : n;
+        // Now and then a panel off another batch, or one left darker.
+        if (r() < 0.4) { g.fillStyle = css(r() < 0.65 ? [98, 5, 12] : [196, 22, 22], 0.2 + r() * 0.3); g.fillRect(x, y0, x1 - x, y1 - y0); }
+        g.fillStyle = 'rgba(26,2,4,.72)'; g.fillRect(x, y0, 1.6, y1 - y0);
+        g.fillStyle = 'rgba(255,150,130,.16)'; g.fillRect(x + 1.6, y0, 1, y1 - y0);
+        for (let y = y0 + 6; y < y1 - 4; y += 7) { g.fillStyle = 'rgba(50,2,6,.42)'; g.fillRect(x + 6, y, 1.6, 1.6); g.fillRect(x - 6, y, 1.6, 1.6); }
+      });
+      g.fillStyle = 'rgba(26,2,4,.72)'; g.fillRect(0, y0, n, 1.6);
+      g.fillStyle = 'rgba(255,150,130,.16)'; g.fillRect(0, y0 + 1.6, n, 1);
+      for (let x = 0; x < n; x += 7) { g.fillStyle = 'rgba(50,2,6,.4)'; g.fillRect(x, y0 + 6, 1.6, 1.6); }
+      // Rubbed through to the metal in short runs along the joint.
+      for (let k = 0; k < 5; k++) { g.fillStyle = `rgba(206,196,188,${0.12 + r() * 0.25})`; g.fillRect(r() * n, y0 - 0.6, 6 + r() * 34, 1.2); }
+    });
+    for (let i = 0; i < 16; i++) {
+      const x = r() * n, y = r() * n, w = 22 + r() * 44, h = 16 + r() * 30;
+      g.strokeStyle = 'rgba(26,2,4,.65)'; g.lineWidth = 1.5; g.strokeRect(x, y, w, h);
+      for (const [px, py] of [[4, 4], [w - 4, 4], [4, h - 4], [w - 4, h - 4]]) { g.fillStyle = 'rgba(214,204,196,.5)'; g.fillRect(x + px - 1, y + py - 1, 2.2, 2.2); }
+      streak(g, r, n, x + w / 2, y + h, 30 + r() * 80, 3 + r() * 8, [44, 6, 8], 0.16);
+    }
+    scratches(g, r, n, [226, 120, 104], 26, 16, 0.14);
+  }
+  // The badge: a comet with its head at the front, ivory with a gold heart, its tail combed out behind.
+  function decalComet(flip) {
+    return painted('comet-badge' + (flip ? 'f' : ''), 512, 256, (g, r, w, h) => {
+      g.clearRect(0, 0, w, h);
+      g.save();
+      if (flip) { g.translate(w, 0); g.scale(-1, 1); }
+      const hx = w * 0.8, hy = h * 0.4;
+      const plume = (y1, bow, thick, color) => {
+        g.beginPath(); g.moveTo(hx, hy - thick);
+        g.quadraticCurveTo(w * 0.42, hy - thick + bow, w * 0.02, y1);
+        g.quadraticCurveTo(w * 0.42, hy + thick + bow, hx, hy + thick);
+        g.closePath(); g.fillStyle = color; g.fill();
+      };
+      plume(h * 0.95, 42, 40, '#1a0a0a'); plume(h * 0.93, 40, 33, '#d9a441');
+      plume(h * 0.68, 16, 34, '#efe6d2'); plume(h * 0.42, -14, 26, '#efe6d2'); plume(h * 0.55, 2, 9, '#a80e14');
+      g.beginPath(); g.arc(hx, hy, h * 0.27, 0, TAU); g.fillStyle = '#1a0a0a'; g.fill();
+      g.beginPath(); g.arc(hx, hy, h * 0.235, 0, TAU); g.fillStyle = '#efe6d2'; g.fill();
+      g.beginPath();
+      for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU, q = h * (i % 2 ? 0.075 : i % 4 ? 0.15 : 0.21); g.lineTo(hx + Math.cos(a) * q, hy + Math.sin(a) * q); }
+      g.closePath(); g.fillStyle = '#b8141a'; g.fill();
+      g.beginPath(); g.arc(hx, hy, h * 0.055, 0, TAU); g.fillStyle = '#e6b657'; g.fill();
+      g.restore();
+      g.globalCompositeOperation = 'destination-out';
+      for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(0,0,0,${0.15 + r() * 0.5})`; g.fillRect(r() * w, r() * h, 1 + r() * 3, 1 + r() * 1.5); }
+      g.globalCompositeOperation = 'source-over';
+    });
+  }
+
+  function cometTemplate(kit, team) {
+    const THREE = kit.THREE, L = lib(kit), T = teamOf(team);
+    const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+    const paint = { map: L.tex('vm-comet', 1024, 1024, paintComet), roughness: 0.27, metalness: 0.32, envMapIntensity: 0.95 };
+    const skin = L.std('comet:skin', paint, false, 6), wingM = L.std('comet:wing', paint, true, 6);
+    const ivory = L.std('comet:ivory', { color: 0xe9dfc8, roughness: 0.34, metalness: 0.08, side: THREE.DoubleSide }, false);
+    const radome = L.flat(0x0d0e10, 0.34, 0.15), dark = L.metal('#3c3e40', 0.55, 0.6), steel = L.metal('#9a9c9e', 0.35, 0.8);
+    const edge = L.std('comet:edge', { map: L.tex('vm-metal-#c4c8cc', 128, 128, paintMetal('#c4c8cc')), roughness: 0.24, metalness: 0.92, envMapIntensity: 0.9 }, true, 0.8);
+    const scorched = L.metal('#8c7a68', 0.36, 0.88), nozzleM = L.metal('#7a7670', 0.34, 0.88), black = L.flat(0x070707, 0.95);
+    const glass = L.glass(0xa8741c, 0.5, 'comet'), frame = L.flat(0x1c1c1e, 0.45, 0.35);
+    // Scorched towards the engine, a touch of grime along the belly.
+    const dirt = (x, y, z, out) => {
+      const k = 1 - sstep(-4.4, -6.5, x) * 0.34 - sstep(1.35, 1.1, y) * 0.14;
+      out[0] = k; out[1] = k * 0.98; out[2] = k * 0.95;
+    };
+    // Titanium that has been hot: straw, then violet, then blue towards the nozzle.
+    const heat = (x, y, z, out) => {
+      const a = sstep(-5.3, -5.95, x), b = sstep(-5.9, -6.5, x), n = 0.94 + Math.sin(y * 9 + z * 7) * 0.06;
+      out[0] = lerp(lerp(1, 0.86, a), 0.5, b) * n; out[1] = lerp(lerp(0.96, 0.62, a), 0.5, b) * n; out[2] = lerp(lerp(0.88, 0.5, a), 0.72, b) * n;
+    };
+    const root = group(THREE, 'jet');
+    const air = new Part(kit), hotEnd = new Part(kit), edges = new Part(kit);
+
+    // ---- fuselage: black needle radome, lacquered barrel, bare metal round the engine ----
+    const xs = [7.7, 7.6, 7.4, 7.1, 6.75, 6.4, 6, 5.6, 5.2, 4.8, 4.4, 4.1, 3.8, 3.2, 2.6, 1.8, 1, 0, -1, -2, -3, -3.8, -4.5, -5.1, -5.45, -5.8, -6.15, -6.45];
+    const NS = 40;
+    const rings = xs.map((x) => { const f = curve(CMF, x); return section(x, CM.cy + f[4], f[0], f[1], f[2], f[3], NS); });
+    const iR = xs.indexOf(5.6), iE = xs.indexOf(-5.1);
+    air.add(loft(THREE, rings.slice(0, iR + 1), { caps: 'start', tile: 6 }), radome);
+    air.add(loft(THREE, rings.slice(iR, iE + 1), { tile: 6 }), skin);
+    hotEnd.add(loft(THREE, rings.slice(iE), { caps: 'end', tile: 1 }), scorched);
+    // Riveted straps where the bare section starts, and round its middle.
+    for (const x of [-5.12, -5.8]) {
+      const f = curve(CMF, x), ring = (dx) => section(x + dx, CM.cy + f[4], f[0] + 0.012, f[1] + 0.012, f[2] + 0.012, f[3], NS);
+      hotEnd.add(loft(THREE, [ring(0.05), ring(-0.05)], { tile: 1 }), edge);
+    }
+    air.add(cylX(THREE, 0.018, 0.008, 0.62, 8), steel, 7.98, CM.cy - 0.17, 0);
+    // The ivory flash: thin as a wire at the radome, broadening under the canopy, away into the intake.
+    for (const s of [-1, 1]) {
+      const strip = (a, b, x0, x1, w0, w1) => {
+        const rr = [];
+        for (let i = 0; i <= 12; i++) {
+          const k = i / 12, x = lerp(x0, x1, k), f = curve(CMF, x), mid = lerp(a, b, k), hw = lerp(w0, w1, k), e = 2 / f[3], ring = [];
+          for (let j = 0; j < 4; j++) {
+            const q = mid + (j / 1.5 - 1) * hw, c = Math.cos(q), sn = Math.sin(q);
+            ring.push([x, CM.cy + f[4] + ((sn > 0 ? f[0] : f[1]) + 0.006) * Math.sign(sn) * Math.pow(Math.abs(sn), e), s * (f[2] + 0.006) * Math.pow(Math.abs(c), e)]);
+          }
+          rr.push(ring);
+        }
+        return loft(THREE, rr, { open: true });
+      };
+      air.add(strip(0.12, 0.3, 5.58, 2.5, 0.05, 0.2), ivory);
+      air.add(strip(-0.1, -0.16, 5.58, 2.5, 0.03, 0.045), ivory);
+    }
+    // ---- shoulder intakes, long booms behind them that carry the fins ----
+    for (const s of [-1, 1]) {
+      const tr = (x, cz, top, bot, half, sq, rake, k) => {
+        const ring = section(x, 1.58, top * k, bot * k, half * k, sq, 24, s * cz);
+        if (rake) for (const p of ring) p[0] += rake * (p[1] - 1.58) / 0.4;
+        return ring;
+      };
+      const R = [
+        tr(2.0, 0.8, 0.4, 0.4, 0.3, 3.4, 0.42, 0.8), tr(2.34, 0.8, 0.4, 0.4, 0.3, 3.4, 0.42, 1), tr(2.24, 0.8, 0.42, 0.42, 0.32, 3.4, 0.4, 1),
+        tr(1.7, 0.81, 0.43, 0.42, 0.32, 3.2, 0.2, 1), tr(0.8, 0.8, 0.42, 0.42, 0.32, 3, 0, 1), tr(-0.6, 0.78, 0.4, 0.42, 0.31, 3, 0, 1),
+        tr(-1.9, 0.77, 0.35, 0.38, 0.28, 2.8, 0, 1), tr(-3.2, 0.76, 0.32, 0.3, 0.26, 2.6, 0, 1), tr(-4.6, 0.76, 0.29, 0.25, 0.23, 2.4, 0, 1),
+        tr(-5.9, 0.76, 0.24, 0.18, 0.17, 2.2, 0, 1), tr(-6.8, 0.76, 0.07, 0.06, 0.05, 2, 0, 1),
+      ];
+      air.add(loft(THREE, R, { tile: 6, caps: 'end' }), skin);
+      air.add(block(THREE, [R[0], R[0].map((p) => [p[0] - 0.03, p[1], p[2]])]), black);
+      // Bare lip round the mouth, the splitter plate standing off the fuselage.
+      const lip = tr(2.33, 0.8, 0.412, 0.412, 0.312, 3.4, 0.42, 1);
+      edges.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(lip.map((p) => new THREE.Vector3(p[0], p[1], p[2])), true), 72, 0.017, 6, true), edge);
+      air.add(extrudeZ(THREE, [[2.95, 2], [1.9, 2], [1.9, 1.2], [2.2, 1.2]], -0.012, 0.012, 0.004), skin, 0, 0, s * 0.5);
+      // Gills that bleed the boundary layer, raked with the mouth.
+      for (let i = 0; i < 6; i++) {
+        air.add(B(0.045, 0.3, 0.012), black, 0.62 - i * 0.13, 1.66, s * 1.121, 0, 0, -0.42);
+        air.add(B(0.012, 0.3, 0.02), edge, 0.655 - i * 0.13, 1.66, s * 1.123, 0, 0, -0.42);
+      }
+      // Fairing the canard turns on.
+      air.add(new THREE.SphereGeometry(1, 16, 10), skin, 1.8, 1.98, s * 0.98, 0, 0, 0, 1.0, 0.1, 0.12);
+
+      // ---- cranked delta ----
+      const st = (z, cut) => { const le = cmLE(z), ch = le - CM.te; return foil(le, ch, cmT(z), CM.wingY, s * z, 'z', 10, 0, cut ? (le - CM.hinge) / ch : 1); };
+      air.add(loft(THREE, [st(0.7, 0), st(1.04, 0), st(1.04, 1), st(CM.crank, 1), st(3.74, 1), st(3.74, 0), st(4.3, 0)], { caps: true }), wingM);
+      // Bare metal wrapped round the leading edge, with a dogtooth at the crank.
+      const strip = (z, d) => { const le = cmLE(z) + d, ch = le - CM.te; return foil(le, ch, cmT(z) * 1.07, CM.wingY, s * z, 'z', 5, 0, 0.13 / ch); };
+      edges.add(loft(THREE, [strip(1.1, 0.012), strip(CM.crank - 0.02, 0.012)], { caps: true }), edge);
+      edges.add(loft(THREE, [strip(CM.crank, 0.09), strip(4.3, 0.012)], { caps: true }), edge);
+      // Tip rail, static wicks, navigation light.
+      air.add(B(2.1, 0.07, 0.06), wingM, -2.6, CM.wingY, s * 4.33);
+      air.add(B(1.9, 0.03, 0.035), dark, -2.6, CM.wingY - 0.035, s * 4.36);
+      air.add(B(0.08, 0.03, 0.03), L.light(s < 0 ? 0xff2020 : 0x20ff40), -2.2, CM.wingY + 0.02, s * 4.25);
+      for (const z of [3.8, 4.0, 4.2]) air.rod([CM.te, CM.wingY, s * z], [CM.te - 0.17, CM.wingY, s * z], 0.004, dark, 5);
+      // Pylons.
+      for (const [z, len, bomb] of [[1.75, 1.7, true], [2.75, 1.5, false]]) {
+        const le = cmLE(z) - 0.15, y0 = CM.wingY - 0.05, y1 = CM.wingY - (bomb ? 0.34 : 0.3), mx = le - len / 2;
+        air.add(loft(THREE, [foil(le, len, 0.09, y0, s * z, 'y', 6), foil(le - 0.05, len - 0.1, 0.09, y1, s * z, 'y', 6)], { caps: true }), wingM);
+        if (!bomb) air.add(B(1.3, 0.04, 0.05), dark, mx, y1 - 0.02, s * z);
+        else for (const dx of [-0.35, 0.35]) for (const o of [-0.09, 0.09]) air.rod([mx + dx, y1, s * z], [mx + dx * 0.9, y1 - 0.08, s * z + o], 0.012, dark);
+      }
+      // Insignia over and under, a pair of ivory bars across the outer wing, NO STEP by the root.
+      const rz = 3.1, ch = cmLE(rz) - CM.te, rx = cmLE(rz) - ch * 0.42, ry = foilT(cmT(rz), ch, 0.42) + 0.007;
+      const rm = L.decal('roundel' + team, decalRoundel(team, false));
+      air.decal(rm, 0.74, 0.74, rx, CM.wingY + ry, s * rz, 'y');
+      air.decal(rm, 0.74, 0.74, rx, CM.wingY - ry, s * rz, '-y');
+      const band = (z, w, up) => {
+        const row = (zz) => { const le = cmLE(zz), c = le - CM.te, u1 = (le - CM.hinge) / c - 0.01, pts = []; for (let i = 0; i <= 8; i++) { const u = lerp(0.14 / c, u1, i / 8); pts.push([le - u * c, CM.wingY + up * (foilT(cmT(zz), c, u) + 0.004), s * zz]); } return pts; };
+        return loft(THREE, [row(z), row(z + w)], { open: true });
+      };
+      for (const up of [-1, 1]) { air.add(band(3.56, 0.1, up), ivory); air.add(band(3.7, 0.035, up), ivory); }
+      const nx = -0.4, nz = 1.6, nc = cmLE(nz) - CM.te, ny = foilT(cmT(nz), nc, (cmLE(nz) - nx) / nc) + 0.007;
+      air.decal(L.decal('comet-nostep', decalText('NO STEP', 'rgba(239,230,210,.85)', 256, 48, { bridges: false, wear: 40, size: 0.7 })), 0.6, 0.11, nx, CM.wingY + ny, s * nz, 'y', s < 0 ? Math.PI / 2 : -Math.PI / 2);
+      // Rescue arrow, ejection warning, formation strip.
+      air.decal(L.decal('rescue', decalRescue()), 0.5, 0.125, 4.0, 1.99, s * 0.515, s > 0 ? 'z' : '-z');
+      air.decal(L.decal('warn', decalWarning()), 0.16, 0.16, 3.5, 2.0, s * 0.555, s > 0 ? 'z' : '-z');
+      air.add(B(0.5, 0.045, 0.012), L.light(0x6a8a50), -0.9, 1.72, s * 1.092);
+      // Ventral strakes under the engine.
+      air.add(extrudeZ(THREE, [[-3.9, 0], [-5.7, 0], [-5.8, -0.4], [-5.2, -0.44]], -0.02, 0.02, 0.008), wingM, 0, 1.31, s * 0.42, -s * 0.4, 0, 0);
+    }
+    // Cannon port on the left shoulder and its gas vents; infrared ball ahead of the windscreen; aerials, spine vents.
+    air.add(B(0.4, 0.06, 0.08), black, 2.4, 2.02, -0.6, 0, 0.1, 0);
+    for (let i = 0; i < 4; i++) air.add(B(0.1, 0.012, 0.03), black, 1.96 - i * 0.14, 2.18, -0.52, -0.7, 0, 0);
+    const irY = CM.cy + curve(CMF, 5.05)[4] + curve(CMF, 5.05)[0];
+    air.add(new THREE.CylinderGeometry(0.1, 0.12, 0.08, 16), dark, 5.05, irY, 0.1);
+    air.add(new THREE.SphereGeometry(0.085, 16, 12), L.lens(0x5a1810), 5.05, irY + 0.06, 0.1);
+    air.add(B(0.18, 0.14, 0.018), dark, 5.0, 1.24, 0, 0, 0, 0.4);
+    air.add(B(0.2, 0.16, 0.018), dark, -3.5, 2.42, 0, 0, 0, -0.4);
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) air.add(B(0.14, 0.012, 0.05), black, -3.9 - i * 0.2, 2.385, s * 0.2);
+    jetCockpit(kit, air, frame, dark);
+    // Windscreen and its arch; behind the canopy the spine fairs away in paint.
+    const CN = 22;
+    const tube = (pts, r, seg) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p[0], p[1], p[2]))), seg || 20, r, 5, false);
+    air.add(loft(THREE, [4.75, 4.6, 4.4, 4.2, 4.0].map((x) => cmRing(x, CN)), { open: true }), glass);
+    air.add(tube(cmRing(4.0, 12, 1.02), 0.022), frame);
+    air.add(loft(THREE, [1.92, 1.6, 1.3, 1, 0.65, 0.3, -0.05, -0.4, -0.75, -1.1].map((x) => cmRing(x, CN)), { open: true, tile: 6 }), skin);
+    bake(air, root, dirt);
+    bake(hotEnd, root, heat);
+
+    // ---- canopy, hinged at the back ----
+    const cx0 = 1.9, cy0 = CM.cy + curve(CMF, cx0)[4] + curve(CMF, cx0)[0] - 0.05;
+    const canopy = group(THREE, 'canopy', cx0, cy0, 0); root.add(canopy);
+    const cp = new Part(kit), off = (pts) => pts.map((p) => [p[0] - cx0, p[1] - cy0, p[2]]);
+    const cX = [3.99, 3.6, 3.2, 2.8, 2.4, 2.15, 1.92];
+    cp.add(loft(THREE, cX.map((x) => off(cmRing(x, CN, 1.01))), { open: true }), glass);
+    cp.add(tube(off(cmRing(3.97, 12, 1.035)), 0.016), frame); cp.add(tube(off(cmRing(1.95, 12, 1.03)), 0.02), frame);
+    for (const i of [0, 1]) cp.add(tube(off(cX.map((x) => cmRing(x, 2, 1.02)[i])), 0.016), frame);
+    bake(cp, canopy, null, [cx0, cy0, 0]);
+    jetPilot(kit, root, L.flat(hexNum(T.main), 0.5, 0.1), dark);
+
+    // ---- control surfaces: elevons, all-moving canards, twin fins with a rudder each ----
+    for (const [s, side] of [[-1, 'L'], [1, 'R']]) {
+      for (const [name, z0, z1] of [['flap', 1.08, 2.36], ['ail', 2.42, 3.72]]) {
+        const g = group(THREE, name + side, CM.hinge, CM.wingY, 0); root.add(g);
+        const c = new Part(kit);
+        const st = (z) => { const le = cmLE(z), ch = le - CM.te; return foil(le - CM.hinge, ch, cmT(z), 0, s * z, 'z', 6, (le - CM.hinge) / ch, 1); };
+        c.add(loft(THREE, [st(z0), st(z1)], { caps: true }), wingM);
+        for (const k of [0.2, 0.8]) c.add(B(0.3, 0.05, 0.05), wingM, 0.02, -0.05, s * lerp(z0, z1, k));
+        bake(c, g, dirt, [CM.hinge, CM.wingY, 0]);
+      }
+      const cg = group(THREE, 'tail' + side, 1.8, 2.03, s * 1.06); root.add(cg);
+      const c = new Part(kit), ce = (z) => lerp(0.95, -0.5, z / 1.5), cc = (z) => lerp(1.6, 0.5, z / 1.5);
+      const cst = (z) => foil(ce(z), cc(z), 0.042, z * 0.16, s * z, 'z', 8);
+      c.add(loft(THREE, [cst(-0.04), cst(0.7), cst(1.5)], { caps: true }), wingM);
+      const cl = (z) => foil(ce(z) + 0.01, cc(z), 0.047, z * 0.16, s * z, 'z', 5, 0, 0.09 / cc(z));
+      c.add(loft(THREE, [cl(0), cl(1.5)], { caps: true }), edge);
+      bake(c, cg, dirt, [1.8, 2.03, s * 1.06]);
+
+      const fin = group(THREE, 'fin' + side, 0, CM.finY, s * CM.finZ); fin.rotation.x = s * CM.cant; root.add(fin);
+      const F = new Part(kit);
+      const fst = (y, cut) => { const le = cmFinLE(y), ch = le - cmFinTE(y); return foil(le, ch, 0.042, y, 0, 'y', 10, 0, cut ? (le - CM.finHinge) / ch : 1); };
+      F.add(loft(THREE, [fst(0, 0), fst(CM.rud0, 0), fst(CM.rud0, 1), fst(CM.rud1, 1), fst(CM.rud1, 0), fst(CM.finH, 0)], { caps: true }), wingM);
+      const fl = (y) => { const le = cmFinLE(y) + 0.01, ch = le - cmFinTE(y); return foil(le, ch, 0.046, y, 0, 'y', 5, 0, 0.1 / ch); };
+      F.add(loft(THREE, [fl(0.15), fl(CM.finH)], { caps: true }), edge);
+      F.add(cylX(THREE, 0.05, 0.022, 1.15, 10), radome, -5.95, CM.finH, 0);
+      F.add(B(0.05, 0.03, 0.03), L.light(0xffffff), -6.55, CM.finH, 0);
+      // The badge outside and in, the serial under it, the side's band at the tip.
+      const hAt = (y, u) => foilT(0.042, cmFinLE(y) - cmFinTE(y), u) + 0.006, xAt = (y, u) => cmFinLE(y) - u * (cmFinLE(y) - cmFinTE(y));
+      for (const o of [-1, 1]) {
+        const face = o > 0 ? 'z' : '-z';
+        F.decal(L.decal('comet-badge' + (o > 0 ? '' : 'f'), decalComet(o < 0)), 1.1, 0.55, -5.1, 1.2, o * hAt(1.2, 0.4), face);
+        F.decal(L.decal('comet-serial' + team, decalText(team ? 'RC-2' : 'RC-1', '#efe6d2', 256, 96, { bridges: false, wear: 80 })), 0.56, 0.21, -4.95, 0.68, o * hAt(0.68, 0.4), face);
+        F.decal(L.decal('jband' + team, decalBand(team, 256, 64)), (cmFinLE(2.2) - cmFinTE(2.2)) * 0.6, 0.17, xAt(2.2, 0.55), 2.2, o * hAt(2.2, 0.35), face);
+      }
+      bake(F, fin, (x, y, z, out) => { const k = 1 - sstep(0.7, 0, y) * 0.22; out[0] = k; out[1] = k * 0.97; out[2] = k * 0.95; });
+      const rud = group(THREE, 'rudder' + side, CM.finHinge, CM.rud0, 0); fin.add(rud);
+      const rp = new Part(kit);
+      const rst = (y) => { const le = cmFinLE(y), ch = le - cmFinTE(y); return foil(le - CM.finHinge, ch, 0.042, y - CM.rud0, 0, 'y', 6, (le - CM.finHinge) / ch, 1); };
+      rp.add(loft(THREE, [rst(CM.rud0 + 0.02), rst(CM.rud1 - 0.02)], { caps: true }), wingM);
+      bake(rp, rud, null, [CM.finHinge, CM.rud0, 0]);
+    }
+    // Dorsal speed brake.
+    const abx = -1.35, f0 = curve(CMF, abx), aby = CM.cy + f0[4] + f0[0];
+    const ab = group(THREE, 'airbrake', abx, aby, 0); root.add(ab);
+    const abp = new Part(kit);
+    const abRing = (x) => {
+      const f = curve(CMF, x), e = 2 / f[3], pts = [];
+      for (let i = 0; i <= 8; i++) { const a = lerp(0.36, Math.PI - 0.36, i / 8), c = Math.cos(a); pts.push([x - abx, CM.cy + f[4] + (f[0] + 0.022) * Math.pow(Math.sin(a), e) - aby, f[2] * 0.98 * Math.sign(c) * Math.pow(Math.abs(c), e)]); }
+      for (let i = 8; i >= 0; i--) { const q = pts[i]; pts.push([q[0], q[1] - 0.03, q[2] * 0.97]); }
+      return pts;
+    };
+    abp.add(loft(THREE, [abRing(abx), abRing(-2.1), abRing(-2.9)], { caps: true, flat: true, tile: 6 }), skin);
+    abp.add(B(0.6, 0.25, 0.03), dark, -0.7, -0.12, 0);
+    bake(abp, ab, dirt, [abx, aby, 0]);
+    // The leading edges on their own, so the Thunderclap can heat them.
+    bake(edges, root, null)[0].name = 'hot';
+
+    jetNozzle(kit, root, nozzleM, black, dark, CM.q);
+    jetGear(kit, root, { camo: wingM, dark, black, dirt });
+    // ---- stores ----
+    const mx = cmLE(2.75) - 0.15 - 0.75, bx = cmLE(1.75) - 0.15 - 0.85;
+    jetStores(kit, root, team, [[mx, CM.wingY - 0.4, -2.75], [mx, CM.wingY - 0.4, 2.75], [-2.3, CM.wingY - 0.02, -4.43], [-2.3, CM.wingY - 0.02, 4.43]], [[bx, CM.wingY - 0.495, -1.75], [bx, CM.wingY - 0.495, 1.75]]);
+    jetBurner(kit, root, CM.q, [-4.9, 2.42, 0]);
+
+    // ---- anchors ----
+    root.add(group(THREE, 'gun', 2.62, 2.03, -0.6));
+    const noz = group(THREE, 'nozzle', JT.nozzleX - 0.55, JT.cy + 0.04, 0); noz.rotation.y = Math.PI; root.add(noz);
+    root.add(group(THREE, 'cockpit', 3.06, 2.66, 0));
+    root.add(group(THREE, 'tipL', -3.0, CM.wingY, -4.45), group(THREE, 'tipR', -3.0, CM.wingY, 4.45));
+    root.add(group(THREE, 'chase', -18, 5, 0));
+    return root;
+  }
+
   function jet(kit, team, livery) {
     team = team ? 1 : 0;
-    const inst = instance(template(kit, 'jet' + team + (livery || ''), () => jetTemplate(kit, team, livery)));
+    const inst = instance(template(kit, 'jet' + team + (livery || ''), () => (livery === 'comet' ? cometTemplate(kit, team) : jetTemplate(kit, team, livery))));
     const N = inst.named, root = inst.root;
     const burner = N.burner;
     ownMaterial(burner);
     const heat = N.heat; heat.material = heat.material.clone();
+    // The Red Comet's own: canards for a tail (they work the other way round), two rudders, edges that glow in the burst.
+    const canard = livery === 'comet', rudders = canard ? [N.rudderL, N.rudderR] : [N.rudder], hot = N.hot ? N.hot.material : null;
     const pl = { cones: burner.children.filter((c) => c.isMesh && c.name !== 'diamond'), sprite: burner.children.find((c) => c.isSprite) };
     const diamonds = burner.children.filter((c) => c.name === 'diamond');
     const petals = []; root.traverse((o) => { if (o.isMesh && o.morphTargetInfluences && /^petals/.test(o.name)) petals.push(o); });
@@ -1985,8 +2355,12 @@
       const ail = clamp(state.aileron || 0, -1, 1), elev = clamp(state.elevator || 0, -1, 1), rud = clamp(state.rudder || 0, -1, 1), flaps = clamp(state.flaps || 0, 0, 1);
       N.ailL.rotation.z = ail * 0.38; N.ailR.rotation.z = -ail * 0.38;
       N.flapL.rotation.z = flaps * 0.6 + ail * 0.12; N.flapR.rotation.z = flaps * 0.6 - ail * 0.12;
-      N.tailL.rotation.z = -(elev - ail * 0.35) * 0.3; N.tailR.rotation.z = -(elev + ail * 0.35) * 0.3;
-      N.rudder.rotation.y = -rud * 0.42;
+      if (canard) {
+        N.tailL.rotation.z = (elev + ail * 0.35) * 0.38; N.tailR.rotation.z = (elev - ail * 0.35) * 0.38;
+        // With no tailplane the whole trailing edge helps to pitch it.
+        for (const c of [N.flapL, N.flapR, N.ailL, N.ailR]) c.rotation.z -= elev * 0.22;
+      } else { N.tailL.rotation.z = -(elev - ail * 0.35) * 0.3; N.tailR.rotation.z = -(elev + ail * 0.35) * 0.3; }
+      for (const r of rudders) r.rotation.y = -rud * 0.42;
       N.airbrake.rotation.z = -clamp(state.airbrake || 0, 0, 1) * 0.95;
       N.canopy.rotation.z = clamp(state.canopy || 0, 0, 1) * 0.8;
       N.canopy.visible = !dead;
@@ -1999,7 +2373,13 @@
       const thr = dead ? 0 : clamp(state.throttle || 0, 0, 1), ab = dead ? 0 : clamp(state.burner || 0, 0, 1);
       const open = clamp(thr * 0.25 + ab * 0.75, 0, 1);
       for (const p of petals) p.morphTargetInfluences[0] = open;
-      drivePlume(pl, ab, t, st.seed);
+      const boom = dead ? 0 : clamp(state.boom || 0, 0, 1);
+      if (canard) {
+        // In the burst the flame runs out to twice its length, and the leading edges go a dull red.
+        burner.scale.set(1 + boom * 1.1, 1 + boom * 0.22, 1 + boom * 0.22);
+        hot.emissive.setRGB(boom * boom * 1.3, boom * boom * 0.2, boom * boom * 0.04);
+      }
+      drivePlume(pl, Math.max(ab, boom), t, st.seed);
       for (const d of diamonds) {
         d.visible = ab > 0.05;
         if (d.visible) { const k = d.userData.k; d.material.opacity = ab * (0.75 + Math.sin(t * 90 + k * 1.7 + st.seed) * 0.2) * (1 - k * 0.14); d.scale.setScalar(0.85 + 0.15 * ab + Math.sin(t * 50 + k) * 0.04); }

@@ -2,7 +2,7 @@
 // first it trembles and sheds roof slates, then the machines vent scalding steam and runaway
 // handcars come down the lines, then the crane hooks start to swing, the crates start hopping
 // after you, the barrels waddle towards you, and the turntable turns faster and further.
-// Host-side only (the guest draws the state it is sent). No DOM: runs headless.
+// Host-side only (the guest draws the state it is sent, carried on from the newest report: hazardsCarry). No DOM: runs headless.
 (function (RH) {
   'use strict';
 
@@ -405,14 +405,14 @@
   };
 
   // ---- on the wire: only the moving parts ----
-  const r2 = (v) => Math.round(v * 100) / 100;
+  const r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
   P.hazardsPack = function () {
     const hz = this.hz;
     if (!hz) return null;
     return [hz.stage, r2(hz.tremor), r2(hz.tremorK),
       hz.slates.map((s) => [r2(s.x), r2(s.y), r2(s.t), r2(s.T), r2(s.spin)]),
       hz.carts.map((c) => [c.run, r2(c.s), r2(c.v), c.state, r2(c.t)]),
-      hz.hooks.map((h) => [r2(h.phi), r2(h.amp * 1000) / 1000, r2(h.psi), r2(h.low || 0)]),
+      hz.hooks.map((h) => [r3(h.phi), r2(h.amp * 1000) / 1000, r3(h.psi), r2(h.low || 0)]),
       hz.vents.map((v) => [v.state, r2(v.t)]),
       this.crates.map((o) => [r2(o.x), r2(o.y), r2(o.a || 0), r2(o.hopT || 0)]),
       this.barrels.map((o) => [r2(o.x), r2(o.y), r2(o.wad || 0), o.walk ? 1 : 0])];
@@ -422,13 +422,15 @@
     const hz = this.hz || this.hazardsInit();
     hz.heat = heatAt(this.time);
     [hz.stage, hz.tremor, hz.tremorK] = s;
-    hz.slates = s[3].map((a) => ({ x: a[0], y: a[1], t: a[2], T: a[3], spin: a[4] }));
+    // What runs by itself also keeps its reported value (t0, s0, phi0, ...), for hazardsCarry.
+    hz.tremor0 = hz.tremor;
+    hz.slates = s[3].map((a) => ({ x: a[0], y: a[1], t: a[2], t0: a[2], T: a[3], spin: a[4] }));
     hz.carts = s[4].map((a) => {
       const run = hz.runs[a[0]] || hz.runs[0];
-      return { run: a[0], s: a[1], v: a[2], state: a[3], t: a[4], x: run.x + run.ux * a[1], y: run.y + run.uy * a[1], ux: run.ux, uy: run.uy };
+      return { run: a[0], s: a[1], s0: a[1], v: a[2], state: a[3], t: a[4], x: run.x + run.ux * a[1], y: run.y + run.uy * a[1], ux: run.ux, uy: run.uy };
     });
-    s[5].forEach((a, i) => { const h = hz.hooks[i]; if (h) { h.phi = a[0]; h.amp = a[1]; h.psi = a[2]; h.low = a[3]; } });
-    s[6].forEach((a, i) => { const v = hz.vents[i]; if (v) { v.state = a[0]; v.t = a[1]; } });
+    s[5].forEach((a, i) => { const h = hz.hooks[i]; if (h) { h.phi = h.phi0 = a[0]; h.amp = a[1]; h.psi = h.psi0 = a[2]; h.low = a[3]; } });
+    s[6].forEach((a, i) => { const v = hz.vents[i]; if (v) { v.state = a[0]; v.t = v.t0 = a[1]; } });
     s[7].forEach((a, i) => {
       const o = this.crates[i];
       if (!o) return;
@@ -441,6 +443,27 @@
       if (o.x !== a[0] || o.y !== a[1]) { o.x = a[0]; o.y = a[1]; o.bbox = RH.bboxOf(o); }
       o.wad = a[2]; o.walk = a[3];
     });
+  };
+
+  // Guest: late seconds after the newest report. Swings, runs and timers need no second report to go on smoothly.
+  // (Crates and barrels do: src/networld.js moves them between two.)
+  P.hazardsCarry = function (late) {
+    const hz = this.hz;
+    if (!hz || hz.tremor0 === undefined) return;
+    hz.tremor = Math.max(0, hz.tremor0 - late);
+    for (const s of hz.slates) s.t = Math.max(0, s.t0 - late);
+    for (const v of hz.vents) if (v.state) v.t = Math.max(0, v.t0 - late);
+    for (const c of hz.carts) {
+      if (c.state !== 2) continue;
+      const run = hz.runs[c.run] || hz.runs[0];
+      c.s = Math.min(run.len, c.s0 + c.v * late);
+      c.x = run.x + run.ux * c.s; c.y = run.y + run.uy * c.s;
+    }
+    for (const h of hz.hooks) {
+      if (h.phi0 === undefined) continue;
+      h.phi = h.phi0 + Math.sqrt(HOOK_G / h.L) * late;
+      if (!h.deck) h.psi = h.psi0 + late * (0.12 + 0.25 * hz.heat);
+    }
   };
 
   Object.assign(RH, { hazardHeat: heatAt, hookBob, HAZARD_NAMES: NAMES, HAZARD_NEED: NEED, HAZARD_STAGES: STAGES, HAZARD_START: START, SLATE_R, CART_HALF, CART_WIDE, HOP_TIME });

@@ -20,6 +20,215 @@
     drone: { fov: 74, zoomFov: 22 },
   };
 
+  // ---- The Red Comet's Thunderclap ---------------------------------------------------------------
+  // Shared by the shaders below: smooth 3D value noise and a few octaves of it.
+  const NOISE = `
+    float h3(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+    float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(mix(h3(i), h3(i + vec3(1.0,0.0,0.0)), f.x), mix(h3(i + vec3(0.0,1.0,0.0)), h3(i + vec3(1.0,1.0,0.0)), f.x), f.y),
+        mix(mix(h3(i + vec3(0.0,0.0,1.0)), h3(i + vec3(1.0,0.0,1.0)), f.x), mix(h3(i + vec3(0.0,1.0,1.0)), h3(i + vec3(1.0,1.0,1.0)), f.x), f.y), f.z); }
+    float fbm3(vec3 p){ return n3(p) * 0.55 + n3(p * 2.1 + 7.3) * 0.3 + n3(p * 4.3 + 1.9) * 0.15; }
+  `;
+  // The turned shapes' vertex shader: v runs along the profile from its first point to its last.
+  const TURNED = `
+    varying vec2 vUv; varying vec3 vN; varying vec3 vW;
+    void main(){ vUv = uv; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }
+  `;
+  const RIB = 130; // points along the ribbon
+
+  // One of these per Red Comet, built with the world and idle until the burst: the vapour cone round the fuselage,
+  // the shock front off its nose, the ring where it broke, and the burning ribbon out of the tail.
+  class CometFx {
+    constructor(THREE, scene, sunDir) {
+      this.THREE = THREE;
+      this.on = 0; this.time = 0; this.ringT = 9; this.n = 0; this.gap = 0;
+      const sun = { value: sunDir || new THREE.Vector3(-0.6, 0.5, 0.4).normalize() };
+      const mesh = (geo, uniforms, frag, order) => {
+        const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: Object.assign({ uT: { value: 0 }, uK: { value: 0 }, uSun: sun }, uniforms), vertexShader: TURNED,
+          fragmentShader: `uniform float uT; uniform float uK; uniform vec3 uSun; varying vec2 vUv; varying vec3 vN; varying vec3 vW; ${NOISE} void main(){ ${frag}
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }`, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+        m.visible = false; m.frustumCulled = false; m.renderOrder = order;
+        scene.add(m);
+        return m;
+      };
+      // A profile of [distance forward, radius] turned round the line of flight (+X), its first point at uv.y 0.
+      const turned = (pts, seg) => { const g = new THREE.LatheGeometry(pts.map(([x, r]) => new THREE.Vector2(r, x)), seg); g.rotateZ(-Math.PI / 2); return g; };
+
+      // The cloud that snaps round it: tight behind the cockpit, flaring back over the wings to a torn rim.
+      const cone = [];
+      for (let i = 0; i <= 18; i++) { const k = i / 18; cone.push([2.4 - 5.9 * k, 1.3 + 4.9 * Math.pow(k, 0.6)]); }
+      this.cone = mesh(turned(cone, 56), {}, `
+        float a = vUv.x * 6.2832, v = vUv.y;
+        float n = fbm3(vec3(cos(a) * 2.6, sin(a) * 2.6, v * 3.0 + uT * 11.0));
+        float rim = 1.0 - smoothstep(0.62, 0.98, v + (n - 0.5) * 0.55);
+        float d = smoothstep(0.0, 0.1, v) * rim * (0.3 + 0.9 * n);
+        vec3 V = normalize(cameraPosition - vW);
+        float skim = max(0.0, 1.0 - abs(dot(normalize(vN), V)));
+        d *= 0.42 + 0.85 * skim * skim;
+        d = clamp(d * uK, 0.0, 0.8);
+        if (d < 0.008) discard;
+        float lit = 0.5 - 0.5 * dot(normalize(vN), uSun); // (this profile runs backwards, so its normals point in)
+        vec3 c = mix(vec3(0.46, 0.54, 0.66), vec3(1.5, 1.38, 1.2), lit * (0.55 + 0.6 * n));
+        // The burner's light in the back of it.
+        c += vec3(0.75, 0.16, 0.05) * smoothstep(0.45, 1.0, v) * 0.5;
+        gl_FragColor = vec4(c, d);`, 7);
+
+      // The shock front: a taut skin of squeezed air from the nose back past the wingtips, seen mostly where it is edge on.
+      this.front = mesh(turned([[7.6, 0.08], [4, 2.3], [-2, 6.1], [-9, 10.6], [-17, 15.8]], 72), {}, `
+        float a = vUv.x * 6.2832, v = vUv.y;
+        vec3 V = normalize(cameraPosition - vW);
+        float skim = max(0.0, 1.0 - abs(dot(normalize(vN), V)));
+        float n = n3(vec3(cos(a) * 9.0, sin(a) * 9.0, v * 2.5 + uT * 16.0));
+        // It runs back off the nose as the barrier breaks (uK 0..1), and thins out towards the tail end.
+        float reach = 1.0 - smoothstep(uK * 1.1 - 0.12, uK * 1.1, v);
+        float d = (0.05 + 0.6 * pow(skim, 4.0)) * (0.55 + 0.6 * n) * reach * pow(max(0.0, 1.0 - v), 0.7);
+        d += 0.35 * (1.0 - smoothstep(0.0, 0.07, v)) * reach * (0.5 + n * 0.5);
+        d = clamp(d * smoothstep(0.0, 0.2, uK), 0.0, 0.75);
+        if (d < 0.006) discard;
+        gl_FragColor = vec4(mix(vec3(0.74, 0.84, 0.98), vec3(1.35, 1.25, 1.1), skim * 0.6), d);`, 8);
+
+      // The ring that bursts outwards where it went through: a rolled collar of cloud, grown by the mesh's own scale.
+      const ring = [];
+      for (let i = 0; i <= 14; i++) { const q = (i / 14) * TAU; ring.push([Math.sin(q) * 0.075, 1 + Math.cos(q) * 0.13]); }
+      this.ring = mesh(turned(ring, 96), {}, `
+        float a = vUv.x * 6.2832, b = vUv.y * 6.2832;
+        float n = fbm3(vec3(cos(a) * 7.0 + cos(b) * 0.7, sin(a) * 7.0 + sin(b) * 0.7, uT * 1.6));
+        float skim = 1.0 - abs(dot(normalize(vN), normalize(cameraPosition - vW)));
+        // It wears through from the thin places first (uK 0..1 over its life).
+        float d = smoothstep(uK * 0.75, uK * 0.75 + 0.35, n) * pow(1.0 - uK, 0.8) * (0.85 - 0.55 * skim);
+        if (d < 0.008) discard;
+        float lit = 0.5 + 0.5 * dot(normalize(vN), uSun);
+        gl_FragColor = vec4(mix(vec3(0.5, 0.56, 0.66), vec3(1.5, 1.36, 1.16), lit), d);`, 6);
+
+      // The ribbon: a strip that always turns its flat to the eye, white-hot at the nozzle, crimson, then red smoke.
+      const pos = new Float32Array(RIB * 6), dir = new Float32Array(RIB * 6), side = new Float32Array(RIB * 2), born = new Float32Array(RIB * 2), idx = [];
+      for (let i = 0; i < RIB; i++) {
+        side[i * 2] = -1; side[i * 2 + 1] = 1;
+        if (i) { const o = i * 2; idx.push(o - 2, o - 1, o, o - 1, o + 1, o); }
+      }
+      const geo = new THREE.BufferGeometry();
+      const at = (name, arr, size, live) => { const b = new THREE.BufferAttribute(arr, size); if (live) b.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(name, b); return b; };
+      this.pos = at('position', pos, 3, true); this.dir = at('aDir', dir, 3, true); this.born = at('aBorn', born, 1, true);
+      at('aSide', side, 1, false);
+      geo.setIndex(idx);
+      geo.setDrawRange(0, 0);
+      this.ribbon = new THREE.Mesh(geo, new THREE.ShaderMaterial({
+        uniforms: { uT: { value: 0 }, uLife: { value: 1.9 } },
+        vertexShader: `
+          attribute vec3 aDir; attribute float aSide; attribute float aBorn; uniform float uT; uniform float uLife;
+          varying float vS; varying float vK; varying float vB;
+          void main(){
+            float age = max(0.0, uT - aBorn);
+            vK = clamp(age / uLife, 0.0, 1.0); vS = aSide; vB = aBorn;
+            vec3 w = position; w.y += age * 0.5;
+            vec3 s = cross(aDir, cameraPosition - w);
+            float l = length(s);
+            s = l > 0.0001 ? s / l : vec3(0.0, 1.0, 0.0);
+            w += s * aSide * mix(0.6, 2.9, sqrt(vK));
+            gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
+          }`,
+        fragmentShader: `
+          uniform float uT; varying float vS; varying float vK; varying float vB; ${NOISE}
+          void main(){
+            float d = abs(vS);
+            float n = fbm3(vec3(vS * 1.6, vB * 26.0, uT * 1.7));
+            float body = 1.0 - smoothstep(0.3, 1.0, d + (n - 0.45) * (0.5 + 1.1 * vK));
+            float heat = pow(1.0 - vK, 3.5);
+            float core = exp(-d * d * 9.0);
+            // Light it gives off, and the smoke that is left hanging: added and laid over in one go (premultiplied).
+            vec3 fire = mix(vec3(1.7, 0.2, 0.05), vec3(4.6, 2.7, 1.3), core * heat) * body * heat;
+            float smoke = body * (1.0 - heat * 0.75) * pow(1.0 - vK, 1.1) * 0.72;
+            vec3 c = fire + mix(vec3(0.34, 0.035, 0.03), vec3(0.62, 0.16, 0.12), n) * smoke;
+            if (smoke < 0.004 && heat * body < 0.01) discard;
+            // Graded as a plain colour, then laid down by how much of it there is, or its thin edges would glow.
+            float much = clamp(max(smoke, body * heat), 0.01, 1.0);
+            gl_FragColor = vec4(c / much, smoke);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+            gl_FragColor.rgb *= much;
+          }`,
+        transparent: true, depthWrite: false, side: THREE.DoubleSide, premultipliedAlpha: true,
+      }));
+      this.ribbon.visible = false; this.ribbon.frustumCulled = false; this.ribbon.renderOrder = 4;
+      scene.add(this.ribbon);
+      this.last = new THREE.Vector3();
+      this.axis = new THREE.Vector3(1, 0, 0);
+      this.vec = new THREE.Vector3();
+    }
+
+    // The machine is back on its pad, or gone: nothing of it left in the air at once.
+    clear() { this.on = 0; this.k = 0; this.n = 0; this.ringT = 9; for (const m of [this.cone, this.front, this.ring, this.ribbon]) m.visible = false; }
+
+    // The barrier breaks at (x, y, z), going along (dx, dy, dz): scene metres and a unit vector.
+    burst(x, y, z, dx, dy, dz) {
+      this.ringT = 0;
+      this.ring.position.set(x, y, z);
+      this.ring.quaternion.setFromUnitVectors(this.axis, this.vec.set(dx, dy, dz).normalize());
+    }
+
+    // burning: the burst is running; sonic: and it is through the barrier. tail: the nozzle, F: its nose, both in the scene.
+    step(root, tail, F, burning, sonic, dt) {
+      this.time += dt;
+      const t = this.time;
+      this.k = (this.k || 0) + ((sonic ? 1 : 0) - (this.k || 0)) * (1 - Math.exp(-dt * (sonic ? 16 : 5)));
+      const show = this.k > 0.015;
+      for (const m of [this.cone, this.front]) {
+        m.visible = show;
+        if (!show) continue;
+        m.position.copy(root.position); m.quaternion.copy(root.quaternion);
+        // The model's middle line sits 1.7 m above its origin.
+        m.translateY(1.72);
+        m.material.uniforms.uT.value = t;
+      }
+      // The cloud flickers as it holds on; the front is steady.
+      this.cone.material.uniforms.uK.value = this.k * (0.86 + 0.14 * Math.sin(t * 41) * Math.sin(t * 23));
+      this.front.material.uniforms.uK.value = this.k;
+
+      this.ringT += dt;
+      const rk = this.ringT / 0.95;
+      this.ring.visible = rk < 1;
+      if (rk < 1) {
+        this.ring.scale.setScalar(3 + 27 * (1 - Math.pow(1 - rk, 2.6)));
+        this.ring.material.uniforms.uK.value = rk;
+        this.ring.material.uniforms.uT.value = t;
+      }
+
+      // The ribbon: point 0 rides on the nozzle; every couple of metres it is left behind and the rest move down one.
+      const P = this.pos.array, D = this.dir.array, B = this.born.array;
+      if (burning) {
+        if (!this.on) { this.n = 0; this.last.copy(tail); }
+        if (this.n === 0 || tail.distanceToSquared(this.last) > 4) {
+          P.copyWithin(6, 0, RIB * 6 - 6); D.copyWithin(6, 0, RIB * 6 - 6); B.copyWithin(2, 0, RIB * 2 - 2);
+          this.n = Math.min(RIB, this.n === 0 ? 2 : this.n + 1);
+          if (this.n === 2) this.put(1, tail, F, t);
+          this.last.copy(tail);
+        }
+        this.put(0, tail, F, t);
+      }
+      this.on = burning ? 1 : 0;
+      while (this.n > 0 && t - B[this.n * 2 - 1] > this.ribbon.material.uniforms.uLife.value) this.n--;
+      this.ribbon.visible = this.n > 1;
+      if (this.ribbon.visible) {
+        this.ribbon.geometry.setDrawRange(0, (this.n - 1) * 6);
+        this.ribbon.material.uniforms.uT.value = t;
+        if (burning) this.pos.needsUpdate = this.dir.needsUpdate = this.born.needsUpdate = true;
+      }
+    }
+
+    // Both edges of ribbon point i.
+    put(i, p, F, t) {
+      const P = this.pos.array, D = this.dir.array, B = this.born.array;
+      for (let s = 0; s < 2; s++) {
+        const o = i * 6 + s * 3;
+        P[o] = p.x; P[o + 1] = p.y; P[o + 2] = p.z;
+        D[o] = F.x; D[o + 1] = F.y; D[o + 2] = F.z;
+        B[i * 2 + s] = t;
+      }
+    }
+  }
+
   class VehView {
     constructor(THREE, scene, kit, fx, arena, world) {
       this.THREE = THREE;
@@ -67,10 +276,17 @@
       // Mushroom clouds still rising.
       this.mushrooms = [];
       this.fires = [];
+      // What the Red Comets leave in the air, by machine id: built now, so its shaders compile with the world.
+      this.comets = new Map();
+      (arena.vehicles || []).forEach((h, i) => { if (h.kind === 'jet' && h.livery === 'comet') this.comets.set(i, new CometFx(THREE, scene, world.sunDir)); });
       this.far = world.far || Math.max(600, (arena.air ? Math.max(arena.air.w, arena.air.h) : arena.w * 3) * M * 1.1);
       this.tmpV = new THREE.Vector3();
       this.tmpQ = new THREE.Quaternion();
       this.tmpM = new THREE.Matrix4();
+      // Missiles, bombs, grenades and flares are built now, hidden, and used again and again: building one the
+      // moment it was fired held up the picture.
+      this.ordPool = new Map();
+      for (const type of ['aam', 'aam', 'bomb', 'bomb', 'icbm', 'grenade', 'flare', 'flare', 'flare', 'flare', 'flare', 'flare']) this.dropOrd(this.makeOrd({ type }));
     }
 
     // ---- Small builders -------------------------------------------------------------------------
@@ -185,21 +401,21 @@
 
       for (const v of game.vehicles) {
         const e = this.entry(v);
-        if (e.version !== v.version) {
-          // A fresh machine on its pad: snap there, clear the wreck look.
+        if (e.version !== v.version || (e.dead && v.alive)) {
+          // A fresh machine on its pad (or a new match, where the versions start over): snap there, clear the wreck look.
           e.version = v.version; e.x = v.x; e.y = v.y; e.z = v.z; e.yaw = v.yaw; e.dead = false; e.deadT = 0; e.pv = e.rv = e.pitch = e.roll = 0;
+          if (this.comets.has(v.id)) this.comets.get(v.id).clear();
         }
-        // Smooth what arrives in jumps over the wire; snap if it is far.
-        const jump = Math.hypot(v.x - e.x, v.y - e.y, v.z - e.z);
-        const k = jump > 600 || !game.guest ? 1 : 1 - Math.exp(-dt * 18);
-        e.x += (v.x - e.x) * k; e.y += (v.y - e.y) * k; e.z += (v.z - e.z) * k;
-        e.yaw = jump > 600 || !game.guest ? v.yaw : wrapFollow(e.yaw, v.yaw, 18, dt);
+        // Drawn where the match has it. (On a guest too: src/networld.js makes the way between the host's reports
+        // smooth, and easing after it a second time would only make the machine trail its own controls.)
+        e.x = v.x; e.y = v.y; e.z = v.z; e.yaw = v.yaw;
         if (!v.alive && !e.dead) { e.dead = true; e.deadT = 0; }
         if (e.dead) e.deadT += dt;
         const fn = this['pose_' + v.kind];
         if (fn) fn.call(this, e, v, game, dt, t);
         e.model.root.updateMatrixWorld(true);
         this.emitFor(e, v, game, dt, t);
+        if (v.comet) this.emitComet(e, v, dt);
       }
       this.updateOrdnance(game, dt);
       this.updateSmokeScreens(game, dt);
@@ -294,11 +510,7 @@
       if (!Number.isFinite(U.x) || U.lengthSq() < 0.5) U.set(0, 1, 0);
       const R = new THREE.Vector3().crossVectors(F, U).normalize();
       this.tmpM.makeBasis(F, U, R);
-      const q = this.tmpQ.setFromRotationMatrix(this.tmpM);
-      if (!e.q) e.q = q.clone();
-      // On a guest the frame arrives 20 times a second: slerp toward it.
-      e.q.slerp(q, game.guest ? 1 - Math.exp(-dt * 20) : 1);
-      e.model.root.quaternion.copy(e.q);
+      e.model.root.quaternion.setFromRotationMatrix(this.tmpM);
       e.gear = follow(e.gear, v.gear || 0, 6, dt);
       e.wheel += (v.ground ? v.speed : 0) * RH.M * dt / 0.4;
       const air = !v.ground;
@@ -313,6 +525,7 @@
       e.model.update({
         gear: e.gear, aileron: e.ail, elevator: e.elev, rudder: e.rud, flaps: e.flapT, airbrake: e.brake, throttle: e.throttle, burner: e.burnerV,
         canopy: e.canopy, wheel: e.wheel, missiles: v.missiles, bombs: v.bombs, time: this.time, dmg: 1 - v.hp / v.maxHp, dead: e.dead, pilot: v.driver >= 0,
+        boom: (e.boom = follow(e.boom || 0, v.alive && v.boomT > 0 ? 1 : 0, 9, dt)),
       }, dt);
     }
 
@@ -505,10 +718,51 @@
       }
     }
 
+    // The Red Comet in and after its burst: cone, front, ring and ribbon, the long flame, and what a low pass does below.
+    emitComet(e, v, dt) {
+      const c = this.comets.get(v.id);
+      if (!c) return;
+      const M = RH.M, f = v.f || [1, 0, 0], F = this.tmpV.set(f[0], f[2], f[1]);
+      const burning = !!v.alive && v.boomT > 0, sonic = burning && !!v.sonic;
+      if (!burning && !c.on && !c.ribbon.visible && !c.ring.visible && !c.cone.visible) return;
+      const n = this.anchor(e, 'nozzle', [-7.2, 1.7, 0]);
+      c.step(e.model.root, n, F, burning, sonic, dt);
+      if (!burning) return;
+      const vx = v.vx * M, vy = v.vz * M, vz = v.vy * M;
+      // Sparks and gobbets of flame shed along the ribbon.
+      if (Math.random() < dt * 90) this.glows.add(n.x - F.x * 2, n.y - F.y * 2, n.z - F.z * 2, vx * 0.12 + rnd(-3, 3), vy * 0.12 + rnd(-3, 3), vz * 0.12 + rnd(-3, 3), { color: pick([0xff5a20, 0xff8a38, 0xff3414]), size: rnd(0.4, 0.9), end: 0.05, life: rnd(0.25, 0.6), drag: 1.5, gravity: 2 });
+      if (Math.random() < dt * 60) this.sparks.add(n.x - F.x * 2, n.y - F.y * 2, n.z - F.z * 2, vx * 0.2 + rnd(-7, 7), vy * 0.2 + rnd(-7, 7), vz * 0.2 + rnd(-7, 7), { color: 0xff7038, life: rnd(0.3, 0.8), len: 0.03 });
+      if (Math.random() < dt * 9) this.fx.light(n.x - F.x * 3, n.y - F.y * 3, n.z - F.z * 3, 0xff6430, 110, 0.12);
+      // A low pass: the ground jumps, and two curling walls of dust are thrown out along the line it flew.
+      const h = v.z * M;
+      if (!sonic || h > 17.5) return;
+      const x = e.model.root.position.x, z = e.model.root.position.z, near = 1 - h / 17.5;
+      e.quakeT = (e.quakeT || 0) - dt;
+      if (e.quakeT <= 0) { e.quakeT = 0.05; this.fx.quakes.push({ x, z, k: 0.8 + near }); }
+      const fl = Math.hypot(F.x, F.z) || 1, rx = -F.z / fl, rz = F.x / fl;
+      const count = Math.min(14, Math.ceil(dt * 420 * (0.4 + near * 0.6)));
+      for (let i = 0; i < count; i++) {
+        const s = i % 2 ? 1 : -1, back = Math.random() * Math.hypot(vx, vz) * dt, out = rnd(1, 3) + h * 0.35;
+        this.smoke.add(x - F.x / fl * back + rx * s * out, 0.25, z - F.z / fl * back + rz * s * out, rx * s * rnd(9, 17) + F.x * rnd(2, 6), rnd(1.5, 5), rz * s * rnd(9, 17) + F.z * rnd(2, 6),
+          { color: pick([0xa8946e, 0xb8a680, 0x94825e]), size: 0.9, end: rnd(4.5, 7), life: rnd(1.3, 2.6), alpha: 0.42 * (0.4 + near * 0.6), drag: 2.1, gravity: 0.6, soft: true });
+      }
+    }
+
     // ---- Events ---------------------------------------------------------------------------------
     event(game, ev) {
       const M = RH.M;
-      const X = (ev.x || 0) * M, Y = (ev.z || 0) * M, Z = (ev.y || 0) * M;
+      let X = (ev.x || 0) * M, Y = (ev.z || 0) * M, Z = (ev.y || 0) * M;
+      if (game.guest && ev.vid !== undefined) {
+        // On a guest the machine is not drawn where it was when the host fired: the flash goes on the gun as drawn.
+        const v = game.vehicles[ev.vid];
+        if (ev.type === 'vfire') {
+          const m = game.vehMuzzle ? game.vehMuzzle(v, ev.weapon, ev.pylon) : null;
+          if (m) {
+            X = m[0] * M; Y = m[2] * M; Z = m[1] * M;
+            ev = Object.assign({}, ev, { dx: m[3], dy: m[4], dz: m[5] });
+          }
+        } else if (ev.type === 'vsonic' && v && v.alive) { X = v.x * M; Y = v.z * M; Z = v.y * M; }
+      }
       switch (ev.type) {
         case 'vfire': this.muzzle(game, ev, X, Y, Z); break;
         case 'vboom': {
@@ -527,6 +781,39 @@
           const n = ev.weapon === 'shell' || ev.weapon === 'aam' ? 0 : 10;
           for (let i = 0; i < n; i++) this.sparks.add(X, Y, Z, rnd(-4, 4), rnd(0, 5), rnd(-4, 4), { color: 0xffc070, life: rnd(0.15, 0.4), len: 0.02 });
           if (n) this.glows.add(X, Y, Z, 0, 0, 0, { color: 0xfff0c0, size: 0.35, end: 0.05, life: 0.06 });
+          break;
+        }
+        case 'vthunder': {
+          // Lit: a white-hot kick out of the tail.
+          const e = this.models.get(ev.vid);
+          const n = e ? this.anchor(e, 'nozzle', [-7.2, 1.7, 0]) : this.tmpV.set(X, Y, Z).clone();
+          this.fx.sprite(n.x, n.y, n.z, 0xffc8a0, 2.4, 9, 0.18, 1, true);
+          this.fx.light(n.x, n.y, n.z, 0xff7038, 200, 0.3, true);
+          for (let i = 0; i < 18; i++) this.glows.add(n.x, n.y, n.z, -ev.dx * rnd(4, 30) + rnd(-5, 5), -ev.dz * rnd(4, 30) + rnd(-5, 5), -ev.dy * rnd(4, 30) + rnd(-5, 5), { color: pick([0xffb070, 0xff6a30]), size: rnd(0.6, 1.3), end: 0.1, life: rnd(0.15, 0.35), drag: 3 });
+          this.kick(ev.vid, 0.6);
+          break;
+        }
+        case 'vsonic': {
+          const c = this.comets.get(ev.vid), y = Y + 1.72;
+          if (c) c.burst(X, y, Z, ev.dx, ev.dz, ev.dy);
+          // Rags of cloud thrown out with the ring, square to the line of flight.
+          const F = new this.THREE.Vector3(ev.dx, ev.dz, ev.dy).normalize();
+          const A = new this.THREE.Vector3(0, 1, 0).cross(F);
+          if (A.lengthSq() < 0.01) A.set(1, 0, 0);
+          A.normalize();
+          const B = new this.THREE.Vector3().crossVectors(F, A);
+          for (let i = 0; i < 40; i++) {
+            const a = (i / 40) * TAU + rnd(-0.06, 0.06), ca = Math.cos(a), sa = Math.sin(a), k = rnd(34, 52);
+            const ox = A.x * ca + B.x * sa, oy = A.y * ca + B.y * sa, oz = A.z * ca + B.z * sa;
+            this.smoke.add(X + ox * 3, y + oy * 3, Z + oz * 3, ox * k + F.x * 9, oy * k + F.y * 9, oz * k + F.z * 9, { color: 0xf2f5f8, size: 1.1, end: rnd(3.4, 5), life: rnd(0.5, 1), alpha: 0.34, drag: 2.3, soft: true });
+          }
+          this.fx.quakes.push({ x: X, z: Z, k: Math.max(0, 1.5 - Y / 40) });
+          // Low enough, and it slams a ring of dust out across the ground below.
+          if (Y < 20) for (let i = 0; i < 44; i++) {
+            const a = (i / 44) * TAU, k = rnd(16, 26) * (1 - Y / 30);
+            this.smoke.add(X + Math.cos(a) * 2, 0.3, Z + Math.sin(a) * 2, Math.cos(a) * k, rnd(0.6, 2.4), Math.sin(a) * k, { color: pick([0xa8946e, 0xb8a680]), size: 1, end: rnd(5, 7.5), life: rnd(1.4, 2.4), alpha: 0.42, drag: 1.7, gravity: 0.3, soft: true });
+          }
+          this.kick(ev.vid, 1);
           break;
         }
         case 'vland': { const e = this.models.get(ev.vid); if (e) e.touch = 1; break; }
@@ -569,6 +856,9 @@
         default: break;
       }
     }
+
+    // Jolts the camera of whoever is flying machine vid.
+    kick(vid, k) { for (const s of this.cams) if (s.on && s.vid === vid) s.kick = Math.max(s.kick || 0, k); }
 
     muzzle(game, ev, X, Y, Z) {
       const dx = ev.dx || 0, dy = ev.dz || 0, dz = ev.dy || 0;
@@ -793,7 +1083,7 @@
         }
         let rec = this.ords.get(o.id);
         if (!rec) {
-          rec = this.makeOrd(o);
+          rec = this.takeOrd(o);
           this.ords.set(o.id, rec);
         }
         if (!rec) continue;
@@ -847,7 +1137,21 @@
         }
       }
       for (let i = tracer; i < this.tracerPool.length; i++) this.tracerPool[i].visible = false;
-      for (const [id, rec] of this.ords) if (!seen.has(id)) { this.scene.remove(rec.model.root); this.ords.delete(id); }
+      for (const [id, rec] of this.ords) if (!seen.has(id)) { this.dropOrd(rec); this.ords.delete(id); }
+    }
+
+    // One put back earlier if there is one, else a new one.
+    takeOrd(o) {
+      const list = this.ordPool.get(o.type);
+      const rec = list && list.length ? list.pop() : this.makeOrd(o);
+      rec.fresh = true;
+      rec.model.root.visible = true;
+      return rec;
+    }
+    dropOrd(rec) {
+      rec.model.root.visible = false;
+      const list = this.ordPool.get(rec.type);
+      if (list) list.push(rec); else this.ordPool.set(rec.type, [rec]);
     }
 
     makeOrd(o) {
@@ -865,7 +1169,7 @@
         model = { root: g, anchors: {}, update() {} };
       }
       this.scene.add(model.root);
-      return { model, fresh: true };
+      return { model, type: o.type, fresh: true };
     }
 
     // ---- Parachutes, rings ---------------------------------------------------------------------
@@ -936,7 +1240,7 @@
       cam.far = this.far;
       cam.near = 0.1;
       const aim = p.input.aim, pitch = p.input.pitch || 0;
-      if (first) { s.aim = aim; s.pitch = pitch; s.roll = 0; s.fov = 70; s.sight = 0; s.mode = 0; }
+      if (first) { s.aim = aim; s.pitch = pitch; s.roll = 0; s.fov = 70; s.sight = 0; s.mode = 0; s.boom = 0; s.kick = 0; }
       // Shake from nearby blasts and the machine's own gun.
       const shake = this.fx.shakeAt(e.model.root.position.x, e.model.root.position.z);
       const sh = (k) => (Math.random() - 0.5) * k * shake;
@@ -1012,7 +1316,10 @@
         s.aim = wrapFollow(s.aim, aim, 30, dt);
         s.pitch = follow(s.pitch, pitch, 30, dt);
         const sd = dirTo(s.aim, s.pitch);
-        const back = CAM.jet.back + Math.min(6, speed / 900);
+        // The Thunderclap: the jet leaps out ahead of the camera, which drops back, widens and shudders.
+        s.boom = follow(s.boom || 0, v.boomT > 0 ? 1 : 0, v.boomT > 0 ? 7 : 2.2, dt);
+        s.kick = Math.max(0, (s.kick || 0) - dt * 2.4);
+        const back = CAM.jet.back + Math.min(6, speed / 900) + s.boom * 6 + s.kick * 2.5;
         const center = root.clone();
         // Look-at point a little ahead of the jet so the jet sits low in the frame.
         pos = center.clone().addScaledVector(sd, -back);
@@ -1032,10 +1339,17 @@
         s.roll = follow(s.roll, RH.clamp(bank, -1.6, 1.6) * 0.22, 6, dt);
         up = cu.clone().applyAxisAngle(sd, -s.roll);
         // Faster = wider; afterburner pushes it wider still; high g pulls in a touch.
-        fov = CAM.jet.fov + Math.min(10, speed / 400) + (v.burner || 0) * 4;
+        fov = CAM.jet.fov + Math.min(10, speed / 400) + (v.burner || 0) * 4 + s.boom * 15;
         const g = v.g || 1;
         pos.x += sh(0.5) + (Math.random() - 0.5) * Math.max(0, g - 6) * 0.015;
         pos.y += sh(0.5) + (Math.random() - 0.5) * Math.max(0, g - 6) * 0.015;
+        if (s.boom > 0.01) {
+          // Buffet as slow swings, not white noise, with a hard knock when the barrier breaks.
+          const t = this.time, b = s.boom * 0.1 + s.kick * s.kick * 0.55;
+          pos.addScaledVector(right, (Math.sin(t * 47) + Math.sin(t * 71.3 + 1.3)) * b * 0.5);
+          pos.addScaledVector(cu, (Math.sin(t * 53.7 + 0.6) + Math.sin(t * 83.1)) * b * 0.5);
+          s.roll += Math.sin(t * 39) * s.kick * 0.02;
+        }
       }
       if (!pos) return false;
       pos.x += sh(0.25); pos.y += sh(0.25); pos.z += sh(0.25);

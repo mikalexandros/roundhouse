@@ -1741,7 +1741,7 @@
 
     base(ctx, world) {
       const { P, L, r, arena } = ctx, THREE = P.THREE;
-      wallFeet(ctx, { skip: ['berm', 'bunker', 'roof', 'statue', 'wtower', 'mast', 'sandbag', 'jersey', 'bench', 'counter'], width: 0.8, sand: () => r() < 0.7 });
+      wallFeet(ctx, { skip: ['berm', 'bunker', 'roof', 'bastionroof', 'statue', 'wtower', 'mast', 'sandbag', 'jersey', 'bench', 'counter'], width: 0.8, sand: () => r() < 0.7 });
       decorShadows(ctx, { tirestack: [1.6, 1.6], generator: [3, 2], satdish: [2, 2], floodlight: [1.4, 1.4, 0.6], antenna: [1.2, 1.2, 0.6], radar: [3, 3, 0.6] });
       const walls = ['hesco', 'blast', 'container', 'container2', 'hall', 'barracks', 'hq', 'shelter', 'ctower', 'brick'];
       const olive = [0x4a5232, 0x56603a, 0x3e4630, 0x6a6448], sand = [0xa89a78, 0x9a8e70, 0x8e8a6e, 0xb0a07c];

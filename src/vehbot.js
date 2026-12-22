@@ -34,6 +34,8 @@
       // A foe close by and in sight: no time for a long walk.
       if (see && RH.hypot(seen.x - me.x, seen.y - me.y) < 500) score *= 0.4;
       if (v.side !== me.id % 2) score *= 0.8;
+      // The Red Comet is worth a longer walk than the plain jets.
+      if (v.comet) score *= 1.25;
       if (v.kind === 'tel' && (!seen.alive || RH.hypot(seen.x - v.x, seen.y - v.y) < 1200)) score *= 0.4;
       if (!best || score > best.score) best = { kind: 'vehicle', id: 'v' + v.id, vid: v.id, x: v.x, y: v.y, score };
     }
@@ -284,7 +286,7 @@
 
   // Jet: the pilot only sets throttle and where to look; the sim's flight model does the rest.
   B.drive_jet = function (me, v, tgt, see, dt) {
-    const game = this.game, inp = me.input, k = RH.VEH.jet, skill = this.skill;
+    const game = this.game, inp = me.input, k = RH.vehSpec(v), skill = this.skill;
     const st = this.inVeh;
     const sp = v.speed;
     let throttle = 1;
@@ -298,8 +300,10 @@
       return;
     }
     const box = game.airBox;
-    // Altitude floor: never dive below 700 units unless pulling out.
-    const floor = 700;
+    // The Red Comet's Thunderclap, if it could be lit this moment (only pilots with some skill think of it).
+    const clap = !!v.comet && skill.dodge > 0.3 && v.boomCd <= 0 && !game.cometBlock(v);
+    let boom = false;
+    st.low = false;
     if (tgt) {
       const air = tgt.veh && (tgt.veh.kind === 'jet' || tgt.veh.kind === 'drone') && !tgt.veh.ground;
       const dx = tgt.x - v.x, dy = tgt.y - v.y, dz = (tgt.z || 0) + (air ? 0 : 60) - v.z;
@@ -315,17 +319,25 @@
       if (!air) {
         if (st.extend > 0) st.extend -= dt;
         if (!st.phase) st.phase = 'out';
-        if (st.phase === 'run' && (hd < 1400 || st.extend > 0)) st.phase = 'out';
+        if (st.phase === 'run' && ((hd < 1400 && !(v.boomT > 0)) || st.extend > 0)) st.phase = 'out';
         if (st.phase === 'out' && hd > 7000) st.phase = 'run';
         if (st.phase === 'out') {
           aim = Math.atan2(-ly, -lx) + 0.35;
           pitch = RH.clamp((2300 - v.z) / 2500, -0.25, 0.35);
+        } else if (v.comet && skill.dodge > 0.3 && (v.boomCd <= 0 || v.boomT > 0)) {
+          // With the Thunderclap ready: come down to rooftop height instead and break the sound barrier over them.
+          st.low = true;
+          pitch = RH.clamp((480 - v.z) / 1500, -0.42, 0.2);
+          if (clap && hd < 2600 && v.z < RH.vehSpec(v).boom.high - 30 && Math.abs(RH.wrapAngle(aim - v.yaw)) < 0.2
+            && game.clear3(v.x, v.y, v.z + 60, v.x + v.f[0] * 5200, v.y + v.f[1] * 5200, v.z + 60)) boom = true;
         } else pitch = Math.max(pitch, -0.5);
       }
       const nose = v.f;
       const ll = Math.hypot(lx, ly, lz) || 1, want = [lx / ll, ly / ll, lz / ll];
       const off = Math.acos(RH.clamp(nose[0] * want[0] + nose[1] * want[1] + nose[2] * want[2], -1, 1));
       if (see && d < (air ? 3400 : 5400) && off < 0.012 + skill.err * 0.15 + (tgt.veh ? 0.028 : 0) && v.ammo > 0) inp.fire = true;
+      // Another machine in the air just ahead: run through beside it in the burst.
+      if (clap && air && see && d > 600 && d < 3600 && off < 0.14) boom = true;
       // Missile once locked.
       if (v.missiles > 0 && v.lock >= 0 && v.lockT >= 1.15 && st.t - (st.mslT || -9) > 2.5) { this.press('ads'); st.mslT = st.t; }
       // Bomb a ground machine when the fall line crosses it.
@@ -342,14 +354,26 @@
     }
     // Walls, then the floor, which beats everything: pull straight up along the heading.
     if (Math.abs(v.x) > box.hw - 2800 || Math.abs(v.y) > box.hh - 2800) { aim = Math.atan2(-v.y, -v.x); pitch = Math.max(pitch, 0.05); }
-    const pullAlt = 700 + Math.max(0, -v.vz) * 1.5;
+    // Altitude floor: never below 700 units unless pulling out, or on the Red Comet's low pass (about 330).
+    const floor = st.low ? 330 : 700;
+    const pullAlt = st.low ? 300 + Math.max(0, -v.vz) * 0.6 : 700 + Math.max(0, -v.vz) * 1.5;
     if (v.z < pullAlt && v.f[2] < 0.08) { aim = Math.atan2(v.f[1], v.f[0]); pitch = 0.5; st.extend = Math.max(st.extend || 0, 1.5); }
     else if (v.z < floor && pitch < 0.2) pitch = 0.3;
     if (v.z > box.top - 900 && pitch > 0) pitch = 0;
+    // In the burst: hold it straight and just off level.
+    if (v.boomT > 0) { aim = Math.atan2(v.f[1], v.f[0]); pitch = v.z < 900 ? 0.12 : RH.clamp(pitch, -0.2, 0.2); }
+    // A tower, a mast or the Leader himself in the way of a low pass: over the top of it.
+    if (st.low && v.boomT <= 0) {
+      const h = game.raycast3(v.x, v.y, v.z + 60, v.x + v.f[0] * 2600, v.y + v.f[1] * 2600, v.z + 60 + Math.max(0, v.f[2]) * 2600);
+      if (h && h.o) { aim = Math.atan2(v.f[1], v.f[0]); pitch = 0.7; st.extend = 1.5; boom = false; }
+    }
     // Something coming: flares and a hard turn.
     let incoming = false;
     for (const o of game.ord || []) if (o.type === 'aam' && o.target && o.target.kind === 'veh' && o.target.ref === v.id) incoming = true;
-    if (incoming && v.flares > 0 && skill.dodge > 0.3 && st.t - (st.flareT || -9) > 1.5) { this.press('dash'); st.flareT = st.t; aim = v.yaw + 1.4; }
+    // The burst shakes any missile off for certain, so it comes before the flares.
+    if (incoming && clap) boom = true;
+    if (boom) inp.reload = !me.vehReloadHeld;
+    else if (incoming && v.flares > 0 && skill.dodge > 0.3 && st.t - (st.flareT || -9) > 1.5) { this.press('dash'); st.flareT = st.t; aim = v.yaw + 1.4; }
     // Burner when slow.
     if (sp < 1700) throttle = 1;
     // Smooth the look like a hand on a mouse.

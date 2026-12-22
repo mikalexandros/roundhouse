@@ -42,9 +42,9 @@
     for (const e of game.events) {
       for (const pane of this.panes) {
         if (e.type === 'vdestroy' && e.by === pane.id && game.vehicles[e.vid] && game.vehicles[e.vid].side !== (pane.id & 1)) {
-          this.banner(pane, 'Destroyed', (RH.VEH_LABEL[e.kind] || e.kind) + (RH.VEH_NAMES[e.weapon] ? ' · ' + RH.VEH_NAMES[e.weapon] : ''), 1.6);
+          this.banner(pane, 'Destroyed', RH.vehLabelOf(game.vehicles[e.vid]) + (RH.VEH_NAMES[e.weapon] ? ' · ' + RH.VEH_NAMES[e.weapon] : ''), 1.6);
         } else if (e.type === 'vdestroy' && game.vehicles[e.vid] && game.vehicles[e.vid].lastDriver === pane.id && e.by !== pane.id && game.players[pane.id].alive) {
-          this.banner(pane, 'Machine lost', RH.VEH_LABEL[e.kind] || '', 1.6);
+          this.banner(pane, 'Machine lost', RH.vehLabelOf(game.vehicles[e.vid]), 1.6);
         } else if (e.type === 'vlost' && e.id === pane.id) {
           this.banner(pane, 'Link lost', 'Your body was hit', 1.4);
         } else if (e.type === 'vbattery' && e.id === pane.id) {
@@ -81,16 +81,19 @@
   const origUpdate = H.update;
   H.update = function (game, view, dt) {
     origUpdate.call(this, game, view, dt);
+    RH.flyingComet = false;
     if (!game.vehicles || !game.vehicles.length) return;
     for (const pane of this.panes) {
       const me = game.players[pane.id];
       const v = me.alive && me.veh >= 0 ? game.vehicles[me.veh] : null;
       pane.node.classList.toggle('driving', !!v);
+      // The touch buttons have a name of their own for the Red Comet's (src/touch.js).
+      if (v && v.comet) RH.flyingComet = true;
       // On foot near a free machine: how to get in.
       if (!v && me.alive && pane.toastT <= 0) {
         const near = game.vehNear && game.vehNear(me);
         if (near) {
-          const msg = `${pane.swapKey}  ${near.kind === 'drone' ? 'Fly' : near.kind === 'jet' ? 'Fly' : 'Drive'} ${RH.VEH_LABEL[near.kind]}`;
+          const msg = `${pane.swapKey}  ${near.kind === 'drone' ? 'Fly' : near.kind === 'jet' ? 'Fly' : 'Drive'} ${RH.vehLabelOf(near)}`;
           if (pane.prompt.textContent !== msg) pane.prompt.textContent = msg;
           pane.prompt.style.opacity = 1;
           pane.useHint = true;
@@ -244,10 +247,47 @@
   // ---- Per machine ----------------------------------------------------------------------------
   const DRAW = {};
 
+  // The Red Comet's Thunderclap: ten cells that fill as it recharges and empty as it burns, and under them what
+  // it is waiting for. Below the stores on the right; on a touch screen, where the buttons sit there, under the compass.
+  function boomGauge(c, b, right, wy, tapeY) {
+    const { g, W, v, s, game } = c;
+    const w = 112 * c.scale, h = 9 * c.scale, n = 10, gap = 2, cw = (w - gap * (n - 1)) / n;
+    const x = c.pane.touch ? W / 2 - w / 2 : right - w, y = c.pane.touch ? tapeY + 38 + 16 * c.scale : wy + 84 * c.scale;
+    const burning = v.boomT > 0, full = !burning && !(v.boomCd > 0);
+    const k = burning ? v.boomT / b.t : full ? 1 : 1 - v.boomCd / b.cd;
+    const block = full ? game.cometBlock(v) : '';
+    // A short bright beat at the moment it comes back.
+    if (full && s.boomFull === false) s.boomBeat = 0.7;
+    s.boomFull = full;
+    s.boomBeat = Math.max(0, (s.boomBeat || 0) - c.dt);
+    const color = burning ? '#ff6a48' : full && !block ? GREEN : AMBER;
+    g.save();
+    g.lineWidth = 1;
+    g.strokeStyle = g.fillStyle = color;
+    g.shadowColor = color;
+    g.shadowBlur = s.boomBeat > 0 ? 4 + 22 * s.boomBeat : 4;
+    for (let i = 0; i < n; i++) {
+      const a = RH.clamp(k * n - i, 0, 1), px = x + i * (cw + gap);
+      // Raked cells, like the slash on its fin.
+      const sk = h * 0.45;
+      g.beginPath(); g.moveTo(px + sk, y); g.lineTo(px + cw + sk * 0.4, y); g.lineTo(px + cw - sk * 0.6, y + h); g.lineTo(px, y + h); g.closePath();
+      g.globalAlpha = 0.45; g.stroke();
+      if (a > 0) { g.globalAlpha = (full ? 1 : 0.85) * a; g.fill(); }
+    }
+    g.globalAlpha = 1;
+    font(c, 11);
+    g.textBaseline = 'middle';
+    g.textAlign = c.pane.touch ? 'center' : 'right';
+    const tx = c.pane.touch ? W / 2 : right;
+    g.fillText('THUNDERCLAP', tx, y - 9 * c.scale);
+    g.fillText(burning ? (v.sonic ? 'SUPERSONIC' : 'IGNITION') : full ? (block || (c.pane.touch ? 'READY  ·  BOOM' : 'READY  ·  R')) : 'CHARGING ' + Math.ceil(v.boomCd) + 's', tx, y + h + 9 * c.scale);
+    g.restore();
+  }
+
   // Jet: a green head-up display.
   DRAW.jet = function (c) {
     const { g, W, H, v, game, s } = c;
-    const k = RH.VEH.jet;
+    const k = RH.vehSpec(v);
     const cx = W / 2, cy = H / 2;
     const col = GREEN;
     g.save();
@@ -362,7 +402,8 @@
     g.textAlign = 'left'; g.fillText('KT', bx, cy - 22 * c.scale);
     g.textAlign = 'right'; g.fillText('FT', ax, cy - 22 * c.scale);
     // Vertical speed and mach.
-    const mach = sp / (340 * 40);
+    // (The Red Comet's own dial is set so that 1.00 is where its Thunderclap breaks.)
+    const mach = sp / (k.boom ? k.boom.sonic : 340 * 40);
     g.textAlign = 'left';
     g.fillText('M ' + mach.toFixed(2), bx, cy + 26 * c.scale);
     g.fillText('G ' + (v.g || 1).toFixed(1), bx, cy + 42 * c.scale);
@@ -385,6 +426,8 @@
     g.fillText('AAM ' + v.missiles + '  BMB ' + v.bombs, wx, wy + 20 * c.scale);
     g.fillText('FLR ' + v.flares, wx, wy + 36 * c.scale);
     if (v.rearm > 0 || (v.ground && (v.missiles < k.missiles || v.bombs < k.bombs))) g.fillText('REARMING', wx, wy + 52 * c.scale);
+
+    if (k.boom) boomGauge(c, k.boom, wx, wy, tapeY);
 
     // Targets: boxes round enemy machines and people, range in metres; lead pipper for the gun.
     const cannon = RH.ORD.cannon.speed;

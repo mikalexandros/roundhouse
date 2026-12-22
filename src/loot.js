@@ -440,6 +440,8 @@
     return c;
   }
 
+  // A gun can pass from one fighter to another (src/view.js keeps a rack): st.who tells them apart, so the last
+  // holder's shots and draws are forgotten; st.again: this one has held one like it before.
   // Every model gets userData.tick(dt, st), called each frame by whoever draws it (first person,
   // third person, the pickup on the floor). st: { time, shotAt, hand, charge 0-1, ready 0-1,
   // ammo 0-1, reload -1 or 0-1, draw (seconds since it came out), link 0-3, move 0-1 }.
@@ -660,11 +662,12 @@
       }
 
       const mk = spring(15, 0.3), kick = spring(20, 0.4);
-      let lastShot = null, chatter = 0, t = 0, flash = 0, lastDraw = null, fid = null, fidT = 4 + Math.random() * 3, wasEmpty = false;
+      let who, lastShot = null, chatter = 0, t = 0, flash = 0, lastDraw = null, fid = null, fidT = 4 + Math.random() * 3, wasEmpty = false;
       g.userData.muzzle = 0.45;
       g.userData.height = 0.062;
       g.userData.sight = 0.13;
       g.userData.tick = (dt, st) => {
+        if (st.who !== who) { who = st.who; lastShot = null; lastDraw = st.again ? 9 : null; }
         t += dt;
         const since = st.shotAt === undefined ? 9 : (st.time || 0) - st.shotAt;
         const fired = lastShot !== null && st.shotAt > lastShot;
@@ -918,11 +921,12 @@
         box(0.005, 0.006 + i * 0.005, 0.004, m, -0.03 + i * 0.008, 0.112 + i * 0.0025, -0.062, 0);
         bars.push(m);
       }
-      let lastShot = null, lastDraw = null, t = 0;
+      let who, lastShot = null, lastDraw = null, t = 0;
       g.userData.muzzle = 0.24;
       g.userData.height = 0.08;
       g.userData.sight = 0.118;
       g.userData.tick = (dt, st) => {
+        if (st.who !== who) { who = st.who; lastShot = null; lastDraw = st.again ? 9 : null; }
         t += dt;
         const shotAt = st.shotAt === undefined ? null : st.shotAt;
         // Only a shot newer than the last one seen counts, so coming back to this gun never fakes a kick.
@@ -1091,11 +1095,12 @@
           p.m.scale.setScalar(Math.max(0.0001, sz));
         }
       };
-      let lastShot = null, lastDraw = null, slosh = 0, sloshV = 0, prevMove = 0, flick = 1;
+      let who, lastShot = null, lastDraw = null, slosh = 0, sloshV = 0, prevMove = 0, flick = 1;
       g.userData.muzzle = 0.18;
       g.userData.height = 0.03;
       g.userData.sight = 0.09;
       g.userData.tick = (dt, st) => {
+        if (st.who !== who) { who = st.who; lastShot = null; lastDraw = st.again ? 9 : null; }
         const now = st.time || 0, since = st.shotAt === undefined ? 9 : now - st.shotAt;
         // A thrown bottle is gone from the hand; the next one comes up closed and is flipped open.
         const gone = since >= 0 && since < 0.42;
@@ -1196,12 +1201,13 @@
       const pull = group(R * 0.16, R * 0.28, 0, cap);
       put(new THREE.TorusGeometry(R * 0.26, R * 0.03, 10, 36), L.metal('#e8c45a', 0.22, 0.95), R * 0.26, 0, 0, Math.PI / 2 * 0.25, 0, 0, pull);
       put(RH.models.ringCyl(kit, R * 0.02, R * 0.02, R * 0.12, 10, T), chrome, 0, 0, 0, 0, 0, Math.PI / 2, pull);
-      let lastShot = null, lastDraw = null, boot = 1, spin = 0, wob = 0, hue = 0, hueT = 0, glintT = 0, strobe = 0;
+      let who, lastShot = null, lastDraw = null, boot = 1, spin = 0, wob = 0, hue = 0, hueT = 0, glintT = 0, strobe = 0;
       g.userData.muzzle = 0.16;
       g.userData.height = 0.035;
       g.userData.sight = 0.1;
       g.userData.ball = ball;
       g.userData.tick = (dt, st) => {
+        if (st.who !== who) { who = st.who; lastShot = null; lastDraw = st.again ? 9 : null; }
         const big = !!g.userData.big;
         const now = st.time || 0, since = st.shotAt === undefined ? 9 : now - st.shotAt;
         // Thrown: the hand is empty a moment, then the next ball comes up dark and is woken.
@@ -1354,11 +1360,12 @@
         tufts.push({ tuft, c, a });
       }
       const mk = spring(14, 0.35), kick = spring(18, 0.45);
-      let lastShot = null, jaw = 0, prevReady = 1, t = 0, lastDraw = null;
+      let who, lastShot = null, jaw = 0, prevReady = 1, t = 0, lastDraw = null;
       g.userData.muzzle = 0.5;
       g.userData.height = 0.06;
       g.userData.sight = 0.13;
       g.userData.tick = (dt, st) => {
+        if (st.who !== who) { who = st.who; lastShot = null; lastDraw = st.again ? 9 : null; }
         t += dt;
         const charge = st.charge || 0, ready = st.ready === undefined ? 1 : st.ready;
         const since = st.shotAt === undefined ? 9 : (st.time || 0) - st.shotAt;

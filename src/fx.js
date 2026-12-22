@@ -13,7 +13,11 @@
 
   function particles(THREE, count, additive, map, tint) {
     const pos = new Float32Array(count * 3), col = new Float32Array(count * 3), size = new Float32Array(count), alpha = new Float32Array(count), rot = new Float32Array(count);
-    const vel = new Float32Array(count * 3), info = Array.from({ length: count }, () => null);
+    const vel = new Float32Array(count * 3);
+    // One lasting record per slot, and which slots are in the air (a burst fills hundreds at once: no garbage).
+    const info = Array.from({ length: count }, () => ({ t: 0, life: 1, s0: 0, s1: 0, a: 1, g: 0, drag: 0, floor: false, soft: false, spin: 0 })), live = new Uint8Array(count);
+    // Whether the buffers may differ from what the card has. With nothing in the air they are left alone.
+    let stale = true;
     const geo = new THREE.BufferGeometry();
     const attr = (name, array, n) => { const a = new THREE.BufferAttribute(array, n); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(name, a); return a; };
     const attrs = [attr('position', pos, 3), attr('pcolor', col, 3), attr('psize', size, 1), attr('palpha', alpha, 1), attr('prot', rot, 1)];
@@ -37,15 +41,21 @@
         const c = o.color;
         col[i * 3] = ((c >> 16) & 255) / 255; col[i * 3 + 1] = ((c >> 8) & 255) / 255; col[i * 3 + 2] = (c & 255) / 255;
         rot[i] = Math.random() * TAU;
-        info[i] = { t: 0, life: o.life, s0: o.size, s1: o.end === undefined ? o.size : o.end, a: o.alpha === undefined ? 1 : o.alpha, g: o.gravity || 0, drag: o.drag || 0, floor: o.floor, soft: o.soft, spin: o.soft ? (Math.random() - 0.5) * 1.2 : 0 };
+        const p = info[i];
+        p.t = 0; p.life = o.life; p.s0 = o.size; p.s1 = o.end === undefined ? o.size : o.end; p.a = o.alpha === undefined ? 1 : o.alpha;
+        p.g = o.gravity || 0; p.drag = o.drag || 0; p.floor = !!o.floor; p.soft = !!o.soft; p.spin = o.soft ? (Math.random() - 0.5) * 1.2 : 0;
+        live[i] = 1; stale = true;
       },
       update(dt) {
+        if (!stale) return;
+        stale = false;
         for (let i = 0; i < count; i++) {
+          if (!live[i]) { size[i] = 0; continue; }
           const p = info[i];
-          if (!p) { size[i] = 0; continue; }
           p.t += dt;
           const k = p.t / p.life;
-          if (k >= 1) { info[i] = null; size[i] = 0; alpha[i] = 0; continue; }
+          if (k >= 1) { live[i] = 0; size[i] = 0; alpha[i] = 0; continue; }
+          stale = true;
           const d = Math.max(0, 1 - p.drag * dt);
           vel[i * 3] *= d; vel[i * 3 + 2] *= d;
           vel[i * 3 + 1] = vel[i * 3 + 1] * d - p.g * dt;
@@ -63,14 +73,16 @@
         }
         for (const a of attrs) a.needsUpdate = true;
       },
-      clear() { info.fill(null); },
+      clear() { live.fill(0); stale = true; },
     };
   }
 
   // Sparks drawn as short lines along their motion, so they read as streaks, not dots.
   function streaks(THREE, count) {
     const pos = new Float32Array(count * 6), col = new Float32Array(count * 6);
-    const p = new Float32Array(count * 3), v = new Float32Array(count * 3), info = Array.from({ length: count }, () => null);
+    const p = new Float32Array(count * 3), v = new Float32Array(count * 3);
+    const info = Array.from({ length: count }, () => ({ t: 0, life: 1, g: 0, len: 0, r: 0, gr: 0, b: 0 })), live = new Uint8Array(count);
+    let stale = true;
     const geo = new THREE.BufferGeometry();
     const pa = new THREE.BufferAttribute(pos, 3), ca = new THREE.BufferAttribute(col, 3);
     pa.setUsage(THREE.DynamicDrawUsage); ca.setUsage(THREE.DynamicDrawUsage);
@@ -86,15 +98,22 @@
         p[i * 3] = x; p[i * 3 + 1] = y; p[i * 3 + 2] = z;
         v[i * 3] = vx; v[i * 3 + 1] = vy; v[i * 3 + 2] = vz;
         const c = o.color;
-        info[i] = { t: 0, life: o.life, g: o.gravity === undefined ? 9 : o.gravity, len: o.len || 0.025, r: ((c >> 16) & 255) / 255, gr: ((c >> 8) & 255) / 255, b: (c & 255) / 255 };
+        const q = info[i];
+        q.t = 0; q.life = o.life; q.g = o.gravity === undefined ? 9 : o.gravity; q.len = o.len || 0.025;
+        q.r = ((c >> 16) & 255) / 255; q.gr = ((c >> 8) & 255) / 255; q.b = (c & 255) / 255;
+        live[i] = 1; stale = true;
       },
       update(dt) {
+        if (!stale) return;
+        stale = false;
         for (let i = 0; i < count; i++) {
-          const q = info[i], o = i * 6;
-          if (!q) { col.fill(0, o, o + 6); continue; }
+          const o = i * 6;
+          if (!live[i]) { for (let a = o; a < o + 6; a++) col[a] = 0; continue; }
+          const q = info[i];
           q.t += dt;
           const k = q.t / q.life;
-          if (k >= 1) { info[i] = null; col.fill(0, o, o + 6); continue; }
+          if (k >= 1) { live[i] = 0; for (let a = o; a < o + 6; a++) col[a] = 0; continue; }
+          stale = true;
           v[i * 3 + 1] -= q.g * dt;
           for (let a = 0; a < 3; a++) p[i * 3 + a] += v[i * 3 + a] * dt;
           if (p[i * 3 + 1] < 0.01 && v[i * 3 + 1] < 0) { p[i * 3 + 1] = 0.01; v[i * 3 + 1] *= -0.35; v[i * 3] *= 0.5; v[i * 3 + 2] *= 0.5; }
@@ -106,7 +125,7 @@
         }
         pa.needsUpdate = ca.needsUpdate = true;
       },
-      clear() { info.fill(null); },
+      clear() { live.fill(0); stale = true; },
     };
   }
 
@@ -201,6 +220,7 @@
     shelter: [0x8a8478, 0x6a655c, 'stone'], roof: [0x8a8478, 0x6a655c, 'stone'], blast: [0x8a8478, 0x6a655c, 'stone'], ctower: [0x8a8478, 0x6a655c, 'stone'],
     hq: [0x8a7a64, 0x6a5a48, 'stone'], barracks: [0x8a7a64, 0x6a5a48, 'stone'], bunker: [0x8a8478, 0x6a655c, 'stone'], jersey: [0x8a8478, 0x6a655c, 'stone'],
     hall: METAL, container: METAL, container2: METAL, truck: METAL, fueltank: METAL, wtower: METAL, mast: METAL, radome: METAL, generator: METAL, vehicle: METAL,
+    bastion: [0x8a8478, 0x6a655c, 'stone'], bastionroof: [0x8a8478, 0x6a655c, 'stone'], deflector: METAL,
     berm: [0xb09a72, 0x8a7656, 'sand'], hesco: [0xb09a72, 0x8a7656, 'sand'], gravel: [0x8a8274, 0x6a6458, 'stone'], asphalt: [0x3a3836, 0x2a2826, 'stone'], runway: [0x3a3836, 0x2a2826, 'stone'],
     sandbag: [0xa08e68, 0xb8a47a, 'sand'], dune: [0xcbb68c, 0xd8c49a, 'sand'], ridge: [0xcbb68c, 0xd8c49a, 'sand'],
     sand: [0xcbb68c, 0xd8c49a, 'sand'], ground: [0x4a443c, 0x2c2824, 'ground'],
@@ -213,6 +233,13 @@
   };
   // Bullet holes by class: [colour, opacity, size].
   const HOLE = { metal: [0x0a0a0a, 0.7, 0.07], wood: [0x0c0805, 0.8, 0.1], stone: [0x14100e, 0.75, 0.11], sand: [0x3a2c18, 0.32, 0.22], ground: [0x0a0806, 0.55, 0.13] };
+
+  // Shows a thing that is mostly not there, or puts it away: out of the scene, not just hidden, because the renderer
+  // works out the place of every part of a hidden model each frame all the same.
+  RH.shelve = (scene, o, on) => {
+    o.visible = on;
+    if (on) { if (o.parent !== scene) scene.add(o); } else if (o.parent) o.parent.remove(o);
+  };
 
   class Effects {
     constructor(THREE, scene, kit) {
@@ -369,24 +396,46 @@
       w.m.scale.setScalar(0.1);
     }
 
+    // Everything it has put away at the moment.
+    shelved() {
+      const list = [];
+      if (this.chips) for (const c of this.chips) list.push(c.m);
+      for (const d of this.discos || []) list.push(d.g);
+      if (this.loot) for (const t in this.loot) for (const g of this.loot[t]) if (g) list.push(g);
+      return list;
+    }
+
+    // Everything below that used to be built the first time something happened (a bone, a bottle or a disco ball in the
+    // air, a gull's cry) is built here while the map loads, put away. Returns a few loose things in a group for the
+    // view to draw once, so their shaders and buffers are ready too (View.touchWorld).
+    warm() {
+      const bits = new this.THREE.Group();
+      if (!this.kit) return bits;
+      if (RH.loot) {
+        this.makeChips();
+        if (!this.rushes) this.rushes = [];
+        if (!this.rushes.length) this.rushes.push(this.makeRush());
+        if (!this.discos) this.discos = [];
+        if (!this.discos.length) this.discos.push(this.makeDisco());
+        if (!this.marks) this.marks = [];
+        while (this.marks.length < 4) this.marks.push(this.makeMark());
+        for (const type of ['stay', 'stay', 'stay', 'stay', 'bottle', 'bottle', 'boogie', 'boogie', 'yeet', 'yeet', 'bone', 'bone']) {
+          const g = this.lootMesh(type);
+          if (g) this.lootPool(type).push(g);
+        }
+      }
+      if (RH.MeeuwFx) {
+        if (!this.meeuw) this.meeuw = new RH.MeeuwFx(this);
+        bits.add(this.meeuw.warm());
+      }
+      return bits;
+    }
+
     // Bone chips: little real bones (from the bone kit) thrown by the Skeleton Gun, swirling
     // round the line they were thrown along, then tumbling down and shrinking away.
     boneChips(x, y, z, dx, dy, dz, n, speed, swirl) {
       if (!this.kit || !RH.loot || !RH.loot.boneKit) return;
-      const THREE = this.THREE;
-      if (!this.chips) {
-        const K = RH.loot.boneKit(THREE);
-        const mat = new THREE.MeshStandardMaterial({ map: this.kit.texture(RH.loot.boneMap(), true), color: 0xf0e8d4, roughness: 0.6, emissive: 0x1c4a16, emissiveIntensity: 0.5 });
-        const geos = [K.longBone(0.05, 0.005), K.longBone(0.034, 0.004), K.tooth(0.024, true), K.tooth(0.02), K.vertebra(0.008)];
-        this.chips = [];
-        for (let i = 0; i < 48; i++) {
-          const m = new THREE.Mesh(geos[i % geos.length], mat);
-          m.visible = false;
-          this.scene.add(m);
-          this.chips.push({ m, t: 0, life: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), d: new THREE.Vector3(), a: 0, r: 0, w: 0, spin: new THREE.Vector3() });
-        }
-        this.chipAt = 0;
-      }
+      this.makeChips();
       const l = Math.hypot(dx, dy, dz) || 1;
       for (let i = 0; i < n; i++) {
         const c = this.chips[this.chipAt++ % this.chips.length];
@@ -397,9 +446,24 @@
         c.v.set(c.d.x * sp + (Math.random() - 0.5) * 1.5, c.d.y * sp + Math.random() * 1.2, c.d.z * sp + (Math.random() - 0.5) * 1.5);
         c.a = Math.random() * TAU; c.r = 0; c.w = (swirl || 14) * (Math.random() < 0.5 ? -1 : 1);
         c.spin.set((Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30);
-        c.m.visible = true;
+        RH.shelve(this.scene, c.m, true);
         c.m.scale.setScalar(1);
       }
+    }
+
+    makeChips() {
+      if (this.chips || !RH.loot.boneKit) return;
+      const THREE = this.THREE;
+      const K = RH.loot.boneKit(THREE);
+      const mat = new THREE.MeshStandardMaterial({ map: this.kit.texture(RH.loot.boneMap(), true), color: 0xf0e8d4, roughness: 0.6, emissive: 0x1c4a16, emissiveIntensity: 0.5 });
+      const geos = [K.longBone(0.05, 0.005), K.longBone(0.034, 0.004), K.tooth(0.024, true), K.tooth(0.02), K.vertebra(0.008)];
+      this.chips = [];
+      for (let i = 0; i < 48; i++) {
+        const m = new THREE.Mesh(geos[i % geos.length], mat);
+        m.visible = false;
+        this.chips.push({ m, t: 0, life: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), d: new THREE.Vector3(), a: 0, r: 0, w: 0, spin: new THREE.Vector3() });
+      }
+      this.chipAt = 0;
     }
 
     stepChips(dt) {
@@ -408,7 +472,7 @@
       for (const c of this.chips) {
         if (!c.m.visible) continue;
         c.t += dt;
-        if (c.t >= c.life) { c.m.visible = false; continue; }
+        if (c.t >= c.life) { RH.shelve(this.scene, c.m, false); continue; }
         c.v.y -= 7 * dt;
         c.v.multiplyScalar(Math.exp(-dt * 2.2));
         c.p.addScaledVector(c.v, dt);
@@ -425,7 +489,7 @@
     }
 
     clear() {
-      if (this.chips) for (const c of this.chips) c.m.visible = false;
+      if (this.chips) for (const c of this.chips) RH.shelve(this.scene, c.m, false);
       for (const w of this.waves) w.m.visible = false;
       this.glows.clear();
       this.smoke.clear();
@@ -435,7 +499,7 @@
       this.brass.clear(); this.hulls.clear(); this.debris.clear();
       for (const d of this.decals) d.m.visible = false;
       for (const b of this.beams) this.scene.remove(b.group);
-      for (const d of this.discos || []) { d.g.visible = false; for (const s of d.spots) s.m.visible = false; }
+      for (const d of this.discos || []) { RH.shelve(this.scene, d.g, false); for (const s of d.spots) s.m.visible = false; }
       this.beams.length = 0;
       for (const l of this.lights) { l.light.intensity = 0; l.power = 0; }
     }
@@ -530,13 +594,18 @@
       if (!r) {
         if (list.length >= 3) r = list[0];
         else {
-          const s = new this.THREE.Sprite(new this.THREE.SpriteMaterial({ map: this.kit.texture(RH.loot.wolf()), transparent: true, depthWrite: false, blending: this.THREE.AdditiveBlending, color: 0x9ae8ff }));
-          this.scene.add(s);
-          r = { s };
+          r = this.makeRush();
           list.push(r);
         }
       }
       r.a = a.clone(); r.b = b.clone(); r.t = 0; r.s.visible = true;
+    }
+
+    makeRush() {
+      const s = new this.THREE.Sprite(new this.THREE.SpriteMaterial({ map: this.kit.texture(RH.loot.wolf()), transparent: true, depthWrite: false, blending: this.THREE.AdditiveBlending, color: 0x9ae8ff }));
+      s.visible = false;
+      this.scene.add(s);
+      return { s };
     }
 
     stepRushes(dt) {
@@ -552,6 +621,25 @@
       }
     }
 
+    makeMark() {
+      const THREE = this.THREE;
+      const eye = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.kit.texture(RH.loot.eyeMap()), transparent: true, depthTest: false, depthWrite: false }));
+      eye.scale.set(0.34, 0.17, 1);
+      eye.renderOrder = 10;
+      eye.visible = false;
+      // Not shown in the marked player's own view.
+      eye.onBeforeRender = (r, sc, cam) => {
+        const o = eye.userData.p;
+        eye.material.opacity = o && Math.abs(cam.position.x - o.x * RH.M) < 0.6 && Math.abs(cam.position.z - o.y * RH.M) < 0.6 ? 0 : eye.userData.op || 1;
+      };
+      this.scene.add(eye);
+      const thread = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 5, 1, true), this.additive(0xffde3a, 0.5));
+      thread.visible = false;
+      thread.frustumCulled = false;
+      this.scene.add(thread);
+      return { eye, thread };
+    }
+
     // Who is connected: an eye over their head that shows through walls, and a gold thread to
     // the shooter. Thrown players leave a blue streak.
     stepMarkers(game, dt) {
@@ -559,25 +647,9 @@
       // One eye and thread per player; a game with more players than the last grows the list.
       if (!this.marks) this.marks = [];
       while (this.marks.length < game.players.length) {
-        this.marks.push((() => {
-          const eye = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.kit.texture(RH.loot.eyeMap()), transparent: true, depthTest: false, depthWrite: false }));
-          eye.scale.set(0.34, 0.17, 1);
-          eye.renderOrder = 10;
-          eye.visible = false;
-          // Not shown in the marked player's own view.
-          eye.onBeforeRender = (r, sc, cam) => {
-            const o = eye.userData.p;
-            eye.material.opacity = o && Math.abs(cam.position.x - o.x * RH.M) < 0.6 && Math.abs(cam.position.z - o.y * RH.M) < 0.6 ? 0 : eye.userData.op || 1;
-          };
-          this.scene.add(eye);
-          const thread = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 5, 1, true), this.additive(0xffde3a, 0.5));
-          thread.visible = false;
-          thread.frustumCulled = false;
-          this.scene.add(thread);
-          return { eye, thread };
-        })());
+        this.marks.push(this.makeMark());
       }
-      const up = new THREE.Vector3(0, 1, 0), tmp = this.tmpV || (this.tmpV = new THREE.Vector3()), tmp2 = this.tmpV2 || (this.tmpV2 = new THREE.Vector3());
+      const up = this.upV || (this.upV = new THREE.Vector3(0, 1, 0)), tmp = this.tmpV || (this.tmpV = new THREE.Vector3()), tmp2 = this.tmpV2 || (this.tmpV2 = new THREE.Vector3());
       game.players.forEach((p, i) => {
         const m = this.marks[i];
         const on = p.alive && p.linkT > 0 && p.linkBy >= 0;
@@ -606,6 +678,22 @@
       });
     }
 
+    makeDisco() {
+      const THREE = this.THREE;
+      const g = RH.loot.build(this.kit, 'boogie');
+      g.userData.big = true;
+      g.visible = false;
+      const spots = [];
+      for (let i = 0; i < 9; i++) {
+        const m = new THREE.Mesh(new THREE.CircleGeometry(1, 20), new THREE.MeshBasicMaterial({ map: this.soft, color: DISCO[i % DISCO.length], transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+        m.rotation.x = -Math.PI / 2;
+        m.visible = false;
+        this.scene.add(m);
+        spots.push({ m, a: (i / 9) * TAU, r: 0.4 + Math.random(), s: 0.5 + Math.random() * 0.5 });
+      }
+      return { g, spots };
+    }
+
     // The Booget ball after it pops: it rises to head height and hangs there spinning, throwing
     // long neon beams, coloured spots that sweep the floor and walls, and light that changes on
     // the beat. Confetti on the pop. Whoever dances gets coloured sparkles and notes.
@@ -616,22 +704,12 @@
       if (!d) {
         if (list.length >= 3) d = list[0];
         else {
-          const g = RH.loot.build(this.kit, 'boogie');
-          g.userData.big = true;
-          this.scene.add(g);
-          const spots = [];
-          for (let i = 0; i < 9; i++) {
-            const m = new THREE.Mesh(new THREE.CircleGeometry(1, 20), new THREE.MeshBasicMaterial({ map: this.soft, color: DISCO[i % DISCO.length], transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
-            m.rotation.x = -Math.PI / 2;
-            this.scene.add(m);
-            spots.push({ m, a: (i / 9) * TAU, r: 0.4 + Math.random(), s: 0.5 + Math.random() * 0.5 });
-          }
-          d = { g, spots };
+          d = this.makeDisco();
           list.push(d);
         }
       }
       d.x = x; d.z = z; d.y0 = y; d.t = 0; d.life = life; d.reach = reach; d.beat = 0; d.c = 0;
-      d.g.visible = true;
+      RH.shelve(this.scene, d.g, true);
       d.g.position.set(x, y, z);
       d.g.scale.setScalar(0.1);
       // The pop: a flash of every colour and a shower of confetti.
@@ -652,7 +730,7 @@
         d.t += dt;
         const k = d.t / d.life;
         if (k >= 1) {
-          d.g.visible = false;
+          RH.shelve(this.scene, d.g, false);
           for (const s of d.spots) s.m.visible = false;
           // It bursts into a last spray of glitter.
           this.burst(this.glows, d.g.position.x, d.g.position.y, d.g.position.z, 40, 3, { color: 0xffffff, size: 0.06, end: 0.01, life: 0.6, gravity: 3 });
@@ -706,7 +784,6 @@
       if (!this.kit || !RH.loot || this.lootPool(type).length >= 12) return null;
       const g = RH.loot.projectile(this.kit, type);
       g.visible = false;
-      this.scene.add(g);
       return g;
     }
 
@@ -770,6 +847,11 @@
           const a = this.muzzle(game.players[e.id]);
           const b = new this.THREE.Vector3(e.x2 * M, e.z2 * M, e.y2 * M);
           this.beam(a, b);
+        } else if (e.type === 'splish') {
+          // A shot through the water's surface: a thin spout, a crown of drops, a breath of mist.
+          for (let i = 0; i < 5; i++) this.smoke.add(x + rnd(-0.02, 0.02), y + 0.02, z + rnd(-0.02, 0.02), rnd(-0.2, 0.2), rnd(1.6, 3.2), rnd(-0.2, 0.2), { color: 0xa9bfc0, size: rnd(0.025, 0.05), end: 0.015, life: rnd(0.3, 0.55), gravity: 9.8, alpha: 0.7 });
+          for (let i = 0; i < 5; i++) { const a = Math.random() * TAU, v = rnd(0.5, 1.2); this.smoke.add(x, y + 0.02, z, Math.cos(a) * v, rnd(0.8, 1.6), Math.sin(a) * v, { color: 0xc4d2d0, size: 0.022, end: 0.012, life: rnd(0.2, 0.4), gravity: 9.8, alpha: 0.65 }); }
+          this.smoke.add(x, y + 0.04, z, 0, 0.25, 0, { color: 0x93a8aa, size: 0.07, end: 0.3, life: 0.4, alpha: 0.28, drag: 3, soft: true });
         } else if (e.type === 'impact') {
           this.impact(game, e, x, y, z);
         } else if (e.type === 'explosion') this.explosion(x, y, z, e.radius * M, e.power);
@@ -862,10 +944,10 @@
           this.light(a.x, a.y, a.z, 0x40b8ff, 90, 0.35);
           if (e.hit) this.sprite(b.x, b.y, b.z, 0xffffff, 0.8, 2.6, 0.3);
         } else if (e.type === 'yeetland') {
-          this.wave(x, 0.08, z, 3.2, 0.5, null, 0x5fd8ff);
-          this.wave(x, 0.12, z, 1.8, 0.35, null, 0xffffff);
-          for (let i = 0; i < 20; i++) this.smoke.add(x + rnd(-0.3, 0.3), 0.1, z + rnd(-0.3, 0.3), rnd(-3, 3), rnd(0.2, 1), rnd(-3, 3), { color: 0x6c645a, size: 0.3, end: 1.2, life: 1, alpha: 0.4, drag: 2, soft: true });
-          this.burst(this.glows, x, 0.3, z, 30, 4, { color: 0x8ae8ff, size: 0.08, end: 0.01, life: 0.6, gravity: 6, floor: true });
+          this.wave(x, y + 0.08, z, 3.2, 0.5, null, 0x5fd8ff);
+          this.wave(x, y + 0.12, z, 1.8, 0.35, null, 0xffffff);
+          for (let i = 0; i < 20; i++) this.smoke.add(x + rnd(-0.3, 0.3), y + 0.1, z + rnd(-0.3, 0.3), rnd(-3, 3), rnd(0.2, 1), rnd(-3, 3), { color: 0x6c645a, size: 0.3, end: 1.2, life: 1, alpha: 0.4, drag: 2, soft: true });
+          this.burst(this.glows, x, y + 0.3, z, 30, 4, { color: 0x8ae8ff, size: 0.08, end: 0.01, life: 0.6, gravity: 6, floor: true });
           this.quakes.push({ x, z, k: 0.8 });
         } else if (e.type === 'yeet') {
           // A blue column where they stood, and another where they land.
@@ -920,7 +1002,7 @@
             this.glows.add(x + Math.cos(a) * 0.2, y + 0.05, z + Math.sin(a) * 0.2, Math.cos(a) * v, rnd(-1.6, -0.4), Math.sin(a) * v, { color: i % 3 ? 0xb48cff : 0xffffff, size: 0.07, end: 0.01, life: 0.45, drag: 3 });
           }
           for (let i = 0; i < 8; i++) this.smoke.add(x + rnd(-0.2, 0.2), y + 0.05, z + rnd(-0.2, 0.2), rnd(-0.9, 0.9), rnd(-0.6, -0.1), rnd(-0.9, 0.9), { color: 0xd8d0f0, size: 0.18, end: 0.7, life: 0.55, alpha: 0.25, drag: 2.5, soft: true });
-        } else if (e.type === 'dash' || e.type === 'land') {
+        } else if ((e.type === 'dash' || e.type === 'land') && !(game.waterLevel && game.waterLevel() > (e.z || 0) + 3)) { // no dust off a flooded floor
           for (let i = 0; i < 9; i++) this.smoke.add(x + rnd(-0.3, 0.3), y + 0.08, z + rnd(-0.3, 0.3), rnd(-0.8, 0.8) - (e.dx || 0), rnd(0.1, 0.4), rnd(-0.8, 0.8) - (e.dy || 0), { color: 0x6c645a, size: 0.2, end: 0.8, life: 0.7, alpha: 0.3, drag: 2, soft: true });
         }
       }
@@ -1062,7 +1144,8 @@
       const M = RH.M;
       this.game = game;
       let used = 0, rocket = 0, ball = 0;
-      const lootUsed = { stay: 0, bottle: 0, boogie: 0, yeet: 0, bone: 0 };
+      const lootUsed = this.lootUsed || (this.lootUsed = {});
+      lootUsed.stay = lootUsed.bottle = lootUsed.boogie = lootUsed.yeet = lootUsed.bone = 0;
       this.time = (this.time || 0) + dt;
       if (this.kit && RH.loot) { this.stepRushes(dt); this.stepMarkers(game, dt); this.stepDiscos(game, dt); this.stepChips(dt); }
       for (const p of game.players) {
@@ -1105,7 +1188,7 @@
           const pool = this.lootPool(b.type), n = lootUsed[b.type]++;
           const g = pool[n] || (pool[n] = this.lootMesh(b.type));
           if (!g) continue;
-          g.visible = true;
+          if (!g.visible) RH.shelve(this.scene, g, true);
           g.position.set(x, y, z);
           g.lookAt(x + ux, y + uy, z + uz);
           if (g.userData.tumble) g.userData.tumble.rotation.z = (game.time - b.born) * 14;
@@ -1176,7 +1259,7 @@
       for (let i = used; i < this.tracers.length; i++) this.tracers[i].visible = false;
       for (let i = rocket; i < this.rockets.length; i++) this.rockets[i].visible = false;
       for (let i = ball; i < this.orbs.length; i++) this.orbs[i].visible = false;
-      if (this.loot) for (const t in this.loot) for (let i = lootUsed[t] || 0; i < this.loot[t].length; i++) if (this.loot[t][i]) this.loot[t][i].visible = false;
+      if (this.loot) for (const t in this.loot) for (let i = lootUsed[t] || 0; i < this.loot[t].length; i++) if (this.loot[t][i] && this.loot[t][i].visible) RH.shelve(this.scene, this.loot[t][i], false);
       for (const w of this.waves) {
         if (!w.m.visible) continue;
         w.t += dt;

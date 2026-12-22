@@ -9,6 +9,10 @@
     return e;
   };
   const text = (node, value) => { if (node.textContent !== String(value)) node.textContent = value; };
+  // A style or a custom property, written only when it is not what the node already has: most of the read-outs stand
+  // still most frames, and every write makes the browser go over the styles again.
+  const css = (node, key, value) => { const v = String(value); if (node.style[key] !== v) node.style[key] = v; };
+  const vary = (node, key, value) => { if (node.style.getPropertyValue(key) !== value) node.style.setProperty(key, value); };
 
   // Styles for the combat read-outs (hit marks, kill feed, ammo warning, reload bar).
   // Kept here so the page's own sheet stays as it is; uses the page's fonts and colours.
@@ -69,6 +73,15 @@
 .pane .jet u { display: block; height: 100%; background: linear-gradient(90deg, #ff4a1a, #ffc23a); }
 .pane .jet.burn u { box-shadow: 0 0 6px #ff8a2a; }
 .pane.narrow .jet { bottom: 158px; }
+.pane .air { position: absolute; left: 50%; bottom: calc(24% + 46px); width: 190px; padding: 5px 9px 7px; background: var(--iron); border-bottom: 2px solid #9fc4b8; color: #d5e4de; font: 700 13px/1 var(--ui); letter-spacing: .06em; text-transform: uppercase; pointer-events: none; opacity: 0; transform: translate(-50%, 6px); transition: opacity .2s, transform .25s, border-color .2s; }
+.pane .air.on { opacity: 1; transform: translate(-50%, 0); }
+.pane .air b { float: right; font: 800 15px/.9 var(--display); }
+.pane .air i { display: flex; gap: 2px; height: 5px; margin-top: 5px; }
+.pane .air u { flex: 1 1 0; height: 100%; background: linear-gradient(90deg, #9fc4b8 var(--f, 100%), rgba(255,255,255,.1) 0); }
+.pane .air.low { border-color: #e2513a; color: #ffd9cf; }
+.pane .air.low b { color: #ff6a4e; }
+.pane .air.low u { background: linear-gradient(90deg, #e2513a var(--f, 100%), rgba(255,255,255,.1) 0); }
+.pane .cold { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at 50% 48%, transparent 28%, rgba(8,26,32,.62) 72%, rgba(3,10,14,.95) 100%); }
 `;
   let styled = false;
   function addStyle() {
@@ -260,6 +273,8 @@
         const scope = el('scope', node);
         el('', scope, 'i');
         const vig = el('vig', node);
+        // Out of breath under water: the dark comes in from the edges.
+        const cold = el('cold', node);
         // Fles-Beng: the whole view goes white, then fades back.
         const blind = el('', node);
         blind.style.cssText = 'position:absolute;inset:0;background:radial-gradient(circle at 50% 50%, #ffffff 0%, #fffdf4 55%, #f4efe0 100%);opacity:0;pointer-events:none;z-index:5';
@@ -314,6 +329,11 @@
         el('', jet, 'b').textContent = '▲';
         const jetTxt = el('', jet, 'span');
         const jetFill = el('', el('', jet, 'i'), 'u');
+        // Breath, a mark per second, while under water or getting it back.
+        const air = el('air', node), airTxt = el('', air, 'b');
+        el('', air, 'span').textContent = 'Air';
+        const airRow = el('', air, 'i'), airMarks = [];
+        for (let i = 0; i < Math.round(RH.tide ? RH.tide.AIR : 9); i++) airMarks.push(el('', airRow, 'u'));
         const slotEls = [0, 1].map((i) => {
           const d = el('', slots);
           el('', d, 'b').textContent = String(i + 1);
@@ -322,7 +342,7 @@
           return { d, name, fill, key: '' };
         });
         return {
-          id: info.id, name: info.name, swapKey: info.swapKey, switchKey: info.switchKey, switchNote: info.switchNote, touch: !!info.touch, useHint: false, scope, reserve, chip, node, vig, blind, stun, disco, danceTag, xray, boneTag, cross, mark, arcs: [], arcRoot: arcs, nums, numbers: [], map, g: map.getContext('2d'), banner, bannerTop, bannerSub, prompt, hpn, bar, dash, count, gun, hurt: 0, markT: 0, bannerT: 0, toast: '', toastT: 0,
+          id: info.id, name: info.name, swapKey: info.swapKey, switchKey: info.switchKey, switchNote: info.switchNote, touch: !!info.touch, useHint: false, cold, air, airTxt, airMarks, airWas: [], swimTip: 0, swimTold: false, scope, reserve, chip, node, vig, blind, stun, disco, danceTag, xray, boneTag, cross, mark, arcs: [], arcRoot: arcs, nums, numbers: [], map, g: map.getContext('2d'), banner, bannerTop, bannerSub, prompt, hpn, bar, dash, count, gun, hurt: 0, markT: 0, bannerT: 0, toast: '', toastT: 0,
           ammo, reloadBar, feed, slotEls, boost, jet, jetTxt, jetFill, lastSwitch: -9, lines: [], markDur: 0.2, markKind: '', gap: 8, kick: 0, hot: 0, state: {},
         };
       });
@@ -414,7 +434,7 @@
             }
             // by is -1 when nobody scores: the death cost a point and no name goes with it.
             const scorer = e.by >= 0 && names[e.by] ? names[e.by] : '';
-            if (e.id === pane.id) this.banner(pane, hazard ? (RH.LEADER_NAMES && RH.LEADER_NAMES[e.weapon] ? 'The Leader' : 'The roundhouse') : e.self ? 'Own goal' : 'Down', hazard ? (scorer ? `${weapon} · point to ${scorer}` : `${weapon} · lost a point`) : e.self ? (scorer ? 'Point to ' + scorer : 'Lost a point') : `${scorer} · ${weapon}`, 2.4);
+            if (e.id === pane.id) this.banner(pane, hazard ? (RH.TIDE_NAMES && RH.TIDE_NAMES[e.weapon] ? RH.TIDE_NAMES[e.weapon] : RH.LEADER_NAMES && RH.LEADER_NAMES[e.weapon] ? 'The Leader' : 'The roundhouse') : e.self ? 'Own goal' : 'Down', hazard ? (scorer ? `${weapon} · point to ${scorer}` : `${weapon} · lost a point`) : e.self ? (scorer ? 'Point to ' + scorer : 'Lost a point') : `${scorer} · ${weapon}`, 2.4);
             else if (e.by === pane.id) this.banner(pane, e.self ? 'Free point' : 'Kill', e.head ? 'Headshot' : weapon, 1.4);
           } else if (e.type === 'pickup' && e.id === pane.id) {
             const mine = game.players[pane.id], inHand = mine.weapon && mine.weapon.type === e.item;
@@ -460,17 +480,17 @@
         const type = game.weaponOf(me), w = RH.WEAPONS[type];
         const hp = Math.ceil(me.hp);
         text(pane.hpn, hp);
-        pane.bar.style.width = hp + '%';
+        css(pane.bar, 'width', hp + '%');
         pane.node.classList.toggle('low', hp <= 35 && me.alive);
-        pane.dash.style.width = Math.round((1 - me.dashCd / RH.DASH_COOLDOWN) * 100) + '%';
+        css(pane.dash, 'width', Math.round((1 - me.dashCd / RH.DASH_COOLDOWN) * 100) + '%');
         const power = type === 'knol';
         const wait = me.blastCool > 0 ? Math.ceil(me.blastCool) + 's' : 'Ready';
         // The Yaraskyeet's long wait between its two shots shows as a countdown.
         const yeetWait = type === 'yeet' && me.cool > 0.05 ? Math.ceil(me.cool) + 's' : '';
         text(pane.count, power ? wait : yeetWait || (me.weapon ? me.weapon.mag : me.pistolMag));
         // Blinded: white that holds, then fades over the last second and a half.
-        pane.blind.style.opacity = me.alive && me.blind > 0 ? Math.min(1, me.blind / 1.5).toFixed(3) : 0;
-        pane.stun.style.opacity = me.alive && me.stun > 0 ? Math.min(1, me.stun / 0.2).toFixed(2) : 0;
+        css(pane.blind, 'opacity', me.alive && me.blind > 0 ? Math.min(1, me.blind / 1.5).toFixed(3) : 0);
+        css(pane.stun, 'opacity', me.alive && me.stun > 0 ? Math.min(1, me.stun / 0.2).toFixed(2) : 0);
         const dancing = me.alive && me.dance > 0;
         if (dancing) {
           const NE = ['255,43,214', '41,240,255', '157,255,46', '255,232,58', '138,75,255'];
@@ -515,8 +535,9 @@
           const name = t === 'knol' ? 'Knol' : RH.WEAPONS[t].name;
           text(s.name, name);
           const full = t === 'knol' ? 1 - me.blastCool / me.blastTotal : wp ? wp.ammo / RH.WEAPONS[t].ammo : 1;
-          s.fill.style.width = (RH.clamp(full, 0, 1) * 100).toFixed(0) + '%';
-          s.d.style.color = me.active === i ? '' : RH.ITEM_COLOR[t] ? RH.ITEM_COLOR[t] + 'aa' : '';
+          css(s.fill, 'width', (RH.clamp(full, 0, 1) * 100).toFixed(0) + '%');
+          const col = me.active === i ? '' : RH.ITEM_COLOR[t] ? RH.ITEM_COLOR[t] + 'aa' : '';
+          if (s.col !== col) { s.col = col; s.d.style.color = col; }
           s.d.classList.toggle('on', me.active === i);
         });
         pane.boost.classList.toggle('on', !!(me.alive && me.boost > 0));
@@ -526,8 +547,9 @@
         if (jetOn) {
           const left = Math.ceil(me.jet);
           if (pane.jetLeft !== left) { pane.jetLeft = left; pane.jetTxt.textContent = `Jetpack ${left}s`; }
-          pane.jetFill.style.width = (RH.clamp(me.jet / (RH.JET_FUEL || 30), 0, 1) * 100).toFixed(1) + '%';
+          css(pane.jetFill, 'width', (RH.clamp(me.jet / (RH.JET_FUEL || 30), 0, 1) * 100).toFixed(1) + '%');
         }
+        this.breath(pane, game, me, dt);
         if (me.switchAt !== pane.lastSwitch) {
           pane.lastSwitch = me.switchAt;
           const s = pane.slotEls[me.active];
@@ -537,7 +559,7 @@
 
         pane.hurt = Math.max(0, pane.hurt - dt * 1.5);
         const low = me.alive && me.hp < 40 ? (40 - me.hp) / 60 : 0;
-        pane.vig.style.opacity = me.alive ? Math.min(1, pane.hurt * 0.9 + low) : 0.75;
+        css(pane.vig, 'opacity', me.alive ? Math.min(1, pane.hurt * 0.9 + low) : 0.75);
 
         // The gap shows how far a shot can stray from the middle right now.
         const eye = view.eyes[pane.id];
@@ -551,19 +573,19 @@
         const reloading = me.reload > 0;
         const charging = me.charge > 0;
         const recharging = power && me.blastCool > 0;
-        pane.cross.style.setProperty('--gap', gap.toFixed(1) + 'px');
+        vary(pane.cross, '--gap', gap.toFixed(1) + 'px');
         const ring = reloading ? 1 - me.reload / w.reload : charging ? me.charge / w.charge : recharging ? 1 - me.blastCool / me.blastTotal : 0;
-        pane.cross.style.setProperty('--charge', (ring * 100).toFixed(0) + '%');
-        pane.cross.style.setProperty('--tint', power ? '#ff3a2a' : charging ? '#c6ff4f' : '#f6f0da');
+        vary(pane.cross, '--charge', (ring * 100).toFixed(0) + '%');
+        vary(pane.cross, '--tint', power ? '#ff3a2a' : charging ? '#c6ff4f' : '#f6f0da');
         pane.cross.classList.toggle('charging', reloading || charging || recharging);
         pane.cross.classList.toggle('ads', aiming);
         pane.cross.classList.toggle('power', power);
-        pane.scope.style.opacity = me.alive ? Math.min(1, (eye.scopeZ || 0) * 1.25).toFixed(3) : 0;
+        css(pane.scope, 'opacity', me.alive ? Math.min(1, (eye.scopeZ || 0) * 1.25).toFixed(3) : 0);
         pane.node.classList.toggle('scoped', eye.scoped && me.alive);
         // Hit marks pop in a little large, settle, and fade out at the end.
         pane.markT = Math.max(0, pane.markT - dt);
         const mk = pane.markDur > 0 ? pane.markT / pane.markDur : 0;
-        pane.mark.style.opacity = pane.markT > 0 ? Math.min(1, mk * 4).toFixed(2) : 0;
+        css(pane.mark, 'opacity', pane.markT > 0 ? Math.min(1, mk * 4).toFixed(2) : 0);
         const pop = pane.markKind === 'kill' ? 0.45 : pane.markKind === 'head' ? 0.35 : 0.22;
         pane.mark.style.transform = `scale(${(1 + pop * Math.pow(mk, 3)).toFixed(3)})`;
         pane.hot = Math.max(0, pane.hot - dt);
@@ -591,7 +613,7 @@
         pane.ammo.classList.toggle('lowammo', lowAmmo && mag > 0);
         pane.ammo.classList.toggle('empty', lowAmmo && mag <= 0);
         pane.ammo.classList.toggle('reloading', reloading && !!w.reload);
-        if (reloading && w.reload) pane.reloadBar.style.width = (RH.clamp(1 - me.reload / w.reload, 0, 1) * 100).toFixed(1) + '%';
+        if (reloading && w.reload) css(pane.reloadBar, 'width', (RH.clamp(1 - me.reload / w.reload, 0, 1) * 100).toFixed(1) + '%');
 
         const cam = view.eyes[pane.id].camera;
         for (let i = pane.numbers.length - 1; i >= 0; i--) {
@@ -607,7 +629,7 @@
         // Banner: deaths and kills, then the countdown back.
         pane.bannerT = Math.max(0, pane.bannerT - dt);
         const showBanner = pane.bannerT > 0 || !me.alive;
-        pane.banner.style.opacity = showBanner ? 1 : 0;
+        css(pane.banner, 'opacity', showBanner ? 1 : 0);
         if (!me.alive && pane.bannerT <= 0.8 && !game.over) {
           text(pane.bannerTop, Math.max(1, Math.ceil(me.respawn)));
           text(pane.bannerSub, 'Back in');
@@ -616,6 +638,8 @@
         pane.toastT = Math.max(0, pane.toastT - dt);
         pane.useHint = false;
         let prompt = pane.toastT > 0 ? pane.toast : '';
+        // The first time the water lifts you off your feet: how to stay up.
+        if (!prompt && pane.swimTip > 0) prompt = pane.touch ? 'Hold JUMP to swim up' : 'Hold SPACE to swim up';
         if (!prompt && reloading) prompt = 'Reloading';
         // Both slots full: E trades the gun in hand.
         if (me.alive && me.slots && me.slots[0] && me.slots[1]) {
@@ -628,10 +652,29 @@
         }
         if (!prompt && this.arena.turntable && game.turntable.state !== 'idle' && RH.hypot(me.x, me.y) < this.arena.turntable.radius + 70) prompt = 'Table turning';
         text(pane.prompt, prompt);
-        pane.prompt.style.opacity = prompt ? 1 : 0;
+        css(pane.prompt, 'opacity', prompt ? 1 : 0);
 
         this.plan(pane, game, me);
       }
+    }
+
+    // The cinema's flood: the breath gauge, the dark closing in, and the one-time word on swimming.
+    breath(pane, game, me, dt) {
+      const full = RH.tide ? RH.tide.AIR : 9, air = me.air === undefined ? full : me.air;
+      const on = me.alive && air < full - 0.05, low = on && air < 3.2;
+      pane.air.classList.toggle('on', on);
+      pane.air.classList.toggle('low', low);
+      if (on) {
+        text(pane.airTxt, air > 0 ? Math.ceil(air) + 's' : 'Out');
+        pane.airMarks.forEach((m, i) => {
+          const f = Math.round(RH.clamp(air - i, 0, 1) * 20) * 5;
+          if (pane.airWas[i] !== f) { pane.airWas[i] = f; m.style.setProperty('--f', f + '%'); }
+        });
+      }
+      const dark = low ? 1 - air / 3.2 : 0;
+      css(pane.cold, 'opacity', (dark * (0.8 + 0.2 * Math.sin(game.time * 7))).toFixed(2));
+      if (me.alive && me.swim && !pane.swimTold) { pane.swimTold = true; pane.swimTip = 4.5; }
+      pane.swimTip = Math.max(0, pane.swimTip - dt);
     }
 
     // ---- minimap helpers (also used by the Leader's and the machines' marks) ----

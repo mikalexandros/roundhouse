@@ -165,7 +165,6 @@
       const THREE = this.THREE, G = this.shapes(), M = RH.M;
       const root = new THREE.Group();
       root.visible = false;
-      this.scene.add(root);
       const tex = this.kit.texture(RH.loot.boneMap(), true);
       const bone = new THREE.MeshStandardMaterial({ map: tex, color: 0xf2ead6, roughness: 0.7, metalness: 0.02, emissive: 0x2aff48, emissiveIntensity: 0 });
       const dark = new THREE.MeshBasicMaterial({ color: 0x050403 });
@@ -199,7 +198,7 @@
       // A killed fighter's body goes to the ragdoll, so the standing skeleton keeps this pose.
       fig.frozen = die ? copyRec(rec) : null;
       for (const p of fig.pieces) { p.down = false; p.o.visible = true; }
-      fig.root.visible = true;
+      RH.shelve(this.scene, fig.root, true);
       fig.sink = 0;
     }
 
@@ -216,7 +215,7 @@
     }
 
     clear() {
-      for (const f of this.figs) if (f) { f.on = false; f.root.visible = false; }
+      for (const f of this.figs) if (f) { f.on = false; RH.shelve(this.scene, f.root, false); }
     }
 
     update(game, fighters, dt) {
@@ -235,7 +234,7 @@
     }
 
     end(f) {
-      f.on = false; f.root.visible = false; f.phase = 'off';
+      f.on = false; RH.shelve(this.scene, f.root, false); f.phase = 'off';
     }
 
     // Pose of piece P from the joints in rec into pos/q (three.js space); returns the length scale.
