@@ -1679,7 +1679,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       spring(st, 'lw', 'lwV', 75, 13, dt);
       // Stunned (a Yaraskyeet landing, a third Stay Connected hit): knees buckle, the head lolls,
       // the gun sags. Thrown: arms and legs flail on the way across the map.
-      const stunned = p.stun > 0 && !(raw.danceK > 0) && !(p.bone > 0);
+      const stunned = p.stun > 0 && !(raw.danceK > 0) && !(p.bone > 0) && !(p.goo > 0);
       st.stunK += ((stunned ? 1 : 0) - st.stunK) * ease(stunned ? 14 : 5);
       st.stunT += dt;
       const flying = p.flyT > 0;
@@ -1689,7 +1689,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vMat.w;`);
       // Blinded by a flash: snaps in, eases off as the sight comes back. Hurt (low health,
       // slowed by Stay Connected, bleeding from a bite): a slow hunch. Bleeding and not shooting:
       // the free hand goes to the wound.
-      const free = !(raw.danceK > 0) && !(p.bone > 0) && !flying;
+      const free = !(raw.danceK > 0) && !(p.bone > 0) && !(p.goo > 0) && !flying;
       const blindNow = free && p.blind > 0.4;
       st.blindK += ((blindNow ? 1 : 0) - st.blindK) * ease(blindNow ? 12 : 4);
       const hurt = free ? Math.max(p.hp < 35 ? ((35 - p.hp) / 35) * 0.7 : 0, p.slow > 0 ? 0.55 : 0, p.bleedT > 0 ? 0.8 : 0) : 0;

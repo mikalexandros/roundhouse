@@ -237,12 +237,7 @@
       }
     }
 
-    // The effects, for bones worked out in a world given half a turn: set back where they are.
-    fxTurned(C) {
-      if (this.fxT) return this.fxT;
-      const fx = this.fx0, put = (sys) => ({ add: (x, y, z, vx, vy, vz, o) => sys.add(x, C - y, -z, vx, -vy, -vz, o) });
-      return (this.fxT = { light: (x, y, z, ...r) => fx.light(x, C - y, -z, ...r), glows: put(fx.glows), smoke: put(fx.smoke) });
-    }
+    fxTurned(C) { return this.fxT || (this.fxT = RH.fxTurned(this.fx0, C)); }
 
     end(f) {
       f.on = false; RH.shelve(this.scene, f.root, false); f.phase = 'off';

@@ -416,6 +416,8 @@
       else if (weapon === 'boogie') { this.hiss(0.16 * v, 0.25, 700, 'bandpass', null, 1); this.tone(0.06 * v, 0.06, 1600, 2400, 'square', null, 0.05); this.tone(0.05 * v, 0.06, 2400, 3200, 'square', null, 0.12); }
       // A ghost's wail that falls away, over the clack of bone on bone.
       else if (weapon === 'bone') { this.tone(0.2 * v, 0.5, 820, 210, 'sawtooth', null, 0, 0.03); this.tone(0.14 * v, 0.45, 1230, 330, 'triangle', null, 0.02, 0.03); this.hiss(0.2 * v, 0.03, 2400, 'bandpass', null, 9); this.hiss(0.16 * v, 0.03, 1900, 'bandpass', null, 9, 0.05); this.tone(0.16 * v, 0.12, 160, 60, 'sine'); }
+      // A fat wet spit: the cheeks pop, the glob squelches out.
+      else if (weapon === 'groen') { this.tone(0.3 * v, 0.12, 620, 110, 'sine'); this.hiss(0.32 * v, 0.1, 800, 'bandpass', null, 1.4); this.hiss(0.16 * v, 0.2, 380, 'bandpass', null, 3, 0.04); this.tone(0.14 * v, 0.1, 150, 420, 'sine', null, 0.1, 0.01); }
       // A howl that rises.
       else if (weapon === 'yeet') { this.tone(0.28 * v, 0.55, 380, 980, 'sawtooth', null, 0, 0.05); this.tone(0.18 * v, 0.5, 760, 1900, 'triangle', null, 0.03); this.hiss(0.22 * v, 0.3, 3000, 'bandpass', null, 1); }
     }
@@ -509,6 +511,7 @@
           else if (ev.weapon === 'boogie') { this.tone(0.1 * v, 0.03, 900, 300, 'square', pan, 0.2); this.tone(0.06 * v, 0.05, 1200, 1250, 'square', pan, 0.32); this.tone(0.06 * v, 0.05, 1600, 1650, 'square', pan, 0.38); this.tone(0.06 * v, 0.08, 2000, 2050, 'square', pan, 0.44); }
           else if (ev.weapon === 'yeet') { this.tone(0.12 * v, 0.35, 95, 70, 'sawtooth', pan, 0.1, 0.2); }
           else if (ev.weapon === 'bone') { for (let i = 0; i < 6; i++) this.bonk(v * 0.5, pan, 0.06 + i * 0.05, 1500 + i * 180); this.tone(0.06 * v, 0.3, 300, 600, 'triangle', pan, 0.36); }
+          else if (ev.weapon === 'groen') { for (let i = 0; i < 4; i++) this.tone(0.12 * v, 0.09, 150 + i * 40, 380 + i * 70, 'sine', pan, 0.12 + i * 0.1, 0.012); this.hiss(0.1 * v, 0.2, 500, 'bandpass', pan, 2.5, 0.3); }
           else if (ev.weapon === 'knol') { this.tone(0.1 * v, 0.3, 60, 180, 'sawtooth', pan, 0.05); }
         }
         else if (ev.type === 'explosion') {

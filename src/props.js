@@ -1836,7 +1836,6 @@
       { name: 'wet', n: 40, size: [0.8, 2.4], alpha: 0.5, where: inside },
       { name: 'oil2', n: 30, size: [0.6, 1.6], alpha: 0.4, where: inside },
       { name: 'crack', n: 50, size: [0.8, 2.0], long: 2, alpha: 0.45, where: inside },
-      { name: 'litter', n: 70, size: [0.5, 1.2], alpha: 0.75, where: inside },
       { name: 'soot', n: 14, size: [1.2, 3.0], alpha: 0.3, where: inside },
     ]);
   };

@@ -62,7 +62,7 @@
   };
   const NAMES = { shell: 'Tank shell', mg: 'Tank MG', cannon: 'Jet cannon', aam: 'Missile', bomb: 'Bomb', dgun: 'Drone gun', grenade: 'Drone grenade', kamikaze: 'Kamikaze drone',
     icbm: 'Ballistic missile', crush: 'Run over', crash: 'Crash', wreck: 'Exploding wreck', thunder: 'Thunderclap' };
-  const BULLETS = new Set(['pistol', 'smg', 'ar', 'shotgun', 'stay', 'bone', 'meeuw', 'mg', 'dgun']);
+  const BULLETS = new Set(['pistol', 'smg', 'ar', 'shotgun', 'stay', 'bone', 'meeuw', 'groen', 'mg', 'dgun']);
   const armorClass = (type) => (BULLETS.has(type) ? 'bullet' : type === 'rifle' ? 'rifle' : type === 'cannon' ? 'cannon' : type === 'launcher' ? 'rocket'
     : type === 'knol' ? 'knol' : type === 'ray' ? 'ray' : 'blast');
 
@@ -1311,7 +1311,7 @@
       if (v.kind === 'drone') { this.exitVehicle(p, true); this.emit('vlost', { x: p.x, y: p.y, z: p.z, id: p.id, vid: v.id }); }
       else {
         v.driver = -1; p.veh = -1;
-        p.invuln = 0; p.bone = 0;
+        p.invuln = 0; p.bone = 0; p.goo = 0;
         this.hurt(p, 9999, killer >= 0 && killer !== d ? killer : d, 0, 0, weapon || 'wreck', false, null);
       }
     }

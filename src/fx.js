@@ -246,6 +246,23 @@
     if (on) { if (o.parent !== scene) scene.add(o); } else if (o.parent) o.parent.remove(o);
   };
 
+  // The effects as they are for something worked out in a world given half a turn (whoever hangs head down on Plumb):
+  // set back where they are. C is the height of the slab, in metres.
+  RH.fxTurned = (fx, C) => {
+    const put = (sys) => ({
+      add: (x, y, z, vx, vy, vz, o) => {
+        const q = o && (o.gravity || o.floor) ? Object.assign({}, o, { gravity: -(o.gravity || 0), floor: false }) : o;
+        sys.add(x, C - y, -z, vx, -vy, -vz, q);
+      },
+    });
+    return {
+      light: (x, y, z, ...r) => fx.light(x, C - y, -z, ...r),
+      decal: (x, y, z, nx, ny, nz, ...r) => fx.decal(x, C - y, -z, nx, -ny, -nz, ...r),
+      wave: (x, y, z, ...r) => fx.wave(x, C - y, -z, ...r),
+      glows: put(fx.glows), smoke: put(fx.smoke),
+    };
+  };
+
   class Effects {
     constructor(THREE, scene, kit) {
       this.THREE = THREE;
@@ -439,7 +456,7 @@
         if (!this.discos.length) this.discos.push(this.makeDisco());
         if (!this.marks) this.marks = [];
         while (this.marks.length < 4) this.marks.push(this.makeMark());
-        for (const type of ['stay', 'stay', 'stay', 'stay', 'bottle', 'bottle', 'boogie', 'boogie', 'yeet', 'yeet', 'bone', 'bone']) {
+        for (const type of ['stay', 'stay', 'stay', 'stay', 'bottle', 'bottle', 'boogie', 'boogie', 'yeet', 'yeet', 'bone', 'bone', 'groen', 'groen']) {
           const g = this.lootMesh(type);
           if (g) this.lootPool(type).push(g);
         }
@@ -797,14 +814,18 @@
     }
 
     lootPool(type) {
-      const pools = this.loot || (this.loot = { stay: [], bottle: [], boogie: [], yeet: [], bone: [] });
+      const pools = this.loot || (this.loot = { stay: [], bottle: [], boogie: [], yeet: [], bone: [], groen: [] });
       return pools[type];
     }
 
     // At most a dozen of each in flight; more than that are not drawn.
     lootMesh(type) {
       if (!this.kit || !RH.loot || this.lootPool(type).length >= 12) return null;
-      const g = RH.loot.projectile(this.kit, type);
+      // One that cannot be built is not tried again: a failed build every frame would stop the drawing.
+      const bad = this.badLoot || (this.badLoot = {});
+      if (bad[type]) return null;
+      let g;
+      try { g = RH.loot.projectile(this.kit, type); } catch (err) { bad[type] = true; console.error(err); return null; }
       g.visible = false;
       return g;
     }
@@ -836,6 +857,8 @@
             continue;
           }
           if (e.weapon === 'bottle' || e.weapon === 'meeuw') continue;
+          // Die Groene spits: drops and a green blink (src/groeneview.js).
+          if (e.weapon === 'groen') { RH.groene.shotFx(this, m, { x: Math.cos(e.a) * Math.cos(e.q), y: Math.sin(e.q), z: Math.sin(e.a) * Math.cos(e.q) }, p, dim); continue; }
           if (e.weapon === 'bone') {
             // A green breath out of the bored-out knee, and a few loose teeth of light.
             const dir = { x: Math.cos(e.a) * Math.cos(e.q), y: Math.sin(e.q), z: Math.sin(e.a) * Math.cos(e.q) };
@@ -1193,7 +1216,7 @@
       this.game = game;
       let used = 0, rocket = 0, ball = 0;
       const lootUsed = this.lootUsed || (this.lootUsed = {});
-      lootUsed.stay = lootUsed.bottle = lootUsed.boogie = lootUsed.yeet = lootUsed.bone = 0;
+      lootUsed.stay = lootUsed.bottle = lootUsed.boogie = lootUsed.yeet = lootUsed.bone = lootUsed.groen = 0;
       this.time = (this.time || 0) + dt;
       if (this.kit && RH.loot) { this.stepRushes(dt); this.stepMarkers(game, dt); this.stepDiscos(game, dt); this.stepChips(dt); }
       for (const p of game.players) {
@@ -1231,7 +1254,7 @@
           for (let i = 0; i < 4; i++) this.glows.add(x - ux * i * 0.28, y - uy * i * 0.28, z - uz * i * 0.28, rnd(-1, 1), rnd(-1, 1), rnd(-1, 1), { color: i % 2 ? 0xff2010 : 0xff6a40, size: 0.22, end: 0.02, life: 0.3 });
           continue;
         }
-        if (b.type === 'stay' || b.type === 'bottle' || b.type === 'boogie' || b.type === 'yeet' || b.type === 'bone') {
+        if (b.type === 'stay' || b.type === 'bottle' || b.type === 'boogie' || b.type === 'yeet' || b.type === 'bone' || b.type === 'groen') {
           // Loot projectiles: eyeballs, bottles and wolf bolts, each from its own small pool.
           const pool = this.lootPool(b.type), n = lootUsed[b.type]++;
           const g = pool[n] || (pool[n] = this.lootMesh(b.type));
@@ -1247,13 +1270,18 @@
             g.userData.live.userData.tick(dt, { time: game.time });
             if (Math.random() < dt * 40) this.glows.add(x, y, z, rnd(-0.4, 0.4), rnd(-0.2, 0.4), rnd(-0.4, 0.4), { color: DISCO[Math.floor(Math.random() * DISCO.length)], size: 0.07, end: 0.01, life: 0.35 });
           }
+          if (g.userData.glob) {
+            // Die Groene's glob wobbles along, dripping.
+            g.userData.glob(game.time - b.born, Math.min(1.25, 0.5 + travelled / 2));
+            if (Math.random() < dt * 60) this.smoke.add(x - ux * 0.2, y - uy * 0.2, z - uz * 0.2, rnd(-0.4, 0.4), rnd(-0.3, 0.3), rnd(-0.4, 0.4), { color: 0x1fd442, size: rnd(0.03, 0.06), end: 0.02, life: 0.7, alpha: 1, gravity: 9, floor: true });
+          }
           if (g.userData.skull) {
             // The skull howls along: jaw snapping, ghost fire flickering behind, a green wake.
             const k = g.userData.skull, age = game.time - b.born;
             k.jaw.rotation.z = -(0.3 + Math.abs(Math.sin(age * 24)) * 0.6);
             k.head.rotation.x = Math.sin(age * 9) * 0.25;
-            k.tail.scale.set(0.8 + Math.random() * 0.4, 1 + Math.random() * 0.5, 0.8 + Math.random() * 0.4);
-            k.tail2.scale.set(0.7 + Math.random() * 0.5, 1 + Math.random() * 0.6, 0.7 + Math.random() * 0.5);
+            k.tail.scale.set(0.8 + Math.random() * 0.4, 0.8 + Math.random() * 0.4, 1 + Math.random() * 0.5);
+            k.tail2.scale.set(0.7 + Math.random() * 0.5, 0.7 + Math.random() * 0.5, 1 + Math.random() * 0.6);
             k.core.scale.setScalar(0.85 + Math.random() * 0.3);
             // The bones spiral round it and trail back along the flight.
             for (const q of k.bits) {

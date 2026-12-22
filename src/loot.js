@@ -1416,8 +1416,30 @@
     }
   }
 
+  // What every ghost skull of a map is made of: built once, so another skull in the air costs a few empty meshes.
+  const ghosts = new WeakMap();
+  function ghostParts(kit) {
+    if (ghosts.has(kit)) return ghosts.get(kit);
+    const { THREE } = kit, K = boneKit(THREE);
+    const cone = (r, h, n) => { const c = new THREE.ConeGeometry(r, h, n, 1, true); c.rotateX(-Math.PI / 2); return c; };
+    const SK = K.skull();
+    const q = {
+      SK,
+      eyes: K.bake(SK.eyes.map((e) => [new THREE.SphereGeometry(0.12, 8, 6), e[0], e[1], e[2]])),
+      glow: new THREE.MeshStandardMaterial({ map: kit.texture(boneMap(), true), color: 0xe6ffd8, emissive: 0x58ff50, emissiveIntensity: 0.9, roughness: 0.5 }),
+      dark: new THREE.MeshBasicMaterial({ color: 0x041a06 }),
+      eye: new THREE.MeshBasicMaterial({ color: 0xffffff }),
+      fire: new THREE.MeshBasicMaterial({ color: 0x4cff5a, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }),
+      tail: cone(0.07, 0.46, 14), tail2: cone(0.045, 0.3, 10), core: new THREE.SphereGeometry(0.095, 14, 10),
+      bits: [K.longBone(0.05, 0.005), K.tooth(0.022, true), K.vertebra(0.008), K.longBone(0.035, 0.004)],
+    };
+    ghosts.set(kit, q);
+    return q;
+  }
+
   // Projectiles drawn by fx: an eyeball trailing its nerve, and a tumbling bottle.
   function projectile(kit, type) {
+    if (type === 'groen') return RH.groene.projectile(kit);
     const { THREE } = kit;
     const g = new THREE.Group();
     if (type === 'stay') {
@@ -1438,36 +1460,23 @@
     } else if (type === 'bone') {
       // A howling ghost skull (the same carved skull), jaw wide, a tail of ghost fire behind it and
       // a handful of small bones spiralling round it as it flies. It faces +z (lookAt flies +z).
-      const K = boneKit(THREE), SK = K.skull();
-      const glow = new THREE.MeshStandardMaterial({ map: kit.texture(boneMap(), true), color: 0xe6ffd8, emissive: 0x58ff50, emissiveIntensity: 0.9, roughness: 0.5 });
-      const dark = new THREE.MeshBasicMaterial({ color: 0x041a06 });
-      const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-      const fire = new THREE.MeshBasicMaterial({ color: 0x4cff5a, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
+      const Q = ghostParts(kit), SK = Q.SK;
       const head = new THREE.Group();
       head.rotation.y = -Math.PI / 2;
       head.scale.setScalar(0.062);
       g.add(head);
-      head.add(new THREE.Mesh(SK.head, glow));
-      head.add(new THREE.Mesh(SK.holes, dark));
-      for (const e of SK.eyes) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), eyeMat); m.position.set(e[0], e[1], e[2]); head.add(m); }
+      head.add(new THREE.Mesh(SK.head, Q.glow), new THREE.Mesh(SK.holes, Q.dark), new THREE.Mesh(Q.eyes, Q.eye));
       const jaw = new THREE.Group();
       jaw.position.set(SK.pivot[0], SK.pivot[1], 0);
-      jaw.add(new THREE.Mesh(SK.jaw, glow));
+      jaw.add(new THREE.Mesh(SK.jaw, Q.glow));
       head.add(jaw);
-      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.46, 14, 1, true), fire);
-      tail.rotation.x = -Math.PI / 2;
+      const tail = new THREE.Mesh(Q.tail, Q.fire), tail2 = new THREE.Mesh(Q.tail2, Q.fire), core = new THREE.Mesh(Q.core, Q.fire);
       tail.position.z = -0.26;
-      g.add(tail);
-      const tail2 = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.3, 10, 1, true), fire);
-      tail2.rotation.x = -Math.PI / 2;
       tail2.position.z = -0.18;
-      g.add(tail2);
-      const core = new THREE.Mesh(new THREE.SphereGeometry(0.095, 14, 10), fire);
-      g.add(core);
+      g.add(tail, tail2, core);
       const bits = [];
-      const bitGeos = [K.longBone(0.05, 0.005), K.tooth(0.022, true), K.vertebra(0.008), K.longBone(0.035, 0.004)];
       for (let i = 0; i < 6; i++) {
-        const m = new THREE.Mesh(bitGeos[i % bitGeos.length], glow);
+        const m = new THREE.Mesh(Q.bits[i % Q.bits.length], Q.glow);
         g.add(m);
         bits.push({ m, a: (i / 6) * TAU, z: -0.05 - (i % 3) * 0.08, r: 0.09 + (i % 2) * 0.03, s: new THREE.Vector3(Math.random() * 9, Math.random() * 9, Math.random() * 9) });
       }
