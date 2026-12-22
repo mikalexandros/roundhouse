@@ -107,7 +107,8 @@ What lies on the weapon spots follows a loot rotation that runs in the backgroun
   | Mythic | red | spots of its own | 45 s | Knol-powerblast | |
 
   Colour says how rare, shape says what it is: guns lie on a round pad, power-ups on a hexagon, medkits on a cross (the
-  minimap uses the same shapes). Under each name is a row of pips, one per step, so the ladder also reads without colour;
+  minimap uses the same shapes). In the middle of every pad lies the item's
+  own emblem (`src/emblem.js`), drawn flat after its own model on a round medallion, all one size. Under each name is a row of pips, one per step, so the ladder also reads without colour;
   the pads get richer on the way up, and from epic a low curtain of light stands on them.
 - Every match draws its own roster: everything common and uncommon, plus three of the rare things, three or four of the
   epic ones and two or three of the legendary ones. What is left out stays home that match.

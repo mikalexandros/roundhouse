@@ -867,16 +867,32 @@
     s.scale.set(1.0, 0.3125, 1);
     return s;
   }
-  // The pad of an item; the Knol and the Yaraskyeet keep their own badge in the middle of it.
+  // The pad of an item: the mark of its rarity with its own emblem (src/emblem.js) in the middle, the same size on all.
   const badged = {};
   function padFor(item, tier) {
-    const pad = RH.art.pad(tier, RH.kindOf(item)), badge = item === 'knol' ? RH.knol && RH.knol.badge() : item === 'yeet' ? RH.loot && RH.loot.wolfBadge() : null;
-    if (!badge) return pad;
     if (badged[item]) return badged[item];
+    const pad = RH.art.pad(tier, RH.kindOf(item)), badge = RH.emblem && RH.emblem(item);
+    if (!badge) return pad;
     const c = (badged[item] = RH.art.canvas(pad.width, pad.height)), g = c.getContext('2d'), n = pad.width * 0.5;
     g.drawImage(pad, 0, 0);
     g.drawImage(badge, (pad.width - n) / 2, (pad.height - n) / 2, n, n);
     return c;
+  }
+  // The solid part of a model as a box in its parent's space (glows, flames and bolts do not count).
+  const SOLID = {};
+  function solidBox(kit, root, key) {
+    if (SOLID[key]) return SOLID[key];
+    const { THREE } = kit, box = new THREE.Box3(), v = new THREE.Vector3();
+    root.updateWorldMatrix(true, true);
+    (function walk(o) {
+      if (!o.visible) return;
+      if (o.isMesh && ![].concat(o.material).every((m) => m.blending === THREE.AdditiveBlending || m.visible === false)) {
+        const n = o.geometry.attributes.position.count;
+        for (let i = 0; i < n; i++) box.expandByPoint(o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld));
+      }
+      o.children.forEach(walk);
+    })(root);
+    return (SOLID[key] = box);
   }
   // The curtain of light round a rare pickup: bright at the foot, gone at the top, in soft streaks.
   let veilCanvas = null;
@@ -1042,6 +1058,11 @@
       model.scale.setScalar(power ? 1.6 : item === 'bottle' ? 1.9 : item === 'boogie' ? 1.7 : 1.45);
       model.position.x = -model.userData.muzzle * 0.45;
     }
+    // It hovers and turns about its own middle, whatever the model's origin is (a gun's is its grip).
+    // The dog sits on the pad and the cloud's bolts reach down to it, so those two keep their height.
+    const box = solidBox(kit, model.userData.solid || model, make), low = dog || storm, mid = box.getCenter(new THREE.Vector3());
+    if (low) mid.y = 0;
+    if (!dog) model.position.sub(mid);
     spin.add(model);
     spin.position.y = 0.72;
     root.add(spin);
@@ -1061,10 +1082,11 @@
     }
     // Stay Connected goes without a name over it: the eyes say enough, the pips still show.
     const tag = label(kit, item === 'stay' ? '' : LABEL[item], tier.main, tier);
-    tag.position.y = 1.28;
+    // Clear of the top of a tall one, bobbing and all.
+    tag.position.y = storm ? 1.37 : Math.max(1.28, 0.72 + (low ? box.max.y : (box.max.y - box.min.y) / 2) + 0.23);
     root.add(tag);
     return { root, ring, ringMat, fill, spin, halo, tag, veil, rank };
   }
 
-  Object.assign(RH, { TEAM, LABEL, models: { weapon, stencil, fighter, pickup, label, look, profile, scaleUV, armLook, roundBox, ringCyl, finish, detailMaps, compact } });
+  Object.assign(RH, { TEAM, LABEL, models: { solidBox, weapon, stencil, fighter, pickup, label, look, profile, scaleUV, armLook, roundBox, ringCyl, finish, detailMaps, compact } });
 })(globalThis.RH = globalThis.RH || {});

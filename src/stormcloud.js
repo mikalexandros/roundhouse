@@ -201,6 +201,8 @@ void main() { gl_FragColor = vec4(color * alpha, 1.0); }`;
     glow.rotation.x = -Math.PI / 2;
     glow.position.y = -0.64;
     box.add(glow);
+    // What counts as its body when it is centred on the pad: not the bolts.
+    g.userData.solid = c;
     let t = rnd(0, 9);
     g.userData.tick = (dt) => {
       t += dt || 0;
