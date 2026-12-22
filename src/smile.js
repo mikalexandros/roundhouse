@@ -60,7 +60,7 @@
 
   // Who a dog may go for: anyone alive and reachable but its owner (every match is free-for-all).
   P.petPrey = function (d, q) {
-    return q.alive && q.id !== d.owner && !(q.flyT > 0) && !(q.bone > 0) && !(this.shielded && this.shielded(q));
+    return q.alive && q.id !== d.owner && !(q.flyT > 0) && !(q.bone > 0) && !(q.goo > 0) && !(this.shielded && this.shielded(q));
   };
 
   // Picking one up: a new dog, or the one already at heel gets its 40 s back.

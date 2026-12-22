@@ -212,6 +212,8 @@
         // Someone dancing, stunned or blinded in plain sight is a free kill; a heap of bones can't be hurt.
         if (sighted && helpless(f)) s += 1.3 * skill.punish;
         if (f.bone > 0.4) s -= 1;
+        // Goo hardly feels a shot, and shooting it makes a mess: only if there is nothing better.
+        if (f.goo > 0.4) s -= 0.8;
         if (f === cur) { s += 1; cs = s; }
         if (s > bs) { bs = s; best = f; }
       }
@@ -360,6 +362,8 @@
       let move = this.steer(me, seen, see, dt);
       if (blind) move = this.blindMove(me, seen, dt);
       else if (me.dance > 0) move = this.danceMove(me, seen, move);
+      // As goo it creeps away from whoever is after it.
+      else if (me.goo > 0 && see) { const dx = me.x - seen.x, dy = me.y - seen.y, l = RH.hypot(dx, dy) || 1; move = [dx / l, dy / l]; }
       // Blind, it cannot see shots coming either.
       const evade = blind ? null : this.evade(me, foe, seen, see, dt);
       if (evade) { move[0] = evade[0]; move[1] = evade[1]; }
@@ -495,6 +499,10 @@
       // Karel's letters lying on the floor bite: step round them.
       for (const k of game.kaahs || []) {
         if (k.owner !== this.id && this.rollFor(k, 0.3 + skill.aware * 0.7)) away(k.x, k.y, k.half + 50, 1.3);
+      }
+      // Die Groene's lumps: not in those either (its own cannot hurt it).
+      for (const g of game.goos || []) {
+        if (g.owner !== this.id && g.owner !== -1 - this.id && this.rollFor(g, 0.3 + skill.aware * 0.7)) away(g.x, g.y, g.r + 48, 1.3);
       }
       for (const c of game.clouds || []) {
         if (this.rollFor(c, 0.3 + skill.aware * 0.7)) away(c.x, c.y, W.bottle.cloudR + 50, 1.6);
@@ -943,7 +951,7 @@
         if (l < 8) return [0, 0];
         // A beginner plants its feet to shoot; a sharpshooter stops dead for the precise shot.
         if (this.standing && me.cool <= 0 && this.lock > 0.15) return [0, 0];
-        if (skill.counter && (type === 'rifle' || type === 'bone' || type === 'meeuw') && this.lock > 0.25 && me.cool <= 0 && d > 350 && !prey) return [0, 0];
+        if (skill.counter && (type === 'rifle' || type === 'bone' || type === 'meeuw' || type === 'groen') && this.lock > 0.25 && me.cool <= 0 && d > 350 && !prey) return [0, 0];
         if (skill.dodge > 0.5 && (seen.hp < 30 || prey) && d > ideal + 150 && me.dashCd <= 0) me.input.dash = true;
         return [dx / l, dy / l];
       }
@@ -1251,7 +1259,7 @@
       // Fire when the crosshair is on the body: torso half-width across, chest height up and down.
       const tol = Math.atan((this.headAim && !w.rocket ? 7 : 12) / Math.max(30, d)) + spread * 0.6;
       const tolUp = Math.atan((this.headAim && !w.rocket ? 8 : 22) / Math.max(30, d)) + spread * 0.6;
-      const range = { pistol: 1100, smg: 800, ar: 1500, shotgun: 400, rifle: 2600, launcher: 1100, ray: 3000, knol: 900, stay: 900, bottle: 650, boogie: 620, yeet: 1600, bone: 1100, meeuw: 1500 }[type] || 900;
+      const range = { pistol: 1100, smg: 800, ar: 1500, shotgun: 400, rifle: 2600, launcher: 1100, ray: 3000, knol: 900, stay: 900, bottle: 650, boogie: 620, yeet: 1600, bone: 1100, meeuw: 1500, groen: 900 }[type] || 900;
       let ok = off[0] < tol && off[1] < tolUp && d < range;
       // A bottle thrown too close blinds the thrower too.
       if (type === 'bottle' && d < 320) ok = false;
@@ -1259,6 +1267,8 @@
       if (type === 'boogie' && foe.dance > 0.6) ok = false;
       // Bones cannot be hurt: wait for the flesh to come back.
       if (foe.bone > 0.12) ok = false;
+      // Goo soaks it up, and up close the lumps come back at the shooter. A second dose of slime does nothing at all.
+      if (foe.goo > 0 && (type === 'groen' || d < 260 * skill.aware)) ok = false;
       if (w.rocket && ok) {
         const c = Math.cos(inp.aim), s = Math.sin(inp.aim);
         const hit = game.raycast(me.x, me.y, me.x + c * 220, me.y + s * 220);

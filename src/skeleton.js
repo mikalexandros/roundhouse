@@ -70,6 +70,7 @@
     boogie: { scale: 0.9, twist: 0.05, hip: [18, -9, -6], ads: [19, -9, 0], sup: [-0.005, -0.045, -0.03], two: true },
     bottle: { scale: 0.9, twist: 0.05, hip: [18, -9, -6], ads: [19, -9, 0], sup: [-0.005, -0.045, -0.03], two: true },
     yeet: { scale: 0.8, twist: 0.1, hip: [19, -7.6, -6], ads: [20.5, -8.2, 3.6], sup: [0.01, -0.05, -0.035], two: true },
+    groen: { scale: 0.8, twist: 0.35, hip: [11, -2, -4.5], ads: [10.5, -6.6, 3.6], sup: [0.2, -0.03, 0] },
     bone: { scale: 0.8, twist: 0.35, hip: [11, -2, -4.5], ads: [10.5, -6.6, 3.6], sup: [0.14, -0.04, 0] },
     // Karel the seagull, held out in front by the legs so the bird clears the chest.
     meeuw: { scale: 0.72, twist: 0.1, hip: [20, -6.5, -5], ads: [21, -7.6, 2], sup: [-0.005, -0.045, -0.03], two: true },

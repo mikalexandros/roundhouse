@@ -34,7 +34,7 @@ const shots = [];
 const rect = (list, kind, x, y, w, h, a = 0, more) => list.push(Object.assign({ kind, x: n(x), y: n(y), w: n(w), h: n(h), a: n(a) }, more));
 const box = (list, kind, x0, y0, x1, y1, more) => {
   // Axis-aligned box by its corners; one that crosses x = 0 is placed once, full width.
-  if (x1 > 0) { const m = Math.max(-x0, x1); x0 = -m; x1 = m; more = Object.assign({ solo: true }, more); }
+  if (x1 > 0 && !(x0 > 0)) { const m = Math.max(-x0, x1); x0 = -m; x1 = m; more = Object.assign({ solo: true }, more); }
   rect(list, kind, (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0, 0, more);
 };
 const circ = (list, kind, x, y, r, more) => list.push(Object.assign({ kind, x: n(x), y: n(y), r }, more));
@@ -44,6 +44,8 @@ const art = (kind, x, y, more) => decor.push(Object.assign({ kind, x: n(x), y: n
 // along 'x': on y = at from x = s to e; along 'y': on x = at from y = s to e. A piece reaching x = 0 is made solo.
 // Opening types: door (lintel over), arch (high lintel), hole (broken through: a sill to climb and a ragged head),
 // raised (a door up at a floor level: a ledge to it and a lintel over), port (a window: wall below and above).
+const BINS = [[-984, 376], [-334, -250]], PLANTS = [[-980, -246], [-396, 376]], ROPES = [[-1240, -60], [-540, -150]];
+const TROLLEYS = [[-1460, 120, 30], [560, -60, -40, true]];
 const T = 16;
 function run(along, at, s, e, H, openings, opt = {}) {
   const t = opt.t || T;
@@ -139,8 +141,8 @@ run('y', -BOOTH.x, S1.n, BOOTH.s - T / 2, DECK + 110, [op('door', -990, -922)], 
 // over rows 3 and 4, and the door in at the front by the stage.
 run('y', -628, S1.n, -272, C1, [op('raised', -996, -924, { sill: DECK }), op('hole', -660, -600, { sill: 24 }), op('door', -460, -390)]);
 
-// The organ console in the orchestra (the east side has an upright piano of the same size).
-box(walls, 'counter', -470, -432, -380, -396, { height: 40, label: 'organ' });
+// The organ console in the orchestra (the east side has an upright piano in the same place).
+box(walls, 'counter', -470, -428, -380, -382, { height: 46, label: 'organ' });
 
 // ---------------------------------------------------------------------------------------------
 // Stair corridor beside Screen 1: x -760..-636. A flight of 27 treads climbs north to the balcony landing.
@@ -171,6 +173,7 @@ box(walls, 'counter', -1480, -590, -1360, -540, { height: 36, label: 'desk' });
 box(walls, 'cabinet', -1590, -672, -1546, -600, { label: 'filing' });
 box(walls, 'cabinet', -1260, -672, -1210, -628, { label: 'safe', height: 56 });
 box(low, 'furniture', -1590, -540, -1550, -430, { label: 'sofa' });
+circ(low, 'furniture', -1424, -606, 10, { height: 24, label: 'deskchair' });
 // Boiler room: the boiler, a switchboard, drums of heating oil.
 circ(walls, 'tank', -1060, -600, 58, { label: 'boiler', height: 150 });
 box(walls, 'cabinet', -800, -670, -786, -604, { label: 'switchboard', height: 120 });
@@ -214,6 +217,12 @@ rect(walls, 'standee', -470, -40, 56, 10, 25, { label: 'standee' });
 rect(walls, 'standee', -840, 180, 56, 10, -60, { label: 'standee' });
 // Fallen ceiling: a heap of plaster and lath under a hole in the lobby ceiling.
 circ(walls, 'rubble', -250, 20, 46, { label: 'rubble' });
+// The smaller things are solid too: stools at the counter, bins, urns, the posts of the rope queues, a trolley.
+for (const x of [-190, -120, -50]) circ(low, 'furniture', x, -106, 8, { height: 31, label: 'stool' });
+for (const [x, y] of BINS) circ(low, 'furniture', x, y, 9, { height: 40, label: 'bin' });
+for (const [x, y] of PLANTS) circ(low, 'furniture', x, y, 13, { height: 40, label: 'plant' });
+for (const [x, y] of ROPES) for (const k of [0, 1, 3]) circ(low, 'furniture', x + (k - 1.5) * 60, y, 6, { height: 40, label: 'stanchion' });
+for (const [x, y, a, solo] of TROLLEYS) rect(low, 'furniture', x, y, 46, 24, a, Object.assign({ height: 58, label: 'trolley' }, solo ? { solo: true } : {}));
 
 // ---------------------------------------------------------------------------------------------
 // FOYER: x -1600..-1016, y -264..392. Boarded street doors on the west wall, the box office.
@@ -223,6 +232,8 @@ rect(walls, 'standee', -1150, -150, 56, 10, 70, { label: 'standee' });
 box(walls, 'counter', -1600, -264, -1540, -150, { height: 44, label: 'coatcheck' });
 box(low, 'bench', -1600, 180, -1570, 290, { label: 'bench' });
 box(walls, 'standee', -1600, 6, -1546, 74, { label: 'photobooth', height: 130 });
+// East foyer: the builders' model of the Majestic, in its glass case (the west side has the fallen chandelier).
+box(walls, 'counter', 1372, -204, 1444, -152, { height: 60, label: 'model', solo: true });
 
 // ---------------------------------------------------------------------------------------------
 // SCREEN 2, the small house. Interior x -400..400, y 408..1000. Screen on the north wall (the lobby's),
@@ -242,6 +253,10 @@ for (let i = 0; i < S2.rows; i++) {
 }
 // The digital projector that replaced the booth, on a flight case at the back.
 box(walls, 'standee', -24, 930, 24, 978, { label: 'projector', height: 96, solo: true });
+// The camp on the stage: a mattress and a chair; and the young tree that came up through the back row.
+rect(low, 'furniture', 50, 445, 82, 38, 8.6, { solo: true, height: 36, label: 'campbed' });
+circ(low, 'furniture', 120, 462, 9, { solo: true, height: 44, label: 'campchair' });
+circ(walls, 'post', 120, 930, 6, { solo: true, height: 120, label: 'sapling' });
 // Wall between Screen 2 and its side passage: the door by the stage, a hole over rows 3 and 4.
 run('y', -408, 400, 1000, C2, [op('door', 480, 556), op('hole', 664, 736, { sill: 24 })]);
 // Side passage x -540..-416: doors from the corridor and into the restrooms.
@@ -256,10 +271,14 @@ run('y', -1008, 528, 1000, CS, [op('door', 760, 840)]);
 for (let k = 0; k <= 4; k++) box(walls, 'stall', -984 + 72 * k - 3, 912, -984 + 72 * k + 3, 1000, { label: 'stall' });
 box(walls, 'counter', -1000, 600, -968, 800, { height: 36, label: 'sinks' });
 // Party room: round tables, a buffet table, a stack of chairs.
-circ(walls, 'table', -1440, 700, 34, { label: 'table' });
-circ(walls, 'table', -1210, 860, 34, { label: 'table' });
+for (const [x, y] of [[-1440, 690], [-1200, 880], [-1420, 880], [-1130, 700]]) circ(walls, 'table', x, y, 42, { label: 'table' }); // the chairs are pushed in under them
 box(walls, 'counter', -1590, 840, -1550, 990, { height: 36, label: 'buffet' });
 box(walls, 'cabinet', -1100, 552, -1060, 592, { label: 'chairs', height: 80 });
+box(low, 'furniture', -1594, 768, -1546, 816, { solo: true, height: 24, label: 'gifts' });
+box(walls, 'cabinet', 1564, 768, 1600, 816, { solo: true, height: 84, label: 'coffin' });
+// Ladies: the dressing counter and a chaise.
+box(walls, 'counter', 556, 588, 582, 712, { solo: true, height: 32, label: 'vanity' });
+rect(low, 'furniture', 830, 600, 92, 32, 17, { solo: true, height: 28, label: 'chaise' });
 
 // ---------------------------------------------------------------------------------------------
 // Pickups, spawns, the Knol.
@@ -326,20 +345,16 @@ for (const [x0, y0, x1, y1, h] of ceilWest) {
 art('chandelier', 0, 90, { solo: true, z: 300 });
 art('organ', -425, -414, { solo: true });
 art('piano', 425, -414, { solo: true });
-art('camp', 210, 445, { solo: true });                // squatters on Screen 2's stage
+art('camp', 50, 445, { solo: true });                // squatters on Screen 2's stage
 art('sapling', 120, 930, { solo: true });             // through the rotten back row of Screen 2
 art('party', -1300, 770, { solo: true, theme: 'birthday' });
 art('party', 1300, 770, { solo: true, theme: 'horror' });
 art('restroom', -780, 770, { solo: true, theme: 'gents' });
 art('restroom', 780, 770, { solo: true, theme: 'ladies' });
-art('cart', -1460, 120, { a: 30 });                   // a shopping cart in the foyer
-art('cart', 560, -60, { solo: true, a: -40 });
-art('ropes', -1240, -60);
-art('ropes', -540, 180);
-art('bin', -980, 380);
-art('bin', -360, -230);
-art('plant', -980, -250);
-art('plant', -620, 380);
+for (const [x, y, a, solo] of TROLLEYS) art('cart', x, y, Object.assign({ a }, solo ? { solo: true } : {}));   // shopping trolleys
+for (const [x, y] of ROPES) art('ropes', x, y);
+for (const [x, y] of BINS) art('bin', x, y);
+for (const [x, y] of PLANTS) art('plant', x, y);
 art('photobooth', -1580, 40);
 // Light shafts where the roof has gone: each holes the ceiling over it (x, y, size in sim units).
 art('roofhole', -250, 20, { w: 130, h: 100, solo: true });
@@ -350,8 +365,8 @@ art('roofhole', 1200, 760, { w: 90, h: 80, solo: true });
 art('roofhole', -980, -860, { w: 120, h: 60, solo: true });
 // Leaks: a puddle and the drip feeding it.
 art('puddle', -250, 120, { r: 70 });
-art('puddle', 130, 700, { r: 90, solo: true });
-art('puddle', -420, -410, { r: 50 });
+art('puddle', 130, 510, { r: 28, solo: true });
+art('puddle', -310, -410, { r: 28 });
 art('puddle', -760, 640, { r: 60, solo: true });
 art('puddle', 980, -560, { r: 55, solo: true });
 

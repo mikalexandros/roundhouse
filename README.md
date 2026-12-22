@@ -96,7 +96,7 @@ What lies on the weapon spots follows a loot rotation that runs in the backgroun
 
 - Every match draws its own roster: the core guns (SMG, AR, shotgun, rifle) always, plus two or three random casual guns
   (of launcher, Fles-Beng, Booget Bomb, Spring Boots, jetpack) and two to four random specials (of ray gun, Stay Connected, Karel,
-  Yaraskyeet, Smile Dog). The Skeleton Gun is a legend of its own: in most rosters, but it turns up far less often than a special.
+  Yaraskyeet, Smile Dog, Die Groene). The Skeleton Gun is a legend of its own: in most rosters, but it turns up far less often than a special.
   Whatever is left out is an outsider and only turns up now and then.
 - A spot and its copy on the other side of the map always hold the same thing, so neither side is better off.
 - Matches are short, so the opening layout counts most: at least two spots start on a special, and spots try not to
@@ -151,6 +151,18 @@ The middle of the map leans towards the strong stuff. Medkits and the Knol stay 
   skull hopping on last, and the flesh comes back in a green flash. While they are bones they can do nothing, and nothing
   can hurt them. Their camera pulls out to watch it under a green x-ray wash. A Skeleton Gun kill falls into the heap
   and stays down.
+- **Die Groene** (rare, green): a cartoon face as a blaster, drawn in its own flat green with thick ink lines round
+  everything and the same on every map, day or night. One smooth block carries the face across each flank (heavy lids,
+  eyes up and ahead, a crooked grin cut into it) and ends in a fat round barrel; grip, rail and sights are black, a few
+  heavy drips hang off the lower edge, and the cap at the back shows a green dot for every shot left. It blinks, glances
+  round, goes wide-eyed and wobbles at a shot, and gets drowsy as the ammo runs out.
+  Six shots, one every 1.05 s, 16 damage, a fat glob that sags as it flies.
+  A hit that does not kill melts the target into a small green goo with the same face for 8 s: no weapon, dash or jump,
+  only a very slow slide in any direction, with the camera pulled out so they see themselves. Goo takes 30% of what is
+  shot at it, but every shot by someone else knocks lumps off (up to 12 lying about). Lumps hurt everyone except the
+  player they came from, the shooter too: 9 when one lands on you, 5 every 0.45 s for standing in one, credited to the
+  goo. In the last 2.5 s the lumps crawl home and jump back in, the goo winds itself up into a person and runs off
+  them. Kill the goo and its lumps dry up after 5 s.
 - **Karel** (rare, yellow): a cel-shaded cartoon seagull held by its legs, beak wide open. Hold the trigger and it
   draws breath: the chest puffs, the neck stretches, the beak trembles open and fat 3D letters push out of it, one more
   A every half second, up to 15 seconds. Let go and it screams the word out as a row of chunky, bevelled cartoon letters,
@@ -181,7 +193,7 @@ The middle of the map leans towards the strong stuff. Medkits and the Knol stay 
   with an orange ring, shots fired while burning stray more and hit for 25% less. Bots fly too.
 - **Sky spots**: on every map a few high tops (and their copies on the other side) hold a loot spot with a light
   beam over it, out of reach of a plain jump. They hold the strong end: Skeleton Gun, ray gun, Knol, Karel,
-  Yaraskyeet or Stay Connected, both copies alike. Reach them with the Spring Boots or a jetpack.
+  Die Groene, Yaraskyeet or Stay Connected, both copies alike. Reach them with the Spring Boots or a jetpack.
 
 Stay Connected is skinned with the photo in `assets/stay.jpg`, repeated over and over in a 4 x 4 grid.
 Each of its two pistols has a big round eye bulging out of both sides of the slide, in a gold rim with lids that
@@ -269,7 +281,7 @@ The Majestic, a picture palace on a high street that died around it, shut for ye
 Two houses, a grand lobby and the rooms behind them, mirrored left and right.
 
 - **Screen 1**, the big house: nine raked rows of tip-up seats rising to the back, a stage with steps up each side,
-  the proscenium with its curtains (one half off its runner), an organ console and a piano under a dust sheet. A
+  the proscenium with its curtains (one half off its runner), an organ console and an upright rehearsal piano. A
   **balcony** overhangs the back of the stalls, reached up the long stair corridors either side (or through the
   raised door from them); behind its last row is the **projection booth**. The best rifle lies in the back aisle,
   the Knol on the balcony.
@@ -278,13 +290,16 @@ Two houses, a grand lobby and the rooms behind them, mirrored left and right.
   candles are still lit).
 - **The lobby**: concession stand with its menu board, popcorn kettle and drinks fountain, a glass sweets counter,
   marble columns, a chandelier, arcade cabinets, a claw machine, velvet ropes and cardboard standees for films that
-  never were. **The foyers** either side have the box office, the coat check, a photo booth and the boarded-up
-  entrance doors with daylight between the boards.
+  never were. **The foyers** either side have the box office, the coat check, a photo booth, a glass-cased model of
+  the house and the boarded-up entrance doors with daylight between the boards.
 - **Back of house**: the manager's office, the boiler room, the film vault and the loading bay (north); the
   restrooms and the party rooms (south), joined by service corridors.
 
 Seats are waist-high cover you can jump over (crouch behind them); the aisles are the quick way up and down the rake.
 Holes have been knocked through some walls: climb over the broken sill.
+
+The forty lamps in the back rooms share four real lights: the ones nearest to you burn (`roomLights` in
+`src/cinema.js`), so the map stays light to draw.
 
 It is never quite still. The power comes and goes on one cycle every screen shares (it runs off the match clock):
 the house lights stutter up, the chandelier and neon come on, the arcades wake, and the projector rolls a reel on the
@@ -298,8 +313,9 @@ cable in each boiler room sparks, and plaster sifts down where a shot hits the c
 
 The film on Screen 1 is a small 3D scene (`src/ferry.js`), graded like an old print. The ferry in it is the map's boss:
 
-- **0:50** she turns from side-on towards the seats; from **1:04** she comes head on and the cloth bulges, cracks and leaks.
-- **1:14** she breaks through the screen and falls on her nose in front of it. Stay out of the middle aisle. The wreck
+- **0:50** she turns from side-on towards the seats; from **1:04** she comes head on: the cloth bulges, splits up the stem and
+  along the seams, and light and water come through.
+- **1:14** she breaks through the screen, which peels open in torn petals round her, and falls on her nose in front of it. Stay out of the middle aisle. The wreck
   stays: you can climb it from the bow.
 - Then the water rises in four stages (1:14, 2:00, 2:42 and 3:24; full at 4:00), from the shoes to over your head. It
   pours out of the hole and runs through the doors into the other rooms. From 1:32 a wave surges up the seats now and then.

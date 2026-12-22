@@ -27,7 +27,7 @@
     return lerp(HOLE[i % 32], HOLE[(i + 1) % 32], f - i) + 5 * Math.sin(a * 23 + 1) + 3 * Math.sin(a * 57);
   };
   // Long rips that run on up and down the weave: [x, height at the hole, height at the tip, half width].
-  const RIPS = [[-150, 330, 391, 11], [38, 355, 391, 8], [206, 280, 376, 10], [-262, 215, 322, 9], [-222, 150, 71, 12], [262, 205, 92, 11], [214, 120, 71, 14], [118, 345, 390, 6]];
+  const RIPS = [[-150, 330, 391, 11], [38, 355, 391, 8], [206, 280, 376, 10], [-176, 150, 71, 12], [172, 122, 71, 14], [118, 345, 390, 6]];
   // Under 1 inside the hole, over 1 on the cloth that is left.
   function holeF(x, z) {
     let f = Math.hypot(x, z - HZ) / holeR(Math.atan2(z - HZ, x));
@@ -38,6 +38,12 @@
     }
     return f;
   }
+
+  // The lines the cloth tears along, from the stem to the edge of the hole: degrees, wander, how late each one
+  // starts. Before the breach they are splits that light and water come through; after it, what lies between
+  // two of them is one petal of cloth, thrown open.
+  const TEARS = [[22, 0.1, 0.5], [54, -0.12, 0.3], [91, 0.05, 0], [127, 0.13, 0.35], [158, -0.1, 0.55], [187, 0.08, 0.7], [216, -0.12, 0.4], [243, 0.1, 0.25], [269, -0.04, 0.05], [297, 0.11, 0.2], [325, -0.1, 0.45], [353, 0.09, 0.65]];
+  const tearAt = (k, r) => { const T = TEARS[k]; return T[0] * Math.PI / 180 + T[1] * Math.sin(r * 0.021 + k * 1.7) + 0.018 * Math.sin(r * 0.083 + k * 4.1) + 0.004 * Math.sin(r * 0.31 + k); };
 
   // How far the stem is pressing the cloth out into the house (metres) at a point of the screen.
   function bulge(x, z, t, k) {
@@ -114,38 +120,24 @@
     return t;
   }
 
-  // The tear before it happens: cracks spreading from where the stem pushes. r the split itself, g its soft edge.
+  // The splits before the breach, as distances, so they can open as smoothly as she pushes. r how far a spot of
+  // the cloth lies from the nearest tear line, g how far along that line it is (0 the stem, 1 the edge of the
+  // hole), b how late that line starts, a which one it is.
   function crackTex(THREE) {
-    const c = document.createElement('canvas');
-    c.width = 1024; c.height = 384;
-    const g = c.getContext('2d'), r = RH.rng(77), lines = [];
-    g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 384);
-    const grow = (x, y, a, len, w, depth) => {
-      const pts = [[x, y, w]];
-      const n = Math.max(3, Math.round(len / 11));
-      for (let i = 1; i <= n; i++) {
-        // The weave: a tear would rather run straight up and down than on a slant.
-        a += (r() - 0.5) * 0.75;
-        a = lerp(a, Math.round(a / (Math.PI / 2)) * (Math.PI / 2), 0.1);
-        x += Math.cos(a) * 11; y += Math.sin(a) * 11;
-        pts.push([x, y, w * (1 - i / n)]);
-        if (depth < 2 && r() < 0.2) grow(x, y, a + (r() < 0.5 ? -1 : 1) * (0.5 + r() * 0.7), len * 0.45 * (1 - i / n) + 14, w * 0.6 * (1 - i / n) + 0.6, depth + 1);
+    const w = 512, h = 192, f = new Float32Array(w * h * 4), order = TEARS.map((_, k) => k).sort((p, q) => TEARS[p][2] - TEARS[q][2]);
+    for (let j = 0, q = 0; j < h; j++) for (let i = 0; i < w; i++, q += 4) {
+      const x = 430 - (i + 0.5) / w * 860, z = 70 + (j + 0.5) / h * 322 - HZ, r = Math.hypot(x, z), a = Math.atan2(z, x), R = holeR(a);
+      let best = 99, at = 0, held = false;
+      for (const k of order) {
+        const d = a - tearAt(k, r), o = Math.abs(d - TAU * Math.round(d / TAU)), n = TEARS[k][2] < 0.1 ? r * Math.sin(Math.min(o, Math.PI / 2)) : o * Math.max(r, 5);
+        // The stem's own split wins over the others near it, or they would pinch it shut in the middle.
+        const own = TEARS[k][2] < 0.1 && n < 24 * Math.sqrt(Math.max(0, 1 - r / R));
+        if (own ? !held || n < best : !held && n < best) { best = n; at = k; }
+        if (own) held = true;
       }
-      lines.push(pts);
-    };
-    for (let i = 0; i < 15; i++) grow(512 + (r() - 0.5) * 60, 215 + (r() - 0.5) * 90, i / 15 * TAU + r() * 0.3, 150 + r() * 190, 4.6, 0);
-    g.lineCap = 'round';
-    g.globalCompositeOperation = 'lighter';
-    for (const [wide, style] of [[16, 'rgba(0,38,0,1)'], [9, 'rgba(0,60,0,1)'], [4, 'rgba(0,90,0,1)'], [0, 'rgba(255,60,0,1)']]) {
-      g.strokeStyle = style;
-      for (const p of lines) for (let i = 1; i < p.length; i++) {
-        g.lineWidth = Math.max(0.7, p[i - 1][2]) + wide;
-        g.beginPath(); g.moveTo(p[i - 1][0], p[i - 1][1]); g.lineTo(p[i][0], p[i][1]); g.stroke();
-      }
+      f[q] = best; f[q + 1] = r / R; f[q + 2] = TEARS[at][2]; f[q + 3] = at;
     }
-    const t = new THREE.CanvasTexture(c);
-    t.anisotropy = 4;
-    return t;
+    return halfTex(THREE, f, w, h);
   }
 
   // Which way the water runs: the distance every spot lies from the foot of the screen along the open floor
@@ -557,13 +549,16 @@ varying vec3 vW;
 varying vec2 vUv;
 void main() {
   float F = texture2D(tHole, vUv).r;
-  if (F > uOpen * 1.3 + 0.04) discard;
+  if (F > 1.34) discard;
   vec3 d = normalize(vW - cameraPosition);
   vec3 q = vW + d * (8.0 / max(d.z, 0.22));
   vec2 uv = clamp(vec2(0.5 - q.x / 36.0, (q.y + 1.4) / 13.4), 0.015, 0.985);
   float x = vW.x * 40.0, z = vW.y * 40.0;
   vec4 far = texture2D(tRip, vec2(x / 300.0 - uT * 0.06, z / 190.0 - uT * 0.1));
-  vec3 col = texture2D(tFilm, uv).rgb * uFilmK.x * 1.6;
+  // Deeper and colder than the picture on the cloth, so the hole reads as a hole; brightest round the ship.
+  vec3 pic = texture2D(tFilm, uv).rgb * uFilmK.x;
+  float mid = exp(-dot(vec2(x / 190.0, (z - 215.0) / 130.0), vec2(x / 190.0, (z - 215.0) / 130.0)));
+  vec3 col = pic * mix(vec3(0.2, 0.33, 0.37), vec3(0.62, 0.78, 0.8), 0.25 + 0.75 * mid) * (0.75 + 0.35 * uOpen);
   // Spray blowing across it.
   col += uTint * uFilmK.x * 0.16 * smoothstep(0.5, 0.95, far.b) * (1.0 - smoothstep(0.0, 150.0, z - uSea.x));
   // The swell that stands right behind the sill and slops over it.
@@ -579,7 +574,7 @@ void main() {
     col = mix(col, body, smoothstep(-2.0, 1.0, k));
   }
   // The dark under the torn edge.
-  col *= 0.3 + 0.7 * (1.0 - smoothstep(uOpen * 0.86, uOpen * 1.08 + 0.01, F));
+  col *= 0.16 + 0.84 * (1.0 - smoothstep(0.62, 1.06, F));
   gl_FragColor = vec4(col, 1.0);` + TAIL + '}';
 
   // ---- What is left of the cloth, its flaps, and the scraps and splinters that fly
@@ -621,19 +616,91 @@ void main() {
   vW = p;
   vec4 mvPosition = viewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mvPosition;` + FOG_V + '}';
+  // One petal: bent about its hinge on the edge of the hole. aRoot the point of the hinge this vertex swings from,
+  // aIn towards the stem, aArc metres of cloth from the hinge, that over the petal's length, across the petal;
+  // aHow: how late, how far it curls over (radians at the tip), how much of it is left afterwards, a phase.
+  const PETAL_V = HEAD_V + `
+uniform float uT;
+uniform float uSince;
+uniform float uOpen;
+attribute vec2 aRoot;
+attribute vec2 aIn;
+attribute vec3 aArc;
+attribute vec4 aHow;
+varying vec3 vW;
+varying vec2 vUv;
+varying vec4 vCut;
+void main() {
+  vUv = uv;
+  float e = max(0.0, uSince - aHow.x), go = 1.0 - pow(1.0 - clamp(e / 0.75, 0.0, 1.0), 2.6);
+  // Thrown open past where it ends up, then swinging back and never quite still.
+  float bend = mix(0.75, aHow.y, go) + 0.75 * exp(-e * 1.7) * sin(e * 6.5) + (0.12 + 0.3 * exp(-e * 0.6)) * go * sin(uT * 3.1 + aHow.w) * (0.4 + aArc.y);
+  float len = aArc.x / max(aArc.y, 0.02), k = max(bend, 0.05) / max(len, 0.3), s = aArc.x;
+  // Ripples run up it, and it cups across its width.
+  float rip = (0.09 * sin(s * 5.0 - uT * 13.0 + aHow.w * 3.0 + aArc.z * 2.0) + 0.03 * sin(s * 9.0 - uT * 19.0 + aArc.z * 5.0)) * aArc.y * (0.35 + exp(-e * 0.8));
+  float a = k * s, along = sin(a) / k, out_ = (1.0 - cos(a)) / k;
+  vec3 p = vec3(aRoot + aIn * (along - rip * sin(a)), 0.0);
+  p.z = ${(SY * M).toFixed(4)} - 0.025 - out_ - rip * cos(a) - 0.22 * go * aArc.z * aArc.z * aArc.y * sin(a);
+  float fl = 0.5 * sin(uT * 6.3 + uv.x * 31.0) + 0.5 * sin(uT * 4.1 + uv.y * 23.0 + uv.x * 9.0);
+  p.z -= uOpen * uOpen * (0.6 + 0.17 * fl);
+  p.y -= uOpen * uOpen * 0.12 + 0.5 * go * aArc.y * aArc.y * (1.0 - abs(aIn.y)) * min(1.0, e);
+  float left = mix(1.6, aHow.z, smoothstep(0.35, 1.5, e));
+  vCut = vec4(aArc.z, aArc.y, left, aHow.w);
+  vW = p;
+  vec4 mvPosition = viewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mvPosition;` + FOG_V + '}';
+
+  // ---- Blades of light that stand out of the splits into the dusty house, and burst as she comes through
+  const BLADE_V = `
+uniform float uSince;
+uniform float uOmen;
+uniform float uT;
+attribute vec4 aB;
+varying float vA;
+varying float vV;
+void main() {
+  // aB: how far out along the blade, along the split, how late, a phase.
+  float before = uSince < 0.0 ? 1.0 : 0.0, on = smoothstep(0.0, 0.22, uOmen * 1.25 - aB.z * 0.8 - aB.y * 0.5);
+  float len = before > 0.5 ? 1.2 + 2.6 * uOmen * uOmen : 4.4 + 6.0 * uSince;
+  vec3 p = position;
+  p.xy += (position.xy - vec2(0.0, 5.1)) * aB.x * 0.09 * len;
+  p.z -= aB.x * len;
+  vV = aB.x;
+  vA = on * sin(3.14159 * clamp(aB.y * 0.94 + 0.03, 0.0, 1.0)) * (before > 0.5 ? 0.3 * uOmen * uOmen : 0.5 * exp(-uSince * 2.4)) * (0.82 + 0.18 * sin(uT * 5.0 + aB.w));
+  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+}`;
+  const BLADE_F = `
+uniform vec3 uTint;
+varying float vA;
+varying float vV;
+void main() {
+  float a = vA * pow(1.0 - vV, 1.7);
+  gl_FragColor = vec4((uTint * 0.6 + vec3(0.32, 0.42, 0.42)) * a, 0.0);
+}`;
   const CLOTH_F = HEAD_F + WET + `
 uniform float uOpen;
 uniform float uClothK;
 uniform highp sampler2D tHole;
 varying vec3 vW;
 varying vec2 vUv;
+#ifdef PETAL
+varying vec4 vCut;
+#endif
 void main() {
   float rim = 0.0;
   vec4 w = texture2D(tRip, vUv * vec2(9.0, 3.4));
+  #ifdef PETAL
+    // Torn shorter strip by strip: along the weave, each strip to a length of its own, frayed at the end.
+    float strip = texture2D(tRip, vec2(vCut.x * 1.3 + vCut.w, vCut.w * 3.7)).b;
+    float left = vCut.z * (0.55 + 0.9 * strip) + 0.07 * (w.a - 0.5) - vCut.y;
+    if (left < 0.0) discard;
+    rim = 1.0 - smoothstep(0.0, 0.03, left);
+  #endif
   #ifndef FLAP
     float F = texture2D(tHole, vUv).r + (w.b - 0.5) * 0.09 + (w.a - 0.5) * 0.03;
-    if (F < uOpen) discard;
-    rim = 1.0 - smoothstep(0.0, 0.045, F - uOpen);
+    // The hole is there from the start (the petals cover it until they are thrown open); the long rips run on.
+    if (F < 1.0 && texture2D(tHole, vUv).g < uOpen * 1.15 - 0.1) discard;
+    rim = 0.3 * uOpen * (1.0 - smoothstep(0.0, 0.045, F - 1.0));
   #endif
   vec3 n = normalize(cross(dFdx(vW), dFdy(vW)));
   vec3 v = normalize(cameraPosition - vW);
@@ -645,7 +712,13 @@ void main() {
   // Soaked at the bottom and along the tear.
   float wet = max(1.0 - smoothstep(0.02, 0.4, vUv.y + 0.2 * (w.b - 0.5)), rim);
   cloth *= 1.0 - 0.5 * wet;
-  vec3 col = texture2D(tFilm, clamp(vUv, 0.0, 1.0)).rgb * uClothK * (0.4 + 0.6 * abs(n.z)) * mix(0.35, 0.85, front) + cloth * dif * 0.4 + spc * wet * 0.06;
+  #ifdef PETAL
+    // Turned out of the beam it goes dark, and its back only glows with what comes through the weave.
+    float face = mix(0.16 + 0.2 * abs(n.z), 0.1 + 0.8 * abs(n.z), front) * (0.8 + 0.4 * w.b);
+  #else
+    float face = (0.4 + 0.6 * abs(n.z)) * mix(0.35, 0.85, front);
+  #endif
+  vec3 col = texture2D(tFilm, clamp(vUv, 0.0, 1.0)).rgb * uClothK * face + cloth * dif * 0.4 + spc * wet * 0.06;
   col = mix(col, vec3(0.42, 0.4, 0.36) * dif * 0.8 + uTint * uFilmK.x * 0.1, rim * 0.6);
   gl_FragColor = vec4(col, 1.0);` + TAIL + '}';
   const SCRAP_V = HEAD_V + `
@@ -666,8 +739,12 @@ void main() {
   c.y -= 9.8 / k * (f - e);
   float a = aSpin.w * (f - aI.z), ca = cos(a), sa = sin(a);
   vec3 x = normalize(aSpin.xyz), p = position;
+  // Cloth curls and flaps in the air and lies down in folds.
+  float air = 1.0 - smoothstep(aI.z - 0.15, aI.z + 0.1, t);
+  p.y += (1.0 - aI.x) * (sin(p.z * 4.0 + aSpin.w * 3.0 - t * 9.0 * air) * (0.02 + 0.13 * air) * smoothstep(0.0, 0.5, abs(p.z)) + sin(p.x * 11.0 + p.z * 3.0) * 0.012);
   p = p * ca + cross(x, p) * sa + x * dot(x, p) * (1.0 - ca);
-  p *= step(0.0, t) * (1.0 - smoothstep(16.0, 22.0, t));
+  // (Nothing big flies right through the eye.)
+  p *= step(0.0, t) * (1.0 - smoothstep(16.0, 22.0, t)) * smoothstep(0.7, 3.2, distance(c, cameraPosition));
   vUv = uv;
   vKind = aI.x;
   vL = position;
@@ -724,24 +801,37 @@ void main() {
   // (One mip level by hand: the angle jumps where it wraps, which would draw a seam.)
   float fold = textureLod(tRip, vec2(ang * 2.22817, r / 900.0), 1.0).b * 0.6 + textureLod(tRip, vec2(ang * 5.41127 + 0.3, r / 700.0), 1.0).b * 0.4;
   float ring = smoothstep(30.0, 150.0, r) * (1.0 - smoothstep(300.0, 470.0, r));
-  shade += (1.0 - smoothstep(0.3, 0.48, fold)) * 0.55 * ring * uOmen;
+  shade += (1.0 - smoothstep(0.3, 0.48, fold)) * 0.4 * ring * uOmen;
   float gleam = smoothstep(0.6, 0.76, fold) * 0.1 * ring * uOmen;
-  // The splits run outwards as the pushing goes on.
-  float front = uOmen * 430.0 + 40.0 * (texture2D(tRip, p / 300.0).b - 0.5) - r;
-  float gone = smoothstep(0.0, 26.0, front) * smoothstep(0.03, 0.16, uOmen);
+  // The splits: up and down the stem first, then out along the lines it will tear by, wider as she pushes,
+  // threads of the weave still strung across them.
   vec4 cr = texture2D(tCrack, vUv);
-  float split = smoothstep(0.35, 0.8, cr.r) * gone;
-  shade = max(shade, cr.g * 0.8 * gone);
-  float flick = 0.75 + 0.25 * sin(uT * 13.0 + r * 0.05);
-  vec3 light = split * vec3(0.85, 1.0, 0.98) * (0.35 + 0.75 * uOmen) * flick + cr.g * gone * vec3(0.05, 0.09, 0.09) * uOmen;
+  float run = uOmen * 1.5 - cr.b * 1.25 - cr.g;
+  // The one up the stem gapes, a long eye of light; the rest are slits that thin out to a hair at both ends.
+  float spine = 1.0 - smoothstep(0.02, 0.12, cr.b), some = clamp(1.0 - cr.b * 1.25, 0.12, 1.0);
+  float wide = mix(5.5 * some * smoothstep(0.03, 0.3, cr.g) * smoothstep(1.0, 0.45, cr.g), 21.0 * sqrt(max(0.0, 1.0 - cr.g)), spine) * uOmen * uOmen * smoothstep(0.0, 0.5, run)
+    + mix(0.7 * smoothstep(0.05, 0.12, cr.g), 1.4, spine) * smoothstep(0.0, 0.12, run);
+  float grain = texture2D(tRip, p / 47.0).b;
+  float gap = wide * (0.8 + 0.4 * grain) - cr.r;
+  float aa = fwidth(cr.r) + 0.35;
+  float split = smoothstep(-aa * 0.5, aa * 0.5, gap) * step(0.001, run);
+  float threads = smoothstep(0.62, 0.7, texture2D(tRip, vec2(cr.g * 7.0 + cr.a * 0.37, cr.r / 160.0)).b) * smoothstep(9.0, 3.0, wide);
+  split *= 1.0 - 0.75 * threads;
+  // The cloth beside a split is drawn up and turned out: a tight shadow, then a lit lip.
+  float by = smoothstep(0.0, 0.1, run) * uOmen;
+  float lipD = -gap;
+  shade = max(shade, by * mix(0.32, 0.6, spine) * (1.0 - smoothstep(0.0, mix(4.0, 15.0, spine), lipD)));
+  gleam += by * 0.12 * spine * smoothstep(3.0, 7.0, lipD) * (1.0 - smoothstep(7.0, 15.0, lipD));
+  shade = max(shade, split * 0.93);
+  vec3 light = split * mix(vec3(0.42, 0.5, 0.5), vec3(1.0, 1.05, 1.0), smoothstep(0.0, 6.0, gap)) * (0.55 + 0.6 * uOmen);
   // Water finds its way through and runs down the cloth.
   float col = texture2D(tRip, vec2(p.x / 95.0, 0.37)).b * 0.6 + texture2D(tRip, vec2(p.x / 31.0, 0.81)).b * 0.4;
-  float from = 225.0 + 120.0 * (texture2D(tRip, vec2(p.x / 210.0, 0.13)).b - 0.5);
+  float from = 210.0 + 330.0 * (texture2D(tRip, vec2(p.x / 57.0, 0.13)).b - 0.5);
   float reach = (from - p.y) / max(1.0, uOmen * 420.0 * (0.4 + col));
-  float runs = smoothstep(0.5, 0.62, col) * step(0.0, reach) * (1.0 - smoothstep(0.9, 1.0, reach)) * (1.0 - smoothstep(230.0, 400.0 * uOmen + 231.0, abs(p.x)));
+  float runs = smoothstep(0.58, 0.68, col) * smoothstep(0.0, 0.25, reach) * (1.0 - smoothstep(0.9, 1.0, reach)) * (1.0 - smoothstep(230.0, 400.0 * uOmen + 231.0, abs(p.x)));
   float bead = texture2D(tRip, vec2(p.x / 40.0, p.y / 130.0 + uT * 0.55)).b;
-  shade = max(shade, runs * 0.42);
-  light += runs * smoothstep(0.62, 0.8, bead) * uTint * 0.5;
+  shade = max(shade, runs * 0.26);
+  light += runs * smoothstep(0.62, 0.8, bead) * uTint * 0.3;
   float soak = (1.0 - smoothstep(0.0, 90.0 * uOmen + 1.0, p.y - 70.0 + 30.0 * (col - 0.5))) * uOmen;
   shade = max(shade, soak * 0.5);
   gl_FragColor = vec4(light + gleam * uTint, clamp(shade, 0.0, 0.93));
@@ -1010,7 +1100,12 @@ void main() {
       }
       // The tear as a field, read by the cloth and by the sea behind it.
       const w = 512, h = 192, f = new Float32Array(w * h * 4);
-      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) f[(j * w + i) * 4] = Math.min(4, holeF(430 - (i + 0.5) / w * W, 70 + (j + 0.5) / h * H));
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+        const x = 430 - (i + 0.5) / w * W, z = 70 + (j + 0.5) / h * H, q = (j * w + i) * 4;
+        f[q] = Math.min(4, holeF(x, z));
+        // The long rips: how far along one this is, so they run instead of being there at once.
+        if (Math.hypot(x, z - HZ) / holeR(Math.atan2(z - HZ, x)) > 1) for (const [X, z0, z1] of RIPS) if (Math.abs(x - X) < 34) { const u = (z - z0) / (z1 - z0); if (u > 0 && u < 1.2) f[q + 1] = Math.max(f[q + 1], u); }
+      }
       const hole = { tHole: { value: halfTex(THREE, f, w, h) } };
       const plane = new THREE.PlaneGeometry(W * M, H * M, 96, 36);
       const hang = (m, z) => { m.position.set(0, 231 * M, z * M); m.rotation.y = Math.PI; return m; };
@@ -1030,7 +1125,7 @@ void main() {
 
       // Flaps: strips still joined to the edge, hanging and slapping. [angle of the root, length, width, curl]
       const pos = [], uv = [], root = [], dir = [], dim = [], idx = [];
-      const flaps = [[88, 95, 34, 0.5], [70, 60, 26, 0.8], [104, 118, 24, 0.4], [122, 70, 38, 0.7], [52, 82, 30, 0.6], [142, 58, 30, 1.0], [36, 66, 40, 1.1], [16, 84, 46, 1.9], [-4, 60, 34, 2.3], [-22, 74, 40, 2.0], [164, 90, 44, 1.8], [184, 56, 32, 2.4], [203, 78, 42, 1.9], [79, 42, 14, 0.9], [112, 46, 12, 0.7], [152, 40, 16, 1.4]];
+      const flaps = [[88, 95, 34, 0.5], [70, 60, 26, 0.8], [104, 118, 24, 0.4], [122, 70, 38, 0.7], [52, 82, 30, 0.6], [79, 42, 14, 0.9], [112, 46, 12, 0.7], [152, 40, 16, 1.4]];
       for (const [deg, L, wide, curl] of flaps) {
         const a = deg * Math.PI / 180, R = holeR(a) + 3, x = Math.cos(a) * R, z = HZ + Math.sin(a) * R;
         // From the top they hang straight down; from the sides they are blown in and curl.
@@ -1056,8 +1151,64 @@ void main() {
       fg.setIndex(idx);
       this.flaps = this.add(fg, this.shader(FLAP_V, CLOTH_F, hole, { side: S2, defines: { FLAP: 1 } }), 0);
 
+      this.buildPetals(hole, r);
       this.buildFrame(r);
       this.buildScraps(r);
+    }
+
+    // The cloth over the hole, cut along the tears into petals, each hinged on the edge of the hole. And the
+    // blades of light that stand in the splits between them.
+    buildPetals(hole, r) {
+      const THREE = this.THREE, N = TEARS.length, COLS = 14, ROWS = 26, F32 = (a, n) => new THREE.Float32BufferAttribute(a, n);
+      const uv = [], root = [], dir = [], arc = [], how = [], idx = [], pos = [];
+      const out = (x, z) => Math.hypot(x, z - HZ) / holeR(Math.atan2(z - HZ, x)) > 1.05 || z < 71 || z > 391;
+      for (let k = 0; k < N; k++) {
+        const k2 = (k + 1) % N, a0 = TEARS[k][0] * Math.PI / 180, wide = ((TEARS[k2][0] - TEARS[k][0] + 360) % 360) * Math.PI / 180, mid = a0 + wide / 2;
+        const ox = Math.cos(mid), oz = Math.sin(mid), pts = [];
+        let L = 0;
+        for (let j = 0; j <= ROWS; j++) for (let i = 0; i <= COLS; i++) {
+          // Rows from the stem to the edge; the sides follow the two tears.
+          const q = j / ROWS;
+          let R0 = 0, a = mid;
+          for (let n = 0; n < 3; n++) { R0 = q * holeR(a) * 1.05; const l = tearAt(k, R0); let h = tearAt(k2, R0); if (h < l) h += TAU; a = lerp(l, h, i / COLS); }
+          const x = Math.cos(a) * R0, z = Math.max(71, Math.min(391, HZ + Math.sin(a) * R0));
+          let s = 0;
+          while (s < 330 && !out(x + ox * s, z + oz * s)) s += 2;
+          if (s > L) L = s;
+          pts.push([x, z, s, i / COLS * 2 - 1]);
+        }
+        // Up the sides they stay, rolled back; over the ship they are torn short; at the sill the sea takes them.
+        const down = oz < -0.45, up = oz > 0.7;
+        const h = [TEARS[k][2] * 0.16 + r() * 0.05, down ? 1.7 + r() * 0.5 : up ? 2.7 + r() * 0.5 : 2.5 + r() * 1.1, down ? 0.02 : up ? 0.2 + r() * 0.14 : 0.62 + r() * 0.3, r() * TAU];
+        const n0 = uv.length / 2;
+        for (const [x, z, s, c] of pts) {
+          pos.push(x * M, z * M, SY * M);
+          uv.push((430 - x) / 860, (z - 70) / 322);
+          root.push((x + ox * s) * M, (z + oz * s) * M); dir.push(-ox, -oz);
+          arc.push(s * M, s / L, c); how.push(h[0], h[1], h[2], h[3]);
+        }
+        for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) { const q = n0 + j * (COLS + 1) + i; idx.push(q, q + 1, q + COLS + 1, q + 1, q + COLS + 2, q + COLS + 1); }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', F32(pos, 3)); g.setAttribute('uv', F32(uv, 2)); g.setAttribute('aRoot', F32(root, 2));
+      g.setAttribute('aIn', F32(dir, 2)); g.setAttribute('aArc', F32(arc, 3)); g.setAttribute('aHow', F32(how, 4));
+      g.setIndex(idx);
+      this.since = { uSince: { value: -1 }, uOmen: this.omenU.uOmen };
+      this.petals = this.add(g, this.shader(PETAL_V, CLOTH_F, Object.assign({}, hole, this.since), { side: THREE.DoubleSide, defines: { FLAP: 1, PETAL: 1 } }), 0);
+
+      const bp = [], ba = [], bi = [], ALONG = 12;
+      for (let k = 0; k < N; k++) {
+        const n0 = bp.length / 3, ph = r() * TAU;
+        for (let j = 0; j <= ALONG; j++) for (const v of [0, 1]) {
+          const R0 = j / ALONG * 190, a = tearAt(k, R0), z = Math.max(74, Math.min(388, HZ + Math.sin(a) * R0));
+          bp.push(Math.cos(a) * R0 * M, z * M, SY * M - 0.5 * (1 - j / ALONG)); ba.push(v, j / ALONG, TEARS[k][2], ph);
+        }
+        for (let j = 0; j < ALONG; j++) { const q = n0 + j * 2; bi.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); }
+      }
+      const bg = new THREE.BufferGeometry();
+      bg.setAttribute('position', F32(bp, 3)); bg.setAttribute('aB', F32(ba, 4));
+      bg.setIndex(bi);
+      this.blades = this.add(bg, new THREE.ShaderMaterial({ uniforms: Object.assign({}, this.U, this.since), vertexShader: BLADE_V, fragmentShader: BLADE_F, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }), 3);
     }
 
     // The timber frame the cloth was laced to, snapped off round the hole and bent out into the house.
@@ -1066,7 +1217,7 @@ void main() {
       const wood = () => [0x4a3422, 0x3c2a1c, 0x5a4028][Math.floor(r() * 3)];
       // A batten from (x, z) running len along (ux, uz), split into slivers at its far end.
       const stub = (x, z, ux, uz, len) => {
-        const a = Math.atan2(uz, ux), lean = (0.18 + r() * 0.3), base = m4(x * M, z * M, (SY - 1.5) * M, 0, 0, a).multiply(m4(0, 0, 0, 0, lean, 0));
+        const a = Math.atan2(uz, ux), lean = (0.18 + r() * 0.3), base = m4(x * M, z * M, (SY + 3) * M, 0, 0, a).multiply(m4(0, 0, 0, 0, lean, 0));
         const L = len * M;
         parts.push([new THREE.BoxGeometry(L, 0.13, 0.07, 3, 1, 1).translate(L / 2, 0, 0), base, wood()]);
         for (let i = 0; i < 6; i++) {
@@ -1103,12 +1254,16 @@ void main() {
           C.push(x * M, z * M, SY * M); V.push(vx, vy, vz); S.push(ax[0], ax[1], ax[2], ax[3]); I.push(kind, born, t, drag);
         }
       };
-      for (let i = 0; i < 62; i++) {
+      for (let i = 0; i < 84; i++) {
         const a = r() * TAU, q = Math.sqrt(r()) * 0.94, R = holeR(a) * q, x = Math.cos(a) * R, z = Math.max(84, HZ + Math.sin(a) * R);
-        const n = 5 + Math.floor(r() * 3), rad = 0.12 + Math.pow(r(), 2) * 0.62, pts = [];
-        for (let k = 0; k < n; k++) { const b = (k + r() * 0.6) / n * TAU, l = rad * (0.45 + r() * 0.75); pts.push([Math.cos(b) * l * 0.75, (r() - 0.5) * 0.16 * rad, Math.sin(b) * l * 1.25]); }
-        const tris = [], uvs = [], put = (p) => { tris.push(p); uvs.push([(430 - x + p[0] / M) / 860, (z - 70 + p[2] / M) / 322]); };
-        for (let k = 0; k < n; k++) { put([0, 0.05 * rad, 0]); put(pts[k]); put(pts[(k + 1) % n]); }
+        // A torn patch, longer along the weave than across, its edges ragged; the shader makes it flutter.
+        const w = 0.07 + Math.pow(r(), 2) * 0.27, l = w * (1.3 + r() * 2.2), nx = 3, nz = 6, tris = [], uvs = [], grid = [];
+        for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+          const v = j / nz * 2 - 1, u = i / nx * 2 - 1, slim = 1 - 0.55 * Math.pow(Math.abs(v), 2.5) * (0.6 + r() * 0.6);
+          grid.push([(u * slim + (r() - 0.5) * 0.24) * w, 0, (v + (Math.abs(v) === 1 ? (r() - 0.5) * 0.36 : 0)) * l]);
+        }
+        const put = (p) => { tris.push(p); uvs.push([(430 - x + p[0] / M) / 860, (z - 70 + p[2] / M) / 322]); };
+        for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = j * (nx + 1) + i; for (const q of [k, k + 1, k + nx + 1, k + 1, k + nx + 2, k + nx + 1]) put(grid[q]); }
         throwOne(x, z, x * M * 1.6 + (r() - 0.5) * 7, 1.5 + r() * 9, -(9 + r() * 26), 1.7 + r() * 1.3, 0, tris, uvs);
       }
       for (let i = 0; i < 54; i++) {
@@ -1422,7 +1577,7 @@ void main() {
         this.bodies(game, t, step);
       } else {
         this.lv = 0;
-        for (const m of [this.sea, this.torn, this.flaps, this.frame, this.scraps, this.flood, this.fall, this.wave, this.rings]) m.visible = false;
+        for (const m of [this.sea, this.torn, this.petals, this.flaps, this.frame, this.scraps, this.flood, this.fall, this.wave, this.rings]) m.visible = false;
         for (const k in this.float) this.float[k].mesh.visible = false;
         if (this.ship && this.warm > 2) this.ship.root.visible = false;
         this.crush(false);
@@ -1460,14 +1615,16 @@ void main() {
       if (F.tint) U.uTint.value.set(F.tint.r, F.tint.g, F.tint.b);
       const glow = F.mat && typeof F.mat.emissiveIntensity === 'number' ? F.mat.emissiveIntensity : 1;
       U.uFilmK.value.set(t < T.BREACH ? glow : 1.15, t < T.BREACH ? 0 : sstep(T.BREACH, T.LAND, t), 0, 0);
-      U.uClothK.value = glow;
-      const h = w.hemi ? w.hemi.intensity : 0.5;
+      // The picture flares white as she comes through; the cloth takes it up slowly, or nothing of the tear would show.
+      U.uClothK.value = glow * (t < T.BREACH ? 1 : 0.42 + 0.58 * sstep(0, 0.9, t - T.BREACH));
+      const h = w.hemi ? w.hemi.intensity / (w.hemiK || 1) : 0.5;
       U.uAmb.value.set(0.085 * h, 0.1 * h, 0.125 * h);
       this.lampAt.forEach((l, i) => {
         const p = pts[l[0]];
         if (!p) { U.uLC.value[i].set(0, 0, 0); return; }
         U.uLP.value[i].copy(p.position);
-        U.uLC.value[i].set(p.color.r * p.intensity, p.color.g * p.intensity, p.color.b * p.intensity);
+        const I = p.intensity * (l[0] === 'chandelier' ? 0.33 : 1);
+        U.uLC.value[i].set(p.color.r * I, p.color.g * I, p.color.b * I);
       });
       const b = 0.16 + 0.1 * h + (pts.screen1 ? Math.min(0.32, pts.screen1.intensity / 700) : 0.1);
       this.dropU.uDrop.value.set(b * 0.95, b * 1.06, b * 1.05);
@@ -1485,7 +1642,10 @@ void main() {
       const open = before ? 0 : 1 - Math.pow(1 - clamp01((t - T.BREACH) / 0.55), 2.2);
       this.U.uOpen.value = open;
       if (C) C.mesh.visible = before;
-      this.sea.visible = this.torn.visible = this.flaps.visible = this.frame.visible = !before;
+      this.sea.visible = this.torn.visible = this.petals.visible = !before;
+      this.flaps.visible = this.frame.visible = t > T.BREACH + 0.16;
+      this.since.uSince.value = before ? -1 : t - T.BREACH;
+      this.blades.visible = before ? om > 0.02 : t < T.BREACH + 2;
       this.scraps.visible = !before && t < T.BREACH + 23;
       this.jets.visible = true;
       if (!before) return;

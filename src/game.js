@@ -5,6 +5,8 @@
   // Versions: a big update moves the first number, a feature the second, a fix the third.
   // Each entry: version, a short title, then a few very short lines. Newest first.
   RH.CHANGELOG = [
+    ['5.3', 'Cinema: every room redone', ['Every room of the Cinema gone over: nothing floats, pokes through walls or lies in the way', 'New: upright piano, model of the Majestic, wall lamps, film posters, sweets counter, party tables, coffins and more', 'Real lamps in the back rooms, and far less to draw, so it runs lighter', 'The big screen now rips open: light through the splits, the cloth peels back in torn strips round the ferry', 'Skeleton Gun and Booget Bomb: no more lag when you tap or hold']],
+    ['5.2', 'Die Groene', ['New gun: Die Groene. A hit melts you into a small green goo that can only slide, very slowly', 'Shoot the goo and it spreads: the lumps burn everyone they touch', 'When time is up the lumps crawl home and the goo stands up as a person again']],
     ['5.1', 'Smooth online, real swimming', ['Online guests: no more skipping back, others and machines move smoothly', 'Driving and flying answer at once for guests', 'Swimmers really swim: arm strokes, kicking legs, treading water', 'Smile Dog: new run, leap and bite, and it swims', 'Updates list: every missing update added']],
     ['5.0', 'The night ferry & the Red Comet', ['Cinema boss: the ferry in the film turns, comes at you and breaks through the screen', 'Then the water rises in four stages. Hold jump to swim, you have 9 s of air', 'A real 3D film on the big screen', 'New jet on the Army base: the Red Comet, faster, with its own red hangar and strip', 'Thunderclap (R in the Red Comet): a supersonic burst that sheds missiles and hits what you pass', 'Ferry on/off switch', 'Fix: wrecks no longer carry over into a rematch']],
     ['4.3', 'Everything looks better', ['Crates, drums, wagons, machines and scenery rebuilt with planks, rivets, bolts and wear on all four maps', 'More detail on the guns, the drone, the medkit and the Spring Boots', 'Tyres, tins, cones, gas bottles and other clutter remade', 'New rings under pickups', 'Same sizes and cover as before']],
@@ -945,7 +947,7 @@
       // Stand-ins for the others where the host last had them, to bump into while replaying.
       for (const f of game.players) {
         if (f === p) continue;
-        guest.near[f.id] = Object.assign(guest.near[f.id] || {}, { x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, low: f.low, stance: f.stance, alive: f.alive, veh: f.veh, flyT: f.flyT, id: f.id, invuln: 1, age: 0 });
+        guest.near[f.id] = Object.assign(guest.near[f.id] || {}, { x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, low: f.low, stance: f.stance, alive: f.alive, veh: f.veh, flyT: f.flyT, goo: f.goo, id: f.id, invuln: 1, age: 0 });
       }
       const ack = Array.isArray(s.ack) ? s.ack[mySeat] | 0 : 0, h = guest.hist;
       let n = 0;
