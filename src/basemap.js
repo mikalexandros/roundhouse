@@ -21,6 +21,7 @@
   function canvas(w, h) {
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
+    c.getContext('2d', { willReadFrequently: true }); // painted pixel by pixel and read back: kept in plain memory
     return c;
   }
   function makeNoise(seed) {
@@ -56,10 +57,18 @@
     return c;
   }
   // Tileable fbm for textures: sample on a torus.
+  const TURN = new Map();
+  // Cosine and sine of whole steps round a side of n pixels, worked out once.
+  function turn(n) {
+    let t = TURN.get(n);
+    if (!t) { t = new Float64Array(8192); for (let i = 0; i < 4096; i++) { const a = (i / n) * TAU; t[i * 2] = Math.cos(a); t[i * 2 + 1] = Math.sin(a); } TURN.set(n, t); }
+    return t;
+  }
   function tile(x, y, w, h, scale, oct) {
-    const a = (x / w) * TAU, b = (y / h) * TAU, R = scale / TAU;
-    return NZ.fbm(Math.cos(a) * R + 50, Math.sin(a) * R + Math.cos(b) * R * 0.7 + 90, oct) * 0.5
-      + NZ.fbm(Math.sin(b) * R + 20, Math.cos(a) * R * 0.5 + Math.sin(a) * R * 0.3 + 40, oct) * 0.5;
+    const A = turn(w), B = turn(h), R = scale / TAU, i = x * 2, j = y * 2;
+    const ca = A[i], sa = A[i + 1], cb = B[j], sb = B[j + 1];
+    return NZ.fbm(ca * R + 50, sa * R + cb * R * 0.7 + 90, oct) * 0.5
+      + NZ.fbm(sb * R + 20, ca * R * 0.5 + sa * R * 0.3 + 40, oct) * 0.5;
   }
 
   const painters = {
@@ -297,7 +306,7 @@
       let t = this.texCache.get(name);
       if (!t) {
         const THREE = this.THREE;
-        t = new THREE.CanvasTexture(make());
+        t = new THREE.CanvasTexture(RH.tune.keep('base ' + name, make));
         t.colorSpace = THREE.SRGBColorSpace;
         if (!opts || opts.repeat !== false) t.wrapS = t.wrapT = THREE.RepeatWrapping;
         t.anisotropy = 8;

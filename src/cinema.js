@@ -31,32 +31,10 @@
   function canvas(w, h) {
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
+    c.getContext('2d', { willReadFrequently: true }); // painted pixel by pixel and read back: kept in plain memory
     return c;
   }
-  function makeNoise(seed) {
-    const r = RH.rng(seed), N = 256, v = new Float32Array(N * N);
-    for (let i = 0; i < v.length; i++) v[i] = r();
-    const noise = (x, y, p) => {
-      p = p ? Math.round(p) : 256;
-      let xi = Math.floor(x), yi = Math.floor(y);
-      let fx = x - xi, fy = y - yi;
-      fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
-      xi %= p; if (xi < 0) xi += p;
-      yi %= p; if (yi < 0) yi += p;
-      let x1 = xi + 1; if (x1 >= p) x1 = 0;
-      let y1 = yi + 1; if (y1 >= p) y1 = 0;
-      const r0 = (yi & 255) << 8, r1 = (y1 & 255) << 8;
-      xi &= 255; x1 &= 255;
-      const a = v[r0 + xi], b = v[r0 + x1], c = v[r1 + xi], d = v[r1 + x1];
-      return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
-    };
-    const fbm = (x, y, p, oct) => {
-      let s = 0, amp = 0.5, tot = 0;
-      for (let i = 0; i < (oct || 4); i++) { s += noise(x, y, p) * amp; tot += amp; x *= 2; y *= 2; p *= 2; amp *= 0.5; }
-      return s / tot;
-    };
-    return { noise, fbm, r };
-  }
+  const makeNoise = (seed) => RH.art.valueNoise(seed);
   const hex = (c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
   const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
   const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -1435,7 +1413,7 @@
     tex(name, make, repeat) {
       let t = this.texCache.get(name);
       if (!t) {
-        const src = make(), THREE = this.THREE;
+        const src = RH.tune.keep('cinema ' + name, make), THREE = this.THREE;
         const mk = (c, color) => {
           const x = new THREE.CanvasTexture(c);
           if (color) x.colorSpace = THREE.SRGBColorSpace;

@@ -297,8 +297,7 @@
       if (!t) { t = kit.texture(painted(key, n || 128, painter), true); texs.set(key, t); }
       return t;
     };
-    const env = kit.texture(envCanvas());
-    env.mapping = THREE.EquirectangularReflectionMapping;
+    const env = RH.tune.env(THREE, 'look', envCanvas);
     const std = (key, o) => {
       let m = mats.get(key);
       if (!m) { m = new THREE.MeshStandardMaterial(Object.assign({ envMap: env, envMapIntensity: 0.4 }, o)); mats.set(key, m); }
@@ -523,16 +522,7 @@
       for (let i = 0; i < 6; i++) blot(g, n, r() * n, h + r() * h * 0.4, 6 + r() * 12, [12, 10, 8], 0.5);
     });
   }
-  const GUNENV = new WeakMap();
-  function gunEnv(kit) {
-    let t = GUNENV.get(kit);
-    if (!t) {
-      t = kit.texture(gunEnvCanvas());
-      t.mapping = kit.THREE.EquirectangularReflectionMapping;
-      GUNENV.set(kit, t);
-    }
-    return t;
-  }
+  const gunEnv = (kit) => RH.tune.env(kit.THREE, 'gun', gunEnvCanvas);
 
   // Wood and bakelite tiles: warm brown on average.
   const BROWN = new WeakMap();
@@ -679,6 +669,8 @@
   }
 
   const weapon = (kit, type) => still(kit, type, () => buildWeapon(kit, type));
+  // A gun nothing moves inside, baked into a few meshes (compact): for the pads and the figures' hands.
+  const solidWeapon = (kit, type) => still(kit, 'solid ' + type, () => { const g = weapon(kit, type); return g.userData.animate || g.userData.tick ? g : compact(kit, g); });
 
   function buildWeapon(kit, type) {
     if (type === 'knol') return RH.knol.build(kit);
@@ -1049,7 +1041,7 @@
     // A plain gun or medkit on its pad turns as one piece: baked into a few meshes, it looks the same for far fewer draws.
     // Loot that moves inside (eyes, bones, the gull, the dog) keeps its parts.
     const model = dog ? RH.smile.pickupModel(kit) : boots ? RH.boots.model(kit) : jet ? RH.jetpack.model(kit, true) : storm ? RH.storm.model(kit)
-      : still(kit, 'pad ' + make, () => { const m = item === 'medkit' ? medkit(kit) : weapon(kit, make); return m.userData.animate || m.userData.tick ? m : compact(kit, m); });
+      : item !== 'medkit' ? solidWeapon(kit, make) : still(kit, 'pad medkit', () => compact(kit, medkit(kit)));
     const power = item === 'knol';
     if (boots) model.scale.setScalar(1.5);
     else if (jet) model.scale.setScalar(1.25);
@@ -1088,5 +1080,5 @@
     return { root, ring, ringMat, fill, spin, halo, tag, veil, rank };
   }
 
-  Object.assign(RH, { TEAM, LABEL, models: { solidBox, weapon, stencil, fighter, pickup, label, look, profile, scaleUV, armLook, roundBox, ringCyl, finish, detailMaps, compact } });
+  Object.assign(RH, { TEAM, LABEL, models: { solidBox, weapon, solidWeapon, stencil, fighter, pickup, label, look, profile, scaleUV, armLook, roundBox, ringCyl, finish, detailMaps, compact } });
 })(globalThis.RH = globalThis.RH || {});

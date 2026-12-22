@@ -2245,7 +2245,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   if (typeof module !== 'undefined' && module.exports) module.exports = RH.rig;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.122)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.121)</script>
 <script>
 // Turns a layout description (one half, copied to the other side) into obstacles.
 // Layout keys: name, title, theme ('roundhouse' | 'beach' | 'base' | 'cinema' | 'plumb'), symmetry ('rotate' = 180-degree copy,
@@ -2617,7 +2617,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { W, H, PLAYER_R, CELL, KINDS, buildArena: build, roofsOf, roofTop, ceilingAt, deckObstacles, onDeck, pitPush, makeRect, makeCircle, eachSide, eachCopy });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.129)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.128)</script>
 <script>
 // The rarity ladder: one table that says how special every item is. Everything else reads it: how often a thing turns up
 // (src/rotation.js), how long its spot stays empty (RH.RESPAWN), what may lie on a roof (RH.SKY_LOOT), and the one colour
@@ -2682,7 +2682,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { RARITY: TIERS, RARITY_BY: BY, ITEM_RARITY: ITEMS, ITEM_COLOR, rarityOf, kindOf, noSlot, RARITY_DRAWN: DRAWN, RARITY_RESPAWN: RESPAWN, RARITY_SKY: SKY });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.136)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.135)</script>
 <script>
 // The loot rotation: which guns turn up in a match, and where. Runs in the background; there is no setting.
 //
@@ -2823,7 +2823,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.ROTATION_TIERS = TIERS;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.143, "Loading the rules")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.142, "Loading the rules")</script>
 <script>
 // The match itself: players, weapons, projectiles, pickups and the turntable.
 // No DOM here so matches can run headless. Units: 40 = 1 metre. z is up.
@@ -5064,7 +5064,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { eyeZ, midZ, VOID, GRAVITY, GOO, gooTall, kaahReach, pitchLimit, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, SKY_LOOT, JET_FUEL, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, STAND_H, BOOST_JUMP, PIT_DEPTH, LIMB_MULT, eyeOf, bodyOf, STANCE_EYE, STANCE_BODY, STANCE_SPEED, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.151)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.149)</script>
 <script>
 // The roundhouse wakes up. The longer a match runs, the more the building turns on the players:
 // first it trembles and sheds roof slates, then the machines vent scalding steam and runaway
@@ -5537,7 +5537,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { hazardHeat: heatAt, hookBob, HAZARD_NAMES: NAMES, HAZARD_NEED: NEED, HAZARD_STAGES: STAGES, HAZARD_START: START, SLATE_R, CART_HALF, CART_WIDE, HOP_TIME });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.158)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.156)</script>
 <script>
 // Machines on the army base: tanks, fighter jets, drones and ballistic-missile launchers.
 // Anyone on foot can climb into any free machine (E). Host-side simulation, no DOM: runs headless.
@@ -7006,7 +7006,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { VEH: KIND, ORD, VEH_NAMES: NAMES, VEH_ARMOR: ARMOR, VEH_LABEL: LABEL, UNICORN, vehSpec: specOf, vehLabelOf: labelOf, vehDirOf: dirOf, vehFrame: orthoFrame });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.165)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.163)</script>
 <script>
 // Grid navigation: walkability per turntable position (if the map has one), A*, and path smoothing.
 (function (RH) {
@@ -7258,7 +7258,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.Nav = Nav;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.172, "Training the bots")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.170, "Training the bots")</script>
 <script>
 // Computer opponent. It only knows what it has seen, heard or felt,
 // and it plays through the same inputs a person has.
@@ -8719,7 +8719,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { Bot, SKILLS });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.180)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.177)</script>
 <script>
 // The computer opponent at the army base: walks to a free machine, climbs in, and fights with
 // it — drives a tank and lays the gun with the shell's drop, flies the jet off the runway and
@@ -9109,7 +9109,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.187)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.185)</script>
 <script>
 // The Leader wakes up. On the army base the colossal statue in the middle stirs after a while,
 // steps down off his plinth and goes to war on every player: he stomps across the base (every
@@ -10177,7 +10177,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.194)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.192)</script>
 <script>
 // More of the Leader (src/leader.js wakes, walks and fights him; this adds to it and takes nothing away).
 // Eight blows of his own, each wound up in plain sight:
@@ -10582,7 +10582,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { LEADER_LEAPT: LEAP, LEADER_CLAP: CLAP, LEADER_SABRE: SABRE, LEADER_CHARGE: CHARGE, LEADER_PLUCK: PLUCK, LEADER_MEDALS: MEDALS, LEADER_RAID: RAID, LEADER_SALVO: SALVO });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.201)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.199)</script>
 <script>
 // The cinema's boss: the night ferry. The film on Screen 1 follows her across a moonlit sound, side on at first;
 // then the weather turns, she swings her bow round to the house and comes straight at the seats, through the
@@ -10969,7 +10969,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.209)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.206)</script>
 <script>
 // Plumb's boss: gravity. Two plates share one map, a plateau (its floor at z = 0) and a smaller slab hanging face
 // down over the middle of it (its floor is its underside, z = CEIL). Where down is up, bodies drop on to the slab
@@ -11376,7 +11376,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.216)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.213)</script>
 <script>
 // Smile Dog: a pickup that is not a weapon. Walk over it and a husky with a wide human grin comes to
 // heel for 40 seconds. It trots beside its owner, picks the nearest fighter it can see and goes for
@@ -11638,7 +11638,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.SMILE = SMILE;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.223)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.220)</script>
 <script>
 // Die Groene: a gun that spits green slime. Whoever it hits melts into a small green puddle of a creature: no gun,
 // no dash, no jump, only a very slow slide over the floor in any direction. The goo soaks up most of what is shot
@@ -11859,7 +11859,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   GOO.DRY = DRY;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.230)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.227)</script>
 <script>
 // Burning oil drums: now and then a drum's bung has blown out and it stands there alight. It is a fuse with no clock on
 // it: every full second that somebody stands close, there is a one in four chance that it goes up.
@@ -11914,7 +11914,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.DRUM = DRUM;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.238)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.234)</script>
 <script>
 // The Beerput: one launcher in three turns out to have been fed from the cesspit. It lobs a brown glob that hurts far
 // less than a rocket, but whoever it lands on (or close to) gets it in the face: a good quarter of their view goes with
@@ -11997,7 +11997,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.DREK = DREK;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.245)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.241)</script>
 <script>
 // The lightning cloud: a power-up with two strikes in it (no gun slot). Call one and a cloud gathers over one fighter picked
 // at random, wherever they are, and a second later the lightning comes down. One time in ten that fighter is you; the other
@@ -12099,7 +12099,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.STORM = STORM;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.252, "Mixing the paint")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.248, "Mixing the paint")</script>
 <script>
 // Everything painted by code: the ground of the yard and the surface textures.
 // Painters work like a sign writer would: lay the material down, then weather it with noise,
@@ -12114,6 +12114,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   function canvas(w, h) {
     const c = document.createElement('canvas');
     c.width = Math.max(1, Math.round(w));
+    c.getContext('2d', { willReadFrequently: true }); // painted pixel by pixel and read back: kept in plain memory
     c.height = Math.max(1, Math.round(h));
     return c;
   }
@@ -12129,23 +12130,53 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
 
   // Tileable value noise in 0..1. cx, cy lattice cells across; unequal cells stretch it into streaks.
   function noise(n, cx, cy, r, oct) {
-    const out = new Float32Array(n * n);
+    const out = new Float32Array(n * n), X0 = new Int32Array(n), X1 = new Int32Array(n), SX = new Float64Array(n);
     let amp = 1, total = 0;
     for (let o = 0; o < (oct || 4); o++, cx *= 2, cy *= 2, amp *= 0.5) {
       const lat = new Float32Array(cx * cy);
       for (let i = 0; i < lat.length; i++) lat[i] = r();
-      for (let y = 0; y < n; y++) {
-        const fy = (y / n) * cy, y0 = Math.floor(fy), ty = fy - y0, sy = ty * ty * (3 - 2 * ty), y1 = (y0 + 1) % cy;
-        for (let x = 0; x < n; x++) {
-          const fx = (x / n) * cx, x0 = Math.floor(fx), tx = fx - x0, sx = tx * tx * (3 - 2 * tx), x1 = (x0 + 1) % cx;
-          const a = lat[y0 * cx + x0], b = lat[y0 * cx + x1], c = lat[y1 * cx + x0], d = lat[y1 * cx + x1];
-          out[y * n + x] += amp * (a + (b - a) * sx + (c - a + (a - b - c + d) * sx) * sy);
+      // The same for every row.
+      for (let x = 0; x < n; x++) { const fx = (x / n) * cx, x0 = Math.floor(fx), tx = fx - x0; X0[x] = x0; X1[x] = (x0 + 1) % cx; SX[x] = tx * tx * (3 - 2 * tx); }
+      for (let y = 0, k = 0; y < n; y++) {
+        const fy = (y / n) * cy, y0 = Math.floor(fy), ty = fy - y0, sy = ty * ty * (3 - 2 * ty), r0 = y0 * cx, r1 = ((y0 + 1) % cy) * cx;
+        for (let x = 0; x < n; x++, k++) {
+          const x0 = X0[x], x1 = X1[x], sx = SX[x], a = lat[r0 + x0], b = lat[r0 + x1], c = lat[r1 + x0], d = lat[r1 + x1];
+          out[k] += amp * (a + (b - a) * sx + (c - a + (a - b - c + d) * sx) * sy);
         }
       }
       total += amp;
     }
     for (let i = 0; i < out.length; i++) out[i] /= total;
     return out;
+  }
+
+  // Value noise at any point, tiling every p cells (256 when not said), and its sum over octaves. It runs hundreds
+  // of millions of times while a map is painted; the lattice of a seed is made once.
+  const LATTICE = new Map();
+  function valueNoise(seed) {
+    let v = LATTICE.get(seed);
+    if (!v) { const r = RH.rng(seed); v = new Float32Array(65536); for (let i = 0; i < 65536; i++) v[i] = r(); LATTICE.set(seed, v); }
+    const at = (x, y, p) => {
+      const X = Math.floor(x) | 0, Y = Math.floor(y) | 0;
+      let fx = x - X, fy = y - Y, xi = X, yi = Y;
+      fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+      if (xi >= p || xi < 0) { xi %= p; if (xi < 0) xi += p; }
+      if (yi >= p || yi < 0) { yi %= p; if (yi < 0) yi += p; }
+      let x1 = xi + 1; if (x1 >= p) x1 = 0;
+      let y1 = yi + 1; if (y1 >= p) y1 = 0;
+      const r0 = (yi & 255) << 8, r1 = (y1 & 255) << 8;
+      xi &= 255; x1 &= 255;
+      const a = v[r0 + xi], b = v[r0 + x1], c = v[r1 + xi], d = v[r1 + x1];
+      return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+    };
+    const noise = (x, y, p) => at(x, y, p ? Math.round(p) | 0 : 256);
+    const fbm = (x, y, p, oct) => {
+      let s = 0, amp = 0.5, tot = 0;
+      const n = oct || 4;
+      for (let i = 0; i < n; i++) { s += at(x, y, p ? Math.round(p) | 0 : 256) * amp; tot += amp; x *= 2; y *= 2; p *= 2; amp *= 0.5; }
+      return s / tot;
+    };
+    return { noise, fbm };
   }
 
   // Runs fn(d, i, x, y) over every pixel; d is the RGBA array, i the pixel index.
@@ -13043,43 +13074,47 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   function weather(material, o) {
     if (!material || material.userData.weathered) return material;
     o = Object.assign({ amp: 0.14, scale: 0.35, grime: 0.35, gh: 1.1, y0: 0, tint: [0.62, 0.56, 0.5], rough: 0.18, local: false }, o || {});
-    const f = (v) => (+v).toFixed(4);
+    // The numbers go in as uniforms, so every weathered surface of a map shares one shader (a shader each took
+    // seconds to build at the start of a map).
+    const f = (v) => +(+v).toFixed(4), V = globalThis.THREE.Vector4;
+    const U = { uWthrA: { value: new V(f(o.scale), f(o.amp * 2), f(o.y0), f(o.gh)) }, uWthrB: { value: new V(f(o.grime), f(o.rough * 2), f(34 / o.scale), o.local ? 1 : 0) }, uWthrT: { value: new V(f(o.tint[0]), f(o.tint[1]), f(o.tint[2]), f(o.grime * 0.12)) } };
     const prev = material.onBeforeCompile;
     material.userData.weathered = true;
     material.userData.weather = o;
     material.onBeforeCompile = (sh, renderer) => {
       if (prev) prev(sh, renderer);
+      Object.assign(sh.uniforms, U);
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vWthr;')
+        .replace('#include <common>', '#include <common>\nvarying vec3 vWthr;\nuniform vec4 uWthrB;')
         .replace('#include <project_vertex>', [
           '#include <project_vertex>',
           '{ vec4 wq = vec4(transformed, 1.0);',
           '#ifdef USE_INSTANCING',
           '  wq = instanceMatrix * wq;',
           '#endif',
-          o.local ? '  vWthr = vec3(wq.x, (modelMatrix * wq).y, wq.z); }' : '  vWthr = (modelMatrix * wq).xyz; }',
+          '  vWthr = (modelMatrix * wq).xyz; if (uWthrB.w > 0.5) vWthr.xz = wq.xz; }',
         ].join('\n'));
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\n' + WEATHER_GLSL)
+        .replace('#include <common>', '#include <common>\nuniform vec4 uWthrA, uWthrB, uWthrT;\n' + WEATHER_GLSL)
         .replace('#include <map_fragment>', [
           '#include <map_fragment>',
           'float wthrK, wthrG;',
-          '{ vec3 wp = vWthr * ' + f(o.scale) + ';',
+          '{ vec3 wp = vWthr * uWthrA.x;',
           // Two skewed planes so floors and walls facing any way all get the full pattern.
           '  vec2 q = vec2(wp.x + wp.z * 0.71, wp.y + wp.z * 0.53 - wp.x * 0.29);',
           '  float n1 = wthrV(q) * 0.6 + wthrV(q * 2.3 + 7.1) * 0.4, n2 = wthrV(q * 6.1 + 3.7);',
           '  wthrK = n1 * 0.75 + n2 * 0.25;',
-          '  diffuseColor.rgb *= 1.0 + (wthrK - 0.5) * ' + f(o.amp * 2) + ';',
-          '  float lift = (vWthr.y - ' + f(o.y0) + ') / ' + f(o.gh) + ';',
+          '  diffuseColor.rgb *= 1.0 + (wthrK - 0.5) * uWthrA.y;',
+          '  float lift = (vWthr.y - uWthrA.z) / uWthrA.w;',
           '  wthrG = clamp((1.0 - smoothstep(0.0, 1.0, lift + (n2 - 0.5) * 0.5)) * (0.55 + n1 * 0.9), 0.0, 1.0);',
           // Close up the painted tile runs out of pixels: a fine grain takes over, gone again before it could shimmer.
-          '  vec2 gq = q * ' + f(34 / o.scale) + '; float gf = clamp(1.0 - max(fwidth(gq.x), fwidth(gq.y)) * 1.1, 0.0, 1.0);',
+          '  vec2 gq = q * uWthrB.z; float gf = clamp(1.0 - max(fwidth(gq.x), fwidth(gq.y)) * 1.1, 0.0, 1.0);',
           '  if (gf > 0.0) diffuseColor.rgb *= 1.0 + ((wthrV(gq) * 0.55 + wthrV(gq * 2.7 + 5.3) * 0.45) - 0.5) * 0.34 * gf;',
-          '  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(' + o.tint.map(f).join(',') + '), wthrG * ' + f(o.grime) + '); }',
+          '  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * uWthrT.rgb, wthrG * uWthrB.x); }',
         ].join('\n'))
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * (1.0 + (wthrK - 0.5) * ' + f(o.rough * 2) + ') - wthrG * ' + f(o.grime * 0.12) + ', 0.04, 1.0);');
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * (1.0 + (wthrK - 0.5) * uWthrB.y) - wthrG * uWthrT.w, 0.04, 1.0);');
     };
-    const key = 'wthr' + JSON.stringify(o), prevKey = material.customProgramCacheKey;
+    const key = 'wthr', prevKey = material.customProgramCacheKey;
     material.customProgramCacheKey = () => (prevKey ? prevKey.call(material) : '') + key;
     material.needsUpdate = true;
     return material;
@@ -13186,10 +13221,413 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   };
   const weathering = (name) => WEATHERING[name] || null;
 
-  Object.assign(RH, { STENCIL, art: { weather, weathering, detail, leafLight, consign, canvas, ground, surface, surfaceBump, finish, sign, puff, smoke, flash, weeds, blob, pad, mirrored, noise, disc, ring, box, line, poly } });
+  Object.assign(RH, { STENCIL, art: { weather, weathering, detail, leafLight, consign, canvas, ground, surface, surfaceBump, finish, sign, puff, smoke, flash, weeds, blob, pad, mirrored, noise, valueNoise, disc, ring, box, line, poly } });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.259, "Drawing the yard")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.255)</script>
+<script>
+// Work saved without changing the picture.
+//
+// matrices: three.js works out every object's matrix again on every frame, moved or not, seen or not. A map holds
+//   thousands of things that never move, so here an object that stands exactly where it stood keeps the matrix it has.
+// env: the little painted skies that guns, clothes and machines reflect. Each is filtered once for the whole
+//   session, whatever map or kit asks for it, and all are the size of the maps' own, so the same shader serves.
+// single: see-through surfaces seen from both sides are drawn twice by three.js, back then front, and it sets the
+//   material up again for each. Where the order cannot show, once gives the same picture.
+// keep: painted surfaces are kept for the next visit to their map.
+// pin: shaders that every map shares stay ready when the map they were made for goes.
+(function (RH) {
+  'use strict';
+
+  function matrices(THREE) {
+    const P = THREE.Object3D.prototype;
+    if (P.updateMatrix.lean) return;
+    P.updateMatrix = function () {
+      const p = this.position, q = this.quaternion, s = this.scale;
+      let c = this._was;
+      if (!c) c = this._was = new Float64Array(10).fill(NaN);
+      else if (this._under === this.parent && c[0] === p.x && c[1] === p.y && c[2] === p.z && c[3] === q._x && c[4] === q._y && c[5] === q._z && c[6] === q._w && c[7] === s.x && c[8] === s.y && c[9] === s.z) return;
+      c[0] = p.x; c[1] = p.y; c[2] = p.z; c[3] = q._x; c[4] = q._y; c[5] = q._z; c[6] = q._w; c[7] = s.x; c[8] = s.y; c[9] = s.z;
+      this._under = this.parent;
+      this.matrix.compose(p, q, s);
+      this.matrixWorldNeedsUpdate = true;
+    };
+    P.updateMatrix.lean = true;
+    // For a frame, what hangs under a hidden thing is left out too; it is caught up when it shows (or is asked for).
+    let frame = false;
+    P.updateMatrixWorld = function (force) {
+      if (this.matrixAutoUpdate) this.updateMatrix();
+      if (this.matrixWorldNeedsUpdate || force) {
+        if (this.parent === null) this.matrixWorld.copy(this.matrix);
+        else this.matrixWorld.multiplyMatrices(this.parent.matrixWorld, this.matrix);
+        this.matrixWorldNeedsUpdate = false;
+        force = true;
+      }
+      if (frame && this.visible === false) { if (force) this._late = true; return; }
+      if (this._late) { this._late = false; force = true; }
+      const ch = this.children;
+      for (let i = 0, n = ch.length; i < n; i++) { const c = ch[i]; if (c.matrixWorldAutoUpdate === true || force === true) c.updateMatrixWorld(force); }
+    };
+    THREE.Scene.prototype.updateMatrixWorld = function (force) {
+      frame = !force;
+      try { P.updateMatrixWorld.call(this, force); } finally { frame = false; }
+    };
+    // Turned or squashed straight through its matrix: worked out afresh next time.
+    const apply = P.applyMatrix4;
+    P.applyMatrix4 = function (m) { this._was = null; const r = apply.call(this, m); this._was = null; return r; };
+  }
+
+  const ENV = new Map();
+  function env(THREE, key, paint) {
+    let t = ENV.get(key);
+    if (t) return t;
+    const src = paint(), c = document.createElement('canvas');
+    // 1024 round the horizon filters to the same size as a map's own surroundings (256 to a side).
+    c.width = 1024; c.height = 512;
+    const g = c.getContext('2d');
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(src, 0, 0, 1024, 512);
+    t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.mapping = THREE.EquirectangularReflectionMapping;
+    t.userData.shared = true;
+    ENV.set(key, t);
+    return t;
+  }
+
+  // Whether every triangle of a mesh lies in one plane (a pane, a decal, a card).
+  const FLAT = new WeakMap();
+  function flat(g) {
+    if (FLAT.has(g)) return FLAT.get(g);
+    const p = g.attributes.position, a = p && p.array;
+    let ok = !!a && !p.isInterleavedBufferAttribute && p.count >= 3 && p.usage === 35044 && !Object.keys(g.morphAttributes).length;
+    if (ok) {
+      const ix = g.index, n = ix ? ix.count : p.count, at = (i) => (ix ? ix.getX(i) : i) * 3;
+      let nx = 0, ny = 0, nz = 0, d = 0, have = false;
+      for (let i = 0; i + 2 < n && ok; i += 3) {
+        const A = at(i), B = at(i + 1), C = at(i + 2);
+        const ux = a[B] - a[A], uy = a[B + 1] - a[A + 1], uz = a[B + 2] - a[A + 2], vx = a[C] - a[A], vy = a[C + 1] - a[A + 1], vz = a[C + 2] - a[A + 2];
+        let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+        const l = Math.hypot(x, y, z);
+        if (l < 1e-12) continue;
+        x /= l; y /= l; z /= l;
+        if (!have) { nx = x; ny = y; nz = z; d = x * a[A] + y * a[A + 1] + z * a[A + 2]; have = true; }
+        ok = Math.abs(nx * x + ny * y + nz * z) > 0.99999 && [A, B, C].every((k) => Math.abs(nx * a[k] + ny * a[k + 1] + nz * a[k + 2] - d) < 1e-4);
+      }
+    }
+    FLAT.set(g, ok);
+    return ok;
+  }
+  function single(THREE, roots) {
+    const seen = new Map();
+    for (const root of roots) root.traverse((o) => {
+      if (!o.geometry) return;
+      for (const m of [].concat(o.material || [])) {
+        if (!m || !m.transparent || m.side !== THREE.DoubleSide || m.forceSinglePass) continue;
+        // Light added to light comes to the same in any order.
+        const adds = m.blending === THREE.AdditiveBlending && !m.depthWrite;
+        const ok = adds || (o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh && !m.isShaderMaterial && !m.displacementMap && flat(o.geometry));
+        seen.set(m, seen.has(m) ? seen.get(m) && ok : ok);
+      }
+    });
+    for (const [m, ok] of seen) if (ok) m.forceSinglePass = true;
+  }
+
+  // Only three.js's own shaders: a hand-written one gets a new number each time it is made, so is never met again.
+  const pinned = new WeakSet();
+  function pin(renderer) {
+    for (const p of renderer.info.programs || []) if (!pinned.has(p) && !/^\d/.test(p.cacheKey)) { pinned.add(p); p.usedTimes++; }
+  }
+  // Whether every shader asked for so far has been built. Most browsers build them beside the page and can say how
+  // far they are; one that cannot is asked for a few at a time, so the page never stands still for long.
+  const asked = new WeakSet();
+  function ready(renderer) {
+    const list = renderer.info.programs || [];
+    if (renderer.extensions.has('KHR_parallel_shader_compile')) return list.every((p) => p.isReady());
+    const end = performance.now() + 24;
+    for (const p of list) {
+      if (asked.has(p)) continue;
+      if (performance.now() > end) return false;
+      asked.add(p);
+      p.getUniforms();
+    }
+    return true;
+  }
+
+  // What a map's painters made, kept for the next visit where the machine has the memory for it.
+  const roomy = (globalThis.navigator && navigator.deviceMemory || 0) >= 8, kept = new Map();
+  function keep(key, make) {
+    let c = kept.get(key);
+    if (!c) { c = make(); if (roomy) kept.set(key, c); }
+    return c;
+  }
+
+  RH.tune = { roomy, keep, matrices, env, single, pin, ready };
+})(globalThis.RH = globalThis.RH || {});
+</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.262)</script>
+<script>
+// Models made of many small parts, drawn in a few calls.
+//
+// A gun on its pad, a tank or a jet is built from a hundred or more little meshes, and each one drawn on its own
+// costs the processor far more than its triangles cost the graphics card. Most of them never move against their
+// neighbours. Here every watched model is looked over for a moment to learn which of its nodes move; then all parts
+// of one material that ride on the same moving node are joined into one mesh hung on that node, and the parts
+// themselves stay in the tree, undrawn. Straight before every frame each node is checked against how it stood when
+// it was joined: the moment one moves, hides, or changes its material or shape, the joined mesh is dropped and the
+// parts are drawn again as before, in that same frame. So the picture is always the one the parts would give.
+(function (RH) {
+  'use strict';
+
+  const LOOK = 12;      // frames a model is looked over before it is joined
+  const BUDGET = 3;     // milliseconds a frame spent joining, during play
+  const NS = 11;        // numbers kept per node
+
+  // Bits src/shadowcache.js uses on whatever casts a shadow.
+  const SHADOW = (1 << 29) | (1 << 30);
+
+  let THREE = null;
+  const watched = new Map();   // root -> record
+  const lore = new Map();      // what is known to move or to change its look, by the shape of the model
+  const made = new Map();      // joined geometry by what went into it, shared between copies of a model
+  const idle = function () {};
+
+  // How a node stands: place, turn, size and whether it shows.
+  const read = (o, a, k) => {
+    if (o.matrixAutoUpdate) {
+      const p = o.position, q = o.quaternion, s = o.scale;
+      a[k] = p.x; a[k + 1] = p.y; a[k + 2] = p.z; a[k + 3] = q._x; a[k + 4] = q._y; a[k + 5] = q._z; a[k + 6] = q._w; a[k + 7] = s.x; a[k + 8] = s.y; a[k + 9] = s.z;
+    } else {
+      const e = o.matrix.elements;
+      a[k] = e[12]; a[k + 1] = e[13]; a[k + 2] = e[14]; a[k + 3] = e[0]; a[k + 4] = e[1]; a[k + 5] = e[2]; a[k + 6] = e[4]; a[k + 7] = e[5]; a[k + 8] = e[6]; a[k + 9] = e[8] + e[9] * 3 + e[10] * 7;
+    }
+    a[k + 10] = o.visible ? 1 : 0;
+  };
+  const now = new Float64Array(NS);
+  const stands = (o, a, k) => {
+    if (o.matrixAutoUpdate) {
+      const p = o.position, q = o.quaternion, s = o.scale;
+      return p.x === a[k] && p.y === a[k + 1] && p.z === a[k + 2] && q._x === a[k + 3] && q._y === a[k + 4] && q._z === a[k + 5] && q._w === a[k + 6] && s.x === a[k + 7] && s.y === a[k + 8] && s.z === a[k + 9] && (o.visible ? 1 : 0) === a[k + 10];
+    }
+    read(o, now, 0);
+    for (let i = 0; i < NS; i++) if (now[i] !== a[k + i]) return false;
+    return true;
+  };
+  const plain = (a) => a && !a.isInterleavedBufferAttribute && a.array instanceof Float32Array && a.usage === THREE.StaticDrawUsage;
+  // A mesh that may be joined with others.
+  function able(o) {
+    if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || o.customDepthMaterial || !o.frustumCulled) return false;
+    const P = THREE.Object3D.prototype, g = o.geometry;
+    if (o.onBeforeRender !== P.onBeforeRender || o.onAfterRender !== P.onAfterRender || (o.layers.mask & ~SHADOW) !== 1) return false;
+    if (!g || !g.attributes.position || Object.keys(g.morphAttributes).length || g.drawRange.start || g.drawRange.count !== Infinity) return false;
+    if (Array.isArray(o.material) || !o.material || o.material.transparent || !o.material.visible) return false;
+    for (const n in g.attributes) if (!plain(g.attributes[n])) return false;
+    return true;
+  }
+
+  // The nodes of a model in order. Stops at another watched model inside it, and leaves out joined meshes.
+  function list(root) {
+    const nodes = [], up = [];
+    (function walk(o, parent) {
+      if (o.isFused || (o !== root && watched.has(o))) return;
+      const i = nodes.length;
+      nodes.push(o); up.push(parent);
+      for (const c of o.children) walk(c, i);
+    })(root, -1);
+    return { nodes, up };
+  }
+  const kids = (o) => { let n = 0; for (const c of o.children) if (!c.isFused) n++; return n; };
+
+  function watch(root) {
+    if (!THREE || !root || watched.has(root)) return;
+    watched.set(root, { root, joined: null, wait: 0, nodes: null, dull: 0 });
+  }
+
+  function survey(R) {
+    const { nodes, up } = list(R.root);
+    R.nodes = nodes; R.up = up;
+    R.was = new Float64Array(nodes.length * NS);
+    R.kids = new Uint16Array(nodes.length);
+    let key = '';
+    nodes.forEach((o, i) => { read(o, R.was, i * NS); R.kids[i] = o.children.length; key += (o.geometry && o.geometry.attributes.position ? o.geometry.attributes.position.count : '') + (up[i] < 0 ? '' : '^' + up[i]) + ','; });
+    let L = lore.get(key);
+    // A model is known by its tree and the size of its parts: what one was seen to move, the next of its kind knows.
+    if (!L) lore.set(key, (L = { moves: new Set(), loose: new Set(), known: false }));
+    R.lore = L;
+    R.wait = L.known ? 1 : LOOK;
+  }
+
+  const ident = () => new THREE.Matrix4();
+  function local(o) { const m = ident(); if (o.matrixAutoUpdate) m.compose(o.position, o.quaternion, o.scale); else m.copy(o.matrix); return m; }
+
+  function weld(parts) {
+    const names = parts[0].names, indexed = parts[0].indexed;
+    let sum = parts.length + '|';
+    for (const p of parts) { sum += p.o.geometry.id + ':'; const e = p.m.elements; for (let i = 0; i < 16; i++) sum += Math.round(e[i] * 1e6) + ','; }
+    let geo = made.get(sum);
+    if (geo) return geo;
+    let verts = 0, idx = 0;
+    for (const p of parts) { const g = p.o.geometry; verts += g.attributes.position.count; idx += g.index ? g.index.count : 0; }
+    geo = new THREE.BufferGeometry();
+    const nm = new THREE.Matrix3();
+    for (const n of names) {
+      const s = parts[0].o.geometry.attributes[n].itemSize, out = new Float32Array(verts * s);
+      let k = 0;
+      for (const p of parts) {
+        const a = p.o.geometry.attributes[n].array, c = p.o.geometry.attributes.position.count, e = p.m.elements;
+        if (n === 'position') for (let i = 0; i < c; i++, k += 3) {
+          const x = a[i * 3], y = a[i * 3 + 1], z = a[i * 3 + 2];
+          out[k] = e[0] * x + e[4] * y + e[8] * z + e[12]; out[k + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; out[k + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+        } else if (n === 'normal') {
+          const w = nm.getNormalMatrix(p.m).elements;
+          for (let i = 0; i < c; i++, k += 3) {
+            const x = a[i * 3], y = a[i * 3 + 1], z = a[i * 3 + 2];
+            const X = w[0] * x + w[3] * y + w[6] * z, Y = w[1] * x + w[4] * y + w[7] * z, Z = w[2] * x + w[5] * y + w[8] * z, l = 1 / (Math.sqrt(X * X + Y * Y + Z * Z) || 1);
+            out[k] = X * l; out[k + 1] = Y * l; out[k + 2] = Z * l;
+          }
+        } else { out.set(c * s === a.length ? a : a.subarray(0, c * s), k); k += c * s; }
+      }
+      geo.setAttribute(n, new THREE.BufferAttribute(out, s, parts[0].o.geometry.attributes[n].normalized));
+    }
+    // Mirrored parts: three.js draws those with their winding turned; joined, the triangles themselves are turned.
+    const index = verts > 65535 ? new Uint32Array(indexed ? idx : verts) : new Uint16Array(indexed ? idx : verts);
+    let v0 = 0, k = 0;
+    for (const p of parts) {
+      const g = p.o.geometry, c = g.attributes.position.count, a = g.index && g.index.array, n = a ? g.index.count : c, turn = p.m.determinant() < 0;
+      for (let i = 0; i + 2 < n; i += 3, k += 3) {
+        const A = v0 + (a ? a[i] : i), B = v0 + (a ? a[i + 1] : i + 1), C = v0 + (a ? a[i + 2] : i + 2);
+        index[k] = A; index[k + 1] = turn ? C : B; index[k + 2] = turn ? B : C;
+      }
+      v0 += c;
+    }
+    geo.setIndex(new THREE.BufferAttribute(k === index.length ? index : index.slice(0, k), 1));
+    geo.computeBoundingSphere();
+    made.set(sum, geo);
+    return geo;
+  }
+
+  function join(R) {
+    const { nodes, up, lore: L } = R, n = nodes.length, on = new Int32Array(n), rel = new Array(n);
+    // on[i]: the moving node that i rides on; rel[i]: how i stands against it.
+    const buckets = new Map();
+    for (let i = 0; i < n; i++) {
+      const o = nodes[i];
+      // A hidden one is taken to come and go.
+      if (i && !o.visible) L.moves.add(i);
+      if (i === 0 || !o.visible || L.moves.has(i)) { on[i] = i; rel[i] = ident(); }
+      else { on[i] = on[up[i]]; rel[i] = rel[up[i]].clone().multiply(local(o)); }
+      if (L.loose.has(i) || !able(o)) continue;
+      const names = Object.keys(o.geometry.attributes).sort();
+      const sig = on[i] + '|' + o.material.id + '|' + names.map((k) => k + o.geometry.attributes[k].itemSize + o.geometry.attributes[k].normalized).join() + '|' + !!o.geometry.index + o.castShadow + o.receiveShadow + o.renderOrder;
+      let b = buckets.get(sig);
+      if (!b) buckets.set(sig, (b = []));
+      b.push({ i, o, m: rel[i], names, indexed: !!o.geometry.index });
+    }
+    const J = { parts: [], meshes: [], quiet: [] };
+    const gone = new Uint8Array(n);
+    for (const b of buckets.values()) {
+      if (b.length < 2) continue;
+      const f = b[0].o, mesh = new THREE.Mesh(weld(b), f.material);
+      mesh.isFused = true;
+      mesh.name = 'fused';
+      mesh.castShadow = f.castShadow; mesh.receiveShadow = f.receiveShadow; mesh.renderOrder = f.renderOrder;
+      nodes[on[b[0].i]].add(mesh);
+      R.kids[on[b[0].i]]++;
+      J.meshes.push(mesh);
+      for (const p of b) {
+        gone[p.i] = 1;
+        J.parts.push({ i: p.i, o: p.o, geo: p.o.geometry, ver: p.o.geometry.attributes.position.version, mat: p.o.material, clear: p.o.material.transparent, cast: p.o.castShadow, recv: p.o.receiveShadow, order: p.o.renderOrder });
+        p.o.layers.mask = 0;
+      }
+    }
+    // Branches that hold nothing but joined parts need no place in the world worked out any more.
+    const whole = new Uint8Array(n);
+    for (let i = n - 1; i > 0; i--) {
+      const o = nodes[i];
+      let all = on[i] !== i && (gone[i] || o.children.length > 0);
+      if (all) for (let j = i + 1; j < n; j++) if (up[j] === i && !whole[j]) { all = false; break; }
+      if (all && o.children.length !== kids(o)) all = false;
+      whole[i] = all ? 1 : 0;
+    }
+    for (let i = 1; i < n; i++) if (whole[i] && !whole[up[i]] && !Object.prototype.hasOwnProperty.call(nodes[i], 'updateMatrixWorld')) { nodes[i].updateMatrixWorld = idle; J.quiet.push(nodes[i]); }
+    L.known = true;
+    R.joined = J;
+    // Nothing to join: look again only now and then.
+    R.dull = J.meshes.length ? 0 : 240;
+  }
+
+  // Back to separate parts.
+  function part(R) {
+    const J = R.joined;
+    if (!J) return;
+    for (const o of J.quiet) { delete o.updateMatrixWorld; o.updateMatrixWorld(true); }
+    for (const p of J.parts) p.o.layers.mask = 1;
+    for (const m of J.meshes) if (m.parent) { const i = R.nodes ? R.nodes.indexOf(m.parent) : -1; if (i >= 0) R.kids[i]--; m.parent.remove(m); }
+    R.joined = null;
+  }
+  function release(root) {
+    const R = watched.get(root);
+    if (R) { part(R); watched.delete(root); }
+  }
+
+  // Checks one model against how it stood. Notes what moved; true when all is as it was.
+  function same(R) {
+    const { nodes, was, lore: L } = R;
+    let ok = true, grown = false;
+    for (let i = 0; i < nodes.length; i++) {
+      const o = nodes[i];
+      if (o.children.length !== R.kids[i] || (i && o.parent !== nodes[R.up[i]])) { grown = true; break; }
+      // The root and whatever is known to move carry their joined parts with them.
+      if (i && !stands(o, was, i * NS)) {
+        read(o, was, i * NS);
+        if (!L.moves.has(i)) { L.moves.add(i); ok = false; }
+      }
+    }
+    if (grown) { part(R); R.nodes = null; return false; }
+    const J = R.joined;
+    if (J && ok) for (const p of J.parts) {
+      const o = p.o;
+      if (o.geometry !== p.geo || p.geo.attributes.position.version !== p.ver || o.material !== p.mat || p.mat.transparent !== p.clear || !p.mat.visible || o.castShadow !== p.cast || o.receiveShadow !== p.recv || o.renderOrder !== p.order || o.layers.mask !== 0) { L.loose.add(p.i); ok = false; }
+    }
+    return ok;
+  }
+  const shown = (o) => { for (; o; o = o.parent) { if (!o.visible) return false; if (o.isScene) return true; } return false; };
+
+  // Straight before the frame is drawn. all: no limit on the time taken (while a map loads).
+  function step(all) {
+    if (!THREE) return;
+    let spent = 0;
+    for (const R of watched.values()) {
+      if (!shown(R.root)) continue;
+      if (!R.nodes) survey(R);
+      if (R.dull > 0 && --R.dull > 0) continue;
+      if (!same(R)) {
+        part(R);
+        if (R.nodes) R.wait = LOOK;
+        continue;
+      }
+      if (R.joined && R.joined.meshes.length) continue;
+      if (R.joined) part(R);
+      if (--R.wait > 0) continue;
+      if (!all && spent > BUDGET) { R.wait = 1; continue; }
+      const t = performance.now();
+      try { join(R); } catch (err) { console.error(err); part(R); watched.delete(R.root); }
+      spent += performance.now() - t;
+    }
+  }
+
+  // A new map: models that went with the old one are forgotten, and the joined shapes only they used.
+  function sweep(keep) {
+    for (const [root, R] of watched) if (!keep.has(root)) { part(R); watched.delete(root); }
+    const used = new Set();
+    for (const R of watched.values()) if (R.joined) for (const m of R.joined.meshes) used.add(m.geometry);
+    for (const [k, g] of made) if (!used.has(g)) { g.dispose(); made.delete(k); }
+  }
+
+  RH.fuse = { start(three) { THREE = /[?&]nofuse\b/.test((globalThis.location && location.search) || '') ? null : three; }, watch, release, step, sweep, watched };
+})(globalThis.RH = globalThis.RH || {});
+</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.269, "Drawing the yard")</script>
 <script>
 // The 3D yard: ground, pit, turntable, rolling stock, buildings, sheds, lamps and sky.
 (function (RH) {
@@ -14818,7 +15256,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { World, M, makeKit, makeBatch, mergeProps });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.267)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.276)</script>
 <script>
 // Things every yard has a heap of, built once properly and used on all the maps: nailed-up crates, oil drums,
 // spoked and flanged wheels, heaps of coal, bolts, valves, gauges, pipes with flanges. All made of real parts
@@ -15094,7 +15532,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { stock, stockPiece: piece });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.274, "Drawing the beach")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.283, "Drawing the beach")</script>
 <script>
 // The beach house map in broad daylight: a timber house nobody came back to, its beach, pier and road.
 //
@@ -15129,35 +15567,12 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   function canvas(w, h) {
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
+    c.getContext('2d', { willReadFrequently: true }); // painted pixel by pixel and read back: kept in plain memory
     return c;
   }
 
   // Tileable value noise: the lattice wraps every `p` cells.
-  function makeNoise(seed) {
-    const r = RH.rng(seed), N = 256, v = new Float32Array(N * N);
-    for (let i = 0; i < v.length; i++) v[i] = r();
-    // Integer wrap done once per corner; this runs millions of times while painting.
-    const noise = (x, y, p) => {
-      p = p ? Math.round(p) : 256;
-      let xi = Math.floor(x), yi = Math.floor(y);
-      let fx = x - xi, fy = y - yi;
-      fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
-      xi %= p; if (xi < 0) xi += p;
-      yi %= p; if (yi < 0) yi += p;
-      let x1 = xi + 1; if (x1 >= p) x1 = 0;
-      let y1 = yi + 1; if (y1 >= p) y1 = 0;
-      const r0 = (yi & 255) << 8, r1 = (y1 & 255) << 8;
-      xi &= 255; x1 &= 255;
-      const a = v[r0 + xi], b = v[r0 + x1], c = v[r1 + xi], d = v[r1 + x1];
-      return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
-    };
-    const fbm = (x, y, p, oct) => {
-      let s = 0, amp = 0.5, tot = 0;
-      for (let i = 0; i < (oct || 4); i++) { s += noise(x, y, p) * amp; tot += amp; x *= 2; y *= 2; p *= 2; amp *= 0.5; }
-      return s / tot;
-    };
-    return { noise, fbm };
-  }
+  const makeNoise = (seed) => RH.art.valueNoise(seed);
 
   const hex = (c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
   const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -15747,7 +16162,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     tex(name, make, repeat) {
       let t = this.texCache.get(name);
       if (!t) {
-        const src = make();
+        const src = RH.tune.keep('beach ' + name, make);
         const THREE = this.THREE;
         const mk = (c, color) => {
           const x = new THREE.CanvasTexture(c);
@@ -18105,7 +18520,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.BeachWorld = BeachWorld;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.281)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.290)</script>
 <script>
 // The night ferry and the film she stars in.
 //
@@ -18128,28 +18543,11 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   function canvas(w, h) {
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
+    c.getContext('2d', { willReadFrequently: true }); // painted pixel by pixel and read back: kept in plain memory
     return c;
   }
   // Value noise that tiles over p cells.
-  function makeNoise(seed) {
-    const r = RH.rng(seed), v = new Float32Array(65536);
-    for (let i = 0; i < v.length; i++) v[i] = r();
-    const noise = (x, y, p) => {
-      let xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
-      fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
-      xi = ((xi % p) + p) % p; yi = ((yi % p) + p) % p;
-      const x1 = ((xi + 1) % p) & 255, y1 = (((yi + 1) % p) & 255) << 8;
-      xi &= 255; yi = (yi & 255) << 8;
-      const a = v[yi + xi], b = v[yi + x1], c = v[y1 + xi], d = v[y1 + x1];
-      return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
-    };
-    const fbm = (x, y, p, oct) => {
-      let s = 0, amp = 0.5, tot = 0;
-      for (let i = 0; i < oct; i++) { s += noise(x, y, p) * amp; tot += amp; x *= 2; y *= 2; p *= 2; amp *= 0.5; }
-      return s / tot;
-    };
-    return { noise, fbm };
-  }
+  const makeNoise = (seed) => RH.art.valueNoise(seed);
 
   // ---------------------------------------------------------------------------------------------
   // Her lines. s runs 0 (stem) to 1 (stern); t runs 0 (keel) to 1 (deck edge) round one side.
@@ -20180,7 +20578,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.ferry.Film = Film;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.288, "Drawing the cinema")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.297, "Drawing the cinema")</script>
 <script>
 // The cinema map: the Majestic, a picture palace on a high street that died around it, shut for years.
 // Two screens (the big house with its balcony and projection booth, and a small one half fallen in), a
@@ -20215,32 +20613,10 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   function canvas(w, h) {
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
+    c.getContext('2d', { willReadFrequently: true }); // painted pixel by pixel and read back: kept in plain memory
     return c;
   }
-  function makeNoise(seed) {
-    const r = RH.rng(seed), N = 256, v = new Float32Array(N * N);
-    for (let i = 0; i < v.length; i++) v[i] = r();
-    const noise = (x, y, p) => {
-      p = p ? Math.round(p) : 256;
-      let xi = Math.floor(x), yi = Math.floor(y);
-      let fx = x - xi, fy = y - yi;
-      fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
-      xi %= p; if (xi < 0) xi += p;
-      yi %= p; if (yi < 0) yi += p;
-      let x1 = xi + 1; if (x1 >= p) x1 = 0;
-      let y1 = yi + 1; if (y1 >= p) y1 = 0;
-      const r0 = (yi & 255) << 8, r1 = (y1 & 255) << 8;
-      xi &= 255; x1 &= 255;
-      const a = v[r0 + xi], b = v[r0 + x1], c = v[r1 + xi], d = v[r1 + x1];
-      return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
-    };
-    const fbm = (x, y, p, oct) => {
-      let s = 0, amp = 0.5, tot = 0;
-      for (let i = 0; i < (oct || 4); i++) { s += noise(x, y, p) * amp; tot += amp; x *= 2; y *= 2; p *= 2; amp *= 0.5; }
-      return s / tot;
-    };
-    return { noise, fbm, r };
-  }
+  const makeNoise = (seed) => RH.art.valueNoise(seed);
   const hex = (c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
   const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
   const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -21619,7 +21995,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     tex(name, make, repeat) {
       let t = this.texCache.get(name);
       if (!t) {
-        const src = make(), THREE = this.THREE;
+        const src = RH.tune.keep('cinema ' + name, make), THREE = this.THREE;
         const mk = (c, color) => {
           const x = new THREE.CanvasTexture(c);
           if (color) x.colorSpace = THREE.SRGBColorSpace;
@@ -25859,7 +26235,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.cinemaArt = { painters, caseCanvas, filmCanvas, menuCanvas, neonCanvas, signCanvas, streetCanvas };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.296, "Hanging the bob")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.304, "Hanging the bob")</script>
 <script>
 // Plumb: two plates of black stone hanging between two storms. Far below turns an aqua one, far above a wine-red one,
 // and out of each grows a range of mountains, points towards each other, like teeth that have not closed. In the gap
@@ -26772,7 +27148,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.PlumbWorld = PlumbWorld;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.303, "Drawing the base")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.311, "Drawing the base")</script>
 <script>
 // The army base map in late-afternoon sun: two halves of a forward air base facing each other
 // across a central plaza, each with a runway, a hardened aircraft shelter, a control tower,
@@ -26797,6 +27173,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   function canvas(w, h) {
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
+    c.getContext('2d', { willReadFrequently: true }); // painted pixel by pixel and read back: kept in plain memory
     return c;
   }
   function makeNoise(seed) {
@@ -26832,10 +27209,18 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     return c;
   }
   // Tileable fbm for textures: sample on a torus.
+  const TURN = new Map();
+  // Cosine and sine of whole steps round a side of n pixels, worked out once.
+  function turn(n) {
+    let t = TURN.get(n);
+    if (!t) { t = new Float64Array(8192); for (let i = 0; i < 4096; i++) { const a = (i / n) * TAU; t[i * 2] = Math.cos(a); t[i * 2 + 1] = Math.sin(a); } TURN.set(n, t); }
+    return t;
+  }
   function tile(x, y, w, h, scale, oct) {
-    const a = (x / w) * TAU, b = (y / h) * TAU, R = scale / TAU;
-    return NZ.fbm(Math.cos(a) * R + 50, Math.sin(a) * R + Math.cos(b) * R * 0.7 + 90, oct) * 0.5
-      + NZ.fbm(Math.sin(b) * R + 20, Math.cos(a) * R * 0.5 + Math.sin(a) * R * 0.3 + 40, oct) * 0.5;
+    const A = turn(w), B = turn(h), R = scale / TAU, i = x * 2, j = y * 2;
+    const ca = A[i], sa = A[i + 1], cb = B[j], sb = B[j + 1];
+    return NZ.fbm(ca * R + 50, sa * R + cb * R * 0.7 + 90, oct) * 0.5
+      + NZ.fbm(sb * R + 20, ca * R * 0.5 + sa * R * 0.3 + 40, oct) * 0.5;
   }
 
   const painters = {
@@ -27073,7 +27458,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       let t = this.texCache.get(name);
       if (!t) {
         const THREE = this.THREE;
-        t = new THREE.CanvasTexture(make());
+        t = new THREE.CanvasTexture(RH.tune.keep('base ' + name, make));
         t.colorSpace = THREE.SRGBColorSpace;
         if (!opts || opts.repeat !== false) t.wrapS = t.wrapT = THREE.RepeatWrapping;
         t.anisotropy = 8;
@@ -28793,7 +29178,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.BaseWorld = BaseWorld;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.310)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.318)</script>
 <script>
 // Small hand-made detail on every map: drums, pallets, sandbags, rope, shells, stains and the soft dark
 // where things meet the floor. None of it changes play. Solid-looking props only stand where a player
@@ -30677,7 +31062,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.props = { dress, makeSpace, THEMES, MODELS };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.317)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.325)</script>
 <script>
 // The Knol-powerblast: a red engine-driven cannon built from the KP mark.
 // The camera held on the open hand is its sight.
@@ -30924,7 +31309,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { knol: { build: knol, logo, badge } });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.325)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.332)</script>
 <script>
 // The emblem in the middle of every pickup's pad, one per item, all of one size and made the way the Yaraskyeet's wolf is:
 // a flat drawing in a few tones with sharp cuts and a heavy dark outline, on a dark medallion with a rim.
@@ -31153,7 +31538,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.emblem = emblem;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.332)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.339)</script>
 <script>
 // The rare loot: Stay Connected (double eyeball pistol), Fles-Beng (blinding bottle)
 // and the Yaraskyeet (wolf cannon). Weapons point along +x with the grip at the origin.
@@ -32906,7 +33291,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { loot: { build, projectile, stayPattern, wolf, wolfBadge, eyeMap, boneMap, boneKit } });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.339)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.346)</script>
 <script>
 // Karel: a cartoon seagull you hold by its legs. Hold the trigger and it draws breath: the chest
 // puffs, the neck stretches, the beak creeps open and trembles, the eye goes small and mad, and a comic
@@ -33672,7 +34057,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.346, "Carving the guns")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.354, "Carving the guns")</script>
 <script>
 // Fighters, weapons and the things lying around to be picked up.
 (function (RH) {
@@ -33973,8 +34358,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       if (!t) { t = kit.texture(painted(key, n || 128, painter), true); texs.set(key, t); }
       return t;
     };
-    const env = kit.texture(envCanvas());
-    env.mapping = THREE.EquirectangularReflectionMapping;
+    const env = RH.tune.env(THREE, 'look', envCanvas);
     const std = (key, o) => {
       let m = mats.get(key);
       if (!m) { m = new THREE.MeshStandardMaterial(Object.assign({ envMap: env, envMapIntensity: 0.4 }, o)); mats.set(key, m); }
@@ -34199,16 +34583,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       for (let i = 0; i < 6; i++) blot(g, n, r() * n, h + r() * h * 0.4, 6 + r() * 12, [12, 10, 8], 0.5);
     });
   }
-  const GUNENV = new WeakMap();
-  function gunEnv(kit) {
-    let t = GUNENV.get(kit);
-    if (!t) {
-      t = kit.texture(gunEnvCanvas());
-      t.mapping = kit.THREE.EquirectangularReflectionMapping;
-      GUNENV.set(kit, t);
-    }
-    return t;
-  }
+  const gunEnv = (kit) => RH.tune.env(kit.THREE, 'gun', gunEnvCanvas);
 
   // Wood and bakelite tiles: warm brown on average.
   const BROWN = new WeakMap();
@@ -34355,6 +34730,8 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   }
 
   const weapon = (kit, type) => still(kit, type, () => buildWeapon(kit, type));
+  // A gun nothing moves inside, baked into a few meshes (compact): for the pads and the figures' hands.
+  const solidWeapon = (kit, type) => still(kit, 'solid ' + type, () => { const g = weapon(kit, type); return g.userData.animate || g.userData.tick ? g : compact(kit, g); });
 
   function buildWeapon(kit, type) {
     if (type === 'knol') return RH.knol.build(kit);
@@ -34725,7 +35102,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     // A plain gun or medkit on its pad turns as one piece: baked into a few meshes, it looks the same for far fewer draws.
     // Loot that moves inside (eyes, bones, the gull, the dog) keeps its parts.
     const model = dog ? RH.smile.pickupModel(kit) : boots ? RH.boots.model(kit) : jet ? RH.jetpack.model(kit, true) : storm ? RH.storm.model(kit)
-      : still(kit, 'pad ' + make, () => { const m = item === 'medkit' ? medkit(kit) : weapon(kit, make); return m.userData.animate || m.userData.tick ? m : compact(kit, m); });
+      : item !== 'medkit' ? solidWeapon(kit, make) : still(kit, 'pad medkit', () => compact(kit, medkit(kit)));
     const power = item === 'knol';
     if (boots) model.scale.setScalar(1.5);
     else if (jet) model.scale.setScalar(1.25);
@@ -34764,10 +35141,10 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     return { root, ring, ringMat, fill, spin, halo, tag, veil, rank };
   }
 
-  Object.assign(RH, { TEAM, LABEL, models: { solidBox, weapon, stencil, fighter, pickup, label, look, profile, scaleUV, armLook, roundBox, ringCyl, finish, detailMaps, compact } });
+  Object.assign(RH, { TEAM, LABEL, models: { solidBox, weapon, solidWeapon, stencil, fighter, pickup, label, look, profile, scaleUV, armLook, roundBox, ringCyl, finish, detailMaps, compact } });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.354)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.361)</script>
 <script>
 // The six ordinary guns, each in two makes: the issue one (v 0) and a second make of the same gun (v 1) that looks
 // different but handles, sounds and shoots exactly alike. Grip at the origin, barrel along +x, y up, metres; the muzzle,
@@ -35585,7 +35962,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.guns = { build, tools, bench, MAKE };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.361)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.368)</script>
 <script>
 // The jetpack: a cartoon rocket pack. Twin candy-red tanks with cream bands and chrome domes, a little
 // bulb on each, fins and flared bells, and fat layered cartoon flames (red, orange, yellow, a white core,
@@ -35818,7 +36195,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.jetpack = { model, JetView };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.368)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.375)</script>
 <script>
 // The Spring Boots pickup: one fat cartoon sneaker in purple. A striped bumper sole rises over the toe,
 // a puffy vamp sits behind it, a tall tongue and a heel collar with a broad trim stand round the opening,
@@ -36156,7 +36533,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.boots = { model };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.375)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.382)</script>
 <script>
 // The lightning cloud's look: a fat cartoon thunderhead that breathes and rolls, lit from inside when it crackles, with
 // bolts jumping about under its belly. The same cloud and the same bolts serve the pickup on its pad and, much larger, the
@@ -36380,7 +36757,7 @@ void main() { gl_FragColor = vec4(color * alpha, 1.0); }`;
   RH.storm = { model, cloud, Bolt, Crackle };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.383)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.389)</script>
 <script>
 // Key art for the jet's 'key' livery: the two gold key pictures the player supplied, as small
 // transparent images, decoded once at load (src/vehmodels.js scatters them over the camouflage).
@@ -36393,7 +36770,7 @@ void main() { gl_FragColor = vec4(color * alpha, 1.0); }`;
   RH.keyArt = typeof Image === 'undefined' ? [] : SRC.map((s) => { const im = new Image(); im.src = s; return im; });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.390)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.396)</script>
 <script>
 // Military machines for the base mode: tank, fighter jet, drone, missile truck and their munitions, with animation rigs.
 (function (RH) {
@@ -36437,6 +36814,7 @@ void main() { gl_FragColor = vec4(color * alpha, 1.0); }`;
     if (RH.art && RH.art.canvas) return RH.art.canvas(w, h);
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
+    c.getContext('2d', { willReadFrequently: true }); // painted pixel by pixel and read back: kept in plain memory
     return c;
   }
   // Painted canvases are shared by every kit; painters get (g, r, w, h).
@@ -36452,25 +36830,7 @@ void main() { gl_FragColor = vec4(color * alpha, 1.0); }`;
   }
 
   // Tileable value noise in 0..1 over an n x n tile.
-  function noise(n, cells, r, oct) {
-    const out = new Float32Array(n * n);
-    let amp = 1, total = 0, cx = cells;
-    for (let o = 0; o < (oct || 4); o++, cx *= 2, amp *= 0.5) {
-      const lat = new Float32Array(cx * cx);
-      for (let i = 0; i < lat.length; i++) lat[i] = r();
-      for (let y = 0; y < n; y++) {
-        const fy = (y / n) * cx, y0 = Math.floor(fy), ty = fy - y0, sy = ty * ty * (3 - 2 * ty), y1 = (y0 + 1) % cx;
-        for (let x = 0; x < n; x++) {
-          const fx = (x / n) * cx, x0 = Math.floor(fx), tx = fx - x0, sx = tx * tx * (3 - 2 * tx), x1 = (x0 + 1) % cx;
-          const a = lat[y0 * cx + x0], b = lat[y0 * cx + x1], c = lat[y1 * cx + x0], d = lat[y1 * cx + x1];
-          out[y * n + x] += amp * (a + (b - a) * sx + (c - a + (a - b - c + d) * sx) * sy);
-        }
-      }
-      total += amp;
-    }
-    for (let i = 0; i < out.length; i++) out[i] /= total;
-    return out;
-  }
+  const noise = (n, cells, r, oct) => RH.art.noise(n, cells, cells, r, oct);
   // Re-centres noise so thresholds cover predictable areas whatever the octave mix.
   function normalise(f) {
     let lo = Infinity, hi = -Infinity;
@@ -36951,10 +37311,7 @@ void main() { gl_FragColor = vec4(color * alpha, 1.0); }`;
       return t;
     };
     if (!SOOT_TEX) SOOT_TEX = tex('vm-soot', 256, 256, paintSoot, true);
-    const env = tex('vm-env-t', 128, 64, () => {}, false);
-    env.image = envCanvas(); env.needsUpdate = true;
-    env.mapping = THREE.EquirectangularReflectionMapping;
-    env.wrapS = env.wrapT = THREE.ClampToEdgeWrapping;
+    const env = RH.tune.env(THREE, 'machine', envCanvas);
 
     // planar: UVs are re-projected from the vehicle frame at bake time, tile metres per texture repeat.
     const std = (key, o, planar, tile, soot, glitter) => {
@@ -39787,7 +40144,7 @@ void main() { gl_FragColor = vec4(color * alpha, 1.0); }`;
   RH.vehModels = { tank, jet, drone, tel, aam, bomb, missile, flare };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.397)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.403)</script>
 <script>
 // Off-screen skinned bodies skipped, never a visible one.
 //
@@ -39873,7 +40230,7 @@ void main() { gl_FragColor = vec4(color * alpha, 1.0); }`;
   RH.cull = { skinned };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.404, "Dressing the fighters")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.410, "Dressing the fighters")</script>
 <script>
 // The fighters' bodies. They are modelled by tools/fighters (every garment its own piece, three levels of detail)
 // and arrive here packed in RH.FIGHTERS (assets/fighters.bin); this unpacks them, dresses them (one shader paints
@@ -40869,7 +41226,7 @@ vDat = vec4(aRun, aDat.yzw); vObj = position; vObjN = normal;`);
   RH.body = { fighter, BONES, MAT, buildPieces, BASES, inflate };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.412)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.417)</script>
 <script>
 // Shapes from signed distances, meshed with surface nets and thinned out: the kit the Leader's statue
 // (src/statue.js) is sculpted with. The fighters use its bigger brother at build time (tools/fighters).
@@ -41272,7 +41629,7 @@ vDat = vec4(aRun, aDat.yzw); vObj = position; vObjN = normal;`);
   RH.sculpt = { Sculpt, mesh, decimate };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.419)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.424)</script>
 <script>
 // The Leader's statue on the army base: one skinned bronze figure instead of a kit of balls and tubes.
 //
@@ -42449,7 +42806,7 @@ vDat = vec4(aRun, aDat.yzw); vObj = position; vObjN = normal;`);
   RH.statue = { rig, build };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.426, "Packing the sparks")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.431, "Packing the sparks")</script>
 <script>
 // Tracers, rockets, the ray beam, particles, bullet marks and explosions.
 (function (RH) {
@@ -43941,7 +44298,7 @@ vDat = vec4(aRun, aDat.yzw); vObj = position; vObjN = normal;`);
   RH.HitboxDebug = HitboxDebug;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.433)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.438)</script>
 <script>
 // How a burning oil drum looks (src/drums.js decides which burn and when they go): the lid torn open from inside, paint
 // scorched off round the top, an oily flame standing out of the hole with embers and black smoke, its light on the ground.
@@ -44137,7 +44494,7 @@ vDat = vec4(aRun, aDat.yzw); vObj = position; vObjN = normal;`);
   RH.DrumFire = DrumFire;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.441)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.445)</script>
 <script>
 // Paper in the air: confetti flakes, foil and curled streamers, for the unicorn tank (src/vehview.js). Each piece is thrown
 // once; the graphics card works out the rest of its flight (the throw dying in the air, the flutter down, lying on the ground).
@@ -44232,7 +44589,7 @@ vDat = vec4(aRun, aDat.yzw); vObj = position; vObjN = normal;`);
   RH.CONFETTI_HUES = HUES;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.448)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.452)</script>
 <script>
 // What the waking roundhouse looks like (src/hazards.js runs it): slate shadows and falling
 // slates, runaway handcars with a pump handle working itself, crane hooks on chains, steam
@@ -44613,7 +44970,7 @@ vDat = vec4(aRun, aDat.yzw); vObj = position; vObjN = normal;`);
   RH.HazardView = HazardView;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.455)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.459)</script>
 <script>
 // What the cinema's boss looks like outside the film (src/tide.js runs it): the cloth of the screen bulging,
 // weeping and tearing, the ferry coming through and falling on her nose, the sea behind the hole, the heavy
@@ -46628,7 +46985,7 @@ void main() {
   RH.TideView = TideView;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.462)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.466)</script>
 <script>
 // The Skeleton Gun's victims, drawn. A hit hides the fighter and puts a skeleton in its place,
 // posed bone for bone from the fighter's own joints. It stands a moment and rattles, falls into
@@ -47097,7 +47454,7 @@ void main() {
   RH.BoneView = BoneView;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.470)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.473)</script>
 <script>
 // Shadow cache: the sun's shadow map without redrawing what has not moved.
 //
@@ -47177,7 +47534,10 @@ void main() {
       quad.material = mat;
       mat.uniforms.map.value = src;
       renderer.setRenderTarget(target);
-      renderer.render(quadScene, quadCam);
+      // Errors are looked for in these two whatever the renderer does for the rest, the first time they run.
+      const look = renderer.debug.checkShaderErrors, first = !renderer.properties.get(mat).currentProgram;
+      if (first) renderer.debug.checkShaderErrors = true;
+      try { renderer.render(quadScene, quadCam); } finally { renderer.debug.checkShaderErrors = look; }
       // A device that cannot run these little shaders would leave the map wrong: stop caching there for good.
       const prog = renderer.properties.get(mat).currentProgram;
       if (prog && prog.diagnostics && prog.diagnostics.runnable === false) throw new Error('shadow cache shaders do not run here');
@@ -47237,7 +47597,7 @@ void main() {
         if (o.visible === false) continue;
         const ch = o.children;
         for (let i = ch.length - 1; i >= 0; i--) stack.push(ch[i]);
-        if (!(o.isMesh || o.isLine || o.isPoints) || !o.castShadow) continue;
+        if (!(o.isMesh || o.isLine || o.isPoints) || !o.castShadow || o.layers.mask === 0) continue;
         const shown = o.layers.test(camera.layers);
         let r = recs.get(o);
         stamp(o, tmp);
@@ -47451,7 +47811,7 @@ void main() {
   RH.shadowCache = install;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.477)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.480)</script>
 <script>
 // Cameras, the guns in your own hands and the fly-round behind the menu.
 (function (RH) {
@@ -47741,7 +48101,11 @@ void main() {
       // Film-like response so lamp pools roll off instead of clipping; sRGB out.
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.outputColorSpace = THREE.SRGBColorSpace;
+      // Asking the card after errors in every shader holds the page up for each one of them.
+      renderer.debug.checkShaderErrors = /[?&]dev\b/.test(location.search);
       this.pmrem = new THREE.PMREMGenerator(renderer);
+      RH.tune.matrices(THREE);
+      RH.fuse.start(THREE);
       this.aniso = Math.min(16, renderer.capabilities.getMaxAnisotropy() || 1);
       // ?nofx turns the glow pass off (for comparing).
       this.post = /[?&]nofx\b/.test(location.search) ? null : new Post(THREE, renderer);
@@ -47754,7 +48118,7 @@ void main() {
       this.pickupPool = new Map();
       this.gunPool = new Map();
       this.rack = {
-        take: (type) => { const list = this.gunPool.get(type); return list && list.length ? list.pop() : RH.models.weapon(this.gear, type); },
+        take: (type) => { const list = this.gunPool.get(type), gun = list && list.length ? list.pop() : RH.models.solidWeapon(this.gear, type); RH.fuse.watch(gun); return gun; },
         give: (type, gun) => { const list = this.gunPool.get(type); if (list) list.push(gun); else this.gunPool.set(type, [gun]); },
       };
       this.warmList = null;
@@ -47822,26 +48186,30 @@ void main() {
       this.fighters = [];
       this.stands = [];
       this.seat(Math.max(2, this.seated || 2));
-      this.fx = new RH.Effects(THREE, this.scene, this.world.kit);
+      this.fx = new RH.Effects(THREE, this.scene, this.gear);
       if (this.turner) this.turner = null;
       if (arena.plumb) this.turner = this.makeTurner(arena.plumb.ceil);
       // The roundhouse's moving hazards (src/haunt.js); the beach has none.
       // Skeleton Gun victims (src/bones.js).
-      this.boneView = RH.BoneView ? new RH.BoneView(THREE, this.scene, this.world.kit, this.fx) : null;
+      this.boneView = RH.BoneView ? new RH.BoneView(THREE, this.scene, this.gear, this.fx) : null;
       // Die Groene's victims and the lumps they lose (src/groeneview.js).
-      this.drumFire = RH.DrumFire && arena.barrels.length ? new RH.DrumFire(THREE, this.scene, this.world.kit, arena, this.world, this.fx) : null;
-      this.gooView = RH.GooView ? new RH.GooView(THREE, this.scene, this.world.kit, this.fx) : null;
+      this.drumFire = RH.DrumFire && arena.barrels.length ? new RH.DrumFire(THREE, this.scene, this.gear, arena, this.world, this.fx) : null;
+      this.gooView = RH.GooView ? new RH.GooView(THREE, this.scene, this.gear, this.fx) : null;
       // Jetpacks on the fighters' backs, their flames and smoke (src/jetpack.js).
-      this.jetView = RH.jetpack ? new RH.jetpack.JetView(THREE, this.scene, this.world.kit) : null;
+      this.jetView = RH.jetpack ? new RH.jetpack.JetView(THREE, this.scene, this.gear) : null;
       // Tanks, jets, drones and launchers (src/vehview.js), on maps that have them.
-      this.veh = RH.VehView && arena.vehicles && arena.vehicles.length ? new RH.VehView(THREE, this.scene, this.world.kit, this.fx, arena, this.world) : null;
+      // Made from the kit that outlasts the map, so a second visit does not build them again, where there is memory for it.
+      const machines = RH.tune.roomy ? this.gear : this.world.kit;
+      this.veh = RH.VehView && arena.vehicles && arena.vehicles.length ? new RH.VehView(THREE, this.scene, machines, this.fx, arena, this.world) : null;
       this.far = this.veh ? this.veh.far : 400;
       // The Leader on the army base (src/leaderview.js) animates the statue the world built.
-      this.leader = RH.LeaderView && this.world.leaderRig ? new RH.LeaderView(THREE, this.scene, this.world.kit, this.fx, arena, this.world) : null;
+      this.leader = RH.LeaderView && this.world.leaderRig ? new RH.LeaderView(THREE, this.scene, machines, this.fx, arena, this.world) : null;
       this.haunt = RH.HazardView && (arena.theme || 'roundhouse') === 'roundhouse' && arena.turntable ? new RH.HazardView(THREE, this.scene, this.world.kit, arena, this.world, this.fx) : null;
       // The night ferry in the cinema: the screen breaking, the ship, the water (src/tideview.js).
       this.tide = RH.TideView && arena.theme === 'cinema' ? new RH.TideView(THREE, this.scene, this.world.kit, this.fx, arena, this.world) : null;
       this.pickups.clear();
+      // Whatever stands in the scene as a group of parts is drawn joined (src/fuse.js), but for the bodies.
+      for (const o of this.scene.children) if (o.isGroup && !this.fighters.some((f) => f.root === o) && !this.stands.includes(o)) RH.fuse.watch(o);
       // What the effects, the bones and the jetpacks would otherwise build the first time they are needed.
       this.loose = [];
       try {
@@ -47854,13 +48222,36 @@ void main() {
       // map loads rather than in the middle of a fight the first time an effect appears. The first frame then draws
       // it all once (touchWorld).
       if (this.renderer) {
-        const bag = this.bagOf(this.spares());
-        this.scene.add(bag);
-        try { this.renderer.compile(this.scene, new THREE.PerspectiveCamera()); } catch (err) { console.error(err); }
-        this.scene.remove(bag);
-        bag.clear();
-        this.fresh = true;
+        this.compileAll();
+        this.fresh = 1;
+        // Nothing is shown until the map is ready (settle): the loading screen is over it anyway, and a browser
+        // that has no canvas to put on the page gets through the wait sooner.
+        this.renderer.domElement.style.visibility = 'hidden';
       }
+    }
+
+    // Asks for every shader the map and what stands in it need. Asking is quick: the browser builds them on the side.
+    compileAll() {
+      const THREE = this.THREE, bag = this.bagOf(this.spares());
+      this.scene.add(bag);
+      RH.tune.single(THREE, [this.scene]);
+      try {
+        this.renderer.compile(this.scene, new THREE.PerspectiveCamera());
+        if (this.eyes) for (const e of this.eyes) if (Object.keys(e.guns).length) this.renderer.compile(e.vm, e.camera);
+      } catch (err) { console.error(err); }
+      RH.tune.pin(this.renderer);
+      this.scene.remove(bag);
+      bag.clear();
+    }
+    // The first frames of a map: the shaders of what the match put in it are asked for too, then nothing is drawn (so
+    // the page stays alive) until they are all built, and then everything is drawn once. True when that is done.
+    settle() {
+      if (this.fresh === 1) { this.compileAll(); this.fresh = 2; this.freshAt = performance.now(); return false; }
+      if (!RH.tune.ready(this.renderer) && performance.now() - this.freshAt < 30000) return false;
+      this.touchWorld();
+      RH.tune.pin(this.renderer);
+      this.renderer.domElement.style.visibility = '';
+      return true;
     }
 
     // What this map's effects own but only hang in the scene while it is in use (see RH.shelve in src/fx.js).
@@ -47924,7 +48315,7 @@ void main() {
 
     // The first frame of a map: all of it once, the guns in hand under its light, and the aiming overlay.
     touchWorld() {
-      this.fresh = false;
+      this.fresh = 0;
       this.speck(this.scene, this.spares(), true);
       for (const eye of this.eyes) if (Object.keys(eye.guns).length) this.touchHands(eye, Object.values(eye.guns));
       this.renderer.render(this.overlayScene, this.overlayCam);
@@ -47943,6 +48334,7 @@ void main() {
     takePickup(item) {
       const list = this.pickupPool.get(item);
       const p = list && list.length ? list.pop() : RH.models.pickup(this.gear, item);
+      RH.fuse.watch(p.root);
       p.item = item;
       p.spin.rotation.set(0, 0, 0);
       p.spin.position.y = 0.72;
@@ -47990,11 +48382,12 @@ void main() {
         } else {
           const pick = job[0] === 'pickup', pool = pick ? this.pickupPool : this.gunPool, list = pool.get(job[1]) || [];
           if (list.length >= 2) return;
-          const p = pick ? RH.models.pickup(this.gear, job[1]) : RH.models.weapon(this.gear, job[1]), root = pick ? p.root : p;
+          const p = pick ? RH.models.pickup(this.gear, job[1]) : RH.models.solidWeapon(this.gear, job[1]), root = pick ? p.root : p;
           if (!pick && !p.userData.tick && !p.userData.animate) return;
           if (pick) p.item = job[1];
           const tmp = new THREE.Scene();
           tmp.add(root);
+          RH.tune.single(THREE, [root]);
           this.renderer.compile(tmp, new THREE.PerspectiveCamera(), this.scene);
           tmp.remove(root);
           list.push(p);
@@ -48028,7 +48421,7 @@ void main() {
     seat(n) {
       n = Math.min(4, n | 0);
       while (this.fighters.length < n) {
-        const f = RH.models.fighter(this.world.kit, this.fighters.length, undefined, this.rack);
+        const f = RH.models.fighter(this.gear, this.fighters.length, undefined, this.rack);
         this.standOf(this.fighters.length).add(f.root);
         this.fighters.push(f);
         this.touches.push(f.root);
@@ -48120,7 +48513,7 @@ void main() {
       for (let i = 0; i < n && i < this.fighters.length; i++) {
         const kind = chars[i] | 0, old = this.fighters[i];
         if (old.kind === kind) continue;
-        const f = RH.models.fighter(this.world.kit, i, kind, this.rack);
+        const f = RH.models.fighter(this.gear, i, kind, this.rack);
         f.root.visible = old.root.visible;
         old.root.removeFromParent();
         old.stow();
@@ -48195,11 +48588,16 @@ void main() {
           m.dispose();
         }
       });
-      for (const t of textures) t.dispose();
+      for (const t of textures) if (!t.userData.shared) t.dispose();
       if (this.scene.background && this.scene.background.isTexture) this.scene.background.dispose();
       if (this.scene.environment) this.scene.environment.dispose();
       for (const e of this.eyes) e.vm.environment = null;
       this.scene.clear();
+      const stay = new Set();
+      for (const l of this.pickupPool.values()) for (const p of l) stay.add(p.root);
+      for (const l of this.gunPool.values()) for (const g of l) stay.add(g);
+      for (const e of this.eyes) for (const k in e.guns) stay.add(e.guns[k]);
+      RH.fuse.sweep(stay);
       if (this.shadowCache) this.shadowCache.reset();
       this.buildWorld(arena);
       this.renderer.shadowMap.needsUpdate = true;
@@ -48315,6 +48713,7 @@ void main() {
         if (other) {
           const g = other.guns[type];
           gun = g.userData.gun;
+          RH.fuse.release(g);
           other.rig.remove(g);
           g.remove(gun);
           g.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
@@ -48389,6 +48788,7 @@ void main() {
       group.userData.main = main;
       group.userData.support = support;
       group.userData.size = size;
+      RH.fuse.watch(group);
       return group;
     }
 
@@ -49275,7 +49675,7 @@ void main() {
       if (this.drumFire) this.drumFire.update(game, dt);
       if (this.leader) this.leader.update(game, dt);
       // The cinema: the film is drawn to its own texture first, then the ferry and the water.
-      if (this.world.prerender) this.world.prerender(renderer, game, this.time, this.quality.level);
+      if (this.world.prerender && !this.fresh) this.world.prerender(renderer, game, this.time, this.quality.level);
       if (this.tide && this.tide.update(game, dt, this.time)) renderer.shadowMap.needsUpdate = true;
       this.fighters.forEach((f, i) => {
         const p = game.players[i];
@@ -49295,7 +49695,7 @@ void main() {
 
       // Before the pane is cleared: a new map drawn once in full, then in the menu one spare model a frame. A frame
       // that did such work says nothing about how fast the machine is, so adapt() leaves it out.
-      if (this.fresh) { this.touchWorld(); this.quality.last = 0; }
+      if (this.fresh) { this.quality.last = 0; if (!this.settle()) return; }
       else if (this.showcase) { if (!this.warmList || this.warmList.length || this.touches.length) this.quality.last = 0; this.prewarm(); }
       else if (this.touches.length) { this.touch(this.touches.splice(0)); this.quality.last = 0; }
       renderer.setScissorTest(true);
@@ -49312,6 +49712,7 @@ void main() {
         this.pointScale(cam, this.h);
         renderer.clear();
         if (this.tide) this.tide.eye(cam, game);
+        RH.fuse.step();
         renderer.render(this.scene, cam);
         if (this.glowOn()) this.post.apply(0, 0, 0, this.w, this.h);
         return;
@@ -49336,6 +49737,7 @@ void main() {
         this.pointScale(cam, this.h);
         renderer.clear();
         if (this.tide) this.tide.eye(cam, game);
+        RH.fuse.step();
         renderer.render(this.scene, cam);
         if (this.glowOn()) this.post.apply(0, 0, 0, this.w, this.h);
         return;
@@ -49385,6 +49787,7 @@ void main() {
         this.pointScale(cam, r.h);
         renderer.clear();
         if (this.tide) this.tide.eye(cam, game);
+        RH.fuse.step();
         renderer.render(this.scene, cam);
         if (alive && !driving && !eye.scoped && !outside) {
           this.updateLights(eye, game);
@@ -49415,7 +49818,7 @@ void main() {
   RH.View = View;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.484)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.487)</script>
 <script>
 // Machines on screen: tanks, jets, drones and missile launchers from src/vehicles.js, the
 // ordnance they throw, the smoke, dust, contrails and fire they make, and the cameras a
@@ -49807,7 +50210,7 @@ void main() {
       const make = RH.vehModels && RH.vehModels[v.kind];
       let model;
       try { model = make ? make(this.kit, team, v.home && v.home.livery) : this.standIn(v.kind, team); } catch (err) { console.error(err); model = this.standIn(v.kind, team); }
-      const add = (m) => { m.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); this.scene.add(m.root); };
+      const add = (m) => { m.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); this.scene.add(m.root); RH.fuse.watch(m.root); };
       add(model);
       // Both tanks stand ready from the start: building the unicorn in the middle of a match would hold up the picture.
       let pair = null;
@@ -50883,7 +51286,7 @@ void main() {
   RH.VehView = VehView;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.491)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.494)</script>
 <script>
 // What sits on top of each player's view: health, ammo, hits, the yard plan.
 (function (RH) {
@@ -51755,7 +52158,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   RH.Hud = Hud;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.499)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.501)</script>
 <script>
 // The read-outs a player sees while driving or flying a machine (src/vehicles.js): a jet's
 // head-up display, a tank's gunner sight, a drone's camera feed and a launcher's strike map.
@@ -52563,7 +52966,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   RH.vehHud = DRAW;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.506, "Tuning the sound")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.508, "Tuning the sound")</script>
 <script>
 // Every sound is synthesised, so the page ships no audio files.
 // With one player on screen, sounds sit around that player: direction, distance, walls between.
@@ -53485,7 +53888,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   RH.Sound = Sound;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.513)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.515)</script>
 <script>
 // Sounds of the army base's machines (src/vehicles.js): engine loops for every tank, jet,
 // drone and launcher, their guns, missiles and blasts, and the cockpit's lock and warning tones.
@@ -53879,7 +54282,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.520)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.523)</script>
 <script>
 // Smile Dog, the part you see and hear: the dog itself (a husky, dark cap and back, white face and
 // chest, a far too wide human grin full of teeth and red gum, round pale staring eyes with pin-prick
@@ -55375,7 +55778,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.528)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.530)</script>
 <script>
 // Die Groene to look at and listen to: the gun (a slime with a smug face, wedged into a worn spray gun), the glob it
 // spits, the goo a victim turns into with that same face, the lumps it loses, how those crawl home and how the goo
@@ -56467,7 +56870,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.535)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.537)</script>
 <script>
 // The Beerput on screen: the launcher somebody built out of a soil pipe, an enamel chamber pot and a plunger, what it
 // fires, what that does to a wall, a coat and above all to the view of whoever gets it in the face, and how it sounds.
@@ -56927,7 +57330,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.542)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.544)</script>
 <script>
 // The Leader brought to life (the sim is src/leader.js): poses the articulated statue that
 // src/basemap.js builds (a body that rolls from step to step on springs, heel-to-toe feet, weight
@@ -58470,7 +58873,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.549)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.551)</script>
 <script>
 // How the rest of the Leader looks and sounds: the blows and beats of src/leadermoves.js, and under everything he does
 // (old and new) a body with weight: hips that turn with the stride and tip onto the standing leg, a pelvis that goes back
@@ -59114,7 +59517,7 @@ void main() {
   RH.leaderSay = { medals: 'Medals incoming · keep moving', clap: 'Get out of the wedge, or lie down', leap: 'He jumps · get off the ring', raid: 'Air raid on you · run across the line', pluck: 'Get out from under his hand', charge: 'He charges · off the lane', sabre: 'Sabre · jump two cuts, step aside for the third', salvo: 'His eyes snap at you · keep changing direction' };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.557)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.558)</script>
 <script>
 // The lightning cloud at work: a thunderhead boils up over whoever it was sent to and follows them about, growling; then the
 // bolt comes down through them, the light goes white, and the cloud thins out. Also its sounds and what the HUD says.
@@ -59310,7 +59713,7 @@ void main() {
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.564)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.565)</script>
 <script>
 // Online play for two over the internet: WebRTC data channels through PeerJS and its free
 // public broker (only used to introduce the two browsers). The host runs the match; the
@@ -59351,6 +59754,9 @@ void main() {
   // record per guest, { id, seat, rel, fast, raw, rawAt, open, heard, name }.
   // grace (on either record): until then silence is no reason to let go, the other end is building its match (src/game.js).
   const RAW_ID = 100, RAW_QUIET = 4000;
+  // ms without a word before the other end counts as gone. Who leaves says so at once; this is for a crash or a dead
+  // line, and a slow computer that holds still for a few seconds must not be thrown out for it.
+  const QUIET = 12000;
   // PeerJS refuses JSON messages of 16300 bytes and up: longer ones go in parts. (s: escaped once more on the way.)
   const PART = 9000, BIG = 15000;
   // More than this still waiting to leave: the line is full, and one more snapshot would only wait behind the rest.
@@ -59523,12 +59929,12 @@ void main() {
             if (!g.open) continue;
             this.send({ t: 'ping' }, true, g.seat);
             this._hi(g);
-            if (!held && now - g.heard > 6000 && now > (g.grace || 0)) this._drop(g, 'The other player stopped answering.');
+            if (!held && now - g.heard > QUIET && now > (g.grace || 0)) this._drop(g, 'The other player stopped answering.');
           }
         } else {
           this.send({ t: 'ping' }, true);
           this._hi(this);
-          if (!held && now - this.heard > 6000 && now > (this.grace || 0)) this.close('The host stopped answering.');
+          if (!held && now - this.heard > QUIET && now > (this.grace || 0)) this.close('The host stopped answering.');
         }
       }, 1000);
     }
@@ -59900,7 +60306,7 @@ void main() {
     NET_BUTTONS: BUTTONS, packButtons, unpackButtons, netCommand: command, packCommands, unpackCommands });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.571)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.572)</script>
 <script>
 // Online guest: machines, what they fire, the Leader, the dogs and the moving props, made smooth.
 // The host reports about 30 times a second. Two ways to fill the time between:
@@ -60436,7 +60842,7 @@ void main() {
   };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.578)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.579)</script>
 <script>
 // The mouse wheel as a weapon switch: one flick of the wheel is one switch.
 //
@@ -62369,6 +62775,8 @@ html.touchui .pane .slots div b { top: 9px; }
       if (!bar) return;
       bar.style.transition = 'none'; bar.style.transform = `scaleX(${f})`; void bar.offsetWidth; bar.style.transition = '';
     };
+    // Runs fn once the map in place has been drawn for the first time (its shaders are built by then).
+    const whenDrawn = (fn) => afterPaint(function look() { if (view.fresh) requestAnimationFrame(look); else afterPaint(fn); });
     function setMap(name, quiet, then) {
       if (!layouts[name]) return;
       choose('map', name);
@@ -62420,7 +62828,7 @@ html.touchui .pane .slots div b { top: 9px; }
         // and leave it up long enough to read.
         $('loadstep').textContent = 'Lighting the lamps';
         $('loadbar').style.transform = 'scaleX(0.9)';
-        afterPaint(() => setTimeout(() => {
+        whenDrawn(() => setTimeout(() => {
           if (turn !== loadTurn) return;
           $('loadbar').style.transform = 'scaleX(1)';
           loadEl.classList.add('out');
@@ -62896,7 +63304,7 @@ html.touchui .pane .slots div b { top: 9px; }
     // The first frames compile the rest of the shaders; the start-up screen lifts once they are drawn
     // (unless a map pick has taken the screen over meanwhile).
     bootStep(0.92, 'Lighting the lamps');
-    afterPaint(() => setTimeout(() => {
+    whenDrawn(() => setTimeout(() => {
       if (RH.bootDone) RH.bootDone();
       if (loadTurn) return;
       loadEl.classList.add('out');

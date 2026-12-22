@@ -19,28 +19,11 @@
   function canvas(w, h) {
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
+    c.getContext('2d', { willReadFrequently: true }); // painted pixel by pixel and read back: kept in plain memory
     return c;
   }
   // Value noise that tiles over p cells.
-  function makeNoise(seed) {
-    const r = RH.rng(seed), v = new Float32Array(65536);
-    for (let i = 0; i < v.length; i++) v[i] = r();
-    const noise = (x, y, p) => {
-      let xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
-      fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
-      xi = ((xi % p) + p) % p; yi = ((yi % p) + p) % p;
-      const x1 = ((xi + 1) % p) & 255, y1 = (((yi + 1) % p) & 255) << 8;
-      xi &= 255; yi = (yi & 255) << 8;
-      const a = v[yi + xi], b = v[yi + x1], c = v[y1 + xi], d = v[y1 + x1];
-      return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
-    };
-    const fbm = (x, y, p, oct) => {
-      let s = 0, amp = 0.5, tot = 0;
-      for (let i = 0; i < oct; i++) { s += noise(x, y, p) * amp; tot += amp; x *= 2; y *= 2; p *= 2; amp *= 0.5; }
-      return s / tot;
-    };
-    return { noise, fbm };
-  }
+  const makeNoise = (seed) => RH.art.valueNoise(seed);
 
   // ---------------------------------------------------------------------------------------------
   // Her lines. s runs 0 (stem) to 1 (stern); t runs 0 (keel) to 1 (deck edge) round one side.

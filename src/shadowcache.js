@@ -76,7 +76,10 @@ void main() {
       quad.material = mat;
       mat.uniforms.map.value = src;
       renderer.setRenderTarget(target);
-      renderer.render(quadScene, quadCam);
+      // Errors are looked for in these two whatever the renderer does for the rest, the first time they run.
+      const look = renderer.debug.checkShaderErrors, first = !renderer.properties.get(mat).currentProgram;
+      if (first) renderer.debug.checkShaderErrors = true;
+      try { renderer.render(quadScene, quadCam); } finally { renderer.debug.checkShaderErrors = look; }
       // A device that cannot run these little shaders would leave the map wrong: stop caching there for good.
       const prog = renderer.properties.get(mat).currentProgram;
       if (prog && prog.diagnostics && prog.diagnostics.runnable === false) throw new Error('shadow cache shaders do not run here');
@@ -136,7 +139,7 @@ void main() {
         if (o.visible === false) continue;
         const ch = o.children;
         for (let i = ch.length - 1; i >= 0; i--) stack.push(ch[i]);
-        if (!(o.isMesh || o.isLine || o.isPoints) || !o.castShadow) continue;
+        if (!(o.isMesh || o.isLine || o.isPoints) || !o.castShadow || o.layers.mask === 0) continue;
         const shown = o.layers.test(camera.layers);
         let r = recs.get(o);
         stamp(o, tmp);

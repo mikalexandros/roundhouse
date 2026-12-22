@@ -286,7 +286,11 @@
       // Film-like response so lamp pools roll off instead of clipping; sRGB out.
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.outputColorSpace = THREE.SRGBColorSpace;
+      // Asking the card after errors in every shader holds the page up for each one of them.
+      renderer.debug.checkShaderErrors = /[?&]dev\b/.test(location.search);
       this.pmrem = new THREE.PMREMGenerator(renderer);
+      RH.tune.matrices(THREE);
+      RH.fuse.start(THREE);
       this.aniso = Math.min(16, renderer.capabilities.getMaxAnisotropy() || 1);
       // ?nofx turns the glow pass off (for comparing).
       this.post = /[?&]nofx\b/.test(location.search) ? null : new Post(THREE, renderer);
@@ -299,7 +303,7 @@
       this.pickupPool = new Map();
       this.gunPool = new Map();
       this.rack = {
-        take: (type) => { const list = this.gunPool.get(type); return list && list.length ? list.pop() : RH.models.weapon(this.gear, type); },
+        take: (type) => { const list = this.gunPool.get(type), gun = list && list.length ? list.pop() : RH.models.solidWeapon(this.gear, type); RH.fuse.watch(gun); return gun; },
         give: (type, gun) => { const list = this.gunPool.get(type); if (list) list.push(gun); else this.gunPool.set(type, [gun]); },
       };
       this.warmList = null;
@@ -367,26 +371,30 @@
       this.fighters = [];
       this.stands = [];
       this.seat(Math.max(2, this.seated || 2));
-      this.fx = new RH.Effects(THREE, this.scene, this.world.kit);
+      this.fx = new RH.Effects(THREE, this.scene, this.gear);
       if (this.turner) this.turner = null;
       if (arena.plumb) this.turner = this.makeTurner(arena.plumb.ceil);
       // The roundhouse's moving hazards (src/haunt.js); the beach has none.
       // Skeleton Gun victims (src/bones.js).
-      this.boneView = RH.BoneView ? new RH.BoneView(THREE, this.scene, this.world.kit, this.fx) : null;
+      this.boneView = RH.BoneView ? new RH.BoneView(THREE, this.scene, this.gear, this.fx) : null;
       // Die Groene's victims and the lumps they lose (src/groeneview.js).
-      this.drumFire = RH.DrumFire && arena.barrels.length ? new RH.DrumFire(THREE, this.scene, this.world.kit, arena, this.world, this.fx) : null;
-      this.gooView = RH.GooView ? new RH.GooView(THREE, this.scene, this.world.kit, this.fx) : null;
+      this.drumFire = RH.DrumFire && arena.barrels.length ? new RH.DrumFire(THREE, this.scene, this.gear, arena, this.world, this.fx) : null;
+      this.gooView = RH.GooView ? new RH.GooView(THREE, this.scene, this.gear, this.fx) : null;
       // Jetpacks on the fighters' backs, their flames and smoke (src/jetpack.js).
-      this.jetView = RH.jetpack ? new RH.jetpack.JetView(THREE, this.scene, this.world.kit) : null;
+      this.jetView = RH.jetpack ? new RH.jetpack.JetView(THREE, this.scene, this.gear) : null;
       // Tanks, jets, drones and launchers (src/vehview.js), on maps that have them.
-      this.veh = RH.VehView && arena.vehicles && arena.vehicles.length ? new RH.VehView(THREE, this.scene, this.world.kit, this.fx, arena, this.world) : null;
+      // Made from the kit that outlasts the map, so a second visit does not build them again, where there is memory for it.
+      const machines = RH.tune.roomy ? this.gear : this.world.kit;
+      this.veh = RH.VehView && arena.vehicles && arena.vehicles.length ? new RH.VehView(THREE, this.scene, machines, this.fx, arena, this.world) : null;
       this.far = this.veh ? this.veh.far : 400;
       // The Leader on the army base (src/leaderview.js) animates the statue the world built.
-      this.leader = RH.LeaderView && this.world.leaderRig ? new RH.LeaderView(THREE, this.scene, this.world.kit, this.fx, arena, this.world) : null;
+      this.leader = RH.LeaderView && this.world.leaderRig ? new RH.LeaderView(THREE, this.scene, machines, this.fx, arena, this.world) : null;
       this.haunt = RH.HazardView && (arena.theme || 'roundhouse') === 'roundhouse' && arena.turntable ? new RH.HazardView(THREE, this.scene, this.world.kit, arena, this.world, this.fx) : null;
       // The night ferry in the cinema: the screen breaking, the ship, the water (src/tideview.js).
       this.tide = RH.TideView && arena.theme === 'cinema' ? new RH.TideView(THREE, this.scene, this.world.kit, this.fx, arena, this.world) : null;
       this.pickups.clear();
+      // Whatever stands in the scene as a group of parts is drawn joined (src/fuse.js), but for the bodies.
+      for (const o of this.scene.children) if (o.isGroup && !this.fighters.some((f) => f.root === o) && !this.stands.includes(o)) RH.fuse.watch(o);
       // What the effects, the bones and the jetpacks would otherwise build the first time they are needed.
       this.loose = [];
       try {
@@ -399,13 +407,36 @@
       // map loads rather than in the middle of a fight the first time an effect appears. The first frame then draws
       // it all once (touchWorld).
       if (this.renderer) {
-        const bag = this.bagOf(this.spares());
-        this.scene.add(bag);
-        try { this.renderer.compile(this.scene, new THREE.PerspectiveCamera()); } catch (err) { console.error(err); }
-        this.scene.remove(bag);
-        bag.clear();
-        this.fresh = true;
+        this.compileAll();
+        this.fresh = 1;
+        // Nothing is shown until the map is ready (settle): the loading screen is over it anyway, and a browser
+        // that has no canvas to put on the page gets through the wait sooner.
+        this.renderer.domElement.style.visibility = 'hidden';
       }
+    }
+
+    // Asks for every shader the map and what stands in it need. Asking is quick: the browser builds them on the side.
+    compileAll() {
+      const THREE = this.THREE, bag = this.bagOf(this.spares());
+      this.scene.add(bag);
+      RH.tune.single(THREE, [this.scene]);
+      try {
+        this.renderer.compile(this.scene, new THREE.PerspectiveCamera());
+        if (this.eyes) for (const e of this.eyes) if (Object.keys(e.guns).length) this.renderer.compile(e.vm, e.camera);
+      } catch (err) { console.error(err); }
+      RH.tune.pin(this.renderer);
+      this.scene.remove(bag);
+      bag.clear();
+    }
+    // The first frames of a map: the shaders of what the match put in it are asked for too, then nothing is drawn (so
+    // the page stays alive) until they are all built, and then everything is drawn once. True when that is done.
+    settle() {
+      if (this.fresh === 1) { this.compileAll(); this.fresh = 2; this.freshAt = performance.now(); return false; }
+      if (!RH.tune.ready(this.renderer) && performance.now() - this.freshAt < 30000) return false;
+      this.touchWorld();
+      RH.tune.pin(this.renderer);
+      this.renderer.domElement.style.visibility = '';
+      return true;
     }
 
     // What this map's effects own but only hang in the scene while it is in use (see RH.shelve in src/fx.js).
@@ -469,7 +500,7 @@
 
     // The first frame of a map: all of it once, the guns in hand under its light, and the aiming overlay.
     touchWorld() {
-      this.fresh = false;
+      this.fresh = 0;
       this.speck(this.scene, this.spares(), true);
       for (const eye of this.eyes) if (Object.keys(eye.guns).length) this.touchHands(eye, Object.values(eye.guns));
       this.renderer.render(this.overlayScene, this.overlayCam);
@@ -488,6 +519,7 @@
     takePickup(item) {
       const list = this.pickupPool.get(item);
       const p = list && list.length ? list.pop() : RH.models.pickup(this.gear, item);
+      RH.fuse.watch(p.root);
       p.item = item;
       p.spin.rotation.set(0, 0, 0);
       p.spin.position.y = 0.72;
@@ -535,11 +567,12 @@
         } else {
           const pick = job[0] === 'pickup', pool = pick ? this.pickupPool : this.gunPool, list = pool.get(job[1]) || [];
           if (list.length >= 2) return;
-          const p = pick ? RH.models.pickup(this.gear, job[1]) : RH.models.weapon(this.gear, job[1]), root = pick ? p.root : p;
+          const p = pick ? RH.models.pickup(this.gear, job[1]) : RH.models.solidWeapon(this.gear, job[1]), root = pick ? p.root : p;
           if (!pick && !p.userData.tick && !p.userData.animate) return;
           if (pick) p.item = job[1];
           const tmp = new THREE.Scene();
           tmp.add(root);
+          RH.tune.single(THREE, [root]);
           this.renderer.compile(tmp, new THREE.PerspectiveCamera(), this.scene);
           tmp.remove(root);
           list.push(p);
@@ -573,7 +606,7 @@
     seat(n) {
       n = Math.min(4, n | 0);
       while (this.fighters.length < n) {
-        const f = RH.models.fighter(this.world.kit, this.fighters.length, undefined, this.rack);
+        const f = RH.models.fighter(this.gear, this.fighters.length, undefined, this.rack);
         this.standOf(this.fighters.length).add(f.root);
         this.fighters.push(f);
         this.touches.push(f.root);
@@ -665,7 +698,7 @@
       for (let i = 0; i < n && i < this.fighters.length; i++) {
         const kind = chars[i] | 0, old = this.fighters[i];
         if (old.kind === kind) continue;
-        const f = RH.models.fighter(this.world.kit, i, kind, this.rack);
+        const f = RH.models.fighter(this.gear, i, kind, this.rack);
         f.root.visible = old.root.visible;
         old.root.removeFromParent();
         old.stow();
@@ -740,11 +773,16 @@
           m.dispose();
         }
       });
-      for (const t of textures) t.dispose();
+      for (const t of textures) if (!t.userData.shared) t.dispose();
       if (this.scene.background && this.scene.background.isTexture) this.scene.background.dispose();
       if (this.scene.environment) this.scene.environment.dispose();
       for (const e of this.eyes) e.vm.environment = null;
       this.scene.clear();
+      const stay = new Set();
+      for (const l of this.pickupPool.values()) for (const p of l) stay.add(p.root);
+      for (const l of this.gunPool.values()) for (const g of l) stay.add(g);
+      for (const e of this.eyes) for (const k in e.guns) stay.add(e.guns[k]);
+      RH.fuse.sweep(stay);
       if (this.shadowCache) this.shadowCache.reset();
       this.buildWorld(arena);
       this.renderer.shadowMap.needsUpdate = true;
@@ -860,6 +898,7 @@
         if (other) {
           const g = other.guns[type];
           gun = g.userData.gun;
+          RH.fuse.release(g);
           other.rig.remove(g);
           g.remove(gun);
           g.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
@@ -934,6 +973,7 @@
       group.userData.main = main;
       group.userData.support = support;
       group.userData.size = size;
+      RH.fuse.watch(group);
       return group;
     }
 
@@ -1820,7 +1860,7 @@
       if (this.drumFire) this.drumFire.update(game, dt);
       if (this.leader) this.leader.update(game, dt);
       // The cinema: the film is drawn to its own texture first, then the ferry and the water.
-      if (this.world.prerender) this.world.prerender(renderer, game, this.time, this.quality.level);
+      if (this.world.prerender && !this.fresh) this.world.prerender(renderer, game, this.time, this.quality.level);
       if (this.tide && this.tide.update(game, dt, this.time)) renderer.shadowMap.needsUpdate = true;
       this.fighters.forEach((f, i) => {
         const p = game.players[i];
@@ -1840,7 +1880,7 @@
 
       // Before the pane is cleared: a new map drawn once in full, then in the menu one spare model a frame. A frame
       // that did such work says nothing about how fast the machine is, so adapt() leaves it out.
-      if (this.fresh) { this.touchWorld(); this.quality.last = 0; }
+      if (this.fresh) { this.quality.last = 0; if (!this.settle()) return; }
       else if (this.showcase) { if (!this.warmList || this.warmList.length || this.touches.length) this.quality.last = 0; this.prewarm(); }
       else if (this.touches.length) { this.touch(this.touches.splice(0)); this.quality.last = 0; }
       renderer.setScissorTest(true);
@@ -1857,6 +1897,7 @@
         this.pointScale(cam, this.h);
         renderer.clear();
         if (this.tide) this.tide.eye(cam, game);
+        RH.fuse.step();
         renderer.render(this.scene, cam);
         if (this.glowOn()) this.post.apply(0, 0, 0, this.w, this.h);
         return;
@@ -1881,6 +1922,7 @@
         this.pointScale(cam, this.h);
         renderer.clear();
         if (this.tide) this.tide.eye(cam, game);
+        RH.fuse.step();
         renderer.render(this.scene, cam);
         if (this.glowOn()) this.post.apply(0, 0, 0, this.w, this.h);
         return;
@@ -1930,6 +1972,7 @@
         this.pointScale(cam, r.h);
         renderer.clear();
         if (this.tide) this.tide.eye(cam, game);
+        RH.fuse.step();
         renderer.render(this.scene, cam);
         if (alive && !driving && !eye.scoped && !outside) {
           this.updateLights(eye, game);

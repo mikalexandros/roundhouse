@@ -1452,6 +1452,8 @@
       if (!bar) return;
       bar.style.transition = 'none'; bar.style.transform = `scaleX(${f})`; void bar.offsetWidth; bar.style.transition = '';
     };
+    // Runs fn once the map in place has been drawn for the first time (its shaders are built by then).
+    const whenDrawn = (fn) => afterPaint(function look() { if (view.fresh) requestAnimationFrame(look); else afterPaint(fn); });
     function setMap(name, quiet, then) {
       if (!layouts[name]) return;
       choose('map', name);
@@ -1503,7 +1505,7 @@
         // and leave it up long enough to read.
         $('loadstep').textContent = 'Lighting the lamps';
         $('loadbar').style.transform = 'scaleX(0.9)';
-        afterPaint(() => setTimeout(() => {
+        whenDrawn(() => setTimeout(() => {
           if (turn !== loadTurn) return;
           $('loadbar').style.transform = 'scaleX(1)';
           loadEl.classList.add('out');
@@ -1979,7 +1981,7 @@
     // The first frames compile the rest of the shaders; the start-up screen lifts once they are drawn
     // (unless a map pick has taken the screen over meanwhile).
     bootStep(0.92, 'Lighting the lamps');
-    afterPaint(() => setTimeout(() => {
+    whenDrawn(() => setTimeout(() => {
       if (RH.bootDone) RH.bootDone();
       if (loadTurn) return;
       loadEl.classList.add('out');

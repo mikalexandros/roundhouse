@@ -11,6 +11,7 @@
   function canvas(w, h) {
     const c = document.createElement('canvas');
     c.width = Math.max(1, Math.round(w));
+    c.getContext('2d', { willReadFrequently: true }); // painted pixel by pixel and read back: kept in plain memory
     c.height = Math.max(1, Math.round(h));
     return c;
   }
@@ -26,23 +27,53 @@
 
   // Tileable value noise in 0..1. cx, cy lattice cells across; unequal cells stretch it into streaks.
   function noise(n, cx, cy, r, oct) {
-    const out = new Float32Array(n * n);
+    const out = new Float32Array(n * n), X0 = new Int32Array(n), X1 = new Int32Array(n), SX = new Float64Array(n);
     let amp = 1, total = 0;
     for (let o = 0; o < (oct || 4); o++, cx *= 2, cy *= 2, amp *= 0.5) {
       const lat = new Float32Array(cx * cy);
       for (let i = 0; i < lat.length; i++) lat[i] = r();
-      for (let y = 0; y < n; y++) {
-        const fy = (y / n) * cy, y0 = Math.floor(fy), ty = fy - y0, sy = ty * ty * (3 - 2 * ty), y1 = (y0 + 1) % cy;
-        for (let x = 0; x < n; x++) {
-          const fx = (x / n) * cx, x0 = Math.floor(fx), tx = fx - x0, sx = tx * tx * (3 - 2 * tx), x1 = (x0 + 1) % cx;
-          const a = lat[y0 * cx + x0], b = lat[y0 * cx + x1], c = lat[y1 * cx + x0], d = lat[y1 * cx + x1];
-          out[y * n + x] += amp * (a + (b - a) * sx + (c - a + (a - b - c + d) * sx) * sy);
+      // The same for every row.
+      for (let x = 0; x < n; x++) { const fx = (x / n) * cx, x0 = Math.floor(fx), tx = fx - x0; X0[x] = x0; X1[x] = (x0 + 1) % cx; SX[x] = tx * tx * (3 - 2 * tx); }
+      for (let y = 0, k = 0; y < n; y++) {
+        const fy = (y / n) * cy, y0 = Math.floor(fy), ty = fy - y0, sy = ty * ty * (3 - 2 * ty), r0 = y0 * cx, r1 = ((y0 + 1) % cy) * cx;
+        for (let x = 0; x < n; x++, k++) {
+          const x0 = X0[x], x1 = X1[x], sx = SX[x], a = lat[r0 + x0], b = lat[r0 + x1], c = lat[r1 + x0], d = lat[r1 + x1];
+          out[k] += amp * (a + (b - a) * sx + (c - a + (a - b - c + d) * sx) * sy);
         }
       }
       total += amp;
     }
     for (let i = 0; i < out.length; i++) out[i] /= total;
     return out;
+  }
+
+  // Value noise at any point, tiling every p cells (256 when not said), and its sum over octaves. It runs hundreds
+  // of millions of times while a map is painted; the lattice of a seed is made once.
+  const LATTICE = new Map();
+  function valueNoise(seed) {
+    let v = LATTICE.get(seed);
+    if (!v) { const r = RH.rng(seed); v = new Float32Array(65536); for (let i = 0; i < 65536; i++) v[i] = r(); LATTICE.set(seed, v); }
+    const at = (x, y, p) => {
+      const X = Math.floor(x) | 0, Y = Math.floor(y) | 0;
+      let fx = x - X, fy = y - Y, xi = X, yi = Y;
+      fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+      if (xi >= p || xi < 0) { xi %= p; if (xi < 0) xi += p; }
+      if (yi >= p || yi < 0) { yi %= p; if (yi < 0) yi += p; }
+      let x1 = xi + 1; if (x1 >= p) x1 = 0;
+      let y1 = yi + 1; if (y1 >= p) y1 = 0;
+      const r0 = (yi & 255) << 8, r1 = (y1 & 255) << 8;
+      xi &= 255; x1 &= 255;
+      const a = v[r0 + xi], b = v[r0 + x1], c = v[r1 + xi], d = v[r1 + x1];
+      return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+    };
+    const noise = (x, y, p) => at(x, y, p ? Math.round(p) | 0 : 256);
+    const fbm = (x, y, p, oct) => {
+      let s = 0, amp = 0.5, tot = 0;
+      const n = oct || 4;
+      for (let i = 0; i < n; i++) { s += at(x, y, p ? Math.round(p) | 0 : 256) * amp; tot += amp; x *= 2; y *= 2; p *= 2; amp *= 0.5; }
+      return s / tot;
+    };
+    return { noise, fbm };
   }
 
   // Runs fn(d, i, x, y) over every pixel; d is the RGBA array, i the pixel index.
@@ -940,43 +971,47 @@
   function weather(material, o) {
     if (!material || material.userData.weathered) return material;
     o = Object.assign({ amp: 0.14, scale: 0.35, grime: 0.35, gh: 1.1, y0: 0, tint: [0.62, 0.56, 0.5], rough: 0.18, local: false }, o || {});
-    const f = (v) => (+v).toFixed(4);
+    // The numbers go in as uniforms, so every weathered surface of a map shares one shader (a shader each took
+    // seconds to build at the start of a map).
+    const f = (v) => +(+v).toFixed(4), V = globalThis.THREE.Vector4;
+    const U = { uWthrA: { value: new V(f(o.scale), f(o.amp * 2), f(o.y0), f(o.gh)) }, uWthrB: { value: new V(f(o.grime), f(o.rough * 2), f(34 / o.scale), o.local ? 1 : 0) }, uWthrT: { value: new V(f(o.tint[0]), f(o.tint[1]), f(o.tint[2]), f(o.grime * 0.12)) } };
     const prev = material.onBeforeCompile;
     material.userData.weathered = true;
     material.userData.weather = o;
     material.onBeforeCompile = (sh, renderer) => {
       if (prev) prev(sh, renderer);
+      Object.assign(sh.uniforms, U);
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vWthr;')
+        .replace('#include <common>', '#include <common>\nvarying vec3 vWthr;\nuniform vec4 uWthrB;')
         .replace('#include <project_vertex>', [
           '#include <project_vertex>',
           '{ vec4 wq = vec4(transformed, 1.0);',
           '#ifdef USE_INSTANCING',
           '  wq = instanceMatrix * wq;',
           '#endif',
-          o.local ? '  vWthr = vec3(wq.x, (modelMatrix * wq).y, wq.z); }' : '  vWthr = (modelMatrix * wq).xyz; }',
+          '  vWthr = (modelMatrix * wq).xyz; if (uWthrB.w > 0.5) vWthr.xz = wq.xz; }',
         ].join('\n'));
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\n' + WEATHER_GLSL)
+        .replace('#include <common>', '#include <common>\nuniform vec4 uWthrA, uWthrB, uWthrT;\n' + WEATHER_GLSL)
         .replace('#include <map_fragment>', [
           '#include <map_fragment>',
           'float wthrK, wthrG;',
-          '{ vec3 wp = vWthr * ' + f(o.scale) + ';',
+          '{ vec3 wp = vWthr * uWthrA.x;',
           // Two skewed planes so floors and walls facing any way all get the full pattern.
           '  vec2 q = vec2(wp.x + wp.z * 0.71, wp.y + wp.z * 0.53 - wp.x * 0.29);',
           '  float n1 = wthrV(q) * 0.6 + wthrV(q * 2.3 + 7.1) * 0.4, n2 = wthrV(q * 6.1 + 3.7);',
           '  wthrK = n1 * 0.75 + n2 * 0.25;',
-          '  diffuseColor.rgb *= 1.0 + (wthrK - 0.5) * ' + f(o.amp * 2) + ';',
-          '  float lift = (vWthr.y - ' + f(o.y0) + ') / ' + f(o.gh) + ';',
+          '  diffuseColor.rgb *= 1.0 + (wthrK - 0.5) * uWthrA.y;',
+          '  float lift = (vWthr.y - uWthrA.z) / uWthrA.w;',
           '  wthrG = clamp((1.0 - smoothstep(0.0, 1.0, lift + (n2 - 0.5) * 0.5)) * (0.55 + n1 * 0.9), 0.0, 1.0);',
           // Close up the painted tile runs out of pixels: a fine grain takes over, gone again before it could shimmer.
-          '  vec2 gq = q * ' + f(34 / o.scale) + '; float gf = clamp(1.0 - max(fwidth(gq.x), fwidth(gq.y)) * 1.1, 0.0, 1.0);',
+          '  vec2 gq = q * uWthrB.z; float gf = clamp(1.0 - max(fwidth(gq.x), fwidth(gq.y)) * 1.1, 0.0, 1.0);',
           '  if (gf > 0.0) diffuseColor.rgb *= 1.0 + ((wthrV(gq) * 0.55 + wthrV(gq * 2.7 + 5.3) * 0.45) - 0.5) * 0.34 * gf;',
-          '  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(' + o.tint.map(f).join(',') + '), wthrG * ' + f(o.grime) + '); }',
+          '  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * uWthrT.rgb, wthrG * uWthrB.x); }',
         ].join('\n'))
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * (1.0 + (wthrK - 0.5) * ' + f(o.rough * 2) + ') - wthrG * ' + f(o.grime * 0.12) + ', 0.04, 1.0);');
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * (1.0 + (wthrK - 0.5) * uWthrB.y) - wthrG * uWthrT.w, 0.04, 1.0);');
     };
-    const key = 'wthr' + JSON.stringify(o), prevKey = material.customProgramCacheKey;
+    const key = 'wthr', prevKey = material.customProgramCacheKey;
     material.customProgramCacheKey = () => (prevKey ? prevKey.call(material) : '') + key;
     material.needsUpdate = true;
     return material;
@@ -1083,5 +1118,5 @@
   };
   const weathering = (name) => WEATHERING[name] || null;
 
-  Object.assign(RH, { STENCIL, art: { weather, weathering, detail, leafLight, consign, canvas, ground, surface, surfaceBump, finish, sign, puff, smoke, flash, weeds, blob, pad, mirrored, noise, disc, ring, box, line, poly } });
+  Object.assign(RH, { STENCIL, art: { weather, weathering, detail, leafLight, consign, canvas, ground, surface, surfaceBump, finish, sign, puff, smoke, flash, weeds, blob, pad, mirrored, noise, valueNoise, disc, ring, box, line, poly } });
 })(globalThis.RH = globalThis.RH || {});
