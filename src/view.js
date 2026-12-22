@@ -826,7 +826,7 @@
       if (type === 'knol') arm(0.25 * size, -0.12 * size, -0.012, -0.75, -0.55, -0.8);
       else if (type === 'pistol' || type === 'ray' || type === 'yeet' || type === 'bottle' || type === 'boogie' || type === 'stay') arm(-0.01 * size, -0.09 * size, -0.032, -0.75, -0.52, -0.82);
       else if (type === 'bone') arm(0.12 * size, -0.07 * size, -0.014, -0.75, -0.55, -0.8);
-      else if (type === 'groen') arm(0.196 * size, -0.115 * size, -0.006, -0.75, -0.55, -0.8);
+      else if (type === 'groen') arm(0.2 * size, -0.03 * size, -0.006, -0.75, -0.55, -0.8);
       else if (type === 'meeuw') arm(0.07 * size, 0.0 * size, -0.03, -0.75, -0.55, -0.8);
       else arm((type === 'launcher' ? 0.24 : 0.28) * size, -0.035 * size, -0.012, -0.75, -0.55, -0.8);
       group.rotation.y = Math.PI / 2;

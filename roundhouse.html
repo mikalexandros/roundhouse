@@ -43006,7 +43006,7 @@ void main() {
       if (type === 'knol') arm(0.25 * size, -0.12 * size, -0.012, -0.75, -0.55, -0.8);
       else if (type === 'pistol' || type === 'ray' || type === 'yeet' || type === 'bottle' || type === 'boogie' || type === 'stay') arm(-0.01 * size, -0.09 * size, -0.032, -0.75, -0.52, -0.82);
       else if (type === 'bone') arm(0.12 * size, -0.07 * size, -0.014, -0.75, -0.55, -0.8);
-      else if (type === 'groen') arm(0.196 * size, -0.115 * size, -0.006, -0.75, -0.55, -0.8);
+      else if (type === 'groen') arm(0.2 * size, -0.03 * size, -0.006, -0.75, -0.55, -0.8);
       else if (type === 'meeuw') arm(0.07 * size, 0.0 * size, -0.03, -0.75, -0.55, -0.8);
       else arm((type === 'launcher' ? 0.24 : 0.28) * size, -0.035 * size, -0.012, -0.75, -0.55, -0.8);
       group.rotation.y = Math.PI / 2;
@@ -49725,17 +49725,17 @@ void main() {
     const n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n;
     for (let i = 0; i < n; i++) { s.v += (-s.w * s.w * s.x - 2 * s.z * s.w * s.v) * h; s.x += s.v * h; }
   };
-  const GREEN = 0x12e23a, BRIGHT = 0x5cff6e, DEEP = 0x0a8a26;
+  const GREEN = 0x00ff33, BRIGHT = 0x5cff7c;
 
   // ---------- the drawing ----------
   const S = 0.00024;           // metres a pixel, as the gun wears it
   const CU = 966, CV = 965;    // the middle of the face
-  const INK = 14 * S;          // half a line
+  const INK = 20 * S;          // half a line (it sinks into the surface a little)
   const nat = (l) => l.map(([u, v]) => [(u - CU) * S, (CV - v) * S]);
   // Each eye: its middle, the outer edge of its outline, and where it looks (across and up, 1 is the edge).
   const EYES = [
-    { c: [417, 799], look: [-0.4, 0.46], pts: [[425, 648], [463, 652], [530, 672], [565, 705], [576, 740], [576, 765], [572, 810], [560, 855], [530, 903], [490, 935], [460, 948], [400, 948], [370, 940], [325, 908], [283, 855], [262, 810], [258, 770], [266, 730], [290, 690], [340, 660]] },
-    { c: [1450, 832], look: [-0.55, 0.5], pts: [[1450, 613], [1540, 632], [1620, 685], [1660, 760], [1674, 840], [1668, 900], [1640, 965], [1595, 1018], [1545, 1037], [1435, 1052], [1390, 1042], [1340, 1010], [1290, 950], [1250, 895], [1230, 825], [1228, 775], [1250, 725], [1300, 655], [1370, 622]] },
+    { c: [417, 799], look: [-0.55, 0.55], pts: [[425, 648], [463, 652], [530, 672], [565, 705], [576, 740], [576, 765], [572, 810], [560, 855], [530, 903], [490, 935], [460, 948], [400, 948], [370, 940], [325, 908], [283, 855], [262, 810], [258, 770], [266, 730], [290, 690], [340, 660]] },
+    { c: [1450, 832], look: [-0.62, 0.56], pts: [[1450, 613], [1540, 632], [1620, 685], [1660, 760], [1674, 840], [1668, 900], [1640, 965], [1595, 1018], [1545, 1037], [1435, 1052], [1390, 1042], [1340, 1010], [1290, 950], [1250, 895], [1230, 825], [1228, 775], [1250, 725], [1300, 655], [1370, 622]] },
   ];
   const TEETH = nat([[606, 990], [640, 984], [735, 978], [900, 978], [1080, 981], [1180, 987], [1242, 996], [1222, 1013], [1150, 1035], [1060, 1052], [960, 1059], [890, 1055], [800, 1048], [700, 1031], [645, 1012]]);
   const MOUTH = nat([[584, 990], [604, 963], [640, 955], [735, 951], [900, 952], [1080, 954], [1180, 959], [1247, 966], [1300, 985], [1362, 1045], [1335, 1105], [1280, 1170], [1185, 1252], [1120, 1278], [1000, 1303], [880, 1315], [800, 1319], [764, 1316], [761, 1298], [768, 1283], [820, 1257], [868, 1220], [892, 1180], [900, 1145], [893, 1105], [881, 1083], [800, 1077], [700, 1060], [620, 1025]]);
@@ -49765,25 +49765,45 @@ void main() {
   };
 
   // ---------- materials ----------
+  // Drawn, not lit: the drawing's flat colours stay what they are on every map, day or night. A surface that turns
+  // to the floor gets the darker tone, one that catches the light from above a crisp shine; nothing in between.
   const MATS = new WeakMap();
   function mats(kit) {
     let m = MATS.get(kit);
     if (m) return m;
-    const { THREE } = kit, L = RH.models.look(kit);
-    const slime = new THREE.MeshStandardMaterial({ color: GREEN, vertexColors: true, roughness: 0.14, metalness: 0, envMap: L.env, envMapIntensity: 0.95, emissive: 0x04300c, side: THREE.DoubleSide });
-    // Light that gets in at the thin edges and comes out greener: a bright rim, as slime and jelly have.
-    slime.onBeforeCompile = (sh) => {
-      sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        float gooRim = pow(1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0), 2.4);
-        totalEmissiveRadiance += vec3(0.16, 0.62, 0.2) * gooRim * diffuseColor.g;`);
+    const { THREE } = kit;
+    const cel = (color, dark, shine, much) => {
+      const c = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, toneMapped: false });
+      c.onBeforeCompile = (sh) => {
+        sh.uniforms.celDark = { value: new THREE.Color(dark) };
+        sh.uniforms.celShine = { value: new THREE.Color(shine) };
+        sh.uniforms.celMuch = { value: much };
+        sh.vertexShader = 'varying vec3 celN; varying vec3 celV;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  celN = normalMatrix * normal; celV = -mvPosition.xyz;');
+        sh.fragmentShader = 'varying vec3 celN; varying vec3 celV; uniform vec3 celDark; uniform vec3 celShine; uniform float celMuch;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+          vec3 cn = normalize(celN) * (gl_FrontFacing ? 1.0 : -1.0), cv = normalize(celV), cu = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+          diffuseColor.rgb = mix(celDark, diffuseColor.rgb, smoothstep(-0.7, -0.62, dot(cn, cu)));
+          float ch = dot(cn, normalize(normalize(cu * 1.15 + vec3(-0.35, 0.0, 0.3)) + cv));
+          diffuseColor.rgb = mix(diffuseColor.rgb, celShine, celMuch * smoothstep(0.975, 0.979, ch));`);
+      };
+      c.customProgramCacheKey = () => 'groene-cel';
+      return c;
     };
-    slime.customProgramCacheKey = () => 'groene-slime';
+    // Ink round the outside: the back faces, pushed out. far: measured in the world, and never thinner than a line
+    // on the screen, for things that are stretched and seen from a distance.
+    const hull = (w, far, grow = 0.0011) => {
+      const c = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.BackSide });
+      c.onBeforeCompile = (sh) => {
+        sh.vertexShader = far
+          ? sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n  mvPosition.xyz += normalize(normalMatrix * normal) * (${w} + ${grow.toFixed(4)} * length(mvPosition.xyz)); gl_Position = projectionMatrix * mvPosition;`)
+          : sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n  transformed += normalize(normal) * ${w};`);
+      };
+      c.customProgramCacheKey = () => 'groene-hull' + w + far + grow;
+      return c;
+    };
+    const flat = (color) => new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, toneMapped: false });
     m = {
-      slime,
-      ink: new THREE.MeshStandardMaterial({ color: 0x060706, roughness: 0.32, metalness: 0, envMap: L.env, envMapIntensity: 0.5, side: THREE.DoubleSide }),
-      hole: new THREE.MeshStandardMaterial({ color: 0x020302, roughness: 0.6, metalness: 0, side: THREE.DoubleSide }),
-      white: new THREE.MeshStandardMaterial({ color: 0xf6f8f2, roughness: 0.18, metalness: 0, envMap: L.env, envMapIntensity: 0.55, emissive: 0x1c1f1b, side: THREE.DoubleSide }),
-      glint: new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }),
+      slime: cel(GREEN, 0x00cf2c, 0xc4ffd0, 0.9), goo: cel(GREEN, 0x00cf2c, 0x8affa4, 0.75), white: cel(0xffffff, 0xffffff, 0xffffff, 0), black: cel(0x232826, 0x121513, 0x7d8a83, 0.8),
+      ink: flat(0x000000), hole: flat(0x000000), glint: flat(0xffffff), hull: hull(0.0062, false), thin: hull(0.0036, true, 0), wide: hull(0.0085, true),
     };
     MATS.set(kit, m);
     return m;
@@ -49837,11 +49857,11 @@ void main() {
   function mouthParts(THREE, base, filled) {
     const out = [];
     // On the gun it is a real hollow (the body behind it is pushed in further still), on the goo a black skin.
-    out.push(['hole', patch(THREE, MOUTH, base, filled ? puff(0.0016, 0.006) : (d) => -0.034 * ease(d / 0.016), 4)]);
-    out.push(['ink', line(THREE, MOUTH, base, INK * 0.95, true)]);
-    out.push(['white', patch(THREE, TEETH, base, (d) => 0.001 + puff(0.0085, 0.011)(d), 3)]);
-    out.push(['ink', line(THREE, TEETH, base, INK * 0.95, true, 0.002)]);
-    for (const s of STROKES) out.push(['ink', line(THREE, s.pts, base, [INK * s.r[0], INK * s.r[1]], false)]);
+    out.push(['hole', patch(THREE, MOUTH, base, filled ? puff(0.0016, 0.006) : (d) => -0.024 * ease(d / 0.014), 4)]);
+    out.push(['ink', line(THREE, MOUTH, base, INK * 0.8, true, 0.001)]);
+    out.push(['white', patch(THREE, TEETH, base, (d) => 0.001 + puff(0.005, 0.009)(d), 3)]);
+    out.push(['ink', line(THREE, TEETH, base, INK * 0.7, true, 0.002)]);
+    for (const s of STROKES) out.push(['ink', line(THREE, s.pts, base, [INK * s.r[0], INK * s.r[1]], false, 0.0012)]);
     // One mesh for each colour.
     const by = new Map();
     for (const [m, g] of out) by.set(m, (by.get(m) || []).concat([[g]]));
@@ -49874,8 +49894,8 @@ void main() {
     for (let i = 0; i < bp.count; i++) warp(bp.array, i, bp.getX(i), bp.getY(i), bp.getZ(i));
     ball.computeVertexNormals();
     const ring = [];
-    for (let i = 0; i < 40; i++) { const a = (i / 40) * TAU, r = rAt(a > Math.PI ? a - TAU : a); ring.push([Math.cos(a) * r, Math.sin(a) * r, 0.004]); }
-    const outline = RH.loot.boneKit(THREE).taper(ring, INK * 1.15, 90, 8, true);
+    for (let i = 0; i < 40; i++) { const a = (i / 40) * TAU, r = rAt(a > Math.PI ? a - TAU : a); ring.push([Math.cos(a) * r, Math.sin(a) * r, 0.0045]); }
+    const outline = RH.loot.boneKit(THREE).taper(ring, INK, 90, 8, true);
     const grid = (rows, cols, wrap) => {
       const g = new THREE.BufferGeometry(), idx = [], w = wrap ? cols : cols + 1;
       g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((rows + 1) * w * 3), 3));
@@ -49884,7 +49904,7 @@ void main() {
       g.userData.w = w;
       return g;
     };
-    const pupil = grid(4, 26, true), glint = grid(2, 14, true), lid = plain(THREE, grid(12, 26)), rim = grid(26, 7, true);
+    const pupil = grid(10, 40, true), glint = grid(3, 20, true), lid = plain(THREE, grid(12, 26)), rim = grid(26, 7, true);
     const cap = (g, rows, cols, gx, gy, rad, lift) => {
       // A round patch of the ball about the direction (gx, gy).
       const gz = Math.sqrt(Math.max(0.04, 1 - gx * gx - gy * gy)), l = Math.hypot(gx, gy, gz), dx = gx / l, dy = gy / l, dz = gz / l;
@@ -49898,15 +49918,17 @@ void main() {
       g.attributes.position.needsUpdate = true;
       g.computeVertexNormals();
     };
+    // Half the lid's line, as thick as all the others.
+    const w = (INK * 0.8 * N) / R.reduce((a, b) => a + b, 0);
     let was = null;
     const set = (open, gx, gy) => {
       open = clamp(open, -0.9, 1.5);
       const r = Math.hypot(gx, gy);
-      if (r > 0.82) { gx *= 0.82 / r; gy *= 0.82 / r; }
+      if (r > 0.84) { gx *= 0.84 / r; gy *= 0.84 / r; }
       if (was && Math.abs(was[0] - open) + Math.abs(was[1] - gx) + Math.abs(was[2] - gy) < 0.003) return;
       was = [open, gx, gy];
-      cap(pupil, 4, 26, gx, gy, 0.44, 1.012);
-      cap(glint, 2, 14, gx + 0.03, gy + 0.05, 0.12, 1.04);
+      cap(pupil, 10, 40, gx, gy, 0.6, 1.02);
+      cap(glint, 3, 20, gx, gy, 0.15, 1.05);
       const a = lid.attributes.position.array, b = rim.attributes.position.array, K = 1.055;
       const top = (s) => open - 0.26 * (1 - s) * (1 - s) * 2;
       for (let i = 0; i <= 12; i++) for (let j = 0; j <= 26; j++) {
@@ -49914,9 +49936,9 @@ void main() {
         warp(a, i * 27 + j, Math.cos(t) * K, s * Math.sin(f) * K, s * Math.cos(f) * K);
       }
       for (let i = 0; i <= 26; i++) {
-        const t = lerp(0.04, Math.PI - 0.04, i / 26), s = Math.sin(t), f = top(s), w = 0.068;
+        const t = lerp(0.1, Math.PI - 0.1, i / 26), s = Math.sin(t), f = top(s);
         for (let j = 0; j < 7; j++) {
-          const q = (j / 7) * TAU, o = K + 0.015 + Math.cos(q) * w, d = f + Math.sin(q) * w;
+          const q = (j / 7) * TAU, o = K - 0.015 + Math.cos(q) * w, d = f + Math.sin(q) * w;
           warp(b, i * 7 + j, Math.cos(t) * o, s * Math.sin(d) * o, s * Math.cos(d) * o);
         }
       }
@@ -49926,7 +49948,7 @@ void main() {
     set(0, def.look[0], def.look[1]);
     const hang = (kit) => {
       const M = mats(kit), g = new THREE.Group();
-      for (const [geo, m] of [[ball, M.white], [outline, M.ink], [pupil, M.ink], [glint, M.glint], [lid, M.slime], [rim, M.ink]]) {
+      for (const [geo, m] of [[ball, M.hull], [ball, M.white], [outline, M.ink], [pupil, M.ink], [glint, M.glint], [lid, M.slime], [rim, M.ink]]) {
         const mesh = new THREE.Mesh(geo, m);
         mesh.userData.noFinish = true;
         // They change shape inside a ball that stays the same.
@@ -49947,7 +49969,7 @@ void main() {
       if (m.next <= 0) { m.next = Math.random() < 0.2 ? 0.22 : rnd(1.6, 5); m.blink = 1; }
       m.blink = Math.max(0, m.blink - dt * 5.5);
       m.hold -= dt;
-      if (m.hold <= 0) { const away = Math.random() < 0.35; m.tx = away ? rnd(0.5, 1.05) : 0; m.ty = away ? rnd(-0.45, 0.1) : 0; m.hold = away ? rnd(0.7, 1.6) : rnd(2, 5); }
+      if (m.hold <= 0) { const away = Math.random() < 0.3; m.tx = away ? rnd(0.5, 1.05) : 0; m.ty = away ? rnd(-0.45, 0.1) : 0; m.hold = away ? rnd(0.6, 1.2) : rnd(3, 7); }
       m.wide = Math.max(0, m.wide - dt * 1.7);
       const k = 1 - Math.exp(-dt * 13), sx = at ? at[0] : m.tx, sy = at ? at[1] : m.ty;
       m.gx += (sx - m.gx) * k; m.gy += (sy - m.gy) * k;
@@ -49957,261 +49979,184 @@ void main() {
     return m;
   }
 
-  // ---------- the slime in the gun ----------
-  // Its middle (gun space: +x the muzzle, the grip at the origin), half its length, height and width.
-  const FX = 0.255, FY = 0.045, BL = 0.215, BH = 0.112, BW = 0.088, SQ = 2.45;
-  const girth = (t) => Math.pow(Math.max(0, 1 - Math.pow(Math.abs(t), 3.2)), 1 / 2.4);
+  // ---------- the gun ----------
+  // The drawing itself as a blaster: one smooth block of its green with the face over the whole flank, running out
+  // into a neck and a fat round lip. Everything that is not green is black, and it is all drawn round in ink.
+  // The block's middle (gun space: +x the muzzle, the grip at the origin), its half height and width.
+  const FX = 0.17, FY = 0.118, BH = 0.115, BW = 0.082, SQ = 3.1;
+  const TAIL = -0.225, NOSE = 0.246, NECK = 0.056, LIP = 0.274, LR = 0.062, LT = 0.019;
+  // The block's half height, half width and squareness at u along it (forward from the middle).
+  const ring = (u) => {
+    const t = clamp((-0.12 - u) / (-0.12 - TAIL), 0, 1), e = Math.pow(Math.max(0, 1 - Math.pow(t, 2.7)), 1 / 2.7), n = clamp((u - 0.15) / (NOSE - 0.15), 0, 1), k = 1 - Math.pow(Math.max(0, 1 - Math.pow(n, 2.7)), 1 / 2.7);
+    return [lerp(BH * e, NECK, k), lerp(BW * lerp(e, 1, 0.12 * (1 - t)), NECK, k), lerp(SQ, 2, k)];
+  };
   // Height of its flank over the middle plane, in the drawing's own directions (x to the right is to the rear).
   const flank = (X, Y) => {
-    const g = girth(clamp(X / BL, -0.985, 0.985)), c = clamp(Math.abs(Y) / (BH * g), 0, 0.985);
-    return BW * g * Math.pow(1 - Math.pow(c, SQ), 1 / SQ);
+    const [h, w, q] = ring(clamp(-X, TAIL + 0.004, LIP)), c = clamp(Math.abs(Y) / h, 0, 0.99);
+    return w * Math.pow(1 - Math.pow(c, q), 1 / q);
   };
   const GEO = new WeakMap();
   function shapes(THREE) {
     let G = GEO.get(THREE);
     if (G) return G;
-    const NX = 92, NT = 112, pos = new Float32Array((NX + 1) * NT * 3), col = new Float32Array((NX + 1) * NT * 3), idx = [];
-    for (let i = 0; i <= NX; i++) for (let j = 0; j < NT; j++) {
-      const t = -Math.cos((i / NX) * Math.PI) * 0.35 + (-1 + (2 * i) / NX) * 0.65, g = girth(t), a = (j / NT) * TAU;
-      const c = Math.cos(a), s = Math.sin(a), y = Math.sign(c) * Math.pow(Math.abs(c), 2 / SQ) * BH * g;
-      let z = Math.sign(s) * Math.pow(Math.abs(s), 2 / SQ) * BW * g;
-      const x = t * BL, k = i * NT + j;
-      const shade = 0.82 + 0.2 * clamp(y / BH + 0.4, 0, 1);
-      // The mouth is cut into it, on both flanks.
-      if (Math.abs(z) > 0.012 && inside(MOUTH, -x, y)) {
-        const d = edge(MOUTH, -x, y);
-        z -= Math.sign(z) * Math.min(Math.abs(z) * 0.8, 0.006 + 0.036 * ease(d / 0.016));
+    const NT = 144, rows = [];
+    for (let i = 0; i <= 26; i++) rows.push([lerp(TAIL, -0.12, 1 - Math.cos((i / 26) * Math.PI / 2)), null]);
+    for (let i = 1; i <= 56; i++) rows.push([lerp(-0.12, 0.15, i / 56), null]);
+    for (let i = 1; i <= 26; i++) rows.push([lerp(0.15, NOSE, Math.sin((i / 26) * Math.PI / 2)), null]);
+    rows.push([LIP - LT, null]);
+    for (let i = 0; i <= 20; i++) { const a = Math.PI * (1 - (i / 20) * 1.55); rows.push([LIP + Math.cos(a) * LT, LR + Math.sin(a) * LT]); }
+    const pos = new Float32Array(rows.length * NT * 3), idx = [];
+    rows.forEach(([u, r], i) => {
+      const [h, w, q] = r ? [r, r, 2] : ring(u);
+      for (let j = 0; j < NT; j++) {
+        const a = (j / NT) * TAU, c = Math.cos(a), s = Math.sin(a), k = i * NT + j;
+        const y = Math.sign(c) * Math.pow(Math.abs(c), 2 / q) * h;
+        let z = Math.sign(s) * Math.pow(Math.abs(s), 2 / q) * w;
+        // The mouth is cut into it, on both flanks.
+        if (Math.abs(z) > 0.012 && inside(MOUTH, -u, y)) z -= Math.sign(z) * (0.005 + 0.026 * ease(edge(MOUTH, -u, y) / 0.014));
+        pos.set([u, y, z], k * 3);
+        if (i < rows.length - 1) { const b = i * NT + ((j + 1) % NT); idx.push(k, b, k + NT, b, b + NT, k + NT); }
       }
-      pos.set([x, y, z], k * 3); col.set([shade, shade, shade], k * 3);
-      if (i < NX) { const b = i * NT + ((j + 1) % NT); idx.push(k, b, k + NT, b, b + NT, k + NT); }
-    }
+    });
     const body = new THREE.BufferGeometry();
     body.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    body.setAttribute('color', new THREE.BufferAttribute(col, 3));
     body.setIndex(idx);
     body.computeVertexNormals();
-    // A drop: round below, drawn out to a thread at the top, hanging from y = 0, 1 long.
-    const drop = [];
-    for (let i = 0; i <= 18; i++) { const t = i / 18; drop.push(new THREE.Vector2(Math.max(0.0001, t < 0.32 ? 0.26 * Math.sqrt(1 - Math.pow(1 - t / 0.32, 2)) : lerp(0.26, 0.07, ease((t - 0.32) / 0.55)) + 0.12 * Math.pow(Math.max(0, t - 0.85) / 0.15, 2)), t - 1)); }
+    // A drip hanging from y = 0, 1 long: straight sides and a full round end.
+    const drip = [];
+    for (let i = 0; i <= 26; i++) { const t = i / 26, r = 0.29; drip.push(new THREE.Vector2(Math.max(0.0001, t < 0.3 ? r * Math.sqrt(1 - Math.pow(1 - t / 0.3, 2)) : lerp(r, 0.21, ease((t - 0.3) / 0.45))), t - 1)); }
     G = {
       body, face: mouthParts(THREE, flank, false),
       // On the goo the face lies on a rounder, softer front.
       flat: mouthParts(THREE, (x, y) => -(x * x) / 0.36 - (y * y) / 0.7, true),
-      drop: plain(THREE, new THREE.LatheGeometry(drop, 16)),
+      drip: new THREE.LatheGeometry(drip, 22),
     };
     GEO.set(THREE, G);
     return G;
   }
 
-  function plate(g, r, n) {
-    g.fillStyle = '#d9b32c'; g.fillRect(0, 0, n, n);
-    for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '90,64,10' : '255,226,120'},${0.05 + r() * 0.1})`; g.fillRect(r() * n, r() * n, 10 + r() * 60, 1 + r() * 3); }
-    g.strokeStyle = '#1a1609'; g.lineWidth = n * 0.03; g.strokeRect(n * 0.04, n * 0.29, n * 0.92, n * 0.42);
-    g.fillStyle = '#17140a'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.font = `900 ${n * 0.17}px ${RH.STENCIL || 'Impact, sans-serif'}`;
-    g.fillText('DIE GROENE', n / 2, n * 0.47, n * 0.84);
-    g.font = `700 ${n * 0.07}px ${RH.STENCIL || 'sans-serif'}`;
-    g.fillText('NIET SCHUDDEN', n / 2, n * 0.62, n * 0.8);
-    // Rubbed and splashed.
-    for (let i = 0; i < 16; i++) { g.fillStyle = `rgba(120,112,96,${0.3 + r() * 0.5})`; g.beginPath(); g.arc(r() * n, r() < 0.5 ? n * 0.27 + r() * 8 : n * 0.73 - r() * 8, 2 + r() * 6, 0, TAU); g.fill(); }
-    for (let i = 0; i < 5; i++) { g.fillStyle = 'rgba(24,196,60,.9)'; const x = r() * n, y = n * 0.28; g.beginPath(); g.arc(x, y, 5 + r() * 9, 0, TAU); g.fill(); g.fillRect(x - 3, y, 6, 10 + r() * n * 0.2); }
-  }
-  function gauge(g, r, n) {
-    g.fillStyle = '#e4dcc4'; g.fillRect(0, 0, n, n);
-    g.translate(n / 2, n / 2);
-    for (let i = 0; i <= 12; i++) {
-      const a = Math.PI * 0.75 + (i / 12) * Math.PI * 1.5;
-      g.beginPath(); g.moveTo(Math.cos(a) * n * 0.34, Math.sin(a) * n * 0.34); g.lineTo(Math.cos(a) * n * 0.44, Math.sin(a) * n * 0.44);
-      g.strokeStyle = i < 3 ? '#b02a1a' : '#1f1c16'; g.lineWidth = i % 3 ? n * 0.014 : n * 0.03; g.stroke();
+  // Corners that lie on each other made one, so the shading runs on and the ink round it stays closed.
+  function weld(THREE, geo) {
+    const p = geo.attributes.position, at = new Map(), out = [], idx = [];
+    for (let i = 0; i < p.count; i++) {
+      const key = [p.getX(i), p.getY(i), p.getZ(i)].map((v) => Math.round(v * 2e5)).join();
+      if (!at.has(key)) { at.set(key, out.length / 3); out.push(p.getX(i), p.getY(i), p.getZ(i)); }
+      idx.push(at.get(key));
     }
-    g.fillStyle = '#1f9a38'; g.font = `800 ${n * 0.13}px sans-serif`; g.textAlign = 'center'; g.fillText('GROEN', 0, n * 0.3);
-    g.setTransform(1, 0, 0, 1, 0, 0);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(out), 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g;
   }
 
   function build(kit) {
-    const { THREE } = kit, L = RH.models.look(kit), M = mats(kit), G = shapes(THREE), K = RH.loot.boneKit(THREE), T = 0.12;
+    const { THREE } = kit, M = mats(kit), G = shapes(THREE), K = RH.loot.boneKit(THREE);
     // fixed: all that never moves, joined into a few meshes at the end.
     const g = new THREE.Group(), fixed = new THREE.Group();
     g.add(fixed);
-    const put = (geo, m, x, y, z, rx, ry, rz, parent) => { const q = new THREE.Mesh(geo, m); q.position.set(x || 0, y || 0, z || 0); q.rotation.set(rx || 0, ry || 0, rz || 0); (parent || fixed).add(q); return q; };
-    const goo = (geo, m, x, y, z, parent) => { const q = put(geo, m, x, y, z, 0, 0, 0, parent || g); q.userData.noFinish = true; return q; };
-    const box = (w, h, d, m, x, y, z, rz, parent) => put(RH.models.roundBox(kit, w, h, d, T), m, x, y, z, 0, 0, rz || 0, parent);
-    const pipe = (r, len, m, x, y, z, r2, parent) => put(RH.models.ringCyl(kit, r2 === undefined ? r : r2, r, len, 36, T), m, x, y, z, 0, 0, -Math.PI / 2, parent);
+    const put = (geo, m, x, y, z, parent) => { const q = new THREE.Mesh(geo, m); q.position.set(x || 0, y || 0, z || 0); q.userData.noFinish = true; (parent || fixed).add(q); return q; };
     const group = (x, y, z, parent) => { const q = new THREE.Group(); q.position.set(x || 0, y || 0, z || 0); (parent || g).add(q); return q; };
-    const steel = L.metal('#8d9296', 0.38, 0.8), dark = L.metal('#2b2e30', 0.5, 0.7), brass = L.metal('#b48a3c', 0.32, 0.85), copper = L.metal('#a85a34', 0.34, 0.85);
-    const shell = L.paint('#3c4a3f', '#8a8f8c', 0.5), rubber = L.grip('#17181a', 0.85);
+    const inked = (geo, m, x, y, z, parent, line) => { put(geo, line || M.hull, x, y, z, parent); return put(geo, m, x, y, z, parent); };
+    // A side view given thickness, its edges rounded over.
+    const slab = (pts, thick, round) => {
+      const s = new THREE.Shape();
+      pts.forEach((p, i) => { if (p[0] === 'q') s.quadraticCurveTo(p[1], p[2], p[3], p[4]); else if (i) s.lineTo(p[0], p[1]); else s.moveTo(p[0], p[1]); });
+      const geo = new THREE.ExtrudeGeometry(s, { depth: thick - 2 * round, bevelEnabled: true, bevelThickness: round, bevelSize: round * 0.8, bevelOffset: -round * 0.8, bevelSegments: 6, curveSegments: 18 });
+      return weld(THREE, geo.translate(0, 0, round - thick / 2));
+    };
 
-    // ---- the creature, on a point of its own so it can wobble ----
+    // ---- the block with the face, on a point of its own so it can wobble ----
     const slime = group(FX, FY, 0);
-    goo(G.body, M.slime, 0, 0, 0, slime);
-    const eyes = EYES.map((d, i) => eye(THREE, d, i ? 0.044 : 0.034));
+    inked(G.body, M.slime, 0, 0, 0, slime);
+    const eyes = EYES.map((d, i) => eye(THREE, d, i ? 0.021 : 0.017));
     for (const side of [-1, 1]) {
       // The left flank carries the drawing as it is, looking towards the muzzle; the right one its mirror image.
       const f = group(0, 0, 0, slime);
       f.scale.set(-1, 1, side);
-      for (const [m, geo] of G.face) goo(geo, M[m], 0, 0, 0, f);
+      for (const [m, geo] of G.face) put(geo, M[m], 0, 0, 0, f);
       for (const e of eyes) {
-        const q = e.hang(kit), h = 0.004;
-        const z = flank(e.x, e.y), nx = (flank(e.x - h, e.y) - flank(e.x + h, e.y)) / (2 * h), ny = (flank(e.x, e.y - h) - flank(e.x, e.y + h)) / (2 * h);
-        q.position.set(e.x, e.y, z - 0.004);
-        q.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(nx * 0.75, ny * 0.75, 1).normalize());
+        const q = e.hang(kit), h = 0.02;
+        const nx = (flank(e.x - h, e.y) - flank(e.x + h, e.y)) / (2 * h), ny = (flank(e.x, e.y - h) - flank(e.x, e.y + h)) / (2 * h);
+        q.position.set(e.x, e.y, flank(e.x, e.y) - 0.003);
+        q.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(nx * 0.6, ny * 0.6, 1).normalize());
         f.add(q);
       }
     }
-
-    // ---- receiver: a painted housing the back of the slime is stuffed into ----
-    box(0.1, 0.082, 0.056, shell, 0.0, 0.038, 0);
-    box(0.074, 0.02, 0.046, dark, -0.004, 0.084, 0);
-    const back = (r, len, m, x) => pipe(r, len, m, x, FY, 0);
-    back(0.084, 0.03, shell, 0.046); back(0.09, 0.012, steel, 0.066); back(0.086, 0.008, dark, 0.075); back(0.07, 0.016, dark, 0.026);
-    put(new THREE.TorusGeometry(0.083, 0.0065, 10, 48), rubber, 0.082, FY, 0, 0, Math.PI / 2);
-    for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + 0.2; pipe(0.0052, 0.012, brass, 0.032, FY + Math.cos(a) * 0.073, Math.sin(a) * 0.073).rotation.x = a; }
-    for (const s of [-1, 1]) {
-      const m = put(new THREE.PlaneGeometry(0.07, 0.07), new THREE.MeshStandardMaterial({ map: L.tex('groene-plate', plate, 256), roughness: 0.55, metalness: 0.2 }), -0.012, 0.041, s * 0.0287, 0, s < 0 ? Math.PI : 0);
-      // Only its middle band is the plate: the rest of the square is cut away.
-      const uv = m.geometry.attributes.uv, mp = m.geometry.attributes.position;
-      for (let i = 0; i < 4; i++) { const up = uv.getY(i) > 0.5; uv.setY(i, up ? 0.73 : 0.27); mp.setY(i, up ? 0.0161 : -0.0161); }
-      m.userData.noFinish = true;
-      for (const x of [-0.04, 0.016]) pipe(0.0026, 0.004, brass, x, 0.063, s * 0.0285).rotation.set(Math.PI / 2, 0, 0);
+    // The bore: black, and closed off deep inside.
+    const bore = new THREE.CylinderGeometry(LR - LT + 0.002, LR - LT + 0.002, 0.09, 40, 1, true);
+    bore.rotateZ(Math.PI / 2);
+    put(bore, M.hole, LIP - 0.043, 0, 0, slime);
+    const end = new THREE.CircleGeometry(LR - LT + 0.002, 40);
+    end.rotateY(Math.PI / 2);
+    put(end, M.hole, LIP - 0.085, 0, 0, slime);
+    // A few heavy drips off the lower edge, clear of the mouth.
+    const drips = [];
+    for (const side of [-1, 1]) for (const [u, len, r] of [[-0.152, 0.058, 0.0125], [-0.116, 0.036, 0.0105], [0.102, 0.04, 0.0105], [0.142, 0.07, 0.0135]]) {
+      const d = group(u, -0.083, side * (flank(-u, -0.083) - r * 0.62), slime);
+      inked(G.drip, M.slime, 0, 0, 0, d, M.thin);
+      drips.push({ d, len, r: r / 0.29, s: spring(11 + len * 40, 0.12), k: Math.random() * 9 });
     }
-    // A gauge on the back that looks at whoever is shooting, its needle the slime left.
-    const dial = group(-0.054, 0.078, -0.012, fixed), swing = group(-0.054, 0.078, -0.012);
-    dial.rotation.z = swing.rotation.z = -0.35;
-    pipe(0.023, 0.014, brass, 0, 0, 0, undefined, dial);
-    const face = put(new THREE.CircleGeometry(0.0195, 28), new THREE.MeshStandardMaterial({ map: L.tex('groene-gauge', gauge, 128), roughness: 0.4 }), -0.0076, 0, 0, 0, -Math.PI / 2, 0, dial);
-    face.userData.noFinish = true;
-    const needle = group(-0.0088, 0, 0, swing);
-    box(0.0012, 0.017, 0.0018, L.plain(0xa02014, 0.5, 0), 0, 0.006, 0, 0, needle);
-    put(new THREE.TorusGeometry(0.0205, 0.0026, 8, 32), steel, -0.0076, 0, 0, 0, Math.PI / 2, 0, dial);
-    // The valve wheel on the right that spins off pressure after a shot.
-    const wheel = group(-0.004, 0.05, 0.038);
-    put(new THREE.TorusGeometry(0.021, 0.0036, 8, 30), L.paint('#b3301f', '#77716a', 0.45), 0, 0, 0, 0, 0, 0, wheel);
-    for (let i = 0; i < 3; i++) box(0.04, 0.0042, 0.0042, steel, 0, 0, 0, (i * Math.PI) / 3, wheel);
-    put(RH.models.ringCyl(kit, 0.006, 0.006, 0.02, 20, T), brass, 0, 0, -0.005, Math.PI / 2, 0, 0, wheel);
 
-    // ---- grip and trigger ----
-    const hold = put(RH.models.profile(kit, [[-0.03, 0.012], [0.018, 0.012], ['q', 0.012, -0.03, 0.004, -0.062], ['q', 0.0, -0.09, -0.006, -0.112], ['q', -0.028, -0.124, -0.054, -0.112], ['q', -0.046, -0.07, -0.03, 0.012]], 0.034, T, 0.007), rubber, 0, -0.004, 0);
-    hold.position.x = -0.002;
-    for (let i = 0; i < 4; i++) box(0.03 - i * 0.002, 0.0055, 0.0375, dark, -0.012 - i * 0.0075, -0.03 - i * 0.02, 0, 0.18);
-    put(K.taper([[0.016, 0.002, 0], [0.024, -0.03, 0], [0.05, -0.036, 0], [0.068, -0.02, 0], [0.066, 0.002, 0]], [0.0044, 0.0044], 30, 8), dark);
-    const trig = group(0.03, 0.002, 0);
-    put(K.taper([[0, 0, 0], [0.004, -0.011, 0], [-0.002, -0.023, 0]], [0.0042, 0.003], 14, 8), brass, 0, 0, 0, 0, 0, 0, trig);
+    // ---- the black: grip, rail, guard and trigger ----
+    inked(slab([[-0.036, 0.02], [0.03, 0.02], ['q', 0.022, -0.02, 0.018, -0.05], ['q', 0.014, -0.085, 0.006, -0.112], ['q', 0.002, -0.124, -0.012, -0.124], [-0.05, -0.124], ['q', -0.066, -0.123, -0.062, -0.108], ['q', -0.05, -0.05, -0.05, -0.02], ['q', -0.05, 0.02, -0.036, 0.02]], 0.044, 0.013), M.black, 0, 0, 0, fixed, M.thin);
+    inked(slab([[-0.03, 0.03], [0.335, 0.03], ['q', 0.35, 0.03, 0.346, 0.014], ['q', 0.34, -0.012, 0.318, -0.016], [0.02, -0.016], ['q', -0.03, -0.016, -0.03, 0.03]], 0.06, 0.01), M.black, 0, 0, 0, fixed, M.thin);
+    inked(K.taper([[0.016, -0.012, 0], [0.024, -0.05, 0], [0.05, -0.058, 0], [0.078, -0.05, 0], [0.092, -0.012, 0]], 0.0058, 40, 10), M.black, 0, 0, 0, fixed, M.thin);
+    const trig = group(0.046, -0.012, 0);
+    inked(K.taper([[0, 0, 0], [0.004, -0.013, 0], [-0.003, -0.028, 0]], [0.0058, 0.0042], 18, 10), M.slime, 0, 0, 0, trig, M.thin);
 
-    // ---- cradle underneath, with the front handle ----
-    const by = FY - BH - 0.008;
-    box(0.4, 0.016, 0.03, shell, 0.255, by, 0);
-    box(0.034, 0.06, 0.03, shell, 0.055, by + 0.03, 0);
-    for (const x of [0.13, 0.2, 0.31, 0.38]) for (const s of [-1, 1]) {
-      const pts = [];
-      for (let i = 0; i <= 6; i++) { const y = -0.97 + i * 0.045; pts.push([x, FY + y * BH * girth((x - FX) / BL), s * (flank(FX - x, y * BH * girth((x - FX) / BL)) + 0.003)]); }
-      put(K.taper(pts, [0.006, 0.0042], 20, 8), steel);
+    // ---- sights: two black posts behind, a white bead in front ----
+    const top = FY + BH, sy = top + 0.026;
+    inked(slab([[0.02, 0], [0.32, 0], ['q', 0.312, 0.012, 0.296, 0.012], [0.044, 0.012], ['q', 0.028, 0.012, 0.02, 0]], 0.024, 0.0045), M.black, 0, top - 0.004, 0, fixed, M.thin);
+    for (const s of [-1, 1]) inked(slab([[0.03, 0], [0.062, 0], ['q', 0.058, 0.028, 0.048, 0.028], ['q', 0.034, 0.028, 0.03, 0]], 0.0065, 0.0025), M.black, 0, top + 0.002, s * 0.0095, fixed, M.thin);
+    inked(slab([[0.27, 0], [0.3, 0], ['q', 0.292, 0.022, 0.286, 0.022], ['q', 0.276, 0.022, 0.27, 0]], 0.005, 0.002), M.black, 0, top + 0.002, 0, fixed, M.thin);
+    put(new THREE.SphereGeometry(0.0048, 16, 12), M.white, 0.285, sy, 0);
+
+    // ---- behind: a black cap, and in it a green dot for every shot left ----
+    const cap = new THREE.LatheGeometry([[0.0001, 0.013], [0.03, 0.0125], [0.046, 0.0105], [0.0535, 0.005], [0.0555, -0.004], [0.053, -0.016]].map((p) => new THREE.Vector2(p[0], p[1])).reverse(), 48);
+    cap.rotateZ(Math.PI / 2);
+    const rear = group(TAIL + 0.006, 0, 0, slime);
+    inked(cap, M.black, 0, 0, 0, rear, M.thin);
+    const shots = [];
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU, q = put(new THREE.SphereGeometry(1, 20, 14), M.slime, -0.0125, Math.cos(a) * 0.031, Math.sin(a) * 0.031, rear);
+      shots.push({ q, k: 1 });
     }
-    const fore = group(0.2, by - 0.008, 0, fixed);
-    fore.rotation.z = 0.1;
-    put(new THREE.LatheGeometry([[0.0001, -0.085], [0.014, -0.085], [0.0185, -0.08], [0.0165, -0.066], [0.0185, -0.05], [0.0165, -0.036], [0.018, -0.02], [0.0165, -0.006], [0.02, 0]].map((p) => new THREE.Vector2(p[0], p[1])), 28), rubber, 0, 0, 0, 0, 0, 0, fore);
-    for (const x of [0.09, 0.27, 0.42]) for (const s of [-1, 1]) pipe(0.0036, 0.004, brass, x, by, s * 0.0158).rotation.set(Math.PI / 2, 0, 0);
 
-    // ---- the front collar and the nozzle it is squeezed out through ----
-    pipe(0.082, 0.02, shell, 0.45, FY, 0, 0.07); pipe(0.086, 0.01, steel, 0.438, FY, 0); pipe(0.066, 0.014, dark, 0.464, FY, 0, 0.05);
-    put(new THREE.TorusGeometry(0.079, 0.006, 10, 48), rubber, 0.431, FY, 0, 0, Math.PI / 2);
-    for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + 0.5; pipe(0.0048, 0.01, brass, 0.462, FY + Math.cos(a) * 0.069, Math.sin(a) * 0.069); }
-    const horn = new THREE.LatheGeometry([[0.0001, -0.02], [0.03, -0.02], [0.034, 0], [0.03, 0.012], [0.029, 0.045], [0.034, 0.062], [0.047, 0.082], [0.051, 0.088], [0.05, 0.092], [0.044, 0.09], [0.031, 0.068], [0.024, 0.05], [0.022, 0.02], [0.0001, 0.018]].map((p) => new THREE.Vector2(p[0], p[1])), 40);
-    const nozzle = group(0.472, FY, 0);
-    put(horn, copper, 0, 0, 0, 0, 0, -Math.PI / 2, nozzle);
-    for (const x of [0.018, 0.03, 0.042]) put(new THREE.TorusGeometry(0.031, 0.0028, 8, 36), brass, x, 0, 0, 0, Math.PI / 2, 0, nozzle);
-    // Slime sits in the horn and hangs over its lip.
-    const plug = goo(plain(THREE, new THREE.SphereGeometry(0.033, 26, 18)), M.slime, 0.066, 0, 0, nozzle);
-    plug.scale.set(0.55, 1, 1);
-    const lipPts = [];
-    for (let i = 0; i < 18; i++) { const a = (i / 18) * TAU, low = Math.max(0, -Math.cos(a)); lipPts.push([0.09 + 0.004 * Math.sin(i * 2.4), Math.cos(a) * (0.048 + low * 0.004), Math.sin(a) * 0.048]); }
-    const lip = goo(plain(THREE, K.taper(lipPts, (t) => 0.0062 + 0.0028 * Math.sin(t * TAU * 4 + 1) + 0.0035 * Math.pow(Math.sin(t * Math.PI), 6), 90, 9, true)), M.slime, 0, 0, 0, nozzle);
-
-    // ---- on top: the glass line that shows what is left, its clamps, the hoses and the sights ----
-    const ty = FY + BH + 0.022, TL = 0.22, tx = 0.245;
-    const glass = new THREE.MeshStandardMaterial({ color: 0xcfe8d8, transparent: true, opacity: 0.22, roughness: 0.04, metalness: 0.1, envMap: L.env, envMapIntensity: 1.6, depthWrite: false });
-    pipe(0.0145, TL, glass, tx, ty, 0).userData.noFinish = true;
-    const juice = group(tx - TL / 2, ty, 0);
-    const fill = goo(plain(THREE, RH.models.ringCyl(kit, 0.0108, 0.0108, 1, 22, T)), M.slime, 0.5, 0, 0, juice);
-    fill.rotation.z = -Math.PI / 2;
-    const bubbles = [];
-    for (let i = 0; i < 6; i++) bubbles.push({ m: goo(new THREE.SphereGeometry(0.0028 + (i % 3) * 0.0009, 10, 8), M.glint, 0, ty + 0.006, 0), k: i / 6, z: rnd(-0.006, 0.006) });
-    for (const x of [tx - TL / 2, tx + TL / 2]) { pipe(0.0185, 0.02, brass, x, ty, 0); pipe(0.0125, 0.034, steel, x, ty, 0); }
-    box(0.012, 0.03, 0.02, dark, tx - TL / 2, ty - 0.018, 0); box(0.012, 0.026, 0.02, dark, tx + TL / 2, ty - 0.016, 0);
-    box(0.36, 0.008, 0.018, shell, 0.245, FY + BH + 0.002, 0);
-    box(0.03, 0.05, 0.022, shell, 0.056, FY + 0.09, 0); box(0.03, 0.05, 0.022, shell, 0.434, FY + 0.09, 0);
-    const hose = (pts, r, m) => put(K.taper(pts, r, 44, 10), m);
-    hose([[tx - TL / 2 - 0.014, ty, 0], [0.09, ty + 0.012, 0.012], [0.04, ty - 0.004, 0.03], [0.012, 0.11, 0.036], [0.0, 0.075, 0.03]], 0.0072, rubber);
-    hose([[tx + TL / 2 + 0.014, ty, 0], [0.4, ty + 0.01, 0.014], [0.452, ty - 0.022, 0.036], [0.47, FY + 0.05, 0.036], [0.474, FY + 0.026, 0.02]], 0.0064, copper);
-    hose([[0.03, 0.0, 0.028], [0.07, -0.055, 0.036], [0.18, by + 0.012, 0.026], [0.33, by + 0.012, 0.026], [0.43, -0.03, 0.045], [0.45, -0.012, 0.045]], 0.0056, rubber);
-    // Sights: a ring at the back, a bead of slime on a post in front.
-    const sy = ty + 0.034;
-    put(new THREE.TorusGeometry(0.0105, 0.0022, 8, 28), dark, 0.075, sy, 0, 0, Math.PI / 2);
-    box(0.008, 0.026, 0.006, dark, 0.075, sy - 0.022, 0);
-    box(0.006, 0.04, 0.004, dark, 0.425, sy - 0.023, 0);
-    goo(plain(THREE, new THREE.SphereGeometry(0.0042, 14, 10)), M.slime, 0.425, sy, 0, fixed);
-
-    // ---- what leaks: drops that swell, let go and fall ----
-    const drops = [[0.082, FY - 0.088, 0.02, 0.05], [0.086, FY - 0.07, -0.05, 0.036], [0.431, FY - 0.078, -0.022, 0.045], [0.562, FY - 0.05, 0.004, 0.06], [0.557, FY - 0.045, -0.02, 0.034], [0.16, by - 0.006, -0.012, 0.03], [0.34, by - 0.006, 0.01, 0.036], [0.31, FY - 0.06, -0.074, 0.032]]
-      .map(([x, y, z, len], i) => ({ m: goo(G.drop, M.slime, x, y, z), f: goo(G.drop, M.slime, x, y, z), x, y, z, len, k: (i * 0.37) % 1, sp: rnd(0.16, 0.3) }));
-    // Smears where it has run over the metal.
-    for (const [x, y, z, sx, sy2, sz] of [[0.07, FY + 0.07, -0.052, 0.018, 0.03, 0.012], [0.074, FY - 0.04, -0.078, 0.02, 0.036, 0.01], [0.43, FY + 0.05, -0.066, 0.02, 0.028, 0.013], [0.436, FY - 0.03, 0.078, 0.018, 0.032, 0.01], [0.07, FY + 0.03, 0.082, 0.018, 0.024, 0.01], [0.24, by + 0.006, -0.012, 0.05, 0.007, 0.01]]) goo(plain(THREE, new THREE.SphereGeometry(1, 18, 12)), M.slime, x, y, z, fixed).scale.set(sx, sy2, sz);
-
-    const wob = spring(17, 0.16), kick = spring(24, 0.35), way = spring(9, 0.3), mind = mood();
-    let who, lastShot = null, lastDraw = null, t = Math.random() * 9, spin = 0, level = 1;
-    g.userData.muzzle = 0.567;
+    const wob = spring(17, 0.16), kick = spring(24, 0.35), mind = mood();
+    let who, lastShot = null, lastDraw = null, t = Math.random() * 9;
+    g.userData.muzzle = FX + LIP + LT;
     g.userData.height = FY;
     g.userData.sight = sy;
     g.userData.tick = (dt, st) => {
       if (st.who !== who) { who = st.who; lastShot = null; lastDraw = st.again ? 9 : null; }
       t += dt;
       const since = st.shotAt === undefined ? 9 : (st.time || 0) - st.shotAt, fired = lastShot !== null && st.shotAt > lastShot;
-      if (fired) { wob.v += 3.4; kick.v += 11; mind.wide = 1; mind.blink = 0; spin = 14; for (const d of drops) d.k = Math.min(0.98, d.k + 0.3); }
+      if (fired) { wob.v += 3.4; kick.v += 11; mind.wide = 1; mind.blink = 0; for (const d of drips) d.s.v += rnd(3, 6); }
       if (st.shotAt !== undefined && (lastShot === null || st.shotAt > lastShot)) lastShot = st.shotAt;
       const draw = st.draw === undefined ? 9 : st.draw;
       if (lastDraw !== null && draw < lastDraw) wob.v += 2.4;
       lastDraw = draw;
-      stepSpring(wob, dt); stepSpring(kick, dt); stepSpring(way, dt);
+      stepSpring(wob, dt); stepSpring(kick, dt);
       const ammo = st.ammo === undefined ? 1 : clamp(st.ammo, 0, 1), move = st.move || 0;
       // Clenched for the shot, it bulges out behind the glob and shivers itself still.
-      const squeeze = since < 0.09 ? Math.sin((since / 0.09) * Math.PI) : 0;
-      const breath = Math.sin(t * 1.9) * 0.012 + Math.sin(t * 9) * 0.006 * move;
-      const w = clamp(wob.x, -0.2, 0.2);
-      slime.scale.set(1 + w * 0.32 - squeeze * 0.05, 1 - w * 0.42 + breath - squeeze * 0.12, 1 - w * 0.3 + breath * 1.3 + squeeze * 0.1);
-      slime.position.x = FX - clamp(kick.x, -0.5, 1) * 0.012;
-      slime.rotation.z = w * 0.12;
-      // Fast asleep until it is drawn; drowsier the emptier it gets; and it steals a look at whoever holds it.
+      const squeeze = since < 0.09 ? Math.sin((since / 0.09) * Math.PI) : 0, breath = Math.sin(t * 1.9) * 0.006, w = clamp(wob.x, -0.2, 0.2);
+      slime.scale.set(1 + w * 0.3 - squeeze * 0.05, 1 - w * 0.36 + breath - squeeze * 0.08, 1 - w * 0.26 + breath + squeeze * 0.09);
+      slime.position.x = FX - clamp(kick.x, -0.5, 1) * 0.014;
+      // Asleep until it is drawn; drowsier the emptier it gets. At rest it is the drawing.
       const asleep = 1.45 * (1 - ease((draw - 0.22) / 0.2));
-      mind.step(dt, eyes, Math.max(asleep, 0.02 + (1 - ammo) * 0.55 + Math.sin(t * 0.7) * 0.05), since < 0.5 ? [-0.12, -0.3] : null);
-      // The horn jumps back, its plug goes with the shot and wells up again.
-      nozzle.position.x = 0.472 - clamp(kick.x, 0, 1) * 0.02;
-      const well = ammo <= 0 ? 0.3 : backOut(since / 0.6);
-      plug.scale.set(0.55 * well + Math.sin(t * 3) * 0.02, well, well);
-      lip.scale.set(1, 1 + w * 0.4, 1 + w * 0.4);
+      mind.step(dt, eyes, Math.max(asleep, Math.max(0, 0.5 - ammo) * 0.9), since < 0.5 ? [-0.02, -0.25] : null);
       trig.rotation.z = since < 0.12 ? -0.35 * (1 - since / 0.12) : 0;
-      spin *= Math.exp(-dt * 2.2);
-      wheel.rotation.z += spin * dt;
-      level += (ammo - level) * Math.min(1, dt * 6);
-      juice.scale.x = Math.max(0.001, level * (TL - 0.02));
-      juice.position.x = tx - TL / 2 + 0.01;
-      needle.rotation.x = lerp(2.2, -2.2, level) + Math.sin(t * 31) * 0.05 * clamp(Math.abs(kick.x) * 4, 0.1, 1);
-      for (const b of bubbles) {
-        b.k = (b.k + dt * (0.12 + spin * 0.05)) % 1;
-        const at = b.k * (TL - 0.03);
-        b.m.visible = b.k < level - 0.04;
-        b.m.position.set(tx - TL / 2 + 0.014 + at, ty + 0.0085 + Math.sin(b.k * 40) * 0.001, b.z);
-      }
-      for (const d of drops) {
-        d.k += dt * d.sp * (1 + move * 0.7);
-        if (d.k >= 1) d.k -= 1;
-        // Swelling for most of its time, then the end lets go and drops away while the root springs back.
-        const grow = d.k < 0.78 ? 0.35 + 0.75 * ease(d.k / 0.78) : 0.35, fall = d.k < 0.78 ? 0 : (d.k - 0.78) / 0.22;
-        d.m.scale.set(d.len * (0.95 - grow * 0.3), d.len * grow * (1 + w), d.len * (0.95 - grow * 0.3));
-        d.f.visible = fall > 0;
-        if (fall > 0) { const s = d.len * 0.6 * (1 - fall * 0.5); d.f.position.y = d.y - d.len * 0.5 - fall * fall * 0.3; d.f.scale.set(s, s * 0.8, s); }
+      const left = Math.round(ammo * 6);
+      shots.forEach((s, i) => { s.k += ((i < left ? 1 : 0.001) - s.k) * Math.min(1, dt * 12); s.q.scale.set(0.0045 * s.k, 0.0092 * s.k, 0.0092 * s.k); });
+      for (const d of drips) {
+        stepSpring(d.s, dt);
+        const long = d.len * (1 + clamp(d.s.x, -0.3, 0.5) * 0.7 + 0.05 * Math.sin(t * 1.3 + d.k) + 0.05 * move * Math.sin(t * 9 + d.k));
+        d.d.scale.set(d.r, long, d.r);
+        d.d.rotation.z = -clamp(kick.x, -0.5, 0.5) * 0.5 + 0.03 * move * Math.sin(t * 8 + d.k);
       }
     };
     g.userData.tick(0, {});
-    RH.models.finish(kit, g);
     if (RH.models.compact) RH.models.compact(kit, fixed);
     return g;
   }
@@ -50228,6 +50173,7 @@ void main() {
     }
     geo.computeVertexNormals();
     const blob = new THREE.Mesh(plain(THREE, geo), M.slime);
+    blob.add(new THREE.Mesh(geo, M.wide));
     g.add(blob);
     // The same two eyes, wide open, delighted.
     const eyes = EYES.map((d, i) => { const e = eye(THREE, d, 0.04), h = e.hang(kit); h.scale.setScalar(i ? 0.6 : 0.55); h.position.set(i ? 0.036 : -0.034, 0.028, 0.055); h.rotation.set(-0.35, i ? 0.4 : -0.4, 0); e.set(-0.75, 0, 0.1); g.add(h); return h; });
@@ -50244,7 +50190,7 @@ void main() {
   }
 
   // ---------- drops and splashes ----------
-  const HUE = [GREEN, 0x1fc43c, BRIGHT, 0x0fae30];
+  const HUE = [GREEN, GREEN, BRIGHT, 0x00c42a];
   const hue = () => HUE[Math.floor(Math.random() * HUE.length)];
   // n drops from a point, thrown about at speed v and along (dx, dy, dz) at speed k. Metres.
   function spray(fx, x, y, z, n, v, dx, dy, dz, k, big) {
@@ -50269,15 +50215,20 @@ void main() {
   }
 
   // ---------- the goo a victim turns into ----------
-  const ROWS = 34, COLS = 40;
+  const ROWS = 56, COLS = 48;
   // The person the goo stands up as, from the soles to the crown: [share of the way up the mesh, height, half width
   // across, half depth], metres.
-  const MAN = [[0, 0, 0.17, 0.15], [0.08, 0.06, 0.15, 0.13], [0.22, 0.42, 0.15, 0.115], [0.38, 0.82, 0.18, 0.13], [0.5, 1.02, 0.155, 0.112], [0.64, 1.26, 0.2, 0.13], [0.74, 1.41, 0.215, 0.115], [0.8, 1.48, 0.12, 0.08], [0.84, 1.53, 0.068, 0.07], [0.89, 1.61, 0.095, 0.108], [0.94, 1.7, 0.092, 0.1], [0.98, 1.77, 0.05, 0.055], [1, 1.785, 0, 0]];
+  const MAN = [[0, 0, 0.17, 0.15], [0.08, 0.06, 0.15, 0.13], [0.22, 0.42, 0.15, 0.115], [0.38, 0.82, 0.175, 0.13], [0.5, 1.02, 0.14, 0.11], [0.63, 1.26, 0.2, 0.13], [0.71, 1.4, 0.235, 0.115], [0.75, 1.46, 0.15, 0.09], [0.78, 1.5, 0.07, 0.07], [0.82, 1.54, 0.095, 0.095], [0.87, 1.61, 0.13, 0.13], [0.92, 1.7, 0.13, 0.13], [0.96, 1.775, 0.09, 0.09], [0.985, 1.808, 0.05, 0.05], [1, 1.818, 0, 0]];
   const man = (t, out) => {
     let i = 1;
     while (i < MAN.length - 1 && MAN[i][0] < t) i++;
-    const a = MAN[i - 1], b = MAN[i], k = clamp((t - a[0]) / (b[0] - a[0]), 0, 1), e = k * k * (3 - 2 * k) * 0.5 + k * 0.5;
-    out[0] = lerp(a[1], b[1], k); out[1] = lerp(a[2], b[2], e); out[2] = lerp(a[3], b[3], e);
+    const a = MAN[i - 1], b = MAN[i], p = MAN[i - 2] || a, n = MAN[i + 1] || b, d = b[0] - a[0], k = clamp((t - a[0]) / d, 0, 1);
+    // A smooth curve through the rows.
+    const k2 = k * k, k3 = k2 * k, h = (c) => {
+      const m0 = ((b[c] - p[c]) / (b[0] - p[0])) * d, m1 = ((n[c] - a[c]) / (n[0] - a[0])) * d;
+      return (2 * k3 - 3 * k2 + 1) * a[c] + (k3 - 2 * k2 + k) * m0 + (3 * k2 - 2 * k3) * b[c] + (k3 - k2) * m1;
+    };
+    out[0] = lerp(a[1], b[1], k); out[1] = Math.max(0, h(2)); out[2] = Math.max(0, h(3));
     return out;
   };
   const FALL = 0.5;  // the last seconds, in which the goo runs down off the person it has made
@@ -50310,11 +50261,12 @@ void main() {
       geo.setIndex(idx);
       plain(THREE, geo, (p, i) => 0.78 + 0.26 * (Math.floor(i / COLS) / ROWS));
       geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.8, 0), 1.6);
-      const skin = new THREE.Mesh(geo, M.slime);
-      root.add(skin);
+      const skin = new THREE.Mesh(geo, M.goo);
+      const line = new THREE.Mesh(geo, M.wide);
+      root.add(line, skin);
       // Arms, only there while it is a person.
       const armGeo = plain(THREE, new THREE.CapsuleGeometry(0.052, 0.5, 6, 14)); armGeo.translate(0, -0.28, 0);
-      const arms = [-1, 1].map((s) => { const a = new THREE.Mesh(armGeo, M.slime); root.add(a); return { a, s }; });
+      const arms = [-1, 1].map((s) => { const a = new THREE.Mesh(armGeo, M.goo); a.add(new THREE.Mesh(armGeo, M.wide)); root.add(a); return { a, s }; });
       const eyes = EYES.map((d, i) => eye(THREE, d, i ? 0.05 : 0.042)), sockets = eyes.map((e) => { const h = e.hang(this.kit); root.add(h); return h; });
       const mouth = new THREE.Group();
       for (const [m, g] of G.flat) mouth.add(new THREE.Mesh(g, M[m]));
@@ -50490,11 +50442,11 @@ void main() {
 
       // Arms: they swell out of the shoulders late in the rise, and are the first to run off again.
       for (const { a, s } of f.arms) {
-        const k = off > 0 ? 1 - ease(off * 3.5) : ease((T - 0.55) / 0.45);
+        const k = off > 0 ? 1 - ease(off * 3.5) : ease((T - 0.35) / 0.5);
         a.visible = k > 0.02;
         if (!a.visible) continue;
-        a.position.set(s * 0.2 * (0.6 + 0.4 * k), 1.4 * lerp(0.6, 1, T), 0);
-        a.rotation.set(-0.35 * k + Math.sin(time * 9 + s) * 0.12 * (1 - k), 0, s * (0.16 + (1 - k) * 0.7));
+        a.position.set(s * 0.235 * (0.6 + 0.4 * k), 1.39 * lerp(0.6, 1, T), 0);
+        a.rotation.set(-0.35 * k + Math.sin(time * 9 + s) * 0.12 * (1 - k), 0, s * (0.24 + (1 - k) * 0.7));
         a.scale.set(0.5 + 0.6 * k, k, 0.5 + 0.6 * k);
       }
       const w = lerp(F.R * 2.9, 0.75, T);
@@ -50526,17 +50478,17 @@ void main() {
     face(f, F, dt, off, go) {
       const T = F.T, o = this.o, fade = off > 0 ? 1 - ease(off * 5) : 1, k = ease(T);
       f.sockets.forEach((h, i) => {
-        const side = i ? 1 : -1, a = side * lerp(i ? 0.5 : 0.56, 0.5, k), row = lerp(i ? 0.56 : 0.53, 0.925, k) * ROWS;
+        const side = i ? 1 : -1, a = side * lerp(i ? 0.5 : 0.56, 0.5, k), row = lerp(i ? 0.56 : 0.53, 0.9, k) * ROWS;
         this.skinAt(F, row, a, o);
         h.visible = fade > 0.02;
-        const s = lerp(i ? 1.85 : 1.95, 0.72, k) * lerp(1, f.size, 0.6) * fade * (1 + f.jig.x * 0.3 * side);
+        const s = lerp(i ? 1.85 : 1.95, 0.85, k) * lerp(1, f.size, 0.6) * fade * (1 + f.jig.x * 0.3 * side);
         h.scale.setScalar(Math.max(0.001, s));
         // A little into the skin, looking out and up from the low goo, straight ahead from the head.
         h.position.set(o[0] * 0.97, o[1], o[2] * 0.97);
         h.rotation.set(lerp(-0.62, -0.05, k), a * 0.8, F.jig * 0.5 * side, 'YXZ');
       });
-      this.skinAt(F, lerp(0.27, 0.885, k) * ROWS, 0, o);
-      const m = f.mouth, s = lerp(1.7, 0.5, k) * lerp(1, f.size, 0.6) * fade;
+      this.skinAt(F, lerp(0.27, 0.86, k) * ROWS, 0, o);
+      const m = f.mouth, s = lerp(1.7, 0.62, k) * lerp(1, f.size, 0.6) * fade;
       m.visible = fade > 0.02;
       m.scale.set(s * (1 + F.jig * 0.5), s * (1 - F.jig * 0.9 + 0.05 * Math.sin(f.t * 2.6) + 0.18 * f.hurt), s);
       // The drawing's mouth hangs below the middle of the face: put its own middle on the skin.
@@ -50586,11 +50538,13 @@ void main() {
         this.armGeo = plain(THREE, new THREE.LatheGeometry(pts, 14));
         this.armGeo.rotateX(Math.PI / 2);
       }
-      const root = new THREE.Group(), pool = new THREE.Mesh(this.lumpGeo[n % 3], M.slime), ball = new THREE.Mesh(this.ballGeo, M.slime);
-      const bubble = new THREE.Mesh(this.ballGeo, M.slime);
+      const root = new THREE.Group(), pool = new THREE.Mesh(this.lumpGeo[n % 3], M.goo), ball = new THREE.Mesh(this.ballGeo, M.goo);
+      const bubble = new THREE.Mesh(this.ballGeo, M.goo);
+      for (const q of [pool, ball, bubble]) q.add(new THREE.Mesh(q.geometry, M.wide));
       root.add(pool, ball, bubble);
       // The thread that catches hold of the body it comes from, once it is near enough.
-      const arm = new THREE.Mesh(this.armGeo, M.slime);
+      const arm = new THREE.Mesh(this.armGeo, M.goo);
+      arm.add(new THREE.Mesh(this.armGeo, M.wide));
       root.visible = arm.visible = false;
       return { root, pool, ball, bubble, arm, x: 0, y: 0, z: 0, state: 0, sq: spring(17, 0.2), stamp: 0, gone: 0, t: 0, pop: 0, trail: 0 };
     }

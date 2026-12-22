@@ -151,10 +151,12 @@ The middle of the map leans towards the strong stuff. Medkits and the Knol stay 
   skull hopping on last, and the flesh comes back in a green flash. While they are bones they can do nothing, and nothing
   can hurt them. Their camera pulls out to watch it under a green x-ray wash. A Skeleton Gun kill falls into the heap
   and stays down.
-- **Die Groene** (rare, green): a living slime with a smug face, wedged into a worn spray gun: both big eyes bulge out
-  of its flanks, the teeth and the mouth are cut in deep, and it blinks, glances round, dozes off when the ammo runs
-  low and drips the whole time. A valve wheel, a glass line with the slime that is left and a gauge that faces the
-  shooter are bolted round it. Six shots, one every 1.05 s, 16 damage, a fat glob that sags as it flies.
+- **Die Groene** (rare, green): a cartoon face as a blaster, drawn in its own flat green with thick ink lines round
+  everything and the same on every map, day or night. One smooth block carries the face across each flank (heavy lids,
+  eyes up and ahead, a crooked grin cut into it) and ends in a fat round barrel; grip, rail and sights are black, a few
+  heavy drips hang off the lower edge, and the cap at the back shows a green dot for every shot left. It blinks, glances
+  round, goes wide-eyed and wobbles at a shot, and gets drowsy as the ammo runs out.
+  Six shots, one every 1.05 s, 16 damage, a fat glob that sags as it flies.
   A hit that does not kill melts the target into a small green goo with the same face for 8 s: no weapon, dash or jump,
   only a very slow slide in any direction, with the camera pulled out so they see themselves. Goo takes 30% of what is
   shot at it, but every shot by someone else knocks lumps off (up to 12 lying about). Lumps hurt everyone except the
