@@ -308,6 +308,8 @@ The page is built from `src/` with Node: `node tools/build.js`. It writes `round
 - The sun's shadow map is cached (`src/shadowcache.js`): casters that stand still are drawn into it once, and each
   frame only the patches touched by moving things (machines, the Leader, fighters) are restored and redrawn. The result
   is the same map a full redraw makes. `?noshadowcache` turns it off, for comparing.
+- The maps share a stock of modelled parts (`src/stock.js`): planks, bolts, rivets, drums, crates, wheels, sacks and
+  ammunition cans. `RH.art.detail` in `src/art.js` gives flat-coloured materials a worn surface.
 - The Leader's statue (`src/statue.js`) is one skinned mesh of about 170k triangles: the coat, cape and straps are
   lofted shells, and the head, hands and boots are sculpted from distance fields. Its bronze shading (dark hollows,
   rubbed edges, verdigris in the folds) is baked into vertex colours. Making it takes a second or two when the army

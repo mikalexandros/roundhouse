@@ -321,6 +321,8 @@
         const aniso = this.aniso;
         this.scene.traverse((o) => {
           for (const m of [].concat(o.material || [])) {
+            // Whatever is still one flat colour gets a surface (kit.flat has done its own).
+            if (!o.isSkinnedMesh) RH.art.detail(m);
             for (const k of ['map', 'bumpMap', 'normalMap', 'roughnessMap', 'emissiveMap']) {
               const t = m[k];
               if (t && t.isTexture && t.generateMipmaps !== false && t.anisotropy < aniso) { t.anisotropy = aniso; t.needsUpdate = true; }

@@ -866,11 +866,14 @@
   // Every model is built in a wall frame: x along the wall, z out from it, y up, metres. Nothing is
   // square to anything else: small turns, leans and drops make them look put there by hand.
 
-  function library(THREE) {
+  function library(THREE, kit) {
     const cache = new Map();
     const get = (key, make) => { let g = cache.get(key); if (!g) { g = make(); cache.set(key, g); } return g; };
     const L = {
-      box: (w, h, d) => get(`b${w},${h},${d}`, () => new THREE.BoxGeometry(w, h, d)),
+      // Boxes with their edges softened, as everywhere else (kit.chamfer leaves thin ones alone).
+      box: (w, h, d) => get(`b${w},${h},${d}`, () => { const g = new THREE.BoxGeometry(w, h, d); return (kit && kit.chamfer(g)) || g; }),
+      // Turned part: [radius, height] from the bottom up.
+      turn: (pts, s) => get(`l${pts.join()},${s}`, () => new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(p[0], p[1])), s || 16)),
       cyl: (r1, r2, h, s) => get(`c${r1},${r2},${h},${s}`, () => new THREE.CylinderGeometry(r1, r2, h, s || 12)),
       sphere: (s1, s2) => get(`s${s1},${s2}`, () => new THREE.SphereGeometry(1, s1 || 10, s2 || 7)),
       torus: (R, r, s1, s2, arc) => get(`t${R},${r},${s1},${s2},${arc}`, () => new THREE.TorusGeometry(R, r, s1 || 6, s2 || 18, arc || TAU)),
@@ -939,6 +942,17 @@
       g.computeVertexNormals();
       return g;
     });
+    // Tyre lying flat, centred: beads, bulging walls, square shoulders and a tread cut into blocks.
+    L.tread = () => get('tread', () => {
+      const prof = [[0.215, -0.07], [0.23, -0.088], [0.3, -0.099], [0.365, -0.09], [0.4, -0.07], [0.411, -0.035], [0.4, -0.02], [0.411, -0.006], [0.411, 0.006], [0.4, 0.02], [0.411, 0.035], [0.4, 0.07], [0.365, 0.09], [0.3, 0.099], [0.23, 0.088], [0.215, 0.07], [0.225, 0], [0.215, -0.07]];
+      const n = 40, g = new THREE.LatheGeometry(prof.map((p) => new THREE.Vector2(p[0], p[1])), n), p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const j = i % prof.length, a = Math.floor(i / prof.length), out = j >= 4 && j <= 11;
+        if (out && (a % 2) === (Math.abs(prof[j][1]) > 0.03 ? 1 : 0)) { const k = 0.965; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); }
+      }
+      g.computeVertexNormals();
+      return g;
+    });
     // Tube along points, for hoses, cables and rope.
     L.tube = (pts, radius, seg) => {
       const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p[0], p[1], p[2])));
@@ -961,6 +975,8 @@
   }
 
   // Each model: (P, L, r, opt) builds at the current frame. Returns nothing.
+  // Paint tin, unit height: rolled rims top and bottom.
+  const TIN = [[0.08, 0], [0.087, 0.012], [0.087, 0.035], [0.084, 0.05], [0.084, 0.94], [0.088, 0.955], [0.088, 0.985], [0.08, 1], [0.077, 0.97]];
   const MODELS = {
     // Oil drum. opt: tint, x, z (centre), lid (false for open), stain.
     drum(P, L, r, o) {
@@ -1005,11 +1021,17 @@
       const n = o.n || 2;
       for (let i = 0; i < n; i++) {
         const x = (o.x || 0) + (i - (n - 1) / 2) * 0.25 + (r() - 0.5) * 0.02, z = 0.125, t = o.tints[i % o.tints.length], h = 1.18 + (r() - 0.5) * 0.06, lean = (r() - 0.5) * 0.04;
-        P.add(L.cyl(0.11, 0.11, h, 16), 'steel', t, x, h / 2, z, lean, r() * TAU, 0, 1, 1, 1, { ao: 0.4, aoH: 0.5 });
-        P.add(L.sphere(14, 6), 'steel', t, x, h, z, 0, 0, 0, 0.11, 0.08, 0.11, { ao: 1 });
-        P.add(L.cyl(0.03, 0.035, 0.08, 8), 'steel', [0.6, 0.58, 0.55], x, h + 0.1, z, 0, 0, 0, 1, 1, 1, { ao: 1 });
-        P.add(L.cyl(0.055, 0.055, 0.09, 10), 'steel', t, x, h + 0.11, z, 0, 0, 0, 1, 1, 1, { ao: 1 });
-        P.add(L.box(0.035, 0.03, 0.05), 'steel', [0.78, 0.62, 0.3], x + 0.03, h + 0.14, z + 0.02, 0, 0, 0, 1, 1, 1, { ao: 1 });
+        // Foot ring, shell, shoulder in its own colour, neck ring, brass valve with its wheel and outlet; an open guard over it.
+        const brass = [0.78, 0.62, 0.3];
+        P.add(L.turn([[0.1, 0], [0.113, 0.004], [0.113, 0.04], [0.1, 0.05]], 20), 'steel', [0.24, 0.23, 0.22], x, 0, z, 0, 0, 0, 1, 1, 1, { ao: 0.4, aoH: 0.2 });
+        P.add(L.cyl(0.108, 0.108, 1, 22), 'steel', t, x, h / 2 + 0.01, z, lean, r() * TAU, 0, 1, h - 0.02, 1, { ao: 0.4, aoH: 0.5 });
+        P.add(L.turn([[0.108, 0], [0.1, 0.035], [0.078, 0.07], [0.045, 0.092], [0.036, 0.1], [0.036, 0.13], [0, 0.132]], 22), 'steel', [0.72, 0.7, 0.64], x, h, z, 0, 0, 0, 1, 1, 1, { ao: 1 });
+        P.add(L.cyl(0.1095, 0.1095, 0.05, 22), 'steel', [0.85, 0.82, 0.74], x, h * 0.7, z, lean, 0, 0, 1, 1, 1, { ao: 1 });
+        P.add(L.turn([[0.02, 0], [0.02, 0.03], [0.014, 0.04], [0.014, 0.075], [0, 0.076]], 12), 'steel', brass, x, h + 0.13, z, 0, 0, 0, 1, 1, 1, { ao: 1 });
+        P.add(L.cyl(0.009, 0.012, 0.05, 8), 'steel', brass, x + 0.03, h + 0.155, z, 0, 0, Math.PI / 2, 1, 1, 1, { ao: 1 });
+        P.add(L.torus(0.026, 0.005, 6, 14), 'steel', [0.3, 0.42, 0.34], x, h + 0.208, z, Math.PI / 2, 0, 0, 1, 1, 1, { ao: 1 });
+        for (const a of [0.8, 0.8 + TAU / 3, 0.8 + (2 * TAU) / 3]) P.add(L.cyl(0.005, 0.005, 0.13, 6), 'steel', t, x + Math.cos(a) * 0.05, h + 0.15, z + Math.sin(a) * 0.05, 0, 0, 0, 1, 1, 1, { ao: 1 });
+        P.add(L.torus(0.05, 0.007, 6, 18), 'steel', t, x, h + 0.215, z, Math.PI / 2, 0, 0, 1, 1, 1, { ao: 1 });
       }
       // Chain across, sagging, with wall eyes either end.
       const span = n * 0.25 + (n > 1 ? 0.1 : 0), links = Math.round(span / 0.045);
@@ -1025,17 +1047,30 @@
       P.add(L.box(0.5, 0.2, 0.22), 'steel', t, x, 0.1, z, 0, ry, 0, 1, 1, 1, { ao: 0.4, aoH: 0.22 });
       P.add(L.box(0.51, 0.06, 0.23), 'steel', t, x, 0.225, z, 0, ry, 0, 1, 1, 1, { ao: 0.9 });
       P.add(L.box(0.3, 0.02, 0.02), 'steel', [0.15, 0.15, 0.15], x, 0.27, z, 0, ry, 0, 1, 1, 1, { ao: 1 });
-      for (const s of [-1, 1]) P.add(L.box(0.03, 0.05, 0.012), 'steel', [0.7, 0.7, 0.68], x + s * 0.18, 0.2, z + 0.117, 0, ry, 0, 1, 1, 1, { ao: 1 });
+      const c = Math.cos(ry), sn = Math.sin(ry), at = (u, v) => [x + u * c + v * sn, z - u * sn + v * c];
+      const bit = (w, h, d, col, u, y, v) => { const [X, Z] = at(u, v); P.add(L.box(w, h, d), 'steel', col, X, y, Z, 0, ry, 0, 1, 1, 1, { ao: 1 }); };
+      // Latches with their keepers, corner plates, handle brackets, a pressed panel line and a maker's plate.
+      for (const s of [-1, 1]) {
+        bit(0.03, 0.055, 0.012, [0.7, 0.7, 0.68], s * 0.18, 0.195, 0.115); bit(0.02, 0.014, 0.018, [0.55, 0.55, 0.52], s * 0.18, 0.222, 0.121);
+        bit(0.016, 0.03, 0.026, [0.5, 0.5, 0.48], s * 0.15, 0.264, 0);
+        for (const e of [-1, 1]) bit(0.03, 0.2, 0.03, [0.42, 0.41, 0.4], s * 0.238, 0.1, e * 0.098);
+        bit(0.4, 0.008, 0.006, t, 0, 0.1 + s * 0.055, 0.1115);
+      }
+      bit(0.1, 0.035, 0.006, [0.74, 0.66, 0.46], 0, 0.1, 0.112);
     },
     // Paint and oil tins, one lying on its side.
     tins(P, L, r, o) {
       const n = 2 + Math.floor(r() * 2);
       for (let i = 0; i < n; i++) {
         const x = (o.x || 0) + (i - n / 2) * 0.2 + r() * 0.04, t = o.tints[Math.floor(r() * o.tints.length)];
-        if (i === n - 1 && r() < 0.6) { P.add(L.cyl(0.085, 0.085, 0.19, 12), 'steel', t, x, 0.085, 0.1, 0, r() * TAU, Math.PI / 2, 1, 1, 1, { ao: 0.5, aoH: 0.17 }); continue; }
+        if (i === n - 1 && r() < 0.6) { const ry = r() * TAU; P.add(L.turn(TIN, 20), 'steel', t, x + Math.cos(ry) * 0.095, 0.088, 0.1 - Math.sin(ry) * 0.095, 0, ry, Math.PI / 2, 1, 0.19, 1, { ao: 0.5, aoH: 0.17 }); P.add(L.cyl(0.076, 0.076, 0.004, 18), 'lid', t, x - Math.cos(ry) * 0.085, 0.088, 0.1 + Math.sin(ry) * 0.085, 0, ry, Math.PI / 2, 1, 1, 1, { ao: 1, shade: 0.35 }); continue; }
         const h = 0.17 + r() * 0.06;
-        P.add(L.cyl(0.085, 0.085, h, 12), 'steel', t, x, h / 2, 0.1 + r() * 0.02, 0, r() * TAU, 0, 1, 1, 1, { ao: 0.45, aoH: h });
-        P.add(L.cyl(0.087, 0.087, 0.01, 12), 'lid', t, x, h + 0.004, 0.1, 0, r() * TAU, 0, 1, 1, 1, { ao: 1 });
+        const z = 0.1 + r() * 0.02, a = r() * TAU, drip = jitter(P.THREE, [0xc8482a, 0x3a6a8a, 0xd8cfb4, 0xc9a02c][Math.floor(r() * 4)], r, 0.02, 0.2, 0.1);
+        P.add(L.turn(TIN, 20), 'steel', t, x, 0, z, 0, a, 0, 1, h, 1, { ao: 0.45, aoH: h });
+        P.add(L.turn([[0, 0.004], [0.05, 0.004], [0.054, 0.007], [0.07, 0.007], [0.074, 0], [0.079, 0]].reverse(), 20), 'lid', t, x, h - 0.004, z, 0, a, 0, 1, 1, 1, { ao: 1 });
+        // Wire handle dropped to one side, paint run down from the rim.
+        P.add(L.torus(0.088, 0.0025, 4, 16, Math.PI), 'steel', [0.6, 0.6, 0.58], x, h * 0.8, z, 2.4, a, 0, 1, 1, 1, { ao: 1 });
+        for (let k = 0; k < 4; k++) { const b = a + k * 0.32 + r() * 0.15, l = h * (0.25 + r() * 0.5); P.add(L.box(0.014, 1, 0.004), 'steel', drip, x + Math.cos(b) * 0.0855, h - l / 2 - 0.008, z + Math.sin(b) * 0.0855, 0, Math.PI / 2 - b, 0, 0.6 + r() * 0.7, l, 1, { ao: 1 }); }
       }
     },
     // Shovel or broom leaning on the wall.
@@ -1144,6 +1179,13 @@
         const x = (o.x || 0) + (i === n - 1 && n > 2 ? 0.3 : 0) + (r() - 0.5) * 0.03, onFloor = i === n - 1 && n > 2;
         const yy = (onFloor ? 0 : y) + (o.y || 0), ry = (r() - 0.5) * 0.14;
         P.add(L.box(0.3, 0.18, 0.15), 'steel', t, x, yy + 0.09, 0.09, 0, ry, 0, 1, 1, 1, { ao: 0.45, aoH: 0.3 });
+        // Pressed ribs, the end latch, the hinge pin, handle posts, a yellow stencil bar.
+        const c = Math.cos(ry), sn = Math.sin(ry), bit = (w, h, d, col, u, v, q) => P.add(L.box(w, h, d), 'steel', col, x + u * c + q * sn, yy + v, 0.09 - u * sn + q * c, 0, ry, 0, 1, 1, 1, { ao: 0.9 });
+        for (const e of [-1, 1]) {
+          for (const u of [-0.12, 0.12]) bit(0.014, 0.15, 0.01, t, u, 0.09, e * 0.0765);
+          bit(0.25, 0.01, 0.008, t, 0, 0.145, e * 0.0765); bit(0.01, 0.07, 0.05, [0.24, 0.24, 0.23], e * 0.156, 0.155, 0); bit(0.01, 0.02, 0.018, [0.2, 0.2, 0.2], e * 0.05, 0.203, 0);
+          bit(0.13, 0.014, 0.002, [0.78, 0.66, 0.26], 0, 0.11, e * 0.0758); bit(0.09, 0.01, 0.002, [0.78, 0.66, 0.26], 0, 0.085, e * 0.0758);
+        }
         P.add(L.box(0.31, 0.03, 0.16), 'steel', t, x, yy + 0.19, 0.09, 0, ry, 0, 1, 1, 1, { ao: 1, shade: 0.9 });
         P.add(L.box(0.1, 0.015, 0.02), 'steel', [0.2, 0.2, 0.2], x, yy + 0.212, 0.09, 0, ry, 0, 1, 1, 1, { ao: 1 });
         if (!onFloor) y += 0.205;
@@ -1159,19 +1201,25 @@
           P.add(L.box(0.37, 0.022, 0.012), 'steel', t, x, 0.22, 0.095 + s * 0.084, 0, ry, s * 0.93, 1, 1, 1, { ao: 0.8 });
           P.add(L.box(0.37, 0.022, 0.012), 'steel', t, x, 0.22, 0.095 + s * 0.084, 0, ry, -s * 0.93, 1, 1, 1, { ao: 0.8 });
         }
-        for (const dx of [-0.08, 0, 0.08]) P.add(L.box(0.022, 0.05, 0.03), 'steel', t, x + dx, 0.49, 0.095, 0, ry, 0, 1, 1, 1, { ao: 1 });
-        P.add(L.cyl(0.025, 0.025, 0.05, 8), 'steel', t, x + 0.12, 0.49, 0.095, 0, 0, -0.5, 1, 1, 1, { ao: 1 });
+        // Weld seam round the middle, a pressed frame on each face, three bar handles on their posts, spout with its cam cap.
+        const c = Math.cos(ry), sn = Math.sin(ry), bit = (w, h, d, col, u, y, q) => P.add(L.box(w, h, d), 'steel', col, x + u * c + q * sn, y, 0.095 - u * sn + q * c, 0, ry, 0, 1, 1, 1, { ao: 0.8 });
+        bit(0.356, 0.48, 0.01, t, 0, 0.236, 0);
+        for (const e of [-1, 1]) { for (const u of [-0.14, 0.14]) bit(0.014, 0.36, 0.01, t, u, 0.22, e * 0.0845); for (const y of [0.05, 0.39]) bit(0.29, 0.014, 0.01, t, 0, y, e * 0.0845); }
+        for (const q of [-0.05, 0, 0.05]) P.add(L.cyl(0.009, 0.009, 0.17, 8), 'steel', t, x - 0.03 * c + q * sn, 0.515, 0.095 + 0.03 * sn + q * c, 0, ry, Math.PI / 2, 1, 1, 1, { ao: 1 });
+        for (const u of [-0.11, 0.05]) bit(0.014, 0.05, 0.125, t, u, 0.49, 0);
+        P.add(L.cyl(0.026, 0.028, 0.05, 14), 'steel', t, x + 0.125, 0.487, 0.095, 0, ry, -0.5, 1, 1, 1, { ao: 1 });
+        P.add(L.cyl(0.031, 0.031, 0.016, 14), 'steel', [0.4, 0.4, 0.38], x + 0.139, 0.513, 0.095, 0, ry, -0.5, 1, 1, 1, { ao: 1 });
       }
     },
     // A tyre leaning flat to the wall, or a stack lying flat (opt.stack).
     tire(P, L, r, o) {
       const t = [0.95, 0.95, 0.95];
       if (o.stack) {
-        for (let k = 0; k < o.stack; k++) P.add(L.torus(0.3, 0.11, 8, 22), 'rubber', t, (o.x || 0) + (r() - 0.5) * 0.06, 0.1 + k * 0.2, (o.z || 0.45) + (r() - 0.5) * 0.06, Math.PI / 2 + (r() - 0.5) * 0.06, 0, (r() - 0.5) * 0.06, 1, 1, 0.9, { ao: 0.45, aoH: 0.6 });
+        for (let k = 0; k < o.stack; k++) P.add(L.tread(), 'rubber', t, (o.x || 0) + (r() - 0.5) * 0.06, 0.1 + k * 0.198, (o.z || 0.45) + (r() - 0.5) * 0.06, (r() - 0.5) * 0.04, r() * TAU, (r() - 0.5) * 0.04, 1, 1, 1, { ao: 0.45, aoH: 0.6 });
         return;
       }
       const lean = 0.12 + r() * 0.08;
-      P.add(L.torus(0.31, 0.105, 8, 22), 'rubber', t, o.x || 0, 0.4 * Math.cos(lean), 0.1 + 0.41 * Math.sin(lean), -lean, (r() - 0.5) * 0.1, r() * TAU, 1, 1, 0.9, { ao: 0.6, aoH: 0.5 });
+      P.add(L.tread(), 'rubber', t, o.x || 0, 0.41 * Math.cos(lean), 0.1 + 0.41 * Math.sin(lean), Math.PI / 2 - lean, 0, (r() - 0.5) * 0.1, 1, 1, 1, { ao: 0.6, aoH: 0.5 });
     },
     // Traffic cone; opt.down lays it over.
     cone(P, L, r, o) {
@@ -1184,10 +1232,13 @@
         for (const [r1, r2, h, col] of seg) { P.add(L.cyl(r2, r1, h, 14), 'plastic', col, x + c * (d + h / 2), 0.15, z - s * (d + h / 2), 0, ry, -Math.PI / 2, 1, 1, 1, { ao: 0.5, aoH: 0.25 }); d += h; }
         return;
       }
-      P.add(L.box(0.36, 0.03, 0.36), 'plastic', [0.12, 0.12, 0.12], x, 0.015, z, 0, r(), 0, 1, 1, 1, { ao: 0.6 });
-      P.add(L.cyl(0.125, 0.15, 0.24, 14), 'plastic', org, x, 0.15, z, 0, 0, 0, 1, 1, 1, { ao: 0.6, aoH: 0.3 });
-      P.add(L.cyl(0.1, 0.125, 0.12, 14), 'plastic', wh, x, 0.33, z, 0, 0, 0, 1, 1, 1, { ao: 0.8 });
-      P.add(L.cyl(0.03, 0.1, 0.22, 14), 'plastic', org, x, 0.5, z, 0, 0, 0, 1, 1, 1, { ao: 0.9 });
+      const ry = r(), c = Math.cos(ry), s = Math.sin(ry);
+      P.add(L.box(0.36, 0.03, 0.36), 'plastic', [0.12, 0.12, 0.12], x, 0.017, z, 0, ry, 0, 1, 1, 1, { ao: 0.6 });
+      for (const e of [-1, 1]) for (const f of [-1, 1]) P.add(L.box(0.07, 0.024, 0.07), 'plastic', [0.1, 0.1, 0.1], x + (e * c + f * s) * 0.14, 0.035, z + (-e * s + f * c) * 0.14, 0, ry, 0, 1, 1, 1, { ao: 0.6 });
+      // Moulded skirt, two reflective sleeves standing a little proud, an open lip at the top.
+      P.add(L.turn([[0.168, 0], [0.166, 0.012], [0.146, 0.026], [0.124, 0.24], [0.1, 0.36], [0.034, 0.57], [0.037, 0.576], [0.036, 0.588], [0.026, 0.59], [0.024, 0.55]], 22), 'plastic', org, x, 0.03, z, 0, 0, 0, 1, 1, 1, { ao: 0.6, aoH: 0.3 });
+      P.add(L.cyl(0.103, 0.127, 0.12, 22), 'plastic', wh, x, 0.33, z, 0, 0, 0, 1, 1, 1, { ao: 0.8 });
+      P.add(L.cyl(0.064, 0.082, 0.06, 22), 'plastic', wh, x, 0.475, z, 0, 0, 0, 1, 1, 1, { ao: 0.9 });
     },
     // Cable drum on its side or flat.
     reel(P, L, r, o) {
@@ -1196,7 +1247,18 @@
       put(L.cyl(R, R, 0.04, 20), 'wood', wood, 0.02);
       put(L.cyl(R, R, 0.04, 20), 'wood', wood, 0.58);
       put(L.cyl(0.38, 0.38, 0.52, 20), 'rubber', o.tint || [0.95, 0.95, 0.95], 0.3);
-      put(L.cyl(0.08, 0.08, 0.64, 8), 'steel', [0.4, 0.38, 0.36], 0.3);
+      put(L.cyl(0.08, 0.08, 0.64, 14), 'steel', [0.4, 0.38, 0.36], 0.3);
+      // Turns of cable, battens and tie bolts on the cheeks, an iron rim.
+      for (let k = 0; k < 9; k++) { const y = 0.075 + k * 0.056; P.add(L.torus(0.375, 0.028, 4, 18), 'rubber', o.tint || [0.95, 0.95, 0.95], x, flat ? y : R, flat ? z : z + (y - 0.3), flat ? Math.PI / 2 : 0, flat ? 0 : o.ry || 0, 0, 1, 1, 1, { ao: 0.5, aoH: 0.5 }); }
+      for (const e of [-1, 1]) {
+        const y = 0.3 + e * 0.305;
+        for (let k = 0; k < 6; k++) {
+          const a = (k / 6) * TAU + 0.3, u = Math.cos(a) * 0.22, v = Math.sin(a) * 0.22;
+          if (flat) P.add(L.cyl(0.016, 0.016, 0.02, 6), 'steel', [0.4, 0.36, 0.32], x + u, y, z + v, 0, 0, 0, 1, 1, 1, { ao: 1 });
+          else P.add(L.cyl(0.016, 0.016, 0.02, 6), 'steel', [0.4, 0.36, 0.32], x + u, R + v, z + e * 0.305, Math.PI / 2, 0, 0, 1, 1, 1, { ao: 1 });
+        }
+        P.add(L.torus(R, 0.012, 4, 28), 'steel', [0.38, 0.33, 0.3], x, flat ? 0.3 + e * 0.28 : R, flat ? z : z + e * 0.28, flat ? Math.PI / 2 : 0, 0, 0, 1, 1, 1, { ao: 0.7 });
+      }
     },
     // Flat coil on the floor (hose, cable or rope). Low enough to walk over.
     coil(P, L, r, o) {
@@ -1225,8 +1287,10 @@
     buoy(P, L, r, o) {
       const x = o.x || 0, y = o.y || 1.45, rz = (r() - 0.5) * 0.3;
       P.add(L.cyl(0.015, 0.015, 0.1, 6), 'steel', [0.3, 0.3, 0.3], x, y + 0.31, 0.05, Math.PI / 2, 0, 0, 1, 1, 1, { ao: 1 });
-      for (let i = 0; i < 4; i++) P.add(L.torus(0.27, 0.065, 8, 6, Math.PI / 2), 'plastic', i % 2 ? [0.92, 0.9, 0.86] : [0.8, 0.12, 0.08], x, y, 0.075, 0, 0, rz + i * Math.PI / 2, 1, 1, 0.9, { ao: 1 });
-      P.add(L.torus(0.335, 0.008, 4, 28), 'rope', [0.95, 0.9, 0.8], x, y, 0.075, 0, 0, 0, 1, 1, 1, { ao: 1 });
+      for (let i = 0; i < 4; i++) P.add(L.torus(0.27, 0.065, 12, 10, Math.PI / 2), 'plastic', i % 2 ? [0.92, 0.9, 0.86] : [0.8, 0.12, 0.08], x, y, 0.075, 0, 0, rz + i * Math.PI / 2, 1, 1, 0.9, { ao: 1 });
+      P.add(L.torus(0.335, 0.008, 6, 32), 'rope', [0.95, 0.9, 0.8], x, y, 0.075, 0, 0, 0, 1, 1, 1, { ao: 1 });
+      // Canvas bands holding the grab line on.
+      for (let i = 0; i < 4; i++) { const a = rz + i * Math.PI / 2; P.add(L.torus(0.0675, 0.006, 6, 16), 'rope', [0.9, 0.86, 0.76], x + Math.cos(a) * 0.27, y + Math.sin(a) * 0.27, 0.075, Math.PI / 2, a, 0, 1, 1, 3, { ao: 1 }); }
     },
     // Cool box against a wall, lid on.
     cooler(P, L, r, o) {
@@ -1234,6 +1298,10 @@
       P.add(L.box(0.56, 0.32, 0.34), 'plastic', t, x, 0.16, 0.18, 0, ry, 0, 1, 1, 1, { ao: 0.45, aoH: 0.3 });
       P.add(L.box(0.58, 0.06, 0.36), 'plastic', [0.93, 0.93, 0.9], x, 0.35, 0.18, 0, ry, 0, 1, 1, 1, { ao: 1 });
       for (const s of [-1, 1]) P.add(L.box(0.03, 0.03, 0.18), 'plastic', [0.2, 0.2, 0.2], x + s * 0.3, 0.3, 0.18, 0, ry, 0, 1, 1, 1, { ao: 1 });
+      // Moulded lid step, side panels, hinges, the catch and a drain plug.
+      const c = Math.cos(ry), sn = Math.sin(ry), bit = (w, h, d, col, u, yy, q) => P.add(L.box(w, h, d), 'plastic', col, x + u * c + q * sn, yy, 0.18 - u * sn + q * c, 0, ry, 0, 1, 1, 1, { ao: 0.9 });
+      bit(0.48, 0.024, 0.27, [0.93, 0.93, 0.9], 0, 0.39, 0); bit(0.5, 0.2, 0.012, t, 0, 0.16, 0.172); bit(0.44, 0.03, 0.014, [0.93, 0.93, 0.9], 0, 0.2, 0.176); bit(0.05, 0.07, 0.016, [0.2, 0.2, 0.2], 0, 0.325, 0.182); bit(0.035, 0.035, 0.02, [0.2, 0.2, 0.2], 0.21, 0.045, 0.176);
+      for (const u of [-0.24, 0.24]) bit(0.05, 0.025, 0.3, [0.16, 0.16, 0.16], u, 0.008, 0);
     },
     // Surfboard or folded deckchair leaning against a wall.
     board(P, L, r, o) {
@@ -1247,7 +1315,7 @@
       const x = o.x || 0, lean = 0.2, cloth = o.tint;
       for (const s of [-1, 1]) P.add(L.box(0.03, 1.15, 0.025), 'wood', [0.85, 0.7, 0.5], x + s * 0.27, 0.575 * Math.cos(lean), 0.04 + 0.575 * Math.sin(lean), -lean, 0, 0, 1, 1, 1, { ao: 0.6, aoH: 0.6 });
       P.add(L.box(0.5, 0.9, 0.006), 'towelA', cloth, x, 0.62 * Math.cos(lean), 0.06 + 0.62 * Math.sin(lean), -lean, 0, 0, 1, 1, 1, { ao: 0.7, uv: [0.1, 0, 0.9, 1] });
-      for (const y of [0.12, 1.05]) P.add(L.box(0.56, 0.03, 0.025), 'wood', [0.8, 0.66, 0.46], x, y * Math.cos(lean), 0.05 + y * Math.sin(lean), -lean, 0, 0, 1, 1, 1, { ao: 0.7 });
+      for (const y of [0.12, 1.05]) P.add(L.box(0.56, 0.03, 0.025), 'wood', [0.8, 0.66, 0.46], x, y * Math.cos(lean), 0.055 + (1.15 - y) * Math.sin(lean), -lean, 0, 0, 1, 1, 1, { ao: 0.7 });
     },
     // Towel laid on the sand with a corner kicked over, flip-flops, a bottle.
     towel(P, L, r, o) {
@@ -1800,7 +1868,7 @@
         : theme === 'cinema' ? (x, y) => (world.floorAt ? world.floorAt(x, y) * M : 0) + 0.006
         : () => 0.006;
     const ctx = {
-      arena, P, L: library(THREE), space, placed: [], extra: [], log: [], mats, r: RH.rng(theme.length * 4099 + 17),
+      arena, P, L: library(THREE, world.kit), space, placed: [], extra: [], log: [], mats, r: RH.rng(theme.length * 4099 + 17),
       aoStrength: theme === 'roundhouse' ? 0.62 : 0.5, groundAt, inRoom, shoreAt, onFloor,
     };
     THEMES[theme](ctx, world);

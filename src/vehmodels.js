@@ -2266,6 +2266,36 @@
     body.add(new THREE.BoxGeometry(0.14, 0.05, 0.05), dark, 0.06, -0.07, 0.07);
     body.add(cylX(THREE, 0.009, 0.009, 0.16, 8), L.metal('#151515', 0.4, 0.8), 0.18, -0.07, 0.07);
     body.add(new THREE.CylinderGeometry(0.004, 0.004, 0.16, 6), L.flat(0x111111, 0.6), -0.12, 0.16, 0.06, 0.2, 0, 0);
+    // Close work: hatch seams and screws, a battery strap and its lead, a GPS puck, vents down the flanks, the second aerial,
+    // finned motors on clamped arms, feet, a perforated barrel jacket with a belt box, and wiring out along the arms.
+    const steel = L.metal('#9a9c9e', 0.35, 0.85), black = L.flat(0x141516, 0.7), gold = L.metal('#a8843c', 0.35, 0.8);
+    for (const s of [-1, 1]) {
+      body.add(new THREE.BoxGeometry(0.3, 0.004, 0.004), black, 0, 0.045, s * 0.1); body.add(new THREE.BoxGeometry(0.3, 0.012, 0.03), dark, 0, -0.02, s * 0.092);
+      for (const x of [-0.14, -0.05, 0.05, 0.14]) body.add(new THREE.CylinderGeometry(0.004, 0.004, 0.004, 8), steel, x, 0.056, s * 0.1005, Math.PI / 2, 0, 0);
+      for (let k = 0; k < 5; k++) body.add(new THREE.BoxGeometry(0.006, 0.03, 0.004), black, -0.05 + k * 0.014, 0.018, s * 0.1012, 0, 0, 0.35);
+      body.add(new THREE.BoxGeometry(0.016, 0.07, 0.004), black, 0.05, 0.1, s * 0.0765); body.add(new THREE.BoxGeometry(0.05, 0.02, 0.003), accent, 0.1, 0.02, s * 0.1015);
+    }
+    body.add(new THREE.BoxGeometry(0.018, 0.005, 0.16), black, 0.05, 0.1415, 0); body.add(new THREE.BoxGeometry(0.024, 0.007, 0.03), steel, 0.05, 0.1435, 0.03);
+    body.add(new THREE.CylinderGeometry(0.03, 0.034, 0.016, 20), black, -0.13, 0.078, -0.055); body.add(new THREE.CylinderGeometry(0.022, 0.022, 0.004, 18), shell, -0.13, 0.088, -0.055);
+    body.add(new THREE.CylinderGeometry(0.004, 0.004, 0.14, 6), black, -0.12, 0.15, -0.085, -0.35, 0, 0);
+    for (const s of [-1, 1]) body.add(new THREE.CylinderGeometry(0.007, 0.007, 0.03, 10), black, -0.12, 0.085, s * 0.07);
+    body.rod([-0.14, 0.11, 0.02], [-0.17, 0.066, 0.03], 0.004, L.flat(0xa02a1c, 0.6), 6); body.rod([-0.14, 0.11, -0.005], [-0.17, 0.066, 0.005], 0.004, black, 6);
+    for (let i = 0; i < 4; i++) {
+      const a = Math.PI / 4 + (i * Math.PI) / 2, c = Math.cos(a), s = Math.sin(a), x = c * DR.arm, z = s * DR.arm;
+      body.add(new THREE.BoxGeometry(0.05, 0.044, 0.046), dark, c * 0.15, 0.03, s * 0.15, 0, -a, 0);
+      for (const e of [-1, 1]) body.add(new THREE.CylinderGeometry(0.004, 0.004, 0.05, 8), steel, c * 0.15 - s * e * 0.014, 0.032, s * 0.15 + c * e * 0.014);
+      for (let k = 0; k < 14; k++) { const b = (k / 14) * Math.PI * 2; body.add(new THREE.BoxGeometry(0.004, 0.034, 0.003), steel, x + Math.cos(b) * 0.0335, DR.motorY - 0.008, z + Math.sin(b) * 0.0335, 0, -b, 0); }
+      body.add(new THREE.CylinderGeometry(0.036, 0.036, 0.007, 18), black, x, DR.motorY + 0.017, z); body.add(new THREE.CylinderGeometry(0.028, 0.034, 0.014, 18), black, x, DR.motorY - 0.04, z);
+      body.add(new THREE.CylinderGeometry(0.03, 0.03, 0.006, 18), gold, x, DR.motorY - 0.03, z);
+      body.rod([c * 0.17, 0.049, s * 0.17], [x * 0.92, 0.047, z * 0.92], 0.003, L.flat(0x7a2418, 0.6), 6);
+      for (const q of [0.45, 0.72]) body.add(new THREE.BoxGeometry(0.008, 0.038, 0.038), black, x * q, 0.032, z * q, 0, -a, 0);
+      body.add(new THREE.SphereGeometry(0.013, 10, 8), black, x * 0.62, -0.16, z * 0.62, 0, 0, 0, 1, 0.7, 1);
+      body.add(new THREE.BoxGeometry(0.03, 0.018, 0.026), dark, x * 0.55, -0.012, z * 0.55, 0, -a, 0);
+    }
+    body.add(cylX(THREE, 0.0145, 0.0145, 0.075, 14), black, 0.165, -0.07, 0.07); for (let k = 0; k < 4; k++) for (const e of [-1, 1]) body.add(new THREE.BoxGeometry(0.01, 0.007, 0.003), steel, 0.14 + k * 0.017, -0.07, 0.07 + e * 0.0138);
+    body.add(cylX(THREE, 0.013, 0.013, 0.02, 14), steel, 0.255, -0.07, 0.07); body.add(new THREE.BoxGeometry(0.075, 0.06, 0.04), L.flat(0x3d4a2a, 0.7), 0.03, -0.075, 0.115); body.add(new THREE.BoxGeometry(0.08, 0.008, 0.045), dark, 0.03, -0.042, 0.115);
+    for (let k = 0; k < 6; k++) body.add(cylX(THREE, 0.004, 0.004, 0.026, 6), gold, 0.075, -0.062 + k * 0.0005, 0.092 + k * 0.006, 0, Math.PI / 2, 0);
+    for (let i = 0; i < 3; i++) for (const e of [-1, 1]) body.add(new THREE.BoxGeometry(0.008, 0.03, 0.004), steel, -0.1 + i * 0.07, -0.062, -0.03 + e * 0.02);
     bake(body, root, null);
     // Gimbal camera at the nose.
     const gy = group(THREE, 'gimbalY', 0.2, -0.04, 0); root.add(gy);
@@ -2273,6 +2303,9 @@
     const cam = new Part(kit);
     cam.add(new THREE.SphereGeometry(0.045, 16, 12), shell, 0, 0, 0);
     cam.add(cylX(THREE, 0.024, 0.024, 0.03, 14), L.lens(0x0a1420), 0.035, 0, 0);
+    cam.add(new THREE.TorusGeometry(0.0255, 0.004, 8, 24), dark, 0.049, 0, 0, 0, Math.PI / 2, 0);
+    cam.add(cylX(THREE, 0.008, 0.008, 0.012, 12), L.lens(0x301014), 0.037, 0.027, 0.012); cam.add(cylX(THREE, 0.006, 0.006, 0.012, 12), L.lens(0x101a30), 0.038, 0.026, -0.012);
+    for (const s of [-1, 1]) { cam.add(new THREE.CylinderGeometry(0.017, 0.017, 0.008, 16), dark, 0, 0, s * 0.046, Math.PI / 2, 0, 0); cam.add(new THREE.BoxGeometry(0.014, 0.05, 0.006), dark, 0, 0.025, s * 0.052); }
     bake(cam, gp, null);
     gp.add(empty('camera', 0.06, 0, 0));
     gy.add(new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.04, 8), dark));
@@ -2284,12 +2317,16 @@
       const gp2 = new Part(kit);
       gp2.add(new THREE.CylinderGeometry(0.018, 0.018, 0.06, 10), L.flat(0x3d4a2a, 0.7), 0, 0, 0);
       gp2.add(new THREE.ConeGeometry(0.018, 0.02, 10), L.flat(0x2a2a26, 0.6), 0, -0.04, 0, Math.PI, 0, 0);
+      gp2.add(new THREE.CylinderGeometry(0.0186, 0.0186, 0.006, 14), L.flat(0xc9a02c, 0.6), 0, -0.018, 0); gp2.add(new THREE.CylinderGeometry(0.0186, 0.0186, 0.004, 14), L.flat(0x1c1d18, 0.6), 0, 0.02, 0);
+      for (const s of [0, 1]) gp2.add(new THREE.BoxGeometry(0.036, 0.018, 0.002), L.flat(0x1c1d18, 0.6), 0, 0.036, 0, 0, s * Math.PI / 2, 0);
       bake(gp2, g, null);
       root.add(g);
     }
     // Props: blades when slow, a soft disc when spinning.
     const blades = new Part(kit);
     for (const s of [0, Math.PI]) blades.add(new THREE.BoxGeometry(DR.prop, 0.004, 0.028), L.flat(0x161616, 0.5), Math.cos(s) * DR.prop / 2, 0, Math.sin(s) * DR.prop / 2, 0, -s, 0.08);
+    for (const s of [0, Math.PI]) { blades.add(new THREE.BoxGeometry(0.03, 0.0046, 0.0286), accent, Math.cos(s) * DR.prop * 0.9, 0, 0, 0, -s, 0.08); blades.add(new THREE.BoxGeometry(0.05, 0.007, 0.02), L.flat(0x161616, 0.5), Math.cos(s) * 0.03, 0, 0); }
+    blades.add(new THREE.SphereGeometry(0.014, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), accent, 0, 0.002, 0);
     const discTex = L.tex('vm-propdisc-d', 128, 128, (g, r, n) => paintPropDisc(g, r, 128));
     for (let i = 0; i < 4; i++) {
       const a = Math.PI / 4 + (i * Math.PI) / 2;

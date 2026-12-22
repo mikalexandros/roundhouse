@@ -335,6 +335,28 @@
       }, true);
     },
     // Silver driftwood boards for the pier, fence and boats left bare.
+    // Diamond mesh for a net, see-through between the twine.
+    net() {
+      const c = canvas(128, 128), g = c.getContext('2d');
+      g.strokeStyle = '#6d8272'; g.lineWidth = 6; g.lineCap = 'round';
+      for (let k = -4; k <= 8; k++) { g.beginPath(); g.moveTo(k * 32, 0); g.lineTo(k * 32 + 128, 128); g.moveTo(k * 32, 0); g.lineTo(k * 32 - 128, 128); g.stroke(); }
+      g.fillStyle = '#8a9c84'; for (let y = 0; y <= 8; y++) for (let x = 0; x <= 8; x++) if ((x + y) % 2 === 0) { g.beginPath(); g.arc(x * 16, y * 16, 5, 0, TAU); g.fill(); }
+      return { map: c };
+    },
+    // Flat painted sheet for drums: sun-faded, blistered, rust running from the hoops.
+    sheetmetal(seed, paint) {
+      const W = 256, c = canvas(W, W), g = c.getContext('2d'), r = RH.rng(seed);
+      g.fillStyle = '#' + paint.toString(16).padStart(6, '0'); g.fillRect(0, 0, W, W);
+      for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '235,228,205' : '30,34,34'},${0.03 + r() * 0.06})`; g.beginPath(); g.ellipse(r() * W, r() * W, 10 + r() * 40, 6 + r() * 26, r() * 3, 0, TAU); g.fill(); }
+      const rust = (x, y, q) => { g.fillStyle = `rgba(${96 + r() * 40},${50 + r() * 22},28,${0.55 + r() * 0.35})`; g.beginPath(); for (let k = 0; k < 9; k++) { const a = (k / 9) * TAU, d = q * (0.5 + r() * 0.7); g.lineTo(x + Math.cos(a) * d * 1.3, y + Math.sin(a) * d); } g.closePath(); g.fill(); };
+      for (const y of [4, 86, 170, 250]) for (let i = 0; i < 26; i++) {
+        const x = r() * W, l = 8 + r() * 44, gr = g.createLinearGradient(0, y, 0, y + l);
+        gr.addColorStop(0, 'rgba(112,58,30,.55)'); gr.addColorStop(1, 'rgba(112,58,30,0)'); g.fillStyle = gr; g.fillRect(x, y, 1 + r() * 4, l);
+        rust(x, y + (r() - 0.5) * 9, 2 + r() * 6);
+      }
+      for (let i = 0; i < 22; i++) rust(r() * W, r() * W, 1 + r() * 7);
+      return { map: c };
+    },
     drift(seed) {
       const nz = makeNoise(seed), W = 512, H = 512;
       return pixels(W, H, (x, y, o) => {
@@ -1716,6 +1738,14 @@
       // Units along the wall (local z runs along the wall here; w is the depth).
       put(box(w, H - 0.06, d), cab, 0, (H - 0.06) / 2, 0);
       put(box(w + 0.04, 0.05, d + 0.02), this.col(0xb8b4a4, 0.5), 0, H - 0.025, 0);
+      // Doors and drawers on the room side, with their knobs; a dark toe space below.
+      const run = d - 0.66, nd = Math.max(2, Math.round(run / 0.5)), dw = run / nd;
+      put(box(0.02, 0.08, run), Mt.dark, w / 2 + 0.001, 0.05, -0.33);
+      for (let i = 0; i < nd; i++) {
+        const z = -d / 2 + (i + 0.5) * dw;
+        put(box(0.022, H * 0.56, dw - 0.03), cab, w / 2 + 0.01, H * 0.4, z, 0, (i === 1 ? 0.12 : 0)); put(box(0.022, H * 0.15, dw - 0.03), cab, w / 2 + 0.01, H * 0.8, z);
+        for (const [y, zz] of [[H * 0.58, z + dw * 0.36], [H * 0.8, z]]) put(new THREE.SphereGeometry(0.014, 10, 8), Mt.chrome, w / 2 + 0.034, y, zz);
+      }
       // Sink under the window, a dripping tap gone dry.
       put(box(w * 0.7, 0.04, 0.6), Mt.enamel, 0.02, H + 0.005, -d * 0.12);
       put(new THREE.CylinderGeometry(0.015, 0.015, 0.25, 8), Mt.chrome, -w * 0.38, H + 0.12, -d * 0.12);
@@ -2364,11 +2394,13 @@
       const THREE = this.THREE, B = this.B, G = this.G, Mt = this.M;
       const box = (a, b, c) => new THREE.BoxGeometry(a, b, c);
       let n = 0;
+      const S = RH.stock(this.kit);
       for (const d of this.arena.decor) {
         const r = RH.rng(101 + n++);
         const flip = !!d.flip;
         B.at(d.x * M, d.y * M, -(d.a || 0));
-        const put = this.placer(B, flip);
+        const put = this.placer(B, flip), PB = { add: put }; // PB: the same, for the shared parts in stock.js
+        const rod = (m, a, b, R) => S.pipe(PB, m, a, b, R, { flange: false });
         switch (d.kind) {
           case 'sandfan': {
             const t = this.tex('fan' + (n % 3), () => fanCanvas(n % 3 + 2), false);
@@ -2383,17 +2415,25 @@
             break;
           }
           case 'bucket': {
-            put(new THREE.CylinderGeometry(0.11, 0.08, 0.17, 14, 1, true), this.col(0xb8604c, 0.7, 0, { side: THREE.DoubleSide }), 0, 0.08, 0, 0, 0, 1.45);
-            put(new THREE.TorusGeometry(0.1, 0.006, 4, 12, Math.PI), Mt.iron, 0.08, 0.1, 0, 0, 0, 1.45);
-            put(box(0.04, 0.45, 0.012), this.col(0x5f7f8e, 0.7), 0.4, 0.2, 0.15, 0.35, 0, -0.35);
-            put(box(0.13, 0.15, 0.012), this.col(0x5f7f8e, 0.7), 0.47, 0.03, 0.12, 0.35, 0, -0.35);
+            const red = this.col(0xb8604c, 0.7, 0, { side: THREE.DoubleSide }), blue = this.col(0x5f7f8e, 0.7);
+            put(S.turn([[0.078, 0], [0.085, 0.012], [0.105, 0.155], [0.118, 0.16], [0.118, 0.172], [0.108, 0.176], [0.1, 0.168], [0.076, 0.012], [0, 0.01]], 20), red, 0.09, 0.085, 0, 0, 0, 1.45);
+            put(new THREE.TorusGeometry(0.108, 0.006, 6, 16, Math.PI), Mt.iron, -0.07, 0.11, 0, 0, Math.PI / 2 - 0.4, 0);
+            rod(blue, [0.33, 0.42, 0.2], [0.44, 0.13, 0.14], 0.013); rod(blue, [0.28, 0.435, 0.2], [0.39, 0.41, 0.2], 0.012);
+            put(box(0.12, 0.15, 0.012), blue, 0.465, 0.06, 0.125, 0.35, 0, 0.35);
+            // A sandcastle's worth of sand still in it, and a shell.
+            put(new THREE.ConeGeometry(0.13, 0.05, 14), Mt.sand, -0.12, 0.02, 0.02); put(new THREE.SphereGeometry(0.03, 8, 6), Mt.crockery, 0.2, 0.015, -0.16, 0, 0, 0, 1.3, 0.5, 1);
             break;
           }
           case 'radio': {
-            put(box(0.26, 0.17, 0.08), this.col(0x9a8a6a, 0.6), 0, 0.98, 0);
-            put(box(0.18, 0.1, 0.005), this.col(0x5a5040, 0.8), -0.02, 0.98, 0.042);
-            put(new THREE.TorusGeometry(0.08, 0.008, 4, 10, Math.PI), Mt.chrome, 0, 1.07, 0);
-            put(new THREE.CylinderGeometry(0.003, 0.003, 0.5, 4), Mt.chrome, 0.1, 1.27, 0, 0, 0, -0.3);
+            const shell = this.col(0x9a8a6a, 0.6), dark = this.col(0x5a5040, 0.8);
+            put(box(0.26, 0.17, 0.08), shell, 0, 0.98, 0);
+            put(box(0.15, 0.115, 0.006), dark, -0.045, 0.975, 0.041);
+            for (let k = 0; k < 7; k++) put(box(0.145, 0.006, 0.006), Mt.chrome, -0.045, 0.93 + k * 0.015, 0.0455);
+            for (const s of [-1, 1]) put(box(0.265, 0.008, 0.085), Mt.chrome, 0, 0.98 + s * 0.08, 0);
+            put(box(0.06, 0.03, 0.004), Mt.enamel, 0.08, 1.02, 0.042); put(box(0.003, 0.024, 0.003), this.col(0xb03020, 0.6), 0.088, 1.02, 0.0445);
+            for (const [x, y, R] of [[0.065, 0.955, 0.018], [0.1, 0.955, 0.012]]) put(new THREE.CylinderGeometry(R, R * 1.1, 0.018, 14), Mt.chrome, x, y, 0.05, Math.PI / 2);
+            put(new THREE.TorusGeometry(0.1, 0.007, 6, 16, Math.PI), this.col(0x4a3426, 0.7), 0, 1.065, 0, 0, 0, 0, 1, 0.55, 1);
+            put(new THREE.CylinderGeometry(0.0022, 0.0035, 0.5, 6), Mt.chrome, 0.17, 1.3, 0, 0, 0, -0.3); put(new THREE.SphereGeometry(0.006, 6, 5), Mt.chrome, 0.244, 1.54, 0);
             break;
           }
           case 'deckchair': {
@@ -2415,20 +2455,47 @@
             break;
           }
           case 'umbrella': {
-            const pole = new THREE.CylinderGeometry(0.018, 0.018, 2.2, 6);
+            const ribs = (R, H, x, y, rz) => {
+              // Eight panels sagging between their ribs, a scalloped valance, a finial.
+              const g = new THREE.ConeGeometry(R, H, 32, 5, true), p = g.attributes.position;
+              for (let i = 0; i < p.count; i++) {
+                const X = p.getX(i), Z = p.getZ(i), q = Math.hypot(X, Z) / R, a = Math.atan2(Z, X), k = Math.abs(Math.sin(a * 4));
+                p.setXYZ(i, X * (1 - k * 0.035 * q), p.getY(i) + Math.sin(q * Math.PI) * 0.07 - k * q * 0.05, Z * (1 - k * 0.035 * q));
+              }
+              g.computeVertexNormals();
+              put(g, Mt.canvasBlue, x, y, 0, 0, 0, rz);
+              const c = Math.cos(rz), s = Math.sin(rz), at = (X, Y, Z) => [x + X * c - Y * s, y + X * s + Y * c, Z];
+              for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU, X = Math.cos(a) * R, Z = Math.sin(a) * R; rod(Mt.chrome, at(0, H / 2 - 0.03, 0), at(X * 0.55, 0.03, Z * 0.55), 0.005); rod(Mt.chrome, at(X * 0.55, 0.03, Z * 0.55), at(X, -H / 2, Z), 0.005); rod(Mt.chrome, at(0, -H * 0.55, 0), at(X * 0.5, 0.02, Z * 0.5), 0.004); put(new THREE.SphereGeometry(0.012, 8, 6), Mt.white, ...at(X, -H / 2, Z)); }
+              put(new THREE.SphereGeometry(0.028, 10, 8), Mt.white, ...at(0, H / 2 + 0.02, 0));
+            };
+            const pole = new THREE.CylinderGeometry(0.018, 0.018, 2.2, 12);
             if (d.open) {
               // Half open, blown over onto its canopy.
               put(pole, Mt.chrome, 0, 0.55, 0, 0, 0, 1.1);
-              put(new THREE.ConeGeometry(0.95, 0.4, 8, 1, true), Mt.canvasBlue, -0.95, 0.5, 0, 0, 0, 1.1 + Math.PI / 2 - 0.3);
+              ribs(0.95, 0.4, -0.95, 0.98, 1.1);
             } else {
               put(pole, Mt.chrome, 0, 0.03, 0, 0, 0, Math.PI / 2);
-              put(new THREE.CylinderGeometry(0.06, 0.13, 1.1, 8), Mt.canvasBlue, 0.45, 0.11, 0, 0, 0, Math.PI / 2);
+              // Furled: folds gathered round the pole and tied.
+              const g = new THREE.CylinderGeometry(0.05, 0.14, 1.1, 32, 6, true), p = g.attributes.position;
+              for (let i = 0; i < p.count; i++) { const X = p.getX(i), Z = p.getZ(i), a = Math.atan2(Z, X), k = 1 + 0.24 * Math.sin(a * 8) - 0.35 * Math.exp(-Math.pow((p.getY(i) - 0.05) / 0.12, 2)); p.setX(i, X * k); p.setZ(i, Z * k); }
+              g.computeVertexNormals();
+              put(g, Mt.canvasBlue, 0.45, 0.12, 0, 0, 0, Math.PI / 2);
+              put(new THREE.TorusGeometry(0.075, 0.008, 6, 16), Mt.rope, 0.4, 0.12, 0, 0, Math.PI / 2);
             }
             break;
           }
           case 'shoes': {
-            const m = d.kind2 === 'sandals' ? this.col(0x6a4a36, 0.8) : this.col(0x3e3a36, 0.6);
-            for (const s of [-1, 1]) put(new THREE.CapsuleGeometry(0.045, 0.16, 3, 8), m, s * 0.06, 0.045, s * 0.02, Math.PI / 2, 0, 0, 1, 1, 0.7);
+            const sandal = d.kind2 === 'sandals', m = sandal ? this.col(0x6a4a36, 0.8) : this.col(0x3e3a36, 0.6), sole = this.col(sandal ? 0xb89a6c : 0x1c1a18, 0.9);
+            for (const s of [-1, 1]) {
+              const x = s * 0.06, z = s * 0.02;
+              put(new THREE.CapsuleGeometry(0.042, 0.17, 4, 12), sole, x, 0.012, z, Math.PI / 2, 0, 0, 1.05, 1.02, 0.28);
+              if (sandal) { put(new THREE.TorusGeometry(0.036, 0.009, 6, 12, Math.PI), m, x, 0.018, z + 0.055, 0, 0, 0, 1, 0.9, 2.4); put(new THREE.TorusGeometry(0.036, 0.007, 6, 12, Math.PI), m, x, 0.018, z - 0.05, 0.4, 0, 0, 1, 1.2, 1.4); }
+              else {
+                put(new THREE.SphereGeometry(0.045, 14, 10), m, x, 0.03, z + 0.06, 0, 0, 0, 1, 0.8, 1.5);
+                put(S.turn([[0.044, 0], [0.043, 0.035], [0.036, 0.06], [0.041, 0.066], [0.035, 0.067], [0.03, 0.02], [0, 0.018]], 16), m, x, 0.02, z - 0.045, 0, 0, 0, 1, 1, 1.35);
+                for (let k = 0; k < 3; k++) put(box(0.04, 0.004, 0.006), this.col(0x9c9484, 0.9), x, 0.066 - k * 0.004, z + 0.02 + k * 0.014, 0.3);
+              }
+            }
             break;
           }
           case 'bicycle': {
@@ -2443,8 +2510,25 @@
             add(new THREE.CylinderGeometry(0.016, 0.016, 0.6, 6), frame, -0.3, 0.5, 0, 0, 0, -0.5);
             add(new THREE.CylinderGeometry(0.016, 0.016, 0.62, 6), frame, 0.42, 0.55, 0, 0, 0, 0.35);
             add(new THREE.CylinderGeometry(0.014, 0.014, 0.5, 6), frame, 0.5, 0.9, 0, Math.PI / 2, 0, 0);
-            add(box(0.22, 0.05, 0.1), Mt.black, -0.15, 0.82, 0);
-            add(box(0.28, 0.2, 0.28), this.col(0xb59e76, 1), 0.68, 0.72, 0);
+            // Sprung saddle, spokes, hubs, chainset with pedals, mudguards, a lamp, grips and a wicker basket.
+            const sad = new THREE.SphereGeometry(0.11, 14, 10); sad.scale(1.15, 0.3, 0.62); add(sad, Mt.black, -0.17, 0.83, 0);
+            add(new THREE.CylinderGeometry(0.018, 0.018, 0.05, 8), Mt.chrome, -0.2, 0.79, 0);
+            for (const [wx, ry] of [[-0.52, 0], [0.52, 0.4]]) {
+              for (let k = 0; k < 8; k++) add(new THREE.CylinderGeometry(0.0022, 0.0022, 0.62, 3), Mt.chrome, wx, 0.34, 0, 0, ry, (k * Math.PI) / 8);
+              add(new THREE.CylinderGeometry(0.022, 0.022, 0.07, 10), Mt.chrome, wx, 0.34, 0, Math.PI / 2, 0, -ry);
+              add(new THREE.TorusGeometry(0.315, 0.009, 6, 28), Mt.chrome, wx, 0.34, 0, 0, ry, 0);
+              add(new THREE.TorusGeometry(0.365, 0.011, 5, 16, Math.PI * 0.8), frame, wx, 0.34, 0, 0, ry, Math.PI * 0.18);
+            }
+            add(new THREE.TorusGeometry(0.075, 0.008, 6, 20), Mt.chrome, -0.13, 0.3, 0.03);
+            add(new THREE.CylinderGeometry(0.008, 0.008, 0.34, 6), Mt.chrome, -0.13, 0.3, 0.045, 0, 0, 0.7);
+            for (const e of [-1, 1]) add(box(0.075, 0.02, 0.07), Mt.black, -0.13 - e * 0.11, 0.3 + e * 0.13, 0.05 + e * 0.02);
+            add(new THREE.CylinderGeometry(0.0045, 0.0045, 0.4, 4), Mt.rust, -0.32, 0.375, 0.03, 0, 0, Math.PI / 2 - 0.1); add(new THREE.CylinderGeometry(0.0045, 0.0045, 0.4, 4), Mt.rust, -0.32, 0.265, 0.03, 0, 0, Math.PI / 2 + 0.1);
+            for (const e of [-1, 1]) add(new THREE.CylinderGeometry(0.02, 0.02, 0.1, 10), Mt.black, 0.5, 0.9, e * 0.21, Math.PI / 2, 0, 0);
+            add(new THREE.CylinderGeometry(0.04, 0.025, 0.07, 14), Mt.chrome, 0.56, 0.55, 0, 0, 0, -Math.PI / 2);
+            const wicker = this.col(0xb59e76, 1);
+            for (let k = 0; k < 6; k++) { add(box(0.29, 0.016, 0.012), wicker, 0.68, 0.64 + k * 0.034, 0.14); add(box(0.29, 0.016, 0.012), wicker, 0.68, 0.64 + k * 0.034, -0.14); add(box(0.012, 0.016, 0.29), wicker, 0.54, 0.64 + k * 0.034, 0); add(box(0.012, 0.016, 0.29), wicker, 0.82, 0.64 + k * 0.034, 0); }
+            for (let k = 0; k < 5; k++) for (const e of [-1, 1]) { add(new THREE.CylinderGeometry(0.006, 0.006, 0.2, 5), wicker, 0.56 + k * 0.06, 0.725, e * 0.14); add(new THREE.CylinderGeometry(0.006, 0.006, 0.2, 5), wicker, 0.68 + e * 0.14, 0.725, -0.12 + k * 0.06); }
+            add(box(0.27, 0.012, 0.27), wicker, 0.68, 0.63, 0);
             g.rotation.set(lean, 0, 0);
             g.updateMatrixWorld(true);
             g.traverse((m) => { if (!m.isMesh) return; const p = new THREE.Vector3().setFromMatrixPosition(m.matrixWorld), e = new THREE.Euler().setFromRotationMatrix(m.matrixWorld); put(m.geometry, m.material, p.x, p.y, p.z + 0.3, e.x, e.y, e.z); });
@@ -2470,41 +2554,84 @@
           }
           case 'curtain': this.blowingCurtain(d); break;
           case 'telescope': {
-            for (let i = 0; i < 3; i++) put(new THREE.CylinderGeometry(0.012, 0.012, 1.3, 5), Mt.drift, Math.cos(i * 2.1) * 0.2, 0.62, Math.sin(i * 2.1) * 0.2, Math.sin(i * 2.1) * 0.3, 0, -Math.cos(i * 2.1) * 0.3);
-            put(new THREE.CylinderGeometry(0.04, 0.055, 0.9, 12), Mt.chrome, 0.15, 1.32, 0, 0, 0, Math.PI / 2 + 0.12);
+            for (let i = 0; i < 3; i++) {
+              const c = Math.cos(i * 2.1), s = Math.sin(i * 2.1);
+              put(new THREE.CylinderGeometry(0.014, 0.011, 1.3, 8), Mt.drift, c * 0.2, 0.62, s * 0.2, -s * 0.3, 0, c * 0.3);
+              rod(Mt.iron, [c * 0.21, 0.6, s * 0.21], [0, 0.6, 0], 0.005);
+              put(new THREE.CylinderGeometry(0.018, 0.018, 0.03, 10), Mt.chrome, c * 0.2, 0.66, s * 0.2, -s * 0.3, 0, c * 0.3);
+            }
+            put(new THREE.CylinderGeometry(0.045, 0.055, 0.05, 14), Mt.black, 0, 1.24, 0); put(box(0.04, 0.08, 0.07), Mt.iron, 0, 1.29, 0);
+            // Tube in its draws: dew cap, brass rings, focuser and eyepiece, a finder on top.
+            const g = S.turn([[0, -0.52], [0.016, -0.52], [0.02, -0.5], [0.02, -0.46], [0.028, -0.455], [0.028, -0.34], [0.041, -0.335], [0.044, -0.32], [0.041, -0.3], [0.045, 0.25], [0.052, 0.26], [0.052, 0.28], [0.058, 0.29], [0.058, 0.45], [0.05, 0.452], [0.048, 0.4], [0, 0.4]], 22);
+            put(g, Mt.white, 0.15, 1.34, 0, 0, 0, -Math.PI / 2 + 0.12);
+            const brass = this.col(0xa8843c, 0.35, 0.7), cz = Math.cos(0.12), sz = Math.sin(0.12), at = (u, v) => [0.15 + u * cz - v * sz, 1.34 + u * sz + v * cz, 0];
+            for (const u of [-0.32, 0.0, 0.27]) put(new THREE.CylinderGeometry(0.0535, 0.0535, 0.018, 20), brass, ...at(u, 0), 0, 0, -Math.PI / 2 + 0.12);
+            rod(Mt.black, at(-0.22, 0.075), at(0.02, 0.075), 0.012); for (const u of [-0.18, -0.02]) put(box(0.01, 0.035, 0.012), brass, ...at(u, 0.055));
+            put(new THREE.CylinderGeometry(0.014, 0.014, 0.12, 12), brass, ...at(-0.37, -0.035), Math.PI / 2);
             break;
           }
           case 'teddy': {
-            const fur = this.col(0x9a7a5a, 1);
-            put(new THREE.SphereGeometry(0.11, 10, 8), fur, 0, 0.09, 0, 0, 0, 0, 1.2, 0.8, 1);
-            put(new THREE.SphereGeometry(0.08, 10, 8), fur, 0.17, 0.08, 0);
-            for (const s of [-1, 1]) put(new THREE.SphereGeometry(0.035, 6, 5), fur, 0.2, 0.13, s * 0.06);
-            for (const s of [-1, 1]) put(new THREE.CapsuleGeometry(0.035, 0.08, 3, 6), fur, -0.1, 0.04, s * 0.1, Math.PI / 2, 0, 0.4);
+            const fur = this.col(0x9a7a5a, 1), pale = this.col(0xc4a884, 1), ball = (R, m, x, y, z, a, b, c) => put(new THREE.SphereGeometry(R, 14, 10), m, x, y, z, 0, 0, 0, a, b, c);
+            ball(0.11, fur, 0, 0.09, 0, 1.2, 0.8, 1); ball(0.075, pale, 0.02, 0.135, 0, 1.1, 0.5, 0.8);
+            ball(0.08, fur, 0.17, 0.09, 0); ball(0.036, pale, 0.19, 0.155, 0, 1, 0.8, 1);
+            put(new THREE.SphereGeometry(0.012, 8, 6), Mt.black, 0.185, 0.186, 0); for (const s of [-1, 1]) put(new THREE.SphereGeometry(0.009, 8, 6), Mt.black, 0.21, 0.162, s * 0.034);
+            for (const s of [-1, 1]) {
+              ball(0.034, fur, 0.225, 0.1, s * 0.066, 1, 1.0, 0.7); ball(0.022, pale, 0.226, 0.115, s * 0.068, 1, 1, 0.7);
+              put(new THREE.CapsuleGeometry(0.035, 0.09, 4, 10), fur, -0.13, 0.05, s * 0.08, Math.PI / 2, 0, s * 1.2); ball(0.034, pale, -0.2, 0.06, s * 0.1, 0.5, 1, 1);
+              put(new THREE.CapsuleGeometry(0.029, 0.09, 4, 10), fur, 0.07, 0.07, s * 0.13, Math.PI / 2, 0, s * -0.5);
+            }
+            // A ribbon round the neck and a patch where a seam went.
+            put(new THREE.TorusGeometry(0.062, 0.01, 6, 18), this.col(0x9a3a34, 0.8), 0.1, 0.09, 0, 0, Math.PI / 2); put(box(0.045, 0.006, 0.04), this.col(0x5f7f8e, 0.95), -0.05, 0.172, 0.03, 0, 0.3, 0.1);
             break;
           }
           case 'barbecue': {
-            put(new THREE.SphereGeometry(0.3, 14, 8, 0, TAU, Math.PI / 2, Math.PI / 2), Mt.rust, 0, 0.75, 0);
-            put(new THREE.CylinderGeometry(0.3, 0.3, 0.02, 14), Mt.iron, 0, 0.75, 0);
-            for (let i = 0; i < 3; i++) put(new THREE.CylinderGeometry(0.015, 0.015, 0.75, 5), Mt.rust, Math.cos(i * 2.1) * 0.2, 0.37, Math.sin(i * 2.1) * 0.2, Math.sin(i * 2.1) * 0.25, 0, -Math.cos(i * 2.1) * 0.25);
-            put(new THREE.SphereGeometry(0.3, 14, 8, 0, TAU, 0, Math.PI / 2), Mt.rust, 0.5, 0.15, 0.2, 1.9, 0, 0.3);
+            // Kettle: rolled rim, ash catcher, wire shelf, one wheel gone; the grill with its bars, the lid blown off.
+            const pot = S.turn([[0, 0], [0.1, 0.012], [0.2, 0.065], [0.27, 0.15], [0.3, 0.27], [0.312, 0.275], [0.312, 0.29], [0.298, 0.29], [0.26, 0.15], [0.18, 0.07], [0, 0.03]], 28);
+            put(pot, Mt.rust, 0, 0.5, 0); put(new THREE.CylinderGeometry(0.27, 0.24, 0.03, 20), Mt.ash, 0, 0.68, 0);
+            for (let k = 0; k < 9; k++) put(S.lump(k), k % 3 ? Mt.ash : Mt.soot, Math.cos(k * 2.4) * 0.03 * k * 0.8, 0.705, Math.sin(k * 2.4) * 0.03 * k * 0.8, k, k, 0, 0.032, 0.026, 0.032);
+            for (let k = -7; k <= 7; k++) { const u = k * 0.037, l = Math.sqrt(0.0841 - u * u); rod(Mt.iron, [u, 0.775, -l], [u, 0.775, l], 0.0035); }
+            put(new THREE.TorusGeometry(0.29, 0.006, 6, 32), Mt.iron, 0, 0.775, 0, Math.PI / 2);
+            for (let i = 0; i < 3; i++) { const c = Math.cos(i * 2.1), s = Math.sin(i * 2.1); rod(Mt.rust, [c * 0.17, 0.56, s * 0.17], [c * 0.33, 0.01, s * 0.33], 0.013); rod(Mt.iron, [c * 0.29, 0.16, s * 0.29], [Math.cos(i * 2.1 + 2.1) * 0.29, 0.16, Math.sin(i * 2.1 + 2.1) * 0.29], 0.006); }
+            put(S.turn([[0.075, -0.03], [0.09, -0.03], [0.09, 0.03], [0.075, 0.03]], 18), Mt.black, 0.33, 0.09, 0.03, Math.PI / 2);
+            put(new THREE.CylinderGeometry(0.1, 0.09, 0.02, 18), Mt.iron, 0, 0.4, 0);
+            for (const s of [-1, 1]) { put(new THREE.TorusGeometry(0.05, 0.007, 6, 12, Math.PI), Mt.iron, s * 0.31, 0.72, 0, Math.PI / 2, 0, -s * Math.PI / 2); }
+            put(S.turn([[0.31, 0], [0.312, 0.02], [0.285, 0.11], [0.2, 0.19], [0.1, 0.225], [0, 0.235]], 28), Mt.rust, 0.56, 0.16, 0.24, 1.9 - Math.PI / 2, 0, 0.3);
             break;
           }
           case 'lobsterpots': {
+            // D-shaped creels: a slatted floor, bent hoops, laths along them, netted ends with the funnel, a rope and float.
+            const hoop = new THREE.TorusGeometry(0.25, 0.011, 6, 18, Math.PI), twine = this.col(0x5c7466, 1);
             for (let i = 0; i < 4; i++) {
-              const y = i < 3 ? 0.18 : 0.52, x = i < 3 ? (i - 1) * 0.65 : 0.3;
-              put(new THREE.CylinderGeometry(0.25, 0.25, 0.6, 10, 1, true, 0, Math.PI), this.col(0x6a6a5a, 1, 0, { side: THREE.DoubleSide, wireframe: false }), x, y, 0, Math.PI / 2, (r() - 0.5) * 0.3, 0);
-              put(box(0.6, 0.02, 0.55), Mt.wet, x, y - 0.17, 0, 0, (r() - 0.5) * 0.3, 0);
+              const y = i < 3 ? 0.02 : 0.31, x = i < 3 ? (i - 1) * 0.65 : 0.3, ry = (r() - 0.5) * 0.3, c = Math.cos(ry), s = Math.sin(ry);
+              const at = (u, h, v) => [x + v * s + u * c, y + h, -u * s + v * c];
+              for (const u of [-0.2, -0.07, 0.07, 0.2]) put(box(0.06, 0.018, 0.6), Mt.wet, ...at(u, 0.01, 0), 0, ry);
+              for (const v of [-0.27, 0, 0.27]) { put(box(0.52, 0.026, 0.035), Mt.wet, ...at(0, 0.03, v), 0, ry); put(hoop, Mt.drift, ...at(0, 0.04, v), 0, ry); }
+              for (let k = 0; k <= 8; k++) { const a = (k / 8) * Math.PI; rod(Mt.drift, at(Math.cos(a) * 0.255, 0.04 + Math.sin(a) * 0.255, -0.3), at(Math.cos(a) * 0.255, 0.04 + Math.sin(a) * 0.255, 0.3), 0.009); }
+              // Netting, over the hoops and across the ends.
+              for (let k = 0; k < 9; k++) { const v = -0.27 + (k * 0.54) / 8; put(new THREE.TorusGeometry(0.262, 0.003, 3, 14, Math.PI), twine, ...at(0, 0.04, v), 0, ry); }
+              for (const e of [-1, 1]) { for (let k = 1; k < 6; k++) { const a = (k / 6) * Math.PI; rod(twine, at(0, 0.13, e * 0.18), at(Math.cos(a) * 0.25, 0.04 + Math.sin(a) * 0.25, e * 0.27), 0.003); } for (const q of [0.08, 0.15, 0.2]) put(new THREE.TorusGeometry(q, 0.003, 3, 14), twine, ...at(0, 0.13, e * (0.18 + q * 0.3)), 0, ry, 0, 1, 0.75, 1); }
             }
+            for (let k = 0; k < 3; k++) put(new THREE.TorusGeometry(0.17 - k * 0.02, 0.012, 6, 22), Mt.rope, -0.95, 0.015 + k * 0.02, 0.35, Math.PI / 2, 0, 0);
+            put(new THREE.SphereGeometry(0.1, 16, 12), this.col(0xc0603a, 0.55), -0.7, 0.1, 0.45); put(new THREE.TorusGeometry(0.1, 0.008, 6, 20), Mt.white, -0.7, 0.1, 0.45, 0.4);
             break;
           }
           case 'net': {
-            const g = new THREE.PlaneGeometry(2.2, 1.4, 10, 6);
-            const p = g.attributes.position;
-            for (let i = 0; i < p.count; i++) p.setZ(i, Math.abs(Math.sin(p.getX(i) * 3 + p.getY(i) * 2)) * 0.18);
+            const g = new THREE.PlaneGeometry(2.2, 1.4, 26, 18);
+            const p = g.attributes.position, uv = g.attributes.uv, lift = (x, y) => Math.abs(Math.sin(x * 3 + y * 2)) * 0.16 + Math.abs(Math.sin(x * 7.3 - y * 5.1)) * 0.05;
+            for (let i = 0; i < p.count; i++) {
+              const x = p.getX(i), y = p.getY(i), e = Math.max(Math.abs(x) / 1.1, Math.abs(y) / 0.7);
+              p.setXYZ(i, x * (1 + Math.sin(y * 6) * 0.05), y * (1 + Math.sin(x * 5) * 0.1), lift(x, y) * (1.15 - e * e * 0.8));
+              uv.setXY(i, uv.getX(i) * 11, uv.getY(i) * 7);
+            }
             g.computeVertexNormals();
-            put(g, this.col(0x5a6a5e, 1, 0, { side: THREE.DoubleSide }), 0, 0.03, 0, -Math.PI / 2, 0, 0);
-            put(new THREE.SphereGeometry(0.1, 8, 6), this.col(0xb87a4a, 0.7), 0.7, 0.1, 0.3);
-            put(new THREE.SphereGeometry(0.1, 8, 6), this.col(0xb87a4a, 0.7), -0.5, 0.1, -0.4);
+            // Knotted mesh you can see the sand through, doubled over where it was dropped, corks along the head rope.
+            put(g, this.netMat(), 0, 0.03, 0, -Math.PI / 2, 0, 0); put(g, this.netMat(), 0.12, 0.05, -0.08, -Math.PI / 2, 0, 0.5, 0.7, 0.75, 1.1);
+            for (let k = 0; k < 11; k++) {
+              const u = -1.05 + k * 0.21, w = -0.66 + Math.sin(u * 4) * 0.07, v = -0.66 + Math.sin((u + 0.21) * 4) * 0.07;
+              if (k < 10) rod(Mt.rope, [u, 0.05, w], [u + 0.21, 0.05, v], 0.01);
+              put(new THREE.CylinderGeometry(0.035, 0.035, 0.05, 12), this.col(0xa88256, 0.95), u, 0.055, w, 0, 0.3, Math.PI / 2);
+            }
+            for (const [x, z] of [[0.7, 0.3], [-0.5, -0.4]]) { put(new THREE.SphereGeometry(0.1, 18, 12), this.col(0xb87a4a, 0.55), x, 0.12, z); put(new THREE.TorusGeometry(0.1, 0.009, 6, 20), Mt.rope, x, 0.12, z, 0.5, 0.4); put(new THREE.TorusGeometry(0.022, 0.007, 6, 12), Mt.rope, x, 0.225, z); }
             break;
           }
           case 'driftwood': {
@@ -2517,8 +2644,13 @@
             break;
           }
           case 'buoy': {
-            put(new THREE.SphereGeometry(0.28, 14, 10), this.col(0xc0705a, 0.6), 0, 0.14, 0, 0.3, 0, 0.5);
-            put(new THREE.CylinderGeometry(0.02, 0.02, 1.6, 5), Mt.rope, 0.6, 0.03, 0.4, Math.PI / 2, 0.8, 0);
+            const paint = this.col(0xc0705a, 0.6);
+            put(S.turn([[0.05, -0.33], [0.11, -0.3], [0.22, -0.2], [0.275, -0.05], [0.28, 0.03], [0.24, 0.16], [0.13, 0.26], [0.06, 0.3], [0.055, 0.36], [0, 0.37]], 26), paint, 0, 0.16, 0, 0.3, 0, 1.2);
+            put(S.turn([[0.277, -0.045], [0.284, -0.04], [0.287, 0.02], [0.281, 0.035]], 26), Mt.white, 0, 0.16, 0, 0.3, 0, 1.2);
+            put(new THREE.TorusGeometry(0.05, 0.012, 8, 16), Mt.iron, -0.38, 0.3, -0.02, 0.4, 0.3, 0);
+            for (let k = 0; k < 14; k++) put(new THREE.ConeGeometry(0.012, 0.014, 6), Mt.crockery, 0.1 + r() * 0.12, 0.0 + r() * 0.1, 0.24 + (r() - 0.5) * 0.05);
+            // Its line, snaking off over the sand.
+            for (let k = 0; k < 14; k++) { const q = (j) => [0.34 + j * 0.1, 0.02, 0.1 + Math.sin(j * 0.75) * 0.17]; rod(Mt.rope, q(k), q(k + 1), 0.013); }
             break;
           }
           case 'sign': {
@@ -2550,6 +2682,13 @@
       }
       B.at(0, 0, 0);
       G.at(0, 0, 0);
+    }
+
+    // Fishing net: diamonds of knotted twine, holes between.
+    netMat() {
+      const m = this.surf('fishnet', { painter: 'net', args: [88], alpha: true, rough: 1, bump: 0 });
+      m.alphaTest = 0.35;
+      return m;
     }
 
     // The washing line, with sheets that move in the breeze (their own meshes).
@@ -2720,7 +2859,8 @@
       g.computeVertexNormals();
       const nrm = g.attributes.normal;
       for (let i = 0; i < nrm.count; i++) nrm.setXYZ(i, nrm.getX(i) * 0.3, 1, nrm.getZ(i) * 0.3);
-      const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.95 });
+      const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 1, envMapIntensity: 0.35 });
+      mat.color.setRGB(0.6, 0.55, 0.33); // every blade takes full sun and sky from above: hold it to dry straw green
       const time = { value: 0 };
       this.grassTime = time;
       mat.onBeforeCompile = (sh) => {
@@ -2728,6 +2868,7 @@
         sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>',
           '#include <begin_vertex>\nfloat ph = instanceMatrix[3].x * 0.7 + instanceMatrix[3].z * 0.4;\ntransformed.x += sin(uTime * 1.1 + ph) * 0.05 * position.y * position.y * 4.0;\ntransformed.z += sin(uTime * 0.8 + ph * 1.3) * 0.03 * position.y;');
       };
+      RH.art.leafLight(mat); // the backs of the blades were black
       const spots = [];
       const tryAdd = (x, z, s) => spots.push([x, z, s]);
       // On and round each dune.
@@ -2802,44 +2943,43 @@
     makeProps() {
       const THREE = this.THREE, Mt = this.M;
       const props = new Map();
-      const slat = this.surf('fishbox', { painter: 'drift', args: [82], color: 0xb8c4c8, bump: 1 });
+      const S = RH.stock(this.kit);
+      const slat = this.surf('fishbox', { painter: 'drift', args: [82], color: 0xb8c4c8, bump: 1 }), pale = this.surf('fishbox2', { painter: 'drift', args: [84], color: 0xd0c4a8, bump: 1 });
+      const plank = (w, h, d, r) => S.board(w, h, d, r, 1.1);
       for (const o of this.arena.crates) {
-        const g = new THREE.Group(), s = o.w * M, h = o.height * M, r = RH.rng(Math.round(o.x * 7 + o.y));
+        const s = o.w * M, h = o.height * M, r = RH.rng(Math.round(o.x * 7 + o.y));
         const n = 4, ch = h / n;
-        for (let i = 0; i < n; i++) {
-          const c = new THREE.Group();
-          const w = s * (0.92 + r() * 0.08);
-          for (let k = 0; k < 3; k++) for (const sd of [-1, 1]) {
-            const a = new THREE.Mesh(new THREE.BoxGeometry(w, ch * 0.24, 0.02), slat); a.position.set(0, ch * (0.18 + k * 0.32), sd * (w / 2 - 0.01)); c.add(a);
-            const b = new THREE.Mesh(new THREE.BoxGeometry(0.02, ch * 0.24, w), slat); b.position.set(sd * (w / 2 - 0.01), ch * (0.18 + k * 0.32), 0); c.add(b);
+        // Fish boxes: three slats a side nailed to corner posts, a hand hole cut in the ends, rope left in the top one.
+        const g = RH.stockPiece(this.kit, (B) => {
+          for (let i = 0; i < n; i++) {
+            const w = s * (0.92 + r() * 0.08), wood = r() < 0.7 ? slat : pale, x0 = (r() - 0.5) * 0.06, z0 = (r() - 0.5) * 0.06;
+            B.at(x0, z0, (r() - 0.5) * 0.25);
+            const y = i * ch;
+            for (let q = 0; q < 5; q++) B.add(plank(w - 0.04, 0.016, w / 5 - 0.012, r), wood, 0, y + 0.012, (q - 2) * ((w - 0.03) / 5));
+            for (const e of [-1, 1]) for (const f of [-1, 1]) B.add(plank(ch - 0.012, 0.04, 0.04, r), wood, e * (w / 2 - 0.038), y + ch / 2, f * (w / 2 - 0.038), 0, 0, Math.PI / 2);
+            for (let k = 0; k < 3; k++) for (const sd of [-1, 1]) {
+              const yy = y + ch * (0.17 + k * 0.32), t = (r() - 0.5) * 0.012;
+              B.add(plank(w, ch * 0.27, 0.018, r), wood, 0, yy, sd * (w / 2 - 0.009), 0, 0, t);
+              if (k === 2) for (const e of [-1, 1]) B.add(plank(w * 0.36, ch * 0.27, 0.018, r), wood, sd * (w / 2 - 0.009), yy, e * w * 0.31, 0, Math.PI / 2);
+              else B.add(plank(w - 0.036, ch * 0.27, 0.018, r), wood, sd * (w / 2 - 0.009), yy, 0, 0, Math.PI / 2, t);
+              for (const e of [-1, 1]) { B.add(S.bolt, Mt.rust, e * (w / 2 - 0.035), yy, sd * (w / 2 + 0.001), sd * Math.PI / 2, 0, 0, 0.6, 0.6, 0.6); if (k < 2) B.add(S.bolt, Mt.rust, sd * (w / 2 + 0.001), yy, e * (w / 2 - 0.035), 0, 0, -sd * Math.PI / 2, 0.6, 0.6, 0.6); }
+            }
+            if (i === n - 1) {
+              for (let k = 0; k < 4; k++) B.add(new THREE.TorusGeometry(0.15 + r() * 0.05, 0.014, 6, 22), Mt.rope, (r() - 0.5) * 0.05, y + 0.035 + k * 0.024, (r() - 0.5) * 0.05, Math.PI / 2 + (r() - 0.5) * 0.12, 0, 0);
+              B.add(new THREE.SphereGeometry(0.075, 14, 10), this.col(0xc0603a, 0.55), w * 0.26, y + 0.09, w * 0.24);
+            }
           }
-          const floor = new THREE.Mesh(new THREE.BoxGeometry(w, 0.02, w), slat); floor.position.y = 0.01; c.add(floor);
-          c.position.set((r() - 0.5) * 0.06, i * ch, (r() - 0.5) * 0.06);
-          c.rotation.y = (r() - 0.5) * 0.25;
-          g.add(c);
-        }
-        g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+          B.at(0, 0, 0);
+        });
         g.position.set(o.x * M, 0, o.y * M);
         g.rotation.y = -o.a;
         this.scene.add(g);
         props.set('c' + Math.round(o.x) + ',' + Math.round(o.y), g);
       }
-      const drum = this.surf('drum', { painter: 'tin', args: [83, 0x55707a], rough: 0.6, metal: 0.4, bump: 0.6 });
+      const drum = [0x55707a, 0x8a5a42, 0x5f7a62].map((c, i) => this.surf('drum' + i, { painter: 'sheetmetal', args: [83 + i, c], rough: 0.62, metal: 0.35, bump: 0.6 }));
       for (const o of this.arena.barrels) {
-        const g = new THREE.Group(), R = o.r * M, h = o.height * M;
-        const body = new THREE.Mesh(this.kit.cyl(R, R, h, 18, 1), drum);
-        body.position.y = h / 2;
-        g.add(body);
-        for (const y of [0.04, h * 0.33, h * 0.66, h - 0.02]) {
-          const band = new THREE.Mesh(new THREE.TorusGeometry(R + 0.005, 0.018, 6, 20), Mt.rust);
-          band.rotation.x = Math.PI / 2;
-          band.position.y = y;
-          g.add(band);
-        }
-        const lid = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.98, R * 0.98, 0.01, 18), Mt.rust);
-        lid.position.y = h;
-        g.add(lid);
-        g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+        const R = o.r * M, h = o.height * M, k = Math.abs(Math.round(o.x + o.y));
+        const g = RH.stockPiece(this.kit, (B) => { B.at(0, 0, 0); S.drum(B, R, h, { shell: drum[k % 3], lid: Mt.rust, trim: Mt.rust, seed: k, band: k % 2 ? null : this.col(0xcfc6ae, 0.8) }); });
         g.position.set(o.x * M, 0, o.y * M);
         g.rotation.y = o.x * 0.37;
         this.scene.add(g);
