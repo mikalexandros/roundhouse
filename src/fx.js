@@ -782,7 +782,11 @@
     // At most a dozen of each in flight; more than that are not drawn.
     lootMesh(type) {
       if (!this.kit || !RH.loot || this.lootPool(type).length >= 12) return null;
-      const g = RH.loot.projectile(this.kit, type);
+      // One that cannot be built is not tried again: a failed build every frame would stop the drawing.
+      const bad = this.badLoot || (this.badLoot = {});
+      if (bad[type]) return null;
+      let g;
+      try { g = RH.loot.projectile(this.kit, type); } catch (err) { bad[type] = true; console.error(err); return null; }
       g.visible = false;
       return g;
     }
@@ -1211,8 +1215,8 @@
             const k = g.userData.skull, age = game.time - b.born;
             k.jaw.rotation.z = -(0.3 + Math.abs(Math.sin(age * 24)) * 0.6);
             k.head.rotation.x = Math.sin(age * 9) * 0.25;
-            k.tail.scale.set(0.8 + Math.random() * 0.4, 1 + Math.random() * 0.5, 0.8 + Math.random() * 0.4);
-            k.tail2.scale.set(0.7 + Math.random() * 0.5, 1 + Math.random() * 0.6, 0.7 + Math.random() * 0.5);
+            k.tail.scale.set(0.8 + Math.random() * 0.4, 0.8 + Math.random() * 0.4, 1 + Math.random() * 0.5);
+            k.tail2.scale.set(0.7 + Math.random() * 0.5, 0.7 + Math.random() * 0.5, 1 + Math.random() * 0.6);
             k.core.scale.setScalar(0.85 + Math.random() * 0.3);
             // The bones spiral round it and trail back along the flight.
             for (const q of k.bits) {
