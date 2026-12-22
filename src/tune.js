@@ -105,6 +105,42 @@
     for (const [m, ok] of seen) if (ok) m.forceSinglePass = true;
   }
 
+  // The shaders the shadow maps are drawn with. renderer.compile leaves those out, so they used to be asked for, and
+  // waited for, one after another in the first frame of a map. One stand-in for each sort of thing that casts one.
+  const SHADES = new Map();
+  let aim = null;
+  function shades(renderer, scene, camera) {
+    const THREE = globalThis.THREE, T = THREE, side = { [T.FrontSide]: T.BackSide, [T.BackSide]: T.FrontSide, [T.DoubleSide]: T.DoubleSide };
+    if (!renderer.shadowMap.enabled) return;
+    let sun = false, lamp = false;
+    scene.traverseVisible((o) => { if (o.isLight && o.castShadow) { if (o.isPointLight) lamp = true; else sun = true; } });
+    const seen = new Set(), list = [];
+    scene.traverse((o) => {
+      if (!o.castShadow || !o.geometry || !(o.isMesh || o.isLine || o.isPoints)) return;
+      for (const m of [].concat(o.material || [])) {
+        if (!m) continue;
+        const s = m.shadowSide !== null && m.shadowSide !== undefined ? m.shadowSide : side[m.side];
+        for (const far of [false, true]) {
+          if (!(far ? lamp : sun) || (far ? o.customDistanceMaterial : o.customDepthMaterial)) continue;
+          const g = o.geometry, sig = [far, s, !!m.map, m.map && m.map.channel, !!m.alphaMap, m.alphaTest > 0, !!m.displacementMap, !!o.isInstancedMesh, !!o.instanceColor, !!o.isSkinnedMesh, !!g.attributes.color && g.attributes.color.itemSize, Object.keys(g.morphAttributes).length, !!g.attributes.uv1, !!g.attributes.tangent].join();
+          if (seen.has(sig)) continue;
+          seen.add(sig);
+          let d = SHADES.get(sig);
+          if (!d) SHADES.set(sig, (d = far ? new T.MeshDistanceMaterial() : new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking })));
+          d.side = s; d.map = m.map || null; d.alphaMap = m.alphaMap || null; d.alphaTest = m.alphaTest; d.displacementMap = m.displacementMap || null;
+          list.push(Object.create(o, { material: { value: d } }));
+        }
+      }
+    });
+    if (!list.length) return;
+    const fog = scene.fog, env = scene.environment, was = renderer.getRenderTarget();
+    scene.fog = null; scene.environment = null;
+    try {
+      renderer.setRenderTarget(aim || (aim = new T.WebGLRenderTarget(4, 4)));
+      renderer.compile({ traverse(f) { list.forEach(f); }, traverseVisible() {} }, camera, scene);
+    } finally { scene.fog = fog; scene.environment = env; renderer.setRenderTarget(was); }
+  }
+
   // Only three.js's own shaders: a hand-written one gets a new number each time it is made, so is never met again.
   const pinned = new WeakSet();
   function pin(renderer) {
@@ -134,5 +170,5 @@
     return c;
   }
 
-  RH.tune = { roomy, keep, matrices, env, single, pin, ready };
+  RH.tune = { roomy, keep, matrices, env, single, shades, pin, ready };
 })(globalThis.RH = globalThis.RH || {});

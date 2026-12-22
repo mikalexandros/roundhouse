@@ -41,7 +41,7 @@
     }
     const cur = this.goal;
     if (best && (!cur || best.score > cur.score * 0.9 || (cur.kind === 'vehicle' && cur.vid === best.vid))) {
-      if (!cur || cur.kind !== 'vehicle' || cur.vid !== best.vid) { this.path = null; this.pathTimer = 0; }
+      if (!cur || cur.kind !== 'vehicle' || cur.vid !== best.vid) { this.path = this.quest = null; this.pathTimer = 0; }
       this.goal = best;
     }
   };

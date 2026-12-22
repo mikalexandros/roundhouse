@@ -405,12 +405,12 @@
     view.fighters.forEach((f, i) => {
       const p = game.players[i], on = !!(p && p.alive && p.muckT > 0); if (p) drip(view.fx, game, p, dt);
       let c = f.muckCap; if (!on && !(c && c.visible)) return;
-      if (!c) { c = f.muckCap = cap(view.gear); c.position.set(...HEAD); f.bones.find((b) => b.name === 'head').add(c); }
-      c.visible = on; if (on) { const k = ss(0, 0.5, p.muckT) * (0.82 + 0.18 * Math.min(1, p.muck / 0.5)); c.scale.setScalar(k * 1.24); }
+      if (!c) { c = f.muckCap = cap(view.gear); const at = CROWN[f.kind] || CROWN[0]; c.position.set(at[0], at[1], 0); c.fit = at[2]; f.bones.find((b) => b.name === 'head').add(c); }
+      c.visible = on; if (on) { const k = ss(0, 0.5, p.muckT) * (0.82 + 0.18 * Math.min(1, p.muck / 0.5)); c.scale.setScalar(k * c.fit); }
     });
   }
-  // Where the crown of the head sits from the neck.
-  const HEAD = [-0.012, 0.162, 0];
+  // Where the crown of the head sits from the neck, and how wide it is, for each set of clothes: cap, hood, hat.
+  const CROWN = [[-0.026, 0.158, 1.1], [-0.032, 0.172, 1.16], [-0.024, 0.172, 1.08]];
 
   RH.drekview = { build, projectile, shotFx, splash, world, drip, cap, mark, splatCanvas, mask, fling, drawSplats, pane0, KINDS };
 

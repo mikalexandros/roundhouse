@@ -308,7 +308,8 @@
   // 7: burning drums and the unicorn tank, whose shells an older page has never heard of.
   // 8: the Beerput and the second makes of the guns.
   // 9: the lightning cloud and the Leader's new moves.
-  const LOBBY_VERSION = 9;
+  // 10: the new walk, which the leg hitboxes follow.
+  const LOBBY_VERSION = 10;
 
   let sbLoading = null;
   function loadSupabase() {

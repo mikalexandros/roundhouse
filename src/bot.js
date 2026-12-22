@@ -43,6 +43,18 @@
   // How high over its own floor a pickup lies: on Plumb's upper plate that floor is the ceiling.
   const climb = (game, k) => (game.plumb && k.up ? game.plumb.ceil - k.z : dryZ(k));
 
+  const BIG = 60000, CELLS = 6000; // a grid of more cells than BIG is searched CELLS at a time
+  // Which 60 by 60 tile of the floor each cell of the grid lies in: whether an enemy sees it is asked once a tile.
+  function tiles(nav) {
+    const at = new Uint16Array(nav.size), seen = new Map();
+    for (let k = 0; k < nav.size; k++) {
+      const key = Math.floor(nav.cx(k) / 60) * 1000 + Math.floor(nav.cy(k) / 60);
+      if (!seen.has(key)) seen.set(key, seen.size);
+      at[k] = seen.get(key);
+    }
+    return { at, n: seen.size };
+  }
+
   class Bot {
     constructor(game, nav, id, skill, seed) {
       this.game = game;
@@ -59,7 +71,7 @@
 
     reset() {
       this.goal = null;
-      this.path = null;
+      this.path = this.quest = null;
       this.pathTimer = 0;
       this.thinkTimer = 0;
       this.moveTimer = 0;
@@ -252,7 +264,7 @@
       this.visible = false;
       this.rayRoll = undefined;
       this.spot = null;
-      this.path = null;
+      this.path = this.quest = null;
       this.pathTimer = 0;
       this.thinkTimer = 0;
       if (this.mem) this.contact = t;
@@ -442,7 +454,7 @@
       const flying = me.flyT > 0;
       if (this.wasFlying && !flying) {
         this.dazed = 0.25 + skill.panic * 0.8 + this.rand() * 0.3;
-        this.path = null; this.spot = null; this.goal = null; this.search = null;
+        this.path = this.quest = null; this.spot = null; this.goal = null; this.search = null;
       }
       this.wasFlying = flying;
       if (this.dazed > 0) this.dazed -= dt;
@@ -807,7 +819,7 @@
       options.sort((a, b) => b.score - a.score);
       const next = options[0];
       if (!old || old.kind !== next.kind || old.id !== next.id) {
-        this.path = null;
+        this.path = this.quest = null;
         this.pathTimer = 0;
         this.spot = null;
         this.moveTimer = 0;
@@ -822,17 +834,17 @@
     // Extra path cost for floor the enemy can see.
     exposure(seen, weight) {
       if (!weight || !seen || !seen.alive) return null;
-      const memo = new Map(), nav = this.nav, game = this.game;
+      const nav = this.nav, game = this.game, T = nav.tiles || (nav.tiles = tiles(nav)), memo = new Uint8Array(T.n);
+      let sees = null;
       return (k) => {
-        const x = nav.cx(k), y = nav.cy(k);
-        const key = Math.floor(x / 60) * 1000 + Math.floor(y / 60);
-        let v = memo.get(key);
-        if (v === undefined) {
-          const bx = (Math.floor(x / 60) + 0.5) * 60, by = (Math.floor(y / 60) + 0.5) * 60;
-          v = game.lineClear(seen.x, seen.y, bx, by) ? weight : 0;
-          memo.set(key, v);
+        const t = T.at[k];
+        let v = memo[t];
+        if (v === 0) {
+          const bx = (Math.floor(nav.cx(k) / 60) + 0.5) * 60, by = (Math.floor(nav.cy(k) / 60) + 0.5) * 60;
+          if (!sees) sees = game.lookout(seen.x, seen.y);
+          v = memo[t] = sees(bx, by) ? 2 : 1;
         }
-        return v;
+        return v === 2 ? weight : 0;
       };
     }
 
@@ -840,11 +852,20 @@
       this.pathTimer -= dt;
       const moved = this.pathTarget ? RH.hypot(tx - this.pathTarget[0], ty - this.pathTarget[1]) : Infinity;
       const version = this.game.turntable.state === 'turn' ? -1 : this.game.turntable.turns * 100 + this.game.worldVersion;
-      if (!this.path || this.pathTimer <= 0 || moved > 90 || version !== this.pathVersion) {
-        this.path = this.nav.path(this.game, me.x, me.y, tx, ty, extra);
+      // (One under way for a mark that has only shifted a little is finished first.)
+      const due = this.quest ? moved > 400 || version !== this.pathVersion : !this.path || this.pathTimer <= 0 || moved > 90 || version !== this.pathVersion;
+      if (due) {
+        // Across the army base a way can lead past a hundred thousand cells: that is looked for a part at a time,
+        // walking on the old way meanwhile, so no single frame has to wait for all of it.
+        if (this.nav.size > BIG) this.quest = this.nav.seek(this.game, me.x, me.y, tx, ty, extra, this.desk || (this.desk = this.nav.desk()));
+        else this.path = this.nav.path(this.game, me.x, me.y, tx, ty, extra);
         this.pathTarget = [tx, ty];
         this.pathVersion = version;
         this.pathTimer = 0.45 + this.rand() * 0.25;
+      } else if (this.quest) this.pathTimer += dt;
+      if (this.quest && this.nav.search(this.quest, this.path ? CELLS : CELLS * 3)) {
+        this.path = this.nav.route(this.quest, me.x, me.y, true);
+        this.quest = null;
       }
       if (!this.path) return [0, 0];
       while (this.path.length > 1 && RH.hypot(this.path[0][0] - me.x, this.path[0][1] - me.y) < 18) this.path.shift();
@@ -930,7 +951,7 @@
           if (s > bs) { bs = s; best = p; }
         }
         this.search = best || [me.x, me.y];
-        this.path = null;
+        this.path = this.quest = null;
       }
       const m = this.follow(me, this.search[0], this.search[1], null, dt);
       if (!m[0] && !m[1]) this.search = null;
@@ -965,7 +986,7 @@
       const grid = nav.grid(game);
 
       if (see && d < w.ideal * 2.2 + 200) {
-        this.path = null;
+        this.path = this.quest = null;
         this.moveTimer -= dt;
         const reached = this.spot && RH.hypot(this.spot[0] - me.x, this.spot[1] - me.y) < 14;
         if (!this.spot || reached || this.moveTimer <= 0) {
@@ -1145,7 +1166,7 @@
       if (this.stuckFrom[2] > 0.5 && went < 22) {
         const a = this.rand() * RH.TAU;
         this.unstick = { x: Math.cos(a), y: Math.sin(a), t: 0.3, hop: this.rand() < 0.5 };
-        this.path = null;
+        this.path = this.quest = null;
         this.spot = null;
         this.search = null;
         if (this.goal && this.goal.kind === 'item') this.banned.set(this.goal.id, this.game.time + 3);

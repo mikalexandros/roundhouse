@@ -137,7 +137,9 @@
     return geo;
   }
 
-  function join(R) {
+  // R's still parts, joined. all: however long it takes. False: the shapes are not all made yet and this frame's time
+  // is up; those made so far are kept, and the next try goes on from there.
+  function join(R, all) {
     const { nodes, up, lore: L } = R, n = nodes.length, on = new Int32Array(n), rel = new Array(n);
     // on[i]: the moving node that i rides on; rel[i]: how i stands against it.
     const buckets = new Map();
@@ -154,11 +156,19 @@
       if (!b) buckets.set(sig, (b = []));
       b.push({ i, o, m: rel[i], names, indexed: !!o.geometry.index });
     }
+    const t0 = performance.now();
+    let left = 0;
+    for (const b of buckets.values()) if (b.length > 1) left++;
+    for (const b of buckets.values()) {
+      if (b.length < 2) continue;
+      b.geo = weld(b);
+      if (--left && !all && performance.now() - t0 > BUDGET) return false;
+    }
     const J = { parts: [], meshes: [], quiet: [] };
     const gone = new Uint8Array(n);
     for (const b of buckets.values()) {
       if (b.length < 2) continue;
-      const f = b[0].o, mesh = new THREE.Mesh(weld(b), f.material);
+      const f = b[0].o, mesh = new THREE.Mesh(b.geo, f.material);
       mesh.isFused = true;
       mesh.name = 'fused';
       mesh.castShadow = f.castShadow; mesh.receiveShadow = f.receiveShadow; mesh.renderOrder = f.renderOrder;
@@ -185,6 +195,7 @@
     R.joined = J;
     // Nothing to join: look again only now and then.
     R.dull = J.meshes.length ? 0 : 240;
+    return true;
   }
 
   // Back to separate parts.
@@ -242,7 +253,7 @@
       if (--R.wait > 0) continue;
       if (!all && spent > BUDGET) { R.wait = 1; continue; }
       const t = performance.now();
-      try { join(R); } catch (err) { console.error(err); part(R); watched.delete(R.root); }
+      try { if (!join(R, all)) R.wait = 1; } catch (err) { console.error(err); part(R); watched.delete(R.root); }
       spent += performance.now() - t;
     }
   }

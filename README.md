@@ -449,5 +449,17 @@ The page is built from `src/` with Node: `node tools/build.js`. It writes `round
   between two snapshots, its own fighter and machine at once (`src/networld.js` for machines, the Leader and the dogs).
 - Guns, pickups and effects are built and drawn once while a map loads, so their first use in a fight does not stutter.
 - Everyone in a room needs the same version of the page; a different one is told so.
+- The fighters are modelled from distance fields in `tools/fighters/` (`sdf.js` the tools, `outfits.js` the bodies and
+  clothes) and baked by `node tools/fighters/bake.js` into `assets/fighters.bin`, which the build puts in the page: three
+  figures at three levels of detail, chosen by how tall a figure stands on the screen. Nothing is sculpted at start-up.
+- `src/fuse.js` joins the still parts of guns, pickups, machines and scenery that share a material into one mesh, and
+  learns which parts move. Every model is checked each frame before it is drawn; the moment a part moves, hides or
+  changes, the model is taken apart again in that same frame. `?nofuse` turns it off, for comparing.
+- `src/tune.js` leaves the place of an object alone while nothing about it changed, shares one reflection picture
+  between everything that uses the same one, keeps shaders for the next map, and keeps painted surfaces for the next
+  visit to a map on machines with 8 GB of memory or more. A new map asks for all its shaders at once and shows its
+  first frame when they are built, so the loading screen stays alive meanwhile.
+- Bots look for a way across the army base a part at a time (`seek` and `search` in `src/nav.js`), so no frame waits for
+  a whole search; what an enemy can see from one spot is worked out by direction (`lookout` in `src/sim.js`).
 - Every shader a map can show is compiled while it loads, pickup models are reused rather than rebuilt, and the guns
   and pickup models are prepared while the menu is up, so none of that work lands in the middle of a fight.

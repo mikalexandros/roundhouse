@@ -309,6 +309,15 @@
 
   const blankInput = () => ({ mx: 0, my: 0, aim: 0, pitch: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false, slot1: false, slot2: false, stance: false });
 
+  // True when a line on the floor plan certainly passes box b by: all of it to one side, or all four corners of the
+  // box on one side of the line.
+  function misses(x1, y1, x2, y2, b) {
+    if ((x1 < b[0] && x2 < b[0]) || (x1 > b[2] && x2 > b[2]) || (y1 < b[1] && y2 < b[1]) || (y1 > b[3] && y2 > b[3])) return true;
+    const dx = x2 - x1, dy = y2 - y1, m = ((b[0] + b[2]) / 2 - x1) * dy - ((b[1] + b[3]) / 2 - y1) * dx;
+    const r = ((b[2] - b[0]) / 2 + 0.01) * (dy < 0 ? -dy : dy) + ((b[3] - b[1]) / 2 + 0.01) * (dx < 0 ? -dx : dx);
+    return m > r || m < -r;
+  }
+
   class Game {
     constructor(arena, opts) {
       opts = opts || {};
@@ -542,7 +551,7 @@
         const list = lists[l];
         for (let i = 0; i < list.length; i++) {
           const o = list[i];
-          if (o.dead || (skip && skip.has(o))) continue;
+          if (o.dead || misses(x1, y1, x2, y2, o.bbox) || (skip && skip.has(o))) continue;
           const h = RH.segHit(x1, y1, x2, y2, o);
           if (!h) continue;
           const z = z1 + dz * h.t, lo = o.base > 0 ? o.base : -Infinity;
@@ -589,7 +598,48 @@
 
     // Eye-height line across the floor, used for tactics.
     // plane: that height for someone standing on the ceiling (Plumb), set while his bot thinks.
-    lineClear(x1, y1, x2, y2) { const z = this.plane || EYE; return this.clear3(x1, y1, z, x2, y2, z); }
+    // The same answer as clear3 gives, without looking for the nearest thing: the first one in the way will do. A
+    // bot weighing a long way across the base asks this thousands of times.
+    lineClear(x1, y1, x2, y2) {
+      const z = this.plane || EYE;
+      for (let l = 0; l < 3; l++) {
+        const list = l === 0 ? this.solids() : l === 1 ? this.deck : this.arena.shots || NO_SHOTS;
+        for (let i = 0; i < list.length; i++) {
+          const o = list[i];
+          if (o.dead || z > o.height || (o.base > 0 && z < o.base) || misses(x1, y1, x2, y2, o.bbox)) continue;
+          const h = RH.segHit(x1, y1, x2, y2, o);
+          if (h && h.t <= 0.999) return false;
+        }
+      }
+      if (this.roofs && this.roofs.length) return this.clear3(x1, y1, z, x2, y2, z);
+      return true;
+    }
+    // lineClear from one spot to many: what stands about it is sorted by direction once, and each question then looks
+    // only at what lies that way and no further off. For use at once, while nothing moves.
+    lookout(x1, y1) {
+      const z = this.plane || EYE, N = 256, way = Array.from({ length: N }, () => []), per = N / RH.TAU;
+      for (const list of [this.solids(), this.deck, this.arena.shots || NO_SHOTS]) for (const o of list) {
+        if (o.dead || z > o.height || (o.base > 0 && z < o.base)) continue;
+        const b = o.bbox, dx = Math.max(b[0] - x1, 0, x1 - b[2]), dy = Math.max(b[1] - y1, 0, y1 - b[3]), e = { o, near: RH.hypot(dx, dy) - 1 };
+        if (e.near < 1) { for (const w of way) w.push(e); continue; }
+        // The corners as seen from here, measured from the middle: never more than half a turn apart.
+        const mid = Math.atan2((b[1] + b[3]) / 2 - y1, (b[0] + b[2]) / 2 - x1);
+        let lo = 0, hi = 0;
+        for (let c = 0; c < 4; c++) { const a = RH.wrapAngle(Math.atan2(b[c & 1 ? 1 : 3] - y1, b[c & 2 ? 0 : 2] - x1) - mid); if (a < lo) lo = a; if (a > hi) hi = a; }
+        for (let i = Math.floor((mid + lo) * per - 0.01), n = Math.floor((mid + hi) * per + 0.01); i <= n; i++) way[((i % N) + N) % N].push(e);
+      }
+      for (const w of way) w.sort((a, b) => a.near - b.near);
+      const roofs = this.roofs && this.roofs.length;
+      return (x2, y2) => {
+        const w = way[((Math.floor(Math.atan2(y2 - y1, x2 - x1) * per) % N) + N) % N], far = RH.hypot(x2 - x1, y2 - y1);
+        for (let i = 0; i < w.length && w[i].near <= far; i++) {
+          if (misses(x1, y1, x2, y2, w[i].o.bbox)) continue;
+          const h = RH.segHit(x1, y1, x2, y2, w[i].o);
+          if (h && h.t <= 0.999) return false;
+        }
+        return roofs ? this.clear3(x1, y1, z, x2, y2, z) : true;
+      };
+    }
 
     raycast(x1, y1, x2, y2) { const z = this.plane || EYE; return this.raycast3(x1, y1, z, x2, y2, z); }
 

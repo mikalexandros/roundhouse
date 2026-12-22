@@ -422,6 +422,7 @@
       RH.tune.single(THREE, [this.scene]);
       try {
         this.renderer.compile(this.scene, new THREE.PerspectiveCamera());
+        RH.tune.shades(this.renderer, this.scene, new THREE.PerspectiveCamera());
         if (this.eyes) for (const e of this.eyes) if (Object.keys(e.guns).length) this.renderer.compile(e.vm, e.camera);
       } catch (err) { console.error(err); }
       RH.tune.pin(this.renderer);

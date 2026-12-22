@@ -3136,6 +3136,15 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
 
   const blankInput = () => ({ mx: 0, my: 0, aim: 0, pitch: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false, slot1: false, slot2: false, stance: false });
 
+  // True when a line on the floor plan certainly passes box b by: all of it to one side, or all four corners of the
+  // box on one side of the line.
+  function misses(x1, y1, x2, y2, b) {
+    if ((x1 < b[0] && x2 < b[0]) || (x1 > b[2] && x2 > b[2]) || (y1 < b[1] && y2 < b[1]) || (y1 > b[3] && y2 > b[3])) return true;
+    const dx = x2 - x1, dy = y2 - y1, m = ((b[0] + b[2]) / 2 - x1) * dy - ((b[1] + b[3]) / 2 - y1) * dx;
+    const r = ((b[2] - b[0]) / 2 + 0.01) * (dy < 0 ? -dy : dy) + ((b[3] - b[1]) / 2 + 0.01) * (dx < 0 ? -dx : dx);
+    return m > r || m < -r;
+  }
+
   class Game {
     constructor(arena, opts) {
       opts = opts || {};
@@ -3369,7 +3378,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         const list = lists[l];
         for (let i = 0; i < list.length; i++) {
           const o = list[i];
-          if (o.dead || (skip && skip.has(o))) continue;
+          if (o.dead || misses(x1, y1, x2, y2, o.bbox) || (skip && skip.has(o))) continue;
           const h = RH.segHit(x1, y1, x2, y2, o);
           if (!h) continue;
           const z = z1 + dz * h.t, lo = o.base > 0 ? o.base : -Infinity;
@@ -3416,7 +3425,48 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
 
     // Eye-height line across the floor, used for tactics.
     // plane: that height for someone standing on the ceiling (Plumb), set while his bot thinks.
-    lineClear(x1, y1, x2, y2) { const z = this.plane || EYE; return this.clear3(x1, y1, z, x2, y2, z); }
+    // The same answer as clear3 gives, without looking for the nearest thing: the first one in the way will do. A
+    // bot weighing a long way across the base asks this thousands of times.
+    lineClear(x1, y1, x2, y2) {
+      const z = this.plane || EYE;
+      for (let l = 0; l < 3; l++) {
+        const list = l === 0 ? this.solids() : l === 1 ? this.deck : this.arena.shots || NO_SHOTS;
+        for (let i = 0; i < list.length; i++) {
+          const o = list[i];
+          if (o.dead || z > o.height || (o.base > 0 && z < o.base) || misses(x1, y1, x2, y2, o.bbox)) continue;
+          const h = RH.segHit(x1, y1, x2, y2, o);
+          if (h && h.t <= 0.999) return false;
+        }
+      }
+      if (this.roofs && this.roofs.length) return this.clear3(x1, y1, z, x2, y2, z);
+      return true;
+    }
+    // lineClear from one spot to many: what stands about it is sorted by direction once, and each question then looks
+    // only at what lies that way and no further off. For use at once, while nothing moves.
+    lookout(x1, y1) {
+      const z = this.plane || EYE, N = 256, way = Array.from({ length: N }, () => []), per = N / RH.TAU;
+      for (const list of [this.solids(), this.deck, this.arena.shots || NO_SHOTS]) for (const o of list) {
+        if (o.dead || z > o.height || (o.base > 0 && z < o.base)) continue;
+        const b = o.bbox, dx = Math.max(b[0] - x1, 0, x1 - b[2]), dy = Math.max(b[1] - y1, 0, y1 - b[3]), e = { o, near: RH.hypot(dx, dy) - 1 };
+        if (e.near < 1) { for (const w of way) w.push(e); continue; }
+        // The corners as seen from here, measured from the middle: never more than half a turn apart.
+        const mid = Math.atan2((b[1] + b[3]) / 2 - y1, (b[0] + b[2]) / 2 - x1);
+        let lo = 0, hi = 0;
+        for (let c = 0; c < 4; c++) { const a = RH.wrapAngle(Math.atan2(b[c & 1 ? 1 : 3] - y1, b[c & 2 ? 0 : 2] - x1) - mid); if (a < lo) lo = a; if (a > hi) hi = a; }
+        for (let i = Math.floor((mid + lo) * per - 0.01), n = Math.floor((mid + hi) * per + 0.01); i <= n; i++) way[((i % N) + N) % N].push(e);
+      }
+      for (const w of way) w.sort((a, b) => a.near - b.near);
+      const roofs = this.roofs && this.roofs.length;
+      return (x2, y2) => {
+        const w = way[((Math.floor(Math.atan2(y2 - y1, x2 - x1) * per) % N) + N) % N], far = RH.hypot(x2 - x1, y2 - y1);
+        for (let i = 0; i < w.length && w[i].near <= far; i++) {
+          if (misses(x1, y1, x2, y2, w[i].o.bbox)) continue;
+          const h = RH.segHit(x1, y1, x2, y2, w[i].o);
+          if (h && h.t <= 0.999) return false;
+        }
+        return roofs ? this.clear3(x1, y1, z, x2, y2, z) : true;
+      };
+    }
 
     raycast(x1, y1, x2, y2) { const z = this.plane || EYE; return this.raycast3(x1, y1, z, x2, y2, z); }
 
@@ -5912,9 +5962,12 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     let hit = false;
     for (let pass = 0; pass < 2; pass++) {
       let mx = 0, my = 0, n = 0;
+      // What is anywhere near it, picked out once for all its circles.
+      const near = [], X0 = v.x - 700, X1 = v.x + 700, Y0 = v.y - 700, Y1 = v.y + 700;
+      for (const o of this.solids()) { const b = o.bbox; if (b[2] >= X0 && b[0] <= X1 && b[3] >= Y0 && b[1] <= Y1) near.push(o); }
       for (const [f, l, r] of k.circles) {
         const q = { x: v.x + c * f - s * l, y: v.y + s * f + c * l };
-        for (const o of this.solids()) {
+        for (const o of near) {
           if (o.dead || !o.move || o.bound) continue;
           if (o.base >= (k.top || 100) || o.height <= 44) continue;
           if (o.kind === 'crate' || o.kind === 'barrel') {
@@ -7069,8 +7122,9 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       this.mark = new Int32Array(this.size);
       this.done = new Int32Array(this.size);
       this.stamp = 0;
-      this.heapK = [];
-      this.heapF = [];
+      this.heapK = new Int32Array(4096);
+      this.heapF = new Float64Array(4096);
+      this.heapN = 0;
     }
 
     cx(k) { return -this.arena.w / 2 + ((k % this.cols) + 0.5) * this.cell; }
@@ -7140,10 +7194,15 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       return -1;
     }
 
+    // The heap: cells by what the way through them would cost, cheapest first. In flat arrays, grown when full.
     push(k, f) {
+      let i = this.heapN++;
+      if (i === this.heapK.length) {
+        const K2 = new Int32Array(i * 2), F2 = new Float64Array(i * 2);
+        K2.set(this.heapK); F2.set(this.heapF);
+        this.heapK = K2; this.heapF = F2;
+      }
       const K = this.heapK, F = this.heapF;
-      let i = K.length;
-      K.push(k); F.push(f);
       while (i > 0) {
         const p = (i - 1) >> 1;
         if (F[p] <= f) break;
@@ -7153,14 +7212,14 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     }
 
     pop() {
-      const K = this.heapK, F = this.heapF;
-      const top = K[0], k = K.pop(), f = F.pop();
-      if (K.length) {
+      const K = this.heapK, F = this.heapF, n = --this.heapN;
+      const top = K[0], k = K[n], f = F[n];
+      if (n) {
         let i = 0;
         for (;;) {
           let c = i * 2 + 1;
-          if (c >= K.length) break;
-          if (c + 1 < K.length && F[c + 1] < F[c]) c++;
+          if (c >= n) break;
+          if (c + 1 < n && F[c + 1] < F[c]) c++;
           if (F[c] >= f) break;
           K[i] = K[c]; F[i] = F[c]; i = c;
         }
@@ -7169,28 +7228,47 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       return top;
     }
 
+    // Per cell of a grid: 1 where something stands right beside it (a path keeps off it a little).
+    tight(grid) {
+      if (grid.tight) return grid.tight;
+      const t = (grid.tight = new Uint8Array(this.size)), cols = this.cols;
+      for (let j = 1; j < this.rows - 1; j++) for (let i = 1; i < cols - 1; i++) { const n = j * cols + i; if (!grid[n - 1] || !grid[n + 1] || !grid[n - cols] || !grid[n + cols]) t[n] = 1; }
+      return t;
+    }
+
     // Returns [[x,y],...] from start to goal, or null. extra(k) adds danger cost.
     path(game, x0, y0, x1, y1, extra) {
-      const grid = this.grid(game);
-      const start = this.nearest(grid, x0, y0), goal = this.nearest(grid, x1, y1);
-      if (start < 0 || goal < 0) return null;
-      const cols = this.cols, rows = this.rows;
-      const stamp = ++this.stamp;
-      const g = this.g, from = this.from, mark = this.mark, done = this.done, fl = this.floor;
+      const S = this.seek(game, x0, y0, x1, y1, extra, this);
+      this.search(S, Infinity);
+      return this.route(S, x0, y0);
+    }
+
+    // Room for a search of its own, for one that goes on beside others.
+    desk() {
+      return { g: new Float32Array(this.size), from: new Int32Array(this.size), mark: new Int32Array(this.size), done: new Int32Array(this.size), stamp: 0,
+        heapK: new Int32Array(4096), heapF: new Float64Array(4096), heapN: 0, push: this.push, pop: this.pop };
+    }
+
+    // A search in parts: seek starts one, search goes on with it for so many cells (true: it is over), route reads
+    // the way it found. D: whose arrays it uses (this, or a desk).
+    seek(game, x0, y0, x1, y1, extra, D) {
+      const grid = this.grid(game), start = this.nearest(grid, x0, y0), goal = this.nearest(grid, x1, y1);
+      const S = { D, grid, tight: this.tight(grid), extra, goal, stamp: ++D.stamp, found: false, over: start < 0 || goal < 0 };
+      if (S.over) return S;
+      D.heapN = 0;
+      D.g[start] = 0; D.mark[start] = S.stamp; D.from[start] = -1;
+      D.push(start, 0);
+      return S;
+    }
+    search(S, cells) {
+      if (S.over) return true;
+      const cols = this.cols, rows = this.rows, fl = this.floor, { D, grid, tight, extra, goal, stamp } = S, { g, from, mark, done } = D;
       const gi = goal % cols, gj = Math.floor(goal / cols);
-      const h = (k) => {
-        const dx = Math.abs((k % cols) - gi), dy = Math.abs(Math.floor(k / cols) - gj);
-        return dx + dy - 0.586 * Math.min(dx, dy);
-      };
-      this.heapK.length = 0; this.heapF.length = 0;
-      g[start] = 0; mark[start] = stamp; from[start] = -1;
-      this.push(start, h(start));
-      let found = false;
-      while (this.heapK.length) {
-        const k = this.pop();
+      while (D.heapN) {
+        const k = D.pop();
         if (done[k] === stamp) continue;
         done[k] = stamp;
-        if (k === goal) { found = true; break; }
+        if (k === goal) { S.found = true; break; }
         const i = k % cols, j = (k - i) / cols;
         for (let dj = -1; dj <= 1; dj++) {
           for (let di = -1; di <= 1; di++) {
@@ -7202,23 +7280,35 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
             if (fl && fl[n] - fl[k] > STEP_UP) continue;
             if (di && dj && (!grid[j * cols + ni] || !grid[nj * cols + i])) continue;
             let c = di && dj ? 1.414 : 1;
-            if (ni > 0 && ni < cols - 1 && nj > 0 && nj < rows - 1 && (!grid[n - 1] || !grid[n + 1] || !grid[n - cols] || !grid[n + cols])) c *= 1.25;
+            if (tight[n]) c *= 1.25;
             if (extra) c *= 1 + extra(n);
             const ng = g[k] + c;
             if (mark[n] !== stamp || ng < g[n]) {
               mark[n] = stamp; g[n] = ng; from[n] = k;
-              this.push(n, ng + h(n));
+              const dx = ni > gi ? ni - gi : gi - ni, dy = nj > gj ? nj - gj : gj - nj;
+              D.push(n, ng + (dx + dy - 0.586 * (dx < dy ? dx : dy)));
             }
           }
         }
+        if (--cells <= 0) return false;
       }
-      if (!found) return null;
-      const cells = [];
-      for (let k = goal; k >= 0; k = from[k]) cells.push(k);
+      S.over = true;
+      return true;
+    }
+    // late: the walker has gone on since the search began, so the way is joined where it is nearest to (x0, y0).
+    route(S, x0, y0, late) {
+      if (!S.found) return null;
+      const cells = [], from = S.D.from;
+      for (let k = S.goal; k >= 0; k = from[k]) cells.push(k);
       cells.reverse();
       const pts = cells.map((k) => [this.cx(k), this.cy(k)]);
       if (pts.length > 1) pts.shift();
-      return this.smooth(grid, x0, y0, pts, extra);
+      if (late) {
+        let at = 0, best = Infinity;
+        for (let i = 0; i < pts.length && i < 24; i++) { const d = RH.hypot(pts[i][0] - x0, pts[i][1] - y0); if (d < best && this.walkLine(S.grid, x0, y0, pts[i][0], pts[i][1])) { best = d; at = i; } }
+        pts.splice(0, at);
+      }
+      return this.smooth(S.grid, x0, y0, pts, S.extra);
     }
 
     walkLine(grid, x0, y0, x1, y1) {
@@ -7305,6 +7395,18 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   // How high over its own floor a pickup lies: on Plumb's upper plate that floor is the ceiling.
   const climb = (game, k) => (game.plumb && k.up ? game.plumb.ceil - k.z : dryZ(k));
 
+  const BIG = 60000, CELLS = 6000; // a grid of more cells than BIG is searched CELLS at a time
+  // Which 60 by 60 tile of the floor each cell of the grid lies in: whether an enemy sees it is asked once a tile.
+  function tiles(nav) {
+    const at = new Uint16Array(nav.size), seen = new Map();
+    for (let k = 0; k < nav.size; k++) {
+      const key = Math.floor(nav.cx(k) / 60) * 1000 + Math.floor(nav.cy(k) / 60);
+      if (!seen.has(key)) seen.set(key, seen.size);
+      at[k] = seen.get(key);
+    }
+    return { at, n: seen.size };
+  }
+
   class Bot {
     constructor(game, nav, id, skill, seed) {
       this.game = game;
@@ -7321,7 +7423,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
 
     reset() {
       this.goal = null;
-      this.path = null;
+      this.path = this.quest = null;
       this.pathTimer = 0;
       this.thinkTimer = 0;
       this.moveTimer = 0;
@@ -7514,7 +7616,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       this.visible = false;
       this.rayRoll = undefined;
       this.spot = null;
-      this.path = null;
+      this.path = this.quest = null;
       this.pathTimer = 0;
       this.thinkTimer = 0;
       if (this.mem) this.contact = t;
@@ -7704,7 +7806,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       const flying = me.flyT > 0;
       if (this.wasFlying && !flying) {
         this.dazed = 0.25 + skill.panic * 0.8 + this.rand() * 0.3;
-        this.path = null; this.spot = null; this.goal = null; this.search = null;
+        this.path = this.quest = null; this.spot = null; this.goal = null; this.search = null;
       }
       this.wasFlying = flying;
       if (this.dazed > 0) this.dazed -= dt;
@@ -8069,7 +8171,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       options.sort((a, b) => b.score - a.score);
       const next = options[0];
       if (!old || old.kind !== next.kind || old.id !== next.id) {
-        this.path = null;
+        this.path = this.quest = null;
         this.pathTimer = 0;
         this.spot = null;
         this.moveTimer = 0;
@@ -8084,17 +8186,17 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     // Extra path cost for floor the enemy can see.
     exposure(seen, weight) {
       if (!weight || !seen || !seen.alive) return null;
-      const memo = new Map(), nav = this.nav, game = this.game;
+      const nav = this.nav, game = this.game, T = nav.tiles || (nav.tiles = tiles(nav)), memo = new Uint8Array(T.n);
+      let sees = null;
       return (k) => {
-        const x = nav.cx(k), y = nav.cy(k);
-        const key = Math.floor(x / 60) * 1000 + Math.floor(y / 60);
-        let v = memo.get(key);
-        if (v === undefined) {
-          const bx = (Math.floor(x / 60) + 0.5) * 60, by = (Math.floor(y / 60) + 0.5) * 60;
-          v = game.lineClear(seen.x, seen.y, bx, by) ? weight : 0;
-          memo.set(key, v);
+        const t = T.at[k];
+        let v = memo[t];
+        if (v === 0) {
+          const bx = (Math.floor(nav.cx(k) / 60) + 0.5) * 60, by = (Math.floor(nav.cy(k) / 60) + 0.5) * 60;
+          if (!sees) sees = game.lookout(seen.x, seen.y);
+          v = memo[t] = sees(bx, by) ? 2 : 1;
         }
-        return v;
+        return v === 2 ? weight : 0;
       };
     }
 
@@ -8102,11 +8204,20 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       this.pathTimer -= dt;
       const moved = this.pathTarget ? RH.hypot(tx - this.pathTarget[0], ty - this.pathTarget[1]) : Infinity;
       const version = this.game.turntable.state === 'turn' ? -1 : this.game.turntable.turns * 100 + this.game.worldVersion;
-      if (!this.path || this.pathTimer <= 0 || moved > 90 || version !== this.pathVersion) {
-        this.path = this.nav.path(this.game, me.x, me.y, tx, ty, extra);
+      // (One under way for a mark that has only shifted a little is finished first.)
+      const due = this.quest ? moved > 400 || version !== this.pathVersion : !this.path || this.pathTimer <= 0 || moved > 90 || version !== this.pathVersion;
+      if (due) {
+        // Across the army base a way can lead past a hundred thousand cells: that is looked for a part at a time,
+        // walking on the old way meanwhile, so no single frame has to wait for all of it.
+        if (this.nav.size > BIG) this.quest = this.nav.seek(this.game, me.x, me.y, tx, ty, extra, this.desk || (this.desk = this.nav.desk()));
+        else this.path = this.nav.path(this.game, me.x, me.y, tx, ty, extra);
         this.pathTarget = [tx, ty];
         this.pathVersion = version;
         this.pathTimer = 0.45 + this.rand() * 0.25;
+      } else if (this.quest) this.pathTimer += dt;
+      if (this.quest && this.nav.search(this.quest, this.path ? CELLS : CELLS * 3)) {
+        this.path = this.nav.route(this.quest, me.x, me.y, true);
+        this.quest = null;
       }
       if (!this.path) return [0, 0];
       while (this.path.length > 1 && RH.hypot(this.path[0][0] - me.x, this.path[0][1] - me.y) < 18) this.path.shift();
@@ -8192,7 +8303,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
           if (s > bs) { bs = s; best = p; }
         }
         this.search = best || [me.x, me.y];
-        this.path = null;
+        this.path = this.quest = null;
       }
       const m = this.follow(me, this.search[0], this.search[1], null, dt);
       if (!m[0] && !m[1]) this.search = null;
@@ -8227,7 +8338,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       const grid = nav.grid(game);
 
       if (see && d < w.ideal * 2.2 + 200) {
-        this.path = null;
+        this.path = this.quest = null;
         this.moveTimer -= dt;
         const reached = this.spot && RH.hypot(this.spot[0] - me.x, this.spot[1] - me.y) < 14;
         if (!this.spot || reached || this.moveTimer <= 0) {
@@ -8407,7 +8518,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       if (this.stuckFrom[2] > 0.5 && went < 22) {
         const a = this.rand() * RH.TAU;
         this.unstick = { x: Math.cos(a), y: Math.sin(a), t: 0.3, hop: this.rand() < 0.5 };
-        this.path = null;
+        this.path = this.quest = null;
         this.spot = null;
         this.search = null;
         if (this.goal && this.goal.kind === 'item') this.banned.set(this.goal.id, this.game.time + 3);
@@ -8764,7 +8875,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     }
     const cur = this.goal;
     if (best && (!cur || best.score > cur.score * 0.9 || (cur.kind === 'vehicle' && cur.vid === best.vid))) {
-      if (!cur || cur.kind !== 'vehicle' || cur.vid !== best.vid) { this.path = null; this.pathTimer = 0; }
+      if (!cur || cur.kind !== 'vehicle' || cur.vid !== best.vid) { this.path = this.quest = null; this.pathTimer = 0; }
       this.goal = best;
     }
   };
@@ -13333,6 +13444,42 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     for (const [m, ok] of seen) if (ok) m.forceSinglePass = true;
   }
 
+  // The shaders the shadow maps are drawn with. renderer.compile leaves those out, so they used to be asked for, and
+  // waited for, one after another in the first frame of a map. One stand-in for each sort of thing that casts one.
+  const SHADES = new Map();
+  let aim = null;
+  function shades(renderer, scene, camera) {
+    const THREE = globalThis.THREE, T = THREE, side = { [T.FrontSide]: T.BackSide, [T.BackSide]: T.FrontSide, [T.DoubleSide]: T.DoubleSide };
+    if (!renderer.shadowMap.enabled) return;
+    let sun = false, lamp = false;
+    scene.traverseVisible((o) => { if (o.isLight && o.castShadow) { if (o.isPointLight) lamp = true; else sun = true; } });
+    const seen = new Set(), list = [];
+    scene.traverse((o) => {
+      if (!o.castShadow || !o.geometry || !(o.isMesh || o.isLine || o.isPoints)) return;
+      for (const m of [].concat(o.material || [])) {
+        if (!m) continue;
+        const s = m.shadowSide !== null && m.shadowSide !== undefined ? m.shadowSide : side[m.side];
+        for (const far of [false, true]) {
+          if (!(far ? lamp : sun) || (far ? o.customDistanceMaterial : o.customDepthMaterial)) continue;
+          const g = o.geometry, sig = [far, s, !!m.map, m.map && m.map.channel, !!m.alphaMap, m.alphaTest > 0, !!m.displacementMap, !!o.isInstancedMesh, !!o.instanceColor, !!o.isSkinnedMesh, !!g.attributes.color && g.attributes.color.itemSize, Object.keys(g.morphAttributes).length, !!g.attributes.uv1, !!g.attributes.tangent].join();
+          if (seen.has(sig)) continue;
+          seen.add(sig);
+          let d = SHADES.get(sig);
+          if (!d) SHADES.set(sig, (d = far ? new T.MeshDistanceMaterial() : new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking })));
+          d.side = s; d.map = m.map || null; d.alphaMap = m.alphaMap || null; d.alphaTest = m.alphaTest; d.displacementMap = m.displacementMap || null;
+          list.push(Object.create(o, { material: { value: d } }));
+        }
+      }
+    });
+    if (!list.length) return;
+    const fog = scene.fog, env = scene.environment, was = renderer.getRenderTarget();
+    scene.fog = null; scene.environment = null;
+    try {
+      renderer.setRenderTarget(aim || (aim = new T.WebGLRenderTarget(4, 4)));
+      renderer.compile({ traverse(f) { list.forEach(f); }, traverseVisible() {} }, camera, scene);
+    } finally { scene.fog = fog; scene.environment = env; renderer.setRenderTarget(was); }
+  }
+
   // Only three.js's own shaders: a hand-written one gets a new number each time it is made, so is never met again.
   const pinned = new WeakSet();
   function pin(renderer) {
@@ -13362,7 +13509,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     return c;
   }
 
-  RH.tune = { roomy, keep, matrices, env, single, pin, ready };
+  RH.tune = { roomy, keep, matrices, env, single, shades, pin, ready };
 })(globalThis.RH = globalThis.RH || {});
 </script>
 <script>globalThis.RH && RH.bootStep && RH.bootStep(0.262)</script>
@@ -13506,7 +13653,9 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     return geo;
   }
 
-  function join(R) {
+  // R's still parts, joined. all: however long it takes. False: the shapes are not all made yet and this frame's time
+  // is up; those made so far are kept, and the next try goes on from there.
+  function join(R, all) {
     const { nodes, up, lore: L } = R, n = nodes.length, on = new Int32Array(n), rel = new Array(n);
     // on[i]: the moving node that i rides on; rel[i]: how i stands against it.
     const buckets = new Map();
@@ -13523,11 +13672,19 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       if (!b) buckets.set(sig, (b = []));
       b.push({ i, o, m: rel[i], names, indexed: !!o.geometry.index });
     }
+    const t0 = performance.now();
+    let left = 0;
+    for (const b of buckets.values()) if (b.length > 1) left++;
+    for (const b of buckets.values()) {
+      if (b.length < 2) continue;
+      b.geo = weld(b);
+      if (--left && !all && performance.now() - t0 > BUDGET) return false;
+    }
     const J = { parts: [], meshes: [], quiet: [] };
     const gone = new Uint8Array(n);
     for (const b of buckets.values()) {
       if (b.length < 2) continue;
-      const f = b[0].o, mesh = new THREE.Mesh(weld(b), f.material);
+      const f = b[0].o, mesh = new THREE.Mesh(b.geo, f.material);
       mesh.isFused = true;
       mesh.name = 'fused';
       mesh.castShadow = f.castShadow; mesh.receiveShadow = f.receiveShadow; mesh.renderOrder = f.renderOrder;
@@ -13554,6 +13711,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     R.joined = J;
     // Nothing to join: look again only now and then.
     R.dull = J.meshes.length ? 0 : 240;
+    return true;
   }
 
   // Back to separate parts.
@@ -13611,7 +13769,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       if (--R.wait > 0) continue;
       if (!all && spent > BUDGET) { R.wait = 1; continue; }
       const t = performance.now();
-      try { join(R); } catch (err) { console.error(err); part(R); watched.delete(R.root); }
+      try { if (!join(R, all)) R.wait = 1; } catch (err) { console.error(err); part(R); watched.delete(R.root); }
       spent += performance.now() - t;
     }
   }
@@ -48237,6 +48395,7 @@ void main() {
       RH.tune.single(THREE, [this.scene]);
       try {
         this.renderer.compile(this.scene, new THREE.PerspectiveCamera());
+        RH.tune.shades(this.renderer, this.scene, new THREE.PerspectiveCamera());
         if (this.eyes) for (const e of this.eyes) if (Object.keys(e.guns).length) this.renderer.compile(e.vm, e.camera);
       } catch (err) { console.error(err); }
       RH.tune.pin(this.renderer);
@@ -57279,12 +57438,12 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
     view.fighters.forEach((f, i) => {
       const p = game.players[i], on = !!(p && p.alive && p.muckT > 0); if (p) drip(view.fx, game, p, dt);
       let c = f.muckCap; if (!on && !(c && c.visible)) return;
-      if (!c) { c = f.muckCap = cap(view.gear); c.position.set(...HEAD); f.bones.find((b) => b.name === 'head').add(c); }
-      c.visible = on; if (on) { const k = ss(0, 0.5, p.muckT) * (0.82 + 0.18 * Math.min(1, p.muck / 0.5)); c.scale.setScalar(k * 1.24); }
+      if (!c) { c = f.muckCap = cap(view.gear); const at = CROWN[f.kind] || CROWN[0]; c.position.set(at[0], at[1], 0); c.fit = at[2]; f.bones.find((b) => b.name === 'head').add(c); }
+      c.visible = on; if (on) { const k = ss(0, 0.5, p.muckT) * (0.82 + 0.18 * Math.min(1, p.muck / 0.5)); c.scale.setScalar(k * c.fit); }
     });
   }
-  // Where the crown of the head sits from the neck.
-  const HEAD = [-0.012, 0.162, 0];
+  // Where the crown of the head sits from the neck, and how wide it is, for each set of clothes: cap, hood, hat.
+  const CROWN = [[-0.026, 0.158, 1.1], [-0.032, 0.172, 1.16], [-0.024, 0.172, 1.08]];
 
   RH.drekview = { build, projectile, shotFx, splash, world, drip, cap, mark, splatCanvas, mask, fling, drawSplats, pane0, KINDS };
 
@@ -60025,7 +60184,8 @@ void main() {
   // 7: burning drums and the unicorn tank, whose shells an older page has never heard of.
   // 8: the Beerput and the second makes of the guns.
   // 9: the lightning cloud and the Leader's new moves.
-  const LOBBY_VERSION = 9;
+  // 10: the new walk, which the leg hitboxes follow.
+  const LOBBY_VERSION = 10;
 
   let sbLoading = null;
   function loadSupabase() {
@@ -61328,6 +61488,7 @@ html.touchui .pane .slots div b { top: 9px; }
   // Versions: a big update moves the first number, a feature the second, a fix the third.
   // Each entry: version, a short title, then a few very short lines. Newest first.
   RH.CHANGELOG = [
+    ['6.0', 'New fighters & a much faster game', ['All three fighters modelled again from nothing: new faces, hands, boots and clothes with real folds, seams, straps and buckles. The same outfits as before', 'New walk, run, sidestep, crouch and crawl: feet stay where they are put down and knees bend like knees', 'The game draws far less for the same picture, so it runs a lot smoother, most of all on the Army base', 'Maps load faster, and going back to a map you already played is much quicker', 'Online: far lighter for the host when bots play along, and a slow computer is no longer thrown out of a room for a short freeze']],
     ['5.7', 'The Leader learns new tricks & the lightning cloud', ['The Leader: eight new attacks. He throws his medals, claps up a blast, leaps at you, calls in an air raid, tosses you across the base, charges, draws his sabre and fires quick shots from his eyes', 'He also reacts to what happens around him, and has 11 new gestures between attacks', 'His whole body moves better: hips, shoulders, wrists, breathing and weight', 'New: the lightning cloud. Two strikes, one every 10 seconds (G, d-pad up or Storm). It hits a random player for 45 to 75% of the health they have left. One time in ten that is you', 'New rarities: grey, green, blue, purple, gold and red. The rarer, the less often you find it. Round pad: gun. Hexagon: power-up. Cross: health', 'Every item has its own emblem on its pad, and now hovers and turns exactly over the middle of it', 'The Spring Boots are now one big purple sneaker with new feathered wings. They work the same']],
     ['5.6', 'The Beerput & twelve new guns', ['New: the Beerput. One launcher in three is a filthy one: it covers 26% of your screen with every hit, on top of what is already there. It runs off 4 seconds after the last hit', 'It has three shots, one every 2.5 seconds. Hit all three and you get a fourth', 'Sidearm, SMG, shotgun, assault rifle, rifle and launcher rebuilt: the same guns, far better made', 'Each of those six also comes in a second make. It looks different and shoots exactly the same']],
     ['5.5', 'Burning drums & the unicorn tank', ['Some oil drums burn. Stay close and every second there is a 25% chance that it blows up', 'New: the unicorn tank. About one tank in three arrives with a rainbow mane and a horn that fires confetti, a little weaker than the real thing', 'Bomb, air-to-air missile and ballistic missile rebuilt', 'Skeleton Gun: a real skull', 'Yaraskyeet: same gun, same wolf, far more depth', 'Stay Connected: the text on the gun is gone']],
