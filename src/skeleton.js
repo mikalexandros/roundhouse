@@ -33,20 +33,22 @@
   }
 
   const SPEED = 285;
-  // Gait timing shared with the sim (which integrates p.stride with the same cycle):
-  // cycle is the distance of one full stride (two steps), stance the planted fraction.
-  // A run has a real flight phase (stance under half), so the legs never split wide.
-  // Lying down the crawl has a slow cycle of its own.
-  const cycleOf = (amp, low) => { const k = clamp((low || 0) - 1, 0, 1); return (36 + 94 * smooth(0.25, 0.95, amp)) * (1 - k) + 74 * k; };
-  const stanceOf = (run) => 0.6 - 0.36 * run;
+  // Gait timing shared with the sim (which integrates p.stride with the same cycle): cycle is the distance of
+  // one full stride (two steps), stance the planted fraction. Both grow with the pace as they do in people:
+  // short quick steps when creeping, long ones with a flight in between when running. Crouched the steps are
+  // shorter; lying down the crawl has a slow cycle of its own.
+  const cycleOf = (amp, low) => { const l = low || 0, k = clamp(l - 1, 0, 1); return (33 + 124 * Math.min(amp, 1.12)) * (1 - 0.24 * clamp(l, 0, 1)) * (1 - k) + 74 * k; };
+  // A foot stays down for as long as the leg can follow it, and never for much over half the stride.
+  const REACH = 30.5;
+  const stanceOf = (amp) => Math.min(0.6, (REACH + 2.5 * smooth(0.5, 1, amp)) / cycleOf(amp, 0));
   // The planted foot lands this fraction of the stance ahead of the hip (more travel behind,
   // where the heel peels up and lengthens the leg).
-  const FRONT = 0.42;
+  const FRONT = 0.4;
   // Stance fraction for a set of drivers: a backpedal takes shorter planted steps (no heel
   // roll to lengthen the leg behind). The body's foot locking uses this same rule.
   const stanceFor = (d) => {
     const mf = Math.cos(d.rel - d.legYaw);
-    return stanceOf(smooth(0.35, 0.95, d.amp)) * (0.8 + 0.2 * smooth(-0.1, 0.6, mf));
+    return Math.min(0.6, stanceOf(d.amp) * cycleOf(d.amp, 0) / d.cycle * (0.8 + 0.2 * smooth(-0.1, 0.6, mf)) * (1 - 0.12 * (d.crouch || 0)));
   };
   // Centre of the closed fist from the wrist, along the palm normal and towards the knuckles.
   const HAND_A = 1.2, HAND_B = 3.2;
@@ -86,7 +88,7 @@
     const speed = Math.sqrt(fwd * fwd + side * side);
     d.aim = a; d.pitch = p.pitch || 0;
     d.fwd = fwd; d.side = side; d.amp = clamp(speed, 0, 1.4);
-    d.move = smooth(0.06, 0.3, speed);
+    d.move = smooth(0.03, 0.16, speed);
     let rel = speed > 0.05 ? Math.atan2(side, fwd) : 0;
     d.rel = rel;
     if (Math.abs(rel) > Math.PI * 0.62) rel = wrap(rel + Math.PI);
@@ -129,6 +131,8 @@
     d.swimArm = p.reload > 0 ? 0 : 1 - clamp(Math.max(d.ads * 1.4, d.recoil * 1.6), 0, 1);
     const type = RH.heldType ? RH.heldType(p) : 'pistol';
     d.type = HOLD[type] ? type : 'smg';
+    // Sprinting with the gun quiet: carried low.
+    d.carry = smooth(0.78, 1, d.amp * smooth(0.2, 0.8, Math.cos(rel))) * (d.air || dash || p.reload > 0 || p.charge > 0 ? 0 : 1) * (1 - d.ads) * (1 - clamp(d.recoil * 5, 0, 1)) * (HOLD[d.type].two ? 0.5 : 1);
     const w = RH.WEAPONS && RH.WEAPONS[type];
     d.reload = p.reload > 0 && w && w.reload ? clamp(1 - p.reload / w.reload, 0, 1) : -1;
     d.squat = 0; d.flinchP = 0; d.flinchR = 0; d.flinchY = 0; d.breathe = 0; d.shuffle = 0; d.stanceYaw = 0;
@@ -232,6 +236,14 @@
     set(F[2], u0 * cy - u1 * sy, u0 * sy + u1 * cy, u2);
     return F;
   }
+  // Turns a frame by a yaw about the vertical and a dip about its own right axis.
+  function turnBy(F, yaw, dip) {
+    const c = Math.cos(yaw), n = Math.sin(yaw), cp = Math.cos(dip), sp = Math.sin(dip);
+    for (let i = 0; i < 3; i++) { const v = F[i], x = v[0]; v[0] = x * c - v[1] * n; v[1] = x * n + v[1] * c; }
+    const f = F[0], u = F[2];
+    for (let i = 0; i < 3; i++) { const a = f[i], b = u[i]; f[i] = a * cp - b * sp; u[i] = b * cp + a * sp; }
+  }
+  const sw0 = (d) => d.swim || 0;
   // o = origin + F * (f, r, u)
   const place = (o, origin, F, f, r, u) => set(o,
     origin[0] + F[0][0] * f + F[1][0] * r + F[2][0] * u,
@@ -271,11 +283,27 @@
   const FH = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], FG = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], FA = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
   const FL = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
 
+  // The swing of a foot, set out by hand from footage of people walking and running: height of the ankle
+  // and tilt of the sole (toe down is positive) at moments between lifting (0) and landing (1).
+  const curve = (K) => (t) => {
+    let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++;
+    const a = K[i], b = K[i + 1], h = b[0] - a[0], u = clamp((t - a[0]) / h, 0, 1), u2 = u * u, u3 = u2 * u;
+    const m0 = a[2] !== undefined ? a[2] : (b[1] - K[i - 1][1]) / (b[0] - K[i - 1][0]), m1 = b[2] !== undefined ? b[2] : (K[i + 2][1] - a[1]) / (K[i + 2][0] - a[0]);
+    return (2 * u3 - 3 * u2 + 1) * a[1] + (u3 - 2 * u2 + u) * h * m0 + (3 * u2 - 2 * u3) * b[1] + (u3 - u2) * h * m1;
+  };
+  const WALK_Z = curve([[0, 0, 12], [0.2, 2.9], [0.42, 3.3], [0.72, 2.1], [1, 0, -5]]);
+  const WALK_T = curve([[0, 0.78, 1.2], [0.14, 0.84], [0.42, 0.36], [0.72, -0.14], [1, -0.3, -0.2]]);
+  const RUN_Z = curve([[0, 0, 40], [0.16, 7.8], [0.36, 13.8], [0.58, 12.8], [0.8, 6.6], [1, 0, -26]]);
+  const RUN_T = curve([[0, 0.98, 2.2], [0.16, 1.24], [0.36, 1.32], [0.6, 0.62], [0.82, 0.02], [1, -0.12, -0.3]]);
+  // A foot leaves and meets the ground at the ground's own speed, so it never jerks: h carries that speed off.
+  const ease5 = (t) => t * t * t * (t * (t * 6 - 15) + 10);
+  const carry = (t, a) => (t < a ? t * (1 - t / a) * (1 - t / a) : 0);
+
   // One leg: foot target from the gait, then IK. side -1 left, +1 right.
   function leg(o, d, side, hip, knee, ankle, toe, footF, pole) {
     const R = REST, m = d.move;
     const ph = (d.phase + (side > 0 ? 0.5 : 0)) % 1;
-    const run = smooth(0.35, 0.95, d.amp);
+    const run = smooth(0.3, 0.85, d.amp);
     const s = stanceFor(d);                      // stance fraction
     const D = d.cycle * s; // planted distance: the foot stays put in the world
     let off, lift = 0, toePitch = 0, roll = 0;
@@ -283,35 +311,34 @@
     const mdir = d.rel - d.legYaw;
     const mf = Math.cos(mdir), mr = Math.sin(mdir);
     // Heel-to-toe roll only reads when the foot travels forwards over it.
-    const fw = smooth(-0.1, 0.6, mf);
+    const fw = smooth(-0.1, 0.6, mf), slow = smooth(0.02, 0.2, d.amp);
     if (ph < s) {
-      // Heel strike with the toe up, flat through mid-stance, then the heel peels off and the
-      // foot rolls over the ball (toe down): the ankle rises so the toe stays on the ground.
-      const u = ph / s;
+      // Down on the heel with the toe up (a run lands nearly flat), flat under the body, then the heel peels
+      // off and the foot rolls over the ball: the ankle rises so the toe stays on the ground.
+      const u = ph / s, q = clamp((u - 0.46) / 0.54, 0, 1);
       off = D * (FRONT - u);
-      toePitch = (-0.22 * (1 - smooth(0, 0.22, u)) * (0.6 + 0.4 * run) + 0.62 * smooth(0.5, 1, u) * (0.7 + 0.5 * run)) * fw;
+      const w = 0.78 * q * q * (1.55 - 0.55 * q), n = 0.98 * q * q * (1.35 - 0.35 * q), h = 1 - smooth(0, 0.26, u);
+      toePitch = ((w - 0.3 * h) * (1 - run) + (n - 0.12 * h) * run) * fw * slow;
       roll = 1;
     } else {
-      const t = (ph - s) / (1 - s);
-      // Swing: a run kicks the heel up and back first, then the knee drives the foot through.
-      let e = t * t * (3 - 2 * t);
-      e = e * (1 - run * 0.45) + Math.pow(e, 1.7) * run * 0.45;
-      off = D * (FRONT - 1 + e);
-      // Backpedals and side steps keep the feet low: the high knee drive only reads forwards.
-      lift = Math.sin(Math.PI * Math.pow(t, 0.72 + 0.13 * (1 - run))) * (2.6 + 12 * run) * (0.4 + 0.6 * fw);
-      // Leaves the ground toe down (matching the end of the stance), flattens, toe up to land.
-      const A = 0.62 * (0.7 + 0.5 * run) * fw;
-      toePitch = A * (1 + 1.5 * t) * (1 - t) * (1 - t) - 0.22 * fw * smooth(0.55, 1, t);
+      const t = (ph - s) / (1 - s), v = d.cycle * (1 - s), A = 0.26 + 0.1 * (1 - run);
+      const e = ease5(clamp(t * (1.0 + 0.1 * run) - 0.03 * run, 0, 1));
+      off = D * (FRONT - 1 + e) - v * carry(t, A) + v * carry(1 - t, 0.2);
+      // Backpedals and side steps keep the feet low: the high heel and the knee drive only read forwards.
+      lift = (WALK_Z(t) * (1 - run) + RUN_Z(t) * run) * (0.42 + 0.58 * fw) * (0.4 + 0.6 * slow);
+      toePitch = (WALK_T(t) * (1 - run) + RUN_T(t) * run) * fw * slow;
       // Early swing keeps the rolled-up heel, so the ankle never drops at toe-off.
-      roll = 1 - smooth(0, 0.3, t);
+      roll = 1 - smooth(0, 0.42, t);
     }
+    // Toe up, the foot stands on its heel.
+    if (toePitch < 0) lift += 2.2 * Math.sin(-toePitch);
     // Idle: a relaxed shooting stance, right foot back; crouched the feet spread a little wider
     // and the back heel comes up. A crouched walk keeps the feet low and a touch wider.
     const cr = d.crouch || 0;
     const idleF = (side > 0 ? -4.2 - 1.6 * cr : 2.6 + 2.4 * cr), idleR = side * (5.6 + 1.2 * cr);
-    const gaitR = side * (4.6 - 1.4 * run + 1.3 * cr);
+    const gaitR = side * (4.1 - 1.3 * run + 1.6 * cr);
     let fF = idleF * (1 - m) + off * mf * m, fR = idleR * (1 - m) + (gaitR + off * mr) * m;
-    lift *= 1 - 0.45 * cr;
+    lift *= 1 - 0.4 * cr;
     if (side > 0) toePitch += 0.32 * cr * (1 - m);
     let fZ = lift * m;
     // Turn-on-the-spot shuffle: a little lift when the feet re-align.
@@ -552,7 +579,7 @@
     out.alive = true;
     out.yaw = d.aim;
     PX = p.x; PY = p.y; PZ = p.z || 0; CA = Math.cos(d.aim); SA = Math.sin(d.aim);
-    const q = d.pitch, m = d.move, run = smooth(0.35, 0.95, d.amp);
+    const q = d.pitch, m = d.move, run = smooth(0.3, 0.85, d.amp);
     const puff = d.puff || 0, breathe = Math.sin(d.breathe || 0) * (1 + 2.6 * puff);
     const shift = d.shift || 0, ins = d.inspect || 0, swY = d.swayY || 0, swP = d.swayP || 0;
     // Stance shape (see stanceShape): crouch, kneeling, both knees, lying flat and crawling.
@@ -562,11 +589,11 @@
     // Lying down, the run and the sights stop bending the body.
     const up1 = 1 - Math.max(pf, hd);
 
-    // Pelvis: dips at each foot strike when running, lowers in a shooting crouch.
-    const ph2 = d.phase * 2 % 1;
-    const s = stanceOf(run);
-    // Run: lowest at mid-stance, highest in the flight. Walk: highest over the planted leg.
-    const bob = m * (run * 1.2 * -Math.cos(Math.PI * 2 * (ph2 - s * FRONT)) + (1 - run) * 1.1 * -Math.cos(Math.PI * 2 * (ph2 - Math.max(0, s - 0.5) / 2)));
+    // The body over the feet. Running it is lowest over the planted foot and floats up in the flight; walking
+    // it vaults over the straight leg and is lowest with both feet down.
+    const s = stanceFor(d), two = Math.PI * 2, mid = two * (2 * d.phase - 2 * s * FRONT), gc = Math.cos(two * (d.phase - s * FRONT)), gs1 = Math.sin(two * (d.phase - s * FRONT));
+    const gm = m * (1 - d.air) * (1 - sw0(d)) * (1 - hd) * (1 - 0.7 * d.dash), fly = smooth(0.22, 0.6, d.amp), slowK = smooth(0.03, 0.22, d.amp), fwdK = 0.45 + 0.55 * smooth(-0.1, 0.6, Math.cos(d.rel - d.legYaw)), calm = 1 - 0.6 * d.ads;
+    const bob = gm * slowK * (0.75 + 0.25 * calm) * (fly * (0.95 + 0.6 * run) * -Math.cos(mid) + (1 - fly) * 0.85 * Math.cos(mid));
     // Knees always a touch soft (an athletic stance, never locked straight), lower in a run.
     const dk = d.danceK || 0;
     const DP = dk > 0 ? dancePose(d.danceM | 0, d.danceT || 0) : zeroPose(PD);
@@ -592,22 +619,24 @@
     // The free arm: swimming with it, or hauling the body out over an edge.
     const swh = sw * (1 - bk) * clamp(d.swimArm === undefined ? 1 : d.swimArm, 0, 1) * (1 - ins);
     const clb = (d.climbK || 0) * (1 - dk) * (1 - fl) * (1 - bk), free = Math.max(swh, clb);
-    let pelvisZ = -2.2 * sk - 0.8 * bk - 1.1 * hk + (DP.lift - DP.pz) * dk + R.pelvis - 0.9 * (1 - d.air) - (1.0 * run * m + 0.6 * d.ads) * up1 - d.squat + bob * (1 - 0.55 * cr) - 0.6 * d.air;
+    let pelvisZ = -2.2 * sk - 0.8 * bk - 1.1 * hk + (DP.lift - DP.pz) * dk + R.pelvis - 0.9 * (1 - d.air) - ((1.15 + 0.7 * run) * m * slowK + 0.6 * d.ads) * up1 - d.squat + bob * (1 - 0.55 * cr) - 0.6 * d.air;
     // Crouched the hips sink over the heels (a little lower still on one knee); on both knees
     // they sit up over them; lying down the pelvis rests on the floor and sways with the crawl.
     pelvisZ -= 14.5 * cr + 2.6 * kl;
     pelvisZ += (2.5 - 0.5 * cr) * kn * (1 - hd);
     pelvisZ += (7.2 + Math.abs(cs) * 0.8 * crawl - pelvisZ) * hd;
-    const swingSide = Math.sin(Math.PI * 2 * d.phase);
+    // The hip of the leg that swings goes forward with it and drops a little; the weight goes over the other foot,
+    // and the shoulders turn the opposite way.
+    const hipYaw = gm * slowK * fwdK * (0.1 + 0.09 * run) * Math.cos(two * (d.phase + 0.04)), hipDrop = gm * slowK * (0.05 + 0.02 * run) * Math.sin(two * (d.phase + 0.25 - s * FRONT)), over = -gm * slowK * (1.15 - 0.5 * run) * gc;
     const H = HOLD[d.type] || HOLD.smg;
     // Long guns blade the chest: the left shoulder comes forward to reach the fore-end.
     const tw = d.flinchY + H.twist * (1 - 0.35 * m) * (1 - 0.5 * d.air);
-    frame(FP, (d.legYaw * 0.55 * (1 - 0.5 * sw) + d.stanceYaw * 0.6 + swingSide * 0.12 * m * (1 - d.air)) * (1 - lb) + tw * 0.25 + DP.py * dk + 0.16 * cs * crawl + 0.12 * kl,
+    frame(FP, (d.legYaw * 0.55 * (1 - 0.5 * sw) + d.stanceYaw * 0.6 + hipYaw) * (1 - lb) + tw * 0.25 + DP.py * dk + 0.16 * cs * crawl + 0.12 * kl,
       d.lean * 0.45 * up1 + d.squat * 0.012 + 0.2 * cr * (1 - kn) - 0.1 * kn + 1.42 * (0.45 * pf + 0.55 * lb) + sInc,
-      (d.roll * 0.3 + swingSide * 0.035 * m * (1 - sw)) * up1 + DP.pr * dk + shift * 0.06 + 0.1 * cc * crawl + 0.05 * kl + sLat + sRoll * 0.35);
+      (d.roll * 0.3 + hipDrop) * up1 + DP.pr * dk + shift * 0.06 + 0.1 * cc * crawl + 0.05 * kl + sLat + sRoll * 0.35);
     // Weight on one leg: the hips slide over that foot and drop a touch on the free side.
     // Lying, the pelvis sits back of the feet's spot so the body lies across it.
-    const pelvis = set(out.pelvis, -1.5 * kl - 4 * hd, shift * 1.3 + 1.4 * cs * crawl, pelvisZ - Math.abs(shift) * 0.35);
+    const pelvis = set(out.pelvis, -1.5 * kl - 4 * hd, shift * 1.3 + over + 1.4 * cs * crawl, pelvisZ - Math.abs(shift) * 0.35);
     // Spine and chest: lean into motion, face the aim, look up and down partly with the back.
     // Dancing, the gun's aim no longer bends the back: the dance does.
     const qb = q * (1 - dk);
@@ -616,7 +645,9 @@
     // the sights lift the chest. A crawl rolls the shoulders from side to side.
     const lowLean = cr * (0.2 + 0.06 * side0) * (1 - kn) - 0.12 * kn;
     frame(FS, (d.legYaw * 0.2) * (1 - lb) + tw * 0.55 + sYaw * 0.5 + (DP.py + DP.cy * 0.4) * dk - 0.1 * cs * crawl, d.lean * 0.8 * up1 + 0.03 - qb * 0.12 * (1 + pf) + d.flinchP * 0.6 + DP.cp * 0.4 * dk + 0.1 * sk - 0.25 * fl + 0.06 * bk + 0.07 * hk + lowLean + 1.34 * pf + sInc * 0.85, d.roll * 0.7 * up1 + d.flinchR * 0.6 + (DP.pr + DP.cr * 0.4) * dk + 0.06 * stw * sk - shift * 0.07 - 0.08 * cc * crawl + sLat * 0.9 + sRoll * 0.7);
-    frame(FC, tw * (1 - dk) + sYaw + (DP.py + DP.cy) * dk + swY * 0.3 - 0.06 * cs * crawl, d.lean * up1 + 0.06 - qb * 0.28 * (1 + 0.6 * pf) + d.flinchP + breathe * 0.01 * (1 - 0.5 * pf) + d.ads * 0.04 * up1 + ins * 0.05 + DP.cp * dk + 0.14 * sk - 0.2 * fl + 0.13 * bk + 0.1 * hk + lowLean * 0.5 + 1.16 * pf + sInc * 0.5, d.roll * up1 + d.flinchR - d.ads * 0.03 + (DP.pr + DP.cr) * dk + 0.1 * stw * sk + 0.08 * bsw * bk + 0.04 * hk - shift * 0.05 - 0.1 * cc * crawl + 0.05 * side0 * (d.brace || 0) + sLat * 0.7 + sRoll);
+    // The chest answers the hips (less with the sights up), nods with each step and stays level over them.
+    const turnC = -hipYaw * (0.62 + 0.2 * run) * calm, nod = gm * slowK * fly * 0.022 * Math.sin(mid) * calm, cant = -hipDrop * 0.55;
+    frame(FC, turnC + tw * (1 - dk) + sYaw + (DP.py + DP.cy) * dk + swY * 0.3 - 0.06 * cs * crawl, d.lean * up1 + nod + 0.06 - qb * 0.28 * (1 + 0.6 * pf) + d.flinchP + breathe * 0.01 * (1 - 0.5 * pf) + d.ads * 0.04 * up1 + ins * 0.05 + DP.cp * dk + 0.14 * sk - 0.2 * fl + 0.13 * bk + 0.1 * hk + lowLean * 0.5 + 1.16 * pf + sInc * 0.5, d.roll * up1 + cant + d.flinchR - d.ads * 0.03 + (DP.pr + DP.cr) * dk + 0.1 * stw * sk + 0.08 * bsw * bk + 0.04 * hk - shift * 0.05 - 0.1 * cc * crawl + 0.05 * side0 * (d.brace || 0) + sLat * 0.7 + sRoll);
     // Swimming, the head keeps its place over the water (the eyes, and the shots, are there), so the body hangs
     // from the neck: the hips swing back and up behind it as it lies over. It all rides a slow swell.
     if (sw > 0) {
@@ -667,8 +698,16 @@
     const orr = hp0[1] + (ap[1] - hp0[1]) * a + rl * 1.5 + 1.5 * low - ins * 3;
     // Swimming, or up to the chest in it, it is held high, clear of the water.
     const ou = hp0[2] + (ap[2] - hp0[2]) * a - rl * 5 - 4 * low + 6 * fl + ins * 6.5 + 2.8 * pf + ((1 - hp0[2]) * Math.max(sw, 0.8 * (d.swimW || 0)) + 6 * Math.max(0, sLat)) * (1 - a);
+    // On the move the gun rides on the arms: it swings in a flat eight, a moment behind the body. At a full run
+    // with nobody in the sights it is carried low across the chest.
+    const ga = gm * slowK * (1 - d.ads * 0.85) * (1 - free), cw = (d.carry || 0) * (1 - free);
+    const gx = ga * (0.35 + 0.35 * run) * Math.sin(mid - 0.6), gy = -ga * (0.55 + 0.5 * run) * Math.cos(two * (d.phase - s * FRONT) - 0.7), gz = ga * (0.35 + 0.5 * run) * Math.cos(mid + Math.PI * fly - 0.9) * -1;
+    if (cw > 0 || ga > 0) {
+      const y = -cw * 0.3 + ga * 0.03 * gs1, pd = cw * 0.2 + ga * 0.014 * Math.sin(mid - 0.9);
+      turnBy(FA, y, pd);
+    }
     // The stock rides the shoulder: the grip swings about the right shoulder with the aim.
-    const gun = place(out.gun, shR, FA, of, orr, ou);
+    const gun = place(out.gun, shR, FA, of + gx - 1.6 * cw, orr + gy, ou + gz - 1.6 * cw);
     copyF(out.gunF, FA);
     // Right hand around the grip: palm faces left, fist axis down the raked grip.
     const G = out.gunF, hr = out.handRF;

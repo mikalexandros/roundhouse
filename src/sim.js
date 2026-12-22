@@ -1099,17 +1099,18 @@
       const vz0 = p.vz;
       this.fall(p, dt);
       const moved = RH.hypot(p.x - ox, p.y - oy);
-      const before = Math.floor(p.walk / 62);
       p.walk += moved;
       if (deep > 0 || p.wet) this.splashes(p, moved, vz0);
       // Stride phase (0..1) for the shared skeleton, integrated here so the drawn legs and the
       // leg hitboxes step together, and a change of pace never makes the legs jump.
       const amp = Math.min(1.4, RH.hypot(p.vx, p.vy) / SPEED), ga = RH.clamp((amp - 0.35) / 0.6, 0, 1);
+      const foot = Math.floor((p.stride || 0) * 2);
       p.stride = ((p.stride || 0) + moved / (RH.skeleton && RH.skeleton.cycleOf ? RH.skeleton.cycleOf(amp, p.low) : 70 + 54 * ga * ga * (3 - 2 * ga))) % 1;
-      if (!goo && p.ground && Math.floor(p.walk / 62) !== before && p.dashT <= 0) {
+      // A step sounds when a foot comes down: the left one at 0 of the stride, the right one half way.
+      if (!goo && p.ground && Math.floor(p.stride * 2) !== foot && p.dashT <= 0) {
         // Creeping with the sights up is quieter than running.
         const pace = Math.min(1, moved / Math.max(1e-6, dt) / SPEED);
-        this.emit('step', { x: p.x, y: p.y, z: p.z, id: p.id, pace, foot: Math.floor(p.walk / 62) & 1, wet: deep > 3 });
+        this.emit('step', { x: p.x, y: p.y, z: p.z, id: p.id, pace, foot: Math.floor(p.stride * 2) & 1, wet: deep > 3 });
         this.noise(p.x, p.y, p.id, p.low > 1.5 ? 110 : pace < 0.7 ? 200 : 340);
       }
     }
