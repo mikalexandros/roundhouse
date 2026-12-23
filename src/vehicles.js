@@ -68,7 +68,7 @@
   };
   const NAMES = { shell: 'Tank shell', mg: 'Tank MG', konfetti: 'Confetti cannon', sprinkle: 'Sprinkle gun', cannon: 'Jet cannon', aam: 'Missile', bomb: 'Bomb', dgun: 'Drone gun', grenade: 'Drone grenade', kamikaze: 'Kamikaze drone',
     icbm: 'Ballistic missile', crush: 'Run over', crash: 'Crash', wreck: 'Exploding wreck', thunder: 'Thunderclap' };
-  const BULLETS = new Set(['pistol', 'revolver', 'burst', 'crossbow', 'smg', 'ar', 'shotgun', 'stay', 'bone', 'meeuw', 'groen', 'drek', 'mg', 'sprinkle', 'dgun']);
+  const BULLETS = new Set(['pistol', 'revolver', 'burst', 'crossbow', 'mini', 'smg', 'ar', 'shotgun', 'stay', 'bone', 'meeuw', 'groen', 'drek', 'mg', 'sprinkle', 'dgun']);
   const armorClass = (type) => (BULLETS.has(type) ? 'bullet' : type === 'rifle' ? 'rifle' : type === 'cannon' ? 'cannon' : type === 'launcher' ? 'rocket'
     : type === 'knol' ? 'knol' : type === 'ray' ? 'ray' : 'blast');
 
@@ -186,7 +186,7 @@
 
   P.enterVehicle = function (p, v) {
     p.veh = v.id; v.driver = p.id; v.lastDriver = p.id;
-    p.seatT = 0; p.ads = 0; p.reload = 0; p.charge = 0; p.dashT = 0; p.vehFireHeld = !!p.input.fire;
+    p.seatT = 0; p.ads = 0; p.reload = 0; p.charge = 0; p.spin = 0; p.dashT = 0; p.vehFireHeld = !!p.input.fire;
     p.vehAdsHeld = !!p.input.ads; p.vehJumpHeld = !!p.input.jump; p.vehDashHeld = !!p.input.dash; p.vehCycleHeld = !!p.input.cycle; p.vehReloadHeld = !!p.input.reload;
     // The eyes start where the machine looks.
     const look = this.vehLook(v);

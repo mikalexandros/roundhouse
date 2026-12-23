@@ -1328,6 +1328,8 @@
       const wobble = skill.err * (fl + (1 - fl) * Math.exp(-this.lock * skill.settle)) * (1 + lateral / 420) * (me.muckT > 0 ? 1 + 3 * me.muck : 1);
       // Sights up at range, and pull back down against the kick.
       inp.ads = d > (type === 'rifle' ? 200 : 260) && me.reload <= 0 && skill.aim > 0.5 && (skill.aim >= 1 || d > 330 || type === 'rifle');
+      // A minigun is kept turning as long as there is somebody to shoot at.
+      if (w.spin && me.reload <= 0 && d < 1000) inp.ads = true;
       // A hit knocks the aim off for a moment (see feel).
       const yaw = Math.atan2(ty - me.y, tx - me.x) + this.errNow * wobble - me.punchY * skill.comp + this.punchYaw;
       const pitch = Math.atan2(tz - eye, d) + this.errUp * wobble * 0.55 - me.punchP * skill.comp + this.punchPitch;
@@ -1337,7 +1339,7 @@
       // Fire when the crosshair is on the body: torso half-width across, chest height up and down.
       const tol = Math.atan((this.headAim && !w.rocket ? 7 : 12) / Math.max(30, d)) + spread * 0.6;
       const tolUp = Math.atan((this.headAim && !w.rocket ? 8 : 22) / Math.max(30, d)) + spread * 0.6;
-      const range = { pistol: 1100, revolver: 1300, burst: 1700, crossbow: 1500, smg: 800, ar: 1500, shotgun: 400, rifle: 2600, launcher: 1100, drek: 900, ray: 3000, knol: 900, stay: 900, bottle: 650, boogie: 620, yeet: 1600, bone: 1100, meeuw: 1500, groen: 900 }[type] || 900;
+      const range = { pistol: 1100, revolver: 1300, burst: 1700, crossbow: 1500, mini: 900, smg: 800, ar: 1500, shotgun: 400, rifle: 2600, launcher: 1100, drek: 900, ray: 3000, knol: 900, stay: 900, bottle: 650, boogie: 620, yeet: 1600, bone: 1100, meeuw: 1500, groen: 900 }[type] || 900;
       let ok = off[0] < tol && off[1] < tolUp && d < range;
       // A bottle thrown too close blinds the thrower too.
       if (type === 'bottle' && d < 320) ok = false;

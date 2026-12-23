@@ -102,7 +102,7 @@ What lies about, where and when follows a loot rotation that runs in the backgro
   | --- | --- | --- | --- | --- | --- |
   | Common | grey | 32% | 10 s | SMG, shotgun, revolver (and the sidearm) | |
   | Uncommon | green | 27% | 13 s | AR, rifle, burst rifle, crossbow, Fles-Beng | |
-  | Rare | blue | 21% | 20 s | launcher, Beerput | Spring Boots, jetpack |
+  | Rare | blue | 21% | 20 s | launcher, minigun, Beerput | Spring Boots, jetpack |
   | Epic | purple | 14% | 29 s | Booget Bomb, Karel, Stay Connected, Yaraskyeet | lightning cloud |
   | Legendary | gold | 6% | 40 s | ray gun, Die Groene, Skeleton Gun | Smile Dog |
   | Mythic | red | spots of its own | 45 s | Knol-powerblast | |
@@ -111,7 +111,7 @@ What lies about, where and when follows a loot rotation that runs in the backgro
   minimap uses the same shapes). In the middle of every pad lies the item's
   own emblem (`src/emblem.js`), drawn flat after its own model on a round medallion, all one size. Under each name is a row of pips, one per step, so the ladder also reads without colour;
   the pads get richer on the way up, and from epic a low curtain of light stands on them.
-- **What: the arsenal.** Every match picks its own ten to fourteen things out of the twenty and lives off those. The pick is
+- **What: the arsenal.** Every match picks its own ten to fourteen things out of the twenty-one and lives off those. The pick is
   balanced: always a plain gun for close by, for the middle distance and for far, a way up when there is loot on the
   roofs, a launcher where there are tanks. What was in the last match is less likely to be in the next.
 - **Strays.** Every draw has a small chance of something from outside the arsenal. The chance grows until one turns up,
@@ -148,7 +148,15 @@ out; run the survey again after changing a layout.
 - **Crossbow** (uncommon): one bolt, 78 damage, enough for a head in one. It flies slower than a bullet and falls a
   little. Hardly anyone hears it and the minimap does not show the shot. Bolts stay in what they hit. Makes: the Poacher
   (walnut and ash) and the Linesman (a leaf spring and glass insulators).
-  `node tools/guns-test.js` checks all three; their models are in `src/guns2.js`.
+  `node tools/guns-test.js` checks all three and the minigun; their models are in `src/guns2.js`.
+- **Minigun** (rare): twenty rounds a second, 8.8 damage each, 120 in the box, but not one before its barrels are up to speed.
+  They wind up in 0.7 s while you hold the trigger *or the sights*, and take 1.2 s to run down: hold the sights and it
+  fires the moment you ask. It is a little heavy to carry and costs you a third of your pace with the barrels going round,
+  and everybody near hears them start. A ring round the crosshair shows how far they are. `spin` on a player is that
+  number (0 to 1); a guest works out its own ahead of the host like the rest of its gun. Two makes in `src/guns3.js`: the
+  **Turntable** (electric, signal yellow, lamps that fill as it winds up) and the **Calliope** (a steam organ with a
+  flywheel, a gauge and a governor). Both feed a real belt, drop their box in a reload and glow at the muzzle when they
+  have been at it for a while; in other hands and on a pad only the barrels turn.
 - **Stay Connected** (epic): two linked pistols with live eyeballs in glass tanks, firing eyeballs in turn.
   A hit slows the target and connects them: an eye floats over their head through walls, a gold thread
   runs between you, your eyeballs bend towards them, and every third connected hit stuns them.
@@ -193,8 +201,8 @@ out; run the survey again after changing a layout.
   hit starts the clock again, and four seconds after the last one it has run off. One shot every 2.5 seconds, three in
   all, and a fourth when all three hit somebody. A bot that is covered shoots badly. Rules in `src/drek.js`, look and
   sound in `src/drekview.js`.
-- **Two makes**: the sidearm, SMG, shotgun, assault rifle, rifle, launcher, revolver, burst rifle and crossbow each come in two makes that look different
-  and do exactly the same (models in `src/guns.js` and `src/guns2.js`). Pads change make as they restock; the sidearm is drawn anew every
+- **Two makes**: the sidearm, SMG, shotgun, assault rifle, rifle, launcher, revolver, burst rifle, crossbow and minigun each come in two makes that look different
+  and do exactly the same (models in `src/guns.js`, `src/guns2.js` and `src/guns3.js`). Pads change make as they restock; the sidearm is drawn anew every
   life. `node tools/makes-test.js` checks this and the Beerput.
 - **Die Groene** (legendary): a cartoon face as a blaster, drawn in its own flat green with thick ink lines round
   everything and the same on every map, day or night. One smooth block carries the face across each flank (heavy lids,

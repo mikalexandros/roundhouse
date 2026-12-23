@@ -60,8 +60,9 @@ const help = (g, p, type, a, q) => g.assist(p, W[type], a, q, p.x, p.y, RH.eyeZ(
 }
 
 { // A steady hand and every gun: on the body is a hit, standing or running.
-  const FAST = ['pistol', 'smg', 'ar', 'revolver', 'burst', 'rifle', 'crossbow'];
+  const FAST = ['pistol', 'smg', 'ar', 'revolver', 'burst', 'rifle', 'crossbow', 'mini'];
   for (const type of FAST) for (const v of [0, 210]) for (const d of [250, 600]) {
+    // (The minigun is fired once the held sights have wound it up.)
     let hits = 0, shots = 0;
     for (let s = 0; s < 12; s++) {
       const g = open(2), [p, t] = g.players;
@@ -72,7 +73,7 @@ const help = (g, p, type, a, q) => g.assist(p, W[type], a, q, p.x, p.y, RH.eyeZ(
         // It really runs, and turns nowhere: a slow round has to meet it on its way.
         Object.assign(t.input, { aim: Math.PI / 2, my: v ? 1 : 0, mx: 0 });
         const [a, q] = sights(g, p, t);
-        Object.assign(p.input, { aim: a, pitch: q - p.punchP, ads: true, fire: i === 25 });
+        Object.assign(p.input, { aim: a, pitch: q - p.punchP, ads: true, fire: i === (type === 'mini' ? 45 : 25) });
         g.step(DT); g.events.length = 0;
       }
       shots++;

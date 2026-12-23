@@ -1261,6 +1261,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     shotgun: { scale: 0.78, twist: 0.42, hip: [12.5, -2, -4.5], ads: [12, -6.8, 4.2], sup: [0.27, 0.032, 0] },
     rifle: { scale: 0.74, twist: 0.42, hip: [13.5, -2, -4.5], ads: [13, -6.8, 3.8], sup: [0.3, 0.032, 0] },
     launcher: { scale: 0.78, twist: 0.35, hip: [12, -1.4, -0.2], ads: [11.5, -5.6, 1.4], sup: [0.24, -0.07, 0], vgrip: true },
+    mini: { scale: 0.76, twist: 0.3, hip: [16, -2, -9], ads: [15, -5.5, -1], sup: [0.24, -0.075, 0], vgrip: true },
     drek: { scale: 0.78, twist: 0.35, hip: [12, -1.4, -0.2], ads: [11.5, -5.6, 1.4], sup: [0.24, -0.09, 0], vgrip: true },
     stay: { scale: 0.85, twist: 0.08, hip: [19.5, -8, -6.5], ads: [21, -8.4, 4.4], sup: [-0.005, -0.045, -0.03], two: true },
     boogie: { scale: 0.9, twist: 0.05, hip: [18, -9, -6], ads: [19, -9, 0], sup: [-0.005, -0.045, -0.03], two: true },
@@ -2730,7 +2731,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { W, H, PLAYER_R, CELL, KINDS, buildArena: build, roofsOf, roofTop, ceilingAt, deckObstacles, onDeck, pitPush, makeRect, makeCircle, eachSide, eachCopy });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.127)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.126)</script>
 <script>
 // The rarity ladder: one table that says how special every item is. Everything else reads it: how often a thing turns up
 // (src/rotation.js), how long it takes to turn up (RH.RESPAWN), what may lie on a roof, and the one colour
@@ -2763,13 +2764,13 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   const ITEMS = {
     pistol: 'common', smg: 'common', shotgun: 'common', revolver: 'common',
     ar: 'uncommon', rifle: 'uncommon', burst: 'uncommon', crossbow: 'uncommon', bottle: 'uncommon',
-    launcher: 'rare', drek: 'rare', boots: 'rare', jetpack: 'rare',
+    launcher: 'rare', mini: 'rare', drek: 'rare', boots: 'rare', jetpack: 'rare',
     boogie: 'epic', meeuw: 'epic', stay: 'epic', yeet: 'epic', storm: 'epic',
     ray: 'legendary', groen: 'legendary', smile: 'legendary', bone: 'legendary',
     knol: 'mythic', medkit: 'supply',
   };
-  // The plain guns come in two makes, 'smg' and 'smg1': the same gun, another look (src/guns.js, src/guns2.js).
-  const MADE = ['pistol', 'smg', 'ar', 'shotgun', 'rifle', 'launcher', 'revolver', 'burst', 'crossbow'];
+  // The plain guns come in two makes, 'smg' and 'smg1': the same gun, another look (src/guns.js, src/guns2.js, src/guns3.js).
+  const MADE = ['pistol', 'smg', 'ar', 'shotgun', 'rifle', 'launcher', 'revolver', 'burst', 'crossbow', 'mini'];
   const MADE_KEY = new RegExp(`^(${MADE.join('|')})(1?)$`);
   // 'smg1' -> 'smg'; anything else as it is.
   const baseMake = (key) => { const m = MADE_KEY.exec(key); return m ? m[1] : key; };
@@ -2898,7 +2899,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   for (const m in LIST) RH.PLACES[m] = LIST[m].map(([x, y, z, up, solo, view, risk, away]) => ({ x, y, z, up, solo, view, risk, away: away.map((v) => v * 10) }));
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.140)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.139)</script>
 <script>
 // The loot rotation: which guns turn up in a match, where they lie and when. Runs in the background; there is no setting.
 //
@@ -2931,7 +2932,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   // What a thing is for, and the distance it is at home at: 0 in your face, 1 as far as you can see. Power-ups do not mind.
   const USE = {
     shotgun: ['close', 0], smg: ['close', 0.2], revolver: ['mid', 0.4], ar: ['mid', 0.5], burst: ['mid', 0.65], crossbow: ['far', 0.8], rifle: ['far', 1], bottle: ['trick', 0.35],
-    launcher: ['blast', 0.5], boots: ['power', null], jetpack: ['power', null],
+    launcher: ['blast', 0.5], mini: ['mid', 0.35], boots: ['power', null], jetpack: ['power', null],
     boogie: ['trick', 0.3], meeuw: ['blast', 0.55], stay: ['mid', 0.45], yeet: ['trick', 0.7], storm: ['power', null],
     ray: ['far', 0.85], groen: ['trick', 0.4], bone: ['blast', 0.7], smile: ['power', null],
   };
@@ -3026,8 +3027,10 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       // The special things: rather two that differ than two of a kind.
       const differ = (it) => Math.pow(0.45, out.filter((q) => !PLAIN[tierOf(q)] && use(q) === use(it)).length);
       if (this.sky.length && !out.some((it) => UPWARD.includes(it))) take(UPWARD.filter((it) => !this.ban.includes(it)));
-      while (of('rare') < 2) if (!take(this.allowed('rare'), differ)) break;
-      const epic = small ? 2 : 3, legend = small ? 1 + (rand() < 0.5 ? 1 : 0) : 2;
+      // On a big map the launcher and a way up are always in: every other match a third rare thing comes instead of an epic one.
+      const third = this.big && rand() < 0.5 ? 1 : 0;
+      while (of('rare') < 2 + third) if (!take(this.allowed('rare'), differ)) break;
+      const epic = small ? 2 : 3 - third, legend = small ? 1 + (rand() < 0.5 ? 1 : 0) : 2;
       while (of('epic') < epic) if (!take(this.allowed('epic'), differ)) break;
       while (of('legendary') < legend) if (!take(this.allowed('legendary'), differ)) break;
       return out;
@@ -3213,7 +3216,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.LOOT_USE = USE;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.147)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.146)</script>
 <script>
 // Made by tools/fit.js from what the page draws; do not edit. What shots and looks meet where a thing is drawn slimmer
 // than the box that stops feet (Game.barriers, src/sim.js): per solid its parts, [from, to, outline about its middle].
@@ -3463,6 +3466,9 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     // Crossbow: one bolt, slow enough to lead with and falling a little. quiet: nobody hears it, no map shows it.
     crossbow: { name: 'Crossbow', dmg: 78, rate: 0.5, semi: true, quiet: true, speed: 3600, gravity: 420, pellets: 1, ammo: 10, life: 1.4, kick: 0.8, value: 3.5, ideal: 460, hip: 0.02, aim: 0.0008, move: 0.03, bloom: 0, punch: 0.02, drift: 0.006, zoom: 0.55, adsTime: 0.2, adsMove: 0.6, mag: 1, reload: 1.45, head: 1.5 },
     rifle:    { name: 'Rifle',    dmg: 50, rate: 0.85,  speed: 20000, pellets: 1, ammo: 15, life: 0.155, kick: 2.4, value: 3.6, ideal: 650, hip: 0.07,  aim: 0.0006, move: 0.08,  bloom: 0.02,  punch: 0.085, drift: 0.01,  zoom: 0.3,  adsTime: 0.24, adsMove: 0.45, mag: 5,  reload: 2.1, head: 1.9 },
+    // Minigun: spin seconds of winding up before the first round, coast seconds to run down. Held sights keep it turning
+    // without a shot. Heavy to carry (heavy), heavier with the barrels going round (drag): shares of the pace it costs.
+    mini:     { name: 'Minigun',  dmg: 8.8, rate: 0.05, spin: 0.7, coast: 1.2, heavy: 0.06, drag: 0.34, speed: 12000, pellets: 1, ammo: 240, life: 0.17, kick: 0.6, value: 4.0, ideal: 300, hip: 0.04, aim: 0.013, move: 0.014, bloom: 0.0012, punch: 0.0055, drift: 0.005, zoom: 0.78, adsTime: 0.22, adsMove: 0.85, mag: 120, reload: 3.0, head: 1.4, draw: 0.5 },
     launcher: { name: 'Launcher', dmg: 33.25, rate: 1.0,   speed: 1350, pellets: 1, ammo: 6,  life: 2.6,  kick: 3.0, value: 4.0, ideal: 420, rocket: true, splash: 68, radius: 140, hip: 0.01, aim: 0.002, move: 0.015, bloom: 0, punch: 0.06, drift: 0.01, zoom: 0.75, adsTime: 0.2, adsMove: 0.65, mag: 1, reload: 1.3 },
     // Beerput: the launcher that was filled at the cesspit. Little damage, but every hit covers a quarter of what the
     // target sees (src/drek.js). Three globs, a long wait between, a fourth if all three were hits.
@@ -3505,6 +3511,10 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   const JET_FUEL = 30, JET_ACC = 1500, JET_CLIMB = 300, JET_DMG = 0.75, JET_SPREAD = 0.03;
   const BLIND_MAX = 3.2;
   // Two slots: each holds a weapon or nothing (nothing = the sidearm). p.weapon is the slot in hand.
+  // What a heavy gun leaves of the running pace.
+  const laden = (p) => { const w = WEAPONS[p.typeP || heldType(p)]; return w.spin ? (1 - w.heavy) * (1 - w.drag * ((p.spinP === undefined ? p.spin : p.spinP) || 0)) : 1; };
+  // How far a minigun's barrels have wound up, dt later (0 to 1): up while the trigger or the sights are held, else running down.
+  const wind = (spin, w, on, dt) => RH.clamp((spin || 0) + (on ? dt / w.spin : -dt / w.coast), 0, 1);
   const heldType = (p) => (p.weapon ? p.weapon.type : 'pistol');
   const hasType = (p, type) => !!(p.slots && p.slots.some((w) => w && w.type === type));
   // Karel: how many A's a held breath is worth (one more every half second, 30 at most) and what they do.
@@ -3833,7 +3843,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       this.roofs = arena.roofs || [];
       this.players = Array.from({ length: count }, (_, id) => ({
         id, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, aim: 0, pitch: 0, hp: 100, alive: false, respawn: 0, score: 0,
-        weapon: null, cool: 0, charge: 0, dashT: 0, dashCd: 0, dashX: 0, dashY: 0, invuln: 0, ground: true,
+        weapon: null, cool: 0, charge: 0, spin: 0, dashT: 0, dashCd: 0, dashX: 0, dashY: 0, invuln: 0, ground: true,
         swapHeld: false, dashHeld: false, jumpHeld: false, reloadHeld: false, cycleHeld: false, ads: 0, bloom: 0, punchP: 0, punchY: 0, shots: 0, reload: 0, pistolMag: 12, blaster: false, blastCool: 0, blastTotal: 8, rewarded: false, walk: 0, stride: 0, recoil: 0, flash: 0, lastHit: -9, shotAt: -9, input: blankInput(),
         fireHeld: false, fireBuf: 0, pulled: false, assist: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null, stun: 0, blind: 0, hand: 0, dance: 0, danceLen: 0, danceMove: 0, bone: 0, boneLen: 0, goo: 0, gooLen: 0, gooOut: 0, muck: 0, muckT: 0, pv: 0,
         slots: [null, null], active: 0, switchAt: -9, slot1Held: false, slot2Held: false,
@@ -3915,7 +3925,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       // A gallery in the order of the rarity ladder, nearest row first.
       const rows = [
         ['smg', 'shotgun', 'revolver', 'ar', 'rifle', 'burst', 'crossbow', 'bottle', 'medkit'],
-        ['launcher', 'drek', 'boots', 'jetpack', 'boogie', 'storm', 'stay'],
+        ['launcher', 'mini', 'drek', 'boots', 'jetpack', 'boogie', 'storm', 'stay'],
         ['meeuw', 'yeet', 'ray', 'groen', 'smile', 'bone', 'knol'],
       ];
       const GAP = 120, ROW = 130, NEAR = 190, MIN = 100;
@@ -4187,7 +4197,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       // In a flood (src/tide.js) you come back afloat, with full lungs.
       p.air = 9; p.swim = p.wet = false;
       if (this.afloat) this.afloat(p);
-      p.hp = 100; p.alive = true; p.weapon = null; p.slots = [null, null]; p.active = 0; p.cool = 0.2; p.charge = 0;
+      p.hp = 100; p.alive = true; p.weapon = null; p.slots = [null, null]; p.active = 0; p.cool = 0.2; p.charge = 0; p.spin = 0;
       p.slow = 0; p.boost = 0; p.storm = 0; p.jet = 0; p.jetOn = false; p.linkT = 0; p.linkBy = -1; p.linkHits = 0; p.flyT = 0; p.selfFly = false;
       p.dashT = 0; p.dashCd = 0; p.invuln = 1.4; p.flash = 0; p.recoil = 0;
       p.ads = 0; p.bloom = 0; p.punchP = 0; p.punchY = 0; p.shots = 0; p.reload = 0; p.pistolMag = WEAPONS.pistol.mag;
@@ -4411,9 +4421,9 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     }
 
     // What a switch, a reload and a wind-up do to the running pace and the sights, worked out ahead of the
-    // host's word. Kept in fields of their own (typeP, activeP, reloadP, chargeP, coolP), so the gun drawn, its
+    // host's word. Kept in fields of their own (typeP, activeP, reloadP, chargeP, spinP, coolP), so the gun drawn, its
     // sounds and its rounds still follow the host (coolP: the same for the wait between shots). predictFrom: start from what the host just said.
-    predictFrom(p) { p.typeP = null; p.activeP = p.active; p.reloadP = p.reload; p.chargeP = p.charge; p.coolP = p.cool; }
+    predictFrom(p) { p.typeP = null; p.activeP = p.active; p.reloadP = p.reload; p.chargeP = p.charge; p.spinP = p.spin; p.coolP = p.cool; }
 
     predictHands(p, dt) {
       const inp = p.input;
@@ -4427,7 +4437,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       if (to >= 0 && to !== p.activeP) {
         p.activeP = to;
         p.typeP = p.slots[to] ? p.slots[to].type : 'pistol';
-        p.ads = 0; p.reloadP = 0; p.chargeP = 0; p.fireBuf = 0;
+        p.ads = 0; p.reloadP = 0; p.chargeP = 0; p.spinP = 0; p.fireBuf = 0;
         p.coolP = Math.max(p.coolP, WEAPONS[p.typeP].draw || 0.28);
       }
       if (inp.reload && !p.reloadHeld && !p.typeP && !(p.reloadP > 0)) {
@@ -4442,7 +4452,9 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
 
     predictTrigger(p, dt) {
       const type = p.typeP || heldType(p), w = WEAPONS[type];
-      if (p.stun > 0 || p.dance > 0 || p.bone > 0 || p.goo > 0 || !(w.hold || w.charge)) { p.chargeP = 0; return; }
+      const out = p.stun > 0 || p.dance > 0 || p.bone > 0 || p.goo > 0;
+      p.spinP = w.spin ? wind(p.spinP, w, !out && p.reloadP <= 0 && (p.input.fire || p.input.ads), dt) : 0;
+      if (out || !(w.hold || w.charge)) { p.chargeP = 0; return; }
       const want = p.input.fire || p.fireBuf > 0;
       if (p.chargeP > 0) {
         p.chargeP += dt;
@@ -4633,7 +4645,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       } else {
         // Mid-way between crouch and prone the body is busy getting down or up: barely any way on.
         const tween = p.low > 1 && p.low < 2 && p.low !== p.stance ? 1 - 0.7 * Math.sin(Math.PI * (p.low - 1)) : 1;
-        const slow = goo ? GOO.PACE * wade : lowLerp(STANCE_SPEED, p.low) * tween * wade * ((p.chargeP === undefined ? p.charge : p.chargeP) > 0 ? 0.6 : 1) * (p.slow > 0 ? 0.55 : 1) * (p.dance > 0 ? 0.32 : 1) * (1 - (1 - WEAPONS[p.typeP || heldType(p)].adsMove) * p.ads);
+        const slow = goo ? GOO.PACE * wade : lowLerp(STANCE_SPEED, p.low) * tween * wade * ((p.chargeP === undefined ? p.charge : p.chargeP) > 0 ? 0.6 : 1) * laden(p) * (p.slow > 0 ? 0.55 : 1) * (p.dance > 0 ? 0.32 : 1) * (1 - (1 - WEAPONS[p.typeP || heldType(p)].adsMove) * p.ads);
         const tx = mx * SPEED * slow, ty = my * SPEED * slow;
         // In the air with no keys held, momentum carries; keys steer gently.
         if (p.ground || p.swim || ml > 0.1) {
@@ -4760,7 +4772,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     punch(p, type, w) {
       const KICK = {
         pistol: [1, 1.15, 0.7, 2, 0.9, 0.5], smg: [1.25, 0.3, 1.5, 7, 0.42, 0.25], ar: [1.2, 0.45, 1.1, 6, 0.5, 0.3], shotgun: [1, 1, 0.5, 1, 1.4, 1.6],
-        revolver: [1, 1.1, 0.7, 1, 1.2, 1], burst: [1, 0.9, 0.8, 3, 0.8, 0.35], crossbow: [1, 1, 0.3, 1, 1.4, 0.8],
+        revolver: [1, 1.1, 0.7, 1, 1.2, 1], burst: [1, 0.9, 0.8, 3, 0.8, 0.35], crossbow: [1, 1, 0.3, 1, 1.4, 0.8], mini: [1.1, 0.2, 1.4, 12, 0.24, 0.5],
         rifle: [1, 1, 0.4, 1, 1.4, 1.6], launcher: [1, 1, 0.4, 1, 1.4, 1.6], drek: [1, 1, 0.4, 1, 1.4, 1.6], ray: [1, 1, 0.4, 1, 1.4, 1.6], knol: [1, 1, 0.6, 1, 1.4, 1.6],
         stay: [1, 0.8, 0.9, 2, 1.6, 0.8], bottle: [0.5, 0.5, 0.2, 1, 1, 0.5], boogie: [0.5, 0.5, 0.2, 1, 1, 0.5], yeet: [1, 1, 0.5, 1, 1.4, 1.2], bone: [1, 1, 0.5, 1, 1.4, 1.1],
         meeuw: [1, 1, 0.5, 1, 1.4, 1.2], groen: [1, 1, 0.5, 1, 1.4, 1.1],
@@ -4881,7 +4893,13 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
 
     stepWeapon(p, dt) {
       const type = this.weaponOf(p), w = WEAPONS[type];
-      if (p.stun > 0 || p.dance > 0 || p.bone > 0 || p.goo > 0) { p.charge = 0; p.burstN = 0; return; }
+      const out = p.stun > 0 || p.dance > 0 || p.bone > 0 || p.goo > 0;
+      if (w.spin) {
+        const was = p.spin;
+        p.spin = wind(was, w, !out && p.reload <= 0 && (p.input.fire || p.input.ads), dt);
+        if (!was && p.spin > 0) this.noise(p.x, p.y, p.id, 700);
+      } else p.spin = 0;
+      if (out) { p.charge = 0; p.burstN = 0; return; }
       // The rest of a burst follows by itself, unless the gun went away or ran dry.
       if (p.burstN > 0) {
         if (p.burstOf !== type || p.reload > 0 || this.loaded(p) <= 0) p.burstN = 0;
@@ -4934,6 +4952,8 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         if (!p.semiArmed) return;
       }
       if (!want || p.cool > 0 || p.reload > 0) return;
+      // Not a round before the barrels are up to speed.
+      if (w.spin && p.spin < 1) return;
       p.semiArmed = false;
       p.fireBuf = 0;
       if (this.loaded(p) <= 0) this.startReload(p);
@@ -5064,7 +5084,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       p.active = i;
       p.weapon = p.slots[i];
       const w = WEAPONS[heldType(p)];
-      p.ads = 0; p.reload = 0; p.charge = 0; p.fireBuf = 0; p.shots = 0;
+      p.ads = 0; p.reload = 0; p.charge = 0; p.spin = 0; p.fireBuf = 0; p.shots = 0;
       p.cool = Math.max(p.cool, w.draw || 0.28);
       p.switchAt = this.time;
       this.emit('switch', { x: p.x, y: p.y, z: p.z, id: p.id, weapon: heldType(p), slot: i });
@@ -5868,7 +5888,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { eyeZ, midZ, VOID, GRAVITY, GOO, gooTall, kaahReach, pitchLimit, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, JET_FUEL, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, STAND_H, BOOST_JUMP, PIT_DEPTH, LIMB_MULT, eyeOf, bodyOf, STANCE_EYE, STANCE_BODY, STANCE_SPEED, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.160)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.159)</script>
 <script>
 // The aim behind the scenes: what becomes of a person's shot between the trigger and the barrel. The view is never
 // touched, bots get none of it, and the host decides (a guest's page only shows what came of it).
@@ -6025,7 +6045,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.167)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.166)</script>
 <script>
 // The roundhouse wakes up. The longer a match runs, the more the building turns on the players:
 // first it trembles and sheds roof slates, then the machines vent scalding steam and runaway
@@ -6498,7 +6518,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { hazardHeat: heatAt, hookBob, HAZARD_NAMES: NAMES, HAZARD_NEED: NEED, HAZARD_STAGES: STAGES, HAZARD_START: START, SLATE_R, CART_HALF, CART_WIDE, HOP_TIME });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.173)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.172)</script>
 <script>
 // Machines on the army base: tanks, fighter jets, drones and ballistic-missile launchers.
 // Anyone on foot can climb into any free machine (E). Host-side simulation, no DOM: runs headless.
@@ -6570,7 +6590,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   };
   const NAMES = { shell: 'Tank shell', mg: 'Tank MG', konfetti: 'Confetti cannon', sprinkle: 'Sprinkle gun', cannon: 'Jet cannon', aam: 'Missile', bomb: 'Bomb', dgun: 'Drone gun', grenade: 'Drone grenade', kamikaze: 'Kamikaze drone',
     icbm: 'Ballistic missile', crush: 'Run over', crash: 'Crash', wreck: 'Exploding wreck', thunder: 'Thunderclap' };
-  const BULLETS = new Set(['pistol', 'revolver', 'burst', 'crossbow', 'smg', 'ar', 'shotgun', 'stay', 'bone', 'meeuw', 'groen', 'drek', 'mg', 'sprinkle', 'dgun']);
+  const BULLETS = new Set(['pistol', 'revolver', 'burst', 'crossbow', 'mini', 'smg', 'ar', 'shotgun', 'stay', 'bone', 'meeuw', 'groen', 'drek', 'mg', 'sprinkle', 'dgun']);
   const armorClass = (type) => (BULLETS.has(type) ? 'bullet' : type === 'rifle' ? 'rifle' : type === 'cannon' ? 'cannon' : type === 'launcher' ? 'rocket'
     : type === 'knol' ? 'knol' : type === 'ray' ? 'ray' : 'blast');
 
@@ -6688,7 +6708,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
 
   P.enterVehicle = function (p, v) {
     p.veh = v.id; v.driver = p.id; v.lastDriver = p.id;
-    p.seatT = 0; p.ads = 0; p.reload = 0; p.charge = 0; p.dashT = 0; p.vehFireHeld = !!p.input.fire;
+    p.seatT = 0; p.ads = 0; p.reload = 0; p.charge = 0; p.spin = 0; p.dashT = 0; p.vehFireHeld = !!p.input.fire;
     p.vehAdsHeld = !!p.input.ads; p.vehJumpHeld = !!p.input.jump; p.vehDashHeld = !!p.input.dash; p.vehCycleHeld = !!p.input.cycle; p.vehReloadHeld = !!p.input.reload;
     // The eyes start where the machine looks.
     const look = this.vehLook(v);
@@ -8022,7 +8042,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { VEH: KIND, ORD, VEH_NAMES: NAMES, VEH_ARMOR: ARMOR, VEH_LABEL: LABEL, UNICORN, vehSpec: specOf, vehLabelOf: labelOf, vehDirOf: dirOf, vehFrame: orthoFrame });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.180)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.179)</script>
 <script>
 // Grid navigation: walkability per turntable position (if the map has one), A*, and path smoothing.
 (function (RH) {
@@ -8311,7 +8331,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.Nav = Nav;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.187, "Training the bots")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.186, "Training the bots")</script>
 <script>
 // Computer opponent. It only knows what it has seen, heard or felt,
 // and it plays through the same inputs a person has.
@@ -9643,6 +9663,8 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       const wobble = skill.err * (fl + (1 - fl) * Math.exp(-this.lock * skill.settle)) * (1 + lateral / 420) * (me.muckT > 0 ? 1 + 3 * me.muck : 1);
       // Sights up at range, and pull back down against the kick.
       inp.ads = d > (type === 'rifle' ? 200 : 260) && me.reload <= 0 && skill.aim > 0.5 && (skill.aim >= 1 || d > 330 || type === 'rifle');
+      // A minigun is kept turning as long as there is somebody to shoot at.
+      if (w.spin && me.reload <= 0 && d < 1000) inp.ads = true;
       // A hit knocks the aim off for a moment (see feel).
       const yaw = Math.atan2(ty - me.y, tx - me.x) + this.errNow * wobble - me.punchY * skill.comp + this.punchYaw;
       const pitch = Math.atan2(tz - eye, d) + this.errUp * wobble * 0.55 - me.punchP * skill.comp + this.punchPitch;
@@ -9652,7 +9674,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       // Fire when the crosshair is on the body: torso half-width across, chest height up and down.
       const tol = Math.atan((this.headAim && !w.rocket ? 7 : 12) / Math.max(30, d)) + spread * 0.6;
       const tolUp = Math.atan((this.headAim && !w.rocket ? 8 : 22) / Math.max(30, d)) + spread * 0.6;
-      const range = { pistol: 1100, revolver: 1300, burst: 1700, crossbow: 1500, smg: 800, ar: 1500, shotgun: 400, rifle: 2600, launcher: 1100, drek: 900, ray: 3000, knol: 900, stay: 900, bottle: 650, boogie: 620, yeet: 1600, bone: 1100, meeuw: 1500, groen: 900 }[type] || 900;
+      const range = { pistol: 1100, revolver: 1300, burst: 1700, crossbow: 1500, mini: 900, smg: 800, ar: 1500, shotgun: 400, rifle: 2600, launcher: 1100, drek: 900, ray: 3000, knol: 900, stay: 900, bottle: 650, boogie: 620, yeet: 1600, bone: 1100, meeuw: 1500, groen: 900 }[type] || 900;
       let ok = off[0] < tol && off[1] < tolUp && d < range;
       // A bottle thrown too close blinds the thrower too.
       if (type === 'bottle' && d < 320) ok = false;
@@ -9798,7 +9820,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { Bot, SKILLS });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.193)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.192)</script>
 <script>
 // The computer opponent at the army base: walks to a free machine, climbs in, and fights with
 // it — drives a tank and lays the gun with the shell's drop, flies the jet off the runway and
@@ -10197,7 +10219,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.200)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.199)</script>
 <script>
 // The Leader wakes up. On the army base the colossal statue in the middle stirs after a while,
 // steps down off his plinth and goes to war on every player: he stomps across the base (every
@@ -11265,7 +11287,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.207)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.205)</script>
 <script>
 // More of the Leader (src/leader.js wakes, walks and fights him; this adds to it and takes nothing away).
 // Eight blows of his own, each wound up in plain sight:
@@ -11670,7 +11692,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { LEADER_LEAPT: LEAP, LEADER_CLAP: CLAP, LEADER_SABRE: SABRE, LEADER_CHARGE: CHARGE, LEADER_PLUCK: PLUCK, LEADER_MEDALS: MEDALS, LEADER_RAID: RAID, LEADER_SALVO: SALVO });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.213)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.212)</script>
 <script>
 // The cinema's boss: the night ferry. The film on Screen 1 follows her across a moonlit sound, side on at first;
 // then the weather turns, she swings her bow round to the house and comes straight at the seats, through the
@@ -12057,7 +12079,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.220)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.218)</script>
 <script>
 // Plumb's boss: gravity. Two plates share one map, a plateau (its floor at z = 0) and a smaller slab hanging face
 // down over the middle of it (its floor is its underside, z = CEIL). Where down is up, bodies drop on to the slab
@@ -12502,7 +12524,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.227)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.225)</script>
 <script>
 // Smile Dog: a pickup that is not a weapon. Walk over it and a husky with a wide human grin comes to
 // heel for 40 seconds. It trots beside its owner, picks the nearest fighter it can see and goes for
@@ -12764,7 +12786,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.SMILE = SMILE;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.233)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.232)</script>
 <script>
 // Die Groene: a gun that spits green slime. Whoever it hits melts into a small green puddle of a creature: no gun,
 // no dash, no jump, only a very slow slide over the floor in any direction. The goo soaks up most of what is shot
@@ -12986,7 +13008,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   GOO.DRY = DRY;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.240)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.238)</script>
 <script>
 // Burning oil drums: now and then a drum's bung has blown out and it stands there alight. It is a fuse with no clock on
 // it: every full second that somebody stands close, there is a one in four chance that it goes up.
@@ -13041,7 +13063,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.DRUM = DRUM;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.247)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.245)</script>
 <script>
 // The Beerput: one launcher in three turns out to have been fed from the cesspit. It lobs a brown glob that hurts far
 // less than a rocket, but whoever it lands on (or close to) gets it in the face: a good quarter of their view goes with
@@ -13124,7 +13146,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.DREK = DREK;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.253)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.251)</script>
 <script>
 // The lightning cloud: a power-up with two strikes in it (no gun slot). Call one and a cloud gathers over one fighter picked
 // at random, wherever they are, and a second later the lightning comes down. One time in ten that fighter is you; the other
@@ -13226,7 +13248,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.STORM = STORM;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.260, "Mixing the paint")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.258, "Mixing the paint")</script>
 <script>
 // Everything painted by code: the ground of the yard and the surface textures.
 // Painters work like a sign writer would: lay the material down, then weather it with noise,
@@ -14351,7 +14373,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { STENCIL, art: { weather, weathering, detail, leafLight, consign, canvas, ground, surface, surfaceBump, finish, sign, puff, smoke, flash, weeds, blob, pad, mirrored, noise, valueNoise, disc, ring, box, line, poly } });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.267)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.264)</script>
 <script>
 // Work saved without changing the picture.
 //
@@ -14528,7 +14550,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.tune = { roomy, keep, matrices, env, single, shades, pin, ready };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.273)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.271)</script>
 <script>
 // Models made of many small parts, drawn in a few calls.
 //
@@ -14801,7 +14823,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.fuse = { start(three) { THREE = /[?&]nofuse\b/.test((globalThis.location && location.search) || '') ? null : three; }, watch, release, step, sweep, watched };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.280, "Drawing the yard")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.278, "Drawing the yard")</script>
 <script>
 // The 3D yard: ground, pit, turntable, rolling stock, buildings, sheds, lamps and sky.
 (function (RH) {
@@ -16430,7 +16452,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { World, M, makeKit, makeBatch, mergeProps });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.287)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.284)</script>
 <script>
 // Things every yard has a heap of, built once properly and used on all the maps: nailed-up crates, oil drums,
 // spoked and flanged wheels, heaps of coal, bolts, valves, gauges, pipes with flanges. All made of real parts
@@ -16706,7 +16728,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { stock, stockPiece: piece });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.293, "Drawing the beach")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.291, "Drawing the beach")</script>
 <script>
 // The beach house map in broad daylight: a timber house nobody came back to, its beach, pier and road.
 //
@@ -19694,7 +19716,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.BeachWorld = BeachWorld;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.300)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.297)</script>
 <script>
 // The night ferry and the film she stars in.
 //
@@ -21752,7 +21774,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.ferry.Film = Film;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.307, "Drawing the cinema")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.304, "Drawing the cinema")</script>
 <script>
 // The cinema map: the Majestic, a picture palace on a high street that died around it, shut for years.
 // Two screens (the big house with its balcony and projection booth, and a small one half fallen in), a
@@ -27409,7 +27431,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.cinemaArt = { painters, caseCanvas, filmCanvas, menuCanvas, neonCanvas, signCanvas, streetCanvas };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.313, "Hanging the bob")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.311, "Hanging the bob")</script>
 <script>
 // Plumb: two plates of pale stone, one lying and one hanging face down over it, high up in an evening sky. Nothing on
 // them but what matters in a fight: plain walls with a line of light along the foot, on the side things are falling to
@@ -28131,7 +28153,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.PlumbWorld = PlumbWorld;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.320, "Drawing the base")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.317, "Drawing the base")</script>
 <script>
 // The army base map in late-afternoon sun: two halves of a forward air base facing each other
 // across a central plaza, each with a runway, a hardened aircraft shelter, a control tower,
@@ -30161,7 +30183,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.BaseWorld = BaseWorld;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.327)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.324)</script>
 <script>
 // Small hand-made detail on every map: drums, pallets, sandbags, rope, shells, stains and the soft dark
 // where things meet the floor. None of it changes play. Solid-looking props only stand where a player
@@ -32045,7 +32067,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.props = { dress, makeSpace, THEMES, MODELS };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.333)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.330)</script>
 <script>
 // The Knol-powerblast: a red engine-driven cannon built from the KP mark.
 // The camera held on the open hand is its sight.
@@ -32292,7 +32314,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { knol: { build: knol, logo, badge } });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.340)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.337)</script>
 <script>
 // The emblem in the middle of every pickup's pad, one per item, all of one size and made the way the Yaraskyeet's wolf is:
 // a flat drawing in a few tones with sharp cuts and a heavy dark outline, on a dark medallion with a rim.
@@ -32345,6 +32367,13 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       b.p('#46545e', 'M-20-40H34V-32H-20Z'); b.p('#46545e', 'M0-62H18V-38H0Z'); b.p('#a8dcea', 'M4-58H14V-42H4Z');
       b.p('#3a464f', 'M-66 20H-38L-32 66H-58Z'); b.p('#6b7a85', 'M-66 20H-56L-48 66H-58Z'); b.p('#46545e', 'M-24 14H-2L-10 62H-34Z'); b.l('#46545e', 5, 'M2 12L6 28H22L26 10');
       for (const x of [-52, -34, -16]) b.p('#ff9d2a', `M${x}-24h12v9h-12Z`);
+    } },
+    mini: { disc: '#4a3a12', rim: '#e6b93c', ink: '#120d03', turn: -0.34, hard: true, draw(b) {
+      for (const [y, c, h] of [[-26, '#6c7a88', '#aebccb'], [-10, '#8b9aa9', '#e2ebf3'], [6, '#6c7a88', '#aebccb']]) { b.p(c, `M8 ${y}H102V${y + 13}H8Z`); b.p(h, `M8 ${y}H102V${y + 4}H8Z`); b.p('#120d03', `M96 ${y + 4}H102V${y + 9}H96Z`); }
+      b.p('#33404b', 'M28-32H38V25H28ZM74-32H86V25H74Z'); b.p('#7f90a0', 'M28-32H38V-26H28ZM74-32H86V-26H74Z');
+      b.p('#d8a21c', 'M-52-38H12V30H-52Z'); b.p('#ffd968', 'M-52-38H12V-28H-52Z'); b.p('#8a6410', 'M-52 20H12V30H-52Z'); b.p('#120d03', 'M-46-26H-34L-46 6ZM-24-26H-8L-28 20H-44ZM2-26H12V-16L-2 20H-18Z');
+      b.p('#46545e', 'M-94-28H-52V20H-94Z'); b.p('#8b9aa9', 'M-94-28H-52V-20H-94Z'); b.l('#120d03', 3, 'M-84-26V18M-73-26V18M-62-26V18');
+      b.p('#33404b', 'M-46 30H-20L-30 78H-58Z'); b.l('#8b9aa9', 5, 'M-20 32L-16 46H-2L4 32'); b.p('#33404b', 'M22 25H40V66H22Z'); b.p('#7f90a0', 'M22 25H28V66H22Z');
     } },
     crossbow: { disc: '#3b3520', rim: '#cdbb7c', ink: '#110e05', turn: -0.62, hard: true, draw(b) {
       b.p('#8a4a26', 'M-100-12L-50-9H66V9H-50L-100 16Z'); b.p('#cf8347', 'M-100-12L-50-9H66V-4H-50L-100-4Z'); b.p('#5a2b12', 'M-36 9H-14L-22 44H-46Z');
@@ -32539,7 +32568,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.emblem = emblem;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.347)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.343)</script>
 <script>
 // The rare loot: Stay Connected (double eyeball pistol), Fles-Beng (blinding bottle)
 // and the Yaraskyeet (wolf cannon). Weapons point along +x with the grip at the origin.
@@ -34292,7 +34321,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { loot: { build, projectile, stayPattern, wolf, wolfBadge, eyeMap, boneMap, boneKit } });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.353)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.350)</script>
 <script>
 // Karel: a cartoon seagull you hold by its legs. Hold the trigger and it draws breath: the chest
 // puffs, the neck stretches, the beak creeps open and trembles, the eye goes small and mad, and a comic
@@ -35058,7 +35087,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.360, "Carving the guns")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.357, "Carving the guns")</script>
 <script>
 // Fighters, weapons and the things lying around to be picked up.
 (function (RH) {
@@ -35073,7 +35102,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     { main: '#f2d23a', coat: '#a88a1a', dark: '#5c4a0c' },
   ];
 
-  const LABEL = { knol: 'KNOL-POWERBLAST', smg: 'SMG', ar: 'AR', shotgun: 'SHOTGUN', rifle: 'RIFLE', revolver: 'REVOLVER', burst: 'BURST RIFLE', crossbow: 'CROSSBOW', launcher: 'LAUNCHER', ray: 'RAY GUN', medkit: 'MEDKIT', pistol: 'SIDEARM', stay: 'STAY CONNECTED', bottle: 'FLES-BENG', boogie: 'BOOGET BOMB', yeet: 'YARASKYEET', bone: 'SKELETON GUN', groen: 'DIE GROENE', drek: 'BEERPUT', meeuw: 'KAREL', smile: 'SMILE DOG', boots: 'SPRING BOOTS', jetpack: 'JETPACK', storm: 'LIGHTNING CLOUD' };
+  const LABEL = { knol: 'KNOL-POWERBLAST', smg: 'SMG', ar: 'AR', shotgun: 'SHOTGUN', rifle: 'RIFLE', revolver: 'REVOLVER', burst: 'BURST RIFLE', crossbow: 'CROSSBOW', mini: 'MINIGUN', launcher: 'LAUNCHER', ray: 'RAY GUN', medkit: 'MEDKIT', pistol: 'SIDEARM', stay: 'STAY CONNECTED', bottle: 'FLES-BENG', boogie: 'BOOGET BOMB', yeet: 'YARASKYEET', bone: 'SKELETON GUN', groen: 'DIE GROENE', drek: 'BEERPUT', meeuw: 'KAREL', smile: 'SMILE DOG', boots: 'SPRING BOOTS', jetpack: 'JETPACK', storm: 'LIGHTNING CLOUD' };
   // ---------- painted textures ----------
   // Small tiles painted once and shared. They wrap, so UVs can be in metres.
 
@@ -35733,7 +35762,22 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   const weapon = (kit, type) => still(kit, type, () => buildWeapon(kit, type));
   // A gun nothing moves inside, baked into a few meshes (compact): for the pads and the figures' hands.
   // settled: its works only move in your own hands (a revolver's cylinder, a crossbow's string); elsewhere it holds still.
-  const solidWeapon = (kit, type) => still(kit, 'solid ' + type, () => { const g = weapon(kit, type); if (g.userData.settled) { g.userData.tick = null; return compact(kit, g); } return g.userData.animate || g.userData.tick ? g : compact(kit, g); });
+  // rotor: it holds still but for one part, the minigun's barrels: baked beside the rest, and set turning in every copy.
+  const solidWeapon = (kit, type) => {
+    const g = bakedWeapon(kit, type);
+    if (g.userData.rotor) g.userData.tick = RH.guns.turning(g.getObjectByName('rotor'));
+    return g;
+  };
+  const bakedWeapon = (kit, type) => still(kit, 'solid ' + type, () => { const g = weapon(kit, type); if (g.userData.rotor) return bakedApart(kit, g); if (g.userData.settled) { g.userData.tick = null; return compact(kit, g); } return g.userData.animate || g.userData.tick ? g : compact(kit, g); });
+
+  function bakedApart(kit, g) {
+    const rotor = g.getObjectByName('rotor');
+    g.remove(rotor);
+    compact(kit, rotor); compact(kit, g);
+    g.add(rotor);
+    g.userData.tick = null;
+    return g;
+  }
 
   function buildWeapon(kit, type) {
     if (type === 'knol') return RH.knol.build(kit);
@@ -36138,7 +36182,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { TEAM, LABEL, models: { solidBox, weapon, solidWeapon, stencil, fighter, pickup, label, look, profile, scaleUV, sleeve, roundBox, ringCyl, finish, detailMaps, compact } });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.367)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.363)</script>
 <script>
 // The six ordinary guns, each in two makes: the issue one (v 0) and a second make of the same gun (v 1) that looks
 // different but handles, sounds and shoots exactly alike. Grip at the origin, barrel along +x, y up, metres; the muzzle,
@@ -36956,7 +37000,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.guns = { build, tools, bench, MAKE };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.373)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.370)</script>
 <script>
 // Three more plain guns, each in two makes like those in src/guns.js and made with the same tools: the revolver
 // (the Stationmaster and the Boilerman), the burst rifle (the Dispatcher and the Night Mail) and the crossbow
@@ -37328,7 +37372,240 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.380)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.376)</script>
+<script>
+// The minigun, in two makes like the guns in src/guns.js and made with the same tools: the Turntable (an electric yard
+// tool in signal yellow, six barrels) and the Calliope (a steam organ of a gun, five brass pipes). Both share the
+// muzzle, the sight line and where the hands go.
+//
+// Its works follow the rules in src/sim.js: st.spin (0 to 1) is how far the barrels have wound up. They turn with it, the
+// belt creeps into the feeder round by round, the muzzles glow when they have been at it for a while, and the box comes
+// off with a reload. In other hands and on a pad only the barrels turn (the rotor, see solidWeapon in src/models.js).
+((RH) => {
+  'use strict';
+  const { MAKE } = RH.guns;
+  const TAU = Math.PI * 2, TWO = [-1, 1];
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const Y = 0.075;              // the line the barrels turn about
+  const FAST = 23, IDLE = 0.55; // radians a second: wound up, and turning over on a pad
+  const FEED = 0.055;           // how far along the gun the belt goes in
+
+  // Parts made inside f hang on a group of their own instead of the gun, about (x, y, z).
+  function group(B, x, y, z, f) {
+    const o = new B.THREE.Group(), n = B.g.children.length;
+    f(o);
+    for (const c of B.g.children.slice(n)) { o.add(c); c.position.x -= x; c.position.y -= y; c.position.z -= z; }
+    o.position.set(x, y, z);
+    B.g.add(o);
+    return o;
+  }
+  // n places on a circle of radius r about the barrels' line: f(y, z, angle, i).
+  const round = (n, r, f, a0) => { for (let i = 0; i < n; i++) { const a = (a0 || 0) + (i / n) * TAU; f(Y + Math.cos(a) * r, Math.sin(a) * r, a, i); } };
+  // A plate standing across the gun: its outline is drawn as seen from the front.
+  const disc = (B, x, pts, t, m, b, holes) => B.put(B.Q.plate(pts, t, b, holes), m, x, Y, 0, 0, -Math.PI / 2, 0);
+  const lobes = (n, r, d, k) => { const o = []; for (let i = 0; i < k; i++) { const a = (i / k) * TAU, q = r + d * Math.cos(a * n); o.push([Math.sin(a) * q, Math.cos(a) * q]); } return o; };
+  const holesAt = (n, r, h, a0) => { const o = []; for (let i = 0; i < n; i++) { const a = (a0 || 0) + (i / n) * TAU; o.push([Math.sin(a) * r, Math.cos(a) * r, h]); } return o; };
+
+  // Metal that can glow: a finish of its own for this one gun.
+  const glowing = (m) => { const c = m.clone(); c.emissive.setHex(0xff3a08); c.emissiveIntensity = 0; return c; };
+
+  // The rounds on their way from the box into the feeder, lying along the gun.
+  function belt(B, path, n, shell, tip, link) {
+    const { THREE } = B, curve = new THREE.CatmullRomCurve3(path.map(([y, z]) => new THREE.Vector3(FEED, y, z)), false, 'centripetal'), a = new THREE.Vector3(), b = new THREE.Vector3(), rounds = [];
+    for (let i = 0; i < n; i++) rounds.push(group(B, 0, 0, 0, () => {
+      B.turn([[-0.026, 0], [-0.026, 0.0047], [-0.0245, 0.0047], [-0.0238, 0.0038], [-0.0225, 0.0047], [0.006, 0.0045], [0.0095, 0.0031], [0.0125, 0.0031]], shell, 0, 0, 14);
+      B.turn([[0.0115, 0.003], [0.017, 0.0026], [0.0225, 0.0012], [0.0238, 0]], tip, 0, 0, 12);
+      for (const x of [-0.0155, 0.0005]) { B.turn([[x - 0.0026, 0.0048], [x - 0.0022, 0.0055], [x + 0.0022, 0.0055], [x + 0.0026, 0.0048]], link, 0, 0, 12); B.box(0.0044, 0.0024, 0.0125, link, x, -0.0042, 0.0045); }
+    }));
+    const put = (k, left, on) => rounds.forEach((r, i) => {
+      const u = (i + k) / n;
+      curve.getPointAt(u, a); curve.getTangentAt(u, b);
+      r.position.copy(a); r.rotation.x = Math.atan2(-b.y, b.z);
+      r.visible = on && n - 1 - i < left;
+    });
+    put(0, 999, true);
+    return put;
+  }
+
+  // Everything that moves, the same for both. box: the group that comes off with a reload; hot: what glows; more(dt, s): the rest,
+  // told s.spin, s.turn (the barrels' angle), s.heat, s.time.
+  function drive(rotor, feed, box, hot, more) {
+    rotor.name = 'rotor';
+    const at = box.position.clone(), s = { spin: 0, turn: 0, heat: 0, time: 0 };
+    let shot = -99, fed = 0, gone = 0;
+    return (dt, st) => {
+      const r = st.reload === undefined ? -1 : st.reload;
+      s.time = st.time || 0;
+      s.spin = st.spin === undefined ? 0 : st.spin;
+      s.turn = (s.turn + dt * (st.spin === undefined ? IDLE : FAST * s.spin * (0.35 + 0.65 * s.spin))) % (TAU * 60);
+      rotor.rotation.x = s.turn;
+      if (st.shotAt !== shot) { if (st.shotAt > 0) { fed++; s.heat = Math.min(1, s.heat + 0.021); } shot = st.shotAt; }
+      s.heat *= Math.exp(-dt * (s.spin > 0.9 ? 0.16 : 0.4));
+      gone += (fed - gone) * (1 - Math.exp(-dt * 32));
+      const off = r >= 0 ? ss(0.16, 0.36, r) * (1 - ss(0.45, 0.65, r)) : 0;
+      box.position.set(at.x - 0.03 * off, at.y - 0.34 * off, at.z - 0.1 * off);
+      box.rotation.x = -0.5 * off;
+      feed(((gone % 1) + 1) % 1, r >= 0 && r > 0.4 ? 999 : st.loaded === undefined ? 999 : st.loaded, r < 0 || r < 0.1 || r > 0.68);
+      const g = ss(0.3, 1, s.heat);
+      for (const m of hot) m.emissiveIntensity = g * (1.15 + 0.12 * Math.sin(s.time * 31));
+      if (more) more(dt, s);
+    };
+  }
+
+  // The hands' places: a grip with its trigger under the housing, a post under the front bearing.
+  const GRIP = [[0.034, -0.016], [0.0235, -0.034], ['q', 0.02, -0.052, 0.0135, -0.062], ['q', 0.0165, -0.1, 0.004, -0.132], [-0.002, -0.1375], [-0.043, -0.1435], ['q', -0.0405, -0.09, -0.0385, -0.05], [-0.047, -0.016]];
+  // Sights on one line, 0.168 up: a ring over the housing, a post on the front bearing.
+  const EYE = 0.168;
+  function sights(B, m, bead, foot) {
+    const { Q, steel } = B;
+    B.plate([[-0.052, foot], [-0.016, foot], [-0.024, 0.153], [-0.044, 0.153]], 0.013, m, 0, 0.0022);
+    B.put(Q.turn([[-0.0375, 0.0096], [-0.0375, 0.0138], [-0.036, 0.0152], [-0.032, 0.0152], [-0.0305, 0.0138], [-0.0305, 0.0096], [-0.0375, 0.0096]], 36), m, 0, EYE, 0);
+    B.plate([[0.236, 0.132], [0.264, 0.132], [0.257, 0.151], [0.243, 0.151]], 0.01, m, 0, 0.0018);
+    for (const s of TWO) B.plate([[0.2445, 0.148], [0.2555, 0.148], [0.253, 0.174], [0.247, 0.174]], 0.0026, m, s * 0.0125, 0.0007); B.box(0.009, 0.003, 0.027, m, 0.25, 0.1495, 0);
+    B.post([[0.149, 0.0021], [0.1655, 0.0012], [0.166, 0]], steel, 0.25, 0, 0, 14); B.put(new B.THREE.SphereGeometry(0.0018, 14, 10), bead, 0.25, 0.1668, 0);
+  }
+
+  // The Turntable: the yard's own power tool. Signal yellow over cast steel, warning stripes, a finned motor, a row of
+  // lamps that fill as it winds up, a steel ammunition box on the left.
+  MAKE.mini = (B) => {
+    const { Q, L, blued, steel, dull, black, bore, brass, rubber, poly } = B, yellow = L.paint('#d8a21c', '#4a453a', 0.5), copper = B.fin('polish', '#b9764a', '#7a4426', { roughness: 0.35, metalness: 0.8, envMapIntensity: 0.9 });
+    const N = 6, R = 0.0335, hot = glowing(blued);
+    // Six barrels about a shaft, held by three scalloped plates, each with its own crown.
+    const rotor = group(B, 0, Y, 0, () => {
+      round(N, R, (y, z) => {
+        B.turn([[0.12, 0.0112], [0.205, 0.0112], [0.209, 0.0096], [0.5, 0.0088]], blued, y, z, 22);
+        B.turn([[0.498, 0.0088], [0.545, 0.0088], [0.5475, 0.0112], [0.596, 0.0112], [0.6, 0.0096], [0.6, 0.0056], [0.57, 0.005]], hot, y, z, 24); B.turn([[0.571, 0.0052], [0.571, 0]], bore, y, z, 14);
+        for (const x of [0.556, 0.568, 0.58]) B.turn([[x - 0.002, 0.0113], [x - 0.0012, 0.0121], [x + 0.0012, 0.0121], [x + 0.002, 0.0113]], hot, y, z, 22);
+      });
+      B.turn([[0.12, 0.0125], [0.5, 0.0125], [0.504, 0.0105], [0.528, 0.0105], [0.532, 0.0072], [0.532, 0]], dull, Y, 0, 28);
+      for (const [x, t] of [[0.168, 0.012], [0.352, 0.01], [0.484, 0.014]]) {
+        disc(B, x, lobes(N, 0.0465, 0.0035, 84), t, x > 0.4 ? steel : black, 0.0014, holesAt(N, 0.0335, 0.0085).concat(holesAt(N, 0.0255, 0.0038, Math.PI / N)));
+        round(N, 0.0405, (y, z) => B.hexbolt(x + t / 2, y, z, 0.0036, 0.0032, steel, 1, 0, 0), Math.PI / N);
+      }
+      B.turn([[0.122, 0.0475], [0.126, 0.0505], [0.144, 0.0505], [0.148, 0.047], [0.148, 0.012]], black, Y, 0, 48); round(24, 0.0505, (y, z, a) => B.box(0.014, 0.0024, 0.004, steel, 0.135, y, z, 0, 0, a));
+      for (const x of [0.36, 0.49]) B.hexbolt(x, Y, 0, 0.001, 0.001, steel, 1, 0, 0);
+    });
+    // Housing: a cast drum with two flanges, stripes round its waist.
+    B.turn([[-0.148, 0.03], [-0.148, 0.0515], [-0.143, 0.0565], [-0.026, 0.0565]], yellow, Y, 0, 60); B.turn([[-0.028, 0.0565], [-0.026, 0.0622], [-0.012, 0.0622], [-0.01, 0.0565]], dull, Y, 0, 60); B.turn([[-0.012, 0.0565], [0.093, 0.0565]], yellow, Y, 0, 60); B.turn([[0.09, 0.0565], [0.093, 0.0632], [0.115, 0.0632], [0.119, 0.0595], [0.119, 0.052], [0.114, 0.05], [0.114, 0]], dull, Y, 0, 60);
+    round(12, 0.0592, (y, z) => { B.hexbolt(-0.0125, y, z, 0.0026, 0.0026, steel, 1, 0, 0); B.hexbolt(0.1185, y, z, 0.0026, 0.0022, steel, 1, 0, 0); }, 0.13);
+    round(20, 0.0567, (y, z, a) => B.box(0.044, 0.0013, 0.0088, poly, 0.0415, y, z, 0, 0.62, a)); for (const x of [0.018, 0.065]) B.turn([[x - 0.0045, 0.0565], [x - 0.004, 0.0581], [x + 0.004, 0.0581], [x + 0.0045, 0.0565]], black, Y, 0, 60);
+    // Motor: finned, a fan grille at the back, its cable armoured.
+    B.turn([[-0.274, 0.012], [-0.274, 0.036], [-0.268, 0.0415], [-0.146, 0.0415]], black, Y, 0, 48); for (let i = 0; i < 9; i++) { const x = -0.254 + i * 0.0115; B.turn([[x - 0.0024, 0.0415], [x - 0.0018, 0.0492], [x + 0.0018, 0.0492], [x + 0.0024, 0.0415]], dull, Y, 0, 48); }
+    B.put(new B.THREE.CircleGeometry(0.0335, 36), bore, -0.2744, Y, 0, 0, -Math.PI / 2, 0); for (const r of [0.012, 0.022, 0.032]) B.ring(r, 0.0013, steel, -0.2755, Y, 0); round(8, 0.022, (y, z, a) => B.box(0.0022, 0.022, 0.0022, steel, -0.2752, y, z, 0, 0, a)); B.turn([[-0.279, 0], [-0.279, 0.006], [-0.276, 0.008], [-0.273, 0.008]], yellow, Y, 0, 22);
+    B.wire([[-0.232, 0.045, 0.034], [-0.212, 0.008, 0.052], [-0.15, -0.006, 0.05], [-0.09, 0.0, 0.04], [-0.062, -0.004, 0.018]], 0.0052, rubber, 60, 10); for (const [x, y, z] of [[-0.231, 0.046, 0.0335], [-0.064, -0.003, 0.02]]) B.put(new B.THREE.SphereGeometry(0.0082, 16, 12), steel, x, y, z);
+    // The spine under it all, with the front bearing the barrels run in.
+    B.put(Q.sweep([[-0.118, Q.sec(0.004, 0.03, 0.02, 0.004, 0.005)], [-0.104, Q.sec(-0.018, 0.03, 0.02, 0.004, 0.005)], [0.112, Q.sec(-0.018, 0.03, 0.02, 0.004, 0.005)], [0.126, Q.sec(-0.018, 0.012, 0.0175, 0.004, 0.005)], [0.268, Q.sec(-0.018, 0.012, 0.0175, 0.004, 0.005)], [0.276, Q.sec(-0.012, 0.008, 0.0145, 0.004, 0.004)]], 30), dull);
+    for (const s of TWO) { B.run(0.136, 0.226, Q.sec(-0.0085, 0.0045, 0.001, 0.0004), bore, 0).position.z = s * 0.0172; for (const x of [-0.092, -0.052, 0.076, 0.1]) B.hexbolt(x, 0.013, s * 0.0198, 0.0042, 0.003, steel, 0, 0, s); }
+    B.turn([[0.236, 0.0535], [0.236, 0.0592], [0.2385, 0.0615], [0.2615, 0.0615], [0.264, 0.0592], [0.264, 0.0535], [0.236, 0.0535]], yellow, Y, 0, 60); round(16, 0.0617, (y, z, a) => B.box(0.017, 0.0011, 0.0078, poly, 0.25, y, z, 0, 0.7, a), 0.09);
+    B.plate([[0.232, 0.006], [0.268, 0.006], [0.264, 0.022], [0.236, 0.022]], 0.036, dull, 0, 0.002);
+    sights(B, black, L.plain(0xff7a1c, 0.5, 0), 0.129);
+    // Hands.
+    const G = Q.body(GRIP, 0.0195, 0.019); B.carve(G, 0.0048, 0.023, poly); for (const s of TWO) { B.patch(G, [[0.0085, -0.044], [-0.003, -0.125], [-0.039, -0.13], [-0.036, -0.048]], s, B.check('#3b3a37', '#191816'), 0.0009); B.screw(-0.012, -0.03, s * 0.0196, steel, 0.0034); }
+    B.trigger(0.027, -0.017, 0.082, -0.016, 0.03, dull, L.plain(0xd8541c, 0.5, 0));
+    const post = [[-0.138, 0], [-0.138, 0.014], [-0.1355, 0.0185], [-0.128, 0.0205]]; for (let i = 0; i < 8; i++) { const q = -0.1235 + i * 0.0118; post.push([q, 0.0208], [q + 0.0066, 0.0208], [q + 0.0082, 0.0184], [q + 0.0106, 0.0184]); } post.push([-0.028, 0.0212], [-0.02, 0.0212], [-0.018, 0.016]); B.post(post, poly, 0.24, 0, 0, 34);
+    // Lamps along the shoulder, towards the one who holds it: dark, green, amber, red.
+    const lampAt = -0.66, ly = (r) => Y + Math.cos(lampAt) * r, lz = (r) => Math.sin(lampAt) * r; B.box(0.106, 0.006, 0.0165, black, -0.0865, ly(0.0575), lz(0.0575), 0, 0, lampAt);
+    const tone = [0x46ff6a, 0x46ff6a, 0x9cff46, 0xffd23a, 0xffa52a, 0xff5a24, 0xff2f1c].map((c) => new B.THREE.Color(c)), lamps = tone.map((c, i) => { const m = new B.THREE.MeshBasicMaterial({ color: c, toneMapped: false }); B.box(0.0098, 0.0024, 0.009, m, -0.1285 + i * 0.014, ly(0.0611), lz(0.0611), 0, 0, lampAt); return m; });
+    // Feeder and chute, the box hung on a hook beside it.
+    B.box(0.076, 0.03, 0.03, black, FEED, 0.112, -0.05, 0, 0, -0.75); B.box(0.066, 0.012, 0.004, steel, FEED, 0.1265, -0.064, 0, 0, -0.75);
+    const path = [[0.052, -0.128], [0.092, -0.133], [0.121, -0.118], [0.13, -0.093], [0.118, -0.066]];
+    for (const x of [-0.031, 0.029]) for (const o of [0.0085, -0.0085]) B.wire(path.map(([y, z], i) => { const a = path[Math.max(0, i - 1)], b = path[Math.min(4, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [FEED + x, y + ((b[1] - a[1]) / l) * o, z - ((b[0] - a[0]) / l) * o]; }), 0.0016, steel, 34, 7);
+    const feed = belt(B, path, 9, brass, copper, black);
+    B.box(0.05, 0.012, 0.05, dull, FEED, 0.024, -0.072); for (const x of [0.04, 0.07]) B.hexbolt(x, 0.03, -0.072, 0.0036, 0.003, steel, 0, 1, 0);
+    const box = group(B, FEED, 0, -0.128, () => {
+      B.run(0.0, 0.11, Q.sec(-0.056, 0.048, 0.034, 0.006, 0.006), yellow, 0.003).position.z = -0.128; B.run(-0.002, 0.112, Q.sec(0.036, 0.0465, 0.0355, 0.004, 0.002), black, 0.0016).position.z = -0.128;
+      for (const y of [-0.04, 0.016]) B.run(-0.0012, 0.1112, Q.sec(y, y + 0.007, 0.0352, 0.002), yellow, 0.001).position.z = -0.128;
+      B.box(0.026, 0.024, 0.004, steel, FEED, 0.034, -0.1645); B.wire([[FEED - 0.01, 0.026, -0.167], [FEED - 0.01, 0.012, -0.1705], [FEED + 0.01, 0.012, -0.1705], [FEED + 0.01, 0.026, -0.167]], 0.0016, steel, 24, 7);
+      B.mark('TURNTABLE', 0.082, FEED, -0.012, -0.1622, -1, '#1d1b18', 0.9); B.box(0.052, 0.006, 0.02, bore, FEED, 0.0475, -0.128);
+      for (let i = 0; i < 4; i++) B.box(0.009, 0.016, 0.0009, poly, 0.018 + i * 0.024, -0.0475 + 0.0205, -0.1621, -0.6);
+    });
+    B.mark('TURNTABLE  No 6', 0.085, -0.09, Y, 0.0568, 1, '#1d1b18', 0.9); B.mark('KEEP HANDS CLEAR', 0.07, 0.196, -0.002, 0.0181, 1, '#e8dfc4', 0.8); B.mark('KEEP HANDS CLEAR', 0.07, 0.196, -0.002, -0.0181, -1, '#e8dfc4', 0.8); B.swivel(-0.1, 0.004, steel);
+    const tick = drive(rotor, feed, box, [hot], (dt, s) => {
+      lamps.forEach((m, i) => { const on = s.spin >= (i + 0.6) / 7, hurry = s.heat > 0.75 && i > 4 ? 0.55 + 0.45 * Math.sin(s.time * 22) : 1; m.color.copy(tone[i]).multiplyScalar(on ? hurry : 0.13); });
+    });
+    return { muzzle: 0.6, sight: EYE, height: Y + R, tick, rotor: true };
+  };
+
+  // The Calliope: a fairground steam organ that took a wrong turn. Five brass pipes with trumpet mouths on spoked wheels,
+  // an oxblood boiler, a flywheel, a gauge, and a governor whose balls fly out as it gathers speed.
+  MAKE.mini1 = (B) => {
+    const { THREE, Q, L, steel, dull, black, bore, brass } = B, ox = L.paint('#7a1f1c', '#3a2a20', 0.36), cream = L.paint('#e4d7b0', '#6a5a40', 0.5), copper = B.fin('polish', '#c47a4c', '#7c4424', { roughness: 0.3, metalness: 0.85, envMapIntensity: 0.95 }), wood = B.wood('#6d3a22', '#2c130a', 0.36), staves = B.wood('#8a5a34', '#4a2a16', 0.42);
+    const N = 5, R = 0.034, hot = glowing(brass);
+    const spokes = (x, r0, r1, n, m, w, a0) => round(n, (r0 + r1) / 2, (y, z, a) => B.box(w, r1 - r0, 0.0052, m, x, y, z, 0, 0, a), a0);
+    const rotor = group(B, 0, Y, 0, () => {
+      round(N, R, (y, z) => {
+        B.turn([[0.12, 0.0118], [0.198, 0.0118], [0.202, 0.0098], [0.505, 0.0092]], brass, y, z, 24);
+        // Rings along the pipe, the lip of an organ pipe cut in its side, and a trumpet mouth.
+        for (const x of [0.225, 0.3, 0.415]) { B.turn([[x - 0.005, 0.0096], [x - 0.0035, 0.0118], [x + 0.0035, 0.0118], [x + 0.005, 0.0096]], copper, y, z, 24); }
+        B.turn([[0.503, 0.0092], [0.548, 0.0094], [0.57, 0.0112], [0.587, 0.0142], [0.596, 0.0172], [0.6, 0.0178], [0.6005, 0.0166], [0.592, 0.0132], [0.57, 0.0078], [0.55, 0.006]], hot, y, z, 30); B.turn([[0.556, 0.0066], [0.556, 0]], bore, y, z, 16);
+      });
+      round(N, R + 0.0088, (y, z, a) => { B.box(0.02, 0.0024, 0.0072, bore, 0.262, y, z, 0, 0, a); B.box(0.008, 0.003, 0.009, copper, 0.2475, y, z, 0.35, 0, a); });
+      B.turn([[0.12, 0.0132], [0.49, 0.0112], [0.494, 0.0148], [0.504, 0.0148], [0.51, 0.0118], [0.524, 0.0108], [0.538, 0.0062], [0.545, 0]], copper, Y, 0, 30);
+      // Wheels: a rim, spokes between the pipes.
+      for (const x of [0.17, 0.352, 0.482]) { B.turn([[x - 0.0065, 0.0462], [x - 0.0065, 0.0492], [x - 0.0045, 0.0512], [x + 0.0045, 0.0512], [x + 0.0065, 0.0492], [x + 0.0065, 0.0462], [x - 0.0065, 0.0462]], x > 0.4 ? brass : ox, Y, 0, 60); spokes(x, 0.011, 0.047, N, x > 0.4 ? brass : ox, 0.008, Math.PI / N); round(N, R, (y, z) => B.turn([[x - 0.0075, 0.0098], [x - 0.006, 0.0128], [x + 0.006, 0.0128], [x + 0.0075, 0.0098]], x > 0.4 ? brass : copper, y, z, 24)); }
+      B.turn([[0.122, 0.046], [0.126, 0.0495], [0.143, 0.0495], [0.147, 0.046], [0.147, 0.012]], brass, Y, 0, 50); round(30, 0.0495, (y, z, a) => B.box(0.012, 0.0022, 0.0042, brass, 0.1345, y, z, 0, 0, a));
+    });
+    // The boiler: lacquer between brass bands with a row of rivets on each.
+    B.turn([[-0.152, 0.02], [-0.158, 0.03], [-0.156, 0.046], [-0.146, 0.0555], [-0.136, 0.0575], [0.094, 0.0575]], ox, Y, 0, 64);
+    for (const [x, w] of [[-0.132, 0.007], [-0.064, 0.0055], [0.012, 0.0055]]) { B.turn([[x - w, 0.0575], [x - w + 0.001, 0.0602], [x + w - 0.001, 0.0602], [x + w, 0.0575]], brass, Y, 0, 64); round(18, 0.0602, (y, z) => B.put(new THREE.SphereGeometry(0.0019, 8, 6), brass, x, y, z), 0.17); }
+    B.turn([[0.09, 0.0575], [0.093, 0.0638], [0.114, 0.0638], [0.119, 0.0605], [0.119, 0.051], [0.114, 0.049], [0.114, 0]], brass, Y, 0, 64); round(12, 0.0563, (y, z) => B.hexbolt(0.118, y, z, 0.0028, 0.0026, steel, 1, 0, 0), 0.1);
+    for (const s of TWO) { for (const y of [Y - 0.017, Y + 0.017]) B.box(0.056, 0.0014, 0.001, cream, -0.026, y, s * (Math.sqrt(0.0575 * 0.0575 - 0.017 * 0.017) + 0.0004), 0, 0, s * (y > Y ? -0.3 : 0.3)); }
+    // Flywheel behind, on its shaft, going round with the barrels.
+    B.turn([[-0.222, 0.0062], [-0.15, 0.0062]], steel, Y, 0, 18); B.turn([[-0.178, 0.0065], [-0.176, 0.014], [-0.162, 0.018], [-0.152, 0.024]], brass, Y, 0, 30);
+    const wheel = group(B, -0.206, Y, 0, () => { const x = -0.206; B.turn([[x - 0.0085, 0.0405], [x - 0.0085, 0.0465], [x - 0.006, 0.0485], [x + 0.006, 0.0485], [x + 0.0085, 0.0465], [x + 0.0085, 0.0405], [x - 0.0085, 0.0405]], ox, Y, 0, 60); B.ring(0.0445, 0.0012, brass, x - 0.0086, Y, 0, 0, Math.PI / 2, 0, 50); spokes(x, 0.008, 0.042, 6, brass, 0.0065); B.turn([[x - 0.013, 0], [x - 0.013, 0.005], [x - 0.0105, 0.0095], [x + 0.0105, 0.0095], [x + 0.012, 0.0065]], brass, Y, 0, 26); });
+    // Spine and front bearing: walnut below, a brass collar the pipes run through.
+    const spine = Q.body([[-0.112, 0.03], [-0.116, 0.004], ['q', -0.108, -0.018, -0.07, -0.018], [0.258, -0.018], ['q', 0.278, -0.017, 0.279, 0.0], [0.274, 0.013], [0.136, 0.013], ['q', 0.12, 0.013, 0.116, 0.03]], 0.0195, 0.009); B.carve(spine, 0.0052, 0.023, wood);
+    for (const s of TWO) { for (const x of [-0.09, 0.09]) { B.knob([[0.0175, 0.0088], [0.0205, 0.0088], [0.0213, 0.0074], [0.0213, 0]], brass, x, 0.006, s, 26); B.screw(x, 0.006, s * 0.0214, steel, 0.0036); } B.box(0.086, 0.0022, 0.0012, brass, 0.184, -0.0025, s * 0.0196); }
+    B.turn([[0.235, 0.0535], [0.235, 0.0598], [0.238, 0.0622], [0.2425, 0.0605], [0.2575, 0.0605], [0.262, 0.0622], [0.265, 0.0598], [0.265, 0.0535], [0.235, 0.0535]], brass, Y, 0, 64); B.plate([[0.234, 0.008], [0.266, 0.008], [0.263, 0.022], [0.237, 0.022]], 0.032, brass, 0, 0.002);
+    sights(B, brass, L.plain(0xf4ead0, 0.5, 0), 0.13);
+    // Hands: carved walnut, a turned fore-grip with a brass foot.
+    const G = Q.body(GRIP, (x, y) => 0.0195 + 0.002 * ss(-0.06, -0.13, y), 0.021); B.carve(G, 0.0048, 0.024, wood); for (const s of TWO) { B.patch(G, [[0.0085, -0.044], [-0.003, -0.125], [-0.039, -0.13], [-0.036, -0.048]], s, B.check('#5c301c', '#1e0c06'), 0.0009); B.screw(-0.012, -0.03, s * 0.0198, brass, 0.0034); }
+    B.trigger(0.027, -0.017, 0.082, -0.016, 0.03, brass, steel);
+    B.post([[-0.1405, 0], [-0.1405, 0.013], [-0.138, 0.0185], [-0.131, 0.0205], [-0.127, 0.0195]], brass, 0.24, 0, 0, 34); B.post([[-0.128, 0.0185], [-0.116, 0.0218], [-0.098, 0.0205], [-0.07, 0.0172], [-0.046, 0.0188], [-0.032, 0.0212], [-0.026, 0.0202]], wood, 0.24, 0, 0, 34); B.post([[-0.027, 0.0195], [-0.025, 0.0222], [-0.019, 0.0222], [-0.0165, 0.018]], brass, 0.24, 0, 0, 34);
+    // Governor: a spindle on the shoulder, two balls on hinged arms.
+    const gx = -0.1, gz = -0.045, base = 0.113, top = 0.166; B.post([[base - 0.006, 0.0105], [base + 0.002, 0.0105], [base + 0.005, 0.006], [base + 0.009, 0.0045]], brass, gx, 0, gz, 22);
+    const gov = group(B, gx, top, gz, () => { B.post([[base, 0.0021], [top, 0.0021], [top + 0.002, 0.0044], [top + 0.006, 0.0044], [top + 0.0095, 0]], steel, gx, 0, gz, 14); B.box(0.013, 0.0034, 0.0046, brass, gx, top, gz); });
+    const arms = TWO.map((s) => { const a = group(B, gx + s * 0.0055, top, gz, () => { B.box(0.0024, 0.023, 0.003, steel, gx + s * 0.0055, top - 0.0115, gz); B.put(new THREE.SphereGeometry(0.0072, 20, 14), brass, gx + s * 0.0055, top - 0.0245, gz); }); gov.add(a); a.position.set(s * 0.0055, 0, 0); return a; });
+    const collar = group(B, gx, base + 0.018, gz, () => B.post([[base + 0.0145, 0.0022], [base + 0.0145, 0.0062], [base + 0.0215, 0.0062], [base + 0.0215, 0.0022]], copper, gx, 0, gz, 18));
+    // A gauge that looks back at you, its pipe running down to the boiler.
+    const px = -0.158, py = 0.139, pz = -0.012; B.wire([[-0.128, 0.126, -0.012], [-0.142, 0.129, -0.012], [px + 0.007, py - 0.004, pz]], 0.0032, copper, 20, 9); B.put(Q.turn([[-0.0055, 0.0165], [-0.0065, 0.0185], [-0.0045, 0.0198], [0.004, 0.0198], [0.0065, 0.016], [0.0065, 0]], 34), brass, px, py, pz); B.put(new THREE.CircleGeometry(0.0172, 34), cream, px - 0.0046, py, pz, 0, -Math.PI / 2, 0);
+    for (let i = 0; i < 9; i++) { const a = lerp(-2.2, 2.2, i / 8); B.box(0.0006, 0.0032, 0.0011, i > 6 ? B.red : bore, px - 0.0051, py + Math.cos(a) * 0.0134, pz + Math.sin(a) * 0.0134, 0, 0, a); }
+    const needle = group(B, px - 0.0056, py, pz, () => { B.box(0.0007, 0.0135, 0.0014, B.red, px - 0.0056, py + 0.0045, pz); B.put(new THREE.SphereGeometry(0.0021, 12, 8), brass, px - 0.0056, py, pz); });
+    // Two copper pipes along the right flank, a whistle at their end.
+    for (const [r, a] of [[0.0635, 1.0], [0.0635, 1.26]]) B.wire([[-0.12, Y + Math.cos(a) * 0.05, Math.sin(a) * 0.05], [-0.112, Y + Math.cos(a) * r, Math.sin(a) * r], [-0.06, Y + Math.cos(a) * (r + 0.001), Math.sin(a) * (r + 0.001)], [0.066, Y + Math.cos(a) * r, Math.sin(a) * r], [0.076, Y + Math.cos(a) * 0.05, Math.sin(a) * 0.05]], 0.0036, copper, 44, 9);
+    // Feeder, chute and cask.
+    B.box(0.076, 0.03, 0.03, brass, FEED, 0.112, -0.05, 0, 0, -0.75); B.box(0.062, 0.018, 0.004, ox, FEED, 0.1255, -0.0625, 0, 0, -0.75);
+    const path = [[0.044, -0.128], [0.09, -0.134], [0.121, -0.118], [0.13, -0.093], [0.118, -0.066]];
+    for (const x of [-0.031, 0.029]) for (const o of [0.0085, -0.0085]) B.wire(path.map(([y, z], i) => { const a = path[Math.max(0, i - 1)], b = path[Math.min(4, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [FEED + x, y + ((b[1] - a[1]) / l) * o, z - ((b[0] - a[0]) / l) * o]; }), 0.0017, copper, 34, 7);
+    const feed = belt(B, path, 9, copper, steel, brass);
+    B.box(0.044, 0.012, 0.046, brass, FEED, 0.026, -0.076);
+    const cy = -0.004, cz = -0.128, box = group(B, FEED, 0, cz, () => {
+      const T = (pts, m) => B.turn(pts, m, cy, cz, 48);
+      T([[-0.004, 0], [-0.004, 0.0425], [-0.001, 0.046], [0.055, 0.0505], [0.111, 0.046], [0.114, 0.0425], [0.114, 0]], staves);
+      for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU; for (const [x0, x1, r0, r1] of [[0.0, 0.055, 0.0462, 0.0508], [0.055, 0.11, 0.0508, 0.0462]]) B.box(x1 - x0, 0.0008, 0.0011, bore, (x0 + x1) / 2, cy + Math.cos(a) * ((r0 + r1) / 2), cz + Math.sin(a) * ((r0 + r1) / 2), Math.atan2(r1 - r0, x1 - x0), 0, a); }
+      for (const [x, r] of [[0.006, 0.0472], [0.03, 0.0498], [0.08, 0.0498], [0.104, 0.0472]]) T([[x - 0.0045, r - 0.001], [x - 0.004, r + 0.0015], [x + 0.004, r + 0.0015], [x + 0.0045, r - 0.001]], brass);
+      T([[-0.0055, 0], [-0.0055, 0.03], [-0.003, 0.033]], brass); B.box(0.056, 0.012, 0.024, brass, FEED, cy + 0.0485, cz); B.box(0.05, 0.004, 0.016, bore, FEED, cy + 0.0535, cz);
+      B.box(0.036, 0.02, 0.0016, brass, FEED, cy, cz - 0.0506); B.mark('CALLIOPE No 5', 0.034, FEED, cy, cz - 0.0516, -1, '#3a1410', 0.95);
+    });
+    for (const s of TWO) B.mark('CALLIOPE', 0.066, -0.026, Y, s * 0.0577, s, '#e8c878', 0.95); B.swivel(-0.095, -0.012, brass);
+    let fly = 0, beat = 0;
+    const tick = drive(rotor, feed, box, [hot], (dt, s) => {
+      wheel.rotation.x = s.turn;
+      // The balls lag a little behind the speed, and swing out with it.
+      fly += (s.spin - fly) * (1 - Math.exp(-dt * 7)); beat += dt * 26 * fly;
+      gov.rotation.y = beat; arms.forEach((a, i) => { a.rotation.z = TWO[i] * (0.16 + 1.12 * fly); }); collar.position.y = base + 0.018 + 0.013 * fly;
+      needle.rotation.x = lerp(-2.2, 2.2, clamp(0.72 * fly + 0.28 * s.heat, 0, 1)) + 0.05 * fly * Math.sin(s.time * 47);
+    });
+    return { muzzle: 0.6, sight: EYE, height: Y + R, tick, rotor: true };
+  };
+
+  // The barrels of a copy in somebody else's hands or on a pad (src/models.js).
+  RH.guns.turning = (rotor) => { let a = 0; return (dt, st) => { const k = st.spin; a = (a + dt * (k === undefined ? IDLE : FAST * k * (0.35 + 0.65 * k))) % (TAU * 60); rotor.rotation.x = a; }; };
+})(globalThis.RH = globalThis.RH || {});
+</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.383)</script>
 <script>
 // The jetpack: a cartoon rocket pack. Twin candy-red tanks with cream bands and chrome domes, a little
 // bulb on each, fins and flared bells, and fat layered cartoon flames (red, orange, yellow, a white core,
@@ -37561,7 +37838,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.jetpack = { model, JetView };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.387)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.389)</script>
 <script>
 // The Spring Boots pickup: one fat cartoon sneaker in purple. A striped bumper sole rises over the toe,
 // a puffy vamp sits behind it, a tall tongue and a heel collar with a broad trim stand round the opening,
@@ -37899,7 +38176,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.boots = { model };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.393)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.396)</script>
 <script>
 // The lightning cloud's look: a fat cartoon thunderhead that breathes and rolls, lit from inside when it crackles, with
 // bolts jumping about under its belly. The same cloud and the same bolts serve the pickup on its pad and, much larger, the
@@ -38123,7 +38400,7 @@ void main() { gl_FragColor = vec4(color * alpha, 1.0); }`;
   RH.storm = { model, cloud, Bolt, Crackle };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.400)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.403)</script>
 <script>
 // Key art for the jet's 'key' livery: the two gold key pictures the player supplied, as small
 // transparent images, decoded once at load (src/vehmodels.js scatters them over the camouflage).
@@ -38136,7 +38413,7 @@ void main() { gl_FragColor = vec4(color * alpha, 1.0); }`;
   RH.keyArt = typeof Image === 'undefined' ? [] : SRC.map((s) => { const im = new Image(); im.src = s; return im; });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.407)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.409)</script>
 <script>
 // Military machines for the base mode: tank, fighter jet, drone, missile truck and their munitions, with animation rigs.
 (function (RH) {
@@ -41510,7 +41787,7 @@ void main() { gl_FragColor = vec4(color * alpha, 1.0); }`;
   RH.vehModels = { tank, jet, drone, tel, aam, bomb, missile, flare };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.413)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.416)</script>
 <script>
 // Off-screen skinned bodies skipped, never a visible one.
 //
@@ -41596,7 +41873,7 @@ void main() { gl_FragColor = vec4(color * alpha, 1.0); }`;
   RH.cull = { skinned };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.420, "Dressing the fighters")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.422, "Dressing the fighters")</script>
 <script>
 // The fighters' bodies. They are modelled by tools/fighters (every garment its own piece, three levels of detail)
 // and arrive here packed in RH.FIGHTERS (assets/fighters.bin); this unpacks them, dresses them (one shader paints
@@ -42278,6 +42555,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
         if (p.shotAt !== st.lastShotAt) { st.lastShotAt = p.shotAt; st.shotClock = ts.time; }
         ts.shotAt = p.shotType === RH.heldType(p) ? st.shotClock : -9; ts.hand = p.hand;
         ts.charge = w.charge && p.charge > 0 ? Math.min(1, p.charge / w.charge) : 0;
+        ts.spin = w.spin ? p.spin || 0 : undefined;
         ts.hold = w.hold && p.charge > 0 ? p.charge : 0;
         ts.ready = w.rate > 1.5 ? 1 - Math.min(1, Math.max(0, p.cool) / w.rate) : 1;
         ts.ammo = p.weapon && Number.isFinite(p.weapon.ammo) ? p.weapon.ammo / w.ammo : 1;
@@ -42652,7 +42930,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
   RH.body = { fighter, sleeve, arms, KIND, BONES, MAT, buildPieces, BASES, inflate };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.427)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.429)</script>
 <script>
 // Shapes from signed distances, meshed with surface nets and thinned out: the kit the Leader's statue
 // (src/statue.js) is sculpted with. The fighters use its bigger brother at build time (tools/fighters).
@@ -43055,7 +43333,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
   RH.sculpt = { Sculpt, mesh, decimate };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.433)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.436)</script>
 <script>
 // The Leader's statue on the army base: one skinned bronze figure instead of a kit of balls and tubes.
 //
@@ -44232,7 +44510,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
   RH.statue = { rig, build };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.440, "Packing the sparks")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.442, "Packing the sparks")</script>
 <script>
 // Tracers, rockets, the ray beam, particles, bullet marks and explosions.
 (function (RH) {
@@ -44241,7 +44519,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
   const TAU = Math.PI * 2;
   const rnd = (a, b) => a + Math.random() * (b - a);
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
-  const TRACER = { pistol: 0xffd890, smg: 0xffc870, ar: 0xffe0a0, shotgun: 0xffa050, rifle: 0xd8ecff, revolver: 0xffd8a0, burst: 0xffe2b0 };
+  const TRACER = { pistol: 0xffd890, smg: 0xffc870, ar: 0xffe0a0, shotgun: 0xffa050, rifle: 0xd8ecff, revolver: 0xffd8a0, burst: 0xffe2b0, mini: 0xffc060 };
 
   // Point particles. Each turns slowly so lumpy smoke never shows the same face twice.
   // tint scales colour for normal-blended systems (smoke is lit by the scene, roughly).
@@ -44784,8 +45062,8 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
     muzzle(p) {
       const M = RH.M, c = Math.cos(p.aim), s = Math.sin(p.aim), cq = Math.cos(p.pitch), sq = Math.sin(p.pitch);
       // The gun moves to the middle when aiming.
-      const over = p.inv ? -1 : 1, side = 0.16 * (1 - p.ads) * over, drop = (0.14 - 0.07 * p.ads) * over;
-      let ox = c * cq * 0.6 - s * side, oy = sq * 0.6 - drop, oz = s * cq * 0.6 + c * side;
+      const over = p.inv ? -1 : 1, side = 0.16 * (1 - p.ads) * over, low = p.weapon && p.weapon.type === 'mini', reach = low ? 0.74 : 0.6, drop = (low ? 0.33 - 0.2 * p.ads : 0.14 - 0.07 * p.ads) * over; // the minigun is long and carried low
+      let ox = c * cq * reach - s * side, oy = sq * reach - drop, oz = s * cq * reach + c * side;
       // Up against a wall the muzzle would poke out the far side: pull it back to this side,
       // so a shot never seems to start beyond the wall.
       const g = this.game, eye = RH.eyeZ(p);
@@ -44854,7 +45132,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
       const vx = p.vx * RH.M, vz = p.vy * RH.M;
       const v = [-fz * out + fx * back + vx, rnd(1.4, 2.3) * up, fx * out + fz * back + vz];
       if (type === 'shotgun') this.hulls.add(sx, sy, sz, v[0] * 0.8, v[1], v[2] * 0.8, { life: 4, floor, over: p.inv, r: 0.009, spin: 14 });
-      else this.brass.add(sx, sy, sz, v[0], v[1], v[2], { life: type === 'smg' ? 2.5 : 3.5, floor, over: p.inv, r: 0.006, spin: 26, scale: type === 'rifle' ? 1.1 : type === 'ar' || type === 'burst' ? 0.9 : 0.75 });
+      else this.brass.add(sx, sy, sz, v[0], v[1], v[2], { life: type === 'mini' ? 1.6 : type === 'smg' ? 2.5 : 3.5, floor, over: p.inv, r: 0.006, spin: 26, scale: type === 'rifle' ? 1.1 : type === 'ar' || type === 'burst' ? 0.9 : 0.75 });
     }
 
     // The Boilerman blows off a little steam with every shot, out of both sides behind the barrel.
@@ -45173,9 +45451,9 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
           }
           const fx = dir.x, fz = dir.z;
           // A wisp that hangs a moment, rises and drifts off; long strings of fire leave more.
-          const wisps = big ? 3 : p.shots > 6 ? 2 : 1;
+          const wisps = big ? 3 : e.weapon === 'mini' ? (p.shots % 3 ? 0 : 1) : p.shots > 6 ? 2 : 1;
           if (p.ads < 0.5 || big) for (let i = 0; i < wisps; i++) this.smoke.add(m.x, m.y, m.z, fx * rnd(0.4, 1.2), rnd(0.1, 0.35), fz * rnd(0.4, 1.2), { color: 0x8a867e, size: 0.08, end: big ? 0.8 : 0.42, life: rnd(0.8, 1.4), alpha: 0.26, drag: 2.5, gravity: -0.25, soft: true });
-          if (e.weapon === 'revolver' && p.weapon && p.weapon.v) this.steam(m, dir, p);
+          if ((e.weapon === 'revolver' || (e.weapon === 'mini' && p.shots % 8 === 1)) && p.weapon && p.weapon.v) this.steam(m, dir, p);
           if (e.weapon !== 'launcher' && e.weapon !== 'stay' && e.weapon !== 'revolver') this.eject(p, m, e.weapon, game);
           if (e.weapon === 'rifle') {
             // The round leaves a faint line through the air.
@@ -45616,7 +45894,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
         // Only some rounds carry a tracer: every rifle and sidearm shot, about half the SMG, a few pellets.
         let lit = this.shown.get(b);
         if (lit === undefined) {
-          lit = b.type === 'smg' ? Math.random() < 0.5 : b.type === 'ar' ? Math.random() < 0.6 : b.type === 'shotgun' ? Math.random() < 0.35 : true;
+          lit = b.type === 'mini' ? Math.random() < 0.6 : b.type === 'smg' ? Math.random() < 0.5 : b.type === 'ar' ? Math.random() < 0.6 : b.type === 'shotgun' ? Math.random() < 0.35 : true;
           this.shown.set(b, lit);
         }
         if (!lit) continue;
@@ -45782,7 +46060,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
   RH.HitboxDebug = HitboxDebug;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.447)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.449)</script>
 <script>
 // How a burning oil drum looks (src/drums.js decides which burn and when they go): the lid torn open from inside, paint
 // scorched off round the top, an oily flame standing out of the hole with embers and black smoke, its light on the ground.
@@ -45978,7 +46256,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
   RH.DrumFire = DrumFire;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.453)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.455)</script>
 <script>
 // Paper in the air: confetti flakes, foil and curled streamers, for the unicorn tank (src/vehview.js). Each piece is thrown
 // once; the graphics card works out the rest of its flight (the throw dying in the air, the flutter down, lying on the ground).
@@ -46073,7 +46351,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
   RH.CONFETTI_HUES = HUES;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.460)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.462)</script>
 <script>
 // What the waking roundhouse looks like (src/hazards.js runs it): slate shadows and falling
 // slates, runaway handcars with a pump handle working itself, crane hooks on chains, steam
@@ -46454,7 +46732,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
   RH.HazardView = HazardView;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.467)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.468)</script>
 <script>
 // What the cinema's boss looks like outside the film (src/tide.js runs it): the cloth of the screen bulging,
 // weeping and tearing, the ferry coming through and falling on her nose, the sea behind the hole, the heavy
@@ -48469,7 +48747,7 @@ void main() {
   RH.TideView = TideView;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.473)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.475)</script>
 <script>
 // The Skeleton Gun's victims, drawn. A hit hides the fighter and puts a skeleton in its place,
 // posed bone for bone from the fighter's own joints. It stands a moment and rattles, falls into
@@ -48938,7 +49216,7 @@ void main() {
   RH.BoneView = BoneView;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.480)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.482)</script>
 <script>
 // Shadow cache: the sun's shadow map without redrawing what has not moved.
 //
@@ -49295,7 +49573,7 @@ void main() {
   RH.shadowCache = install;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.487)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.488)</script>
 <script>
 // Cameras, the guns in your own hands and the fly-round behind the menu.
 (function (RH) {
@@ -49333,7 +49611,7 @@ void main() {
   // its far end (sideways, up/down), in sim units.
   const LENS = [[0, 0], [13, 0], [-13, 0], [0, 10], [0, -10]];
   // Guns that throw a brass case out of the right side in your own hands.
-  const BRASS = { pistol: 1, smg: 0.85, ar: 0.95, burst: 0.95, rifle: 1.25, shotgun: 1.6 };
+  const BRASS = { pistol: 1, smg: 0.85, ar: 0.95, burst: 0.95, rifle: 1.25, shotgun: 1.6, mini: 0.8 };
 
   // How each gun kicks in the hands (viewmodel) and how much it rocks the camera.
   // w: spring stiffness (snappy for light guns, slow for heavy). Distances in metres, angles in radians.
@@ -49345,6 +49623,7 @@ void main() {
     revolver: { w: 15, back: 0.062, up: 0.02, side: 0.005, pitch: 0.36, yaw: 0.04, roll: 0.08, camP: 0.017, camY: 0.004, camR: 0.009 },
     burst:    { w: 28, back: 0.021, up: 0.003, side: 0.003, pitch: 0.042, yaw: 0.014, roll: 0.022, camP: 0.004, camY: 0.0016, camR: 0.003 },
     crossbow: { w: 17, back: 0.03, up: 0.006, side: 0.003, pitch: 0.07, yaw: 0.016, roll: 0.035, camP: 0.005, camY: 0.002, camR: 0.004 },
+    mini:     { w: 30, back: 0.011, up: 0.0022, side: 0.0032, pitch: 0.016, yaw: 0.011, roll: 0.016, camP: 0.0015, camY: 0.0012, camR: 0.002 },
     rifle:    { w: 16, back: 0.075, up: 0.012, side: 0.005, pitch: 0.19, yaw: 0.03, roll: 0.06, camP: 0.017, camY: 0.003, camR: 0.01 },
     launcher: { w: 12, back: 0.1, up: 0.028, side: 0.006, pitch: 0.12, yaw: 0.03, roll: 0.05, camP: 0.022, camY: 0.004, camR: 0.012 },
     ray:      { w: 16, back: 0.05, up: 0.01, side: 0.004, pitch: 0.13, yaw: 0.02, roll: 0.05, camP: 0.012, camY: 0.002, camR: 0.008 },
@@ -49368,12 +49647,13 @@ void main() {
     ar:       { roll: 0.5, pitch: 0.1, hx: -0.08, hy: -0.18, hz: 0.03, slide: 0.8 },
     burst:    { roll: 0.44, pitch: 0.16, hx: -0.27, hy: -0.15, hz: 0.03, slide: 0.8 },
     rifle:    { roll: 0.62, pitch: 0.08, hx: -0.12, hy: -0.15, hz: 0.03, slide: 0.76 },
+    mini:     { roll: -0.24, pitch: 0.14, hx: -0.17, hy: -0.24, hz: -0.1, slide: 0.84 },
     launcher: { roll: 0.2, pitch: -0.18, hx: -0.3, hy: -0.06, hz: 0.04, slide: 2 },
   };
   // Aimed: how far out the gun is held, and the near clip that hides the stock lying along the sight line.
   const ADS = {
     pistol: { z: -0.5, near: 0 }, smg: { z: -0.56, near: 0.38 }, ar: { z: -0.56, near: 0.36 }, revolver: { z: -0.5, near: 0 }, burst: { z: -0.33, near: 0 }, crossbow: { z: -0.56, near: 0.34 }, shotgun: { z: -0.54, near: 0.31 }, rifle: { z: -0.54, near: 0.3 },
-    launcher: { z: -0.64, near: 0.56 }, drek: { z: -0.64, near: 0.56 }, ray: { z: -0.6, near: 0 }, knol: { z: -0.56, near: 0 },
+    launcher: { z: -0.64, near: 0.56 }, mini: { z: -0.56, near: 0 }, drek: { z: -0.64, near: 0.56 }, ray: { z: -0.6, near: 0 }, knol: { z: -0.56, near: 0 },
     stay: { z: -0.5, near: 0 }, bottle: { z: -0.48, near: 0 }, boogie: { z: -0.48, near: 0 }, yeet: { z: -0.6, near: 0 }, bone: { z: -0.56, near: 0 }, groen: { z: -0.6, near: 0 }, meeuw: { z: -0.6, near: 0 },
   };
   // Swimming: the free hand's way through your own view, an eighth of a stroke apart (right, up, back from the
@@ -50235,7 +50515,7 @@ void main() {
       const gun = ready || RH.models.weapon(kit, type);
       type = baseOf(type);
       // Guns are drawn smaller in hand so they do not fill the view.
-      const size = { pistol: 0.86, revolver: 0.86, burst: 0.74, crossbow: 0.72, smg: 0.74, ar: 0.72, shotgun: 0.74, rifle: 0.7, launcher: 0.68, ray: 0.66, knol: 0.58, stay: 0.86, bottle: 0.9, boogie: 0.9, yeet: 0.64, bone: 0.72, meeuw: 0.56, groen: 0.62, drek: 0.68 }[type] || 0.74;
+      const size = { pistol: 0.86, revolver: 0.86, burst: 0.74, crossbow: 0.72, smg: 0.74, ar: 0.72, shotgun: 0.74, rifle: 0.7, mini: 0.6, launcher: 0.68, ray: 0.66, knol: 0.58, stay: 0.86, bottle: 0.9, boogie: 0.9, yeet: 0.64, bone: 0.72, meeuw: 0.56, groen: 0.62, drek: 0.68 }[type] || 0.74;
       gun.scale.setScalar(size);
       group.add(gun);
       const limbs = new THREE.Group();
@@ -50550,7 +50830,7 @@ void main() {
         if (vt === 'pistol') { o[5] -= 1.1 * off; o[3] += 0.3 * off; }
         // The revolver comes up in a half twirl.
         else if (vt === 'revolver') { o[3] += 1.5 * off; o[1] -= 0.03 * off; o[5] -= 0.3 * off; }
-        else if (vt === 'smg' || vt === 'ar' || vt === 'burst' || vt === 'crossbow' || vt === 'rifle' || vt === 'shotgun' || vt === 'launcher' || vt === 'drek') { o[4] += 0.55 * off; o[5] += 0.4 * off; o[0] += 0.05 * off; }
+        else if (vt === 'smg' || vt === 'ar' || vt === 'burst' || vt === 'crossbow' || vt === 'rifle' || vt === 'shotgun' || vt === 'launcher' || vt === 'mini' || vt === 'drek') { o[4] += 0.55 * off; o[5] += 0.4 * off; o[0] += 0.05 * off; }
         else if (vt === 'bottle') { o[1] += 0.09 * hump(dk, 0, 0.8); o[3] += 1.2 * off; }
         else if (vt === 'boogie') {
           // Up from below, then the free hand reaches over and yanks the ring off the top.
@@ -50574,11 +50854,17 @@ void main() {
         else if (vt === 'stay') { o[1] -= 0.02 * off; }
         if (passed(eye.drawK === undefined ? 1 : eye.drawK, dk, 0.78)) {
           if (vt === 'pistol' || vt === 'revolver' || vt === 'smg' || vt === 'ar' || vt === 'burst' || vt === 'crossbow' || vt === 'rifle' || vt === 'shotgun') { shove(eye.kz, 0.016); shove(eye.kp, 0.05); }
-          else if (vt === 'yeet' || vt === 'launcher' || vt === 'drek' || vt === 'knol') { shove(eye.ky, -0.012); shove(eye.kr, 0.05); }
+          else if (vt === 'yeet' || vt === 'launcher' || vt === 'mini' || vt === 'drek' || vt === 'knol') { shove(eye.ky, -0.012); shove(eye.kr, 0.05); }
           else { shove(eye.kp, 0.035); }
         }
       }
       eye.drawK = dk;
+
+      // The minigun hums in the hands as it winds up, and leans the way its barrels turn.
+      if (w.spin && p.alive && p.spin > 0) {
+        const k = p.spin, tt = this.time, j = k * k * 0.0009 * (1 - 0.6 * a);
+        o[0] += Math.sin(tt * 97) * j; o[1] += Math.sin(tt * 71 + 1) * j; o[2] += 0.012 * k * (1 - a); o[5] += (0.035 * Math.sin(Math.PI * Math.min(1, k)) + 0.012 * k) * (1 - a);
+      }
 
       // Charging guns pull in and shiver.
       if (p.alive && p.charge > 0 && w.charge) {
@@ -50802,6 +51088,7 @@ void main() {
         st.time = game.time; st.shotAt = p.shotType === vt ? p.shotAt : -9; st.hand = p.hand;
         st.eye = true;
         st.charge = w.charge && p.charge > 0 ? Math.min(1, p.charge / w.charge) : 0;
+        st.spin = w.spin ? p.spin || 0 : undefined;
         st.hold = w.hold && p.charge > 0 ? p.charge : 0;
         st.ready = w.rate > 1.5 ? 1 - RH.clamp(p.cool / w.rate, 0, 1) : 1;
         st.ammo = wp && Number.isFinite(wp.ammo) ? wp.ammo / w.ammo : 1;
@@ -51317,7 +51604,7 @@ void main() {
   RH.View = View;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.493)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.495)</script>
 <script>
 // Machines on screen: tanks, jets, drones and missile launchers from src/vehicles.js, the
 // ordnance they throw, the smoke, dust, contrails and fire they make, and the cameras a
@@ -52809,7 +53096,7 @@ void main() {
   RH.VehView = VehView;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.500)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.501)</script>
 <script>
 // What sits on top of each player's view: health, ammo, hits, the yard plan.
 (function (RH) {
@@ -52920,7 +53207,7 @@ void main() {
   }
 
   // How much each shot opens the crosshair, in pixels.
-  const KICK_PX = { pistol: 5, smg: 2.6, ar: 4, revolver: 11, burst: 3.4, crossbow: 5, shotgun: 12, rifle: 10, launcher: 12, drek: 11, ray: 9, knol: 14, stay: 6, bottle: 2, boogie: 2, yeet: 10, bone: 8, meeuw: 7, groen: 7 };
+  const KICK_PX = { pistol: 5, smg: 2.6, ar: 4, revolver: 11, burst: 3.4, crossbow: 5, mini: 1.4, shotgun: 12, rifle: 10, launcher: 12, drek: 11, ray: 9, knol: 14, stay: 6, bottle: 2, boogie: 2, yeet: 10, bone: 8, meeuw: 7, groen: 7 };
 
   // ---------- the minimap ----------
   // A square window on the map that turns with you: what is ahead is up, and you sit a little below the middle so
@@ -53453,12 +53740,13 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
         const aiming = me.alive && me.ads > 0.6;
         const reloading = me.reload > 0;
         const charging = me.charge > 0;
+        const winding = !!w.spin && me.spin > 0 && me.spin < 1;
         const recharging = power && me.blastCool > 0;
         vary(pane.cross, '--gap', gap.toFixed(1) + 'px');
-        const ring = reloading ? 1 - me.reload / w.reload : charging ? me.charge / w.charge : recharging ? 1 - me.blastCool / me.blastTotal : 0;
+        const ring = reloading ? 1 - me.reload / w.reload : charging ? me.charge / w.charge : winding ? me.spin : recharging ? 1 - me.blastCool / me.blastTotal : 0;
         vary(pane.cross, '--charge', (ring * 100).toFixed(0) + '%');
         vary(pane.cross, '--tint', power ? '#ff3a2a' : charging ? '#c6ff4f' : '#f6f0da');
-        pane.cross.classList.toggle('charging', reloading || charging || recharging);
+        pane.cross.classList.toggle('charging', reloading || charging || winding || recharging);
         pane.cross.classList.toggle('ads', aiming);
         // Sights up and still not sure (jumping, dazzled, a hot barrel, a shotgun): a thin ring as wide as it strays.
         pane.cross.classList.toggle('stray', aiming && !power && stray > 6);
@@ -53692,7 +53980,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   RH.Hud = Hud;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.507)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.508)</script>
 <script>
 // The read-outs a player sees while driving or flying a machine (src/vehicles.js): a jet's
 // head-up display, a tank's gunner sight, a drone's camera feed and a launcher's strike map.
@@ -54519,7 +54807,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   RH.vehHud = DRAW;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.513, "Tuning the sound")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.514, "Tuning the sound")</script>
 <script>
 // Every sound is synthesised, so the page ships no audio files.
 // With one player on screen, sounds sit around that player: direction, distance, walls between.
@@ -54741,11 +55029,46 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
       return (this.jets[i] = { lp, vol, pan, rum });
     }
 
+    // One whine per player for a minigun's barrels: a motor note, its fifth, and the wind of the barrels chopping by.
+    spinVoice(i) {
+      if (!this.spins) this.spins = [];
+      if (this.spins[i]) return this.spins[i];
+      const c = this.ctx, lo = c.createOscillator(), hi = c.createOscillator(), src = c.createBufferSource(), band = c.createBiquadFilter(), lp = c.createBiquadFilter(), gl = c.createGain(), gh = c.createGain(), gn = c.createGain(), vol = c.createGain();
+      lo.type = 'sawtooth'; hi.type = 'triangle'; src.buffer = this.noise; src.loop = true;
+      band.type = 'bandpass'; band.Q.value = 2.2; lp.type = 'lowpass'; lp.frequency.value = 1500;
+      gl.gain.value = 0.3; gh.gain.value = 0.42; gn.gain.value = 0.7; vol.gain.value = 0;
+      lo.connect(gl); hi.connect(gh); src.connect(band); band.connect(gn);
+      for (const g of [gl, gh, gn]) g.connect(lp);
+      lp.connect(vol);
+      let pan = null;
+      if (c.createStereoPanner) { pan = c.createStereoPanner(); vol.connect(pan); pan.connect(this.out); } else vol.connect(this.out);
+      lo.start(); hi.start(); src.start();
+      return (this.spins[i] = { lo, hi, band, lp, vol, pan });
+    }
+
+    whine(game, ids, ear, live) {
+      const t = this.ctx.currentTime;
+      for (const p of game.players) {
+        const k = live && p.alive && !(p.veh >= 0) ? p.spin || 0 : 0;
+        if (!k && !(this.spins && this.spins[p.id])) continue;
+        const s = this.spinVoice(p.id), mine = ids.includes(p.id);
+        let pan = 0, far = 1, mf = 0;
+        if (ear && !mine) { const q = this.place(p, ear, game, true, { ref: 300, max: 1500 }); pan = q.pan; far = q.gain; mf = q.mf; }
+        const f = 48 + 190 * k;
+        s.lo.frequency.setTargetAtTime(f, t, 0.03); s.hi.frequency.setTargetAtTime(f * 3, t, 0.03); s.band.frequency.setTargetAtTime(300 + 1100 * k, t, 0.04);
+        s.lp.frequency.setTargetAtTime(Math.min(mf || 9000, 500 + 1500 * k), t, 0.05);
+        s.vol.gain.setTargetAtTime((mine ? 0.075 : 0.12 * far) * Math.sqrt(k), t, 0.03);
+        if (s.pan) s.pan.pan.setTargetAtTime(pan, t, 0.1);
+      }
+      if (this.spins) for (let i = game.players.length; i < this.spins.length; i++) if (this.spins[i]) this.spins[i].vol.gain.setTargetAtTime(0, t, 0.03);
+    }
+
     engines(game, ids, width, running) {
       if (!this.ctx) return;
       const t = this.ctx.currentTime;
       const ear = ids.length === 1 ? game.players[ids[0]] : null;
       this.sea(game, ear, this.on && running && ids.length > 0);
+      this.whine(game, ids, ear, this.on && running && ids.length > 0);
       if (game.plumb) this.storms(game, this.on && running && ids.length > 0);
       for (const p of game.players) {
         const on = this.on && running && ids.length > 0 && p.alive && p.jetOn;
@@ -54924,6 +55247,11 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
         for (let i = 0; i < 7; i++) this.tone(0.035 * v, 0.05, 210 + i * 26, 230 + i * 28, 'sawtooth', null, long * (0.25 + i * 0.037));
         this.hiss(0.26 * v, 0.025, 2100, 'bandpass', null, 9, long * 0.53); this.tone(0.1 * v, 0.04, 420, 260, 'square', null, long * 0.53);
         this.hiss(0.12 * v, 0.05, 3300, 'bandpass', null, 6, long * 0.78);
+      } else if (weapon === 'mini') {
+        // The box unhooked and off, a full one hung on, the belt rattled in, the feeder shut.
+        out(long * 0.14); this.hiss(0.18 * v, 0.12, 1100, 'bandpass', null, 2, long * 0.2); this.tone(0.14 * v, 0.09, 130, 70, 'sine', null, long * 0.62); into(long * 0.63);
+        for (let i = 0; i < 6; i++) shell(long * 0.7 + i * 0.05);
+        slide(long * 0.86);
       } else if (weapon === 'launcher') {
         this.hiss(0.2 * v, 0.3, 900, 'bandpass', null, 1.5, long * 0.25); into(long * 0.62); slide(long * 0.85);
       } else {
@@ -54936,6 +55264,8 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
       if (own && weapon !== 'crossbow') this.tone(0.22 * v, 0.09, 110, 42, 'sine');
       // The deepest of the hand guns, with the yard answering.
       if (weapon === 'revolver') { this.hiss(0.6 * v, 0.17, 2300, 'lowpass'); this.tone(0.42 * v, 0.17, 185, 40, 'square'); this.tone(0.26 * v, 0.28, 74, 34, 'sine'); this.hiss(0.2 * v, 0.014, 6800, 'highpass'); this.hiss(0.12 * v, 0.42, 700, 'lowpass', null, 0, 0.07); return; }
+      // Twenty of these a second run together into one tearing roar.
+      if (weapon === 'mini') { this.hiss(0.27 * v, 0.05, 3000, 'lowpass'); this.tone(0.17 * v, 0.045, 230 + Math.random() * 26, 62, 'square'); this.hiss(0.08 * v, 0.009, 6800, 'highpass'); return; }
       if (weapon === 'burst') { this.hiss(0.34 * v, 0.06, 4400, 'lowpass'); this.tone(0.2 * v, 0.055, 310, 76, 'square'); this.hiss(0.15 * v, 0.01, 7800, 'highpass'); this.hiss(0.06 * v, 0.14, 1300, 'lowpass', null, 0, 0.04); return; }
       // A thrum of the string and a whisper.
       if (weapon === 'crossbow') { this.tone(0.24 * v, 0.13, 165, 118, 'triangle'); this.tone(0.1 * v, 0.2, 330, 300, 'sine'); this.hiss(0.2 * v, 0.03, 1500, 'bandpass', null, 5); this.hiss(0.08 * v, 0.16, 3600, 'bandpass', null, 1.5, 0.02); return; }
@@ -55462,7 +55792,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   RH.Sound = Sound;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.520)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.521)</script>
 <script>
 // Sounds of the army base's machines (src/vehicles.js): engine loops for every tank, jet,
 // drone and launcher, their guns, missiles and blasts, and the cockpit's lock and warning tones.
@@ -55856,7 +56186,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.527)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.528)</script>
 <script>
 // Smile Dog, the part you see and hear: the dog itself (a husky, dark cap and back, white face and
 // chest, a far too wide human grin full of teeth and red gum, round pale staring eyes with pin-prick
@@ -57352,7 +57682,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.533)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.534)</script>
 <script>
 // Die Groene to look at and listen to: the gun (a slime with a smug face, wedged into a worn spray gun), the glob it
 // spits, the goo a victim turns into with that same face, the lumps it loses, how those crawl home and how the goo
@@ -58444,7 +58774,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.540)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.541)</script>
 <script>
 // The Beerput on screen: the launcher somebody built out of a soil pipe, an enamel chamber pot and a plunger, what it
 // fires, what that does to a wall, a coat and above all to the view of whoever gets it in the face, and how it sounds.
@@ -60447,7 +60777,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.553)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.554)</script>
 <script>
 // How the rest of the Leader looks and sounds: the blows and beats of src/leadermoves.js, and under everything he does
 // (old and new) a body with weight: hips that turn with the stride and tip onto the standing leg, a pelvis that goes back
@@ -61091,7 +61421,7 @@ void main() {
   RH.leaderSay = { medals: 'Medals incoming · keep moving', clap: 'Get out of the wedge, or lie down', leap: 'He jumps · get off the ring', raid: 'Air raid on you · run across the line', pluck: 'Get out from under his hand', charge: 'He charges · off the lane', sabre: 'Sabre · jump two cuts, step aside for the third', salvo: 'His eyes snap at you · keep changing direction' };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.560)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.561)</script>
 <script>
 // The lightning cloud at work: a thunderhead boils up over whoever it was sent to and follows them about, growling; then the
 // bolt comes down through them, the light goes white, and the cloud thins out. Also its sounds and what the HUD says.
@@ -61605,7 +61935,7 @@ void main() {
   // 11: the new way the jets fly, which a guest works out for itself.
   // 12: the aim (src/aim.js): commands carry where the sights were at the click.
   // 13: the room and its rules (kills, guns, machines), which a guest plays by too.
-  const LOBBY_VERSION = 13;
+  const LOBBY_VERSION = 14;
 
   let sbLoading = null;
   function loadSupabase() {
@@ -61697,13 +62027,13 @@ void main() {
 
   // ---------- state on the wire ----------
   // ep counts the times the host itself put a fighter somewhere and faced it (a spawn, into a machine, out of one).
-  const P_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'aim', 'pitch', 'hp', 'alive', 'respawn', 'score', 'cool', 'charge', 'dashT', 'dashCd', 'dashX', 'dashY', 'dashV0', 'invuln', 'ground',
+  const P_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'aim', 'pitch', 'hp', 'alive', 'respawn', 'score', 'cool', 'charge', 'spin', 'dashT', 'dashCd', 'dashX', 'dashY', 'dashV0', 'invuln', 'ground',
     'ads', 'bloom', 'punchP', 'punchY', 'shots', 'reload', 'pistolMag', 'blaster', 'blastCool', 'blastTotal', 'walk', 'stride', 'recoil', 'flash', 'lastHit', 'shotAt', 'shotType',
     'lastHitHead', 'fireBuf', 'semiArmed', 'jumpBuf', 'coyote', 'fireHeld', 'jumpHeld', 'dashHeld', 'swapHeld', 'reloadHeld', 'cycleHeld', 'rewarded', 'stun', 'blind', 'muck', 'muckT', 'pv', 'dance', 'danceLen', 'danceMove', 'bone', 'boneLen', 'goo', 'gooLen', 'gooOut', 'hand',
     'active', 'switchAt', 'slot1Held', 'slot2Held', 'slow', 'linkT', 'linkBy', 'linkHits', 'flyT', 'selfFly', 'fx0', 'fy0', 'fx1', 'fy1', 'veh', 'chute', 'chuteT', 'bleedT', 'bleedBy', 'stance', 'stanceDir', 'stanceHeld', 'low', 'stanceN', 'boost', 'storm', 'stormCd', 'jet', 'jetOn', 'air', 'swim', 'wet', 'ep', 'inv', 'lift', 'grip'];
   // What a guest's replay starts from: a thousandth off in one of these grows into a step you can see (a dash
   // goes 860 a second, a throw further), so they travel with two digits more.
-  const P_FINE = new Set(['dashT', 'dashCd', 'dashX', 'dashY', 'fireBuf', 'jumpBuf', 'coyote', 'stun', 'dance', 'bone', 'goo', 'slow', 'flyT', 'low', 'ads', 'stride', 'cool', 'charge', 'reload']);
+  const P_FINE = new Set(['dashT', 'dashCd', 'dashX', 'dashY', 'fireBuf', 'jumpBuf', 'coyote', 'stun', 'dance', 'bone', 'goo', 'slow', 'flyT', 'low', 'ads', 'stride', 'cool', 'charge', 'spin', 'reload']);
   const r3 = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 1000) / 1000 : v);
   const r5 = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 100000) / 100000 : v);
   const P_ROUND = P_KEYS.map((k) => (P_FINE.has(k) ? r5 : r3));
@@ -61888,7 +62218,7 @@ void main() {
     NET_BUTTONS: BUTTONS, packButtons, unpackButtons, netCommand: command, packCommands, unpackCommands });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.573)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.574)</script>
 <script>
 // Online guest: machines, what they fire, the Leader, the dogs and the moving props, made smooth.
 // The host reports about 30 times a second. Two ways to fill the time between:
@@ -62910,6 +63240,7 @@ html.touchui .pane .slots div b { top: 9px; }
   // Versions: a big update moves the first number, a feature the second, a fix the third.
   // Each entry: version, a short title, then a few very short lines. Newest first.
   RH.CHANGELOG = [
+    ['6.7', 'The minigun', ['New: the minigun (rare). Twenty rounds a second, once its barrels are up to speed', 'Hold the trigger or the sights to wind it up. Keep the sights up and it fires the moment you want it to. You walk slower while it turns, and everybody hears it', 'Two makes: the Turntable, an electric yard tool in signal yellow with lamps that fill as it winds up, and the Calliope, a brass steam organ with a flywheel, a gauge and a governor', 'The belt runs, the box comes off with a reload, and the muzzles start to glow when you keep at it', 'The Army base has a little more choice in rare things']],
     ['6.6.1', 'Just the map', ['Maps show their name only: no more line of text under it, in the room and while a map loads']],
     ['6.6', 'A calmer online page', ['Online is two simple pages now: the open rooms, and the room you are in', 'Pick the map from pictures, in the room itself. You can still change it while people come in', 'Everybody in the room sees who is there, the map and the rules', 'New rules: kills to win, which guns lie about, and the level of the bots', 'Some rules belong to a map: vehicles on the Army base, burning drums at the Beach house', 'A full room counts down before it starts, so the host has time to change something', 'Hide your room from the list, for friends with the code']],
     ['6.5', 'A better pause', ['The pause screen shows the score and the map, and has a button for everything you need: restart, settings, controls, sound, full screen and leave', 'Volume can be set right there', 'S opens the settings and C the controls while paused. A gamepad works on it too', 'Thumb look speed is now called scope speed']],

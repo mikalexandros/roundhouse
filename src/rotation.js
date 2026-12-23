@@ -29,7 +29,7 @@
   // What a thing is for, and the distance it is at home at: 0 in your face, 1 as far as you can see. Power-ups do not mind.
   const USE = {
     shotgun: ['close', 0], smg: ['close', 0.2], revolver: ['mid', 0.4], ar: ['mid', 0.5], burst: ['mid', 0.65], crossbow: ['far', 0.8], rifle: ['far', 1], bottle: ['trick', 0.35],
-    launcher: ['blast', 0.5], boots: ['power', null], jetpack: ['power', null],
+    launcher: ['blast', 0.5], mini: ['mid', 0.35], boots: ['power', null], jetpack: ['power', null],
     boogie: ['trick', 0.3], meeuw: ['blast', 0.55], stay: ['mid', 0.45], yeet: ['trick', 0.7], storm: ['power', null],
     ray: ['far', 0.85], groen: ['trick', 0.4], bone: ['blast', 0.7], smile: ['power', null],
   };
@@ -124,8 +124,10 @@
       // The special things: rather two that differ than two of a kind.
       const differ = (it) => Math.pow(0.45, out.filter((q) => !PLAIN[tierOf(q)] && use(q) === use(it)).length);
       if (this.sky.length && !out.some((it) => UPWARD.includes(it))) take(UPWARD.filter((it) => !this.ban.includes(it)));
-      while (of('rare') < 2) if (!take(this.allowed('rare'), differ)) break;
-      const epic = small ? 2 : 3, legend = small ? 1 + (rand() < 0.5 ? 1 : 0) : 2;
+      // On a big map the launcher and a way up are always in: every other match a third rare thing comes instead of an epic one.
+      const third = this.big && rand() < 0.5 ? 1 : 0;
+      while (of('rare') < 2 + third) if (!take(this.allowed('rare'), differ)) break;
+      const epic = small ? 2 : 3 - third, legend = small ? 1 + (rand() < 0.5 ? 1 : 0) : 2;
       while (of('epic') < epic) if (!take(this.allowed('epic'), differ)) break;
       while (of('legendary') < legend) if (!take(this.allowed('legendary'), differ)) break;
       return out;

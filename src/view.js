@@ -34,7 +34,7 @@
   // its far end (sideways, up/down), in sim units.
   const LENS = [[0, 0], [13, 0], [-13, 0], [0, 10], [0, -10]];
   // Guns that throw a brass case out of the right side in your own hands.
-  const BRASS = { pistol: 1, smg: 0.85, ar: 0.95, burst: 0.95, rifle: 1.25, shotgun: 1.6 };
+  const BRASS = { pistol: 1, smg: 0.85, ar: 0.95, burst: 0.95, rifle: 1.25, shotgun: 1.6, mini: 0.8 };
 
   // How each gun kicks in the hands (viewmodel) and how much it rocks the camera.
   // w: spring stiffness (snappy for light guns, slow for heavy). Distances in metres, angles in radians.
@@ -46,6 +46,7 @@
     revolver: { w: 15, back: 0.062, up: 0.02, side: 0.005, pitch: 0.36, yaw: 0.04, roll: 0.08, camP: 0.017, camY: 0.004, camR: 0.009 },
     burst:    { w: 28, back: 0.021, up: 0.003, side: 0.003, pitch: 0.042, yaw: 0.014, roll: 0.022, camP: 0.004, camY: 0.0016, camR: 0.003 },
     crossbow: { w: 17, back: 0.03, up: 0.006, side: 0.003, pitch: 0.07, yaw: 0.016, roll: 0.035, camP: 0.005, camY: 0.002, camR: 0.004 },
+    mini:     { w: 30, back: 0.011, up: 0.0022, side: 0.0032, pitch: 0.016, yaw: 0.011, roll: 0.016, camP: 0.0015, camY: 0.0012, camR: 0.002 },
     rifle:    { w: 16, back: 0.075, up: 0.012, side: 0.005, pitch: 0.19, yaw: 0.03, roll: 0.06, camP: 0.017, camY: 0.003, camR: 0.01 },
     launcher: { w: 12, back: 0.1, up: 0.028, side: 0.006, pitch: 0.12, yaw: 0.03, roll: 0.05, camP: 0.022, camY: 0.004, camR: 0.012 },
     ray:      { w: 16, back: 0.05, up: 0.01, side: 0.004, pitch: 0.13, yaw: 0.02, roll: 0.05, camP: 0.012, camY: 0.002, camR: 0.008 },
@@ -69,12 +70,13 @@
     ar:       { roll: 0.5, pitch: 0.1, hx: -0.08, hy: -0.18, hz: 0.03, slide: 0.8 },
     burst:    { roll: 0.44, pitch: 0.16, hx: -0.27, hy: -0.15, hz: 0.03, slide: 0.8 },
     rifle:    { roll: 0.62, pitch: 0.08, hx: -0.12, hy: -0.15, hz: 0.03, slide: 0.76 },
+    mini:     { roll: -0.24, pitch: 0.14, hx: -0.17, hy: -0.24, hz: -0.1, slide: 0.84 },
     launcher: { roll: 0.2, pitch: -0.18, hx: -0.3, hy: -0.06, hz: 0.04, slide: 2 },
   };
   // Aimed: how far out the gun is held, and the near clip that hides the stock lying along the sight line.
   const ADS = {
     pistol: { z: -0.5, near: 0 }, smg: { z: -0.56, near: 0.38 }, ar: { z: -0.56, near: 0.36 }, revolver: { z: -0.5, near: 0 }, burst: { z: -0.33, near: 0 }, crossbow: { z: -0.56, near: 0.34 }, shotgun: { z: -0.54, near: 0.31 }, rifle: { z: -0.54, near: 0.3 },
-    launcher: { z: -0.64, near: 0.56 }, drek: { z: -0.64, near: 0.56 }, ray: { z: -0.6, near: 0 }, knol: { z: -0.56, near: 0 },
+    launcher: { z: -0.64, near: 0.56 }, mini: { z: -0.56, near: 0 }, drek: { z: -0.64, near: 0.56 }, ray: { z: -0.6, near: 0 }, knol: { z: -0.56, near: 0 },
     stay: { z: -0.5, near: 0 }, bottle: { z: -0.48, near: 0 }, boogie: { z: -0.48, near: 0 }, yeet: { z: -0.6, near: 0 }, bone: { z: -0.56, near: 0 }, groen: { z: -0.6, near: 0 }, meeuw: { z: -0.6, near: 0 },
   };
   // Swimming: the free hand's way through your own view, an eighth of a stroke apart (right, up, back from the
@@ -936,7 +938,7 @@
       const gun = ready || RH.models.weapon(kit, type);
       type = baseOf(type);
       // Guns are drawn smaller in hand so they do not fill the view.
-      const size = { pistol: 0.86, revolver: 0.86, burst: 0.74, crossbow: 0.72, smg: 0.74, ar: 0.72, shotgun: 0.74, rifle: 0.7, launcher: 0.68, ray: 0.66, knol: 0.58, stay: 0.86, bottle: 0.9, boogie: 0.9, yeet: 0.64, bone: 0.72, meeuw: 0.56, groen: 0.62, drek: 0.68 }[type] || 0.74;
+      const size = { pistol: 0.86, revolver: 0.86, burst: 0.74, crossbow: 0.72, smg: 0.74, ar: 0.72, shotgun: 0.74, rifle: 0.7, mini: 0.6, launcher: 0.68, ray: 0.66, knol: 0.58, stay: 0.86, bottle: 0.9, boogie: 0.9, yeet: 0.64, bone: 0.72, meeuw: 0.56, groen: 0.62, drek: 0.68 }[type] || 0.74;
       gun.scale.setScalar(size);
       group.add(gun);
       const limbs = new THREE.Group();
@@ -1251,7 +1253,7 @@
         if (vt === 'pistol') { o[5] -= 1.1 * off; o[3] += 0.3 * off; }
         // The revolver comes up in a half twirl.
         else if (vt === 'revolver') { o[3] += 1.5 * off; o[1] -= 0.03 * off; o[5] -= 0.3 * off; }
-        else if (vt === 'smg' || vt === 'ar' || vt === 'burst' || vt === 'crossbow' || vt === 'rifle' || vt === 'shotgun' || vt === 'launcher' || vt === 'drek') { o[4] += 0.55 * off; o[5] += 0.4 * off; o[0] += 0.05 * off; }
+        else if (vt === 'smg' || vt === 'ar' || vt === 'burst' || vt === 'crossbow' || vt === 'rifle' || vt === 'shotgun' || vt === 'launcher' || vt === 'mini' || vt === 'drek') { o[4] += 0.55 * off; o[5] += 0.4 * off; o[0] += 0.05 * off; }
         else if (vt === 'bottle') { o[1] += 0.09 * hump(dk, 0, 0.8); o[3] += 1.2 * off; }
         else if (vt === 'boogie') {
           // Up from below, then the free hand reaches over and yanks the ring off the top.
@@ -1275,11 +1277,17 @@
         else if (vt === 'stay') { o[1] -= 0.02 * off; }
         if (passed(eye.drawK === undefined ? 1 : eye.drawK, dk, 0.78)) {
           if (vt === 'pistol' || vt === 'revolver' || vt === 'smg' || vt === 'ar' || vt === 'burst' || vt === 'crossbow' || vt === 'rifle' || vt === 'shotgun') { shove(eye.kz, 0.016); shove(eye.kp, 0.05); }
-          else if (vt === 'yeet' || vt === 'launcher' || vt === 'drek' || vt === 'knol') { shove(eye.ky, -0.012); shove(eye.kr, 0.05); }
+          else if (vt === 'yeet' || vt === 'launcher' || vt === 'mini' || vt === 'drek' || vt === 'knol') { shove(eye.ky, -0.012); shove(eye.kr, 0.05); }
           else { shove(eye.kp, 0.035); }
         }
       }
       eye.drawK = dk;
+
+      // The minigun hums in the hands as it winds up, and leans the way its barrels turn.
+      if (w.spin && p.alive && p.spin > 0) {
+        const k = p.spin, tt = this.time, j = k * k * 0.0009 * (1 - 0.6 * a);
+        o[0] += Math.sin(tt * 97) * j; o[1] += Math.sin(tt * 71 + 1) * j; o[2] += 0.012 * k * (1 - a); o[5] += (0.035 * Math.sin(Math.PI * Math.min(1, k)) + 0.012 * k) * (1 - a);
+      }
 
       // Charging guns pull in and shiver.
       if (p.alive && p.charge > 0 && w.charge) {
@@ -1503,6 +1511,7 @@
         st.time = game.time; st.shotAt = p.shotType === vt ? p.shotAt : -9; st.hand = p.hand;
         st.eye = true;
         st.charge = w.charge && p.charge > 0 ? Math.min(1, p.charge / w.charge) : 0;
+        st.spin = w.spin ? p.spin || 0 : undefined;
         st.hold = w.hold && p.charge > 0 ? p.charge : 0;
         st.ready = w.rate > 1.5 ? 1 - RH.clamp(p.cool / w.rate, 0, 1) : 1;
         st.ammo = wp && Number.isFinite(wp.ammo) ? wp.ammo / w.ammo : 1;
