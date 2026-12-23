@@ -21,6 +21,9 @@
     // Crossbow: one bolt, slow enough to lead with and falling a little. quiet: nobody hears it, no map shows it.
     crossbow: { name: 'Crossbow', dmg: 78, rate: 0.5, semi: true, quiet: true, speed: 3600, gravity: 420, pellets: 1, ammo: 10, life: 1.4, kick: 0.8, value: 3.5, ideal: 460, hip: 0.02, aim: 0.0008, move: 0.03, bloom: 0, punch: 0.02, drift: 0.006, zoom: 0.55, adsTime: 0.2, adsMove: 0.6, mag: 1, reload: 1.45, head: 1.5 },
     rifle:    { name: 'Rifle',    dmg: 50, rate: 0.85,  speed: 20000, pellets: 1, ammo: 15, life: 0.155, kick: 2.4, value: 3.6, ideal: 650, hip: 0.07,  aim: 0.0006, move: 0.08,  bloom: 0.02,  punch: 0.085, drift: 0.01,  zoom: 0.3,  adsTime: 0.24, adsMove: 0.45, mag: 5,  reload: 2.1, head: 1.9 },
+    // Minigun: spin seconds of winding up before the first round, coast seconds to run down. Held sights keep it turning
+    // without a shot. Heavy to carry (heavy), heavier with the barrels going round (drag): shares of the pace it costs.
+    mini:     { name: 'Minigun',  dmg: 8.8, rate: 0.05, spin: 0.7, coast: 1.2, heavy: 0.06, drag: 0.34, speed: 12000, pellets: 1, ammo: 240, life: 0.17, kick: 0.6, value: 4.0, ideal: 300, hip: 0.04, aim: 0.013, move: 0.014, bloom: 0.0012, punch: 0.0055, drift: 0.005, zoom: 0.78, adsTime: 0.22, adsMove: 0.85, mag: 120, reload: 3.0, head: 1.4, draw: 0.5 },
     launcher: { name: 'Launcher', dmg: 33.25, rate: 1.0,   speed: 1350, pellets: 1, ammo: 6,  life: 2.6,  kick: 3.0, value: 4.0, ideal: 420, rocket: true, splash: 68, radius: 140, hip: 0.01, aim: 0.002, move: 0.015, bloom: 0, punch: 0.06, drift: 0.01, zoom: 0.75, adsTime: 0.2, adsMove: 0.65, mag: 1, reload: 1.3 },
     // Beerput: the launcher that was filled at the cesspit. Little damage, but every hit covers a quarter of what the
     // target sees (src/drek.js). Three globs, a long wait between, a fourth if all three were hits.
@@ -63,6 +66,10 @@
   const JET_FUEL = 30, JET_ACC = 1500, JET_CLIMB = 300, JET_DMG = 0.75, JET_SPREAD = 0.03;
   const BLIND_MAX = 3.2;
   // Two slots: each holds a weapon or nothing (nothing = the sidearm). p.weapon is the slot in hand.
+  // What a heavy gun leaves of the running pace.
+  const laden = (p) => { const w = WEAPONS[p.typeP || heldType(p)]; return w.spin ? (1 - w.heavy) * (1 - w.drag * ((p.spinP === undefined ? p.spin : p.spinP) || 0)) : 1; };
+  // How far a minigun's barrels have wound up, dt later (0 to 1): up while the trigger or the sights are held, else running down.
+  const wind = (spin, w, on, dt) => RH.clamp((spin || 0) + (on ? dt / w.spin : -dt / w.coast), 0, 1);
   const heldType = (p) => (p.weapon ? p.weapon.type : 'pistol');
   const hasType = (p, type) => !!(p.slots && p.slots.some((w) => w && w.type === type));
   // Karel: how many A's a held breath is worth (one more every half second, 30 at most) and what they do.
@@ -391,7 +398,7 @@
       this.roofs = arena.roofs || [];
       this.players = Array.from({ length: count }, (_, id) => ({
         id, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, aim: 0, pitch: 0, hp: 100, alive: false, respawn: 0, score: 0,
-        weapon: null, cool: 0, charge: 0, dashT: 0, dashCd: 0, dashX: 0, dashY: 0, invuln: 0, ground: true,
+        weapon: null, cool: 0, charge: 0, spin: 0, dashT: 0, dashCd: 0, dashX: 0, dashY: 0, invuln: 0, ground: true,
         swapHeld: false, dashHeld: false, jumpHeld: false, reloadHeld: false, cycleHeld: false, ads: 0, bloom: 0, punchP: 0, punchY: 0, shots: 0, reload: 0, pistolMag: 12, blaster: false, blastCool: 0, blastTotal: 8, rewarded: false, walk: 0, stride: 0, recoil: 0, flash: 0, lastHit: -9, shotAt: -9, input: blankInput(),
         fireHeld: false, fireBuf: 0, pulled: false, assist: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null, stun: 0, blind: 0, hand: 0, dance: 0, danceLen: 0, danceMove: 0, bone: 0, boneLen: 0, goo: 0, gooLen: 0, gooOut: 0, muck: 0, muckT: 0, pv: 0,
         slots: [null, null], active: 0, switchAt: -9, slot1Held: false, slot2Held: false,
@@ -473,7 +480,7 @@
       // A gallery in the order of the rarity ladder, nearest row first.
       const rows = [
         ['smg', 'shotgun', 'revolver', 'ar', 'rifle', 'burst', 'crossbow', 'bottle', 'medkit'],
-        ['launcher', 'drek', 'boots', 'jetpack', 'boogie', 'storm', 'stay'],
+        ['launcher', 'mini', 'drek', 'boots', 'jetpack', 'boogie', 'storm', 'stay'],
         ['meeuw', 'yeet', 'ray', 'groen', 'smile', 'bone', 'knol'],
       ];
       const GAP = 120, ROW = 130, NEAR = 190, MIN = 100;
@@ -745,7 +752,7 @@
       // In a flood (src/tide.js) you come back afloat, with full lungs.
       p.air = 9; p.swim = p.wet = false;
       if (this.afloat) this.afloat(p);
-      p.hp = 100; p.alive = true; p.weapon = null; p.slots = [null, null]; p.active = 0; p.cool = 0.2; p.charge = 0;
+      p.hp = 100; p.alive = true; p.weapon = null; p.slots = [null, null]; p.active = 0; p.cool = 0.2; p.charge = 0; p.spin = 0;
       p.slow = 0; p.boost = 0; p.storm = 0; p.jet = 0; p.jetOn = false; p.linkT = 0; p.linkBy = -1; p.linkHits = 0; p.flyT = 0; p.selfFly = false;
       p.dashT = 0; p.dashCd = 0; p.invuln = 1.4; p.flash = 0; p.recoil = 0;
       p.ads = 0; p.bloom = 0; p.punchP = 0; p.punchY = 0; p.shots = 0; p.reload = 0; p.pistolMag = WEAPONS.pistol.mag;
@@ -969,9 +976,9 @@
     }
 
     // What a switch, a reload and a wind-up do to the running pace and the sights, worked out ahead of the
-    // host's word. Kept in fields of their own (typeP, activeP, reloadP, chargeP, coolP), so the gun drawn, its
+    // host's word. Kept in fields of their own (typeP, activeP, reloadP, chargeP, spinP, coolP), so the gun drawn, its
     // sounds and its rounds still follow the host (coolP: the same for the wait between shots). predictFrom: start from what the host just said.
-    predictFrom(p) { p.typeP = null; p.activeP = p.active; p.reloadP = p.reload; p.chargeP = p.charge; p.coolP = p.cool; }
+    predictFrom(p) { p.typeP = null; p.activeP = p.active; p.reloadP = p.reload; p.chargeP = p.charge; p.spinP = p.spin; p.coolP = p.cool; }
 
     predictHands(p, dt) {
       const inp = p.input;
@@ -985,7 +992,7 @@
       if (to >= 0 && to !== p.activeP) {
         p.activeP = to;
         p.typeP = p.slots[to] ? p.slots[to].type : 'pistol';
-        p.ads = 0; p.reloadP = 0; p.chargeP = 0; p.fireBuf = 0;
+        p.ads = 0; p.reloadP = 0; p.chargeP = 0; p.spinP = 0; p.fireBuf = 0;
         p.coolP = Math.max(p.coolP, WEAPONS[p.typeP].draw || 0.28);
       }
       if (inp.reload && !p.reloadHeld && !p.typeP && !(p.reloadP > 0)) {
@@ -1000,7 +1007,9 @@
 
     predictTrigger(p, dt) {
       const type = p.typeP || heldType(p), w = WEAPONS[type];
-      if (p.stun > 0 || p.dance > 0 || p.bone > 0 || p.goo > 0 || !(w.hold || w.charge)) { p.chargeP = 0; return; }
+      const out = p.stun > 0 || p.dance > 0 || p.bone > 0 || p.goo > 0;
+      p.spinP = w.spin ? wind(p.spinP, w, !out && p.reloadP <= 0 && (p.input.fire || p.input.ads), dt) : 0;
+      if (out || !(w.hold || w.charge)) { p.chargeP = 0; return; }
       const want = p.input.fire || p.fireBuf > 0;
       if (p.chargeP > 0) {
         p.chargeP += dt;
@@ -1191,7 +1200,7 @@
       } else {
         // Mid-way between crouch and prone the body is busy getting down or up: barely any way on.
         const tween = p.low > 1 && p.low < 2 && p.low !== p.stance ? 1 - 0.7 * Math.sin(Math.PI * (p.low - 1)) : 1;
-        const slow = goo ? GOO.PACE * wade : lowLerp(STANCE_SPEED, p.low) * tween * wade * ((p.chargeP === undefined ? p.charge : p.chargeP) > 0 ? 0.6 : 1) * (p.slow > 0 ? 0.55 : 1) * (p.dance > 0 ? 0.32 : 1) * (1 - (1 - WEAPONS[p.typeP || heldType(p)].adsMove) * p.ads);
+        const slow = goo ? GOO.PACE * wade : lowLerp(STANCE_SPEED, p.low) * tween * wade * ((p.chargeP === undefined ? p.charge : p.chargeP) > 0 ? 0.6 : 1) * laden(p) * (p.slow > 0 ? 0.55 : 1) * (p.dance > 0 ? 0.32 : 1) * (1 - (1 - WEAPONS[p.typeP || heldType(p)].adsMove) * p.ads);
         const tx = mx * SPEED * slow, ty = my * SPEED * slow;
         // In the air with no keys held, momentum carries; keys steer gently.
         if (p.ground || p.swim || ml > 0.1) {
@@ -1318,7 +1327,7 @@
     punch(p, type, w) {
       const KICK = {
         pistol: [1, 1.15, 0.7, 2, 0.9, 0.5], smg: [1.25, 0.3, 1.5, 7, 0.42, 0.25], ar: [1.2, 0.45, 1.1, 6, 0.5, 0.3], shotgun: [1, 1, 0.5, 1, 1.4, 1.6],
-        revolver: [1, 1.1, 0.7, 1, 1.2, 1], burst: [1, 0.9, 0.8, 3, 0.8, 0.35], crossbow: [1, 1, 0.3, 1, 1.4, 0.8],
+        revolver: [1, 1.1, 0.7, 1, 1.2, 1], burst: [1, 0.9, 0.8, 3, 0.8, 0.35], crossbow: [1, 1, 0.3, 1, 1.4, 0.8], mini: [1.1, 0.2, 1.4, 12, 0.24, 0.5],
         rifle: [1, 1, 0.4, 1, 1.4, 1.6], launcher: [1, 1, 0.4, 1, 1.4, 1.6], drek: [1, 1, 0.4, 1, 1.4, 1.6], ray: [1, 1, 0.4, 1, 1.4, 1.6], knol: [1, 1, 0.6, 1, 1.4, 1.6],
         stay: [1, 0.8, 0.9, 2, 1.6, 0.8], bottle: [0.5, 0.5, 0.2, 1, 1, 0.5], boogie: [0.5, 0.5, 0.2, 1, 1, 0.5], yeet: [1, 1, 0.5, 1, 1.4, 1.2], bone: [1, 1, 0.5, 1, 1.4, 1.1],
         meeuw: [1, 1, 0.5, 1, 1.4, 1.2], groen: [1, 1, 0.5, 1, 1.4, 1.1],
@@ -1439,7 +1448,13 @@
 
     stepWeapon(p, dt) {
       const type = this.weaponOf(p), w = WEAPONS[type];
-      if (p.stun > 0 || p.dance > 0 || p.bone > 0 || p.goo > 0) { p.charge = 0; p.burstN = 0; return; }
+      const out = p.stun > 0 || p.dance > 0 || p.bone > 0 || p.goo > 0;
+      if (w.spin) {
+        const was = p.spin;
+        p.spin = wind(was, w, !out && p.reload <= 0 && (p.input.fire || p.input.ads), dt);
+        if (!was && p.spin > 0) this.noise(p.x, p.y, p.id, 700);
+      } else p.spin = 0;
+      if (out) { p.charge = 0; p.burstN = 0; return; }
       // The rest of a burst follows by itself, unless the gun went away or ran dry.
       if (p.burstN > 0) {
         if (p.burstOf !== type || p.reload > 0 || this.loaded(p) <= 0) p.burstN = 0;
@@ -1492,6 +1507,8 @@
         if (!p.semiArmed) return;
       }
       if (!want || p.cool > 0 || p.reload > 0) return;
+      // Not a round before the barrels are up to speed.
+      if (w.spin && p.spin < 1) return;
       p.semiArmed = false;
       p.fireBuf = 0;
       if (this.loaded(p) <= 0) this.startReload(p);
@@ -1622,7 +1639,7 @@
       p.active = i;
       p.weapon = p.slots[i];
       const w = WEAPONS[heldType(p)];
-      p.ads = 0; p.reload = 0; p.charge = 0; p.fireBuf = 0; p.shots = 0;
+      p.ads = 0; p.reload = 0; p.charge = 0; p.spin = 0; p.fireBuf = 0; p.shots = 0;
       p.cool = Math.max(p.cool, w.draw || 0.28);
       p.switchAt = this.time;
       this.emit('switch', { x: p.x, y: p.y, z: p.z, id: p.id, weapon: heldType(p), slot: i });

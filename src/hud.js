@@ -107,7 +107,7 @@
   }
 
   // How much each shot opens the crosshair, in pixels.
-  const KICK_PX = { pistol: 5, smg: 2.6, ar: 4, revolver: 11, burst: 3.4, crossbow: 5, shotgun: 12, rifle: 10, launcher: 12, drek: 11, ray: 9, knol: 14, stay: 6, bottle: 2, boogie: 2, yeet: 10, bone: 8, meeuw: 7, groen: 7 };
+  const KICK_PX = { pistol: 5, smg: 2.6, ar: 4, revolver: 11, burst: 3.4, crossbow: 5, mini: 1.4, shotgun: 12, rifle: 10, launcher: 12, drek: 11, ray: 9, knol: 14, stay: 6, bottle: 2, boogie: 2, yeet: 10, bone: 8, meeuw: 7, groen: 7 };
 
   // ---------- the minimap ----------
   // A square window on the map that turns with you: what is ahead is up, and you sit a little below the middle so
@@ -640,12 +640,13 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
         const aiming = me.alive && me.ads > 0.6;
         const reloading = me.reload > 0;
         const charging = me.charge > 0;
+        const winding = !!w.spin && me.spin > 0 && me.spin < 1;
         const recharging = power && me.blastCool > 0;
         vary(pane.cross, '--gap', gap.toFixed(1) + 'px');
-        const ring = reloading ? 1 - me.reload / w.reload : charging ? me.charge / w.charge : recharging ? 1 - me.blastCool / me.blastTotal : 0;
+        const ring = reloading ? 1 - me.reload / w.reload : charging ? me.charge / w.charge : winding ? me.spin : recharging ? 1 - me.blastCool / me.blastTotal : 0;
         vary(pane.cross, '--charge', (ring * 100).toFixed(0) + '%');
         vary(pane.cross, '--tint', power ? '#ff3a2a' : charging ? '#c6ff4f' : '#f6f0da');
-        pane.cross.classList.toggle('charging', reloading || charging || recharging);
+        pane.cross.classList.toggle('charging', reloading || charging || winding || recharging);
         pane.cross.classList.toggle('ads', aiming);
         // Sights up and still not sure (jumping, dazzled, a hot barrel, a shotgun): a thin ring as wide as it strays.
         pane.cross.classList.toggle('stray', aiming && !power && stray > 6);

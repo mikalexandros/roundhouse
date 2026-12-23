@@ -5,6 +5,8 @@
   // Versions: a big update moves the first number, a feature the second, a fix the third.
   // Each entry: version, a short title, then a few very short lines. Newest first.
   RH.CHANGELOG = [
+    ['6.7', 'The minigun', ['New: the minigun (rare). Twenty rounds a second, once its barrels are up to speed', 'Hold the trigger or the sights to wind it up. Keep the sights up and it fires the moment you want it to. You walk slower while it turns, and everybody hears it', 'Two makes: the Turntable, an electric yard tool in signal yellow with lamps that fill as it winds up, and the Calliope, a brass steam organ with a flywheel, a gauge and a governor', 'The belt runs, the box comes off with a reload, and the muzzles start to glow when you keep at it', 'The Army base has a little more choice in rare things']],
+    ['6.6.1', 'Just the map', ['Maps show their name only: no more line of text under it, in the room and while a map loads']],
     ['6.6', 'A calmer online page', ['Online is two simple pages now: the open rooms, and the room you are in', 'Pick the map from pictures, in the room itself. You can still change it while people come in', 'Everybody in the room sees who is there, the map and the rules', 'New rules: kills to win, which guns lie about, and the level of the bots', 'Some rules belong to a map: vehicles on the Army base, burning drums at the Beach house', 'A full room counts down before it starts, so the host has time to change something', 'Hide your room from the list, for friends with the code']],
     ['6.5', 'A better pause', ['The pause screen shows the score and the map, and has a button for everything you need: restart, settings, controls, sound, full screen and leave', 'Volume can be set right there', 'S opens the settings and C the controls while paused. A gamepad works on it too', 'Thumb look speed is now called scope speed']],
     ['6.4', 'Shots that land', ['Aim about right and you hit. A shot that would just slip past somebody now finds the nearest part of them you can see, and a miss nearly always means there really was something in the way', 'Corners you could not see are gone: shots stop at what is drawn, not at an invisible box round it, and a hair of an edge no longer eats a bullet', 'The middle of your screen is where the shot goes, also while landing, crawling, dashing or being hit. The view no longer shakes off target', 'A shot leaves where you aimed at the moment of the click, and a click a touch too early still counts', 'Online: your spray goes where you saw it go, and what you saw is what gets hit', 'Guns stray less in your hands, least of all with the sights up. Headshots still have to be aimed', 'Gamepad and touch: no more pull towards one player. Turning slows near a target and follows it a little, so you can switch targets freely', 'A grey mark means: on target, but they cannot be hurt just now', 'New settings: look speed for thumbs, and while aiming']],
@@ -1514,40 +1516,7 @@
     // Building a map holds the page up for a while, so a loading screen for that map goes up
     // first; its animations run off the main thread and keep moving through the build.
     // then(): runs once the new map is in place.
-    const LOADING = {
-      roundhouse: ['Roundhouse', [
-        'The building wakes up as the match runs. A red ring on the floor is a roof slate about to land.',
-        'A bell at the end of a line means a runaway handcar is coming. Jump it or step off the rails.',
-        'Waddling barrels still explode. Shoot them before they reach you.',
-        'Deaths to the building count as own goals: the other player scores.',
-      ]],
-      beach: ['Beach house', [
-        'A timber house nobody came back to, with its beach, pier and road.',
-        'Karel is a cartoon seagull you hold by its legs. Hold the trigger and it draws breath.',
-        'The middle of the map leans towards the strong guns.',
-      ]],
-      cinema: ['Cinema', [
-        'The Majestic: two screens, a balcony and a lobby nobody has swept since the last show.',
-        'Crouch behind a row of seats and nobody sees you. Jump over the rows, or take the aisles.',
-        'Now and then the power comes back on. Then the projector rolls, and the lights die again.',
-        'The Knol waits on the balcony, up the stairs beside Screen 1.',
-        'Watch the ferry on the screen. When she turns her bow to the seats, get out of the aisle.',
-        'The water comes up in four stages. Swim, or climb: the balcony and the wreck stay above it.',
-      ]],
-      plumb: ['Plumb', [
-        'Two plates in empty space. The boss is gravity, and there is no rail high enough to stop it.',
-        'Aqua is down. Crimson is up. The ring under your feet and the bob on its line tell you which is coming.',
-        'When it drops, stand up tall under the slab or get out into the open.',
-        'When it leans, put a wall between you and the edge.',
-        'When it turns, you fall to the other plate and carry on. The loose walls come with you.',
-        'Walk into a column of light and it carries you to the other plate. You stay there until you leave.',
-      ]],
-      base: ['Army base', [
-        'Each side has a jet, two tanks, a drone and a missile launcher. E climbs in or out.',
-        "The Leader's statue turns to watch whoever is winning.",
-        'In a jet, Shift drops flares. In a tank, it lays smoke.',
-      ]],
-    };
+    const MAP_LABEL = { roundhouse: 'Roundhouse', beach: 'Beach house', base: 'Army base', cinema: 'Cinema', plumb: 'Plumb' };
     let loadTurn = 0, loadShown = 0, waiting = null;
     const loadEl = $('load');
     // The bar on the loading screen, put straight to f (no slide back from a full bar).
@@ -1571,13 +1540,12 @@
       if (!quiet) store.set('map', name);
       const turn = ++loadTurn;
       waiting = then ? [then] : [];
-      const [title, lines] = LOADING[name] || [name, ['Loading']];
       loadEl.dataset.map = name;
       $('loadshot').style.backgroundImage = RH.LOAD_SHOTS && RH.LOAD_SHOTS[name] ? `url(${RH.LOAD_SHOTS[name]})` : '';
       // Restart the drift for every pick.
       $('loadshot').style.animation = 'none'; void $('loadshot').offsetWidth; $('loadshot').style.animation = '';
-      $('loadname').textContent = title;
-      $('loadline').textContent = lines[Math.floor(Math.random() * lines.length)];
+      $('loadname').textContent = MAP_LABEL[name] || name;
+      $('loadline').hidden = true;
       if (RH.bootDone) RH.bootDone();
       $('loadkicker').textContent = 'Next map';
       $('loadstep').textContent = maps[name] ? 'Building' : 'Laying the track';
@@ -1836,11 +1804,6 @@
     // ---------- online menu ----------
     // Two pages: the open rooms (a click joins, a code works too), and the room you are in. The host picks the map
     // and the rules in the room itself; everybody in it sees them change.
-    const MAP_LABEL = { roundhouse: 'Roundhouse', beach: 'Beach house', base: 'Army base', cinema: 'Cinema', plumb: 'Plumb' };
-    const MAP_NOTE = {
-      roundhouse: 'A railway yard at night, close and fast', beach: 'A house on the sand, its decks and the surf', base: 'Huge: tanks, jets, drones and a statue',
-      cinema: 'All indoors: two screens and a balcony', plumb: 'Two plates in empty space',
-    };
     // Every map's picture, once: anything with data-shot shows it.
     {
       const css = document.createElement('style');
@@ -1937,7 +1900,6 @@
       // The map, and the others to pick from.
       $('hero').dataset.shot = q.map;
       $('roommap').textContent = MAP_LABEL[q.map];
-      $('roomnote').textContent = MAP_NOTE[q.map];
       $('thumbs').hidden = !q.host;
       $('thumbs').replaceChildren(...(q.host ? Object.keys(MAP_LABEL) : []).map((m) => {
         const b = key(make('button', 'thumb'), 'map:' + m);

@@ -218,11 +218,46 @@
       return (this.jets[i] = { lp, vol, pan, rum });
     }
 
+    // One whine per player for a minigun's barrels: a motor note, its fifth, and the wind of the barrels chopping by.
+    spinVoice(i) {
+      if (!this.spins) this.spins = [];
+      if (this.spins[i]) return this.spins[i];
+      const c = this.ctx, lo = c.createOscillator(), hi = c.createOscillator(), src = c.createBufferSource(), band = c.createBiquadFilter(), lp = c.createBiquadFilter(), gl = c.createGain(), gh = c.createGain(), gn = c.createGain(), vol = c.createGain();
+      lo.type = 'sawtooth'; hi.type = 'triangle'; src.buffer = this.noise; src.loop = true;
+      band.type = 'bandpass'; band.Q.value = 2.2; lp.type = 'lowpass'; lp.frequency.value = 1500;
+      gl.gain.value = 0.3; gh.gain.value = 0.42; gn.gain.value = 0.7; vol.gain.value = 0;
+      lo.connect(gl); hi.connect(gh); src.connect(band); band.connect(gn);
+      for (const g of [gl, gh, gn]) g.connect(lp);
+      lp.connect(vol);
+      let pan = null;
+      if (c.createStereoPanner) { pan = c.createStereoPanner(); vol.connect(pan); pan.connect(this.out); } else vol.connect(this.out);
+      lo.start(); hi.start(); src.start();
+      return (this.spins[i] = { lo, hi, band, lp, vol, pan });
+    }
+
+    whine(game, ids, ear, live) {
+      const t = this.ctx.currentTime;
+      for (const p of game.players) {
+        const k = live && p.alive && !(p.veh >= 0) ? p.spin || 0 : 0;
+        if (!k && !(this.spins && this.spins[p.id])) continue;
+        const s = this.spinVoice(p.id), mine = ids.includes(p.id);
+        let pan = 0, far = 1, mf = 0;
+        if (ear && !mine) { const q = this.place(p, ear, game, true, { ref: 300, max: 1500 }); pan = q.pan; far = q.gain; mf = q.mf; }
+        const f = 48 + 190 * k;
+        s.lo.frequency.setTargetAtTime(f, t, 0.03); s.hi.frequency.setTargetAtTime(f * 3, t, 0.03); s.band.frequency.setTargetAtTime(300 + 1100 * k, t, 0.04);
+        s.lp.frequency.setTargetAtTime(Math.min(mf || 9000, 500 + 1500 * k), t, 0.05);
+        s.vol.gain.setTargetAtTime((mine ? 0.075 : 0.12 * far) * Math.sqrt(k), t, 0.03);
+        if (s.pan) s.pan.pan.setTargetAtTime(pan, t, 0.1);
+      }
+      if (this.spins) for (let i = game.players.length; i < this.spins.length; i++) if (this.spins[i]) this.spins[i].vol.gain.setTargetAtTime(0, t, 0.03);
+    }
+
     engines(game, ids, width, running) {
       if (!this.ctx) return;
       const t = this.ctx.currentTime;
       const ear = ids.length === 1 ? game.players[ids[0]] : null;
       this.sea(game, ear, this.on && running && ids.length > 0);
+      this.whine(game, ids, ear, this.on && running && ids.length > 0);
       if (game.plumb) this.storms(game, this.on && running && ids.length > 0);
       for (const p of game.players) {
         const on = this.on && running && ids.length > 0 && p.alive && p.jetOn;
@@ -401,6 +436,11 @@
         for (let i = 0; i < 7; i++) this.tone(0.035 * v, 0.05, 210 + i * 26, 230 + i * 28, 'sawtooth', null, long * (0.25 + i * 0.037));
         this.hiss(0.26 * v, 0.025, 2100, 'bandpass', null, 9, long * 0.53); this.tone(0.1 * v, 0.04, 420, 260, 'square', null, long * 0.53);
         this.hiss(0.12 * v, 0.05, 3300, 'bandpass', null, 6, long * 0.78);
+      } else if (weapon === 'mini') {
+        // The box unhooked and off, a full one hung on, the belt rattled in, the feeder shut.
+        out(long * 0.14); this.hiss(0.18 * v, 0.12, 1100, 'bandpass', null, 2, long * 0.2); this.tone(0.14 * v, 0.09, 130, 70, 'sine', null, long * 0.62); into(long * 0.63);
+        for (let i = 0; i < 6; i++) shell(long * 0.7 + i * 0.05);
+        slide(long * 0.86);
       } else if (weapon === 'launcher') {
         this.hiss(0.2 * v, 0.3, 900, 'bandpass', null, 1.5, long * 0.25); into(long * 0.62); slide(long * 0.85);
       } else {
@@ -413,6 +453,8 @@
       if (own && weapon !== 'crossbow') this.tone(0.22 * v, 0.09, 110, 42, 'sine');
       // The deepest of the hand guns, with the yard answering.
       if (weapon === 'revolver') { this.hiss(0.6 * v, 0.17, 2300, 'lowpass'); this.tone(0.42 * v, 0.17, 185, 40, 'square'); this.tone(0.26 * v, 0.28, 74, 34, 'sine'); this.hiss(0.2 * v, 0.014, 6800, 'highpass'); this.hiss(0.12 * v, 0.42, 700, 'lowpass', null, 0, 0.07); return; }
+      // Twenty of these a second run together into one tearing roar.
+      if (weapon === 'mini') { this.hiss(0.27 * v, 0.05, 3000, 'lowpass'); this.tone(0.17 * v, 0.045, 230 + Math.random() * 26, 62, 'square'); this.hiss(0.08 * v, 0.009, 6800, 'highpass'); return; }
       if (weapon === 'burst') { this.hiss(0.34 * v, 0.06, 4400, 'lowpass'); this.tone(0.2 * v, 0.055, 310, 76, 'square'); this.hiss(0.15 * v, 0.01, 7800, 'highpass'); this.hiss(0.06 * v, 0.14, 1300, 'lowpass', null, 0, 0.04); return; }
       // A thrum of the string and a whisper.
       if (weapon === 'crossbow') { this.tone(0.24 * v, 0.13, 165, 118, 'triangle'); this.tone(0.1 * v, 0.2, 330, 300, 'sine'); this.hiss(0.2 * v, 0.03, 1500, 'bandpass', null, 5); this.hiss(0.08 * v, 0.16, 3600, 'bandpass', null, 1.5, 0.02); return; }

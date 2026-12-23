@@ -29,13 +29,13 @@
   const ITEMS = {
     pistol: 'common', smg: 'common', shotgun: 'common', revolver: 'common',
     ar: 'uncommon', rifle: 'uncommon', burst: 'uncommon', crossbow: 'uncommon', bottle: 'uncommon',
-    launcher: 'rare', drek: 'rare', boots: 'rare', jetpack: 'rare',
+    launcher: 'rare', mini: 'rare', drek: 'rare', boots: 'rare', jetpack: 'rare',
     boogie: 'epic', meeuw: 'epic', stay: 'epic', yeet: 'epic', storm: 'epic',
     ray: 'legendary', groen: 'legendary', smile: 'legendary', bone: 'legendary',
     knol: 'mythic', medkit: 'supply',
   };
-  // The plain guns come in two makes, 'smg' and 'smg1': the same gun, another look (src/guns.js, src/guns2.js).
-  const MADE = ['pistol', 'smg', 'ar', 'shotgun', 'rifle', 'launcher', 'revolver', 'burst', 'crossbow'];
+  // The plain guns come in two makes, 'smg' and 'smg1': the same gun, another look (src/guns.js, src/guns2.js, src/guns3.js).
+  const MADE = ['pistol', 'smg', 'ar', 'shotgun', 'rifle', 'launcher', 'revolver', 'burst', 'crossbow', 'mini'];
   const MADE_KEY = new RegExp(`^(${MADE.join('|')})(1?)$`);
   // 'smg1' -> 'smg'; anything else as it is.
   const baseMake = (key) => { const m = MADE_KEY.exec(key); return m ? m[1] : key; };

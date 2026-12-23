@@ -1,4 +1,4 @@
-// node tools/guns-test.js: the revolver, the burst rifle and the crossbow (src/sim.js), checked on the rules alone.
+// node tools/guns-test.js: the revolver, the burst rifle, the crossbow and the minigun (src/sim.js), checked on the rules alone.
 'use strict';
 globalThis.RH = {};
 for (const f of ['geom', 'skeleton', 'arena', 'rarity', 'places', 'rotation', 'fits', 'sim', 'aim', 'hazards', 'vehicles', 'nav', 'bot', 'vehbot', 'leader', 'leadermoves', 'tide', 'gravity', 'smile', 'groene', 'drums', 'drek', 'storm', 'net']) require(`../src/${f}.js`);
@@ -23,7 +23,7 @@ const place = (p, x, y, a) => { Object.assign(p, { x, y, z: 0, vx: 0, vy: 0, vz:
 const shots = (g, id, w) => { let k = 0; for (const e of g.events) if (e.type === 'shot' && e.id === id && e.weapon === w) k++; return k; };
 
 // ---------- the table ----------
-for (const t of ['revolver', 'burst', 'crossbow']) {
+for (const t of ['revolver', 'burst', 'crossbow', 'mini']) {
   ok(RH.MADE.includes(t) && RH.baseMake(t + '1') === t, `${t} has two makes`);
   ok(!W[t + '1'], `${t}: a make has no rules of its own`);
 }
@@ -116,6 +116,32 @@ for (const [type, want] of [['revolver', 1], ['burst', 3], ['crossbow', 1]]) {
   ok(stuck && stuck.keep && Math.abs(stuck.z) < 1 && stuck.dz < 0, 'a bolt in the floor stays in it'); ok(p.weapon.mag === 0 && p.reload > 0, 'and the string is drawn again');
 }
 
+// ---------- the minigun winds up ----------
+{
+  const w = W.mini, up = Math.round(w.spin * 60), fresh = (seed) => { const g = start('beach', seed), p = g.players[0]; place(p, ...lane(g, 400)); give(p, 'mini'); return [g, p]; };
+  const run = (g, k) => { let s = 0; for (let i = 0; i < k; i++) { g.events.length = 0; g.step(DT); s += shots(g, 0, 'mini'); } return s; };
+  let [g, p] = fresh(21); p.input.fire = true;
+  ok(run(g, up - 2) === 0 && p.spin > 0.9, 'not a round before the barrels are up to speed');
+  const s = run(g, 62); ok(Math.abs(s - 20) <= 1, `then twenty a second, not ${s}`); ok(p.weapon.mag === w.mag - s, 'one round a shot');
+  p.input.fire = false; run(g, 20); ok(p.spin > 0.6 && p.spin < 0.8, 'they coast down slowly'); p.input.fire = true; ok(run(g, 20) > 0, 'and are back quickly');
+  p.input.fire = false; ok(run(g, 90) === 0 && p.spin === 0, 'and stop in the end');
+  // Held sights keep them turning without a shot.
+  [g, p] = fresh(22); p.input.ads = true; ok(run(g, 60) === 0 && p.spin === 1, 'the sights wind it up'); p.input.fire = true; ok(run(g, 2) >= 1, 'then it fires at once');
+  p.stun = 0.5; ok(run(g, 10) === 0 && p.spin < 1, 'stunned, it runs down');
+  // Not while reloading, and not in the other hand.
+  [g, p] = fresh(23); p.input.fire = true; run(g, 60); p.weapon.mag = 1; run(g, 8); ok(p.reload > 0, 'empty: a new box'); run(g, 90); ok(p.spin === 0, 'nothing turns during the reload');
+  let dry = 0; while (p.reload > 0 && dry++ < 200) run(g, 1); ok(p.weapon.mag === w.mag && run(g, 60) > 0, 'and it goes on after');
+  p.input.fire = false; p.slots[1] = { type: 'smg', ammo: 60, mag: 30, v: 0 }; p.input.slot2 = true; run(g, 2); p.input.slot2 = false; ok(p.weapon.type === 'smg' && p.spin === 0, 'put away, it stands still');
+  // It weighs something, more with the barrels going round.
+  const pace = (type, ads) => { const [h, q] = fresh(24); give(q, type); let v = 0; for (let i = 0; i < 45; i++) { Object.assign(q.input, { mx: -Math.cos(q.aim), my: -Math.sin(q.aim), fire: ads }); if (type === 'mini') q.spin = ads ? 1 : 0; h.step(DT); v = Math.max(v, RH.hypot(q.vx, q.vy)); } return v; };
+  const free = pace('pistol'), held = pace('mini'), going = pace('mini', true);
+  ok(held < free * 0.97 && held > free * 0.88, `carried: ${(held / free).toFixed(2)} of the pace`); ok(going < free * 0.7 && going > free * 0.5, `firing: ${(going / free).toFixed(2)} of it`);
+  // Over the wire, and the guest's own guess at it.
+  [g, p] = fresh(25); p.input.fire = true; run(g, 20);
+  const h = start('beach', 25); h.guest = true; RH.netApply(h, JSON.parse(JSON.stringify(RH.netPlain(RH.netSnapshot(g, [])))));
+  ok(Math.abs(h.players[0].spin - p.spin) < 0.01 && p.spin > 0.3, 'the others see how far it has wound up');
+}
+
 // ---------- the wire ----------
 {
   const g = start('beach', 13), p = g.players[0]; give(p, 'crossbow'); p.weapon.v = 1; place(p, ...lane(g, 300)); p.input.fire = true; g.step(DT); g.step(DT);
@@ -126,8 +152,8 @@ for (const [type, want] of [['revolver', 1], ['burst', 3], ['crossbow', 1]]) {
 // ---------- in the rotation, and in a bot's hands ----------
 {
   const seen = {}; for (const m in maps) for (let s = 1; s <= 40; s++) for (const k of new RH.Game(maps[m], { seed: s * 7919, count: 2 }).pickups) if (k.item) seen[k.item + (k.v || 0)] = 1;
-  for (const t of ['revolver', 'burst', 'crossbow']) ok(seen[t + '0'] && seen[t + '1'], `${t} lies about in both makes`);
-  for (const type of ['revolver', 'burst', 'crossbow']) {
+  for (const t of ['revolver', 'burst', 'crossbow', 'mini']) ok(seen[t + '0'] && seen[t + '1'], `${t} lies about in both makes`);
+  for (const type of ['revolver', 'burst', 'crossbow', 'mini']) {
     let fired = 0, hits = 0, broke = 0;
     for (let s = 1; s <= 3; s++) for (const m of ['beach', 'plumb', 'roundhouse']) {
       const g = start(m, s * 131), nav = new RH.Nav(maps[m]), bots = [0, 1].map((i) => new RH.Bot(g, nav, i, 'hard', s * 7 + i));

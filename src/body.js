@@ -678,6 +678,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
         if (p.shotAt !== st.lastShotAt) { st.lastShotAt = p.shotAt; st.shotClock = ts.time; }
         ts.shotAt = p.shotType === RH.heldType(p) ? st.shotClock : -9; ts.hand = p.hand;
         ts.charge = w.charge && p.charge > 0 ? Math.min(1, p.charge / w.charge) : 0;
+        ts.spin = w.spin ? p.spin || 0 : undefined;
         ts.hold = w.hold && p.charge > 0 ? p.charge : 0;
         ts.ready = w.rate > 1.5 ? 1 - Math.min(1, Math.max(0, p.cool) / w.rate) : 1;
         ts.ammo = p.weapon && Number.isFinite(p.weapon.ammo) ? p.weapon.ammo / w.ammo : 1;

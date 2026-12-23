@@ -11,7 +11,7 @@
     { main: '#f2d23a', coat: '#a88a1a', dark: '#5c4a0c' },
   ];
 
-  const LABEL = { knol: 'KNOL-POWERBLAST', smg: 'SMG', ar: 'AR', shotgun: 'SHOTGUN', rifle: 'RIFLE', revolver: 'REVOLVER', burst: 'BURST RIFLE', crossbow: 'CROSSBOW', launcher: 'LAUNCHER', ray: 'RAY GUN', medkit: 'MEDKIT', pistol: 'SIDEARM', stay: 'STAY CONNECTED', bottle: 'FLES-BENG', boogie: 'BOOGET BOMB', yeet: 'YARASKYEET', bone: 'SKELETON GUN', groen: 'DIE GROENE', drek: 'BEERPUT', meeuw: 'KAREL', smile: 'SMILE DOG', boots: 'SPRING BOOTS', jetpack: 'JETPACK', storm: 'LIGHTNING CLOUD' };
+  const LABEL = { knol: 'KNOL-POWERBLAST', smg: 'SMG', ar: 'AR', shotgun: 'SHOTGUN', rifle: 'RIFLE', revolver: 'REVOLVER', burst: 'BURST RIFLE', crossbow: 'CROSSBOW', mini: 'MINIGUN', launcher: 'LAUNCHER', ray: 'RAY GUN', medkit: 'MEDKIT', pistol: 'SIDEARM', stay: 'STAY CONNECTED', bottle: 'FLES-BENG', boogie: 'BOOGET BOMB', yeet: 'YARASKYEET', bone: 'SKELETON GUN', groen: 'DIE GROENE', drek: 'BEERPUT', meeuw: 'KAREL', smile: 'SMILE DOG', boots: 'SPRING BOOTS', jetpack: 'JETPACK', storm: 'LIGHTNING CLOUD' };
   // ---------- painted textures ----------
   // Small tiles painted once and shared. They wrap, so UVs can be in metres.
 
@@ -671,7 +671,22 @@
   const weapon = (kit, type) => still(kit, type, () => buildWeapon(kit, type));
   // A gun nothing moves inside, baked into a few meshes (compact): for the pads and the figures' hands.
   // settled: its works only move in your own hands (a revolver's cylinder, a crossbow's string); elsewhere it holds still.
-  const solidWeapon = (kit, type) => still(kit, 'solid ' + type, () => { const g = weapon(kit, type); if (g.userData.settled) { g.userData.tick = null; return compact(kit, g); } return g.userData.animate || g.userData.tick ? g : compact(kit, g); });
+  // rotor: it holds still but for one part, the minigun's barrels: baked beside the rest, and set turning in every copy.
+  const solidWeapon = (kit, type) => {
+    const g = bakedWeapon(kit, type);
+    if (g.userData.rotor) g.userData.tick = RH.guns.turning(g.getObjectByName('rotor'));
+    return g;
+  };
+  const bakedWeapon = (kit, type) => still(kit, 'solid ' + type, () => { const g = weapon(kit, type); if (g.userData.rotor) return bakedApart(kit, g); if (g.userData.settled) { g.userData.tick = null; return compact(kit, g); } return g.userData.animate || g.userData.tick ? g : compact(kit, g); });
+
+  function bakedApart(kit, g) {
+    const rotor = g.getObjectByName('rotor');
+    g.remove(rotor);
+    compact(kit, rotor); compact(kit, g);
+    g.add(rotor);
+    g.userData.tick = null;
+    return g;
+  }
 
   function buildWeapon(kit, type) {
     if (type === 'knol') return RH.knol.build(kit);

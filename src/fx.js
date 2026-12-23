@@ -5,7 +5,7 @@
   const TAU = Math.PI * 2;
   const rnd = (a, b) => a + Math.random() * (b - a);
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
-  const TRACER = { pistol: 0xffd890, smg: 0xffc870, ar: 0xffe0a0, shotgun: 0xffa050, rifle: 0xd8ecff, revolver: 0xffd8a0, burst: 0xffe2b0 };
+  const TRACER = { pistol: 0xffd890, smg: 0xffc870, ar: 0xffe0a0, shotgun: 0xffa050, rifle: 0xd8ecff, revolver: 0xffd8a0, burst: 0xffe2b0, mini: 0xffc060 };
 
   // Point particles. Each turns slowly so lumpy smoke never shows the same face twice.
   // tint scales colour for normal-blended systems (smoke is lit by the scene, roughly).
@@ -548,8 +548,8 @@
     muzzle(p) {
       const M = RH.M, c = Math.cos(p.aim), s = Math.sin(p.aim), cq = Math.cos(p.pitch), sq = Math.sin(p.pitch);
       // The gun moves to the middle when aiming.
-      const over = p.inv ? -1 : 1, side = 0.16 * (1 - p.ads) * over, drop = (0.14 - 0.07 * p.ads) * over;
-      let ox = c * cq * 0.6 - s * side, oy = sq * 0.6 - drop, oz = s * cq * 0.6 + c * side;
+      const over = p.inv ? -1 : 1, side = 0.16 * (1 - p.ads) * over, low = p.weapon && p.weapon.type === 'mini', reach = low ? 0.74 : 0.6, drop = (low ? 0.33 - 0.2 * p.ads : 0.14 - 0.07 * p.ads) * over; // the minigun is long and carried low
+      let ox = c * cq * reach - s * side, oy = sq * reach - drop, oz = s * cq * reach + c * side;
       // Up against a wall the muzzle would poke out the far side: pull it back to this side,
       // so a shot never seems to start beyond the wall.
       const g = this.game, eye = RH.eyeZ(p);
@@ -618,7 +618,7 @@
       const vx = p.vx * RH.M, vz = p.vy * RH.M;
       const v = [-fz * out + fx * back + vx, rnd(1.4, 2.3) * up, fx * out + fz * back + vz];
       if (type === 'shotgun') this.hulls.add(sx, sy, sz, v[0] * 0.8, v[1], v[2] * 0.8, { life: 4, floor, over: p.inv, r: 0.009, spin: 14 });
-      else this.brass.add(sx, sy, sz, v[0], v[1], v[2], { life: type === 'smg' ? 2.5 : 3.5, floor, over: p.inv, r: 0.006, spin: 26, scale: type === 'rifle' ? 1.1 : type === 'ar' || type === 'burst' ? 0.9 : 0.75 });
+      else this.brass.add(sx, sy, sz, v[0], v[1], v[2], { life: type === 'mini' ? 1.6 : type === 'smg' ? 2.5 : 3.5, floor, over: p.inv, r: 0.006, spin: 26, scale: type === 'rifle' ? 1.1 : type === 'ar' || type === 'burst' ? 0.9 : 0.75 });
     }
 
     // The Boilerman blows off a little steam with every shot, out of both sides behind the barrel.
@@ -937,9 +937,9 @@
           }
           const fx = dir.x, fz = dir.z;
           // A wisp that hangs a moment, rises and drifts off; long strings of fire leave more.
-          const wisps = big ? 3 : p.shots > 6 ? 2 : 1;
+          const wisps = big ? 3 : e.weapon === 'mini' ? (p.shots % 3 ? 0 : 1) : p.shots > 6 ? 2 : 1;
           if (p.ads < 0.5 || big) for (let i = 0; i < wisps; i++) this.smoke.add(m.x, m.y, m.z, fx * rnd(0.4, 1.2), rnd(0.1, 0.35), fz * rnd(0.4, 1.2), { color: 0x8a867e, size: 0.08, end: big ? 0.8 : 0.42, life: rnd(0.8, 1.4), alpha: 0.26, drag: 2.5, gravity: -0.25, soft: true });
-          if (e.weapon === 'revolver' && p.weapon && p.weapon.v) this.steam(m, dir, p);
+          if ((e.weapon === 'revolver' || (e.weapon === 'mini' && p.shots % 8 === 1)) && p.weapon && p.weapon.v) this.steam(m, dir, p);
           if (e.weapon !== 'launcher' && e.weapon !== 'stay' && e.weapon !== 'revolver') this.eject(p, m, e.weapon, game);
           if (e.weapon === 'rifle') {
             // The round leaves a faint line through the air.
@@ -1380,7 +1380,7 @@
         // Only some rounds carry a tracer: every rifle and sidearm shot, about half the SMG, a few pellets.
         let lit = this.shown.get(b);
         if (lit === undefined) {
-          lit = b.type === 'smg' ? Math.random() < 0.5 : b.type === 'ar' ? Math.random() < 0.6 : b.type === 'shotgun' ? Math.random() < 0.35 : true;
+          lit = b.type === 'mini' ? Math.random() < 0.6 : b.type === 'smg' ? Math.random() < 0.5 : b.type === 'ar' ? Math.random() < 0.6 : b.type === 'shotgun' ? Math.random() < 0.35 : true;
           this.shown.set(b, lit);
         }
         if (!lit) continue;
