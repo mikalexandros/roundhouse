@@ -192,16 +192,17 @@
       cfg = cfg || {};
       const count = next === '1p' ? 1 + botCount : (next === 'host' || next === 'guest') && cfg.names ? RH.clamp(cfg.names.length, 2, 4) : 2;
       mySeat = next === 'guest' ? RH.clamp(cfg.seat | 0, 1, count - 1) : 0;
-      // Online the room's rules hold; solo and the match behind the menu have none of their own.
-      const rules = (online() && cfg.rules) || {};
-      const live = mode === 'attract' ? { leader: true, hazards: true, tide: true, gravity: true } : mode === 'guest' ? { leader: rules.leader !== 'off', hazards: rules.hazards !== 'off', tide: rules.tide !== 'off', gravity: rules.gravity !== 'off' } : threats;
+      // Online the room's rules hold, solo the ones on the start screen (testing: none).
+      const rules = online() ? cfg.rules || {} : mode === '1p' && !sandbox ? ownRules(count) : {};
+      const live = mode === 'attract' ? { leader: false, hazards: false, tide: false, gravity: false } : mode === 'guest' ? { leader: rules.leader !== 'off', hazards: rules.hazards !== 'off', tide: rules.tide !== 'off', gravity: rules.gravity !== 'off' } : threats;
       game = new RH.Game(arena, { seed, toWin: mode === 'attract' ? 99 : rules.len ? killsFor(rules.len, rules.seats) : RH.toWinFor(count), count, sandbox: sandbox && mode === '1p', chars: cfg.chars, guns: rules.guns, drums: rules.drums, machines: rules.machines, leader: live.leader, hazards: live.hazards, tide: live.tide, gravity: live.gravity,
         // What the last match had is less likely to be in this one.
         before: worn });
       sandboxTag.hidden = !(sandbox && mode === '1p');
       game.guest = mode === 'guest';
-      if (mode === 'attract') bots = [new RH.Bot(game, nav, 0, 'hard', seed + 1), new RH.Bot(game, nav, 1, 'hard', seed + 2)];
-      else if (mode === '1p') bots = game.players.map((p) => (p.id ? new RH.Bot(game, nav, p.id, difficulty, seed + 2 + p.id) : null));
+      // Behind the menus there is only the map: nobody plays, and nobody ever comes in.
+      if (mode === 'attract') for (const p of game.players) { p.alive = false; p.respawn = Infinity; }
+      if (mode === '1p') bots = game.players.map((p) => (p.id ? new RH.Bot(game, nav, p.id, difficulty, seed + 2 + p.id) : null));
       // Online: a seat nobody sits in is played by a bot (a guest who left before a rematch).
       else if (mode === 'host') bots = game.players.map((p) => (p.id && cfg.bot && cfg.bot[p.id] ? new RH.Bot(game, nav, p.id, difficulty, seed + 2 + p.id) : null));
       else bots = game.players.map(() => null);
@@ -1434,7 +1435,6 @@
         }
       }
       game.events = events;
-      if (game.over && mode === 'attract') newGame('attract');
       if (mode === 'host' && link) {
         if (events.length) link.send({ t: 'ev', e: events }, true);
         sendT += Math.min(0.15, elapsed);
@@ -1491,7 +1491,6 @@
       }
       scoreboard();
       waveBar(real);
-      if (screen === 'menu') onAir();
       game.events = [];
 
     }
@@ -1530,19 +1529,19 @@
     const whenDrawn = (fn) => afterPaint(function look() { if (view.fresh) requestAnimationFrame(look); else afterPaint(fn); });
     function setMap(name, quiet, then) {
       if (!layouts[name]) return;
-      choose('map', name);
-      if (RH.showThreats) setTimeout(RH.showThreats, 0);
       if (name === mapName) {
         // Already this map, or on its way: run then() once it is in place.
         if (then) { if (waiting) waiting.push(then); else then(); }
         return;
       }
       mapName = name;
+      renderSolo();
       if (!quiet) store.set('map', name);
       const turn = ++loadTurn;
       waiting = then ? [then] : [];
       loadEl.dataset.map = name;
-      $('loadshot').style.backgroundImage = RH.LOAD_SHOTS && RH.LOAD_SHOTS[name] ? `url(${RH.LOAD_SHOTS[name]})` : '';
+      const still = RH.loadShot && RH.loadShot(name);
+      $('loadshot').style.backgroundImage = still ? `url(${still})` : '';
       // Restart the drift for every pick.
       $('loadshot').style.animation = 'none'; void $('loadshot').offsetWidth; $('loadshot').style.animation = '';
       $('loadname').textContent = MAP_LABEL[name] || name;
@@ -1611,37 +1610,6 @@
         });
       });
     }
-    for (const b of document.querySelectorAll('[data-map]')) b.addEventListener('click', () => setMap(b.dataset.map));
-    choose('map', mapName);
-    for (const b of document.querySelectorAll('[data-skill]')) b.addEventListener('click', () => { difficulty = b.dataset.skill; store.set('difficulty', difficulty); choose('skill', difficulty); });
-    // Solo: one to three bots.
-    const botsNote = () => { $('solosub').textContent = botCount === 1 ? 'Against a bot' : `Against ${botCount} bots`; };
-    for (const b of document.querySelectorAll('[data-bots]')) b.addEventListener('click', () => { botCount = Number(b.dataset.bots); store.set('bots', String(botCount)); choose('bots', String(botCount)); botsNote(); });
-    choose('bots', String(botCount));
-    // Threats: the start screen's switches (a room has its own, see RULES).
-    const THREAT_MAP = { leader: 'base', hazards: 'roundhouse', tide: 'cinema', gravity: 'plumb' };
-    // Each map has at most one threat: only its switch shows, and a map without one shows none.
-    function showThreats() {
-      for (const b of document.querySelectorAll('[data-threat]')) {
-        const k = b.dataset.threat, here = THREAT_MAP[k] === mapName;
-        b.setAttribute('aria-pressed', String(threats[k]));
-        b.hidden = !here;
-        if (!b.dataset.tip) b.dataset.tip = b.title;
-        b.title = (threats[k] ? 'On · ' : 'Off · ') + b.dataset.tip;
-      }
-      for (const seg of document.querySelectorAll('.seg.threats')) seg.hidden = !seg.querySelector('[data-threat]:not([hidden])');
-    }
-    for (const b of document.querySelectorAll('[data-threat]')) b.addEventListener('click', () => {
-      const k = b.dataset.threat;
-      threats[k] = !threats[k];
-      store.set(k, threats[k] ? 'on' : 'off');
-      showThreats();
-      // The match behind the menu is a showcase: it keeps them. A paused solo match keeps its own.
-    });
-    RH.showThreats = showThreats;
-    showThreats();
-    botsNote();
-    choose('skill', difficulty);
     // Slider fill: the amber part of the track follows the value.
     const fill = (el) => el.style.setProperty('--v', ((el.value - el.min) / (el.max - el.min)) * 100 + '%');
     // Look speed: fine steps and the number beside the slider, so a setting can be found again.
@@ -1741,9 +1709,15 @@
       if (e.code === 'KeyC') { openSheet('controls'); return true; }
       if (e.code === 'KeyS') { openSheet('settings'); return true; }
       if (e.code === 'ArrowDown' || e.code === 'ArrowUp') {
-        const modes = Array.from(document.querySelectorAll('.mode'));
-        const i = modes.indexOf(document.activeElement);
-        modes[(i + (e.code === 'ArrowDown' ? 1 : i < 0 ? 0 : -1) + modes.length) % modes.length].focus();
+        $(document.activeElement === $('one') ? 'online' : 'one').focus();
+        e.preventDefault();
+        return true;
+      }
+      // Along the maps; Enter picks the one with the focus.
+      if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+        const all = Array.from($('solomaps').children), i = all.indexOf(document.activeElement);
+        const from = i < 0 ? all.findIndex((b) => b.getAttribute('aria-pressed') === 'true') : i;
+        all[(from + (e.code === 'ArrowRight' ? 1 : -1) + all.length) % all.length].focus();
         e.preventDefault();
         return true;
       }
@@ -1760,15 +1734,6 @@
       if (e.code === 'KeyC') { openSheet('controls'); return true; }
       if (e.code === 'KeyS') { openSheet('settings'); return true; }
       return false;
-    }
-    // The match playing behind the menu: its score, the fighter the camera rides with lit.
-    let airShown = '';
-    function onAir() {
-      const a = game.players[0].score, b = game.players[1].score, on = view.show ? view.show.id : -1;
-      const key = `${a}|${b}|${on}`;
-      if (key === airShown) return;
-      airShown = key;
-      $('airscore').innerHTML = `<u style="background:var(--p1);opacity:${on === 1 ? 0.5 : 1}">${a}</u> <u style="background:var(--p2);opacity:${on === 0 ? 0.5 : 1}">${b}</u>`;
     }
     // Browsers with no full screen for pages (iPhones) get no button for it.
     if (!document.documentElement.requestFullscreen) $('full').hidden = $('pfull').hidden = true;
@@ -1808,16 +1773,17 @@
     // Every map's picture, once: anything with data-shot shows it.
     {
       const css = document.createElement('style');
-      css.textContent = Object.entries(RH.LOAD_SHOTS || {}).map(([m, url]) => `[data-shot="${m}"]{background-image:url(${url})}`).join('\n');
+      css.textContent = Object.entries(RH.LOAD_SHOTS || {}).map(([m, urls]) => `[data-shot="${m}"]{background-image:url(${urls[0]})}`).join('\n');
       document.head.appendChild(css);
     }
     // The rules of a room: k names it, list(rules) gives its choices as [value, label]. map: only there; when: only then.
     const ONOFF = [['on', 'On'], ['off', 'Off']];
     const RULES = [
+      { k: 'bots', solo: true, label: 'Bots', list: () => [['1', '1'], ['2', '2'], ['3', '3']] },
       { k: 'seats', label: 'Players', list: () => [['2', '2'], ['3', '3'], ['4', '4']] },
       { k: 'len', label: 'Kills to win', list: (r) => ['short', 'normal', 'long'].map((v) => [v, String(killsFor(v, r.seats))]) },
       { k: 'guns', label: 'Guns', list: () => [['all', 'All'], ['plain', 'Plain'], ['none', 'Sidearm']] },
-      { k: 'skill', label: 'Bot level', when: (q) => q.bots > 0, list: () => [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']] },
+      { k: 'skill', label: 'Bot level', when: (q) => q.solo || q.bots > 0, list: () => [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']] },
       { k: 'hazards', map: 'roundhouse', label: 'Yard traps', icon: 'i-yard', list: () => ONOFF },
       { k: 'drums', map: 'beach', label: 'Burning drums', list: () => [['none', 'None'], ['some', 'Some'], ['all', 'All']] },
       { k: 'leader', map: 'base', label: 'The Leader', icon: 'i-leader', list: () => ONOFF },
@@ -1827,24 +1793,26 @@
     ];
     // Half, the usual, or twice the kills for this many players.
     function killsFor(len, n) { const usual = RH.toWinFor(RH.clamp(Number(n) || 2, 2, 4)); return len === 'short' ? Math.ceil(usual / 2) : len === 'long' ? usual * 2 : usual; }
-    // The rules as this page has them set, for a room it hosts.
-    function ownRules() {
-      const r = { seats: String(seats), skill: difficulty };
+    // The rules as this page has them set, for a room it hosts or, with n fighters, a match against bots.
+    function ownRules(n) {
+      const r = { bots: String(botCount), seats: String(n || seats), skill: difficulty };
       for (const k in threats) r[k] = threats[k] ? 'on' : 'off';
       return readRules(Object.assign(r, extra));
     }
     // Rules from the outside (another page, or storage): anything unknown becomes the usual.
     function readRules(from) {
-      const r = {}, usual = { seats: '2', len: 'normal', guns: 'all', skill: 'hard', drums: 'some', machines: 'all' };
+      const r = {}, usual = { bots: '1', seats: '2', len: 'normal', guns: 'all', skill: 'hard', drums: 'some', machines: 'all' };
       for (const o of RULES) { const v = from ? String(from[o.k]) : ''; r[o.k] = o.list(r).some((c) => c[0] === v) ? v : usual[o.k] || 'on'; }
       return r;
     }
     function setRule(k, v) {
-      if (k === 'seats') { seats = Number(v); store.set('seats', v); }
-      else if (k === 'skill') { difficulty = v; store.set('difficulty', v); choose('skill', v); }
-      else if (k in threats) { threats[k] = v === 'on'; store.set(k, v); showThreats(); }
+      if (k === 'bots') { botCount = Number(v); store.set('bots', v); }
+      else if (k === 'seats') { seats = Number(v); store.set('seats', v); }
+      else if (k === 'skill') { difficulty = v; store.set('difficulty', v); }
+      else if (k in threats) { threats[k] = v === 'on'; store.set(k, v); }
       else { extra[k] = v; store.set(k, v); }
       roomChanged();
+      renderSolo();
     }
     const NAMES = ['Stoker', 'Shunter', 'Brakeman', 'Fireman', 'Signal', 'Switchman', 'Linesman', 'Driver', 'Guard', 'Ganger'];
     function cleanName(v) { return String(v || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16); }
@@ -1884,6 +1852,49 @@
     };
     const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; if (tag === 'button') e.type = 'button'; return e; };
 
+    const focusKey = () => (document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key || '' : '');
+    const key = (e, k) => { e.dataset.key = k; return e; };
+    // The maps as pictures to pick from.
+    const mapThumbs = (now, pick) => Object.keys(MAP_LABEL).map((m) => {
+      const b = key(make('button', 'thumb'), 'map:' + m), pic = make('i');
+      pic.dataset.shot = m;
+      b.append(pic, make('span', '', MAP_LABEL[m]));
+      b.setAttribute('aria-pressed', String(m === now));
+      b.addEventListener('click', () => { if (m !== now) pick(m); });
+      return b;
+    });
+    // One rule as a line: its name and its choices (for a guest only the one that holds).
+    function ruleRow(o, q) {
+      const seg = make('div', 'seg'), name = make('span', '', o.label);
+      seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', o.label);
+      if (o.icon) name.prepend(icon(o.icon));
+      seg.append(name);
+      for (const [v, label] of o.list(q.rules)) {
+        const on = q.rules[o.k] === v;
+        if (!q.host) { if (on) seg.append(make('b', '', label)); continue; }
+        const b = key(make('button', '', label), o.k + ':' + v);
+        b.setAttribute('aria-pressed', String(on));
+        b.disabled = o.k === 'seats' && Number(v) < q.people.length;
+        b.addEventListener('click', () => { if (!on) setRule(o.k, v); });
+        seg.append(b);
+      }
+      return seg;
+    }
+    // The start screen is a room for one: the same map pictures and rules, for a match against bots.
+    function renderSolo() {
+      const q = { solo: true, host: true, map: mapName, rules: ownRules(1 + botCount) };
+      const at = focusKey();
+      const rules = RULES.filter((o) => o.k !== 'seats' && (!o.map || o.map === q.map) && (!o.when || o.when(q)));
+      $('solomaps').replaceChildren(...mapThumbs(q.map, (m) => setMap(m)));
+      // (How good the bots are goes with how many.)
+      const first = ['bots', 'skill'], place = (o) => (first.indexOf(o.k) + 1 || 9);
+      $('solorules').replaceChildren(...rules.filter((o) => !o.map).sort((a, b) => place(a) - place(b)).map((o) => ruleRow(o, q)));
+      $('solomaprules').replaceChildren(...rules.filter((o) => o.map).map((o) => ruleRow(o, q)));
+      const back = at && document.querySelector(`#menu [data-key="${at}"]`);
+      if (back) back.focus();
+    }
+    renderSolo();
+
     // The room on screen, the same for the host and the guests; only the host's has anything to press.
     // room: { host, map, rules, people: [names], bots, code, goAt: when it starts by itself (0: it does not) }.
     function renderRoom() {
@@ -1895,41 +1906,18 @@
       $('netbacktext').textContent = q ? 'Leave room' : 'Back';
       if (!q) return;
       // Everything is made anew: what had the focus gets it back.
-      const at = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : '';
-      const key = (e, k) => { e.dataset.key = k; return e; };
+      const at = focusKey();
       $('roomview').classList.toggle('guest', !q.host);
       // The map, and the others to pick from.
       $('hero').dataset.shot = q.map;
       $('roommap').textContent = MAP_LABEL[q.map];
       $('thumbs').hidden = !q.host;
-      $('thumbs').replaceChildren(...(q.host ? Object.keys(MAP_LABEL) : []).map((m) => {
-        const b = key(make('button', 'thumb'), 'map:' + m);
-        const pic = make('i'); pic.dataset.shot = m;
-        b.append(pic, make('span', '', MAP_LABEL[m]));
-        b.setAttribute('aria-pressed', String(m === q.map));
-        b.addEventListener('click', () => { if (room && room.map !== m) { room.map = m; roomChanged(); } });
-        return b;
-      }));
+      $('thumbs').replaceChildren(...(q.host ? mapThumbs(q.map, (m) => { if (room) { room.map = m; roomChanged(); } }) : []));
       // The rules: what every map has beside the players, what only this one has under its picture.
-      const row = (o) => {
-        const seg = make('div', 'seg'), name = make('span', '', o.label);
-        seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', o.label);
-        if (o.icon) name.prepend(icon(o.icon));
-        seg.append(name);
-        for (const [v, label] of o.list(q.rules)) {
-          const on = q.rules[o.k] === v;
-          if (!q.host) { if (on) seg.append(make('b', '', label)); continue; }
-          const b = key(make('button', '', label), o.k + ':' + v);
-          b.setAttribute('aria-pressed', String(on));
-          b.disabled = o.k === 'seats' && Number(v) < q.people.length;
-          b.addEventListener('click', () => { if (!on) setRule(o.k, v); });
-          seg.append(b);
-        }
-        return seg;
-      };
-      const rules = RULES.filter((o) => (!o.map || o.map === q.map) && (!o.when || o.when(q)));
+      const row = (o) => ruleRow(o, q);
+      const rules = RULES.filter((o) => !o.solo && (!o.map || o.map === q.map) && (!o.when || o.when(q)));
       // How many can play stands over the seats.
-      const seatRow = row(RULES[0]);
+      const seatRow = row(RULES.find((o) => o.k === 'seats'));
       seatRow.firstChild.remove();
       $('seatpick').replaceChildren(...(q.host ? [seatRow] : []));
       $('rules').replaceChildren(...rules.filter((o) => !o.map && o.k !== 'seats').map(row));
@@ -1994,13 +1982,6 @@
     function renderLobby() {
       const st = lobby ? lobby.state : 'down';
       const rooms = lobby && st === 'live' ? lobby.rooms : [];
-      // Start screen: the count of open rooms on the Online line.
-      const sub = $('onlinesub');
-      sub.textContent = rooms.length ? `${rooms.length} open room${rooms.length === 1 ? '' : 's'} · join one` : 'Find a room or host one';
-      sub.classList.toggle('live', rooms.length > 0);
-      let badge = $('online').querySelector('.count');
-      if (rooms.length && !badge) { badge = document.createElement('span'); badge.className = 'count'; $('online').appendChild(badge); }
-      if (badge) { if (rooms.length) badge.textContent = `${rooms.length} open`; else badge.remove(); }
       // Lobby
       const tag = $('lobbystate');
       tag.className = 'status ' + (st === 'live' ? 'live' : st === 'down' ? 'down' : '');
@@ -2140,7 +2121,7 @@
         },
         resume() { botsHeld = false; },
         // Free first-person camera at (x, y, z) in sim units; fly(null) gives the view back.
-        fly(x, y, z, yaw, pitch) {
+        fly(x, y, z, yaw, pitch) { // (the menu's own angles are in src/shots.js)
           const on = x != null;
           view.fly = on ? { x, y, z: z == null ? RH.EYE : z, yaw: yaw || 0, pitch: pitch || 0 } : null;
           document.body.classList.toggle('flying', on);

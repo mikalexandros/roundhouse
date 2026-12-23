@@ -10,7 +10,8 @@ first number, a feature the second, a fix the third (the list is `RH.CHANGELOG` 
 
 ## How to play
 
-- **1 player**: you against one, two or three bots (pick **Bots** 1 to 3; Easy, Normal or Hard). Free for all: the bots fight each other as well as you.
+- **Solo**: you against one, two or three bots. The start screen is set up like an online room: the map from pictures, **Bots** (1 to 3), **Bot level**
+  (Easy, Normal or Hard), **Kills to win**, **Guns**, and the rules that belong to the map. Free for all: the bots fight each other as well as you.
 - **Online**: two to four players over the internet, each with their own full screen. Everyone against everyone.
   - Click **Online** for the list of open rooms, live: click one to join it. **Quick match** joins the room that has waited
     longest (it only shows when there is one). A 5-letter code or an invite link works too.
@@ -36,7 +37,8 @@ walker in a striped roll-neck, a bush hat and square glasses with a daypack and 
 the hitboxes are the same. Standing still they shift their weight, look around and look their gun over; after a run
 they are out of breath, and the gun swings a little behind a fast turn.
 
-The start screen rides behind one of the two bots fighting in the yard. **C** opens the controls, **S** the settings
+Behind the start screen a slow camera pans over the chosen map, with nobody and no loot in it; every visit takes the next of the map's
+three angles (`src/shots.js`), and with reduced motion set it stands still. **C** opens the controls, **S** the settings
 (look speed); both work on the pause screen too. That one also shows the score, and has restart (solo), sound, full screen,
 leave, and sliders for look speed, scope speed and volume. **Scope speed** is the look speed of a gamepad stick or a thumb on the screen.
 
@@ -52,7 +54,8 @@ them away (held at the frame if they are off the window). The map picture is dra
 the window uses, and the ring, fog and view cone are one more picture made once, so a frame costs two image draws
 and a handful of marks. The Leader's and the machines' marks plug in through `RH.Hud.layers`.
 
-The start-up screen shows a graded still of each map in turn (`assets/load-<map>.jpg`). The turns are pure CSS
+The start-up screen shows a still of each map in turn (`assets/load-<map>-<n>.webp`, three angles per map; the next one each time, `RH.loadShot` in `src/boot.js`).
+`node tools/stills.js` takes them from the angles in `src/shots.js` and `tools/grade.py` paints them; build the page before and after. The turns are pure CSS
 (opacity and transform animations), so they keep going even while the game's scripts hold the page up.
 
 Controls: WASD move, mouse look, click or F fire, right click aim, R reload, E take a gun, G lightning cloud (when you carry one), Q / mouse wheel / 1 / 2 switch weapon slot,

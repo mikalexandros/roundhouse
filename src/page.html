@@ -187,32 +187,42 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px 
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes blink { 50% { opacity: .25; } }
 
-/* Start screen */
-#menu { flex-direction: column; justify-content: space-between; padding: clamp(20px, 5vh, 52px) clamp(20px, 6vw, 88px); }
+/* Start screen: the map from a slow camera, and under it the same map pictures, rules and red button as in an
+   online room. */
+#menu .shade { background: linear-gradient(0deg, rgba(8, 7, 6, .94) 0, rgba(8, 7, 6, .84) 34%, rgba(8, 7, 6, .5) 56%, transparent 80%), linear-gradient(180deg, rgba(8, 7, 6, .62) 0, transparent 26%); }
+#menu > * { flex: none; }
+#menu header, .solo, #menu .bar { position: relative; }
+/* Everything keeps to one grid: the same margin left and right for the title, the columns and the version button;
+   the pictures as tall as the match rules beside them; the map's own rules as tall as the two buttons beside those. */
+#menu { --edge: max(clamp(20px, 6vw, 88px), calc((100vw - 1640px) / 2)); padding-left: var(--edge); padding-right: var(--edge); }
+#menu header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.solo { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 12px 32px; margin-top: auto; padding-top: 24px; animation: rise .55s .12s var(--ease) both; }
+.solo .mapcol, .solo .sidecol { display: contents; }
+#solomaps, #solomaprules { grid-column: 1; }
+#solorules, .solo .netgo { grid-column: 2; }
+#solomaps, #solorules { grid-row: 2; }
+#solomaprules, .solo .netgo { grid-row: 3; }
+.solo .thumbs, .solo .rules, .solo .netgo { margin-top: 0; }
+.solo .thumbs .thumb { display: flex; flex-direction: column; }
+.solo .thumbs .thumb i { flex: 1; height: auto; min-height: 44px; }
+.solo .rules { display: flex; flex-direction: column; }
+.solo .rules .seg, .solo .maprules .seg:first-child { flex: 1; border-top: 1px solid var(--faint); }
+.solo .maprules .seg, .solo .maprules .seg:first-child { flex: 0 0 50%; } /* the first one stays put from map to map */
+.solo .seg > span { color: rgba(238, 232, 218, .78); text-shadow: 0 1px 6px rgba(0, 0, 0, .8); }
+/* Every name starts on the left line (its icon comes after it), every last choice ends on the right one. */
+.solo .seg > span svg { order: 1; }
+.solo .seg button:last-child { margin-right: -10px; }
+.solo .seg button { color: rgba(238, 232, 218, .72); text-shadow: 0 1px 6px rgba(0, 0, 0, .8); }
+.solo .seg button[aria-pressed="true"], .solo .seg button:hover { color: var(--paper); }
+.solo .netgo .btn { padding: clamp(18px, 3vh, 30px) 12px clamp(16px, 2.7vh, 27px); font-size: clamp(38px, 4.2vw, 62px); line-height: .9; font-weight: 900; text-align: center; }
+#menu { flex-direction: column; justify-content: space-between; padding-top: clamp(20px, 5vh, 52px); padding-bottom: clamp(20px, 5vh, 52px); }
 .brand { position: relative; display: flex; align-items: center; gap: clamp(12px, 1.6vw, 22px); animation: fade .6s var(--ease) both; }
-.wheel { width: clamp(46px, 6vw, 84px); height: auto; flex: none; color: var(--signal); }
+.wheel { width: clamp(40px, 4.8vw, 70px); height: auto; flex: none; color: var(--signal); }
 .wheel .deck { transform-origin: 50px 50px; animation: spin 26s linear infinite; }
-h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: uppercase; letter-spacing: -.005em; color: var(--paper); }
+h1 { font: 900 clamp(56px, 8vw, 128px)/.78 var(--display); text-transform: uppercase; letter-spacing: -.005em; color: var(--paper); }
 .sub { margin-top: 12px; font: 600 clamp(14px, 1.2vw, 17px)/1 var(--ui); letter-spacing: .32em; text-transform: uppercase; color: var(--dim); animation: fade .8s .2s var(--ease) both; }
 .sub b { color: var(--amber); font-weight: 700; }
 
-.modes { display: flex; flex-direction: column; align-items: flex-start; gap: clamp(0px, .6vh, 8px); margin: 3vh 0; }
-.mode { position: relative; display: grid; grid-template-columns: 2.4em auto; align-items: baseline; padding: 2px 0 2px 0; transition: transform .25s var(--ease), opacity .25s; animation: rise .55s calc(.12s + var(--i) * .07s) var(--ease) both; }
-.mode small { font: 700 clamp(13px, 1.1vw, 16px)/1 var(--ui); color: var(--dim); letter-spacing: .08em; transition: color .2s; }
-.mode b { font: 800 clamp(40px, 5.6vw, 82px)/.95 var(--display); text-transform: uppercase; letter-spacing: .005em; transition: color .2s; }
-.mode em { grid-column: 2; font: 600 clamp(13px, 1.05vw, 15px)/1 var(--ui); font-style: normal; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); max-height: 0; opacity: 0; overflow: hidden; transition: max-height .25s var(--ease), opacity .2s, margin .25s; }
-.mode::before { content: ""; position: absolute; left: -22px; top: 12%; bottom: 12%; width: 5px; background: var(--signal); transform: scaleY(0); transition: transform .25s var(--ease); }
-.modes:hover .mode:not(:hover), .modes:focus-within .mode:not(:focus-visible):not(:hover) { opacity: .5; }
-.mode:hover, .mode:focus-visible { transform: translateX(14px); outline: none; }
-.mode:hover::before, .mode:focus-visible::before { transform: scaleY(1); }
-.mode:hover small, .mode:focus-visible small { color: var(--signal); }
-.mode:hover em, .mode:focus-visible em { max-height: 2em; opacity: 1; margin-top: 4px; }
-.mode .live { color: var(--amber); }
-.mode .live::before { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 7px 1px 0; border-radius: 50%; background: var(--amber); animation: blink 1.6s infinite; }
-#online .count { position: absolute; left: calc(100% + 14px); top: 50%; transform: translateY(-50%); padding: 4px 8px 3px; background: var(--amber); color: var(--ink); font: 700 13px/1 var(--ui); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
-
-.opts { display: grid; grid-template-columns: repeat(2, max-content); gap: 8px 44px; animation: rise .5s .4s var(--ease) both; }
-.opts .seg > span { min-width: 4.6em; }
 .seg { display: flex; align-items: center; gap: 2px; }
 .seg > span { margin-right: 12px; font: 600 13px/1 var(--ui); letter-spacing: .2em; text-transform: uppercase; color: var(--dim); }
 .seg button { position: relative; padding: 8px 10px 9px; font: 700 17px/1 var(--ui); letter-spacing: .05em; text-transform: uppercase; color: rgba(238, 232, 218, .6); transition: color .15s; }
@@ -220,18 +230,12 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
 .seg button:hover { color: var(--paper); }
 .seg button[aria-pressed="true"] { color: var(--paper); }
 .seg button[aria-pressed="true"]::after { transform: scaleX(1); }
-#notice { margin-top: 10px; padding-left: 12px; border-left: 3px solid var(--signal); font: 600 16px/1.3 var(--ui); letter-spacing: .03em; color: var(--paper); max-width: 34em; }
+#notice { grid-column: 1 / -1; justify-self: start; margin-bottom: 16px; padding-left: 12px; border-left: 3px solid var(--signal); font: 600 16px/1.3 var(--ui); letter-spacing: .03em; color: var(--paper); max-width: 34em; }
 
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 26px; margin-top: 3vh; animation: fade .6s .5s var(--ease) both; }
 .bar button { font: 600 14px/1 var(--ui); letter-spacing: .18em; text-transform: uppercase; color: var(--dim); padding: 6px 0; transition: color .15s; }
 .bar button:hover { color: var(--paper); }
 .bar kbd { margin-right: 7px; padding: 2px 5px; border: 1px solid var(--faint); font: 600 11px/1 var(--ui); letter-spacing: .04em; color: var(--dim); }
-/* The live match behind the menu: who the camera is riding with, and the score. */
-.onair { position: fixed; right: clamp(20px, 4vw, 52px); bottom: clamp(20px, 5vh, 46px); display: flex; align-items: center; gap: 12px; font: 700 13px/1 var(--ui); letter-spacing: .2em; text-transform: uppercase; color: var(--dim); animation: fade 1s .8s both; }
-.onair i { width: 8px; height: 8px; border-radius: 50%; background: var(--signal); animation: blink 1.4s infinite; }
-.onair b { font: 900 22px/1 var(--display); letter-spacing: .02em; color: var(--paper); }
-.onair .t0 { color: var(--p1); } .onair .t1 { color: var(--p2); }
-.onair u { text-decoration: none; padding: 3px 6px; color: var(--ink); }
 
 /* Panels: settings, controls, pause, the match result */
 .sheet { align-items: safe center; justify-content: safe center; padding: 24px; background: rgba(6, 5, 5, .72); animation: fade .2s both; z-index: 5; }
@@ -340,7 +344,7 @@ html.touchui .panel .x { width: 52px; height: 52px; }
 .name span { display: block; margin-bottom: 6px; }
 #pname { width: 200px; }
 .netgo { display: flex; gap: 10px; margin-top: 28px; }
-.netgo .btn { flex: 1; padding: 18px 22px 16px; font-size: 28px; background: rgba(12, 11, 10, .5); }
+.netgo .btn { flex: 1; min-width: 0; padding: 18px 22px 16px; font-size: 28px; background: rgba(12, 11, 10, .5); }
 .netgo .btn.go { background: var(--signal); }
 .netgo small { display: block; margin-top: 7px; font: 600 14px/1.1 var(--ui); letter-spacing: .06em; text-transform: none; opacity: .8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .listhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 34px; padding-bottom: 10px; border-bottom: 1px solid var(--faint); }
@@ -380,15 +384,15 @@ html.touchui .panel .x { width: 52px; height: 52px; }
 .mapcol, .sidecol { min-width: 0; display: flex; flex-direction: column; }
 #hero { display: flex; flex-direction: column; justify-content: flex-end; aspect-ratio: 16 / 9; padding: 18px 22px; border-top: 4px solid var(--signal); text-shadow: 0 1px 10px rgba(0, 0, 0, .8); box-shadow: inset 0 -130px 90px -40px rgba(8, 7, 6, .88); }
 #hero h2 { font: 900 clamp(38px, 4.6vw, 62px)/.86 var(--display); text-transform: uppercase; }
-#thumbs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 4px; }
-#thumbs .thumb { position: relative; min-width: 0; padding: 0 0 8px; background: rgba(238, 232, 218, .05); text-align: center; color: rgba(238, 232, 218, .7); transition: color .15s, background .15s; }
-#thumbs .thumb i { display: block; height: 58px; opacity: .72; transition: opacity .15s; }
-#thumbs .thumb span { display: block; margin-top: 8px; padding: 0 2px; font: 700 13px/1 var(--ui); letter-spacing: .05em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#thumbs .thumb::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--amber); transform: scaleX(0); }
-#thumbs .thumb:hover, #thumbs .thumb[aria-pressed="true"] { color: var(--paper); background: rgba(238, 232, 218, .1); }
-#thumbs .thumb:hover i, #thumbs .thumb[aria-pressed="true"] i { opacity: 1; }
-#thumbs .thumb[aria-pressed="true"]::after { transform: none; }
-#thumbs .thumb:focus-visible { outline-offset: -2px; }
+.thumbs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 4px; }
+.thumbs .thumb { position: relative; min-width: 0; padding: 0 0 8px; background: rgba(238, 232, 218, .05); text-align: center; color: rgba(238, 232, 218, .7); transition: color .15s, background .15s; }
+.thumbs .thumb i { display: block; height: 58px; opacity: .72; transition: opacity .15s; }
+.thumbs .thumb span { display: block; margin-top: 8px; padding: 0 2px; font: 700 13px/1 var(--ui); letter-spacing: .05em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thumbs .thumb::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--amber); transform: scaleX(0); }
+.thumbs .thumb:hover, .thumbs .thumb[aria-pressed="true"] { color: var(--paper); background: rgba(238, 232, 218, .1); }
+.thumbs .thumb:hover i, .thumbs .thumb[aria-pressed="true"] i { opacity: 1; }
+.thumbs .thumb[aria-pressed="true"]::after { transform: none; }
+.thumbs .thumb:focus-visible { outline-offset: -2px; }
 .seathead { display: flex; align-items: center; justify-content: space-between; min-height: 34px; }
 #roster { list-style: none; display: grid; gap: 3px; margin-top: 6px; }
 #roster li { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 0 6px 0 12px; background: rgba(238, 232, 218, .06); border-left: 5px solid var(--c); font: 700 18px/1 var(--ui); letter-spacing: .04em; }
@@ -405,8 +409,8 @@ html.touchui .panel .x { width: 52px; height: 52px; }
 .rules .seg > span { display: flex; align-items: center; gap: 8px; margin: 0 auto 0 0; letter-spacing: .14em; }
 .rules .seg svg { width: 18px; height: 18px; color: var(--amber); }
 .rules .seg b { padding: 0 10px; font: 700 17px/1 var(--ui); letter-spacing: .05em; text-transform: uppercase; }
-#maprules { margin-top: 10px; }
-#maprules .seg:first-child { border-top: 0; }
+.maprules { margin-top: 10px; }
+.maprules .seg:first-child { border-top: 0; }
 .startbar { margin-top: auto; padding-top: 16px; }
 .startbar p { margin-bottom: 10px; font: 600 16px/1.2 var(--ui); letter-spacing: .03em; color: var(--dim); }
 .guest .startbar p { margin: 0; padding: 14px 16px; border-left: 3px solid var(--amber); background: rgba(255, 180, 58, .08); color: var(--paper); font-size: 18px; }
@@ -414,21 +418,8 @@ html.touchui .panel .x { width: 52px; height: 52px; }
 html.touchui .back { gap: 6px; }
 html.touchui .lobby .seatbtn, html.touchui .netchip { min-height: 44px; }
 html.touchui #code, html.touchui #join { min-height: 44px; }
-/* Threats: the Leader and the yard's traps, each switched on or off. An icon each; off, the icon is struck through.
-   The one the chosen map does not have stays in reach but dims (it applies when that map comes round). */
-.seg .tog { display: inline-flex; align-items: center; gap: 7px; }
-.tog svg { position: relative; width: 19px; height: 19px; flex: none; color: rgba(238, 232, 218, .45); transition: color .15s, transform .25s var(--ease); }
-.tog[aria-pressed="true"] svg { color: var(--amber); }
-.tog:hover svg { transform: translateY(-1px) rotate(-4deg); }
-.tog::before { content: ""; position: absolute; left: 8px; top: 50%; width: 23px; height: 2px; background: var(--signal); transform: rotate(-38deg) scaleX(0); transition: transform .2s var(--ease); pointer-events: none; }
-.tog[aria-pressed="false"]::before { transform: rotate(-38deg) scaleX(1); }
-.tog em { font-style: normal; margin-left: 4px; padding: 2px 5px 1px; font-size: 11px; letter-spacing: .12em; background: var(--amber); color: var(--ink); }
-.tog[aria-pressed="false"] em { background: transparent; color: var(--dim); box-shadow: inset 0 0 0 1px var(--faint); }
-.tog[aria-pressed="true"] em::before { content: "On"; }
-.tog[aria-pressed="false"] em::before { content: "Off"; }
-.seg.threats[hidden], .tog[hidden] { display: none; }
 /* Changelog: a small button in the top corner, and a compact list of versions. */
-#logbtn { position: absolute; top: clamp(14px, 3vh, 30px); right: clamp(14px, 3vw, 40px); z-index: 2; display: flex; align-items: center; gap: 8px; padding: 7px 10px 7px 8px; font: 700 13px/1 var(--ui); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); background: rgba(12, 11, 10, .55); box-shadow: inset 0 0 0 1px var(--faint); transition: color .15s, box-shadow .15s; animation: fade .6s .6s both; }
+#logbtn { position: relative; flex: none; display: flex; align-items: center; gap: 8px; padding: 7px 10px 7px 8px; font: 700 13px/1 var(--ui); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); background: rgba(12, 11, 10, .55); box-shadow: inset 0 0 0 1px var(--faint); transition: color .15s, box-shadow .15s; animation: fade .6s .6s both; }
 #logbtn svg { width: 18px; height: 18px; color: var(--amber); }
 #logbtn:hover { color: var(--paper); box-shadow: inset 0 0 0 1px var(--amber); }
 #logbtn.new::after { content: ""; position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--signal); }
@@ -459,15 +450,12 @@ html.touchui #code, html.touchui #join { min-height: 44px; }
 .log ul li:hover { color: var(--paper); }
 @media (max-width: 520px) { .log ol > li { grid-template-columns: 60px 1fr; column-gap: 12px; } .panel.log { padding-left: 20px; } }
 /* Dev free camera (?dev): nothing on top of the view. */
-.flying #hud, .flying .screen, .flying .onair { display: none !important; }
+.flying #hud, .flying .screen { display: none !important; }
 
 /* Touch screens: fingers need more room than a pointer, and there is no hover to reveal anything. */
 .touchkeys { display: none; }
 html.touchui .touchkeys { display: block; order: -1; }
 html.touchui .bar kbd, html.touchui #pause kbd { display: none; }
-html.touchui .mode em { max-height: 2em; opacity: 1; margin-top: 4px; }
-html.touchui .mode:hover, html.touchui .mode:focus-visible { transform: none; }
-html.touchui .modes:hover .mode:not(:hover) { opacity: 1; }
 html.touchui .seg button, html.touchui .bar button, html.touchui .back { min-height: 44px; display: inline-flex; align-items: center; }
 html.touchui .seg button::after { bottom: 6px; }
 html.touchui .btn { min-height: 48px; }
@@ -475,15 +463,17 @@ html.touchui .pick input[type=range] { min-height: 44px; }
 
 /* A phone on its side is under 450 px tall: the start screen has to fit the menu into that. */
 @media (max-height: 520px) {
-  #menu { padding: 14px clamp(16px, 4vw, 40px) 10px; }
-  h1 { font-size: clamp(44px, 9vw, 72px); }
+  #menu { --edge: clamp(16px, 4vw, 40px); padding-top: 14px; padding-bottom: 10px; }
+  h1 { font-size: clamp(36px, 7vw, 56px); }
+  #menu .shade { background: linear-gradient(0deg, rgba(8, 7, 6, .92) 0, rgba(8, 7, 6, .66) 60%, rgba(8, 7, 6, .5)); }
+  .solo { gap: 8px 24px; padding-top: 8px; }
+  html.touchui .solo .seg button { min-height: 40px; }
+  .solo .thumbs .thumb span { margin-top: 6px; font-size: 11px; letter-spacing: .02em; }
+  .solo .rules .seg { min-height: 32px; }
+  .solo .seg button:last-child { margin-right: -8px; }
+  .solo .netgo .btn { padding: 12px 10px 10px; font-size: 36px; }
   .wheel { width: clamp(34px, 5vw, 52px); }
   .sub { margin-top: 6px; font-size: 12px; letter-spacing: .26em; }
-  .modes { margin: 1vh 0 1.2vh; gap: 0; }
-  .mode b { font-size: clamp(30px, 8vh, 42px); }
-  .mode small { font-size: 12px; }
-  html.touchui .mode em { display: none; }
-  .opts { gap: 2px 26px; }
   .seg > span { margin-right: 6px; font-size: 12px; }
   .seg button { padding: 6px 8px 7px; font-size: 15px; }
   .bar { margin-top: 0; gap: 0 18px; }
@@ -513,8 +503,8 @@ html.touchui .pick input[type=range] { min-height: 44px; }
   #roomview { gap: 20px; margin-top: 8px; }
   #hero { aspect-ratio: 5 / 2; padding: 10px 14px; }
   #hero h2 { font-size: 32px; }
-  #thumbs .thumb i { height: 34px; }
-  #thumbs .thumb span { font-size: 11px; letter-spacing: .02em; }
+  .thumbs .thumb i { height: 34px; }
+  .thumbs .thumb span { font-size: 11px; letter-spacing: .02em; }
   /* Start stays in reach while the rules scroll. */
   .startbar { position: sticky; bottom: -12px; z-index: 1; margin-bottom: -12px; padding: 8px 0 12px; background: #0b0a09; }
   .startbar p { margin-bottom: 6px; font-size: 14px; }
@@ -529,18 +519,24 @@ html.touchui .pick input[type=range] { min-height: 44px; }
 }
 
 @media (max-width: 480px) {
-  h1 { font-size: 12vw; }
+  h1 { font-size: 11vw; }
   .wheel { width: 9vw; }
-  .modes { margin: 4vh 0; }
-  .opts { gap: 6px 24px; grid-template-columns: max-content; }
 }
 
 @media (max-width: 640px) {
   #roomview { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-  .netgo { flex-direction: column; }
+  .lobby .netgo { flex-direction: column; }
+  #menu .shade { background: rgba(8, 7, 6, .74); }
+  .solo { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  #solomaps, #solomaprules, #solorules, .solo .netgo { grid-column: 1; grid-row: auto; }
+  .solo .thumbs .thumb i { min-height: 88px; }
+  .solo .maprules .seg, .solo .maprules .seg:first-child { flex: none; }
+  #menu .bar { justify-content: space-between; gap: 0 8px; }
+  #menu .bar button { font-size: 12px; letter-spacing: .06em; }
+  .solo .thumbs { grid-template-columns: repeat(3, 1fr); }
   .room { grid-template-columns: 64px 1fr auto auto; gap: 12px; }
   .room time { display: none; }
-  #thumbs .thumb span { font-size: 11px; letter-spacing: 0; }
+  .thumbs .thumb span { font-size: 11px; letter-spacing: 0; }
   .netchip { padding: 0 9px; }
   #privacytext, #copytext { display: none; }
 }
@@ -553,7 +549,6 @@ html.touchui .pick input[type=range] { min-height: 44px; }
   #score.crowd b small { max-width: 5em; font-size: 9px; }
   #score.crowd b i { font-size: 24px; }
   .keys { grid-template-columns: 1fr; }
-  .onair { display: none; }
 }
 
 /* ---------- map loading screens ----------
@@ -571,11 +566,9 @@ html.touchui .pick input[type=range] { min-height: 44px; }
 #load .turn { display: flex; align-items: center; gap: 12px; font: 600 13px/1 var(--ui); letter-spacing: .2em; text-transform: uppercase; color: var(--dim); white-space: nowrap; }
 #load .turn svg { width: 34px; height: 34px; color: var(--signal); animation: spin 1.6s linear infinite; will-change: transform; }
 #load .shot.next { opacity: 0; transition: opacity 1.6s ease; }
-/* Start-up: the map stills take turns (boot.js), a numbered caption riding on each. */
+/* Start-up: the map stills take turns (boot.js). */
 #load .shot.cyc { opacity: 0; animation-name: ld-cyc; animation-timing-function: linear; animation-iteration-count: infinite; animation-fill-mode: both; will-change: opacity, transform; }
 #load.cycling #loadshot { animation: none; transform: scale(1.03); }
-#load .shot .cap { position: absolute; z-index: 1; top: calc(2% + clamp(16px, 4.5vh, 42px)); right: calc(2% + clamp(20px, 6vw, 88px)); display: flex; align-items: baseline; gap: 10px; padding: 7px 12px 7px 10px; background: rgba(11, 10, 9, .62); border-left: 3px solid var(--signal); font: 600 13px/1 var(--ui); letter-spacing: .24em; text-transform: uppercase; color: rgba(238, 232, 218, .86); }
-#load .shot .cap b { font: 800 15px/1 var(--display); letter-spacing: .04em; color: var(--signal); }
 /* A whisper of film grain over the stills: one static layer, painted once. */
 #load::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: .07; mix-blend-mode: overlay; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
 @media (prefers-reduced-motion: reduce) { #load .shot.cyc { display: none; } }
@@ -635,8 +628,7 @@ html.touchui .pick input[type=range] { min-height: 44px; }
 </svg>
 <div id="menu" class="screen">
   <div class="shade"></div>
-  <button type="button" id="logbtn" aria-label="What's new"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 3.5h9l4 4v13H6z M15 3.5v4h4 M9 11h7 M9 14.5h7 M9 18h4"/></svg><span id="version"></span></button>
-  <header style="position: relative">
+  <header>
     <div class="brand">
       <svg class="wheel" viewBox="0 0 100 100" aria-hidden="true">
         <g fill="none" stroke="currentColor" stroke-width="3">
@@ -647,51 +639,28 @@ html.touchui .pick input[type=range] { min-height: 44px; }
       </svg>
       <h1>Roundhouse</h1>
     </div>
-    <p class="sub">First to <b>7</b> kills</p>
+    <button type="button" id="logbtn" aria-label="What's new"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 3.5h9l4 4v13H6z M15 3.5v4h4 M9 11h7 M9 14.5h7 M9 18h4"/></svg><span id="version"></span></button>
   </header>
-  <div style="position: relative">
-    <nav class="modes" aria-label="Play">
-      <button type="button" class="mode" id="one" style="--i:0"><small>01</small><b>Solo</b><em id="solosub">Against a bot</em></button>
-      <button type="button" class="mode" id="online" style="--i:1"><small>02</small><b>Online</b><em id="onlinesub">Find a room</em></button>
-    </nav>
-    <div class="opts">
-      <div class="seg" role="group" aria-label="Map">
-        <span>Map</span>
-        <button type="button" data-map="roundhouse">Roundhouse</button>
-        <button type="button" data-map="beach">Beach house</button>
-        <button type="button" data-map="base">Army base</button>
-        <button type="button" data-map="cinema">Cinema</button>
-        <button type="button" data-map="plumb">Plumb</button>
-      </div>
-      <div class="seg" role="group" aria-label="Number of bots">
-        <span>Bots</span>
-        <button type="button" data-bots="1">1</button>
-        <button type="button" data-bots="2">2</button>
-        <button type="button" data-bots="3">3</button>
-      </div>
-      <div class="seg" role="group" aria-label="Bot difficulty">
-        <span>Level</span>
-        <button type="button" data-skill="easy">Easy</button>
-        <button type="button" data-skill="normal">Normal</button>
-        <button type="button" data-skill="hard">Hard</button>
-      </div>
-      <div class="seg threats" role="group" aria-label="This map's threat: on or off">
-        <span>Threat</span>
-        <button type="button" class="tog" data-threat="leader" title="The Leader: the statue wakes up and fights"><svg><use href="#i-leader"/></svg>Leader<em></em></button>
-        <button type="button" class="tog" data-threat="hazards" title="The yard: slates, steam, hooks and crates come after you"><svg><use href="#i-yard"/></svg>Yard<em></em></button>
-        <button type="button" class="tog" data-threat="tide" title="The night ferry: she comes through the screen and the sea comes in after her"><svg><use href="#i-ferry"/></svg>Ferry<em></em></button>
-        <button type="button" class="tog" data-threat="gravity" title="Gravity: it drops you, leans on you, turns the map over and splits it"><svg><use href="#i-plumb"/></svg>Gravity<em></em></button>
+  <div class="solo">
+    <p id="notice" role="status" hidden></p>
+    <div class="mapcol">
+      <div id="solomaps" class="thumbs" role="group" aria-label="Map"></div>
+      <div id="solomaprules" class="rules maprules"></div>
+    </div>
+    <div class="sidecol">
+      <div id="solorules" class="rules"></div>
+      <div class="netgo">
+        <button type="button" class="btn go" id="one">Solo</button>
+        <button type="button" class="btn" id="online">Online</button>
       </div>
     </div>
-    <p id="notice" role="status" hidden></p>
   </div>
-  <footer class="bar" style="position: relative">
+  <footer class="bar">
     <button type="button" id="ctlbtn"><kbd>C</kbd>Controls</button>
     <button type="button" id="setbtn"><kbd>S</kbd>Settings</button>
     <button type="button" id="snd">Sound on</button>
     <button type="button" id="full">Full screen</button>
   </footer>
-  <div class="onair" aria-hidden="true"><i></i>Live <b id="airscore"></b></div>
 </div>
 
 <div id="settings" class="screen sheet" hidden>
@@ -831,8 +800,8 @@ html.touchui .pick input[type=range] { min-height: 44px; }
     <div id="roomview" hidden>
       <div class="mapcol">
         <div id="hero"><h2 id="roommap"></h2></div>
-        <div id="thumbs" role="group" aria-label="Map"></div>
-        <div id="maprules" class="rules"></div>
+        <div id="thumbs" class="thumbs" role="group" aria-label="Map"></div>
+        <div id="maprules" class="rules maprules"></div>
       </div>
       <div class="sidecol">
         <div class="seathead"><h3>Players <b id="roomcrowd"></b></h3><div id="seatpick"></div></div>
