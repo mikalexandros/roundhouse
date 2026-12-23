@@ -4031,12 +4031,13 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
 
     // Nearest thing a line through the air runs into: {t, nx, ny, o, part} (o is null for the floor; part: the part of
     // o it met, see barriers). skip: what it may pass through, solids or parts.
-    raycast3(x1, y1, z1, x2, y2, z2, skip) {
+    // near: only these solids are looked at (many lines about one spot: gooNear, src/groene.js).
+    raycast3(x1, y1, z1, x2, y2, z2, skip, near) {
       let best = null;
       const dz = z2 - z1;
       // Shot blockers (arena.shots) stop lines of fire and sight but never feet.
-      const lists = [this.barriers(), this.deck, this.arena.shots || NO_SHOTS];
-      for (let l = 0; l < 3; l++) {
+      const lists = near ? [near] : [this.barriers(), this.deck, this.arena.shots || NO_SHOTS];
+      for (let l = 0; l < lists.length; l++) {
         const list = lists[l];
         for (let i = 0; i < list.length; i++) {
           const o = list[i];
@@ -12793,6 +12794,8 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   // Damage that is not a shot: it hurts goo as it hurts anyone, but knocks nothing loose.
   const SOFT = new Set(['bleed', 'kaahfloor', 'groenvlek', 'smile', 'drown', 'yeet', 'crush']);
 
+  const CLIMB = 100;          // what a lump on its way home crawls straight over; for more it goes round
+
   // Four capsules in place of the body's fifteen: low and wide as goo, stretching up as it becomes a person again.
   // The first and the third are where the head and the chest would be, which is what aim help and bots ask for.
   RH.gooBoxes = function (p, out) {
@@ -12820,7 +12823,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   P.gooify = function (t, owner, w, dx, dy) {
     if (t.goo > 0 || t.bone > 0 || t.flyT > 0 || t.veh >= 0 || !t.alive) return;
     t.goo = t.gooLen = w.goo;
-    t.gooOut = 0;
+    t.gooOut = 0; t.gooWay = [];
     t.charge = 0; t.ads = 0; t.reload = 0; t.dashT = 0; t.dance = 0; t.chute = 0;
     t.vx *= 0.25; t.vy *= 0.25;
     this.gooDrop(t.id);
@@ -12844,7 +12847,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       list.push({
         id: (this.nextGoo = (this.nextGoo || 0) + 1), owner: p.id, x: p.x, y: p.y, z: p.z + 12 * k, inv: p.inv || 0,
         vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: (190 + this.rand() * 190) * k,
-        r: 10 + this.rand() * 7, state: 0, t: 0, tick: 0, sx: 0, sy: 0, sz: 0, late: this.rand(),
+        r: 10 + this.rand() * 7, state: 0, t: 0, tick: 0, late: this.rand(), nx: 0, ny: 0, from: (p.gooWay || []).length,
       });
       p.gooOut = (p.gooOut || 0) + 1;
     }
@@ -12854,7 +12857,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
 
   // The goo is gone (it died, or is about to start over): what is lying about stays a little and dries up.
   P.gooDrop = function (id) {
-    for (const g of this.goos || []) if (g.owner === id) { g.owner = -1 - id; g.t = 0; if (g.state === 2) g.state = 0; }
+    for (const g of this.goos || []) if (g.owner === id) { g.owner = -1 - id; g.t = 0; if (g.state === 2) { g.state = 0; g.vx = g.vy = g.vz = 0; } }
   };
 
   // Whether a lump at g touches p: in reach across, and between the soles and the top of the head.
@@ -12867,15 +12870,126 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     return RH.hypot(p.x - g.x, p.y - g.y) < g.r + RH.PLAYER_R * 0.8;
   };
 
-  // state: 0 in the air, 1 lying, 2 on its way home.
+  // ---- what a lump clings to ----
+  // Heights here are measured the way the lump hangs: up from the ground, or down from the slab (Plumb).
+  const high = (game, z, inv) => (inv ? game.plumb.ceil - z : z);
+  // The solids about a line, for asking after many spots on it.
+  P.gooNear = function (x0, y0, x1, y1) {
+    const a = Math.min(x0, x1) - 8, b = Math.min(y0, y1) - 8, c = Math.max(x0, x1) + 8, d = Math.max(y0, y1) + 8, out = [];
+    for (const list of [this.barriers(), this.deck || [], this.arena.shots || []]) for (const o of list) {
+      if (!o.dead && !(o.of && o.of.dead) && o.bbox[0] <= c && o.bbox[2] >= a && o.bbox[1] <= d && o.bbox[3] >= b) out.push(o);
+    }
+    return out;
+  };
+  // The height of what lies under (x, y) for something at height h. Inside something: its top.
+  P.gooTop = function (x, y, h, inv, near) {
+    const list = near || this.gooNear(x, y, x, y), C = inv ? this.plumb.ceil : 0;
+    let top = this.floorBelow(x, y), at = h, stuck = true;
+    const over = list.filter((o) => (o.circle ? RH.hypot(x - o.x, y - o.y) <= o.r : RH.pointInPts(x, y, o.pts)));
+    while (stuck) {
+      stuck = false;
+      for (const o of over) {
+        const lo = inv ? C - o.height : o.base > 0 ? o.base : -Infinity, hi = inv ? (o.base > 0 ? C - o.base : Infinity) : o.height;
+        if (hi === Infinity) continue;
+        if (lo <= at + 2 && hi > at + 2) { at = top = hi; stuck = true; } else if (hi <= at + 2 && hi > top) top = hi;
+      }
+    }
+    if (!inv) for (const r of this.roofs || []) { const t = RH.roofTop(r, x, y); if (t !== null && t <= at + 8 && t > top) top = t; }
+    return top;
+  };
+  // Out of whatever it has ended up in (a corner, a wall that moved).
+  P.gooFree = function (g) {
+    const inv = g.inv || 0, h = high(this, g.z, inv);
+    for (let k = 0; k < 4; k++) {
+      let hit = false;
+      for (const o of this.gooNear(g.x, g.y, g.x, g.y)) {
+        const z = high(this, h + 3, inv);
+        if (z < o.height && z > (o.base > 0 ? o.base : -Infinity) && RH.pushOut(g, 1.2, o)) hit = true;
+      }
+      if (!hit) return;
+    }
+  };
+  // The way over the surface from one spot to another: along the floor, up the side of what stands in between, over it
+  // and down again. Adds to pts [x, y, height, wall normal x, y]; gives the highest it had to climb.
+  P.gooTrace = function (pts, x0, y0, h, x1, y1, inv) {
+    const len = RH.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(len / 5)), near = this.gooNear(x0, y0, x1, y1);
+    const ux = (x1 - x0) / (len || 1), uy = (y1 - y0) / (len || 1);
+    let rise = 0;
+    for (let i = 1; i <= n; i++) {
+      const d = (len * i) / n, t = this.gooTop(x0 + ux * d, y0 + uy * d, h, inv, near);
+      if (t < -700) return Infinity;
+      if (Math.abs(t - h) > 7) {
+        // A side: find where it is, and go straight up or down it.
+        let a = (len * (i - 1)) / n, b = d;
+        for (let k = 0; k < 4; k++) { const m = (a + b) / 2; if (Math.abs(this.gooTop(x0 + ux * m, y0 + uy * m, h, inv, near) - h) > 7) b = m; else a = m; }
+        const up = t > h, q = up ? a : b, x = x0 + ux * q, y = y0 + uy * q;
+        let nx = up ? -ux : ux, ny = up ? -uy : uy;
+        const z = high(this, (h + t) / 2, inv), w = up ? this.raycast3(x, y, z, x + ux * 8, y + uy * 8, z) : this.raycast3(x, y, z, x - ux * 8, y - uy * 8, z);
+        if (w && (w.nx || w.ny)) { nx = w.nx; ny = w.ny; }
+        pts.push([x, y, h, nx, ny], [x, y, t, nx, ny]);
+        rise = Math.max(rise, t - h);
+      } else pts.push([x0 + ux * d, y0 + uy * d, t, 0, 0]);
+      h = t;
+    }
+    return rise;
+  };
+  // The way home for a lump: straight, or, with a wall in between, the way it flew and the way its goo has gone since.
+  P.gooRoute = function (g, home) {
+    const inv = g.inv || 0, h0 = high(this, g.z, inv), t0 = this.gooTop(g.x, g.y, h0, inv), wall = g.state === 3;
+    const start = () => [[g.x, g.y, h0, wall ? g.nx : 0, wall ? g.ny : 0], [g.x, g.y, t0 < -700 ? h0 : t0, wall ? g.nx : 0, wall ? g.ny : 0]];
+    let pts = start(), rise = this.gooTrace(pts, g.x, g.y, pts[1][2], home.x, home.y, inv);
+    if (rise > CLIMB && (home.gooWay || []).length) {
+      const q = start(), way = home.gooWay.slice(Math.max(0, (g.from || 0) - 1)).concat([[home.x, home.y]]);
+      let x = g.x, y = g.y, most = 0;
+      for (const [a, b] of way) { most = Math.max(most, this.gooTrace(q, x, y, q[q.length - 1][2], a, b, inv)); x = a; y = b; if (most === Infinity) break; }
+      if (most < rise) { pts = q; rise = most; }
+    }
+    // Nothing to crawl over (across the open edge of Plumb): straight through the air.
+    if (rise === Infinity) pts = [start()[0], [home.x, home.y, high(this, home.z, inv), 0, 0]];
+    let sum = 0;
+    pts[0][5] = 0;
+    for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; b[5] = sum += Math.sqrt((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 + (b[2] - a[2]) ** 2); }
+    g.way = pts; g.leg = 1;
+  };
+  P.gooCrawl = function (g, home, e) {
+    const W = g.way, inv = g.inv || 0, end = W[W.length - 1], s = e * end[5];
+    while (g.leg < W.length - 1 && W[g.leg][5] < s) g.leg++;
+    const a = W[g.leg - 1], b = W[g.leg], k = b[5] > a[5] ? RH.clamp((s - a[5]) / (b[5] - a[5]), 0, 1) : 1;
+    // Its goo has crept on since: the way bends after it.
+    const dx = (home.x - end[0]) * e, dy = (home.y - end[1]) * e, wall = Math.abs(b[2] - a[2]) > 7;
+    g.x = RH.lerp(a[0], b[0], k) + dx; g.y = RH.lerp(a[1], b[1], k) + dy;
+    let h = RH.lerp(a[2], b[2], k);
+    if (!wall && Math.abs(dx) + Math.abs(dy) > 3) { const t = this.gooTop(g.x, g.y, h, inv); if (Math.abs(t - h) < 12) h = t; }
+    h += (high(this, home.z, inv) - end[2]) * e * e;
+    g.z = high(this, h, inv);
+    g.nx = wall ? b[3] : 0; g.ny = wall ? b[4] : 0;
+  };
+  // Stuck to a wall: it holds on for a moment, then oozes down it, faster as it goes, until it meets the floor or
+  // runs out of wall.
+  P.gooCling = function (g, dt) {
+    const inv = g.inv || 0, h = high(this, g.z, inv), v = RH.clamp((g.t - 0.12 - (g.late || 0) * 0.3) * 260, 0, 60 + g.r * 4);
+    const w = this.raycast3(g.x, g.y, g.z, g.x - g.nx * 9, g.y - g.ny * 9, g.z);
+    if (!w || !(w.nx || w.ny)) { g.state = 0; g.vx = g.nx * 14; g.vy = g.ny * 14; g.vz = inv ? v : -v; g.nx = g.ny = 0; return; }
+    let t = this.gooTop(g.x, g.y, h, inv);
+    if (t > h + 5) { this.gooFree(g); t = Math.min(h, this.gooTop(g.x, g.y, h, inv)); }
+    const z = h - v * dt;
+    g.vz = inv ? v : -v;
+    g.z = high(this, Math.max(z, t), inv);
+    if (z <= t) this.gooLand(g);
+  };
+
+  // state: 0 in the air, 1 lying, 2 on its way home, 3 stuck to a wall and sliding down it.
   P.stepGoo = function (dt) {
     for (const p of this.players) {
       if (p.goo > 0 && p.alive) {
+        // Where it has been, for lumps that cannot get home in a straight line.
+        const way = p.gooWay || (p.gooWay = []), last = way[way.length - 1];
+        if (!last || RH.hypot(p.x - last[0], p.y - last[1]) > 30) way.push([p.x, p.y]);
         // (Its last value, not p.goo + dt: an online guest's clock comes in hops.)
         const was = p.gooWas > 0 ? p.gooWas : p.gooLen;
         if (was > GOO.HOME && p.goo <= GOO.HOME) {
           this.emit('gooback', { x: p.x, y: p.y, z: p.z, id: p.id, n: p.gooOut || 0 });
-          for (const g of this.goos || []) if (g.owner === p.id) { g.state = 2; g.sx = g.x; g.sy = g.y; g.sz = g.z; }
+          for (const g of this.goos || []) if (g.owner === p.id) { this.gooRoute(g, p); g.state = 2; }
         }
         if (was > GOO.RISE && p.goo <= GOO.RISE) this.emit('goorise', { x: p.x, y: p.y, z: p.z, id: p.id });
         p.gooWas = p.goo;
@@ -12900,7 +13014,8 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         // Home: the last to leave starts late, all of them are in before the rising begins.
         const k = RH.clamp((GOO.HOME - home.goo) / (GOO.HOME - GOO.RISE), 0, 1);
         const u = RH.clamp((k - g.late * 0.35) / 0.62, 0, 1), e = u * u * (2.4 - 1.4 * u);
-        g.x = RH.lerp(g.sx, home.x, e); g.y = RH.lerp(g.sy, home.y, e); g.z = RH.lerp(g.sz, home.z, e);
+        if (!g.way) this.gooRoute(g, home);
+        this.gooCrawl(g, home, e);
         if (u >= 1) {
           list.splice(i, 1);
           home.gooOut = Math.max(0, (home.gooOut || 0) - 1);
@@ -12911,6 +13026,15 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         // Down has changed where it lies or flies (Plumb): it comes off and falls the other way.
         // Lumps of somebody who holds on to the other plate stay there with them.
         if (this.plumb && !(home && home.grip) && this.upHere(g.x, g.y, g.inv) !== g.inv) { g.inv = 1 - g.inv; g.z += g.inv ? 4 : -4; g.state = 0; }
+        if (g.state === 3) this.gooCling(g, dt);
+        else if (g.state === 1 && (g.held = (g.held || 0) + dt) > 0.12) {
+          // What it lay on is gone (a crate shot to bits, a wall that moved): it drops.
+          g.held = 0;
+          const h = high(this, g.z, g.inv);
+          let t = this.gooTop(g.x, g.y, h, g.inv);
+          if (t > h + 5) { this.gooFree(g); t = this.gooTop(g.x, g.y, h, g.inv); }
+          if (t > h - 5) g.z = high(this, t, g.inv); else { g.state = 0; g.vx = g.vy = g.vz = 0; }
+        }
         if (g.state === 0 && !this.gooFly(g, dt)) {
           list.splice(i, 1);
           if (home) home.gooOut = Math.max(0, (home.gooOut || 0) - 1);
@@ -12921,7 +13045,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       if (g.tick > 0) continue;
       for (const p of this.players) {
         if (!this.gooTouches(g, p)) continue;
-        if (g.state === 1 && !this.clear3(g.x, g.y, g.z + (g.inv ? -6 : 6), p.x, p.y, p.z + (p.inv ? -10 : 10))) continue;
+        if ((g.state === 1 || g.state === 3) && !this.clear3(g.x, g.y, g.z + (g.inv ? -6 : 6), p.x, p.y, p.z + (p.inv ? -10 : 10))) continue;
         const wet = g.state === 0;
         const by = g.owner >= 0 ? g.owner : -1 - g.owner;
         g.tick = TICK;
@@ -12939,7 +13063,16 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   // False once it is gone for good: over the edge of Plumb there is nothing to land on.
   P.gooFly = function (g, dt) {
     g.vz -= (g.inv ? -G : G) * dt;
-    const x2 = g.x + g.vx * dt, y2 = g.y + g.vy * dt, z2 = g.z + g.vz * dt;
+    let x2 = g.x + g.vx * dt, y2 = g.y + g.vy * dt, z2 = g.z + g.vz * dt;
+    // A machine: it slides off that.
+    const m = this.vehicleRay && this.vehicles && this.vehicles.length ? this.vehicleRay(g.x, g.y, g.z, x2, y2, z2, -1, 0) : null;
+    if (m && m.t > 0) {
+      const l = RH.hypot(g.x - m.v.x, g.y - m.v.y) || 1;
+      if (!g.slid) this.emit('gooslap', { x: g.x, y: g.y, z: g.z, nx: 0, ny: 0, r: g.r, veh: true });
+      g.slid = true;
+      g.vx = ((g.x - m.v.x) / l) * 110; g.vy = ((g.y - m.v.y) / l) * 110; g.vz = 0;
+      x2 = g.x + g.vx * dt; y2 = g.y + g.vy * dt; z2 = g.z;
+    }
     const h = this.raycast3(g.x, g.y, g.z, x2, y2, z2);
     if (!h) { g.x = x2; g.y = y2; g.z = z2;
       if (this.plumb) return g.z > -700 && g.z < this.plumb.ceil + 700;
@@ -12948,18 +13081,25 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     }
     g.x += (x2 - g.x) * h.t; g.y += (y2 - g.y) * h.t; g.z += (z2 - g.z) * h.t;
     if (h.nx || h.ny) {
-      // A wall: it slaps against it and slides down.
-      const d = g.vx * h.nx + g.vy * h.ny;
-      g.vx = (g.vx - 2 * d * h.nx) * 0.14; g.vy = (g.vy - 2 * d * h.ny) * 0.14; g.vz *= 0.3;
-      g.x += h.nx * 3; g.y += h.ny * 3;
-      this.emit('gooslap', { x: g.x, y: g.y, z: g.z, nx: h.nx, ny: h.ny, r: g.r });
+      // A wall: it slaps against it, sticks, and slides down.
+      g.x += h.nx * 1.5; g.y += h.ny * 1.5;
+      this.gooFree(g);
+      // (Past the edge of Plumb there is nothing to slide down to: there it falls on.)
+      if (this.plumb && high(this, g.z, g.inv) < 0) { g.vx = h.nx * 20; g.vy = h.ny * 20; return true; }
+      g.nx = h.nx; g.ny = h.ny; g.vx = g.vy = g.vz = 0; g.state = 3; g.t = g.owner >= 0 ? 0 : g.t;
+      this.emit('gooslap', { x: g.x, y: g.y, z: g.z, nx: h.nx, ny: h.ny, r: g.r, up: g.inv || 0 });
     } else if (g.inv ? !h.under : h.under) { g.vz = g.inv ? 20 : -20; g.z += g.inv ? 3 : -3; } else this.gooLand(g);
     return true;
   };
   P.gooLand = function (g) {
     const q = { x: g.x, y: g.y };
-    RH.pitPush(this.arena.turntable, q, this.turntable.angle);
+    // (On the edge of the pit it is put to one side; at the bottom of it, it lies where it fell.)
+    if (g.z > -20) RH.pitPush(this.arena.turntable, q, this.turntable.angle);
     g.x = q.x; g.y = q.y;
+    this.gooFree(g);
+    const h = high(this, g.z, g.inv), t = this.gooTop(g.x, g.y, h + 1, g.inv);
+    if (t > -700 && t < h + 20) g.z = high(this, t, g.inv);
+    g.nx = g.ny = 0;
     g.vx = g.vy = g.vz = 0;
     g.state = 1;
     this.emit('gooland', { x: g.x, y: g.y, z: g.z, r: g.r, id: g.owner, up: g.inv || 0 });
@@ -12971,23 +13111,25 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     turn.call(this, da);
     const def = this.arena.turntable, c = Math.cos(da), s = Math.sin(da);
     for (const g of this.goos || []) {
-      if (g.state !== 1 || RH.hypot(g.x, g.y) > def.radius + 4 || !RH.onDeck(def, g.x, g.y, this.turntable.angle, 0)) continue;
+      if ((g.state !== 1 && g.state !== 3) || RH.hypot(g.x, g.y) > def.radius + 4 || !RH.onDeck(def, g.x, g.y, this.turntable.angle, 0)) continue;
       const x = g.x * c - g.y * s;
       g.y = g.x * s + g.y * c; g.x = x;
+      const nx = g.nx * c - g.ny * s;
+      g.ny = g.nx * s + g.ny * c; g.nx = nx;
     }
   };
 
   // On the wire: whole units will do, the view evens out the way between two snapshots.
   const r1 = (v) => Math.round(v * 10) / 10;
   P.gooPack = function () {
-    return (this.goos || []).map((g) => [g.id, g.owner, r1(g.x), r1(g.y), r1(g.z), r1(g.r), g.state, r1(g.vx), r1(g.vy), r1(g.vz), r1(g.t), g.inv || 0]);
+    return (this.goos || []).map((g) => [g.id, g.owner, r1(g.x), r1(g.y), r1(g.z), r1(g.r), g.state, r1(g.vx), r1(g.vy), r1(g.vz), r1(g.t), g.inv || 0, Math.round((g.nx || 0) * 100) / 100, Math.round((g.ny || 0) * 100) / 100]);
   };
   P.gooUnpack = function (list) {
     const was = new Map();
     for (const g of this.goos || []) was.set(g.id, g);
     this.goos = list.map((a) => {
       const g = was.get(a[0]) || { id: a[0] };
-      g.owner = a[1]; g.x = a[2]; g.y = a[3]; g.z = a[4]; g.r = a[5]; g.state = a[6]; g.vx = a[7]; g.vy = a[8]; g.vz = a[9]; g.t = a[10]; g.inv = a[11] || 0;
+      g.owner = a[1]; g.x = a[2]; g.y = a[3]; g.z = a[4]; g.r = a[5]; g.state = a[6]; g.vx = a[7]; g.vy = a[8]; g.vz = a[9]; g.t = a[10]; g.inv = a[11] || 0; g.nx = a[12] || 0; g.ny = a[13] || 0;
       return g;
     });
   };
@@ -44515,7 +44657,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
     const pos = new Float32Array(count * 3), col = new Float32Array(count * 3), size = new Float32Array(count), alpha = new Float32Array(count), rot = new Float32Array(count);
     const vel = new Float32Array(count * 3);
     // One lasting record per slot, and which slots are in the air (a burst fills hundreds at once: no garbage).
-    const info = Array.from({ length: count }, () => ({ t: 0, life: 1, s0: 0, s1: 0, a: 1, g: 0, drag: 0, floor: false, soft: false, spin: 0 })), live = new Uint8Array(count);
+    const info = Array.from({ length: count }, () => ({ t: 0, life: 1, s0: 0, s1: 0, a: 1, g: 0, drag: 0, floor: false, at: 0, stick: false, soft: false, spin: 0 })), live = new Uint8Array(count);
     // Whether the buffers may differ from what the card has. With nothing in the air they are left alone.
     let stale = true;
     const geo = new THREE.BufferGeometry();
@@ -44545,7 +44687,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
         rot[i] = Math.random() * TAU;
         const p = info[i];
         p.t = 0; p.life = o.life; p.s0 = o.size; p.s1 = o.end === undefined ? o.size : o.end; p.a = o.alpha === undefined ? 1 : o.alpha;
-        p.g = o.gravity || 0; p.drag = o.drag || 0; p.floor = !!o.floor; p.soft = !!o.soft; p.spin = o.soft ? (Math.random() - 0.5) * 1.2 : 0;
+        p.g = o.gravity || 0; p.drag = o.drag || 0; p.floor = !!o.floor || o.floor === 0; p.at = typeof o.floor === 'number' ? o.floor : 0; p.stick = !!o.stick; p.soft = !!o.soft; p.spin = o.soft ? (Math.random() - 0.5) * 1.2 : 0;
         live[i] = 1; stale = true;
       },
       update(dt) {
@@ -44562,7 +44704,9 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
           vel[i * 3] *= d; vel[i * 3 + 2] *= d;
           vel[i * 3 + 1] = vel[i * 3 + 1] * d - p.g * dt;
           pos[i * 3] += vel[i * 3] * dt; pos[i * 3 + 1] += vel[i * 3 + 1] * dt; pos[i * 3 + 2] += vel[i * 3 + 2] * dt;
-          if (p.floor && pos[i * 3 + 1] < 0.02) { pos[i * 3 + 1] = 0.02; vel[i * 3 + 1] *= -0.3; vel[i * 3] *= 0.6; vel[i * 3 + 2] *= 0.6; }
+          // (stick: what lands stays where it lands.)
+          if (p.floor && p.stick && pos[i * 3 + 1] < p.at + 0.02) { pos[i * 3 + 1] = p.at + 0.02; vel[i * 3] = vel[i * 3 + 1] = vel[i * 3 + 2] = 0; }
+          else if (p.floor && pos[i * 3 + 1] < p.at + 0.02) { pos[i * 3 + 1] = p.at + 0.02; vel[i * 3 + 1] *= -0.3; vel[i * 3] *= 0.6; vel[i * 3 + 2] *= 0.6; }
           // Smoke grows fast then slows, swells in and thins away; sparks just fade.
           if (p.soft) {
             size[i] = p.s0 + (p.s1 - p.s0) * (1 - (1 - k) * (1 - k));
@@ -58228,21 +58372,79 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   const HUE = [GREEN, GREEN, BRIGHT, 0x00c42a];
   const hue = () => HUE[Math.floor(Math.random() * HUE.length)];
   // n drops from a point, thrown about at speed v and along (dx, dy, dz) at speed k. Metres.
-  function spray(fx, x, y, z, n, v, dx, dy, dz, k, big) {
+  // at: the height of what lies under it, where the drops stick.
+  function spray(fx, x, y, z, n, v, dx, dy, dz, k, big, at) {
     for (let i = 0; i < n; i++) {
       const a = Math.random() * TAU, u = rnd(-0.4, 1), s = v * rnd(0.3, 1), f = (k || 0) * rnd(0.4, 1.1), h = Math.sqrt(Math.max(0, 1 - u * u));
-      fx.smoke.add(x, y, z, Math.cos(a) * h * s + (dx || 0) * f, u * s + (dy || 0) * f, Math.sin(a) * h * s + (dz || 0) * f, { color: hue(), size: rnd(0.035, 0.085) * (big || 1), end: 0.025, life: rnd(0.5, 1), alpha: 1, gravity: 9, drag: 0.4, floor: true });
+      fx.smoke.add(x, y, z, Math.cos(a) * h * s + (dx || 0) * f, u * s + (dy || 0) * f, Math.sin(a) * h * s + (dz || 0) * f, { color: hue(), size: rnd(0.035, 0.085) * (big || 1), end: 0.025, life: rnd(0.5, 1), alpha: 1, gravity: 9, drag: 0.4, floor: at === undefined ? true : at, stick: true });
     }
   }
-  function splat(fx, x, y, z, nx, ny, nz, size) {
-    fx.decal(x, y, z, nx, ny, nz, size, false, 0x15b834, 0.85);
-    for (let i = 0; i < 4; i++) {
-      // Smaller ones round about it, on the same surface.
-      const a = Math.random() * TAU, r = size * rnd(0.45, 0.85), c = Math.cos(a) * r, s = Math.sin(a) * r;
-      const flat = Math.abs(ny) > 0.5, l = Math.hypot(nx, nz) || 1;
-      fx.decal(x + (flat ? c : (-nz / l) * c), y + (flat ? 0 : s), z + (flat ? s : (nx / l) * c), nx, ny, nz, size * rnd(0.14, 0.32), false, 0x22d445, 0.85);
-    }
+  // ---------- what the slime lies on ----------
+  // The ground about a spot, felt out with rays: in every direction how far off the nearest wall is, where the ground
+  // ends, how deep it goes there and how it rises and falls on the way. "Ground" is whatever it sticks to: a floor, a
+  // roof or a wall. bend() then lays a shape over it: against a wall it is pressed flat and creeps up, over an edge it
+  // folds and hangs down the side. All in metres.
+  const NEAR = 4; // rings of feelers
+  function basis(n) {
+    // Two directions along the ground (u, v) for its normal n; on a wall v points down.
+    let v;
+    if (Math.abs(n[1]) > 0.75) { const l = Math.hypot(n[1], n[2]) || 1; v = [0, -n[2] / l, n[1] / l]; }
+    else { const l = Math.sqrt(1 - n[1] * n[1]) || 1; v = [(n[0] * n[1]) / l, (n[1] * n[1] - 1) / l, (n[2] * n[1]) / l]; }
+    return { n, v, u: [n[1] * v[2] - n[2] * v[1], n[2] * v[0] - n[0] * v[2], n[0] * v[1] - n[1] * v[0]] };
   }
+  function feel(F, ray, o, B, R, lift, deep, dirs) {
+    if (!F || F.dirs !== dirs) F = { dirs, wall: new Float32Array(dirs), edge: new Float32Array(dirs), drop: new Float32Array(dirs), g: new Float32Array(dirs * (NEAR + 1)) };
+    const { n, u, v } = B, dn = [-n[0], -n[1], -n[2]], d = [0, 0, 0], q = [0, 0, 0];
+    F.R = R;
+    const depth = (r) => {
+      for (let i = 0; i < 3; i++) q[i] = o[i] + n[i] * lift + d[i] * r;
+      const h = ray(q, dn, lift + deep);
+      return h === null ? -deep : lift - h;
+    };
+    for (let j = 0; j < dirs; j++) {
+      const a = (j / dirs) * TAU, c = Math.cos(a), s = Math.sin(a), G = j * (NEAR + 1);
+      for (let i = 0; i < 3; i++) { d[i] = u[i] * c + v[i] * s; q[i] = o[i] + n[i] * lift; }
+      const w = ray(q, d, R), far = w === null ? R : Math.max(0.03, w);
+      // (As one over the distance: that runs straight along a straight wall.)
+      F.wall[j] = w === null ? 0 : 1 / far;
+      F.edge[j] = 0; F.drop[j] = deep; F.g[G] = 0;
+      let last = 0, was = 0;
+      for (let k = 1; k <= NEAR; k++) {
+        const r = Math.min((R * k) / NEAR, far - 0.01), g = F.edge[j] || r <= was ? last : depth(r);
+        if (!F.edge[j] && last - g > 0.09 + (r - was) * 0.7) {
+          let lo = was, hi = r, low = g;
+          for (let i = 0; i < 6; i++) { const m = (lo + hi) / 2, t = depth(m); if (last - t > 0.09 + (m - was) * 0.7) { hi = m; low = t; } else lo = m; }
+          F.edge[j] = 1 / Math.max(0.02, lo); F.drop[j] = last - low;
+        } else if (!F.edge[j]) last = g;
+        was = Math.max(was, r);
+        F.g[G + k] = last;
+      }
+    }
+    return F;
+  }
+  // Where a point r out in direction a and h above the ground ends up: [r, h]. foot, H: how far out and how high the
+  // whole shape goes; creep: how far it climbs a wall; pull: whether a wall just out of reach draws it over.
+  function bend(F, a, r, h, foot, H, creep, pull, out) {
+    const t = ((a / TAU) % 1 + 1) % 1 * F.dirs, j = Math.floor(t) % F.dirs, i = (j + 1) % F.dirs, k = t - Math.floor(t);
+    const wall = lerp(F.wall[j], F.wall[i], k), lim = wall > 1e-3 ? Math.max(0.01, 1 / wall - 0.008) : 1e9;
+    if (pull && lim > foot && lim < foot * 1.5) { const low = 1 - clamp(h / H, 0, 1), near = ease((1.5 - lim / foot) / 0.3); r *= 1 + (lim / foot - 1) * near * low; h += H * 0.3 * near * low * ease((r / lim - 0.75) * 4); }
+    if (r > lim) { h += (r - lim) * creep; r = lim; }
+    // (Where only one of the two directions meets an edge, its corner lies in between.)
+    const e0 = F.edge[j], e1 = F.edge[i], edge = e0 && e1 ? lerp(e0, e1, k) : (e0 || e1) && (e0 ? 1 - k : k) > 0.5 ? e0 || e1 : 0, lip = edge > 1e-3 ? 1 / edge : 1e9;
+    const x = (Math.min(r, lip, F.R) / F.R) * NEAR, m = Math.min(NEAR - 1, Math.floor(x)), y = x - m, S = NEAR + 1;
+    const g = lerp(lerp(F.g[j * S + m], F.g[j * S + m + 1], y), lerp(F.g[i * S + m], F.g[i * S + m + 1], y), k);
+    if (r > lip) {
+      const over = r - lip, turn = ease(over / (foot * 0.3 + 0.01)) * Math.PI / 2, drop = e0 && e1 ? lerp(F.drop[j], F.drop[i], k) : e0 ? F.drop[j] : F.drop[i], thick = Math.min(h, 0.16);
+      const hang = Math.min(over * Math.sin(turn), drop);
+      // What reaches the ground below spreads out on it.
+      out[0] = lip + 0.012 * (turn / 1.571) + thick * Math.sin(turn) * 0.8 + over * Math.cos(turn) + Math.max(0, over - drop) * 0.7;
+      out[1] = g - hang + h * Math.cos(turn) + (h - thick) * Math.sin(turn) * 0.6 + 0.004;
+      // Something with a body to it keeps that up and leans out over the edge; its foot is what hangs down.
+      if (F.body) { const up = ease(h / (H * 0.55)); out[0] = lerp(out[0], r, up); out[1] = lerp(out[1], h + g, up); }
+    } else { out[0] = r; out[1] = h + g; }
+    return out;
+  }
+
   function shotFx(fx, m, dir, p, dim) {
     fx.light(m.x, m.y, m.z, 0x3cff5a, 26, 0.16);
     fx.sprite(m.x, m.y, m.z, 0x58ff70, 0.24, 0.6, 0.1, 0.8, false, p);
@@ -58266,6 +58468,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
     out[0] = lerp(a[1], b[1], k); out[1] = Math.max(0, h(2)); out[2] = Math.max(0, h(3));
     return out;
   };
+  const FLAT = basis([0, 1, 0]);
   const FALL = 0.5;  // the last seconds, in which the goo runs down off the person it has made
 
   class GooView {
@@ -58276,7 +58479,9 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
       this.spare = [];
       this.made = 0;
       this.v = new THREE.Vector3(); this.w = new THREE.Vector3();
-      this.o = [0, 0, 0]; this.q = [0, 0, 0];
+      this.o = [0, 0, 0]; this.q = [0, 0, 0]; this.b = [0, 0];
+      this.stains = [[], []]; this.nextStain = [0, 0];
+      this.ray = (o, d, len) => this.cast(o, d, len);
       // The person's outline and the dome's, row by row.
       this.rows = [];
       for (let i = 0; i <= ROWS; i++) {
@@ -58310,7 +58515,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
       const shade = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.kit.texture(RH.art.puff(false)), color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false }));
       shade.rotation.x = -Math.PI / 2; shade.position.y = 0.012;
       root.add(shade);
-      const f = { root, geo, skin, arms, eyes, sockets, mouth, shade, mind: mood(), on: false, dead: 0, t: 0, size: 1, jig: spring(15, 0.12), lx: spring(9, 0.35), lz: spring(9, 0.35), yaw: 0, hurt: 0, trail: 0, run: 0, back: false, risen: false };
+      const f = { root, geo, skin, arms, eyes, sockets, mouth, shade, mind: mood(), on: false, dead: 0, t: 0, size: 1, jig: spring(15, 0.12), lx: spring(9, 0.35), lz: spring(9, 0.35), yaw: 0, hurt: 0, trail: 0, run: 0, back: false, risen: false, y: 0, vy: 0, air: 0, feelT: 0, at: [1e9, 0, 0] };
       return (this.figs[id] = f);
     }
 
@@ -58318,23 +58523,129 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
     hides(id) { const f = this.figs[id]; return !!(f && f.on && !f.back); }
     show(id, yes) { const f = this.figs[id]; if (f) f.root.visible = f.on && yes; }
     clear() {
+      for (const l of this.stains) for (const q of l) RH.shelve(this.scene, q.m, false);
       for (const f of this.figs) if (f) this.end(f);
       for (const l of this.lumps.values()) this.drop(l);
       this.lumps.clear();
     }
     end(f) { f.on = false; f.dead = 0; f.back = false; RH.shelve(this.scene, f.root, false); }
-    warm() { for (let i = 0; i < 4; i++) this.figure(i); while (this.spare.length < 6) this.spare.push(this.lump()); }
+    warm() { for (let i = 0; i < 4; i++) this.figure(i); while (this.spare.length < 6) this.spare.push(this.lump()); this.stain(0); this.stain(1); this.nextStain = [0, 0]; }
     shelved() {
       const out = this.spare.map((l) => l.root).concat(this.spare.map((l) => l.arm));
       for (const l of this.lumps.values()) out.push(l.root, l.arm);
       for (const f of this.figs) if (f) out.push(f.root);
+      for (const l of this.stains) for (const q of l) out.push(q.m);
       return out;
+    }
+
+    // ---- the surfaces ----
+    // A ray in the metres things are drawn in (the right way up, also for what hangs head down): how far, or null.
+    // What it hit is in this.hit, its normal in this.hn.
+    cast(o, d, len) {
+      const g = this.game, M = RH.M, C = this.inv ? this.turner.C : 0, k = this.inv ? -1 : 1;
+      if (!g || !g.raycast3) return null;
+      const z = (y) => (this.inv ? C - y / M : y / M);
+      const h = g.raycast3(o[0] / M, (o[2] / M) * k, z(o[1]), (o[0] + d[0] * len) / M, ((o[2] + d[2] * len) / M) * k, z(o[1] + d[1] * len), null, this.near);
+      this.hit = h;
+      if (!h) return null;
+      const n = this.hn || (this.hn = [0, 1, 0]);
+      if (h.nx || h.ny) { n[0] = h.nx; n[1] = 0; n[2] = h.ny * k; }
+      else if (h.roof) { const r = h.roof, s = (r.h1 - r.h0) / (r.y1 - r.y0), l = Math.hypot(1, s), up = h.under ? -1 : 1; n[0] = 0; n[1] = up / l; n[2] = (-s * up) / l; }
+      else { n[0] = 0; n[1] = d[1] > 0 ? -1 : 1; n[2] = 0; }
+      return h.t * len;
+    }
+    // Feels out the ground about a spot, looking only at what is near it.
+    feel(F, o, B, R, lift, deep, dirs) {
+      const M = RH.M, r = R / M, x = o[0] / M, y = (o[2] / M) * (this.inv ? -1 : 1);
+      this.near = this.game.gooNear ? this.game.gooNear(x - r, y - r, x + r, y + r) : null;
+      F = feel(F, this.ray, o, B, R, lift, deep, dirs);
+      this.near = null;
+      return F;
+    }
+    // Drops, which stay where they come down.
+    drops(fx, x, y, z, n, v, dx, dy, dz, k, big) {
+      const h = this.cast([x, y + 0.03, z], [0, -1, 0], 6);
+      spray(fx, x, y, z, n, v, dx, dy, dz, k, big, h === null ? y - 9 : y + 0.03 - h);
+    }
+
+    // A mark that lies on what it is on: folded over edges and into corners. kind 0: a splash, with smaller ones round
+    // about it; 1: the soft wet trail.
+    stain(kind) {
+      const { THREE } = this, L = this.stains[kind], MOST = kind ? 56 : 30, at = this.nextStain[kind];
+      this.nextStain[kind] = (at + 1) % MOST;
+      if (L[at]) return L[at];
+      const N = kind ? 1 : 5, A = 20, K = 6, geo = new THREE.BufferGeometry(), idx = [], count = N * (K + 1) * A;
+      const uv = new Float32Array(count * 2), col = new Float32Array(count * 3), big = new THREE.Color(0x15b834), small = new THREE.Color(0x22d445);
+      for (let n = 0; n < N; n++) for (let k = 0; k <= K; k++) for (let a = 0; a < A; a++) {
+        const i = (n * (K + 1) + k) * A + a, b = n ? small : big;
+        col[i * 3] = b.r; col[i * 3 + 1] = b.g; col[i * 3 + 2] = b.b;
+        if (k < K) { const j = (n * (K + 1) + k) * A + ((a + 1) % A); idx.push(i, j, i + A, j, j + A, i + A); }
+      }
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      geo.setIndex(idx);
+      const maps = this.stainMaps || (this.stainMaps = [true, false].map((hard) => this.kit.texture(RH.art.puff(hard)))), map = maps[kind];
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      m.visible = false; m.frustumCulled = false;
+      return (L[at] = { m, N, A, K, t: 0, alpha: 1, look: 0, o: [0, 0, 0], n: [0, 1, 0], deck: null });
+    }
+    // On the surface at (x, y, z) that faces (nx, ny, nz).
+    splat(x, y, z, nx, ny, nz, size, kind) {
+      const dn = [-nx, -ny, -nz], lift = 0.12, h = this.cast([x + nx * lift, y + ny * lift, z + nz * lift], dn, 0.7);
+      if (h === null) return;
+      const n = this.hn.slice(), o = [x + nx * (lift - h), y + ny * (lift - h), z + nz * (lift - h)], B = basis(n), q = this.stain(kind ? 1 : 0), M = RH.M;
+      const R = size * 0.5, F = (this.field = this.feel(this.field, o, B, R * 1.5, 0.1, Math.max(0.2, R), 20));
+      const p = q.m.geometry.attributes.position.array, uv = q.m.geometry.attributes.uv.array, b = this.b, spin = Math.random() * TAU;
+      for (let c = 0, i = 0; c < q.N; c++) {
+        // The small ones keep to their side of any edge or corner.
+        const da = Math.random() * TAU, dj = Math.round((da / TAU) * F.dirs) % F.dirs, r = c ? size * rnd(0.07, 0.16) : R, room = 1 / Math.max(F.wall[dj], F.edge[dj], 1e-3) - r;
+        const away = c ? Math.min(size * rnd(0.45, 0.72), room) : 0, cx = Math.cos(da) * away, cy = Math.sin(da) * away, k = away < 0 ? 0 : r;
+        for (let j = 0; j <= q.K; j++) for (let a = 0; a < q.A; a++, i++) {
+          const w = (a / q.A) * TAU;
+          let s = (k * j) / q.K;
+          if (!c) {
+            // A ring of its points right on the edge or in the corner, so that the fold is sharp.
+            const f = Math.round((w / TAU) * F.dirs) % F.dirs, e = 1 / Math.max(F.wall[f], F.edge[f], 1e-3);
+            if (e < R && j && j < q.K && j === clamp(Math.round((e / R) * q.K), 1, q.K - 1)) s = F.edge[f] >= F.wall[f] ? e : e - 0.008;
+          }
+          const lx = cx + Math.cos(w) * s, ly = cy + Math.sin(w) * s, ro = Math.hypot(lx, ly);
+          bend(F, Math.atan2(ly, lx), ro, 0.016 + c * 0.0006, 0.03, 1, 1, false, b);
+          const e = ro > 1e-5 ? b[0] / ro : 1, ux = lx * e, uy = ly * e;
+          for (let g = 0; g < 3; g++) p[i * 3 + g] = o[g] + B.u[g] * ux + B.v[g] * uy + n[g] * b[1];
+          uv[i * 2] = 0.5 + (k ? (s / k) * 0.5 : 0) * Math.cos(w + spin); uv[i * 2 + 1] = 0.5 + (k ? (s / k) * 0.5 : 0) * Math.sin(w + spin);
+        }
+      }
+      q.m.geometry.attributes.position.needsUpdate = q.m.geometry.attributes.uv.needsUpdate = true;
+      const T = this.game.arena.turntable, on = T && !this.inv && Math.abs(o[1]) < 2.4 && RH.hypot(o[0], o[2]) < T.radius * M && RH.onDeck(T, o[0] / M, o[2] / M, this.game.turntable.angle, 0);
+      q.t = 0; q.look = rnd(0.2, 0.5); q.alpha = kind ? 0.4 : 0.85; q.o = o; q.n = n; q.inv = this.inv; q.deck = on ? this.game.turntable.angle : null;
+      q.m.material.opacity = q.alpha; q.m.rotation.y = 0;
+      RH.shelve(this.turner ? this.hang(this.inv) : this.scene, q.m, true);
+    }
+    // They dry up, ride round on the turntable, and go with what they were on.
+    fade(game, dt) {
+      const at = this.inv;
+      for (const L of this.stains) for (const q of L) {
+        if (!q.m.visible) continue;
+        q.t += dt; q.look -= dt;
+        if (q.deck !== null) {
+          // (The table's angle starts over every half turn.)
+          const a = game.turntable.angle, d = a - q.deck;
+          q.m.rotation.y -= d - Math.PI * Math.round(d / Math.PI); q.deck = a;
+        }
+        else if (q.look <= 0) {
+          q.look = 0.4; this.inv = q.inv;
+          if (q.t < 15.6 && this.cast([q.o[0] + q.n[0] * 0.05, q.o[1] + q.n[1] * 0.05, q.o[2] + q.n[2] * 0.05], [-q.n[0], -q.n[1], -q.n[2]], 0.12) === null) q.t = 15.6;
+        }
+        if (q.t >= 16) RH.shelve(this.scene, q.m, false); else q.m.material.opacity = q.alpha * Math.min(1, (16 - q.t) / 4);
+      }
+      this.inv = at;
     }
 
     // turner: how the view puts a body head down (Plumb), or null; stands: what each figure hangs in there.
     update(game, fighters, dt, turner, stands) {
       if (this.game !== game) { this.clear(); this.game = game; }
-      this.turner = turner;
+      this.turner = turner; this.inv = 0;
+      this.fade(game, dt);
       for (const e of game.events) this.event(e, game);
       for (let id = 0; id < fighters.length; id++) {
         const p = game.players[id];
@@ -58344,7 +58655,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
           f = this.figure(id);
           if (!f.on || f.dead) {
             f.on = true; f.dead = 0; f.size = 1; f.risen = false; f.yaw = p.aim; f.run = 0; f.hurt = 0;
-            f.jig.x = f.lx.x = f.lz.x = f.lx.v = f.lz.v = 0; f.jig.v = 2;
+            f.jig.x = f.lx.x = f.lz.x = f.lx.v = f.lz.v = 0; f.jig.v = 2; f.y = NaN; f.air = 0; f.at[0] = 1e9;
             RH.shelve(this.scene, f.root, true);
           }
           f.p = p;
@@ -58353,7 +58664,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
           this.pose(f, turner ? turner.body(p) : p, game, dt);
           this.turn(0);
         } else if (f && f.on) {
-          if (!p.alive && f.dead) this.dying(f, dt);
+          if (!p.alive && f.dead) { this.inv = f.inv; this.dying(f, dt); this.inv = 0; }
           else this.end(f);
         }
       }
@@ -58371,13 +58682,14 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
       if (!/^goo|^groen/.test(e.type)) return;
       const f = this.figs[e.id], who = game.players[e.id];
       // Head down it is worked out the right way up, and the effects turn it over.
-      const over = game.plumb && e.type !== 'groensplat' && (e.type === 'gooland' || e.type === 'gooburn' || !who ? e.up : who.inv) ? 1 : 0;
+      const over = game.plumb && e.type !== 'groensplat' && (e.type === 'gooland' || e.type === 'gooburn' || e.type === 'gooslap' || !who ? e.up : who.inv) ? 1 : 0;
       if (over) { this.turn(1); e = Object.assign({}, e, { y: -e.y, z: game.plumb.ceil - e.z, dy: -(e.dy || 0), ny: -(e.ny || 0), up: 0 }); }
       this.splash(e, f, this.fx);
       if (over) this.turn(0);
     }
     // The effects as they are for a body head down, or as ever.
     turn(on) {
+      this.inv = on && this.turner ? 1 : 0;
       if (!this.fx0) this.fx0 = this.fx;
       this.fx = on && this.turner ? this.fxT || (this.fxT = RH.fxTurned(this.fx0, this.turner.C * RH.M)) : this.fx0;
     }
@@ -58385,40 +58697,40 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
     splash(e, f, fx) {
       const M = RH.M, x = (e.x || 0) * M, y = (e.z || 0) * M, z = (e.y || 0) * M;
       if (e.type === 'goo') {
-        for (let i = 0; i < 5; i++) spray(fx, x, y + 0.25 + i * 0.3, z, 9, 2.2, e.dx, 0.2, e.dy, 1.6);
+        for (let i = 0; i < 5; i++) this.drops(fx, x, y + 0.25 + i * 0.3, z, 9, 2.2, e.dx, 0.2, e.dy, 1.6);
         fx.light(x, y + 0.9, z, 0x40ff60, 34, 0.3);
         fx.wave(x, y + 0.9, z, 1.3, 0.24, null, 0x5cff70);
       } else if (e.type === 'goosplat') {
-        spray(fx, x, y, z, 10 + 6 * (e.n || 0), 2.4, e.dx, 0.5, e.dy, 2.2, 1.1);
+        this.drops(fx, x, y, z, 10 + 6 * (e.n || 0), 2.4, e.dx, 0.5, e.dy, 2.2, 1.1);
         if (f) { f.jig.v += 5; f.hurt = 1; f.lx.v += rnd(-1, 1); }
       } else if (e.type === 'gooland') {
-        spray(fx, x, y + 0.05, z, 7, 1.6, 0, 0.6, 0, 1, 0.8);
-        splat(fx, x, y, z, 0, 1, 0, (e.r || 12) * M * 1.9);
+        this.drops(fx, x, y + 0.05, z, 7, 1.6, 0, 0.6, 0, 1, 0.8);
+        this.splat(x, y, z, 0, 1, 0, (e.r || 12) * M * 1.9);
       } else if (e.type === 'gooslap') {
-        spray(fx, x, y, z, 6, 1.2, e.nx, 0.2, e.ny, 1.2, 0.8);
-        splat(fx, x, y, z, e.nx, 0, e.ny, 0.4);
+        this.drops(fx, x, y, z, 6, 1.2, e.nx, 0.2, e.ny, 1.2, 0.8);
+        if (!e.veh) this.splat(x, y, z, e.nx, 0, e.ny, 0.4);
       } else if (e.type === 'goojoin') {
         // One swallowed: it gulps.
-        spray(fx, x, y + 0.2, z, 8, 1.5, 0, 1, 0, 1.4, 0.8);
+        this.drops(fx, x, y + 0.2, z, 8, 1.5, 0, 1, 0, 1.4, 0.8);
         if (f) { f.jig.v += 3.6; f.size += 0.04; }
       } else if (e.type === 'goorise') {
-        for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU; spray(fx, x + Math.cos(a) * 0.35, y + 0.05, z + Math.sin(a) * 0.35, 1, 0.3, -Math.cos(a), 1.7, -Math.sin(a), 2, 0.9); }
+        for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU; this.drops(fx, x + Math.cos(a) * 0.35, y + 0.05, z + Math.sin(a) * 0.35, 1, 0.3, -Math.cos(a), 1.7, -Math.sin(a), 2, 0.9); }
         fx.light(x, y + 0.5, z, 0x40ff60, 22, 0.8);
       } else if (e.type === 'gooend') {
-        spray(fx, x, y + 0.06, z, 22, 2.2, 0, 0.3, 0, 1);
-        splat(fx, x, y, z, 0, 1, 0, 0.85);
+        this.drops(fx, x, y + 0.06, z, 22, 2.2, 0, 0.3, 0, 1);
+        this.splat(x, y, z, 0, 1, 0, 0.85);
         fx.wave(x, y + 0.1, z, 1.1, 0.25, null, 0x5cff70);
       } else if (e.type === 'goodie') {
-        spray(fx, x, y + 0.2, z, 46, 4.2, 0, 1, 0, 1.6, 1.4);
-        splat(fx, x, y, z, 0, 1, 0, 1.5);
+        this.drops(fx, x, y + 0.2, z, 46, 4.2, 0, 1, 0, 1.6, 1.4);
+        this.splat(x, y, z, 0, 1, 0, 1.5);
         if (f && f.on) f.dead = 0.001;
       } else if (e.type === 'gooburn') {
-        spray(fx, x, y + 0.05, z, e.wet ? 14 : 4, e.wet ? 2 : 0.9, 0, 1, 0, 0.8, 0.8);
+        this.drops(fx, x, y + 0.05, z, e.wet ? 14 : 4, e.wet ? 2 : 0.9, 0, 1, 0, 0.8, 0.8);
         for (let i = 0; i < 4; i++) fx.smoke.add(x + rnd(-0.15, 0.15), y + 0.1, z + rnd(-0.15, 0.15), rnd(-0.1, 0.1), rnd(0.4, 0.9), rnd(-0.1, 0.1), { color: 0x9adf7a, size: 0.08, end: 0.34, life: rnd(0.5, 0.9), alpha: 0.35, drag: 1.5, soft: true });
       } else if (e.type === 'groensplat') {
-        spray(fx, x, y, z, e.body ? 20 : 26, 3, -(e.dx || 0), 0.4, -(e.dy || 0), 1.4);
+        this.drops(fx, x, y, z, e.body ? 20 : 26, 3, -(e.dx || 0), 0.4, -(e.dy || 0), 1.4);
         fx.light(x, y, z, 0x40ff60, 16, 0.14);
-        if (!e.body) splat(fx, x, y, z, e.up || e.under ? 0 : e.nx, e.up ? 1 : e.under ? -1 : 0, e.up || e.under ? 0 : e.ny, 0.6);
+        if (!e.body) this.splat(x, y, z, e.up || e.under ? 0 : e.nx, e.up ? 1 : e.under ? -1 : 0, e.up || e.under ? 0 : e.ny, 0.6);
       }
     }
 
@@ -58451,7 +58763,16 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
         y = F.cut - 0.05 * Math.max(0, Math.sin(6 * a + 1)) - 0.02 * over;
         x = s * m[1] * bead; z = c * m[2] * bead;
       }
-      out[0] = x; out[1] = Math.max(0.004, y * F.flat); out[2] = z;
+      y = Math.max(0.004, y * F.flat);
+      if (F.field) {
+        // Laid over what is really there; the body comes after the foot when that goes up or down a step.
+        const r = Math.hypot(x, z), b = bend(F.field, F.yaw - Math.atan2(x, z), r, y, F.foot, F.H * F.flat, 0.55, F.stick > 0.5, this.b), k = r > 1e-5 ? b[0] / r : 1;
+        // (What stands up again lets go of the ground, but still keeps out of the wall.)
+        const s = F.stick * (1 - up * Math.min(1, t * 6));
+        x *= lerp(Math.min(1, k), k, s); z *= lerp(Math.min(1, k), k, s);
+        y = lerp(y, b[1], s) - F.sink * (1 - bh) * (1 - T);
+      }
+      out[0] = x; out[1] = y; out[2] = z;
       return out;
     }
 
@@ -58464,7 +58785,22 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
       // Smaller for every lump that is out, and back to full size as they come home.
       f.size += (1 - 0.034 * (p.gooOut || 0) - f.size) * (1 - Math.exp(-dt * 9));
       f.yaw += RH.wrapAngle(p.aim - f.yaw) * (1 - Math.exp(-dt * 10));
-      f.root.position.set(p.x * M, p.z * M, p.y * M);
+      const px = p.x * M, py = p.z * M, pz = p.y * M;
+      // In the air it is drawn out by its fall; when it comes down it splashes flat.
+      if (!(Math.abs(f.y - py) < 1.2)) { f.y = py; f.vy = 0; }
+      f.air += ((p.ground || p.swim ? 0 : 1) - f.air) * (1 - Math.exp(-dt * (p.ground ? 22 : 9)));
+      if (!p.ground) { f.y = py; f.vy = Math.min(0, (p.vz || 0) * M); }
+      else {
+        if (f.vy < -1.5) { const hard = clamp(-f.vy / 7, 0.2, 1); f.jig.v -= 7 * hard; this.drops(this.fx, px, py + 0.05, pz, Math.round(18 * hard), 2.4, 0, 0.5, 0, 1, 0.9); this.splat(px, py, pz, 0, 1, 0, 0.8 + 0.5 * hard); }
+        f.vy = 0; f.y += (py - f.y) * (1 - Math.exp(-dt * 16));
+      }
+      f.root.position.set(px, f.y, pz);
+      f.inv = this.inv;
+      f.feelT -= dt;
+      if (f.feelT <= 0 || Math.abs(f.at[0] - px) + Math.abs(f.at[1] - py) + Math.abs(f.at[2] - pz) > 0.012) {
+        f.feelT = 0.12; f.at = [px, py, pz];
+        f.field = this.feel(f.field, f.at, FLAT, 0.95, 0.22, 0.6, 24);
+      }
       f.root.rotation.y = Math.PI / 2 - f.yaw;
 
       const melt = 1 - ease((age - 0.1) / G.MELT), rise = left < G.RISE ? ease((G.RISE - left) / (G.RISE - FALL)) : 0;
@@ -58487,7 +58823,10 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
       F.fat = 1.12 + 0.3 * 4 * T * (1 - T); F.stir = 1 + call * 2 + f.hurt;
       F.lx = clamp(f.lx.x, -0.6, 0.6); F.lz = clamp(f.lz.x, -0.6, 0.6);
       F.pull = go * wave; F.dx = sp > 0.05 ? vx / sp : 0; F.dz = sp > 0.05 ? vz / sp : 0;
-      F.flat = 1;
+      const fall = f.air * (1 - T) * clamp(-(p.vz || 0) * M / 6, 0, 1);
+      f.field.body = true;
+      F.R *= 1 - 0.3 * fall; F.H *= 1 + 0.7 * fall;
+      F.flat = 1; F.field = f.field; F.yaw = f.yaw; F.stick = 1 - f.air; F.foot = F.R * 1.34; F.sink = f.y - py;
       F.cut = off > 0 ? 1.8 * (1 - off * off) : 9;
       if (off > 0) { let i = 1; while (i < MAN.length - 1 && MAN[i][1] < F.cut) i++; const a = MAN[i - 1], b = MAN[i]; F.cutT = lerp(a[0], b[0], clamp((F.cut - a[1]) / (b[1] - a[1] || 1), 0, 1)); }
       this.skin(f, F);
@@ -58502,15 +58841,22 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
         a.rotation.set(-0.35 * k + Math.sin(time * 9 + s) * 0.12 * (1 - k), 0, s * (0.24 + (1 - k) * 0.7));
         a.scale.set(0.5 + 0.6 * k, k, 0.5 + 0.6 * k);
       }
-      const w = lerp(F.R * 2.9, 0.75, T);
-      f.shade.scale.set(w, w, 1);
-      f.shade.material.opacity = 0.5 * (1 - off);
+      this.dark(f, lerp(F.R * 2.9, 0.75, T), 0.5 * (1 - off) * (1 - f.air), py - f.y);
 
       // Rising, it sheds what it cannot use; sliding, it leaves a wet trail.
       const fx = this.fx, rx = p.x * M, ry = p.z * M, rz = p.y * M;
-      if ((T > 0.05 && T < 0.98) || off > 0) for (let n = dt * 70; n > Math.random(); n--) { const h = off > 0 ? F.cut : Math.random() * 1.6 * T, a = Math.random() * TAU; fx.smoke.add(rx + Math.cos(a) * 0.2, ry + Math.max(0.05, h), rz + Math.sin(a) * 0.2, Math.cos(a) * 0.4, rnd(-0.4, 0.5), Math.sin(a) * 0.4, { color: hue(), size: rnd(0.04, 0.075), end: 0.02, life: 0.7, alpha: 1, gravity: 9, floor: true }); }
+      if ((T > 0.05 && T < 0.98) || off > 0) for (let n = dt * 70; n > Math.random(); n--) { const h = off > 0 ? F.cut : Math.random() * 1.6 * T, a = Math.random() * TAU; fx.smoke.add(rx + Math.cos(a) * 0.2, ry + Math.max(0.05, h), rz + Math.sin(a) * 0.2, Math.cos(a) * 0.4, rnd(-0.4, 0.5), Math.sin(a) * 0.4, { color: hue(), size: rnd(0.04, 0.075), end: 0.02, life: 0.7, alpha: 1, gravity: 9, floor: p.ground ? ry : true, stick: true }); }
       f.trail += sp * dt;
-      if (f.trail > 0.3 && p.ground) { f.trail = 0; fx.decal(rx, ry, rz, 0, 1, 0, 0.55 * f.size, false, 0x15b834, 0.4, true); }
+      if (f.trail > 0.3 && p.ground) { f.trail = 0; this.splat(rx, ry, rz, 0, 1, 0, 0.62 * f.size, 1); }
+    }
+
+    // The dark under it, no wider than the ground it stands on.
+    dark(f, w, alpha, y) {
+      let most = 0;
+      for (let j = 0; f.field && j < f.field.dirs; j++) most = Math.max(most, f.field.wall[j], f.field.edge[j]);
+      if (most) w = Math.min(w, 2.6 / most);
+      f.shade.scale.set(w, w, 1); f.shade.position.y = 0.012 + y;
+      f.shade.material.opacity = alpha;
     }
 
     skin(f, F) {
@@ -58559,15 +58905,19 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
       f.t += dt;
       const F = f.F, k = ease(f.dead / 0.35), dry = clamp((f.dead - 2.2) / 1.2, 0, 1);
       if (!F || dry >= 1) { f.root.visible = false; return; }
+      f.field.body = k < 0.5;
+      if (f.dead <= dt * 1.5) f.field = this.feel(f.field, f.at, FLAT, 0.95, 0.22, 0.6, 24);
+      f.y += (f.at[1] - f.y) * (1 - Math.exp(-dt * 16)); f.root.position.y = f.y;
+      F.stick = 1; F.sink = f.y - f.at[1];
       F.T = 0; F.time = f.t; F.twist = 0; F.cut = 9; F.jig = 0; F.pull = 0; F.lx = F.lz = 0; F.stir = 0.4;
-      F.R = 0.33 * f.size * (1 + 0.7 * k) * (1 - dry); F.H = 0.36 * f.size * (1 - dry); F.flat = lerp(1, 0.14, k);
+      F.R = 0.33 * f.size * (1 + 0.7 * k) * (1 - dry); F.H = 0.36 * f.size * (1 - dry); F.flat = lerp(1, 0.14, k); F.foot = F.R * 1.34;
       this.skin(f, F);
       f.mind.wide = 0;
       f.mind.step(dt, f.eyes, 1.45, null);
       f.sockets.forEach((h, i) => { this.skinAt(F, 0.5 * ROWS, i ? 0.6 : -0.6, this.o); h.position.set(this.o[0], this.o[1], this.o[2]); h.rotation.set(lerp(-0.6, -1.35, k), 0, 0); h.scale.setScalar(Math.max(0.001, 1.7 * (1 - dry) * (1 - 0.3 * k))); });
       f.mouth.visible = f.dead < 0.12;
       for (const { a } of f.arms) a.visible = false;
-      f.shade.scale.set(F.R * 2.8, F.R * 2.8, 1);
+      this.dark(f, F.R * 2.8, 0.5, F.sink * -1);
     }
 
     // ---- the lumps ----
@@ -58591,15 +58941,16 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
         this.armGeo = plain(THREE, new THREE.LatheGeometry(pts, 14));
         this.armGeo.rotateX(Math.PI / 2);
       }
-      const root = new THREE.Group(), pool = new THREE.Mesh(this.lumpGeo[n % 3], M.goo), ball = new THREE.Mesh(this.ballGeo, M.goo);
+      const root = new THREE.Group(), base = this.lumpGeo[n % 3], geo = base.clone(), pool = new THREE.Mesh(geo, M.goo), ball = new THREE.Mesh(this.ballGeo, M.goo);
       const bubble = new THREE.Mesh(this.ballGeo, M.goo);
+      geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1.6);
       for (const q of [pool, ball, bubble]) q.add(new THREE.Mesh(q.geometry, M.wide));
       root.add(pool, ball, bubble);
       // The thread that catches hold of the body it comes from, once it is near enough.
       const arm = new THREE.Mesh(this.armGeo, M.goo);
       arm.add(new THREE.Mesh(this.armGeo, M.wide));
       root.visible = arm.visible = false;
-      return { root, pool, ball, bubble, arm, x: 0, y: 0, z: 0, state: 0, sq: spring(17, 0.2), stamp: 0, gone: 0, t: 0, pop: 0, trail: 0 };
+      return { base: base.attributes.position.array, geo, n: [0, 1, 0], hist: [], at: [1e9, 0, 0], feelT: 0, turn: Math.random() * TAU, sag: 0, wet: 0, root, pool, ball, bubble, arm, x: 0, y: 0, z: 0, state: 0, sq: spring(17, 0.2), stamp: 0, gone: 0, t: 0, pop: 0, trail: 0 };
     }
     drop(l) { RH.shelve(this.scene, l.root, false); RH.shelve(this.scene, l.arm, false); this.spare.push(l); }
 
@@ -58624,18 +58975,64 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
       return this.under;
     }
 
+    // A lump that lies or hangs: its cushion laid over what it is on. w, h: how wide and high; sag: how far it runs
+    // down (on a wall).
+    lay(l, w, h, sag) {
+      const P = l.base, a = l.geo.attributes.position.array, b = this.b, B = l.B, c = Math.cos(l.turn), s = Math.sin(l.turn);
+      for (let i = 0; i < a.length; i += 3) {
+        let x = (P[i] * c - P[i + 2] * s) * w, z = (P[i] * s + P[i + 2] * c) * w, y = Math.max(0, P[i + 1]) * h;
+        // Heavier at the bottom, thin where it still holds on.
+        if (sag) { const k = clamp(z / w, -1, 1); y *= 1 + 0.45 * sag * k; x *= 1 + 0.18 * sag * k; z *= 1 + 0.45 * sag; }
+        const r = Math.hypot(x, z), q = bend(l.field, Math.atan2(z, x), r, y, w * 1.15, h, 0.6, true, b), e = r > 1e-5 ? q[0] / r : 1;
+        x *= e; z *= e;
+        for (let g = 0; g < 3; g++) a[i + g] = B.u[g] * x + B.v[g] * z + B.n[g] * q[1];
+      }
+      l.geo.attributes.position.needsUpdate = true;
+      l.geo.computeVertexNormals();
+    }
+    // A lump that crawls: a slug lying along the way it has come, round every corner of it.
+    slug(l, w, h, long, o) {
+      const P = l.base, a = l.geo.attributes.position.array, H = l.hist, c = Math.cos(l.turn), s = Math.sin(l.turn), t = this.slugAt || (this.slugAt = { p: [0, 0, 0], n: [0, 1, 0], d: [0, 0, 1] });
+      for (let i = 0; i < a.length; i += 3) {
+        const x = (P[i] * c - P[i + 2] * s) * w, z = (P[i] * s + P[i + 2] * c) * long, y = Math.max(0, P[i + 1]) * h;
+        this.back(H, long - z - w, t);
+        const { p, n, d } = t;
+        a[i] = p[0] - o[0] + (n[1] * d[2] - n[2] * d[1]) * x + n[0] * y;
+        a[i + 1] = p[1] - o[1] + (n[2] * d[0] - n[0] * d[2]) * x + n[1] * y;
+        a[i + 2] = p[2] - o[2] + (n[0] * d[1] - n[1] * d[0]) * x + n[2] * y;
+      }
+      l.geo.attributes.position.needsUpdate = true;
+      l.geo.computeVertexNormals();
+    }
+    // The spot s metres back along the way H (newest first), the way it faces there and the direction of travel.
+    // Beyond either end it runs on straight.
+    back(H, s, t) {
+      let i = 0;
+      while (s > 0 && i < H.length - 2 && s > H[i].len) { s -= H[i].len; i++; }
+      const A = H[i], B = H[i + 1] || A, far = A.len || 1, k = A.len ? clamp(s / far, 0, 1) : 0;
+      let l = 0;
+      for (let g = 0; g < 3; g++) { t.n[g] = lerp(A.n[g], B.n[g], k); t.d[g] = A.d[g]; t.p[g] = A.p[g] - A.d[g] * s; }
+      // Square to the way it goes.
+      const dot = t.n[0] * t.d[0] + t.n[1] * t.d[1] + t.n[2] * t.d[2];
+      for (let g = 0; g < 3; g++) { t.n[g] -= t.d[g] * dot; l += t.n[g] * t.n[g]; }
+      l = Math.sqrt(l);
+      if (l > 0.05) for (let g = 0; g < 3; g++) t.n[g] /= l;
+      else { t.n[0] = A.n[0]; t.n[1] = A.n[1]; t.n[2] = A.n[2]; }
+    }
+
     lump1(q, real, l, inv, home, game, dt) {
       const M = RH.M;
       if (!l) {
         l = this.spare.pop() || this.lump();
         l.inv = inv; l.x = q.x; l.y = q.y; l.z = q.z; l.state = q.state; l.gone = 0; l.t = Math.random() * 9; l.sq.x = l.sq.v = 0; l.pop = Math.random(); l.trail = 0;
-        l.root.scale.setScalar(1); l.root.rotation.set(0, Math.random() * TAU, 0);
+        l.hist.length = 0; l.at[0] = 1e9; l.sag = 0; l.fresh = true;
+        l.root.scale.setScalar(1); l.root.rotation.set(0, 0, 0);
         this.lumps.set(q.id, l);
         RH.shelve(this.turner ? this.hang(inv) : this.scene, l.root, true);
       }
       l.stamp = this.stamp;
       l.t += dt;
-      const ox = l.x, oy = l.y;
+      const ox = l.x, oy = l.y, oz = l.z;
       // A guest hears of it a few times a second: in the air it carries on by itself, and is drawn towards the news.
       if (game.guest && q.state === 0) {
         q.vz -= 900 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z = Math.max(game.plumb ? -1e4 : 0, q.z + q.vz * dt);
@@ -58643,42 +59040,80 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
       }
       const k = game.guest ? 1 - Math.exp(-dt * 14) : 1;
       l.x += (q.x - l.x) * k; l.y += (q.y - l.y) * k; l.z += (q.z - l.z) * k;
-      if (l.state !== q.state) { l.sq.v += q.state === 1 ? 9 : -5; l.state = q.state; }
+      if (l.state !== q.state) { l.sq.v += q.state === 1 ? (l.state === 3 ? 4 : 9) : q.state === 3 ? 10 : -5; l.state = q.state; l.at[0] = 1e9; l.hist.length = 0; }
       stepSpring(l.sq, dt);
-      const r = q.r * M, sq = clamp(l.sq.x, -0.45, 0.45), air = q.state === 0;
+      const r = q.r * M, sq = clamp(l.sq.x, -0.45, 0.45), air = q.state === 0, wall = q.state === 3;
       const x = l.x * M, z = l.y * M;
-      let y = l.z * M;
+      const y = l.z * M;
       l.pool.visible = !air; l.ball.visible = air;
       let hop = 0, near = Infinity;
+      l.root.position.set(x, y, z);
+      // The way the surface under it faces.
+      const nx = q.nx || 0, nz = (q.ny || 0) * (inv ? -1 : 1), side = Math.hypot(nx, nz) > 0.5;
       if (home) {
         // Crawling back: pulled long towards home, and over the last stretch it leaps.
-        near = Math.hypot(home.x - l.x, home.y - l.y) * M;
-        hop = near < 0.9 && near > 0.02 ? Math.sin(clamp(1 - near / 0.9, 0, 1) * Math.PI) * 0.3 : 0;
-        l.root.rotation.y = Math.atan2(home.x - l.x, home.y - l.y);
-        const sp = Math.hypot(l.x - ox, l.y - oy) * M / Math.max(dt, 1e-3), long = clamp(sp * 0.28, 0, 1.3), pulse = 0.5 + 0.5 * Math.sin(l.t * 16);
-        l.pool.scale.set(r * 0.95 * (1 - long * 0.3), r * (0.75 + pulse * 0.3) + hop * 0.15, r * (0.95 + long * (0.6 + pulse * 0.5)));
-        l.trail += sp * dt;
-        if (l.trail > 0.25) { l.trail = 0; spray(this.fx, x, y + 0.05, z, 2, 0.5, 0, 1, 0, 0.6, 0.7); this.fx.decal(x, y, z, 0, 1, 0, r * 2, false, 0x15b834, 0.4, true); }
+        near = Math.hypot(home.x - l.x, home.y - l.y, home.z - l.z) * M;
+        hop = !side && near < 0.9 && near > 0.02 ? Math.sin(clamp(1 - near / 0.9, 0, 1) * Math.PI) * 0.3 : 0;
+        const H = l.hist, moved = Math.hypot(l.x - ox, l.y - oy, l.z - oz) * M;
+        if (!H.length) {
+          const dx = home.x - l.x, dz = home.y - l.y, m = Math.hypot(dx, dz) || 1, n = side ? [nx, 0, nz] : [0, 1, 0];
+          H.push({ p: [x, y, z], n, d: side ? [0, -1, 0] : [dx / m, 0, dz / m], len: 0 });
+        } else if (moved > 0.004) {
+          const o = H[0], d = [x - o.p[0], y + hop - o.p[1], z - o.p[2]], m = Math.hypot(d[0], d[1], d[2]) || 1;
+          // Going mostly up or down, it is on the side of something.
+          H.unshift({ p: [x, y + hop, z], n: side && Math.abs(d[1]) > 0.4 * m ? [nx, 0, nz] : [0, 1, 0], d: [d[0] / m, d[1] / m, d[2] / m], len: m });
+          if (H.length > 90) H.pop();
+        }
+        const sp = moved / Math.max(dt, 1e-3), pulse = 0.5 + 0.5 * Math.sin(l.t * 16);
+        l.long = (l.long || 0) + (clamp(sp * 0.28, 0, 1.3) - (l.long || 0)) * (1 - Math.exp(-dt * 12));
+        this.slug(l, r * 0.95 * (1 - l.long * 0.3), r * (0.62 + pulse * 0.25) + hop * 0.15, r * (0.95 + l.long * (0.6 + pulse * 0.5)), [x, y, z]);
+        l.trail += moved;
+        if (l.trail > 0.25) { l.trail = 0; this.drops(this.fx, x, y + 0.05, z, 2, 0.5, 0, 1, 0, 0.6, 0.7); if (side) this.splat(x, y, z, nx, 0, nz, r * 2, 1); else this.splat(x, y, z, 0, 1, 0, r * 2, 1); }
       } else if (!air) {
+        l.long = 0;
         const orphan = q.owner < 0 ? clamp((q.t - RH.GOO.DRY + 1.5) / 1.5, 0, 1) : 0;
+        l.feelT -= dt;
+        const shift = Math.abs(l.at[0] - x) + Math.abs(l.at[1] - y) + Math.abs(l.at[2] - z), look = shift > 0.03 || l.feelT <= 0;
+        if (look) {
+          if (shift > 0.03) {
+            // Which way it faces: along the wall, or square to the floor or roof below it.
+            const n = [0, 1, 0];
+            if (wall && side) { n[0] = nx; n[1] = 0; n[2] = nz; }
+            else if (this.cast([x, y + 0.12, z], [0, -1, 0], 0.4) !== null && this.hn[1] > 0.3) { n[0] = this.hn[0]; n[1] = this.hn[1]; n[2] = this.hn[2]; }
+            l.B = basis(n);
+          }
+          l.at = [x, y, z]; l.feelT = rnd(0.25, 0.4);
+          l.field = this.feel(l.field, l.at, l.B, r * 2.4, 0.13, 0.5, 16);
+        }
+        const down = wall ? clamp(Math.abs(q.vz) / 60, 0.25, 1) : 0;
+        l.sag += (down - l.sag) * (1 - Math.exp(-dt * 8));
         const breathe = 1 + 0.05 * Math.sin(l.t * 2.4), w = r * 1.15 * (1 + sq * 0.5) * breathe * (1 - orphan * 0.6);
-        l.pool.scale.set(w, r * 0.62 * (1 - sq * 1.3) / breathe * (1 - orphan * 0.8), w);
+        // (One that lies still hardly changes: laid afresh every few frames.)
+        if (look || wall || orphan || Math.abs(l.sq.v) > 0.2 || l.sag > 0.02 || (this.stamp + q.id) % 4 === 0) this.lay(l, w * (wall ? 0.85 : 1), r * 0.62 * (1 - sq * 1.3) / breathe * (1 - orphan * 0.8), l.sag);
+        // It leaves a wet streak down the wall.
+        if (wall) { l.trail += Math.abs(l.z - oz) * M; if (l.trail > 0.14) { l.trail = 0; this.splat(x, y, z, nx, 0, nz, r * 1.7, 1); } }
       } else {
         const v = Math.hypot(q.vx, q.vy, q.vz) * M, long = 1 + clamp(v * 0.07, 0, 0.7) + Math.sin(l.t * 24) * 0.1;
         this.v.set(q.vx, q.vz, q.vy);
-        l.root.position.set(x, y, z);
-        l.root.rotation.y = 0;
         if (this.v.lengthSq() > 1) l.ball.lookAt(this.w.set(x, y, z).add(this.v));
         l.ball.scale.set(r * 0.72 / Math.sqrt(long), r * 0.72 / Math.sqrt(long), r * 0.72 * long);
-        if (Math.random() < dt * 26) spray(this.fx, x, y, z, 1, 0.3, 0, 0, 0, 0, 0.7);
+        if (Math.random() < dt * 26) this.drops(this.fx, x, y, z, 1, 0.3, 0, 0, 0, 0, 0.7);
       }
-      l.root.position.set(x, y + hop, z);
       // A bubble swells on it and bursts, now and then.
       l.pop += dt * 0.55;
-      if (l.pop >= 1) { l.pop = -Math.random(); if (q.state === 1) spray(this.fx, x, y + r * 0.6, z, 3, 0.6, 0, 1, 0, 0.7, 0.6); }
-      l.bubble.visible = q.state === 1 && l.pop > 0.2;
-      if (l.bubble.visible) { const b = r * 0.34 * ease((l.pop - 0.2) / 0.8); l.bubble.position.set(r * 0.4, r * 0.45, r * 0.2); l.bubble.scale.setScalar(b); }
-      const tie = !!home && near < 1.7 && near > 0.18;
+      if (l.pop >= 1) { l.pop = -Math.random(); if (q.state === 1) this.drops(this.fx, x, y + r * 0.6, z, 3, 0.6, 0, 1, 0, 0.7, 0.6); }
+      l.bubble.visible = q.state === 1 && l.pop > 0.2 && !!l.field;
+      if (l.bubble.visible) {
+        const b = r * 0.34 * ease((l.pop - 0.2) / 0.8), q2 = bend(l.field, 0.46, r * 0.45, r * 0.45, r * 1.3, r * 0.62, 0.6, true, this.b), B = l.B, c = Math.cos(0.46) * q2[0], s = Math.sin(0.46) * q2[0];
+        l.bubble.position.set(B.u[0] * c + B.v[0] * s + B.n[0] * q2[1], B.u[1] * c + B.v[1] * s + B.n[1] * q2[1], B.u[2] * c + B.v[2] * s + B.n[2] * q2[1]);
+        l.bubble.scale.setScalar(b);
+      }
+      let tie = !!home && near < 1.7 && near > 0.18;
+      if (tie) {
+        // Only when there is nothing in between.
+        const a = [x, y + 0.12, z], d = [home.x * M - x, home.z * M + 0.16 - a[1], home.y * M - z], m = Math.hypot(d[0], d[1], d[2]) || 1;
+        tie = this.cast(a, [d[0] / m, d[1] / m, d[2] / m], m) === null;
+      }
       if (tie !== l.arm.visible) RH.shelve(this.turner ? this.hang(inv) : this.scene, l.arm, tie);
       if (tie) {
         const th = 0.075 * (1 - near / 1.9) + 0.012;

@@ -219,6 +219,10 @@ out; run the survey again after changing a layout.
   player they came from, the shooter too: 9 when one lands on you, 5 every 0.45 s for standing in one, credited to the
   goo. In the last 2.5 s the lumps crawl home and jump back in, the goo winds itself up into a person and runs off
   them. Kill the goo and its lumps dry up after 5 s.
+  All of it sticks to what is really there: goo and lumps feel out the ground round them, hang over edges, press flat
+  against walls and bend with steps and roofs. A lump that hits a wall holds on for a moment and oozes down it, one whose
+  crate is shot away drops, and on the way home they crawl over what is in between (or round it, if it is tall).
+  Marks and trails fold over the same edges. `node tools/goo-test.js` checks where the lumps lie, hang and crawl.
 - **Karel** (epic): a cel-shaded cartoon seagull held by its legs, beak wide open. Hold the trigger and it
   draws breath: the chest puffs, the neck stretches, the beak trembles open and fat 3D letters push out of it, one more
   A every half second, up to 15 seconds. Let go and it screams the word out as a row of chunky, bevelled cartoon letters,

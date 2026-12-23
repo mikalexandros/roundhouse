@@ -600,12 +600,13 @@
 
     // Nearest thing a line through the air runs into: {t, nx, ny, o, part} (o is null for the floor; part: the part of
     // o it met, see barriers). skip: what it may pass through, solids or parts.
-    raycast3(x1, y1, z1, x2, y2, z2, skip) {
+    // near: only these solids are looked at (many lines about one spot: gooNear, src/groene.js).
+    raycast3(x1, y1, z1, x2, y2, z2, skip, near) {
       let best = null;
       const dz = z2 - z1;
       // Shot blockers (arena.shots) stop lines of fire and sight but never feet.
-      const lists = [this.barriers(), this.deck, this.arena.shots || NO_SHOTS];
-      for (let l = 0; l < 3; l++) {
+      const lists = near ? [near] : [this.barriers(), this.deck, this.arena.shots || NO_SHOTS];
+      for (let l = 0; l < lists.length; l++) {
         const list = lists[l];
         for (let i = 0; i < list.length; i++) {
           const o = list[i];
