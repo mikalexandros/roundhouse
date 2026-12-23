@@ -114,7 +114,9 @@
     const a = this.arena;
     // Its own dice, from the match's seed: nothing else rolls differently for it.
     this.uniDice = RH.rng(((this.seed || 1234) ^ 0x71c3a5e9) >>> 0);
-    this.vehicles = (a.vehicles || []).map((h, i) => this.makeVehicle(h, i));
+    // Which machines stand ready: 'all', 'ground' (no jets) or 'none' (this.machines, from the room's rules).
+    const homes = (a.vehicles || []).filter((h) => this.machines !== 'none' && (this.machines !== 'ground' || h.kind !== 'jet'));
+    this.vehicles = homes.map((h, i) => this.makeVehicle(h, i));
     this.ord = [];
     this.vsmokes = [];
     this.ordId = 1;

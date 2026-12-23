@@ -240,7 +240,9 @@
       this.fx = fx;
       this.arena = arena;
       this.world = world;
+      // By machine id; one set for every choice of machines (game.machines), as the ids shift with it.
       this.models = new Map();
+      this.fleets = new Map([['all', this.models]]);
       this.ords = new Map();
       this.cams = [0, 1, 2, 3].map(() => ({ on: false, x: 0, y: 0, z: 0, aim: 0, pitch: 0, roll: 0, fov: 70, shake: 0, kind: '', mode: 0, sight: 0, missile: 0 }));
       this.time = 0;
@@ -409,12 +411,24 @@
       return e;
     }
 
+    // Only the machines of this match stand in the world.
+    fleet(key) {
+      let next = this.fleets.get(key);
+      if (!next) this.fleets.set(key, next = new Map());
+      if (next === this.models) return;
+      const roots = (all) => { const out = []; for (const e of all.values()) for (const m of e.pair || [e.model]) out.push(m.root); return out; };
+      for (const r of roots(this.models)) this.scene.remove(r);
+      for (const r of roots(next)) this.scene.add(r);
+      this.models = next;
+    }
+
     // Called once per frame before rendering any view.
     update(game, dt) {
       const M = RH.M;
       this.time += dt;
       const t = this.time;
       if (!game.vehicles) return;
+      this.fleet(game.machines || 'all');
       for (const ev of game.events) this.event(game, ev);
 
       for (const v of game.vehicles) {

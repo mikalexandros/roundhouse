@@ -90,6 +90,8 @@
     }
 
     _freeSeat() {
+      // Counted as well: after the host took a seat away, somebody can sit in a higher one.
+      if (this.guests.length + 1 >= this.max) return -1;
       for (let s = 1; s < this.max; s++) if (!this.guests.some((g) => g.seat === s)) return s;
       return -1;
     }
@@ -311,7 +313,8 @@
   // 10: the new walk, which the leg hitboxes follow.
   // 11: the new way the jets fly, which a guest works out for itself.
   // 12: the aim (src/aim.js): commands carry where the sights were at the click.
-  const LOBBY_VERSION = 12;
+  // 13: the room and its rules (kills, guns, machines), which a guest plays by too.
+  const LOBBY_VERSION = 13;
 
   let sbLoading = null;
   function loadSupabase() {

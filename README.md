@@ -12,18 +12,18 @@ first number, a feature the second, a fix the third (the list is `RH.CHANGELOG` 
 
 - **1 player**: you against one, two or three bots (pick **Bots** 1 to 3; Easy, Normal or Hard). Free for all: the bots fight each other as well as you.
 - **Online**: two to four players over the internet, each with their own full screen. Everyone against everyone.
-  - Click **Online** to open the lobby. It lists every open room live: click one to join it.
-  - **Quick match** joins the room that has waited longest, or opens a room of your own if there is none.
-  - **Host a room** puts your room in everyone's list; it also gives a 5-letter code and an invite link to send.
-    **Join with a code** (or opening the link) still works.
-  - The host picks the map and how many **Players** the room has (2, 3 or 4). The room shows who has joined and starts by
-    itself when it is full; with three or four seats the host can also press **Start now** once two are in.
-    The room list shows how many seats are taken (for example 2/4).
-  - **Bots online**: every open seat in your room has an **Add bot** button (the little robot); a bot's seat has a ✕ to
-    empty it again. Bots count towards a full room, so two friends and two bots in a room of four start at once.
-    If every person leaves a match with bots the host seated, the host plays on against the bots.
+  - Click **Online** for the list of open rooms, live: click one to join it. **Quick match** joins the room that has waited
+    longest (it only shows when there is one). A 5-letter code or an invite link works too.
+  - **Create room** opens a room of your own. The host picks everything there, and everybody in the room sees it change:
+    the map (from pictures), how many **Players** (2, 3 or 4), **Kills to win** (half, the usual or twice the kills for that
+    many players), **Guns** (all, plain: nothing above rare, or only the sidearm) and, once a bot has a seat, the **Bot level**.
+  - Some rules belong to a map: the threat below, **Vehicles** on the Army base (all, no jets, none) and **Burning drums** at
+    the Beach house. The list is `RULES` in `src/game.js`; `tools/rules-test.js` checks what they do.
+  - **Public** puts the room in everyone's list, **Code only** keeps it out. An open seat can be filled with a bot.
+  - The host presses **Start match** once two are in. A full room starts by itself after 8 seconds; every change starts that
+    count again. The map is only built then, on all computers at once.
   - **Threat**: the **Leader** (the statue on the Army base), the **Yard** (the Roundhouse's slates, steam, handcars,
-    hooks and hungry crates), the **Ferry** (the Cinema) and **Gravity** (Plumb) each have a switch, on the start screen for solo and in the lobby for the room you host.
+    hooks and hungry crates), the **Ferry** (the Cinema) and **Gravity** (Plumb) each have a switch, on the start screen for solo and in the room for a match you host.
     Only the chosen map's own threat shows (the beach house has none). Struck through is off. Guests play with the host's pick.
   - Online games cannot be paused. If a guest leaves mid-match a bot takes their seat and the game goes on; if the host
     leaves, or everyone but the host does, the others go back to the menu.

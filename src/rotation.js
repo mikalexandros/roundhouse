@@ -64,6 +64,7 @@
 
   class Rotation {
     // o.sky: high spots [[a, b], ...]; o.ban: things this map has no use for; o.must: things it cannot do without;
+    // o.guns: 'all', 'plain' (nothing above rare) or 'none' (nothing lies about at all);
     // o.before: the arsenal of the match before; o.make: what really comes out when a thing is drawn, [item, make]
     // (src/drek.js). Puts its own pickups on game.pickups.
     constructor(game, o) {
@@ -71,7 +72,8 @@
       const arena = (this.arena = game.arena), rand = (this.rand = RH.rng((game.seed ^ 0x2f6e2b1) >>> 0));
       this.game = game;
       this.make = o.make || ((item) => [item, 0]);
-      this.ban = o.ban || [];
+      this.guns = o.guns || 'all';
+      this.ban = (o.ban || []).concat(this.guns === 'plain' ? Object.keys(USE).filter((it) => STRONG[tierOf(it)]) : []);
       this.sky = o.sky || [];
       this.count = RH.clamp(o.count || 2, 2, 4);
       this.big = arena.w > 5000;
@@ -79,7 +81,7 @@
       this.places = this.layPlaces();
       this.strays = 0; this.dry = 0; this.lastStrong = 0; this.checkT = 0; this.last = new Map();
       const center = arena.pickups.find((k) => k.center);
-      const n = Math.min(Math.round(this.places.length * 0.5) + this.count - 2, Math.max(1, this.places.length - 1), this.places.length);
+      const n = this.guns === 'none' ? 0 : Math.min(Math.round(this.places.length * 0.5) + this.count - 2, Math.max(1, this.places.length - 1), this.places.length);
       this.arsenal = this.pick(o.must || [], o.before || []);
       this.bags = {};
       this.groups = [];
@@ -87,8 +89,8 @@
       const group = (mid) => { const g = { spots: [], left: [], center: !!mid, place: null, item: null, tier: null, lay: null, v: 0, stray: false, at: 0, spent: -1 }; spot(g, 0); if (!mid) spot(g, 1); this.groups.push(g); return g; };
       for (let i = 0; i < n; i++) group(false);
       this.plain = this.groups.slice();
-      if (center) { const g = group(true); g.place = { x: center.x, y: center.y, z: center.z || 0, up: 0, solo: 1, view: 0.8, risk: 1, away: [] }; }
-      this.open();
+      if (center && this.guns !== 'none') { const g = group(true); g.place = { x: center.x, y: center.y, z: center.z || 0, up: 0, solo: 1, view: 0.8, risk: 1, away: [] }; }
+      if (n) this.open();
     }
 
     // The places of this map, both copies of each. A map without a survey makes do with the spots in its layout.
@@ -160,7 +162,7 @@
       const room = g.center || this.strong(g) < this.most(), odds = this.odds(g.center), steps = Object.keys(odds);
       const ok = (t) => (want ? want.includes(t) : room || !STRONG[t]);
       // Too long without anything to run for.
-      if (!want && !g.center && room && this.game.time - this.lastStrong > DROUGHT && !this.strong(g)) want = ['epic', 'legendary'];
+      if (this.guns === 'all' && !want && !g.center && room && this.game.time - this.lastStrong > DROUGHT && !this.strong(g)) want = ['epic', 'legendary'];
       // A match does not open with two of the same while there is something else to put down. Later on it may: the
       // ladder counts for more then.
       const have = (t, fresh) => this.arsenal.some((it) => tierOf(it) === t && !(fresh && held.has(it)));
@@ -178,6 +180,8 @@
 
     // What lies on a high spot: the strong part of the arsenal or the Knol, seldom a stray.
     high() {
+      // Plain guns only: the best there is of those.
+      if (this.guns === 'plain') { const list = this.arsenal.filter((it) => tierOf(it) === 'rare'); return list[Math.floor(this.rand() * list.length)] || 'boots'; }
       const strong = (list) => list.filter((it) => STRONG[tierOf(it)] && it !== 'smile' && !this.ban.includes(it)), all = strong(Object.keys(USE));
       const lies = new Set(this.game.pickups.filter((k) => k.sky && !k.gone).map((k) => k.item)); for (const g of this.groups) lies.add(g.item);
       let list = strong(this.arsenal);

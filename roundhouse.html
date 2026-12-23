@@ -307,41 +307,104 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
 #final { margin-top: 12px; font: 800 clamp(30px, 4vw, 48px)/1 var(--display); letter-spacing: .06em; color: var(--paper); animation: rise .5s .16s var(--ease) both; }
 #over .actions { justify-content: center; animation: rise .5s .24s var(--ease) both; }
 
-/* Online lobby */
+/* Online. Two pages: the open rooms, and the room you are in. */
 #net { padding: clamp(20px, 5vh, 52px) clamp(20px, 6vw, 88px); }
-.lobby { position: relative; width: min(620px, 100%); display: flex; flex-direction: column; }
-.lobby > * { animation: rise .45s calc(var(--i, 0) * .06s) var(--ease) both; }
-.top { display: flex; align-items: center; gap: 18px; }
+#net.inroom .shade { background: rgba(8, 7, 6, .84); }
+.lobby { position: relative; width: min(680px, 100%); display: flex; flex-direction: column; }
+.inroom .lobby { width: min(1120px, 100%); margin: auto; }
+#browse, #roomview { animation: rise .4s var(--ease) both; }
+.top { display: flex; align-items: center; gap: 18px; min-height: 36px; }
 .back { font: 600 14px/1 var(--ui); letter-spacing: .18em; text-transform: uppercase; color: var(--dim); padding: 6px 0; }
 .back:hover { color: var(--paper); }
-.lobby h2 { margin-top: 10px; font: 900 clamp(56px, 7vw, 100px)/.82 var(--display); text-transform: uppercase; }
 .status { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; font: 600 13px/1 var(--ui); letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
 .status i { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); }
 .status.live i { background: #59d97a; animation: blink 2s infinite; }
 .status.down i { background: var(--signal); }
-.name { display: flex; align-items: center; gap: 14px; margin-top: 26px; }
-.name span, .lobby .seg > span { width: 64px; margin: 0; flex: none; font: 600 13px/1 var(--ui); letter-spacing: .2em; text-transform: uppercase; color: var(--dim); }
 .field { min-width: 0; padding: 10px 12px 9px; font: 700 19px/1 var(--ui); letter-spacing: .04em; color: var(--paper); background: rgba(255, 255, 255, .05); border: 0; border-bottom: 2px solid var(--faint); border-radius: 0; transition: border-color .15s, background .15s; }
 .field:focus { outline: none; border-color: var(--amber); background: rgba(255, 255, 255, .08); }
-#pname { width: 260px; }
-.lobby .seg { margin-top: 10px; }
-.lobby .actions { margin-top: 22px; }
 
-.hosting { margin-top: 22px; padding: 18px 20px; background: rgba(255, 180, 58, .07); border-left: 4px solid var(--amber); }
-.hosting .wait { display: flex; align-items: center; gap: 12px; font: 800 26px/1 var(--display); text-transform: uppercase; }
-.radar { position: relative; width: 14px; height: 14px; flex: none; }
-.radar::before, .radar::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--amber); }
-.radar::after { animation: ping 1.6s var(--ease) infinite; }
-@keyframes ping { from { transform: scale(1); opacity: .8; } to { transform: scale(3.2); opacity: 0; } }
-.hosting p { margin-top: 8px; font: 600 15px/1.3 var(--ui); letter-spacing: .04em; color: var(--dim); }
-.hosting p b { color: var(--paper); letter-spacing: .14em; }
-.hosting .row { display: flex; gap: 10px; margin-top: 14px; }
-.roster { list-style: none; margin-top: 12px; display: grid; gap: 4px; }
-.roster li { display: flex; align-items: center; gap: 10px; font: 700 17px/1 var(--ui); letter-spacing: .06em; text-transform: uppercase; color: var(--paper); }
-.roster li u { width: 10px; height: 10px; flex: none; }
-.roster li.free { color: var(--dim); font-weight: 600; }
-.roster li.free u { opacity: .3; }
-#invite { flex: 1; font-size: 13px; color: var(--dim); }
+/* The open rooms. */
+.nethead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin-top: 14px; }
+.nethead h2 { font: 900 clamp(56px, 7vw, 92px)/.82 var(--display); text-transform: uppercase; }
+.name span, .listhead h3, .sidecol h3 { font: 600 13px/1 var(--ui); letter-spacing: .2em; text-transform: uppercase; color: var(--dim); }
+.name span { display: block; margin-bottom: 6px; }
+#pname { width: 200px; }
+.netgo { display: flex; gap: 10px; margin-top: 28px; }
+.netgo .btn { flex: 1; padding: 18px 22px 16px; font-size: 28px; background: rgba(12, 11, 10, .5); }
+.netgo .btn.go { background: var(--signal); }
+.netgo small { display: block; margin-top: 7px; font: 600 14px/1.1 var(--ui); letter-spacing: .06em; text-transform: none; opacity: .8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.listhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 34px; padding-bottom: 10px; border-bottom: 1px solid var(--faint); }
+.listhead b, .sidecol h3 b { margin-left: 6px; color: var(--amber); font-weight: 700; }
+.bycode { display: flex; gap: 6px; }
+#code { width: 116px; padding: 8px 10px 7px; text-transform: uppercase; letter-spacing: .2em; text-align: center; font-size: 17px; }
+#code::placeholder { color: var(--dim); font-weight: 600; }
+#rooms { list-style: none; max-height: 44vh; overflow: auto; }
+#rooms li { animation: rise .35s var(--ease) both; }
+[data-shot] { background: #1a1815 center / cover no-repeat; }
+.room { width: 100%; display: grid; grid-template-columns: 92px 1fr auto 3em auto; align-items: center; gap: 16px; padding: 8px 14px 8px 8px; border-bottom: 1px solid var(--faint); transition: background .15s; }
+.room i { height: 52px; }
+.room .words { min-width: 0; }
+.room b { display: block; font: 800 22px/1 var(--display); text-transform: uppercase; letter-spacing: .02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room small { display: block; margin-top: 5px; font: 600 14px/1 var(--ui); letter-spacing: .08em; color: var(--dim); }
+.lobby .pips { display: flex; gap: 4px; }
+.lobby .pips u { width: 9px; height: 16px; box-shadow: inset 0 0 0 1px rgba(238, 232, 218, .3); }
+.lobby .pips u.on { background: var(--amber); box-shadow: none; }
+.room time { font: 600 14px/1 var(--ui); color: var(--dim); text-align: right; font-variant-numeric: tabular-nums; }
+.room em { padding: 9px 13px 8px; font: 700 14px/1 var(--ui); font-style: normal; letter-spacing: .12em; text-transform: uppercase; color: var(--signal); box-shadow: inset 0 0 0 1px currentColor; transition: background .15s, color .15s; }
+.room:hover, .room:focus-visible { background: rgba(238, 232, 218, .06); outline: none; }
+.room:hover em, .room:focus-visible em { background: var(--signal); color: #fff; }
+.empty { padding: 20px 0 6px; font: 600 16px/1.4 var(--ui); letter-spacing: .03em; color: var(--dim); }
+#netmsg { margin-top: 16px; font: 600 16px/1.3 var(--ui); letter-spacing: .03em; user-select: text; overflow-wrap: anywhere; }
+#netmsg:empty { display: none; }
+#netmsg:not(:empty) { padding-left: 12px; border-left: 3px solid var(--amber); }
+
+/* The room: the map with what belongs to it on the left; who plays, the rules and Start on the right. */
+#roombar { display: flex; gap: 8px; margin-left: auto; }
+.netchip { display: flex; align-items: center; gap: 9px; min-height: 36px; padding: 0 12px; font: 700 13px/1 var(--ui); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); box-shadow: inset 0 0 0 1px var(--faint); transition: color .15s, box-shadow .15s; }
+.netchip:hover { color: var(--paper); box-shadow: inset 0 0 0 1px var(--amber); }
+.netchip svg { width: 17px; height: 17px; flex: none; color: var(--amber); }
+.netchip b { font: 800 19px/1 var(--display); letter-spacing: .16em; color: var(--paper); }
+#privacy .off, #privacy.shut .on { display: none; }
+#privacy.shut .off { display: inline; }
+#roomview { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 32px; margin-top: 16px; }
+.mapcol, .sidecol { min-width: 0; display: flex; flex-direction: column; }
+#hero { display: flex; flex-direction: column; justify-content: flex-end; aspect-ratio: 16 / 9; padding: 18px 22px; border-top: 4px solid var(--signal); text-shadow: 0 1px 10px rgba(0, 0, 0, .8); box-shadow: inset 0 -130px 90px -40px rgba(8, 7, 6, .88); }
+#hero h2 { font: 900 clamp(38px, 4.6vw, 62px)/.86 var(--display); text-transform: uppercase; }
+#hero p { margin-top: 8px; font: 600 16px/1.2 var(--ui); letter-spacing: .03em; }
+#thumbs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 4px; }
+#thumbs .thumb { position: relative; min-width: 0; padding: 0 0 8px; background: rgba(238, 232, 218, .05); text-align: center; color: rgba(238, 232, 218, .7); transition: color .15s, background .15s; }
+#thumbs .thumb i { display: block; height: 58px; opacity: .72; transition: opacity .15s; }
+#thumbs .thumb span { display: block; margin-top: 8px; padding: 0 2px; font: 700 13px/1 var(--ui); letter-spacing: .05em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#thumbs .thumb::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--amber); transform: scaleX(0); }
+#thumbs .thumb:hover, #thumbs .thumb[aria-pressed="true"] { color: var(--paper); background: rgba(238, 232, 218, .1); }
+#thumbs .thumb:hover i, #thumbs .thumb[aria-pressed="true"] i { opacity: 1; }
+#thumbs .thumb[aria-pressed="true"]::after { transform: none; }
+#thumbs .thumb:focus-visible { outline-offset: -2px; }
+.seathead { display: flex; align-items: center; justify-content: space-between; min-height: 34px; }
+#roster { list-style: none; display: grid; gap: 3px; margin-top: 6px; }
+#roster li { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 0 6px 0 12px; background: rgba(238, 232, 218, .06); border-left: 5px solid var(--c); font: 700 18px/1 var(--ui); letter-spacing: .04em; }
+#roster li.free { background: none; border-left-color: rgba(238, 232, 218, .18); box-shadow: inset 0 0 0 1px var(--faint); color: var(--dim); font-weight: 600; }
+#roster svg { width: 18px; height: 18px; flex: none; color: var(--c); }
+#roster .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; }
+#roster em { padding-right: 8px; font: 600 12px/1 var(--ui); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+.lobby .seatbtn { min-height: 30px; padding: 0 10px; font: 700 12px/1 var(--ui); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); transition: color .15s, background .15s; }
+.lobby .seatbtn.add { color: var(--amber); }
+.lobby .seatbtn:hover, .lobby .seatbtn:focus-visible { color: var(--ink); background: var(--amber); }
+.lobby .seatbtn.rm:hover, .lobby .seatbtn.rm:focus-visible { color: #fff; background: var(--signal); }
+.rules { margin-top: 16px; }
+.rules .seg { min-height: 38px; border-top: 1px solid var(--faint); }
+.rules .seg > span { display: flex; align-items: center; gap: 8px; margin: 0 auto 0 0; letter-spacing: .14em; }
+.rules .seg svg { width: 18px; height: 18px; color: var(--amber); }
+.rules .seg b { padding: 0 10px; font: 700 17px/1 var(--ui); letter-spacing: .05em; text-transform: uppercase; }
+#maprules { margin-top: 10px; }
+#maprules .seg:first-child { border-top: 0; }
+.startbar { margin-top: auto; padding-top: 16px; }
+.startbar p { margin-bottom: 10px; font: 600 16px/1.2 var(--ui); letter-spacing: .03em; color: var(--dim); }
+.guest .startbar p { margin: 0; padding: 14px 16px; border-left: 3px solid var(--amber); background: rgba(255, 180, 58, .08); color: var(--paper); font-size: 18px; }
+#startnow { width: 100%; font-size: 26px; text-align: center; font-variant-numeric: tabular-nums; }
+html.touchui .back { gap: 6px; }
+html.touchui .lobby .seatbtn, html.touchui .netchip { min-height: 44px; }
+html.touchui #code, html.touchui #join { min-height: 44px; }
 /* Threats: the Leader and the yard's traps, each switched on or off. An icon each; off, the icon is struck through.
    The one the chosen map does not have stays in reach but dims (it applies when that map comes round). */
 .seg .tog { display: inline-flex; align-items: center; gap: 7px; }
@@ -386,40 +449,6 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
 .log ul li::before { content: ""; position: absolute; left: 1px; top: .72em; width: 6px; height: 2px; background: var(--faint); }
 .log ul li:hover { color: var(--paper); }
 @media (max-width: 520px) { .log ol > li { grid-template-columns: 60px 1fr; column-gap: 12px; } .panel.log { padding-left: 20px; } }
-/* Bots in an online room: an open seat can be filled with one, a bot's seat emptied again. */
-.roster li .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.roster li.bot { color: rgba(238, 232, 218, .85); }
-.roster li .ico { width: 17px; height: 17px; flex: none; color: var(--amber); margin-left: -2px; }
-.roster .seatbtn { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding: 5px 9px 4px; font: 700 12px/1 var(--ui); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); border: 1px solid var(--faint); transition: color .15s, border-color .15s, background .15s; }
-.roster .seatbtn svg { width: 15px; height: 15px; }
-.roster .seatbtn:hover, .roster .seatbtn:focus-visible { color: var(--ink); background: var(--amber); border-color: var(--amber); outline: none; }
-.roster .seatbtn.rm:hover, .roster .seatbtn.rm:focus-visible { background: var(--signal); border-color: var(--signal); color: var(--paper); }
-html.touchui .roster .seatbtn { min-height: 40px; padding: 0 12px; }
-
-
-.listhead { display: flex; align-items: baseline; gap: 12px; margin-top: 34px; padding-bottom: 10px; border-bottom: 1px solid var(--faint); }
-.listhead h3 { font: 700 14px/1 var(--ui); letter-spacing: .24em; text-transform: uppercase; }
-.listhead span { margin-left: auto; font: 600 13px/1 var(--ui); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
-#rooms { list-style: none; max-height: 40vh; overflow: auto; }
-#rooms li { animation: rise .35s var(--ease) both; }
-.room { width: 100%; display: grid; grid-template-columns: 1fr auto 4.2em 4.6em; align-items: center; gap: 16px; padding: 14px 6px 13px 14px; border-bottom: 1px solid var(--faint); transition: background .15s, padding .2s var(--ease); }
-.room b { font: 800 22px/1 var(--display); text-transform: uppercase; letter-spacing: .02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.room span { font: 600 14px/1 var(--ui); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
-.room time { font: 600 14px/1 var(--ui); color: var(--dim); text-align: right; font-variant-numeric: tabular-nums; }
-.room em { font: 700 14px/1 var(--ui); font-style: normal; letter-spacing: .14em; text-transform: uppercase; color: var(--signal); text-align: right; }
-.room:hover, .room:focus-visible { background: rgba(255, 75, 43, .1); padding-left: 22px; outline: none; }
-.room:hover em, .room:focus-visible em { color: #ff7a5e; }
-.empty { padding: 22px 0 6px; font: 600 16px/1.4 var(--ui); letter-spacing: .03em; color: var(--dim); }
-.empty b { color: var(--paper); font-weight: 700; }
-.bycode { margin-top: 22px; }
-.bycode summary { display: inline-block; cursor: pointer; list-style: none; font: 600 14px/1 var(--ui); letter-spacing: .18em; text-transform: uppercase; color: var(--dim); padding: 4px 0; }
-.bycode summary::-webkit-details-marker { display: none; }
-.bycode summary:hover { color: var(--paper); }
-.bycode[open] summary { color: var(--paper); }
-.bycode .row { display: flex; gap: 10px; margin-top: 10px; }
-#code { width: 160px; text-transform: uppercase; letter-spacing: .32em; text-align: center; font: 800 24px/1 var(--display); }
-#netmsg { min-height: 1.3em; margin-top: 18px; font: 600 16px/1.3 var(--ui); letter-spacing: .03em; }
-#netmsg:not(:empty) { padding-left: 12px; border-left: 3px solid var(--amber); }
 /* Dev free camera (?dev): nothing on top of the view. */
 .flying #hud, .flying .screen, .flying .onair { display: none !important; }
 
@@ -430,11 +459,10 @@ html.touchui .bar kbd, html.touchui #pause kbd { display: none; }
 html.touchui .mode em { max-height: 2em; opacity: 1; margin-top: 4px; }
 html.touchui .mode:hover, html.touchui .mode:focus-visible { transform: none; }
 html.touchui .modes:hover .mode:not(:hover) { opacity: 1; }
-html.touchui .seg button, html.touchui .bar button, html.touchui .back, html.touchui .panel .x, html.touchui .bycode summary { min-height: 44px; display: inline-flex; align-items: center; }
+html.touchui .seg button, html.touchui .bar button, html.touchui .back, html.touchui .panel .x { min-height: 44px; display: inline-flex; align-items: center; }
 html.touchui .seg button::after { bottom: 6px; }
 html.touchui .btn { min-height: 48px; }
 html.touchui .pick input[type=range] { min-height: 44px; }
-html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
 
 /* A phone on its side is under 450 px tall: the start screen has to fit the menu into that. */
 @media (max-height: 520px) {
@@ -465,10 +493,24 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
   .psets { margin-top: 0; }
   .psets .pick > span { width: 124px; letter-spacing: .12em; }
   #over .actions { margin-top: 10px; }
-  .lobby h2 { font-size: clamp(40px, 12vh, 56px); }
-  .name { margin-top: 12px; }
-  .listhead { margin-top: 16px; }
-  #rooms { max-height: 28vh; }
+  #net { padding: 12px clamp(16px, 4vw, 40px); }
+  .nethead { margin-top: 4px; }
+  .nethead h2 { font-size: 44px; }
+  .netgo { margin-top: 12px; }
+  .netgo .btn { padding: 11px 16px 10px; font-size: 22px; }
+  .netgo small { margin-top: 4px; }
+  .listhead { margin-top: 14px; }
+  #rooms { max-height: none; }
+  #roomview { gap: 20px; margin-top: 8px; }
+  #hero { aspect-ratio: 5 / 2; padding: 10px 14px; }
+  #hero h2 { font-size: 32px; }
+  #hero p { margin-top: 4px; font-size: 14px; }
+  #thumbs .thumb i { height: 34px; }
+  #thumbs .thumb span { font-size: 11px; letter-spacing: .02em; }
+  /* Start stays in reach while the rules scroll. */
+  .startbar { position: sticky; bottom: -12px; z-index: 1; margin-bottom: -12px; padding: 8px 0 12px; background: #0b0a09; }
+  .startbar p { margin-bottom: 6px; font-size: 14px; }
+  #startnow { font-size: 22px; padding: 11px; }
 }
 
 @media (max-width: 600px) {
@@ -485,6 +527,16 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
   .opts { gap: 6px 24px; grid-template-columns: max-content; }
 }
 
+@media (max-width: 640px) {
+  #roomview { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .netgo { flex-direction: column; }
+  .room { grid-template-columns: 64px 1fr auto auto; gap: 12px; }
+  .room time { display: none; }
+  #thumbs .thumb span { font-size: 11px; letter-spacing: 0; }
+  .netchip { padding: 0 9px; }
+  #privacytext, #copytext { display: none; }
+}
+
 @media (max-width: 720px) {
   .shade { background: rgba(8, 7, 6, .68); }
   #score span { display: none; }
@@ -494,8 +546,6 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
   #score.crowd b i { font-size: 24px; }
   .keys { grid-template-columns: 1fr; }
   .onair { display: none; }
-  .room { grid-template-columns: 1fr auto 4.6em; }
-  .room time { display: none; }
 }
 
 /* ---------- map loading screens ----------
@@ -854,44 +904,36 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
 <div id="net" class="screen" hidden>
   <div class="shade"></div>
   <section class="lobby">
-    <div class="top" style="--i:0"><button type="button" class="back" id="netback">← Back</button><span class="status" id="lobbystate"><i></i><span>Connecting</span></span></div>
-    <h2 style="--i:1">Online</h2>
-    <label class="name" style="--i:2"><span>Name</span><input id="pname" class="field" maxlength="16" autocomplete="off" spellcheck="false" aria-label="Your name"></label>
-    <div class="seg" role="group" aria-label="Map for your room" style="--i:3">
-      <span>Map</span>
-      <button type="button" data-map="roundhouse">Roundhouse</button>
-      <button type="button" data-map="beach">Beach house</button>
-      <button type="button" data-map="base">Army base</button>
-        <button type="button" data-map="cinema">Cinema</button>
-        <button type="button" data-map="plumb">Plumb</button>
+    <div class="top">
+      <button type="button" class="back" id="netback">← <span id="netbacktext">Back</span></button>
+      <span class="status" id="lobbystate"><i></i><span>Connecting</span></span>
+      <div id="roombar" hidden>
+        <button type="button" class="netchip" id="privacy"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><g class="on"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c-5 5-5 12 0 17M12 3.5c5 5 5 12 0 17"/></g><g class="off"><rect x="5" y="11" width="14" height="9"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></g></g></svg><span id="privacytext"></span></button>
+        <button type="button" class="netchip" id="copy" title="Copy the invite link"><b id="room"></b><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><rect x="8.5" y="8.5" width="11" height="11"/><path d="M15.5 5h-11v11"/></g></svg><span id="copytext">Copy link</span></button>
+      </div>
     </div>
-    <div class="seg" role="group" aria-label="Players in your room" style="--i:3">
-      <span>Players</span>
-      <button type="button" data-seats="2">2</button>
-      <button type="button" data-seats="3">3</button>
-      <button type="button" data-seats="4">4</button>
+    <div id="browse">
+      <div class="nethead"><h2>Online</h2><label class="name"><span>Your name</span><input id="pname" class="field" maxlength="16" autocomplete="off" spellcheck="false" aria-label="Your name"></label></div>
+      <div class="netgo">
+        <button type="button" class="btn go" id="quick" hidden>Quick match<small id="quicksub"></small></button>
+        <button type="button" class="btn" id="host">Create room<small>Pick the map and the rules</small></button>
+      </div>
+      <div class="listhead"><h3>Open rooms <b id="roomcount"></b></h3><div class="bycode"><input id="code" class="field" maxlength="5" placeholder="Code" autocomplete="off" spellcheck="false" aria-label="Room code"><button type="button" class="btn sm" id="join">Join</button></div></div>
+      <ul id="rooms"></ul>
     </div>
-    <div class="seg threats" style="--i:3" role="group" aria-label="This map's threat: on or off">
-      <span>Threat</span>
-      <button type="button" class="tog" data-threat="leader" title="The Leader: the statue wakes up and fights"><svg><use href="#i-leader"/></svg>Leader<em></em></button>
-      <button type="button" class="tog" data-threat="hazards" title="The yard: slates, steam, hooks and crates come after you"><svg><use href="#i-yard"/></svg>Yard<em></em></button>
-      <button type="button" class="tog" data-threat="tide" title="The night ferry: she comes through the screen and the sea comes in after her"><svg><use href="#i-ferry"/></svg>Ferry<em></em></button>
-      <button type="button" class="tog" data-threat="gravity" title="Gravity: it drops you, leans on you, turns the map over and splits it"><svg><use href="#i-plumb"/></svg>Gravity<em></em></button>
+    <div id="roomview" hidden>
+      <div class="mapcol">
+        <div id="hero"><h2 id="roommap"></h2><p id="roomnote"></p></div>
+        <div id="thumbs" role="group" aria-label="Map"></div>
+        <div id="maprules" class="rules"></div>
+      </div>
+      <div class="sidecol">
+        <div class="seathead"><h3>Players <b id="roomcrowd"></b></h3><div id="seatpick"></div></div>
+        <ul id="roster"></ul>
+        <div id="rules" class="rules"></div>
+        <div class="startbar"><p id="roomsay" role="status"></p><button type="button" class="btn go" id="startnow">Start match</button></div>
+      </div>
     </div>
-
-    <div class="actions" id="netactions" style="--i:4"><button type="button" class="btn go" id="quick">Quick match</button><button type="button" class="btn" id="host">Host a room</button></div>
-    <div id="hosting" class="hosting" hidden>
-      <div class="wait"><span class="radar"></span><span id="roomtitle">Waiting for players</span></div>
-      <ul id="roster" class="roster"></ul>
-      <p>Your room is in the list for everyone, and starts when it is full. Fill an open seat with a bot to play with fewer people. Code <b id="room"></b></p>
-      <div class="row"><input id="invite" class="field" readonly aria-label="Invite link"><button type="button" class="btn sm" id="copy">Copy link</button></div>
-      <div class="row"><button type="button" class="btn sm go" id="startnow" disabled hidden>Start now</button><button type="button" class="btn sm" id="cancelhost">Close room</button></div>
-    </div>
-    <div class="listhead" style="--i:5"><h3>Open rooms</h3><span id="roomcount"></span></div>
-    <ul id="rooms" style="--i:5"></ul>
-    <details class="bycode" style="--i:6"><summary>Join with a code</summary>
-      <div class="row"><input id="code" class="field" maxlength="5" placeholder="CODE" autocomplete="off" spellcheck="false" aria-label="Room code"><button type="button" class="btn sm" id="join">Join</button></div>
-    </details>
     <p id="netmsg" role="status"></p>
   </section>
 </div>
@@ -2926,6 +2968,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
 
   class Rotation {
     // o.sky: high spots [[a, b], ...]; o.ban: things this map has no use for; o.must: things it cannot do without;
+    // o.guns: 'all', 'plain' (nothing above rare) or 'none' (nothing lies about at all);
     // o.before: the arsenal of the match before; o.make: what really comes out when a thing is drawn, [item, make]
     // (src/drek.js). Puts its own pickups on game.pickups.
     constructor(game, o) {
@@ -2933,7 +2976,8 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       const arena = (this.arena = game.arena), rand = (this.rand = RH.rng((game.seed ^ 0x2f6e2b1) >>> 0));
       this.game = game;
       this.make = o.make || ((item) => [item, 0]);
-      this.ban = o.ban || [];
+      this.guns = o.guns || 'all';
+      this.ban = (o.ban || []).concat(this.guns === 'plain' ? Object.keys(USE).filter((it) => STRONG[tierOf(it)]) : []);
       this.sky = o.sky || [];
       this.count = RH.clamp(o.count || 2, 2, 4);
       this.big = arena.w > 5000;
@@ -2941,7 +2985,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       this.places = this.layPlaces();
       this.strays = 0; this.dry = 0; this.lastStrong = 0; this.checkT = 0; this.last = new Map();
       const center = arena.pickups.find((k) => k.center);
-      const n = Math.min(Math.round(this.places.length * 0.5) + this.count - 2, Math.max(1, this.places.length - 1), this.places.length);
+      const n = this.guns === 'none' ? 0 : Math.min(Math.round(this.places.length * 0.5) + this.count - 2, Math.max(1, this.places.length - 1), this.places.length);
       this.arsenal = this.pick(o.must || [], o.before || []);
       this.bags = {};
       this.groups = [];
@@ -2949,8 +2993,8 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       const group = (mid) => { const g = { spots: [], left: [], center: !!mid, place: null, item: null, tier: null, lay: null, v: 0, stray: false, at: 0, spent: -1 }; spot(g, 0); if (!mid) spot(g, 1); this.groups.push(g); return g; };
       for (let i = 0; i < n; i++) group(false);
       this.plain = this.groups.slice();
-      if (center) { const g = group(true); g.place = { x: center.x, y: center.y, z: center.z || 0, up: 0, solo: 1, view: 0.8, risk: 1, away: [] }; }
-      this.open();
+      if (center && this.guns !== 'none') { const g = group(true); g.place = { x: center.x, y: center.y, z: center.z || 0, up: 0, solo: 1, view: 0.8, risk: 1, away: [] }; }
+      if (n) this.open();
     }
 
     // The places of this map, both copies of each. A map without a survey makes do with the spots in its layout.
@@ -3022,7 +3066,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       const room = g.center || this.strong(g) < this.most(), odds = this.odds(g.center), steps = Object.keys(odds);
       const ok = (t) => (want ? want.includes(t) : room || !STRONG[t]);
       // Too long without anything to run for.
-      if (!want && !g.center && room && this.game.time - this.lastStrong > DROUGHT && !this.strong(g)) want = ['epic', 'legendary'];
+      if (this.guns === 'all' && !want && !g.center && room && this.game.time - this.lastStrong > DROUGHT && !this.strong(g)) want = ['epic', 'legendary'];
       // A match does not open with two of the same while there is something else to put down. Later on it may: the
       // ladder counts for more then.
       const have = (t, fresh) => this.arsenal.some((it) => tierOf(it) === t && !(fresh && held.has(it)));
@@ -3040,6 +3084,8 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
 
     // What lies on a high spot: the strong part of the arsenal or the Knol, seldom a stray.
     high() {
+      // Plain guns only: the best there is of those.
+      if (this.guns === 'plain') { const list = this.arsenal.filter((it) => tierOf(it) === 'rare'); return list[Math.floor(this.rand() * list.length)] || 'boots'; }
       const strong = (list) => list.filter((it) => STRONG[tierOf(it)] && it !== 'smile' && !this.ban.includes(it)), all = strong(Object.keys(USE));
       const lies = new Set(this.game.pickups.filter((k) => k.sky && !k.gone).map((k) => k.item)); for (const g of this.groups) lies.add(g.item);
       let list = strong(this.arsenal);
@@ -3763,17 +3809,22 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       this.pending = [];
       this.crates = arena.crates.map((c) => Object.assign({}, c));
       this.barrels = arena.barrels.map((c) => Object.assign({}, c));
+      // The rules of the room (src/game.js). guns: 'all', 'plain' (nothing above rare, no Knol) or 'none' (the sidearm and
+      // what health there is); drums: which ones burn, 'some', 'all' or 'none'; machines: see src/vehicles.js.
+      this.guns = opts.guns === 'plain' || opts.guns === 'none' ? opts.guns : 'all';
+      this.drums = opts.drums || 'some';
+      this.machines = opts.machines || 'all';
       if (this.drumsInit) this.drumsInit(this.seed);
       this.worldVersion = 0;
       if (this.makesInit) this.makesInit(this.seed);
       // Medkits and the Knol have spots of their own; everything else is the rotation's (src/rotation.js).
-      this.pickups = arena.pickups.filter((p) => p.item === 'knol' || p.item === 'medkit').map((p, i) => {
+      this.pickups = arena.pickups.filter((p) => (p.item === 'knol' && this.guns === 'all') || p.item === 'medkit').map((p, i) => {
         const wait = p.item === 'knol' ? 6 : 0;
         return { id: i, x: p.x, y: p.y, z: p.z || 0, item: p.item, side: p.side, loot: false, center: false, active: !wait, timer: wait, wait, dropped: false, ammo: null, up: p.up ? 1 : 0, v: 0 };
       });
-      const sky = this.plumb ? this.plumbSky() : this.skySpots(arena);
+      const sky = this.guns === 'none' ? [] : this.plumb ? this.plumbSky() : this.skySpots(arena);
       this.rotation = new RH.Rotation(this, {
-        count, sky, before: opts.before, ban: this.plumb ? RH.PLUMB_BAN : null, must: arena.vehicles && arena.vehicles.length ? ['launcher'] : null,
+        count, sky, guns: this.guns, before: opts.before, ban: this.plumb ? RH.PLUMB_BAN : null, must: arena.vehicles && arena.vehicles.length ? ['launcher'] : null,
         make: this.makeOf ? (item) => this.makeOf(item) : null,
       });
       this.nextPickupId = this.pickups.length;
@@ -6567,7 +6618,9 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     const a = this.arena;
     // Its own dice, from the match's seed: nothing else rolls differently for it.
     this.uniDice = RH.rng(((this.seed || 1234) ^ 0x71c3a5e9) >>> 0);
-    this.vehicles = (a.vehicles || []).map((h, i) => this.makeVehicle(h, i));
+    // Which machines stand ready: 'all', 'ground' (no jets) or 'none' (this.machines, from the room's rules).
+    const homes = (a.vehicles || []).filter((h) => this.machines !== 'none' && (this.machines !== 'ground' || h.kind !== 'jet'));
+    this.vehicles = homes.map((h, i) => this.makeVehicle(h, i));
     this.ord = [];
     this.vsmokes = [];
     this.ordId = 1;
@@ -12957,7 +13010,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     for (const o of this.barrels) this.drumRoll(o);
   };
   // A new drum: does this one burn?
-  P.drumRoll = function (o) { o.lit = this.drumDice() < DRUM.lit; o.near = 0; o.fuse = 0; };
+  P.drumRoll = function (o) { const r = this.drumDice(); o.lit = this.drums === 'all' || (this.drums !== 'none' && r < DRUM.lit); o.near = 0; o.fuse = 0; };
 
   // Is this fighter close enough to set it off? On foot, on its level, with nothing solid in between.
   P.drumNear = function (o, p) {
@@ -51510,7 +51563,9 @@ void main() {
       this.fx = fx;
       this.arena = arena;
       this.world = world;
+      // By machine id; one set for every choice of machines (game.machines), as the ids shift with it.
       this.models = new Map();
+      this.fleets = new Map([['all', this.models]]);
       this.ords = new Map();
       this.cams = [0, 1, 2, 3].map(() => ({ on: false, x: 0, y: 0, z: 0, aim: 0, pitch: 0, roll: 0, fov: 70, shake: 0, kind: '', mode: 0, sight: 0, missile: 0 }));
       this.time = 0;
@@ -51679,12 +51734,24 @@ void main() {
       return e;
     }
 
+    // Only the machines of this match stand in the world.
+    fleet(key) {
+      let next = this.fleets.get(key);
+      if (!next) this.fleets.set(key, next = new Map());
+      if (next === this.models) return;
+      const roots = (all) => { const out = []; for (const e of all.values()) for (const m of e.pair || [e.model]) out.push(m.root); return out; };
+      for (const r of roots(this.models)) this.scene.remove(r);
+      for (const r of roots(next)) this.scene.add(r);
+      this.models = next;
+    }
+
     // Called once per frame before rendering any view.
     update(game, dt) {
       const M = RH.M;
       this.time += dt;
       const t = this.time;
       if (!game.vehicles) return;
+      this.fleet(game.machines || 'all');
       for (const ev of game.events) this.event(game, ev);
 
       for (const v of game.vehicles) {
@@ -61316,6 +61383,8 @@ void main() {
     }
 
     _freeSeat() {
+      // Counted as well: after the host took a seat away, somebody can sit in a higher one.
+      if (this.guests.length + 1 >= this.max) return -1;
       for (let s = 1; s < this.max; s++) if (!this.guests.some((g) => g.seat === s)) return s;
       return -1;
     }
@@ -61537,7 +61606,8 @@ void main() {
   // 10: the new walk, which the leg hitboxes follow.
   // 11: the new way the jets fly, which a guest works out for itself.
   // 12: the aim (src/aim.js): commands carry where the sights were at the click.
-  const LOBBY_VERSION = 12;
+  // 13: the room and its rules (kills, guns, machines), which a guest plays by too.
+  const LOBBY_VERSION = 13;
 
   let sbLoading = null;
   function loadSupabase() {
@@ -62842,6 +62912,7 @@ html.touchui .pane .slots div b { top: 9px; }
   // Versions: a big update moves the first number, a feature the second, a fix the third.
   // Each entry: version, a short title, then a few very short lines. Newest first.
   RH.CHANGELOG = [
+    ['6.6', 'A calmer online page', ['Online is two simple pages now: the open rooms, and the room you are in', 'Pick the map from pictures, in the room itself. You can still change it while people come in', 'Everybody in the room sees who is there, the map and the rules', 'New rules: kills to win, which guns lie about, and the level of the bots', 'Some rules belong to a map: vehicles on the Army base, burning drums at the Beach house', 'A full room counts down before it starts, so the host has time to change something', 'Hide your room from the list, for friends with the code']],
     ['6.5', 'A better pause', ['The pause screen shows the score and the map, and has a button for everything you need: restart, settings, controls, sound, full screen and leave', 'Volume can be set right there', 'S opens the settings and C the controls while paused. A gamepad works on it too', 'Thumb look speed is now called scope speed']],
     ['6.4', 'Shots that land', ['Aim about right and you hit. A shot that would just slip past somebody now finds the nearest part of them you can see, and a miss nearly always means there really was something in the way', 'Corners you could not see are gone: shots stop at what is drawn, not at an invisible box round it, and a hair of an edge no longer eats a bullet', 'The middle of your screen is where the shot goes, also while landing, crawling, dashing or being hit. The view no longer shakes off target', 'A shot leaves where you aimed at the moment of the click, and a click a touch too early still counts', 'Online: your spray goes where you saw it go, and what you saw is what gets hit', 'Guns stray less in your hands, least of all with the sights up. Headshots still have to be aimed', 'Gamepad and touch: no more pull towards one player. Turning slows near a target and follows it a little, so you can switch targets freely', 'A grey mark means: on target, but they cannot be hurt just now', 'New settings: look speed for thumbs, and while aiming']],
     ['6.3', 'Jets that listen', ['Jets fly where you point, at once: small corrections no longer roll you over, turns are quicker and stop where you aim', 'The camera follows your mouse without delay and stays inside the hangar', 'Easier take-offs, landings and pulling out of a dive. Let go of the power in the air and the air brake comes out', 'Your own jet flies much smoother in online games', 'The Red Comet is lighter to draw, and one slow computer no longer puts the whole online match in slow motion', 'Bots fly round the statue']],
@@ -62972,6 +63043,10 @@ html.touchui .pane .slots div b { top: 9px; }
     let botCount = RH.clamp(Math.floor(Number(store.get('bots', '1'))) || 1, 1, 3);
     // Online: how many seats a room you host has (2 to 4).
     let seats = RH.clamp(Math.floor(Number(store.get('seats', '2'))) || 2, 2, 4);
+    // ...and the other rules of a room you host (see RULES): how long a match is, which guns lie about, what burns on
+    // the beach, which machines stand on the base. listed: is the room in everybody's list, or only for who has the code?
+    const extra = { len: store.get('len', 'normal'), guns: store.get('guns', 'all'), drums: store.get('drums', 'some'), machines: store.get('machines', 'all') };
+    let listed = store.get('listed', 'on') !== 'off';
     // Threats: the Leader on the Army base, the yard's traps on the Roundhouse, the night ferry in the
     // Cinema and gravity itself on Plumb, each on or off.
     // Solo and for a room you host; a guest plays with whatever the host picked.
@@ -63001,6 +63076,8 @@ html.touchui .pane .slots div b { top: 9px; }
     // Online: 'host' runs the match as player 0 (the guests are seats 1 to 3, bots take over a seat
     // whose guest leaves); a 'guest' plays its seat and draws the host's reports.
     let link = null, mySeat = 0;
+    // The room on screen before a match, your own or somebody else's (see renderRoom), or null.
+    let room = null;
     const online = () => mode === 'host' || mode === 'guest';
     const viewIds = () => (mode === '1p' || mode === 'host' ? [0] : mode === 'guest' ? [mySeat] : []);
 
@@ -63019,8 +63096,10 @@ html.touchui .pane .slots div b { top: 9px; }
       cfg = cfg || {};
       const count = next === '1p' ? 1 + botCount : (next === 'host' || next === 'guest') && cfg.names ? RH.clamp(cfg.names.length, 2, 4) : 2;
       mySeat = next === 'guest' ? RH.clamp(cfg.seat | 0, 1, count - 1) : 0;
-      const live = mode === 'attract' ? { leader: true, hazards: true, tide: true, gravity: true } : mode === 'guest' ? { leader: cfg.leader !== false, hazards: cfg.hazards !== false, tide: cfg.tide !== false, gravity: cfg.gravity !== false } : threats;
-      game = new RH.Game(arena, { seed, toWin: mode === 'attract' ? 99 : RH.toWinFor(count), count, sandbox: sandbox && mode === '1p', chars: cfg.chars, leader: live.leader, hazards: live.hazards, tide: live.tide, gravity: live.gravity,
+      // Online the room's rules hold; solo and the match behind the menu have none of their own.
+      const rules = (online() && cfg.rules) || {};
+      const live = mode === 'attract' ? { leader: true, hazards: true, tide: true, gravity: true } : mode === 'guest' ? { leader: rules.leader !== 'off', hazards: rules.hazards !== 'off', tide: rules.tide !== 'off', gravity: rules.gravity !== 'off' } : threats;
+      game = new RH.Game(arena, { seed, toWin: mode === 'attract' ? 99 : rules.len ? killsFor(rules.len, rules.seats) : RH.toWinFor(count), count, sandbox: sandbox && mode === '1p', chars: cfg.chars, guns: rules.guns, drums: rules.drums, machines: rules.machines, leader: live.leader, hazards: live.hazards, tide: live.tide, gravity: live.gravity,
         // What the last match had is less likely to be in this one.
         before: worn });
       sandboxTag.hidden = !(sandbox && mode === '1p');
@@ -63139,7 +63218,7 @@ html.touchui .pane .slots div b { top: 9px; }
     function toMenu(why) {
       if (link) { const l = link; link = null; l.close(); }
       hostSeats = null;
-      endHosting();
+      endRoom();
       $('notice').textContent = typeof why === 'string' ? why : '';
       $('notice').hidden = typeof why !== 'string' || !why;
       hold('Back to the yard', () => {
@@ -64015,12 +64094,20 @@ html.touchui .pane .slots div b { top: 9px; }
         else if (m.t === 'hello') guestHello(seat, cleanName(m.name), m.v);
       } else {
         if ((m.t === 'start' || m.t === 'room') && m.v !== RH.NET_VERSION) link.close(RH.NET_OTHER_VERSION);
-        else if (m.t === 'start') {
+        else if (m.t === 'load') {
+          // The host is building another map: build it here at the same time.
+          link.grace = performance.now() + GRACE;
+          setMap(m.map, true, () => { if (!online()) newGame('attract'); });
+        } else if (m.t === 'start') {
           // The host builds its match in the same moment, and may be silent for a while.
+          const l = link;
           link.grace = performance.now() + GRACE;
           sound.wake();
           setMap(m.map, true, () => {
-            newGame('guest', { names: (Array.isArray(m.names) ? m.names : []).map(cleanName), seat: m.seat | 0, match: m.g, chars: Array.isArray(m.chars) ? m.chars.slice(0, 4) : null, leader: m.leader !== false, hazards: m.hazards !== false, tide: m.tide !== false, gravity: m.gravity !== false });
+            // The host left while the map was being built.
+            if (link !== l) { newGame('attract'); return; }
+            room = null;
+            newGame('guest', { names: (Array.isArray(m.names) ? m.names : []).map(cleanName), seat: m.seat | 0, match: m.g, chars: Array.isArray(m.chars) ? m.chars.slice(0, 4) : null, rules: readRules(m.rules) });
             show('play');
             lock();
           });
@@ -64029,9 +64116,13 @@ html.touchui .pane .slots div b { top: 9px; }
           for (const e of m.e) if (!(e.id === mySeat && OWN.has(e.type))) guest.events.push(e);
           if (guest.events.length > 600) guest.events.splice(0, guest.events.length - 600);
         } else if (m.t === 'room' && !online()) {
-          // The host's room filling up, before the match starts.
-          const list = (Array.isArray(m.names) ? m.names : []).map(cleanName);
-          netMsg(`Connected. ${list.length} of ${m.max | 0} in the room: ${list.join(', ')}. Waiting for the host to start…`);
+          // The host's room, before the match starts: who is in it, the map and the rules.
+          room = {
+            host: false, you: m.you | 0, map: layouts[m.map] ? m.map : 'roundhouse', rules: readRules(m.rules), people: (Array.isArray(m.names) ? m.names : []).slice(0, 4).map(cleanName),
+            bots: RH.clamp(m.bots | 0, 0, 3), code: link.code || '', goAt: m.in > 0 ? performance.now() + Math.min(m.in, GO_MS) : 0,
+          };
+          netMsg('');
+          renderRoom();
         } else if (m.t === 'left' && mode === 'guest' && game.players[m.seat | 0]) {
           // A player left and a bot has their seat.
           names[m.seat | 0] = cleanName(m.name);
@@ -64107,16 +64198,22 @@ html.touchui .pane .slots div b { top: 9px; }
       if (hostSeats && mode === 'host' && game && game.players[seat]) { hostSeats[seat].name = g.name; names[seat] = g.name; shown = ''; }
       else roomChanged();
     }
-    // Tells everyone in the room who is there; a full room starts by itself.
+    // Tells everyone in the room who is there and what will be played. A full room starts by itself after a few
+    // seconds; whatever changes in the meantime starts the count again. With only bots in it the host says when.
+    const GO_MS = 8000;
     function roomChanged() {
-      if (!link || link.role !== 'host' || hostSeats) return;
+      if (!link || link.role !== 'host' || hostSeats || !room) return;
       const here = link.guests.filter((g) => g.open).sort((a, b) => a.seat - b.seat);
-      const list = [myName].concat(here.map((g) => g.name || 'Guest'));
-      const all = list.concat(botNames(list.length, roomBots));
-      link.send({ t: 'room', v: RH.NET_VERSION, names: all, max: hosting ? hosting.seats : link.max }, true);
-      renderRoster(list);
+      room.people = [myName].concat(here.map((g) => g.name || 'Guest'));
+      // Never fewer seats than people, never more bots than there are seats left over.
+      if (seats < room.people.length) seats = room.people.length;
+      room.bots = roomBots = RH.clamp(roomBots, 0, seats - room.people.length);
+      link.max = seats - roomBots;
+      room.rules = ownRules();
+      room.goAt = here.length && here.every((g) => g.name) && room.people.length + roomBots >= seats ? performance.now() + GO_MS : 0;
+      here.forEach((g, i) => link.send({ t: 'room', v: RH.NET_VERSION, names: room.people, you: i + 1, bots: roomBots, map: room.map, rules: room.rules, in: room.goAt ? GO_MS : 0 }, true, g.seat));
+      renderRoom();
       publish();
-      if (hosting && list.length + roomBots >= hosting.seats && here.every((g) => g.name)) startHosted();
     }
     // A guest left: before the match its seat opens up again; in a match a bot plays on.
     function guestLeft(seat, why, g) {
@@ -64151,20 +64248,36 @@ html.touchui .pane .slots div b { top: 9px; }
         for (const g of link.guests.slice()) if (!g.open) link.turnAway(g, { t: 'full' });
         here.forEach((g, i) => { g.seat = i + 1; });
         hostSeats = [{ name: myName, human: true }].concat(here.map((g) => ({ name: g.name || 'Guest', human: true })));
+        startRules = ownRules();
         // The bots the host seated take the seats after the people.
         for (const n of botNames(hostSeats.length, Math.min(roomBots, 4 - hostSeats.length))) hostSeats.push({ name: n, human: false, picked: true });
-        endHosting();
+        startMap = room ? room.map : mapName;
+        endRoom();
       }
       // As in play: these need the click itself, and the work below can outlast it.
       lock();
       wide();
+      if (startMap === mapName) { launch(); return; }
+      // Another map than the one in place: everybody builds it at the same time.
+      const l = link;
+      for (const g of link.guests) g.grace = performance.now() + GRACE;
+      link.send({ t: 'load', map: startMap }, true);
+      store.set('map', startMap);
+      setMap(startMap, true, () => {
+        // Everyone left while it was being built.
+        if (link !== l || !hostSeats) { newGame('attract'); return; }
+        launch();
+      });
+    }
+    let startMap = '', startRules = null;
+    function launch() {
       const bot = hostSeats.map((s) => !s.human);
       matchNo++;
-      newGame('host', { names: hostSeats.map((s) => s.name), bot });
+      newGame('host', { names: hostSeats.map((s) => s.name), bot, rules: startRules });
       for (const g of link.guests) {
         if (!g.open) continue;
         g.grace = performance.now() + GRACE;
-        link.send({ t: 'start', v: RH.NET_VERSION, g: matchNo, map: mapName, names: hostSeats.map((s) => s.name), seat: g.seat, chars: game.chars, leader: threats.leader, hazards: threats.hazards, tide: threats.tide, gravity: threats.gravity }, true, g.seat);
+        link.send({ t: 'start', v: RH.NET_VERSION, g: matchNo, map: mapName, names: hostSeats.map((s) => s.name), seat: g.seat, chars: game.chars, rules: startRules }, true, g.seat);
       }
       show('play');
     }
@@ -64396,7 +64509,6 @@ html.touchui .pane .slots div b { top: 9px; }
         view.setArena(arena);
         hud.setArena(arena);
         if (!quiet) newGame(screen === 'menu' || screen === 'net' || online() ? 'attract' : mode);
-        if (hosting) publish();
         const done = waiting; waiting = null;
         for (const fn of done) fn();
         // The first frames of the new map compile its shaders; lift the screen once they are drawn,
@@ -64440,14 +64552,11 @@ html.touchui .pane .slots div b { top: 9px; }
     for (const b of document.querySelectorAll('[data-map]')) b.addEventListener('click', () => setMap(b.dataset.map));
     choose('map', mapName);
     for (const b of document.querySelectorAll('[data-skill]')) b.addEventListener('click', () => { difficulty = b.dataset.skill; store.set('difficulty', difficulty); choose('skill', difficulty); });
-    // Solo: one to three bots. Online: how many seats a room you host has.
+    // Solo: one to three bots.
     const botsNote = () => { $('solosub').textContent = botCount === 1 ? 'Against a bot' : `Against ${botCount} bots`; };
     for (const b of document.querySelectorAll('[data-bots]')) b.addEventListener('click', () => { botCount = Number(b.dataset.bots); store.set('bots', String(botCount)); choose('bots', String(botCount)); botsNote(); });
-    for (const b of document.querySelectorAll('[data-seats]')) b.addEventListener('click', () => { seats = Number(b.dataset.seats); store.set('seats', String(seats)); choose('seats', String(seats)); });
     choose('bots', String(botCount));
-    choose('seats', String(seats));
-    // Threats: every switch for one threat (the menu's and the lobby's) shows the same; the one the chosen
-    // map does not have dims, and says so.
+    // Threats: the start screen's switches (a room has its own, see RULES).
     const THREAT_MAP = { leader: 'base', hazards: 'roundhouse', tide: 'cinema', gravity: 'plumb' };
     // Each map has at most one threat: only its switch shows, and a map without one shows none.
     function showThreats() {
@@ -64563,7 +64672,7 @@ html.touchui .pane .slots div b { top: 9px; }
     function menuKey(e, typing) {
       if (e.code === 'Escape') {
         if (sheetOpen()) closeSheets();
-        else if (screen === 'net') toMenu();
+        else if (screen === 'net') netBack();
         return true;
       }
       if (typing || e.repeat || e.metaKey || e.ctrlKey || e.altKey || screen !== 'menu' || sheetOpen()) return false;
@@ -64632,8 +64741,54 @@ html.touchui .pane .slots div b { top: 9px; }
     $('quit').addEventListener('click', () => toMenu());
 
     // ---------- online menu ----------
-    // The lobby lists every open room live; a click joins. A code still works too.
+    // Two pages: the open rooms (a click joins, a code works too), and the room you are in. The host picks the map
+    // and the rules in the room itself; everybody in it sees them change.
     const MAP_LABEL = { roundhouse: 'Roundhouse', beach: 'Beach house', base: 'Army base', cinema: 'Cinema', plumb: 'Plumb' };
+    const MAP_NOTE = {
+      roundhouse: 'A railway yard at night, close and fast', beach: 'A house on the sand, its decks and the surf', base: 'Huge: tanks, jets, drones and a statue',
+      cinema: 'All indoors: two screens and a balcony', plumb: 'Two plates in empty space',
+    };
+    // Every map's picture, once: anything with data-shot shows it.
+    {
+      const css = document.createElement('style');
+      css.textContent = Object.entries(RH.LOAD_SHOTS || {}).map(([m, url]) => `[data-shot="${m}"]{background-image:url(${url})}`).join('\n');
+      document.head.appendChild(css);
+    }
+    // The rules of a room: k names it, list(rules) gives its choices as [value, label]. map: only there; when: only then.
+    const ONOFF = [['on', 'On'], ['off', 'Off']];
+    const RULES = [
+      { k: 'seats', label: 'Players', list: () => [['2', '2'], ['3', '3'], ['4', '4']] },
+      { k: 'len', label: 'Kills to win', list: (r) => ['short', 'normal', 'long'].map((v) => [v, String(killsFor(v, r.seats))]) },
+      { k: 'guns', label: 'Guns', list: () => [['all', 'All'], ['plain', 'Plain'], ['none', 'Sidearm']] },
+      { k: 'skill', label: 'Bot level', when: (q) => q.bots > 0, list: () => [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']] },
+      { k: 'hazards', map: 'roundhouse', label: 'Yard traps', icon: 'i-yard', list: () => ONOFF },
+      { k: 'drums', map: 'beach', label: 'Burning drums', list: () => [['none', 'None'], ['some', 'Some'], ['all', 'All']] },
+      { k: 'leader', map: 'base', label: 'The Leader', icon: 'i-leader', list: () => ONOFF },
+      { k: 'machines', map: 'base', label: 'Vehicles', list: () => [['all', 'All'], ['ground', 'No jets'], ['none', 'None']] },
+      { k: 'tide', map: 'cinema', label: 'Night ferry', icon: 'i-ferry', list: () => ONOFF },
+      { k: 'gravity', map: 'plumb', label: 'Gravity', icon: 'i-plumb', list: () => ONOFF },
+    ];
+    // Half, the usual, or twice the kills for this many players.
+    function killsFor(len, n) { const usual = RH.toWinFor(RH.clamp(Number(n) || 2, 2, 4)); return len === 'short' ? Math.ceil(usual / 2) : len === 'long' ? usual * 2 : usual; }
+    // The rules as this page has them set, for a room it hosts.
+    function ownRules() {
+      const r = { seats: String(seats), skill: difficulty };
+      for (const k in threats) r[k] = threats[k] ? 'on' : 'off';
+      return readRules(Object.assign(r, extra));
+    }
+    // Rules from the outside (another page, or storage): anything unknown becomes the usual.
+    function readRules(from) {
+      const r = {}, usual = { seats: '2', len: 'normal', guns: 'all', skill: 'hard', drums: 'some', machines: 'all' };
+      for (const o of RULES) { const v = from ? String(from[o.k]) : ''; r[o.k] = o.list(r).some((c) => c[0] === v) ? v : usual[o.k] || 'on'; }
+      return r;
+    }
+    function setRule(k, v) {
+      if (k === 'seats') { seats = Number(v); store.set('seats', v); }
+      else if (k === 'skill') { difficulty = v; store.set('difficulty', v); choose('skill', v); }
+      else if (k in threats) { threats[k] = v === 'on'; store.set(k, v); showThreats(); }
+      else { extra[k] = v; store.set(k, v); }
+      roomChanged();
+    }
     const NAMES = ['Stoker', 'Shunter', 'Brakeman', 'Fireman', 'Signal', 'Switchman', 'Linesman', 'Driver', 'Guard', 'Ganger'];
     function cleanName(v) { return String(v || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16); }
     let myName = cleanName(store.get('name', '')) || `${NAMES[Math.floor(Math.random() * NAMES.length)]} ${10 + Math.floor(Math.random() * 90)}`;
@@ -64645,23 +64800,21 @@ html.touchui .pane .slots div b { top: 9px; }
     });
     $('pname').addEventListener('keydown', (e) => { if (e.code === 'Enter' || e.code === 'NumpadEnter') $('pname').blur(); });
 
-    // hosting: the room this browser has open and listed, or null.
+    // hosting: the room this browser has open, { code, at }, or null.
     let hosting = null;
     const lobby = RH.Lobby ? new RH.Lobby() : null;
     function publish() {
       if (!lobby) return;
-      const n = hosting && link && link.role === 'host' ? 1 + link.guests.filter((g) => g.open).length + roomBots : 1;
-      lobby.set(hosting ? { name: myName, code: hosting.code, map: mapName, open: n < hosting.seats, at: hosting.at, n, max: hosting.seats } : { name: myName });
+      const n = hosting && room ? room.people.length + room.bots : 1;
+      lobby.set(hosting && room && listed ? { name: myName, code: hosting.code, map: room.map, open: n < seats, at: hosting.at, n, max: seats } : { name: myName });
     }
-    function endHosting() {
-      if (!hosting) return;
-      hosting = null;
-      publish();
-      $('hosting').hidden = true;
-      $('netactions').hidden = false;
+    // Out of the room, whoever's it is: the list of rooms again.
+    function endRoom() {
+      const was = hosting;
+      hosting = null; room = null;
+      if (was) publish();
+      renderRoom();
     }
-    // The waiting room: who is in so far, and a Start button once there are two.
-    // People first, then the host's bots, then the open seats: each open seat can take a bot, each bot be sent away.
     const botNames = (from, n) => Array.from({ length: Math.max(0, n) }, (_, i) => `Bot ${from + i + 1}`);
     const icon = (id, cls) => {
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -64672,62 +64825,110 @@ html.touchui .pane .slots div b { top: 9px; }
       if (cls) svg.setAttribute('class', cls);
       return svg;
     };
-    let rosterList = null;
-    function renderRoster(list) {
-      if (!hosting) return;
-      const here = (rosterList = list || rosterList || [myName]);
-      // Never more bots than there are seats left over.
-      roomBots = RH.clamp(roomBots, 0, hosting.seats - here.length);
-      if (link && link.role === 'host') link.max = hosting.seats - roomBots;
-      const bots = botNames(here.length, roomBots), filled = here.length + bots.length;
-      $('roomtitle').textContent = filled < 2 ? 'Waiting for players' : `${filled} of ${hosting.seats} here`;
-      const ul = $('roster');
-      ul.textContent = '';
-      for (let i = 0; i < hosting.seats; i++) {
-        const li = document.createElement('li');
-        const dot = document.createElement('u');
-        dot.style.background = `var(--p${i + 1})`;
-        li.appendChild(dot);
-        const name = document.createElement('span');
-        name.className = 'who';
-        const btn = (cls, label, aria, fn) => {
-          const b = document.createElement('button');
-          b.type = 'button'; b.className = 'seatbtn ' + cls; b.setAttribute('aria-label', aria);
-          if (cls === 'add') b.appendChild(icon('i-bot'));
-          b.append(label);
-          b.addEventListener('click', fn);
-          return b;
-        };
-        if (i < here.length) name.textContent = here[i] + (i === 0 ? ' (you)' : '');
-        else if (i < filled) {
-          li.className = 'bot';
-          li.appendChild(icon('i-bot', 'ico'));
-          name.textContent = bots[i - here.length];
-          li.appendChild(name);
-          li.appendChild(btn('rm', '✕', `Remove ${bots[i - here.length]}`, () => setRoomBots(roomBots - 1)));
-          ul.appendChild(li);
-          continue;
-        } else { name.textContent = 'Open seat'; li.className = 'free'; }
-        li.appendChild(name);
-        if (i >= filled) li.appendChild(btn('add', 'Add bot', 'Fill this seat with a bot', () => setRoomBots(roomBots + 1)));
-        ul.appendChild(li);
-      }
-      $('startnow').disabled = filled < 2;
-      $('startnow').hidden = hosting.seats < 3;
+    const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; if (tag === 'button') e.type = 'button'; return e; };
+
+    // The room on screen, the same for the host and the guests; only the host's has anything to press.
+    // room: { host, map, rules, people: [names], bots, code, goAt: when it starts by itself (0: it does not) }.
+    function renderRoom() {
+      const q = room;
+      $('browse').hidden = !!q;
+      $('roomview').hidden = $('roombar').hidden = !q;
+      $('lobbystate').hidden = !!q;
+      $('net').classList.toggle('inroom', !!q);
+      $('netbacktext').textContent = q ? 'Leave room' : 'Back';
+      if (!q) return;
+      // Everything is made anew: what had the focus gets it back.
+      const at = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : '';
+      const key = (e, k) => { e.dataset.key = k; return e; };
+      $('roomview').classList.toggle('guest', !q.host);
+      // The map, and the others to pick from.
+      $('hero').dataset.shot = q.map;
+      $('roommap').textContent = MAP_LABEL[q.map];
+      $('roomnote').textContent = MAP_NOTE[q.map];
+      $('thumbs').hidden = !q.host;
+      $('thumbs').replaceChildren(...(q.host ? Object.keys(MAP_LABEL) : []).map((m) => {
+        const b = key(make('button', 'thumb'), 'map:' + m);
+        const pic = make('i'); pic.dataset.shot = m;
+        b.append(pic, make('span', '', MAP_LABEL[m]));
+        b.setAttribute('aria-pressed', String(m === q.map));
+        b.addEventListener('click', () => { if (room && room.map !== m) { room.map = m; roomChanged(); } });
+        return b;
+      }));
+      // The rules: what every map has beside the players, what only this one has under its picture.
+      const row = (o) => {
+        const seg = make('div', 'seg'), name = make('span', '', o.label);
+        seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', o.label);
+        if (o.icon) name.prepend(icon(o.icon));
+        seg.append(name);
+        for (const [v, label] of o.list(q.rules)) {
+          const on = q.rules[o.k] === v;
+          if (!q.host) { if (on) seg.append(make('b', '', label)); continue; }
+          const b = key(make('button', '', label), o.k + ':' + v);
+          b.setAttribute('aria-pressed', String(on));
+          b.disabled = o.k === 'seats' && Number(v) < q.people.length;
+          b.addEventListener('click', () => { if (!on) setRule(o.k, v); });
+          seg.append(b);
+        }
+        return seg;
+      };
+      const rules = RULES.filter((o) => (!o.map || o.map === q.map) && (!o.when || o.when(q)));
+      // How many can play stands over the seats.
+      const seatRow = row(RULES[0]);
+      seatRow.firstChild.remove();
+      $('seatpick').replaceChildren(...(q.host ? [seatRow] : []));
+      $('rules').replaceChildren(...rules.filter((o) => !o.map && o.k !== 'seats').map(row));
+      $('maprules').replaceChildren(...rules.filter((o) => o.map).map(row));
+      // The seats: people, then the host's bots, then the open ones.
+      const max = Number(q.rules.seats), names = q.people.concat(botNames(q.people.length, q.bots));
+      $('roomcrowd').textContent = `${names.length} of ${max}`;
+      $('roster').replaceChildren(...Array.from({ length: Math.max(max, names.length) }, (_, i) => {
+        const bot = i >= q.people.length && i < names.length, free = i >= names.length;
+        const li = make('li', bot ? 'bot' : free ? 'free' : '');
+        li.style.setProperty('--c', `var(--p${i + 1})`);
+        if (bot) li.append(icon('i-bot'));
+        li.append(make('span', 'who', free ? 'Open seat' : names[i]));
+        const tag = [i === (q.you || 0) ? 'You' : '', i === 0 ? 'Host' : ''].filter(Boolean).join(' · ');
+        if (tag) li.append(make('em', '', tag));
+        if (q.host && (bot || free)) {
+          const b = key(make('button', 'seatbtn ' + (bot ? 'rm' : 'add'), bot ? 'Remove' : 'Add bot'), bot ? 'rm:' + (i - q.people.length) : 'add:' + (i - names.length));
+          b.setAttribute('aria-label', bot ? `Remove ${names[i]}` : 'Fill this seat with a bot');
+          b.addEventListener('click', () => { roomBots += bot ? -1 : 1; roomChanged(); });
+          li.append(b);
+        }
+        return li;
+      }));
+      $('privacy').hidden = !q.host;
+      $('privacy').classList.toggle('shut', !listed);
+      $('privacytext').textContent = listed ? 'Public' : 'Code only';
+      $('privacy').title = listed ? 'Everyone can find this room. Click to hide it' : 'Only who has the code or the link can join. Click to show it to everyone';
+      $('copy').hidden = !q.code;
+      $('room').textContent = q.code;
+      startLabel();
+      const back = at && document.querySelector(`#roomview [data-key="${at}"]`);
+      if (back) back.focus(); else if (at) $('startnow').focus();
     }
-    function setRoomBots(n) {
-      if (!hosting) return;
-      roomBots = n;
-      renderRoster();
-      roomChanged();
-      publish();
+    // The Start button, or for a guest what everybody waits for.
+    function startLabel() {
+      const q = room;
+      if (!q) return;
+      const left = q.goAt ? Math.max(1, Math.ceil((q.goAt - performance.now()) / 1000)) : 0, ready = q.people.length + q.bots > 1;
+      $('startnow').hidden = !q.host;
+      $('startnow').disabled = !ready;
+      $('startnow').textContent = left ? `Start now · ${left}` : 'Start match';
+      const say = left && !q.host ? `Starting in ${left}` : !ready ? 'Waiting for players. Or add a bot.' : q.host ? '' : `Waiting for ${q.people[0]} to start`;
+      if ($('roomsay').textContent !== say) $('roomsay').textContent = say;
+      $('roomsay').hidden = !say;
     }
+    setInterval(() => {
+      if (!room) return;
+      if (room.host && room.goAt && performance.now() >= room.goAt) startHosted(); else startLabel();
+    }, 250);
 
     const netMsg = (t) => { $('netmsg').textContent = t; };
     const busy = () => !!link;
     function refreshButtons() {
       const b = busy();
-      $('quick').disabled = $('host').disabled = $('join').disabled = b;
+      $('quick').disabled = $('host').disabled = $('join').disabled = $('code').disabled = b;
       for (const r of document.querySelectorAll('#rooms .room')) r.disabled = b;
     }
     const waited = (at) => {
@@ -64748,27 +64949,23 @@ html.touchui .pane .slots div b { top: 9px; }
       const tag = $('lobbystate');
       tag.className = 'status ' + (st === 'live' ? 'live' : st === 'down' ? 'down' : '');
       tag.lastElementChild.textContent = st === 'live' ? `${lobby.people} online` : st === 'down' ? 'Room list offline' : 'Connecting';
-      $('roomcount').textContent = st === 'live' ? `${rooms.length} open` : '';
+      $('roomcount').textContent = rooms.length || '';
+      // One way in when there is only one: with no room to join, quick match would only open one.
+      $('quick').hidden = !rooms.length;
+      $('host').classList.toggle('go', !rooms.length);
+      if (rooms.length) $('quicksub').textContent = `With ${rooms[0].name} · ${MAP_LABEL[rooms[0].map] || rooms[0].map}`;
       const list = $('rooms');
       list.textContent = '';
-      if (!rooms.length) {
-        const li = document.createElement('li');
-        li.className = 'empty';
-        if (st === 'live') li.innerHTML = hosting ? 'Yours is the only open room. It shows up here for anyone who comes looking.' : 'No open rooms right now. <b>Host one</b> and it shows up here for everyone.';
-        else if (st === 'down') li.textContent = 'The room list could not be reached. You can still host and share the link, or join with a code.';
-        else li.textContent = 'Looking for rooms…';
-        list.appendChild(li);
-      }
+      if (!rooms.length) list.append(make('li', 'empty', st === 'live' ? 'Nobody is waiting right now. Create a room and it shows up here for everyone.'
+        : st === 'down' ? 'The list cannot be reached. Create a room and send the link, or join with a code.' : 'Looking for rooms…'));
       for (const r of rooms) {
-        const li = document.createElement('li');
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'room';
-        const name = document.createElement('b'); name.textContent = r.name;
-        const map = document.createElement('span'); map.textContent = `${MAP_LABEL[r.map] || r.map} · ${r.n}/${r.max}`;
-        const time = document.createElement('time'); time.dataset.at = r.at; time.textContent = waited(r.at);
-        const go = document.createElement('em'); go.textContent = 'Join →';
-        btn.append(name, map, time, go);
+        const li = make('li'), btn = make('button', 'room'), pic = make('i'), words = make('span', 'words'), time = make('time', '', waited(r.at)), pips = make('span', 'pips');
+        pic.dataset.shot = r.map;
+        words.append(make('b', '', r.name), make('small', '', MAP_LABEL[r.map] || r.map));
+        for (let i = 0; i < r.max; i++) pips.append(make('u', i < r.n ? 'on' : ''));
+        pips.setAttribute('aria-label', `${r.n} of ${r.max} players`);
+        time.dataset.at = r.at; time.title = 'Waiting';
+        btn.append(pic, words, pips, time, make('em', '', 'Join'));
         btn.addEventListener('click', () => joinRoom(r.code, r.name));
         li.appendChild(btn);
         list.appendChild(li);
@@ -64788,14 +64985,16 @@ html.touchui .pane .slots div b { top: 9px; }
 
     function openOnline() {
       if (link) { const l = link; link = null; l.close(); }
-      endHosting();
+      endRoom();
       $('notice').hidden = true;
       netMsg('');
       show('net');
       if (lobby && lobby.state === 'down') lobby._reconnect();
       renderLobby();
-      $('quick').focus();
+      ($('quick').hidden ? $('host') : $('quick')).focus();
     }
+    // Back: out of the room first, then to the start screen.
+    function netBack() { if (room) openOnline(); else toMenu(); }
     function newLink(role) {
       if (link) { const l = link; link = null; l.close(); }
       const l = link = new RH.NetLink();
@@ -64807,29 +65006,27 @@ html.touchui .pane .slots div b { top: 9px; }
       l.on.close = (why) => {
         if (link !== l) return;
         link = null;
-        endHosting();
+        endRoom();
         if (screen === 'net' && !online()) { netMsg(why); refreshButtons(); } else toMenu(why);
       };
       refreshButtons();
       return l;
     }
-    function hostRoom(why) {
+    function hostRoom() {
       sound.wake();
       const l = newLink('host');
-      netMsg(why || 'Opening a room…');
+      netMsg('Opening a room…');
       l.max = seats;
       l.host((code) => {
         if (link !== l) return;
-        hosting = { code, at: Date.now(), seats };
+        hosting = { code, at: Date.now() };
         roomBots = 0;
-        publish();
-        renderRoster([myName]);
-        $('room').textContent = code;
-        $('invite').value = location.origin + location.pathname + '?join=' + code;
-        $('netactions').hidden = true;
-        $('hosting').hidden = false;
-        if (!why) netMsg('');
-        renderLobby();
+        room = { host: true, map: mapName, rules: ownRules(), people: [myName], bots: 0, code, goAt: 0 };
+        netMsg('');
+        roomChanged();
+        $('net').scrollTop = 0;
+        const now = document.querySelector('#thumbs [aria-pressed="true"]');
+        if (now) now.focus({ preventScroll: true });
       }).catch((e) => l.close(e.message));
     }
     function joinRoom(code, name) {
@@ -64837,32 +65034,30 @@ html.touchui .pane .slots div b { top: 9px; }
       if (code.length !== 5) { netMsg('A room code is 5 letters.'); return; }
       sound.wake();
       const l = newLink('guest');
+      l.code = code;
       netMsg(`Joining ${name || code}…`);
-      l.on.ready = () => { l.send({ t: 'hello', v: RH.NET_VERSION, name: myName }, true); netMsg('Connected. Waiting for the host to start…'); };
+      l.on.ready = () => { l.send({ t: 'hello', v: RH.NET_VERSION, name: myName }, true); };
       l.join(code).catch((e) => l.close(e.message));
     }
     $('online').addEventListener('click', openOnline);
-    $('netback').addEventListener('click', () => toMenu());
+    $('netback').addEventListener('click', netBack);
     $('host').addEventListener('click', () => hostRoom());
     $('quick').addEventListener('click', () => {
       const r = lobby && lobby.state === 'live' && lobby.rooms[0];
       if (r) joinRoom(r.code, r.name);
-      else hostRoom('No open rooms yet, so you are hosting one. The next player to look will find it.');
+      else hostRoom();
     });
     $('startnow').addEventListener('click', () => startHosted());
-    $('cancelhost').addEventListener('click', () => {
-      if (link) { const l = link; link = null; l.close(); }
-      endHosting();
-      netMsg('');
-      renderLobby();
-      $('host').focus();
-    });
+    $('privacy').addEventListener('click', () => { listed = !listed; store.set('listed', listed ? 'on' : 'off'); renderRoom(); publish(); });
     $('join').addEventListener('click', () => joinRoom($('code').value));
     $('code').addEventListener('keydown', (e) => { if (e.code === 'Enter' || e.code === 'NumpadEnter') joinRoom($('code').value); });
     $('copy').addEventListener('click', () => {
-      const v = $('invite').value;
-      const done = () => { $('copy').textContent = 'Copied'; setTimeout(() => { $('copy').textContent = 'Copy link'; }, 1500); };
-      try { navigator.clipboard.writeText(v).then(done, () => { $('invite').select(); document.execCommand('copy'); done(); }); } catch (e) { $('invite').select(); }
+      if (!room) return;
+      const v = location.origin + location.pathname + '?join=' + room.code;
+      const done = () => { $('copytext').textContent = 'Copied'; setTimeout(() => { $('copytext').textContent = 'Copy link'; }, 1500); };
+      // No clipboard here: show the link instead.
+      const show = () => netMsg('Send this link: ' + v);
+      try { navigator.clipboard.writeText(v).then(done, show); } catch (e) { show(); }
     });
     // Leaving the page tells the other side at once.
     for (const ev of ['pagehide', 'beforeunload']) window.addEventListener(ev, () => { if (link) link.leave(); });
@@ -64906,7 +65101,7 @@ html.touchui .pane .slots div b { top: 9px; }
       show('menu');
       // An invite link (?join=CODE) goes straight to the room.
       const invited = (params.get('join') || '').toUpperCase().replace(/[^A-Z]/g, '');
-      if (invited) { openOnline(); $('code').value = invited; $('code').closest('details').open = true; joinRoom(invited); }
+      if (invited) { openOnline(); $('code').value = invited; joinRoom(invited); }
     }
     requestAnimationFrame(frame);
     // The first frames compile the rest of the shaders; the start-up screen lifts once they are drawn

@@ -18,7 +18,7 @@
     for (const o of this.barrels) this.drumRoll(o);
   };
   // A new drum: does this one burn?
-  P.drumRoll = function (o) { o.lit = this.drumDice() < DRUM.lit; o.near = 0; o.fuse = 0; };
+  P.drumRoll = function (o) { const r = this.drumDice(); o.lit = this.drums === 'all' || (this.drums !== 'none' && r < DRUM.lit); o.near = 0; o.fuse = 0; };
 
   // Is this fighter close enough to set it off? On foot, on its level, with nothing solid in between.
   P.drumNear = function (o, p) {
