@@ -23,7 +23,7 @@
     // A quadcopter flown from a tablet: the pilot's body stays where it was.
     drone: { hp: 45, reach: 130, speed: 560, climb: 360, battery: 90, gunRate: 0.1, ammo: 150, grenades: 3, r: 22, circles: [[0, 0, 22]] },
     // An eight-wheeled launcher with one ballistic missile on its erector.
-    tel: { hp: 650, len: 440, wid: 122, top: 140, maxF: 330, maxB: 150, accel: 150, brake: 420, turn: 0.55, reach: 260, reload: 30, erect: 2.6, minR: 900, maxR: 16000,
+    tel: { hp: 650, len: 440, wid: 122, top: 140, maxF: 330, maxB: 150, accel: 150, brake: 420, turn: 0.55, reach: 260, reload: 22, rig: 0.55, erect: 1.15, minR: 900, maxR: 16000, lockR: 560,
       circles: [[-150, 0, 62], [0, 0, 62], [150, 0, 62]], seatZ: 110 },
   };
   // The Red Comet: the one hot-rodded jet each side keeps in its own hangar (livery 'comet' in the layout).
@@ -148,7 +148,7 @@
       orthoFrame(v);
     }
     if (v.kind === 'drone') Object.assign(v, { cam: h.a, camP: -0.25, battery: KIND.drone.battery, ammo: KIND.drone.ammo, grenades: KIND.drone.grenades, rotor: 0, docked: true, home: h, auto: '', striking: 0, strike: null, sx: 0, sy: 0, sz: 0, strikeT: 0 });
-    if (v.kind === 'tel') Object.assign(v, { mode: 0, erect: 0, rig: 0, loaded: true, reload: 0, tx: h.x + Math.cos(h.a) * 2000, ty: h.y + Math.sin(h.a) * 2000, steer: 0, missile: -1 });
+    if (v.kind === 'tel') Object.assign(v, { mode: 0, erect: 0, rig: 0, loaded: true, reload: 0, lock: -1, queued: false, tx: h.x + Math.cos(h.a) * 2000, ty: h.y + Math.sin(h.a) * 2000, steer: 0, missile: -1 });
   };
 
   // ---- Who is where ---------------------------------------------------------------------------
@@ -537,18 +537,27 @@
   };
 
   // ---- Missile launcher -------------------------------------------------------------------------
+  // Right click (or a click while driving) stops and opens the strike map. A click there launches;
+  // clicked while the jacks and the erector are still going up, the launch waits and goes the moment
+  // the missile stands ready. A fighter near the reticle is locked (v.lock): the missile then tracks
+  // them through boost and midcourse, and only holds its aim point once it dives (the warning goes
+  // out then, so the target still has a chance to run). Without a lock the reticle steers it.
   P.stepTel = function (v, inp, p, dt) {
     const k = KIND.tel;
     if (!v.loaded) { v.reload -= dt; if (v.reload <= 0) { v.loaded = true; v.reload = 0; this.emit('vreload', { x: v.x, y: v.y, z: 60, vid: v.id, id: v.driver }); } }
-    if (p && edge(p, 'ads', 'vehAdsHeld')) {
+    const fireEdge = edge(p, 'fire', 'vehFireHeld');
+    const open = p && !v.mode && fireEdge;
+    if (p && (edge(p, 'ads', 'vehAdsHeld') || open)) {
       v.mode = v.mode ? 0 : 1;
+      v.queued = false;
       if (v.mode) { p.input.aim = p.aim = Math.atan2(v.ty - v.y, v.tx - v.x); p.input.pitch = p.pitch = this.telPitchFor(RH.hypot(v.tx - v.x, v.ty - v.y)); }
       this.emit('vmode', { x: v.x, y: v.y, z: 60, vid: v.id, id: p.id, mode: v.mode });
     }
     const targeting = !!p && v.mode === 1;
+    if (!targeting) { v.queued = false; v.lock = -1; }
     // Jacks down and missile up while targeting; folded away to drive.
     const up = targeting && v.loaded;
-    v.rig = RH.clamp(v.rig + (targeting ? dt : -dt) / 1.2, 0, 1);
+    v.rig = RH.clamp(v.rig + (targeting ? dt : -dt) / k.rig, 0, 1);
     v.erect = RH.clamp(v.erect + (up && v.rig >= 1 ? dt : -dt * 1.4) / k.erect, 0, 1);
     const [fwd, side] = targeting || v.rig > 0 ? [0, 0] : this.driveIntent(v, k, inp, true, dt);
     v.steer += (side - v.steer) * Math.min(1, dt * 5);
@@ -558,15 +567,36 @@
       v.tx = RH.clamp(v.x + Math.cos(inp.aim) * r, -this.airBox.hw + 200, this.airBox.hw - 200);
       v.ty = RH.clamp(v.y + Math.sin(inp.aim) * r, -this.airBox.hh + 200, this.airBox.hh - 200);
     }
-    // A missile in flight follows the reticle: terminal guidance by the crew.
+    // Lock: the fighter nearest the reticle, within reach of it.
+    if (targeting) {
+      let best = -1, bd = k.lockR;
+      for (const q of this.players) {
+        if (q.id === p.id || !q.alive) continue;
+        const d = RH.hypot(q.x - v.tx, q.y - v.ty);
+        if (d < bd) { bd = d; best = q.id; }
+      }
+      // Once a locked missile is up, the lock holds even if the target runs out from under the
+      // reticle; laying the reticle on someone else moves it.
+      const held = v.lock >= 0 && v.missile >= 0 && this.players[v.lock] && this.players[v.lock].alive;
+      if (best !== v.lock && best >= 0) this.emit('tellock', { x: v.x, y: v.y, z: 60, vid: v.id, id: p.id, target: best });
+      if (best >= 0 || !held) v.lock = best;
+    }
+    // A missile in flight follows the reticle or the lock: terminal guidance by the crew.
     const m = v.missile >= 0 ? this.ord.find((o) => o.id === v.missile) : null;
     if (!m) v.missile = -1;
-    else if (targeting) { m.gx = v.tx; m.gy = v.ty; }
-    if (!this.guest && targeting && edge(p, 'fire', 'vehFireHeld') && v.loaded && v.erect >= 1 && !m) this.launchIcbm(v, p);
+    else if (targeting) {
+      m.lock = v.lock;
+      if (v.lock < 0) { m.gx = v.tx; m.gy = v.ty; }
+    }
+    // (Only the host launches: a guest hears of it.)
+    if (!this.guest && targeting && fireEdge && !open && !m && v.loaded) v.queued = true;
+    if (!this.guest && targeting && v.queued && v.loaded && v.erect >= 1 && !m) { v.queued = false; this.launchIcbm(v, p); }
   };
   // Up and down with the mouse sets the range, left and right the bearing.
   P.telRange = (pitch) => KIND.tel.minR + (KIND.tel.maxR - KIND.tel.minR) * RH.clamp((pitch + 1.25) / 2.5, 0, 1);
   P.telPitchFor = (r) => RH.clamp((r - KIND.tel.minR) / (KIND.tel.maxR - KIND.tel.minR), 0, 1) * 2.5 - 1.25;
+  // Seconds from launch to impact over a ground distance.
+  P.telFlight = (d) => 4.2 + d / 2600;
   P.telBase = function (v) {
     // The missile stands on the pad at the rear of the truck.
     return [v.x - Math.cos(v.yaw) * 200, v.y - Math.sin(v.yaw) * 200, 120];
@@ -577,7 +607,7 @@
     const d = RH.hypot(v.tx - b[0], v.ty - b[1]);
     const o = {
       id: this.ordId++, type: 'icbm', x: b[0], y: b[1], z: b[2] + 180, vx: 0, vy: 0, vz: 0, owner: p.id, vid: v.id, life: 40, born: this.time,
-      sx: b[0], sy: b[1], sz: b[2] + 180, gx: v.tx, gy: v.ty, tx: v.tx, ty: v.ty, t: 0, T: 7.5 + d / 1500, apex: 5200 + d * 0.15, hp: 80, phase: 'boost',
+      sx: b[0], sy: b[1], sz: b[2] + 180, gx: v.tx, gy: v.ty, tx: v.tx, ty: v.ty, t: 0, T: this.telFlight(d), apex: 4200 + d * 0.13, hp: 80, phase: 'boost', lock: v.lock >= 0 ? v.lock : -1,
     };
     this.ord.push(o);
     v.missile = o.id; v.loaded = false; v.reload = KIND.tel.reload; v.fired = this.time; v.firedType = 'icbm'; v.recoil = 1;
@@ -1271,11 +1301,19 @@
   // Boost straight up, then a high arc onto wherever the crew's reticle is.
   P.stepIcbm = function (o, dt) {
     o.t += dt;
-    const boost = 1.4;
+    const boost = 0.9;
     const px = o.x, py = o.y, pz = o.z;
-    // The aim point moves towards the reticle at a limited rate.
+    // Locked on: until the dive the aim point rides the target, led a little by how fast they go.
+    const dive = o.t > boost && (o.t - boost) / Math.max(0.1, o.T - boost) > 0.6;
+    const q = o.lock >= 0 ? this.players[o.lock] : null;
+    if (q && !q.alive) o.lock = -1;
+    else if (q && !dive) {
+      const lead = Math.min(1.5, Math.max(0, o.T - o.t)) * 0.5;
+      o.gx = q.x + (q.vx || 0) * lead; o.gy = q.y + (q.vy || 0) * lead;
+    }
+    // The aim point moves towards the reticle (or the lock) at a limited rate.
     const gd = RH.hypot(o.gx - o.tx, o.gy - o.ty);
-    if (gd > 1) { const m = Math.min(gd, 900 * dt); o.tx += (o.gx - o.tx) / gd * m; o.ty += (o.gy - o.ty) / gd * m; }
+    if (gd > 1) { const m = Math.min(gd, 2000 * dt); o.tx += (o.gx - o.tx) / gd * m; o.ty += (o.gy - o.ty) / gd * m; }
     if (o.t < boost) {
       const k = o.t / boost;
       o.x = o.sx; o.y = o.sy; o.z = o.sz + 1400 * k * k;
@@ -1465,7 +1503,7 @@
     tank: ['tur', 'gun', 'weapon', 'heat', 'overheat', 'smokeCd', 'trackL', 'trackR', 'turnRate', 'accel', 'uni'],
     jet: ['throttle', 'burner', 'gear', 'ammo', 'missiles', 'bombs', 'flares', 'lock', 'lockT', 'lockKind', 'roll', 'g', 'stall', 'out', 'ail', 'elev', 'rud', 'pitchRate', 'rollRate', 'yawRate', 'boomT', 'boomCd', 'sonic'],
     drone: ['cam', 'camP', 'battery', 'ammo', 'grenades', 'rotor', 'docked', 'auto', 'signal', 'striking', 'sx', 'sy', 'sz', 'strikeT'],
-    tel: ['mode', 'erect', 'rig', 'loaded', 'reload', 'tx', 'ty', 'steer', 'missile', 'turnRate', 'accel'],
+    tel: ['mode', 'erect', 'rig', 'loaded', 'reload', 'tx', 'ty', 'steer', 'missile', 'turnRate', 'accel', 'lock', 'queued'],
   };
   P.vehPack = function () {
     if (!this.vehicles || !this.vehicles.length) return null;

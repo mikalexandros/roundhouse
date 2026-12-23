@@ -351,6 +351,7 @@
     voverheat(ev, v, pan) { this.hiss(0.2 * v, 0.8, 5000, 'highpass', pan); },
     vreload(ev, v, pan, delay, own) { if (own) { this.tone(0.15, 0.06, 500, 380, 'square', 0); this.hiss(0.2, 0.1, 1400, 'bandpass', 0, 2, 0.08); } },
     vmode(ev, v, pan, delay, own) { if (own) this.tone(0.12, 0.1, ev.mode ? 700 : 500, ev.mode ? 1000 : 350, 'sine', 0); },
+    tellock(ev, v, pan, delay, own) { if (own) { this.tone(0.14, 0.07, 1250, 1250, 'square', 0); this.tone(0.14, 0.07, 1650, 1650, 'square', 0, 0.09); } },
     vtakeoff(ev, v, pan) { this.hiss(0.1 * v, 0.3, 300, 'lowpass', pan); },
     vland(ev, v, pan) { this.hiss(0.35 * v, 0.35, 1800, 'bandpass', pan, 1.2); this.tone(0.15 * v, 0.2, 90, 50, 'sine', pan); },
     vbump(ev, v, pan) { this.tone(0.35 * v, 0.3, 80, 35, 'sine', pan); this.hiss(0.3 * v, 0.2, 900, 'lowpass', pan); },

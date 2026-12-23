@@ -322,6 +322,9 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
     vgrip: ['L', [0, 0, 1], [0.28, 1, 0], [-0.85, -0.45, -0.5], 1, 0],
     cup: ['L', [0, 0.9, 0.42], [0.8, 0, -0.6], [-0.75, -0.55, -0.8], 0.55, 0],
     open: ['L', [0.12, -0.95, 0.1], [-0.3, 0.05, 0.95], [-0.75, -0.55, -0.8], 0.05, 0.8],
+    // On a ladder, over a rung: here x runs to the right along it, y up, z back towards the eye.
+    rungR: ['R', [0, -0.35, -0.94], [1, 0, 0], [0.3, -0.75, 0.6], 1, 0],
+    rungL: ['L', [0, -0.35, -0.94], [1, 0, 0], [-0.3, -0.75, 0.6], 1, 0],
   };
   const ARMS = {};
   function armShape(THREE, kind, how) {
@@ -338,7 +341,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
     put('forearm_', fx, dir, fx.clone().cross(dir), elbow);
     const du = dir.clone().add(V([0.1, 0.12, 0])).normalize(), ux = square(pole.clone(), du);
     put('upperarm_', ux, du, ux.clone().cross(du), elbow.clone().addScaledVector(du, -upper));
-    const X0 = R.loose(); X0.gripL = X0.gripR = grip; X0.flatL = X0.flatR = flat;
+    const X0 = R.loose(); X0.gripL = X0.gripR = grip; X0.flatL = X0.flatR = flat; if (how === 'rungR') X0.trig = -1;
     R.small(E, X0);
     const SK = E.map((m, i) => new THREE.Matrix4().fromArray(m).multiply(new THREE.Matrix4().fromArray(BD.inv[i])).elements);
     const mine = new Uint8Array(ALL.length); ALL.forEach((n, i) => { if (n.endsWith('_' + S) && /^(upperarm|forearm|hand|h_elbow|h_wrist|[ift]\d)_/.test(n)) mine[i] = 1; });
@@ -710,6 +713,11 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
       const zd = st.z;
       root.position.set(p.x * M, zd * M, p.y * M);
       d.aim = st.aim; d.pitch = st.pitch; d.ads = raw.ads; d.recoil = raw.recoil; d.reload = raw.reload; d.type = raw.type; d.vz = raw.vz; d.danceK = raw.danceK; d.danceT = raw.danceT;
+      // On a ladder: the climbing body eases in and out over a tenth of a second or so; the hand-over-hand
+      // cycle and the climb over the top come straight from the sim (so the hands keep to the rungs).
+      st.climb = (st.climb || 0) + ((raw.climb || 0) - (st.climb || 0)) * ease(raw.climb > (st.climb || 0) ? 14 : 10);
+      if (st.climb < 0.002 && !raw.climb) st.climb = 0;
+      d.climb = st.climb; d.climbYaw = raw.climbYaw; d.climbTop = raw.climbTop; d.climbPh = raw.climbPh; d.climbV = raw.climbV; d.mantle = raw.mantle;
       // Velocity drivers, eased in the world (so turning the aim never drags the stride
       // direction round with it); the lean also feels acceleration.
       const pf = st.fwd, ps = st.side;

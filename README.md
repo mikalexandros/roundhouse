@@ -166,8 +166,8 @@ out; run the survey again after changing a layout.
 - **Yaraskyeet** (epic): a wolf-headed cannon. Wind it up (the ears fold, the jaws open) and it howls down a
   cone in front of you: whoever is in it is thrown high across the map and lands stunned. Three howls, 2.6 s apart.
   Aim it at the ground at your feet with nobody in the cone and it throws you yourself to the far side, unhurt and on
-  your feet. On the Army base it can throw the Leader too, once a minute: he cartwheels through the sky, crashes flat on
-  his back (mind where he lands) and hauls himself up again.
+  your feet. On the Army base it can throw the Leader too, as often as you like and without using a howl: he cartwheels
+  through the sky, crashes flat on his back (mind where he lands) and hauls himself up again.
 - **Fles-Beng**: a swing-top bottle full of glowing powder. Lob it: it glances off one wall and bursts on the floor,
   a player or a second wall into a white flash. Everyone who sees it is blinded and reels, you too if too close,
   and the glare hangs there a moment. No fire, no damage.
@@ -354,9 +354,16 @@ Walk up to a machine and press **E** to get in; **E** again gets out (in the air
   `node tools/jet-test.js` checks how both jets fly, offline and as an online guest sees it.
 - **Drone**: WASD fly, Space up, Shift down, mouse looks. Click fires the gun, right click zooms, Q drops a grenade,
   R turns it into a kamikaze. Your body stays behind, so hide it first. The battery runs down.
-- **Missile launcher**: drive it like a truck, right click sets it up for firing (jacks down, missile up).
-  Mouse left/right sets the bearing and up/down the range of the strike reticle; click launches. Keep steering the reticle
-  while the missile flies; everyone sees a warning ring where it will land.
+- **Missile launcher**: drive it like a truck; click (or right click) stops it and opens targeting (jacks down,
+  missile up). Move the strike reticle with the mouse or WASD, straight across the map. Click to launch: click before the
+  missile is up and it goes the moment it is ready. Put the reticle near a fighter and it locks on (red brackets): the
+  missile then tracks them until its final dive. Without a lock, keep steering the reticle while it flies. Everyone sees
+  a warning ring where it will land.
+- **Ladders**: the watchtowers and fuel tanks have ladders. Walk into one to climb it (no key): W/S up and down (or look
+  down and hold W), crouch slides down, jump pushes off backwards, A/D steps off to the side. Climb to the top and you
+  pull yourself over onto the roof; walk off the top edge onto the ladder to climb back down. You cannot shoot while
+  climbing, and a hard hit knocks you off. `node tools/ladder-test.js` climbs them all and
+  checks the launcher.
 
 Machines that are destroyed burn out and come back on their spot after a while.
 

@@ -6,6 +6,7 @@
   // Each entry: version, a short title, then a few very short lines. Newest first.
   // One fact a line, about ten words at most, no filler. The full rules are in CLAUDE.md.
   RH.CHANGELOG = [
+    ['6.8', 'Ladders and start screen', ['New: start screen, loading pictures and close buttons', 'Solo: set the kills, guns, drums and vehicles', 'New: ladders on the Army base, walk into one to climb', 'Missile launcher: click to aim, click to launch, locks on, reloads faster', 'Yaraskyeet: throw the Leader without waiting or using ammo', 'Goo and its lumps stick to walls and edges', 'Kill feed: one blast is one line']],
     ['6.7', 'Minigun', ['New: minigun (rare), 20 rounds a second', 'Hold fire or aim to wind it up', 'You walk slower while it spins', 'Two makes: Turntable and Calliope', 'More rare loot on the Army base']],
     ['6.6.1', 'Map names', ['Maps show only their name']],
     ['6.6', 'New online page', ['Two pages: open rooms and your room', 'Pick the map and rules inside the room', 'New rules: kills to win, guns, bot level, vehicles, burning drums', 'A full room counts down before the start', 'Code-only rooms for friends']],
@@ -468,6 +469,10 @@
       const pmax = inVeh ? 1.5 : 1.25;
       // Standing on the underside (src/gravity.js) you see the world turned over: left and right, up and down swap.
       const over = p.inv ? -1 : 1;
+      // On a launcher's strike map the look controls move the reticle over the ground (below).
+      const telV = inVeh && game.vehOf ? game.vehOf(p) : null;
+      const telMode = !!(telV && telV.kind === 'tel' && telV.mode && game.telRange);
+      const a0 = inp.aim, q0 = inp.pitch;
       if (id === 0 || online()) {
         fwd = axis(['KeyS'], ['KeyW']);
         side = axis(['KeyA'], ['KeyD']);
@@ -570,6 +575,23 @@
       // A guest's shot also goes by the kick last drawn on its own screen: the host's is not the one it aimed with.
       if (mode === 'guest' && p.alive && !inVeh) { inp.la += guest.kick[0]; inp.lp += guest.kick[1] * over; }
 
+      // Strike map: the reticle slides over the ground at the same speed whatever the range (in bearing and
+      // range it raced at long range and crawled close in), the way the mouse, stick or drag goes on screen,
+      // and the movement keys (or the move stick) pan it too. It still travels as a bearing and a range.
+      if (telMode) {
+        const daim = RH.wrapAngle(inp.aim - a0), dq = inp.pitch - q0;
+        const r0 = game.telRange(q0), fx = Math.cos(a0), fy = Math.sin(a0);
+        const gain = 4200 + 0.2 * r0, pan = (3200 + 0.25 * r0) * dt;
+        const along = dq * gain + fwd * pan, across = daim * gain + side * pan;
+        const k = RH.VEH.tel;
+        let tx = fx * r0 + fx * along - fy * across, ty = fy * r0 + fy * along + fx * across;
+        let d = RH.hypot(tx, ty);
+        if (d < 1) { tx = fx; ty = fy; d = 1; }
+        const dc = RH.clamp(d, k.minR, k.maxR);
+        inp.aim = Math.atan2(ty, tx);
+        inp.pitch = game.telPitchFor(dc);
+        fwd = side = 0;
+      }
       const c = Math.cos(inp.aim), s = Math.sin(inp.aim);
       side *= over;
       inp.mx = c * fwd - s * side;
@@ -757,7 +779,7 @@
     // step was. The host runs each guest's fighter on exactly those commands, so both come to the same place; a
     // snapshot names the newest command it holds, and the guest replays the ones after it on top. The other
     // fighters are drawn a moment in the past, between two snapshots.
-    const OWN = new Set(['jump', 'land', 'step', 'dash', 'stance', 'splash', 'stroke']);
+    const OWN = new Set(['jump', 'land', 'step', 'dash', 'stance', 'splash', 'stroke', 'rung']);
     const INTERP = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'walk', 'low'];
     // remote.by[seat]: the commands of the guest in that seat (host only, see newRemote).
     const remote = { by: {} };
