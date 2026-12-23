@@ -370,7 +370,6 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
 .mapcol, .sidecol { min-width: 0; display: flex; flex-direction: column; }
 #hero { display: flex; flex-direction: column; justify-content: flex-end; aspect-ratio: 16 / 9; padding: 18px 22px; border-top: 4px solid var(--signal); text-shadow: 0 1px 10px rgba(0, 0, 0, .8); box-shadow: inset 0 -130px 90px -40px rgba(8, 7, 6, .88); }
 #hero h2 { font: 900 clamp(38px, 4.6vw, 62px)/.86 var(--display); text-transform: uppercase; }
-#hero p { margin-top: 8px; font: 600 16px/1.2 var(--ui); letter-spacing: .03em; }
 #thumbs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 4px; }
 #thumbs .thumb { position: relative; min-width: 0; padding: 0 0 8px; background: rgba(238, 232, 218, .05); text-align: center; color: rgba(238, 232, 218, .7); transition: color .15s, background .15s; }
 #thumbs .thumb i { display: block; height: 58px; opacity: .72; transition: opacity .15s; }
@@ -504,7 +503,6 @@ html.touchui .pick input[type=range] { min-height: 44px; }
   #roomview { gap: 20px; margin-top: 8px; }
   #hero { aspect-ratio: 5 / 2; padding: 10px 14px; }
   #hero h2 { font-size: 32px; }
-  #hero p { margin-top: 4px; font-size: 14px; }
   #thumbs .thumb i { height: 34px; }
   #thumbs .thumb span { font-size: 11px; letter-spacing: .02em; }
   /* Start stays in reach while the rules scroll. */
@@ -822,7 +820,7 @@ html.touchui .pick input[type=range] { min-height: 44px; }
     </div>
     <div id="roomview" hidden>
       <div class="mapcol">
-        <div id="hero"><h2 id="roommap"></h2><p id="roomnote"></p></div>
+        <div id="hero"><h2 id="roommap"></h2></div>
         <div id="thumbs" role="group" aria-label="Map"></div>
         <div id="maprules" class="rules"></div>
       </div>
