@@ -29,12 +29,23 @@
   if (!shots[mapName]) mapName = Object.keys(shots)[0] || mapName;
   const order = [mapName].concat(Object.keys(shots).filter((m) => m !== mapName));
   const a = $('loadshot'), b = $('loadshot2');
-  if (shots[order[0]]) a.style.backgroundImage = `url(${shots[order[0]]})`;
+  // Every map has a few stills from different angles; each time a map's turn comes it is the next one.
+  const turns = {};
+  try { Object.assign(turns, JSON.parse(localStorage.getItem('roundhouse.stills') || '{}')); } catch (e) { /* private window */ }
+  RH.loadShot = function (m) {
+    const list = shots[m];
+    if (!list || !list.length) return '';
+    const i = turns[m] === undefined ? Math.floor(Math.random() * list.length) : (turns[m] + 1) % list.length || 0;
+    turns[m] = i;
+    try { localStorage.setItem('roundhouse.stills', JSON.stringify(turns)); } catch (e) { /* private window */ }
+    return list[i];
+  };
+  const stills = order.map((m) => RH.loadShot(m));
+  if (stills[0]) a.style.backgroundImage = `url(${stills[0]})`;
 
   // The stills take turns by CSS alone: one layer per map, each on the same loop, a slot apart. Opacity and
   // transform animations run off the main thread, so the pictures keep changing while a long script holds the
   // page up (the timer below would stall there). Each layer fades in, drifts slowly closer, and hands over.
-  const TITLES = { roundhouse: 'Roundhouse', beach: 'Beach house', base: 'Army base', cinema: 'Cinema', plumb: 'Plumb' };
   const cyc = [];
   if (order.length > 1) {
     const SLOT = 7, FADE = 1.4, n = order.length, P = SLOT * n;
@@ -51,14 +62,10 @@
     order.forEach((m, i) => {
       const d = document.createElement('div');
       d.className = 'shot cyc';
-      d.style.backgroundImage = `url(${shots[m]})`;
+      d.style.backgroundImage = `url(${stills[i]})`;
       d.style.animationDuration = `${P}s`;
       // The first is already in when the screen appears; the rest follow a slot apart.
       d.style.animationDelay = `${i * SLOT - FADE}s`;
-      const cap = document.createElement('span');
-      cap.className = 'cap';
-      cap.innerHTML = `<b>${String(i + 1).padStart(2, '0')}</b>${TITLES[m] || m}`;
-      d.appendChild(cap);
       b.parentNode.insertBefore(d, b);
       cyc.push(d);
     });
