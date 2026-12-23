@@ -238,12 +238,18 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
 .panel { position: relative; width: min(560px, 100%); padding: 30px 34px 28px; background: #12110f; border-top: 4px solid var(--signal); box-shadow: 0 30px 80px rgba(0, 0, 0, .55); animation: rise .35s var(--ease) both; }
 .panel.wide { width: min(860px, 100%); }
 .panel h2, #pausetitle { font: 900 48px/.9 var(--display); text-transform: uppercase; letter-spacing: .01em; }
-/* Close: a hand-cut red square with a fat white cross, in the game's signal red. */
-.panel .x { position: absolute; top: 16px; right: 16px; display: grid; place-items: center; width: 38px; height: 38px; padding: 0; color: #fff; background: linear-gradient(160deg, var(--signal), #d8250f); clip-path: polygon(4% 7%, 96% 0, 100% 93%, 2% 100%); transition: transform .15s var(--ease), filter .15s; }
-.panel .x svg { width: 16px; height: 16px; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .35)); }
-.panel .x:hover { transform: rotate(-4deg) scale(1.06); filter: brightness(1.12); }
-.panel .x:active { transform: scale(.94); }
-html.touchui .panel .x { width: 44px; height: 44px; top: 12px; right: 12px; }
+/* Close: a hand-cut red block with a fat white cross, pinned over the panel's corner. The face sinks into its side when pressed. */
+.panel .x { position: absolute; z-index: 1; top: -17px; right: -13px; width: 46px; height: 46px; padding: 0; transition: transform .18s var(--ease); }
+.panel .x svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 5px 7px rgba(0, 0, 0, .5)); }
+.panel .x .side { fill: #8e1a0c; }
+.panel .x .face { fill: var(--signal); transition: fill .15s; }
+.panel .x .edge { fill: none; stroke: #ff8a6b; stroke-width: 1.5; }
+.panel .x .cross { fill: #fff; }
+.panel .x .top { transition: transform .1s; }
+.panel .x:hover { transform: rotate(-4deg) scale(1.06); }
+.panel .x:hover .face { fill: #ff5f40; }
+.panel .x:active .top { transform: translateY(4px); }
+html.touchui .panel .x { width: 52px; height: 52px; }
 .panel .seg, .panel .pick { margin-top: 20px; }
 .pick { display: flex; align-items: center; gap: 12px; }
 .pick > span { width: 128px; flex: none; font: 600 13px/1 var(--ui); letter-spacing: .2em; text-transform: uppercase; color: var(--dim); }
@@ -690,7 +696,7 @@ html.touchui .pick input[type=range] { min-height: 44px; }
 
 <div id="settings" class="screen sheet" hidden>
   <div class="panel" role="dialog" aria-label="Settings">
-    <button type="button" class="x" data-close aria-label="Close"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg></button>
+    <button type="button" class="x" data-close aria-label="Close"><svg viewBox="0 0 46 46" aria-hidden="true"><path class="side" d="M2.5 14L43.5 11L44.5 42L4 45Z"/><g class="top"><path class="face" d="M2 4L43 1L44.5 37.5L4 40.5Z"/><path class="edge" d="M2.8 4.7L42.4 1.8"/><path class="cross" d="M16.5 9.5L23.5 15.7L30 9L35.5 14.5L29 21L35.3 27L29.5 32.5L23.3 26.5L16.7 33L11.2 27.3L17.7 20.9L11 15Z"/></g></svg></button>
     <h2>Settings</h2>
     <label class="pick"><span>Look speed</span><input type="range" class="look" min="0.05" max="2.5" step="0.05" value="1" aria-label="Look speed"></label>
     <label class="pick"><span>Scope speed</span><input type="range" class="lookthumb" min="0.05" max="2.5" step="0.01" value="1" aria-label="Scope speed: look speed with a gamepad stick or the touch screen"></label>
@@ -703,7 +709,7 @@ html.touchui .pick input[type=range] { min-height: 44px; }
 
 <div id="changelog" class="screen sheet" hidden>
   <div class="panel log" role="dialog" aria-label="Updates">
-    <button type="button" class="x" data-close aria-label="Close"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg></button>
+    <button type="button" class="x" data-close aria-label="Close"><svg viewBox="0 0 46 46" aria-hidden="true"><path class="side" d="M2.5 14L43.5 11L44.5 42L4 45Z"/><g class="top"><path class="face" d="M2 4L43 1L44.5 37.5L4 40.5Z"/><path class="edge" d="M2.8 4.7L42.4 1.8"/><path class="cross" d="M16.5 9.5L23.5 15.7L30 9L35.5 14.5L29 21L35.3 27L29.5 32.5L23.3 26.5L16.7 33L11.2 27.3L17.7 20.9L11 15Z"/></g></svg></button>
     <h2>Updates</h2>
     <p class="sub" id="logsub"></p>
     <ol id="loglist"></ol>
@@ -712,7 +718,7 @@ html.touchui .pick input[type=range] { min-height: 44px; }
 
 <div id="controls" class="screen sheet" hidden>
   <div class="panel wide" role="dialog" aria-label="Controls">
-    <button type="button" class="x" data-close aria-label="Close"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg></button>
+    <button type="button" class="x" data-close aria-label="Close"><svg viewBox="0 0 46 46" aria-hidden="true"><path class="side" d="M2.5 14L43.5 11L44.5 42L4 45Z"/><g class="top"><path class="face" d="M2 4L43 1L44.5 37.5L4 40.5Z"/><path class="edge" d="M2.8 4.7L42.4 1.8"/><path class="cross" d="M16.5 9.5L23.5 15.7L30 9L35.5 14.5L29 21L35.3 27L29.5 32.5L23.3 26.5L16.7 33L11.2 27.3L17.7 20.9L11 15Z"/></g></svg></button>
     <h2>Controls</h2>
     <div class="keys">
       <section class="touchkeys span">
