@@ -5,6 +5,8 @@
   // Versions: a big update moves the first number, a feature the second, a fix the third.
   // Each entry: version, a short title, then a few very short lines. Newest first.
   RH.CHANGELOG = [
+    ['6.6', 'A calmer online page', ['Online is two simple pages now: the open rooms, and the room you are in', 'Pick the map from pictures, in the room itself. You can still change it while people come in', 'Everybody in the room sees who is there, the map and the rules', 'New rules: kills to win, which guns lie about, and the level of the bots', 'Some rules belong to a map: vehicles on the Army base, burning drums at the Beach house', 'A full room counts down before it starts, so the host has time to change something', 'Hide your room from the list, for friends with the code']],
+    ['6.5', 'A better pause', ['The pause screen shows the score and the map, and has a button for everything you need: restart, settings, controls, sound, full screen and leave', 'Volume can be set right there', 'S opens the settings and C the controls while paused. A gamepad works on it too', 'Thumb look speed is now called scope speed']],
     ['6.4', 'Shots that land', ['Aim about right and you hit. A shot that would just slip past somebody now finds the nearest part of them you can see, and a miss nearly always means there really was something in the way', 'Corners you could not see are gone: shots stop at what is drawn, not at an invisible box round it, and a hair of an edge no longer eats a bullet', 'The middle of your screen is where the shot goes, also while landing, crawling, dashing or being hit. The view no longer shakes off target', 'A shot leaves where you aimed at the moment of the click, and a click a touch too early still counts', 'Online: your spray goes where you saw it go, and what you saw is what gets hit', 'Guns stray less in your hands, least of all with the sights up. Headshots still have to be aimed', 'Gamepad and touch: no more pull towards one player. Turning slows near a target and follows it a little, so you can switch targets freely', 'A grey mark means: on target, but they cannot be hurt just now', 'New settings: look speed for thumbs, and while aiming']],
     ['6.3', 'Jets that listen', ['Jets fly where you point, at once: small corrections no longer roll you over, turns are quicker and stop where you aim', 'The camera follows your mouse without delay and stays inside the hangar', 'Easier take-offs, landings and pulling out of a dive. Let go of the power in the air and the air brake comes out', 'Your own jet flies much smoother in online games', 'The Red Comet is lighter to draw, and one slow computer no longer puts the whole online match in slow motion', 'Bots fly round the statue']],
     ['6.2', 'Loot that thinks', ['Every match picks its own arsenal: ten to fourteen things that go together, and other ones than last time', 'Now and then something turns up that is not in it', 'Guns no longer stay on fixed spots. Used up on both sides, they move on to somewhere else', 'They lie where they make sense: rifles at a long view, shotguns in tight corners, plain guns near where you come in, the strong ones where it is dangerous', 'New guns come quicker when the map is empty or full of players, and what nobody wants moves on', 'Both sides always get the same, at the same moment', 'The burst rifle no longer looks cut open when you aim it']],
@@ -134,6 +136,10 @@
     let botCount = RH.clamp(Math.floor(Number(store.get('bots', '1'))) || 1, 1, 3);
     // Online: how many seats a room you host has (2 to 4).
     let seats = RH.clamp(Math.floor(Number(store.get('seats', '2'))) || 2, 2, 4);
+    // ...and the other rules of a room you host (see RULES): how long a match is, which guns lie about, what burns on
+    // the beach, which machines stand on the base. listed: is the room in everybody's list, or only for who has the code?
+    const extra = { len: store.get('len', 'normal'), guns: store.get('guns', 'all'), drums: store.get('drums', 'some'), machines: store.get('machines', 'all') };
+    let listed = store.get('listed', 'on') !== 'off';
     // Threats: the Leader on the Army base, the yard's traps on the Roundhouse, the night ferry in the
     // Cinema and gravity itself on Plumb, each on or off.
     // Solo and for a room you host; a guest plays with whatever the host picked.
@@ -163,6 +169,8 @@
     // Online: 'host' runs the match as player 0 (the guests are seats 1 to 3, bots take over a seat
     // whose guest leaves); a 'guest' plays its seat and draws the host's reports.
     let link = null, mySeat = 0;
+    // The room on screen before a match, your own or somebody else's (see renderRoom), or null.
+    let room = null;
     const online = () => mode === 'host' || mode === 'guest';
     const viewIds = () => (mode === '1p' || mode === 'host' ? [0] : mode === 'guest' ? [mySeat] : []);
 
@@ -181,8 +189,10 @@
       cfg = cfg || {};
       const count = next === '1p' ? 1 + botCount : (next === 'host' || next === 'guest') && cfg.names ? RH.clamp(cfg.names.length, 2, 4) : 2;
       mySeat = next === 'guest' ? RH.clamp(cfg.seat | 0, 1, count - 1) : 0;
-      const live = mode === 'attract' ? { leader: true, hazards: true, tide: true, gravity: true } : mode === 'guest' ? { leader: cfg.leader !== false, hazards: cfg.hazards !== false, tide: cfg.tide !== false, gravity: cfg.gravity !== false } : threats;
-      game = new RH.Game(arena, { seed, toWin: mode === 'attract' ? 99 : RH.toWinFor(count), count, sandbox: sandbox && mode === '1p', chars: cfg.chars, leader: live.leader, hazards: live.hazards, tide: live.tide, gravity: live.gravity,
+      // Online the room's rules hold; solo and the match behind the menu have none of their own.
+      const rules = (online() && cfg.rules) || {};
+      const live = mode === 'attract' ? { leader: true, hazards: true, tide: true, gravity: true } : mode === 'guest' ? { leader: rules.leader !== 'off', hazards: rules.hazards !== 'off', tide: rules.tide !== 'off', gravity: rules.gravity !== 'off' } : threats;
+      game = new RH.Game(arena, { seed, toWin: mode === 'attract' ? 99 : rules.len ? killsFor(rules.len, rules.seats) : RH.toWinFor(count), count, sandbox: sandbox && mode === '1p', chars: cfg.chars, guns: rules.guns, drums: rules.drums, machines: rules.machines, leader: live.leader, hazards: live.hazards, tide: live.tide, gravity: live.gravity,
         // What the last match had is less likely to be in this one.
         before: worn });
       sandboxTag.hidden = !(sandbox && mode === '1p');
@@ -227,6 +237,8 @@
       view.showcase = next === 'menu' || next === 'net';
       // Online the match cannot stop: the pause card is only a way out.
       $('pausetitle').textContent = online() ? 'Still playing' : 'Paused';
+      // Starting over is for solo: online the others are still in it.
+      $('restart').hidden = online();
       if (next === 'pause') $('resume').focus();
       if (next === 'over') $('rematch').focus();
       if (next === 'play' && document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -299,7 +311,7 @@
     function toMenu(why) {
       if (link) { const l = link; link = null; l.close(); }
       hostSeats = null;
-      endHosting();
+      endRoom();
       $('notice').textContent = typeof why === 'string' ? why : '';
       $('notice').hidden = typeof why !== 'string' || !why;
       hold('Back to the yard', () => {
@@ -315,6 +327,7 @@
       const typing = !!(e.target && e.target.tagName === 'INPUT' && e.target.type !== 'range');
       if (e.code === 'KeyM' && !e.repeat && !typing) toggleSound();
       if ((screen === 'menu' || screen === 'net') && menuKey(e, typing)) return;
+      if (screen === 'pause' && pauseKey(e)) return;
       if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) {
         if (screen === 'play') show('pause');
         else if (screen === 'pause' && performance.now() - lostLock > 300) resume();
@@ -608,6 +621,19 @@
         a.textContent = names[0]; b.textContent = names[1];
         mid.append(a, ` · first to ${game.toWin} · `, b);
       } else mid.textContent = `first to ${game.toWin}`;
+      pauseHead(scores);
+    }
+    // The pause card's head: the map, what it takes to win, and everybody's score.
+    function pauseHead(scores) {
+      const rule = game.sandbox ? 'Sandbox' : `First to ${game.toWin}`;
+      $('pausesub').textContent = [MAP_LABEL[mapName] || mapName, rule].concat(mode === '1p' ? [difficulty] : []).join(' · ');
+      $('pausescore').replaceChildren(...scores.map((n, i) => {
+        const b = document.createElement('b'), who = document.createElement('small');
+        b.style.setProperty('--c', `var(--p${i + 1})`);
+        who.textContent = names[i];
+        b.append(who, String(n));
+        return b;
+      }));
     }
 
     // ---------- wave bar ----------
@@ -713,11 +739,12 @@
       }
       const fresh = act && act !== menuPad;
       menuPad = act;
-      if (!fresh || (screen !== 'menu' && screen !== 'over') || now - shownAt < 800) return;
-      const box = $(screen);
-      const buttons = Array.from(box.querySelectorAll('button'));
+      if (!fresh || (screen !== 'menu' && screen !== 'over' && screen !== 'pause') || now - shownAt < 800) return;
+      // Paused, the settings or controls may lie over the card.
+      const box = screen === 'pause' && ['settings', 'controls'].map($).find((el) => !el.hidden) || $(screen);
+      const buttons = Array.from(box.querySelectorAll('button')).filter((b) => b.getClientRects().length);
       const i = buttons.indexOf(document.activeElement);
-      if (act === 'go') (i >= 0 ? buttons[i] : $(screen === 'menu' ? 'one' : 'rematch')).click();
+      if (act === 'go') (i >= 0 ? buttons[i] : (screen === 'pause' ? buttons[0] : $(screen === 'menu' ? 'one' : 'rematch'))).click();
       else buttons[(i + (act === 'next' ? 1 : -1) + buttons.length) % buttons.length].focus();
     }
 
@@ -1160,12 +1187,20 @@
         else if (m.t === 'hello') guestHello(seat, cleanName(m.name), m.v);
       } else {
         if ((m.t === 'start' || m.t === 'room') && m.v !== RH.NET_VERSION) link.close(RH.NET_OTHER_VERSION);
-        else if (m.t === 'start') {
+        else if (m.t === 'load') {
+          // The host is building another map: build it here at the same time.
+          link.grace = performance.now() + GRACE;
+          setMap(m.map, true, () => { if (!online()) newGame('attract'); });
+        } else if (m.t === 'start') {
           // The host builds its match in the same moment, and may be silent for a while.
+          const l = link;
           link.grace = performance.now() + GRACE;
           sound.wake();
           setMap(m.map, true, () => {
-            newGame('guest', { names: (Array.isArray(m.names) ? m.names : []).map(cleanName), seat: m.seat | 0, match: m.g, chars: Array.isArray(m.chars) ? m.chars.slice(0, 4) : null, leader: m.leader !== false, hazards: m.hazards !== false, tide: m.tide !== false, gravity: m.gravity !== false });
+            // The host left while the map was being built.
+            if (link !== l) { newGame('attract'); return; }
+            room = null;
+            newGame('guest', { names: (Array.isArray(m.names) ? m.names : []).map(cleanName), seat: m.seat | 0, match: m.g, chars: Array.isArray(m.chars) ? m.chars.slice(0, 4) : null, rules: readRules(m.rules) });
             show('play');
             lock();
           });
@@ -1174,9 +1209,13 @@
           for (const e of m.e) if (!(e.id === mySeat && OWN.has(e.type))) guest.events.push(e);
           if (guest.events.length > 600) guest.events.splice(0, guest.events.length - 600);
         } else if (m.t === 'room' && !online()) {
-          // The host's room filling up, before the match starts.
-          const list = (Array.isArray(m.names) ? m.names : []).map(cleanName);
-          netMsg(`Connected. ${list.length} of ${m.max | 0} in the room: ${list.join(', ')}. Waiting for the host to start…`);
+          // The host's room, before the match starts: who is in it, the map and the rules.
+          room = {
+            host: false, you: m.you | 0, map: layouts[m.map] ? m.map : 'roundhouse', rules: readRules(m.rules), people: (Array.isArray(m.names) ? m.names : []).slice(0, 4).map(cleanName),
+            bots: RH.clamp(m.bots | 0, 0, 3), code: link.code || '', goAt: m.in > 0 ? performance.now() + Math.min(m.in, GO_MS) : 0,
+          };
+          netMsg('');
+          renderRoom();
         } else if (m.t === 'left' && mode === 'guest' && game.players[m.seat | 0]) {
           // A player left and a bot has their seat.
           names[m.seat | 0] = cleanName(m.name);
@@ -1252,16 +1291,22 @@
       if (hostSeats && mode === 'host' && game && game.players[seat]) { hostSeats[seat].name = g.name; names[seat] = g.name; shown = ''; }
       else roomChanged();
     }
-    // Tells everyone in the room who is there; a full room starts by itself.
+    // Tells everyone in the room who is there and what will be played. A full room starts by itself after a few
+    // seconds; whatever changes in the meantime starts the count again. With only bots in it the host says when.
+    const GO_MS = 8000;
     function roomChanged() {
-      if (!link || link.role !== 'host' || hostSeats) return;
+      if (!link || link.role !== 'host' || hostSeats || !room) return;
       const here = link.guests.filter((g) => g.open).sort((a, b) => a.seat - b.seat);
-      const list = [myName].concat(here.map((g) => g.name || 'Guest'));
-      const all = list.concat(botNames(list.length, roomBots));
-      link.send({ t: 'room', v: RH.NET_VERSION, names: all, max: hosting ? hosting.seats : link.max }, true);
-      renderRoster(list);
+      room.people = [myName].concat(here.map((g) => g.name || 'Guest'));
+      // Never fewer seats than people, never more bots than there are seats left over.
+      if (seats < room.people.length) seats = room.people.length;
+      room.bots = roomBots = RH.clamp(roomBots, 0, seats - room.people.length);
+      link.max = seats - roomBots;
+      room.rules = ownRules();
+      room.goAt = here.length && here.every((g) => g.name) && room.people.length + roomBots >= seats ? performance.now() + GO_MS : 0;
+      here.forEach((g, i) => link.send({ t: 'room', v: RH.NET_VERSION, names: room.people, you: i + 1, bots: roomBots, map: room.map, rules: room.rules, in: room.goAt ? GO_MS : 0 }, true, g.seat));
+      renderRoom();
       publish();
-      if (hosting && list.length + roomBots >= hosting.seats && here.every((g) => g.name)) startHosted();
     }
     // A guest left: before the match its seat opens up again; in a match a bot plays on.
     function guestLeft(seat, why, g) {
@@ -1296,20 +1341,36 @@
         for (const g of link.guests.slice()) if (!g.open) link.turnAway(g, { t: 'full' });
         here.forEach((g, i) => { g.seat = i + 1; });
         hostSeats = [{ name: myName, human: true }].concat(here.map((g) => ({ name: g.name || 'Guest', human: true })));
+        startRules = ownRules();
         // The bots the host seated take the seats after the people.
         for (const n of botNames(hostSeats.length, Math.min(roomBots, 4 - hostSeats.length))) hostSeats.push({ name: n, human: false, picked: true });
-        endHosting();
+        startMap = room ? room.map : mapName;
+        endRoom();
       }
       // As in play: these need the click itself, and the work below can outlast it.
       lock();
       wide();
+      if (startMap === mapName) { launch(); return; }
+      // Another map than the one in place: everybody builds it at the same time.
+      const l = link;
+      for (const g of link.guests) g.grace = performance.now() + GRACE;
+      link.send({ t: 'load', map: startMap }, true);
+      store.set('map', startMap);
+      setMap(startMap, true, () => {
+        // Everyone left while it was being built.
+        if (link !== l || !hostSeats) { newGame('attract'); return; }
+        launch();
+      });
+    }
+    let startMap = '', startRules = null;
+    function launch() {
       const bot = hostSeats.map((s) => !s.human);
       matchNo++;
-      newGame('host', { names: hostSeats.map((s) => s.name), bot });
+      newGame('host', { names: hostSeats.map((s) => s.name), bot, rules: startRules });
       for (const g of link.guests) {
         if (!g.open) continue;
         g.grace = performance.now() + GRACE;
-        link.send({ t: 'start', v: RH.NET_VERSION, g: matchNo, map: mapName, names: hostSeats.map((s) => s.name), seat: g.seat, chars: game.chars, leader: threats.leader, hazards: threats.hazards, tide: threats.tide, gravity: threats.gravity }, true, g.seat);
+        link.send({ t: 'start', v: RH.NET_VERSION, g: matchNo, map: mapName, names: hostSeats.map((s) => s.name), seat: g.seat, chars: game.chars, rules: startRules }, true, g.seat);
       }
       show('play');
     }
@@ -1437,7 +1498,13 @@
       sound.on = !sound.on;
       if (sound.on) sound.wake();
       store.set('sound', sound.on ? 'on' : 'off');
-      $('snd').textContent = sound.on ? 'Sound on' : 'Sound off';
+      showSound();
+    }
+    function showSound() {
+      const text = sound.on ? 'Sound on' : 'Sound off';
+      $('snd').textContent = text;
+      $('psnd').querySelector('span').textContent = text;
+      $('psnd').classList.toggle('muted', !sound.on);
     }
     function choose(attr, value) {
       for (const b of document.querySelectorAll(`[data-${attr}]`)) b.setAttribute('aria-pressed', String(b.dataset[attr] === value));
@@ -1535,7 +1602,6 @@
         view.setArena(arena);
         hud.setArena(arena);
         if (!quiet) newGame(screen === 'menu' || screen === 'net' || online() ? 'attract' : mode);
-        if (hosting) publish();
         const done = waiting; waiting = null;
         for (const fn of done) fn();
         // The first frames of the new map compile its shaders; lift the screen once they are drawn,
@@ -1579,14 +1645,11 @@
     for (const b of document.querySelectorAll('[data-map]')) b.addEventListener('click', () => setMap(b.dataset.map));
     choose('map', mapName);
     for (const b of document.querySelectorAll('[data-skill]')) b.addEventListener('click', () => { difficulty = b.dataset.skill; store.set('difficulty', difficulty); choose('skill', difficulty); });
-    // Solo: one to three bots. Online: how many seats a room you host has.
+    // Solo: one to three bots.
     const botsNote = () => { $('solosub').textContent = botCount === 1 ? 'Against a bot' : `Against ${botCount} bots`; };
     for (const b of document.querySelectorAll('[data-bots]')) b.addEventListener('click', () => { botCount = Number(b.dataset.bots); store.set('bots', String(botCount)); choose('bots', String(botCount)); botsNote(); });
-    for (const b of document.querySelectorAll('[data-seats]')) b.addEventListener('click', () => { seats = Number(b.dataset.seats); store.set('seats', String(seats)); choose('seats', String(seats)); });
     choose('bots', String(botCount));
-    choose('seats', String(seats));
-    // Threats: every switch for one threat (the menu's and the lobby's) shows the same; the one the chosen
-    // map does not have dims, and says so.
+    // Threats: the start screen's switches (a room has its own, see RULES).
     const THREAT_MAP = { leader: 'base', hazards: 'roundhouse', tide: 'cinema', gravity: 'plumb' };
     // Each map has at most one threat: only its switch shows, and a map without one shows none.
     function showThreats() {
@@ -1610,6 +1673,8 @@
     showThreats();
     botsNote();
     choose('skill', difficulty);
+    // Slider fill: the amber part of the track follows the value.
+    const fill = (el) => el.style.setProperty('--v', ((el.value - el.min) / (el.max - el.min)) * 100 + '%');
     // Look speed: fine steps and the number beside the slider, so a setting can be found again.
     const lookSliders = Array.from(document.querySelectorAll('.look'));
     const lookShown = lookSliders.map((slider) => {
@@ -1621,15 +1686,14 @@
     });
     const setLook = (v, from) => {
       look = RH.clamp(Number(v) || 1, 0.05, 2.5);
-      for (const s of lookSliders) if (s !== from) s.value = look;
+      for (const s of lookSliders) if (s !== from) { s.value = look; fill(s); }
       for (const o of lookShown) o.textContent = look.toFixed(2);
     };
     for (const slider of lookSliders) {
       slider.addEventListener('input', () => { setLook(slider.value, slider); store.set('look', String(look)); });
     }
     setLook(look);
-    // Slider fill: the amber part of the track follows the value.
-    const fill = (el) => el.style.setProperty('--v', ((el.value - el.min) / (el.max - el.min)) * 100 + '%');
+    // The amber part of every track follows its value.
     for (const el of document.querySelectorAll('.pick input[type=range]')) { fill(el); el.addEventListener('input', () => fill(el)); }
     // The thumbs' own look speed, and what is left of either with the sights up.
     const thumbEls = Array.from(document.querySelectorAll('.lookthumb')), aimedEl = $('settings').querySelector('.lookads');
@@ -1645,11 +1709,13 @@
     aimedEl.value = lookAds; fill(aimedEl);
     aimedEl.addEventListener('input', () => { lookAds = +aimedEl.value; store.set('lookads', String(lookAds)); });
     // Volume: the master gain (0.5 is the old fixed level), kept on as the audio context comes up.
-    const vol = $('settings').querySelector('.vol'), fovEl = $('settings').querySelector('.fovset');
+    const vols = Array.from(document.querySelectorAll('.vol')), fovEl = $('settings').querySelector('.fovset');
     let volume = RH.clamp(Number(store.get('vol', '80')), 0, 100);
     const applyVol = () => { if (sound.gain) sound.gain.gain.value = 0.5 * (volume / 80); };
-    vol.value = volume; fill(vol);
-    vol.addEventListener('input', () => { volume = +vol.value; store.set('vol', String(volume)); applyVol(); });
+    const volShown = vols.map((el) => { const o = document.createElement('output'); o.style.cssText = 'flex:none;width:3.2em;text-align:right;font-variant-numeric:tabular-nums'; el.after(o); return o; });
+    const showVol = () => vols.forEach((el, i) => { el.value = volume; fill(el); volShown[i].textContent = volume; });
+    for (const el of vols) el.addEventListener('input', () => { volume = +el.value; store.set('vol', String(volume)); applyVol(); showVol(); });
+    showVol();
     setInterval(applyVol, 500);
     // Field of view, sideways degrees at 16:9.
     RH.fovSet = RH.clamp(Number(store.get('fov', '100')) || 100, 80, 120);
@@ -1660,27 +1726,28 @@
     const setGfx = (m) => { gfx = m; choose('gfx', m); store.set('gfx', m); if (view && view.setQuality) view.setQuality(m); };
     for (const b of document.querySelectorAll('[data-gfx]')) b.addEventListener('click', () => setGfx(b.dataset.gfx));
     setGfx(gfx);
-    // The number beside the volume and field-of-view sliders.
-    for (const el of [vol, fovEl, aimedEl]) {
+    // The number beside the field-of-view and aimed sliders.
+    for (const el of [fovEl, aimedEl]) {
       const o = document.createElement('output');
       o.style.cssText = 'flex:none;width:3.2em;text-align:right;font-variant-numeric:tabular-nums';
       el.after(o);
       const show = () => { o.textContent = (el === aimedEl ? (+el.value).toFixed(2) : el.value) + (el === fovEl ? '°' : ''); };
       show(); el.addEventListener('input', show);
     }
-    $('snd').textContent = sound.on ? 'Sound on' : 'Sound off';
-    $('snd').addEventListener('click', toggleSound);
+    showSound();
+    for (const id of ['snd', 'psnd']) $(id).addEventListener('click', toggleSound);
 
-    // Settings and controls: sheets over the start screen.
-    function closeSheets() { $('settings').hidden = true; $('controls').hidden = true; $('changelog').hidden = true; }
+    // Settings and controls: sheets over the start screen, or in place of the pause card.
+    function closeSheets() { $('settings').hidden = true; $('controls').hidden = true; $('changelog').hidden = true; $('pause').hidden = screen !== 'pause'; }
     function openSheet(id) {
       closeSheets();
+      $('pause').hidden = true;
       $(id).hidden = false;
       const x = $(id).querySelector('[data-close]');
       if (x) x.focus();
     }
-    $('setbtn').addEventListener('click', () => openSheet('settings'));
-    $('ctlbtn').addEventListener('click', () => openSheet('controls'));
+    for (const id of ['setbtn', 'psetbtn']) $(id).addEventListener('click', () => openSheet('settings'));
+    for (const id of ['ctlbtn', 'pctlbtn']) $(id).addEventListener('click', () => openSheet('controls'));
     // Updates: the version in the corner, and the list behind it. A dot marks a version not yet opened.
     $('version').textContent = RH.VERSION;
     $('loglist').innerHTML = RH.CHANGELOG.map(([v, title, items]) => `<li><b>v${v}</b><span>${title}</span><ul>${items.map((t) => `<li>${t}</li>`).join('')}</ul></li>`).join('');
@@ -1688,15 +1755,17 @@
     if (store.get('seen') !== RH.VERSION) $('logbtn').classList.add('new');
     $('logbtn').addEventListener('click', () => { openSheet('changelog'); store.set('seen', RH.VERSION); $('logbtn').classList.remove('new'); });
     const SHEET_BTN = { settings: 'setbtn', controls: 'ctlbtn', changelog: 'logbtn' };
+    // Back to where it was opened from.
+    function leaveSheet(id) { closeSheets(); $((screen === 'pause' ? 'p' : '') + SHEET_BTN[id]).focus(); }
     for (const id of ['settings', 'controls', 'changelog']) {
-      $(id).addEventListener('click', (e) => { if (e.target === $(id) || e.target.closest('[data-close]')) { closeSheets(); $(SHEET_BTN[id]).focus(); } });
+      $(id).addEventListener('click', (e) => { if (e.target === $(id) || e.target.closest('[data-close]')) leaveSheet(id); });
     }
     const sheetOpen = () => !$('settings').hidden || !$('controls').hidden || !$('changelog').hidden;
     // Keys on the start screen and in the lobby. True when the key was used here.
     function menuKey(e, typing) {
       if (e.code === 'Escape') {
         if (sheetOpen()) closeSheets();
-        else if (screen === 'net') toMenu();
+        else if (screen === 'net') netBack();
         return true;
       }
       if (typing || e.repeat || e.metaKey || e.ctrlKey || e.altKey || screen !== 'menu' || sheetOpen()) return false;
@@ -1711,6 +1780,18 @@
       }
       return false;
     }
+    // Keys on the pause card, besides Esc and P to go on. Esc in a sheet only closes the sheet.
+    function pauseKey(e) {
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return false;
+      if (sheetOpen()) {
+        if (e.code !== 'Escape') return false;
+        leaveSheet($('settings').hidden ? 'controls' : 'settings');
+        return true;
+      }
+      if (e.code === 'KeyC') { openSheet('controls'); return true; }
+      if (e.code === 'KeyS') { openSheet('settings'); return true; }
+      return false;
+    }
     // The match playing behind the menu: its score, the fighter the camera rides with lit.
     let airShown = '';
     function onAir() {
@@ -1721,8 +1802,9 @@
       $('airscore').innerHTML = `<u style="background:var(--p1);opacity:${on === 1 ? 0.5 : 1}">${a}</u> <u style="background:var(--p2);opacity:${on === 0 ? 0.5 : 1}">${b}</u>`;
     }
     // Browsers with no full screen for pages (iPhones) get no button for it.
-    if (!document.documentElement.requestFullscreen) $('full').hidden = true;
-    $('full').addEventListener('click', () => {
+    if (!document.documentElement.requestFullscreen) $('full').hidden = $('pfull').hidden = true;
+    document.addEventListener('fullscreenchange', () => { $('pfull').querySelector('span').textContent = document.fullscreenElement ? 'Windowed' : 'Full screen'; });
+    for (const id of ['full', 'pfull']) $(id).addEventListener('click', () => {
       try {
         const done = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
         if (done && done.catch) done.catch(() => {});
@@ -1739,6 +1821,7 @@
       });
     }
     $('resume').addEventListener('click', resume);
+    $('restart').addEventListener('click', () => play('1p'));
     $('rematch').addEventListener('click', () => {
       if (mode === 'host') startHosted();
       else if (mode === 'guest') {
@@ -1751,8 +1834,54 @@
     $('quit').addEventListener('click', () => toMenu());
 
     // ---------- online menu ----------
-    // The lobby lists every open room live; a click joins. A code still works too.
+    // Two pages: the open rooms (a click joins, a code works too), and the room you are in. The host picks the map
+    // and the rules in the room itself; everybody in it sees them change.
     const MAP_LABEL = { roundhouse: 'Roundhouse', beach: 'Beach house', base: 'Army base', cinema: 'Cinema', plumb: 'Plumb' };
+    const MAP_NOTE = {
+      roundhouse: 'A railway yard at night, close and fast', beach: 'A house on the sand, its decks and the surf', base: 'Huge: tanks, jets, drones and a statue',
+      cinema: 'All indoors: two screens and a balcony', plumb: 'Two plates in empty space',
+    };
+    // Every map's picture, once: anything with data-shot shows it.
+    {
+      const css = document.createElement('style');
+      css.textContent = Object.entries(RH.LOAD_SHOTS || {}).map(([m, url]) => `[data-shot="${m}"]{background-image:url(${url})}`).join('\n');
+      document.head.appendChild(css);
+    }
+    // The rules of a room: k names it, list(rules) gives its choices as [value, label]. map: only there; when: only then.
+    const ONOFF = [['on', 'On'], ['off', 'Off']];
+    const RULES = [
+      { k: 'seats', label: 'Players', list: () => [['2', '2'], ['3', '3'], ['4', '4']] },
+      { k: 'len', label: 'Kills to win', list: (r) => ['short', 'normal', 'long'].map((v) => [v, String(killsFor(v, r.seats))]) },
+      { k: 'guns', label: 'Guns', list: () => [['all', 'All'], ['plain', 'Plain'], ['none', 'Sidearm']] },
+      { k: 'skill', label: 'Bot level', when: (q) => q.bots > 0, list: () => [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']] },
+      { k: 'hazards', map: 'roundhouse', label: 'Yard traps', icon: 'i-yard', list: () => ONOFF },
+      { k: 'drums', map: 'beach', label: 'Burning drums', list: () => [['none', 'None'], ['some', 'Some'], ['all', 'All']] },
+      { k: 'leader', map: 'base', label: 'The Leader', icon: 'i-leader', list: () => ONOFF },
+      { k: 'machines', map: 'base', label: 'Vehicles', list: () => [['all', 'All'], ['ground', 'No jets'], ['none', 'None']] },
+      { k: 'tide', map: 'cinema', label: 'Night ferry', icon: 'i-ferry', list: () => ONOFF },
+      { k: 'gravity', map: 'plumb', label: 'Gravity', icon: 'i-plumb', list: () => ONOFF },
+    ];
+    // Half, the usual, or twice the kills for this many players.
+    function killsFor(len, n) { const usual = RH.toWinFor(RH.clamp(Number(n) || 2, 2, 4)); return len === 'short' ? Math.ceil(usual / 2) : len === 'long' ? usual * 2 : usual; }
+    // The rules as this page has them set, for a room it hosts.
+    function ownRules() {
+      const r = { seats: String(seats), skill: difficulty };
+      for (const k in threats) r[k] = threats[k] ? 'on' : 'off';
+      return readRules(Object.assign(r, extra));
+    }
+    // Rules from the outside (another page, or storage): anything unknown becomes the usual.
+    function readRules(from) {
+      const r = {}, usual = { seats: '2', len: 'normal', guns: 'all', skill: 'hard', drums: 'some', machines: 'all' };
+      for (const o of RULES) { const v = from ? String(from[o.k]) : ''; r[o.k] = o.list(r).some((c) => c[0] === v) ? v : usual[o.k] || 'on'; }
+      return r;
+    }
+    function setRule(k, v) {
+      if (k === 'seats') { seats = Number(v); store.set('seats', v); }
+      else if (k === 'skill') { difficulty = v; store.set('difficulty', v); choose('skill', v); }
+      else if (k in threats) { threats[k] = v === 'on'; store.set(k, v); showThreats(); }
+      else { extra[k] = v; store.set(k, v); }
+      roomChanged();
+    }
     const NAMES = ['Stoker', 'Shunter', 'Brakeman', 'Fireman', 'Signal', 'Switchman', 'Linesman', 'Driver', 'Guard', 'Ganger'];
     function cleanName(v) { return String(v || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16); }
     let myName = cleanName(store.get('name', '')) || `${NAMES[Math.floor(Math.random() * NAMES.length)]} ${10 + Math.floor(Math.random() * 90)}`;
@@ -1764,23 +1893,21 @@
     });
     $('pname').addEventListener('keydown', (e) => { if (e.code === 'Enter' || e.code === 'NumpadEnter') $('pname').blur(); });
 
-    // hosting: the room this browser has open and listed, or null.
+    // hosting: the room this browser has open, { code, at }, or null.
     let hosting = null;
     const lobby = RH.Lobby ? new RH.Lobby() : null;
     function publish() {
       if (!lobby) return;
-      const n = hosting && link && link.role === 'host' ? 1 + link.guests.filter((g) => g.open).length + roomBots : 1;
-      lobby.set(hosting ? { name: myName, code: hosting.code, map: mapName, open: n < hosting.seats, at: hosting.at, n, max: hosting.seats } : { name: myName });
+      const n = hosting && room ? room.people.length + room.bots : 1;
+      lobby.set(hosting && room && listed ? { name: myName, code: hosting.code, map: room.map, open: n < seats, at: hosting.at, n, max: seats } : { name: myName });
     }
-    function endHosting() {
-      if (!hosting) return;
-      hosting = null;
-      publish();
-      $('hosting').hidden = true;
-      $('netactions').hidden = false;
+    // Out of the room, whoever's it is: the list of rooms again.
+    function endRoom() {
+      const was = hosting;
+      hosting = null; room = null;
+      if (was) publish();
+      renderRoom();
     }
-    // The waiting room: who is in so far, and a Start button once there are two.
-    // People first, then the host's bots, then the open seats: each open seat can take a bot, each bot be sent away.
     const botNames = (from, n) => Array.from({ length: Math.max(0, n) }, (_, i) => `Bot ${from + i + 1}`);
     const icon = (id, cls) => {
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -1791,62 +1918,110 @@
       if (cls) svg.setAttribute('class', cls);
       return svg;
     };
-    let rosterList = null;
-    function renderRoster(list) {
-      if (!hosting) return;
-      const here = (rosterList = list || rosterList || [myName]);
-      // Never more bots than there are seats left over.
-      roomBots = RH.clamp(roomBots, 0, hosting.seats - here.length);
-      if (link && link.role === 'host') link.max = hosting.seats - roomBots;
-      const bots = botNames(here.length, roomBots), filled = here.length + bots.length;
-      $('roomtitle').textContent = filled < 2 ? 'Waiting for players' : `${filled} of ${hosting.seats} here`;
-      const ul = $('roster');
-      ul.textContent = '';
-      for (let i = 0; i < hosting.seats; i++) {
-        const li = document.createElement('li');
-        const dot = document.createElement('u');
-        dot.style.background = `var(--p${i + 1})`;
-        li.appendChild(dot);
-        const name = document.createElement('span');
-        name.className = 'who';
-        const btn = (cls, label, aria, fn) => {
-          const b = document.createElement('button');
-          b.type = 'button'; b.className = 'seatbtn ' + cls; b.setAttribute('aria-label', aria);
-          if (cls === 'add') b.appendChild(icon('i-bot'));
-          b.append(label);
-          b.addEventListener('click', fn);
-          return b;
-        };
-        if (i < here.length) name.textContent = here[i] + (i === 0 ? ' (you)' : '');
-        else if (i < filled) {
-          li.className = 'bot';
-          li.appendChild(icon('i-bot', 'ico'));
-          name.textContent = bots[i - here.length];
-          li.appendChild(name);
-          li.appendChild(btn('rm', '✕', `Remove ${bots[i - here.length]}`, () => setRoomBots(roomBots - 1)));
-          ul.appendChild(li);
-          continue;
-        } else { name.textContent = 'Open seat'; li.className = 'free'; }
-        li.appendChild(name);
-        if (i >= filled) li.appendChild(btn('add', 'Add bot', 'Fill this seat with a bot', () => setRoomBots(roomBots + 1)));
-        ul.appendChild(li);
-      }
-      $('startnow').disabled = filled < 2;
-      $('startnow').hidden = hosting.seats < 3;
+    const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; if (tag === 'button') e.type = 'button'; return e; };
+
+    // The room on screen, the same for the host and the guests; only the host's has anything to press.
+    // room: { host, map, rules, people: [names], bots, code, goAt: when it starts by itself (0: it does not) }.
+    function renderRoom() {
+      const q = room;
+      $('browse').hidden = !!q;
+      $('roomview').hidden = $('roombar').hidden = !q;
+      $('lobbystate').hidden = !!q;
+      $('net').classList.toggle('inroom', !!q);
+      $('netbacktext').textContent = q ? 'Leave room' : 'Back';
+      if (!q) return;
+      // Everything is made anew: what had the focus gets it back.
+      const at = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : '';
+      const key = (e, k) => { e.dataset.key = k; return e; };
+      $('roomview').classList.toggle('guest', !q.host);
+      // The map, and the others to pick from.
+      $('hero').dataset.shot = q.map;
+      $('roommap').textContent = MAP_LABEL[q.map];
+      $('roomnote').textContent = MAP_NOTE[q.map];
+      $('thumbs').hidden = !q.host;
+      $('thumbs').replaceChildren(...(q.host ? Object.keys(MAP_LABEL) : []).map((m) => {
+        const b = key(make('button', 'thumb'), 'map:' + m);
+        const pic = make('i'); pic.dataset.shot = m;
+        b.append(pic, make('span', '', MAP_LABEL[m]));
+        b.setAttribute('aria-pressed', String(m === q.map));
+        b.addEventListener('click', () => { if (room && room.map !== m) { room.map = m; roomChanged(); } });
+        return b;
+      }));
+      // The rules: what every map has beside the players, what only this one has under its picture.
+      const row = (o) => {
+        const seg = make('div', 'seg'), name = make('span', '', o.label);
+        seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', o.label);
+        if (o.icon) name.prepend(icon(o.icon));
+        seg.append(name);
+        for (const [v, label] of o.list(q.rules)) {
+          const on = q.rules[o.k] === v;
+          if (!q.host) { if (on) seg.append(make('b', '', label)); continue; }
+          const b = key(make('button', '', label), o.k + ':' + v);
+          b.setAttribute('aria-pressed', String(on));
+          b.disabled = o.k === 'seats' && Number(v) < q.people.length;
+          b.addEventListener('click', () => { if (!on) setRule(o.k, v); });
+          seg.append(b);
+        }
+        return seg;
+      };
+      const rules = RULES.filter((o) => (!o.map || o.map === q.map) && (!o.when || o.when(q)));
+      // How many can play stands over the seats.
+      const seatRow = row(RULES[0]);
+      seatRow.firstChild.remove();
+      $('seatpick').replaceChildren(...(q.host ? [seatRow] : []));
+      $('rules').replaceChildren(...rules.filter((o) => !o.map && o.k !== 'seats').map(row));
+      $('maprules').replaceChildren(...rules.filter((o) => o.map).map(row));
+      // The seats: people, then the host's bots, then the open ones.
+      const max = Number(q.rules.seats), names = q.people.concat(botNames(q.people.length, q.bots));
+      $('roomcrowd').textContent = `${names.length} of ${max}`;
+      $('roster').replaceChildren(...Array.from({ length: Math.max(max, names.length) }, (_, i) => {
+        const bot = i >= q.people.length && i < names.length, free = i >= names.length;
+        const li = make('li', bot ? 'bot' : free ? 'free' : '');
+        li.style.setProperty('--c', `var(--p${i + 1})`);
+        if (bot) li.append(icon('i-bot'));
+        li.append(make('span', 'who', free ? 'Open seat' : names[i]));
+        const tag = [i === (q.you || 0) ? 'You' : '', i === 0 ? 'Host' : ''].filter(Boolean).join(' · ');
+        if (tag) li.append(make('em', '', tag));
+        if (q.host && (bot || free)) {
+          const b = key(make('button', 'seatbtn ' + (bot ? 'rm' : 'add'), bot ? 'Remove' : 'Add bot'), bot ? 'rm:' + (i - q.people.length) : 'add:' + (i - names.length));
+          b.setAttribute('aria-label', bot ? `Remove ${names[i]}` : 'Fill this seat with a bot');
+          b.addEventListener('click', () => { roomBots += bot ? -1 : 1; roomChanged(); });
+          li.append(b);
+        }
+        return li;
+      }));
+      $('privacy').hidden = !q.host;
+      $('privacy').classList.toggle('shut', !listed);
+      $('privacytext').textContent = listed ? 'Public' : 'Code only';
+      $('privacy').title = listed ? 'Everyone can find this room. Click to hide it' : 'Only who has the code or the link can join. Click to show it to everyone';
+      $('copy').hidden = !q.code;
+      $('room').textContent = q.code;
+      startLabel();
+      const back = at && document.querySelector(`#roomview [data-key="${at}"]`);
+      if (back) back.focus(); else if (at) $('startnow').focus();
     }
-    function setRoomBots(n) {
-      if (!hosting) return;
-      roomBots = n;
-      renderRoster();
-      roomChanged();
-      publish();
+    // The Start button, or for a guest what everybody waits for.
+    function startLabel() {
+      const q = room;
+      if (!q) return;
+      const left = q.goAt ? Math.max(1, Math.ceil((q.goAt - performance.now()) / 1000)) : 0, ready = q.people.length + q.bots > 1;
+      $('startnow').hidden = !q.host;
+      $('startnow').disabled = !ready;
+      $('startnow').textContent = left ? `Start now · ${left}` : 'Start match';
+      const say = left && !q.host ? `Starting in ${left}` : !ready ? 'Waiting for players. Or add a bot.' : q.host ? '' : `Waiting for ${q.people[0]} to start`;
+      if ($('roomsay').textContent !== say) $('roomsay').textContent = say;
+      $('roomsay').hidden = !say;
     }
+    setInterval(() => {
+      if (!room) return;
+      if (room.host && room.goAt && performance.now() >= room.goAt) startHosted(); else startLabel();
+    }, 250);
 
     const netMsg = (t) => { $('netmsg').textContent = t; };
     const busy = () => !!link;
     function refreshButtons() {
       const b = busy();
-      $('quick').disabled = $('host').disabled = $('join').disabled = b;
+      $('quick').disabled = $('host').disabled = $('join').disabled = $('code').disabled = b;
       for (const r of document.querySelectorAll('#rooms .room')) r.disabled = b;
     }
     const waited = (at) => {
@@ -1867,27 +2042,23 @@
       const tag = $('lobbystate');
       tag.className = 'status ' + (st === 'live' ? 'live' : st === 'down' ? 'down' : '');
       tag.lastElementChild.textContent = st === 'live' ? `${lobby.people} online` : st === 'down' ? 'Room list offline' : 'Connecting';
-      $('roomcount').textContent = st === 'live' ? `${rooms.length} open` : '';
+      $('roomcount').textContent = rooms.length || '';
+      // One way in when there is only one: with no room to join, quick match would only open one.
+      $('quick').hidden = !rooms.length;
+      $('host').classList.toggle('go', !rooms.length);
+      if (rooms.length) $('quicksub').textContent = `With ${rooms[0].name} · ${MAP_LABEL[rooms[0].map] || rooms[0].map}`;
       const list = $('rooms');
       list.textContent = '';
-      if (!rooms.length) {
-        const li = document.createElement('li');
-        li.className = 'empty';
-        if (st === 'live') li.innerHTML = hosting ? 'Yours is the only open room. It shows up here for anyone who comes looking.' : 'No open rooms right now. <b>Host one</b> and it shows up here for everyone.';
-        else if (st === 'down') li.textContent = 'The room list could not be reached. You can still host and share the link, or join with a code.';
-        else li.textContent = 'Looking for rooms…';
-        list.appendChild(li);
-      }
+      if (!rooms.length) list.append(make('li', 'empty', st === 'live' ? 'Nobody is waiting right now. Create a room and it shows up here for everyone.'
+        : st === 'down' ? 'The list cannot be reached. Create a room and send the link, or join with a code.' : 'Looking for rooms…'));
       for (const r of rooms) {
-        const li = document.createElement('li');
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'room';
-        const name = document.createElement('b'); name.textContent = r.name;
-        const map = document.createElement('span'); map.textContent = `${MAP_LABEL[r.map] || r.map} · ${r.n}/${r.max}`;
-        const time = document.createElement('time'); time.dataset.at = r.at; time.textContent = waited(r.at);
-        const go = document.createElement('em'); go.textContent = 'Join →';
-        btn.append(name, map, time, go);
+        const li = make('li'), btn = make('button', 'room'), pic = make('i'), words = make('span', 'words'), time = make('time', '', waited(r.at)), pips = make('span', 'pips');
+        pic.dataset.shot = r.map;
+        words.append(make('b', '', r.name), make('small', '', MAP_LABEL[r.map] || r.map));
+        for (let i = 0; i < r.max; i++) pips.append(make('u', i < r.n ? 'on' : ''));
+        pips.setAttribute('aria-label', `${r.n} of ${r.max} players`);
+        time.dataset.at = r.at; time.title = 'Waiting';
+        btn.append(pic, words, pips, time, make('em', '', 'Join'));
         btn.addEventListener('click', () => joinRoom(r.code, r.name));
         li.appendChild(btn);
         list.appendChild(li);
@@ -1907,14 +2078,16 @@
 
     function openOnline() {
       if (link) { const l = link; link = null; l.close(); }
-      endHosting();
+      endRoom();
       $('notice').hidden = true;
       netMsg('');
       show('net');
       if (lobby && lobby.state === 'down') lobby._reconnect();
       renderLobby();
-      $('quick').focus();
+      ($('quick').hidden ? $('host') : $('quick')).focus();
     }
+    // Back: out of the room first, then to the start screen.
+    function netBack() { if (room) openOnline(); else toMenu(); }
     function newLink(role) {
       if (link) { const l = link; link = null; l.close(); }
       const l = link = new RH.NetLink();
@@ -1926,29 +2099,27 @@
       l.on.close = (why) => {
         if (link !== l) return;
         link = null;
-        endHosting();
+        endRoom();
         if (screen === 'net' && !online()) { netMsg(why); refreshButtons(); } else toMenu(why);
       };
       refreshButtons();
       return l;
     }
-    function hostRoom(why) {
+    function hostRoom() {
       sound.wake();
       const l = newLink('host');
-      netMsg(why || 'Opening a room…');
+      netMsg('Opening a room…');
       l.max = seats;
       l.host((code) => {
         if (link !== l) return;
-        hosting = { code, at: Date.now(), seats };
+        hosting = { code, at: Date.now() };
         roomBots = 0;
-        publish();
-        renderRoster([myName]);
-        $('room').textContent = code;
-        $('invite').value = location.origin + location.pathname + '?join=' + code;
-        $('netactions').hidden = true;
-        $('hosting').hidden = false;
-        if (!why) netMsg('');
-        renderLobby();
+        room = { host: true, map: mapName, rules: ownRules(), people: [myName], bots: 0, code, goAt: 0 };
+        netMsg('');
+        roomChanged();
+        $('net').scrollTop = 0;
+        const now = document.querySelector('#thumbs [aria-pressed="true"]');
+        if (now) now.focus({ preventScroll: true });
       }).catch((e) => l.close(e.message));
     }
     function joinRoom(code, name) {
@@ -1956,32 +2127,30 @@
       if (code.length !== 5) { netMsg('A room code is 5 letters.'); return; }
       sound.wake();
       const l = newLink('guest');
+      l.code = code;
       netMsg(`Joining ${name || code}…`);
-      l.on.ready = () => { l.send({ t: 'hello', v: RH.NET_VERSION, name: myName }, true); netMsg('Connected. Waiting for the host to start…'); };
+      l.on.ready = () => { l.send({ t: 'hello', v: RH.NET_VERSION, name: myName }, true); };
       l.join(code).catch((e) => l.close(e.message));
     }
     $('online').addEventListener('click', openOnline);
-    $('netback').addEventListener('click', () => toMenu());
+    $('netback').addEventListener('click', netBack);
     $('host').addEventListener('click', () => hostRoom());
     $('quick').addEventListener('click', () => {
       const r = lobby && lobby.state === 'live' && lobby.rooms[0];
       if (r) joinRoom(r.code, r.name);
-      else hostRoom('No open rooms yet, so you are hosting one. The next player to look will find it.');
+      else hostRoom();
     });
     $('startnow').addEventListener('click', () => startHosted());
-    $('cancelhost').addEventListener('click', () => {
-      if (link) { const l = link; link = null; l.close(); }
-      endHosting();
-      netMsg('');
-      renderLobby();
-      $('host').focus();
-    });
+    $('privacy').addEventListener('click', () => { listed = !listed; store.set('listed', listed ? 'on' : 'off'); renderRoom(); publish(); });
     $('join').addEventListener('click', () => joinRoom($('code').value));
     $('code').addEventListener('keydown', (e) => { if (e.code === 'Enter' || e.code === 'NumpadEnter') joinRoom($('code').value); });
     $('copy').addEventListener('click', () => {
-      const v = $('invite').value;
-      const done = () => { $('copy').textContent = 'Copied'; setTimeout(() => { $('copy').textContent = 'Copy link'; }, 1500); };
-      try { navigator.clipboard.writeText(v).then(done, () => { $('invite').select(); document.execCommand('copy'); done(); }); } catch (e) { $('invite').select(); }
+      if (!room) return;
+      const v = location.origin + location.pathname + '?join=' + room.code;
+      const done = () => { $('copytext').textContent = 'Copied'; setTimeout(() => { $('copytext').textContent = 'Copy link'; }, 1500); };
+      // No clipboard here: show the link instead.
+      const show = () => netMsg('Send this link: ' + v);
+      try { navigator.clipboard.writeText(v).then(done, show); } catch (e) { show(); }
     });
     // Leaving the page tells the other side at once.
     for (const ev of ['pagehide', 'beforeunload']) window.addEventListener(ev, () => { if (link) link.leave(); });
@@ -2025,7 +2194,7 @@
       show('menu');
       // An invite link (?join=CODE) goes straight to the room.
       const invited = (params.get('join') || '').toUpperCase().replace(/[^A-Z]/g, '');
-      if (invited) { openOnline(); $('code').value = invited; $('code').closest('details').open = true; joinRoom(invited); }
+      if (invited) { openOnline(); $('code').value = invited; joinRoom(invited); }
     }
     requestAnimationFrame(frame);
     // The first frames compile the rest of the shaders; the start-up screen lifts once they are drawn

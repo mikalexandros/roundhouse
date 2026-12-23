@@ -365,17 +365,22 @@
       this.pending = [];
       this.crates = arena.crates.map((c) => Object.assign({}, c));
       this.barrels = arena.barrels.map((c) => Object.assign({}, c));
+      // The rules of the room (src/game.js). guns: 'all', 'plain' (nothing above rare, no Knol) or 'none' (the sidearm and
+      // what health there is); drums: which ones burn, 'some', 'all' or 'none'; machines: see src/vehicles.js.
+      this.guns = opts.guns === 'plain' || opts.guns === 'none' ? opts.guns : 'all';
+      this.drums = opts.drums || 'some';
+      this.machines = opts.machines || 'all';
       if (this.drumsInit) this.drumsInit(this.seed);
       this.worldVersion = 0;
       if (this.makesInit) this.makesInit(this.seed);
       // Medkits and the Knol have spots of their own; everything else is the rotation's (src/rotation.js).
-      this.pickups = arena.pickups.filter((p) => p.item === 'knol' || p.item === 'medkit').map((p, i) => {
+      this.pickups = arena.pickups.filter((p) => (p.item === 'knol' && this.guns === 'all') || p.item === 'medkit').map((p, i) => {
         const wait = p.item === 'knol' ? 6 : 0;
         return { id: i, x: p.x, y: p.y, z: p.z || 0, item: p.item, side: p.side, loot: false, center: false, active: !wait, timer: wait, wait, dropped: false, ammo: null, up: p.up ? 1 : 0, v: 0 };
       });
-      const sky = this.plumb ? this.plumbSky() : this.skySpots(arena);
+      const sky = this.guns === 'none' ? [] : this.plumb ? this.plumbSky() : this.skySpots(arena);
       this.rotation = new RH.Rotation(this, {
-        count, sky, before: opts.before, ban: this.plumb ? RH.PLUMB_BAN : null, must: arena.vehicles && arena.vehicles.length ? ['launcher'] : null,
+        count, sky, guns: this.guns, before: opts.before, ban: this.plumb ? RH.PLUMB_BAN : null, must: arena.vehicles && arena.vehicles.length ? ['launcher'] : null,
         make: this.makeOf ? (item) => this.makeOf(item) : null,
       });
       this.nextPickupId = this.pickups.length;
