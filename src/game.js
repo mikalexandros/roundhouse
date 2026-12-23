@@ -4,31 +4,33 @@
 
   // Versions: a big update moves the first number, a feature the second, a fix the third.
   // Each entry: version, a short title, then a few very short lines. Newest first.
+  // One fact a line, about ten words at most, no filler. The full rules are in CLAUDE.md.
   RH.CHANGELOG = [
-    ['6.7', 'The minigun', ['New: the minigun (rare). Twenty rounds a second, once its barrels are up to speed', 'Hold the trigger or the sights to wind it up. Keep the sights up and it fires the moment you want it to. You walk slower while it turns, and everybody hears it', 'Two makes: the Turntable, an electric yard tool in signal yellow with lamps that fill as it winds up, and the Calliope, a brass steam organ with a flywheel, a gauge and a governor', 'The belt runs, the box comes off with a reload, and the muzzles start to glow when you keep at it', 'The Army base has a little more choice in rare things']],
-    ['6.6.1', 'Just the map', ['Maps show their name only: no more line of text under it, in the room and while a map loads']],
-    ['6.6', 'A calmer online page', ['Online is two simple pages now: the open rooms, and the room you are in', 'Pick the map from pictures, in the room itself. You can still change it while people come in', 'Everybody in the room sees who is there, the map and the rules', 'New rules: kills to win, which guns lie about, and the level of the bots', 'Some rules belong to a map: vehicles on the Army base, burning drums at the Beach house', 'A full room counts down before it starts, so the host has time to change something', 'Hide your room from the list, for friends with the code']],
-    ['6.5', 'A better pause', ['The pause screen shows the score and the map, and has a button for everything you need: restart, settings, controls, sound, full screen and leave', 'Volume can be set right there', 'S opens the settings and C the controls while paused. A gamepad works on it too', 'Thumb look speed is now called scope speed']],
-    ['6.4', 'Shots that land', ['Aim about right and you hit. A shot that would just slip past somebody now finds the nearest part of them you can see, and a miss nearly always means there really was something in the way', 'Corners you could not see are gone: shots stop at what is drawn, not at an invisible box round it, and a hair of an edge no longer eats a bullet', 'The middle of your screen is where the shot goes, also while landing, crawling, dashing or being hit. The view no longer shakes off target', 'A shot leaves where you aimed at the moment of the click, and a click a touch too early still counts', 'Online: your spray goes where you saw it go, and what you saw is what gets hit', 'Guns stray less in your hands, least of all with the sights up. Headshots still have to be aimed', 'Gamepad and touch: no more pull towards one player. Turning slows near a target and follows it a little, so you can switch targets freely', 'A grey mark means: on target, but they cannot be hurt just now', 'New settings: look speed for thumbs, and while aiming']],
-    ['6.3', 'Jets that listen', ['Jets fly where you point, at once: small corrections no longer roll you over, turns are quicker and stop where you aim', 'The camera follows your mouse without delay and stays inside the hangar', 'Easier take-offs, landings and pulling out of a dive. Let go of the power in the air and the air brake comes out', 'Your own jet flies much smoother in online games', 'The Red Comet is lighter to draw, and one slow computer no longer puts the whole online match in slow motion', 'Bots fly round the statue']],
-    ['6.2', 'Loot that thinks', ['Every match picks its own arsenal: ten to fourteen things that go together, and other ones than last time', 'Now and then something turns up that is not in it', 'Guns no longer stay on fixed spots. Used up on both sides, they move on to somewhere else', 'They lie where they make sense: rifles at a long view, shotguns in tight corners, plain guns near where you come in, the strong ones where it is dangerous', 'New guns come quicker when the map is empty or full of players, and what nobody wants moves on', 'Both sides always get the same, at the same moment', 'The burst rifle no longer looks cut open when you aim it']],
-    ['6.1', 'Three new guns & a calmer Plumb', ['New: the revolver (common). Six heavy shots, three to the body, and every one shoves you back the way you came. Shoot the floor in a jump to go higher', 'New: the burst rifle (uncommon). One click, three rounds', 'New: the crossbow (uncommon). One quiet bolt that falls a little on the way: a head is enough, and no map shows who shot. Bolts stay in the wall', 'Each comes in two makes that look different and play the same', 'Plumb has a new look: plain pale stone, an evening sky, one line of light to say which way is down, fewer walls and guns in the way', 'Fix: the lifts on Plumb. Step in from any side and you are carried up in the middle, turned over once and set down. No more bouncing or flipping at the edge', 'Bots find their way back down']],
-    ['6.0', 'New fighters & a much faster game', ['All three fighters modelled again from nothing: new faces, hands, boots and clothes with real folds, seams, straps and buckles. The same outfits as before', 'New walk, run, sidestep, crouch and crawl: feet stay where they are put down and knees bend like knees', 'Your own hands and sleeves are now the real ones of your fighter, and they really hold the gun. While swimming the hand opens', 'The game draws far less for the same picture, so it runs a lot smoother, most of all on the Army base', 'Maps load faster, and going back to a map you already played is much quicker', 'Online: far lighter for the host when bots play along, and a slow computer is no longer thrown out of a room for a short freeze']],
-    ['5.7', 'The Leader learns new tricks & the lightning cloud', ['The Leader: eight new attacks. He throws his medals, claps up a blast, leaps at you, calls in an air raid, tosses you across the base, charges, draws his sabre and fires quick shots from his eyes', 'He also reacts to what happens around him, and has 11 new gestures between attacks', 'His whole body moves better: hips, shoulders, wrists, breathing and weight', 'New: the lightning cloud. Two strikes, one every 10 seconds (G, d-pad up or Storm). It hits a random player for 45 to 75% of the health they have left. One time in ten that is you', 'New rarities: grey, green, blue, purple, gold and red. The rarer, the less often you find it. Round pad: gun. Hexagon: power-up. Cross: health', 'Every item has its own emblem on its pad, and now hovers and turns exactly over the middle of it', 'The Spring Boots are now one big purple sneaker with new feathered wings. They work the same']],
-    ['5.6', 'The Beerput & twelve new guns', ['New: the Beerput. One launcher in three is a filthy one: it covers 26% of your screen with every hit, on top of what is already there. It runs off 4 seconds after the last hit', 'It has three shots, one every 2.5 seconds. Hit all three and you get a fourth', 'Sidearm, SMG, shotgun, assault rifle, rifle and launcher rebuilt: the same guns, far better made', 'Each of those six also comes in a second make. It looks different and shoots exactly the same']],
-    ['5.5', 'Burning drums & the unicorn tank', ['Some oil drums burn. Stay close and every second there is a 25% chance that it blows up', 'New: the unicorn tank. About one tank in three arrives with a rainbow mane and a horn that fires confetti, a little weaker than the real thing', 'Bomb, air-to-air missile and ballistic missile rebuilt', 'Skeleton Gun: a real skull', 'Yaraskyeet: same gun, same wolf, far more depth', 'Stay Connected: the text on the gun is gone']],
-    ['5.4', 'New map: Plumb', ['Two plates of black stone between two storms, one over the other, and no outer wall: you can fall off', 'The boss is gravity. It drops you, leans on the whole map, turns it over and at last splits it down the middle', 'Aqua is down, crimson is up. When the bob on its line moves, it is about to happen', 'Both plates are a full map with guns of their own', 'Two shafts of rain work against the pull, and the loose walls fall when you do', 'Gravity on/off switch', 'Fix: Booget balls and Skeleton Gun shots show again']],
-    ['5.3', 'Cinema: every room redone', ['Every room of the Cinema gone over: nothing floats, pokes through walls or lies in the way', 'New: upright piano, model of the Majestic, wall lamps, film posters, sweets counter, party tables, coffins and more', 'Real lamps in the back rooms, and far less to draw, so it runs lighter', 'The big screen now rips open: light through the splits, the cloth peels back in torn strips round the ferry', 'Skeleton Gun and Booget Bomb: no more lag when you tap or hold']],
-    ['5.2', 'Die Groene', ['New gun: Die Groene. A hit melts you into a small green goo that can only slide, very slowly', 'Shoot the goo and it spreads: the lumps burn everyone they touch', 'When time is up the lumps crawl home and the goo stands up as a person again']],
-    ['5.1', 'Smooth online, real swimming', ['Online guests: no more skipping back, others and machines move smoothly', 'Driving and flying answer at once for guests', 'Swimmers really swim: arm strokes, kicking legs, treading water', 'Smile Dog: new run, leap and bite, and it swims', 'Updates list: every missing update added']],
-    ['5.0', 'The night ferry & the Red Comet', ['Cinema boss: the ferry in the film turns, comes at you and breaks through the screen', 'Then the water rises in four stages. Hold jump to swim, you have 9 s of air', 'A real 3D film on the big screen', 'New jet on the Army base: the Red Comet, faster, with its own red hangar and strip', 'Thunderclap (R in the Red Comet): a supersonic burst that sheds missiles and hits what you pass', 'Ferry on/off switch', 'Fix: wrecks no longer carry over into a rematch']],
-    ['4.3', 'Everything looks better', ['Crates, drums, wagons, machines and scenery rebuilt with planks, rivets, bolts and wear on all four maps', 'More detail on the guns, the drone, the medkit and the Spring Boots', 'Tyres, tins, cones, gas bottles and other clutter remade', 'New rings under pickups', 'Same sizes and cover as before']],
-    ['4.2.3', 'Cinema: stairs and street art', ['The stairs can really be climbed now', 'Graffiti, posters, litter and more on the walls', 'A shotgun, an SMG and a rifle out in the open on the Army base']],
-    ['4.2.2', 'Cinema: walls and carpets', ['Woven carpets, laid floorboards, moulded walls and ceiling beams']],
-    ['4.2.1', 'Cinema: new props', ['Chairs, arcades, projectors, piano, chandelier and counters rebuilt', 'New: radiators, wall clock, coin telephone, gumball machine']],
-    ['4.2', 'New map: Cinema', ['New map: the Majestic, an abandoned cinema, all indoors', 'Two screens, a balcony with a projection booth, a grand lobby and back rooms', 'Raked rows of seats to hide behind and jump over', 'The power comes and goes: lights, arcades and a film on the big screen', 'Pigeons scatter at gunfire, the chandelier swings, bullets hole the screens']],
-    ['4.1', 'New minimap, lighter online', ['Minimap rebuilt: square, closer, turns with you', 'Fighters show on it only nearby, or when they give themselves away', 'Online matches send a quarter of the data', 'Fighters and the Leader off screen cost nothing to draw', 'New loading stills that keep turning while the game loads', 'Wider, roomier updates list']],
-    ['4.0', 'Jetpack & sky loot', ['New: jetpack. Hold jump in the air, 30 s of fuel', 'Flyers show on the map, shots from the air hit 25% softer and stray more', 'Strong guns lie on roofs and wagons: reach them with Spring Boots or a jetpack', 'Threat switch only shows on its own map', 'Updates list (this)', 'Fix: no more beeping after a crash']],
+    ['6.8', 'Ladders and start screen', ['New: start screen, loading pictures and close buttons', 'Solo: set the kills, guns, drums and vehicles', 'New: ladders on the Army base, walk into one to climb', 'Missile launcher: click to aim, click to launch, locks on, reloads faster', 'Yaraskyeet: throw the Leader without waiting or using ammo', 'Goo and its lumps stick to walls and edges', 'Kill feed: one blast is one line']],
+    ['6.7', 'Minigun', ['New: minigun (rare), 20 rounds a second', 'Hold fire or aim to wind it up', 'You walk slower while it spins', 'Two makes: Turntable and Calliope', 'More rare loot on the Army base']],
+    ['6.6.1', 'Map names', ['Maps show only their name']],
+    ['6.6', 'New online page', ['Two pages: open rooms and your room', 'Pick the map and rules inside the room', 'New rules: kills to win, guns, bot level, vehicles, burning drums', 'A full room counts down before the start', 'Code-only rooms for friends']],
+    ['6.5', 'New pause screen', ['Shows the score and the map', 'Restart, settings, controls, sound, full screen and leave', 'Volume slider', 'Works with a gamepad', 'Thumb look speed is now called scope speed']],
+    ['6.4', 'Better aim', ['Near misses now hit', 'Shots stop at what you see, not at invisible boxes', 'Shots go to the middle of your screen', 'Less spread on all guns', 'Online: what you saw is what you hit', 'Aim help no longer pulls you to one player', 'Grey mark: on target, but cannot be hurt now']],
+    ['6.3', 'Better jets', ['Jets fly where you point', 'Easier take-off and landing', 'Let go of the power to brake in the air', 'Smoother jets online', 'One slow computer no longer slows the match', 'Bots fly around the statue']],
+    ['6.2', 'New loot system', ['Every match has its own 10 to 14 items', 'Guns move to a new spot when used up', 'Rifles lie at long views, shotguns in corners', 'Empty maps refill faster', 'Both sides get the same loot', 'Fix: burst rifle looked cut open when aiming']],
+    ['6.1', 'Three new guns', ['New: revolver, six heavy shots that push you back', 'New: burst rifle, three rounds per click', 'New: crossbow, quiet and hidden on the map', 'Two makes of each', 'Plumb: new look, fewer walls', 'Fix: lifts on Plumb no longer bounce or flip you']],
+    ['6.0', 'New fighters, faster game', ['All three fighters rebuilt', 'New walk, run, crouch and crawl', 'Your own hands and sleeves hold the gun', 'Smoother on every map, most on the Army base', 'Maps load faster', 'Online: short freezes no longer kick you']],
+    ['5.7', 'Leader attacks, lightning cloud', ['Leader: 8 new attacks and 11 gestures', 'New: lightning cloud (G), two strikes on random players, sometimes you', 'New rarity colours: grey, green, blue, purple, gold, red', 'Pad shapes: round for guns, hexagon for power-ups, cross for health', 'Spring Boots: new look']],
+    ['5.6', 'Beerput, new gun models', ['New: Beerput, a launcher that dirties 26% of your screen per hit', 'Three shots; hit all three for a fourth', 'Six guns rebuilt', 'A second look for each of the six']],
+    ['5.5', 'Burning drums, unicorn tank', ['Burning drums can blow up when you stand close', 'New: unicorn tank, fires confetti', 'Bombs and missiles rebuilt', 'New look: Skeleton Gun and Yaraskyeet', 'Stay Connected: text removed']],
+    ['5.4', 'New map: Plumb', ['Two plates between two storms; you can fall off', 'Gravity is the boss: it drops, flips and splits the map', 'Aqua is down, crimson is up', 'The bob moves before gravity does', 'Gravity on/off switch', 'Fix: Booget balls and Skeleton Gun shots show again']],
+    ['5.3', 'Cinema rooms', ['Every room cleaned up', 'New props: piano, posters, sweets counter, coffins', 'The ferry rips the screen open', 'Runs faster', 'Fix: Skeleton Gun and Booget Bomb lag']],
+    ['5.2', 'Die Groene', ['New: Die Groene, melts you into slow green goo', 'Shoot the goo and it splits into burning lumps', 'After a while the goo stands up again']],
+    ['5.1', 'Smooth online, swimming', ['Online: smoother movement for guests', 'Online: driving and flying respond at once', 'New swimming animations', 'Smile Dog: new moves, and it swims']],
+    ['5.0', 'Night ferry, Red Comet', ['New Cinema boss: a ferry breaks through the screen', 'The water rises; hold jump to swim, 9 s of air', 'New jet: Red Comet, with Thunderclap (R)', 'Ferry on/off switch', 'Fix: wrecks stayed after a rematch']],
+    ['4.3', 'New props', ['Crates, wagons, machines and scenery rebuilt', 'More detail on guns, drone, medkit and Spring Boots', 'New rings under pickups', 'Same cover as before']],
+    ['4.2.3', 'Cinema stairs', ['Fix: you can climb the stairs', 'Graffiti and posters on the walls', 'Shotgun, SMG and rifle in the open on the Army base']],
+    ['4.2.2', 'Cinema walls and floors', ['New carpets, floorboards, walls and ceiling beams']],
+    ['4.2.1', 'Cinema props', ['Chairs, arcades, projectors, piano and counters rebuilt', 'New: radiators, clock, telephone, gumball machine']],
+    ['4.2', 'New map: Cinema', ['An abandoned cinema, all indoors', 'Two screens, balcony, lobby and back rooms', 'Hide behind the seats or jump over them', 'The power comes and goes']],
+    ['4.1', 'New minimap', ['Square, closer, turns with you', 'Shows fighters nearby or when they give themselves away', 'Online uses a quarter of the data', 'New loading screens']],
+    ['4.0', 'Jetpack', ['New: jetpack, hold jump in the air, 30 s of fuel', 'Shots from the air hit 25% softer', 'Strong guns on roofs and wagons', 'Updates list', 'Fix: beeping after a crash']],
     ['3.11', 'Balance, dash, Leader wave 4', ['SMG stronger, one-shot guns softer', 'Smoother dash', 'Leader: real leap, 4th wave with quake and fissure', 'Bots in online rooms', 'Leader and Yard on/off', 'Yaraskyeet: launch yourself, throw the Leader', 'Fix: jet sound after a crash']],
     ['3.10', 'Spring Boots', ['New: Spring Boots, one air jump', '5% less damage on all guns', 'Shots stop at walls', 'Higher jump']],
     ['3.9.1', 'Air aim, loading', ['Aim help for jets and drones', 'Loading screens instead of black']],
@@ -191,16 +193,17 @@
       cfg = cfg || {};
       const count = next === '1p' ? 1 + botCount : (next === 'host' || next === 'guest') && cfg.names ? RH.clamp(cfg.names.length, 2, 4) : 2;
       mySeat = next === 'guest' ? RH.clamp(cfg.seat | 0, 1, count - 1) : 0;
-      // Online the room's rules hold; solo and the match behind the menu have none of their own.
-      const rules = (online() && cfg.rules) || {};
-      const live = mode === 'attract' ? { leader: true, hazards: true, tide: true, gravity: true } : mode === 'guest' ? { leader: rules.leader !== 'off', hazards: rules.hazards !== 'off', tide: rules.tide !== 'off', gravity: rules.gravity !== 'off' } : threats;
+      // Online the room's rules hold, solo the ones on the start screen (testing: none).
+      const rules = online() ? cfg.rules || {} : mode === '1p' && !sandbox ? ownRules(count) : {};
+      const live = mode === 'attract' ? { leader: false, hazards: false, tide: false, gravity: false } : mode === 'guest' ? { leader: rules.leader !== 'off', hazards: rules.hazards !== 'off', tide: rules.tide !== 'off', gravity: rules.gravity !== 'off' } : threats;
       game = new RH.Game(arena, { seed, toWin: mode === 'attract' ? 99 : rules.len ? killsFor(rules.len, rules.seats) : RH.toWinFor(count), count, sandbox: sandbox && mode === '1p', chars: cfg.chars, guns: rules.guns, drums: rules.drums, machines: rules.machines, leader: live.leader, hazards: live.hazards, tide: live.tide, gravity: live.gravity,
         // What the last match had is less likely to be in this one.
         before: worn });
       sandboxTag.hidden = !(sandbox && mode === '1p');
       game.guest = mode === 'guest';
-      if (mode === 'attract') bots = [new RH.Bot(game, nav, 0, 'hard', seed + 1), new RH.Bot(game, nav, 1, 'hard', seed + 2)];
-      else if (mode === '1p') bots = game.players.map((p) => (p.id ? new RH.Bot(game, nav, p.id, difficulty, seed + 2 + p.id) : null));
+      // Behind the menus there is only the map: nobody plays, and nobody ever comes in.
+      if (mode === 'attract') for (const p of game.players) { p.alive = false; p.respawn = Infinity; }
+      if (mode === '1p') bots = game.players.map((p) => (p.id ? new RH.Bot(game, nav, p.id, difficulty, seed + 2 + p.id) : null));
       // Online: a seat nobody sits in is played by a bot (a guest who left before a rematch).
       else if (mode === 'host') bots = game.players.map((p) => (p.id && cfg.bot && cfg.bot[p.id] ? new RH.Bot(game, nav, p.id, difficulty, seed + 2 + p.id) : null));
       else bots = game.players.map(() => null);
@@ -466,6 +469,10 @@
       const pmax = inVeh ? 1.5 : 1.25;
       // Standing on the underside (src/gravity.js) you see the world turned over: left and right, up and down swap.
       const over = p.inv ? -1 : 1;
+      // On a launcher's strike map the look controls move the reticle over the ground (below).
+      const telV = inVeh && game.vehOf ? game.vehOf(p) : null;
+      const telMode = !!(telV && telV.kind === 'tel' && telV.mode && game.telRange);
+      const a0 = inp.aim, q0 = inp.pitch;
       if (id === 0 || online()) {
         fwd = axis(['KeyS'], ['KeyW']);
         side = axis(['KeyA'], ['KeyD']);
@@ -568,6 +575,23 @@
       // A guest's shot also goes by the kick last drawn on its own screen: the host's is not the one it aimed with.
       if (mode === 'guest' && p.alive && !inVeh) { inp.la += guest.kick[0]; inp.lp += guest.kick[1] * over; }
 
+      // Strike map: the reticle slides over the ground at the same speed whatever the range (in bearing and
+      // range it raced at long range and crawled close in), the way the mouse, stick or drag goes on screen,
+      // and the movement keys (or the move stick) pan it too. It still travels as a bearing and a range.
+      if (telMode) {
+        const daim = RH.wrapAngle(inp.aim - a0), dq = inp.pitch - q0;
+        const r0 = game.telRange(q0), fx = Math.cos(a0), fy = Math.sin(a0);
+        const gain = 4200 + 0.2 * r0, pan = (3200 + 0.25 * r0) * dt;
+        const along = dq * gain + fwd * pan, across = daim * gain + side * pan;
+        const k = RH.VEH.tel;
+        let tx = fx * r0 + fx * along - fy * across, ty = fy * r0 + fy * along + fx * across;
+        let d = RH.hypot(tx, ty);
+        if (d < 1) { tx = fx; ty = fy; d = 1; }
+        const dc = RH.clamp(d, k.minR, k.maxR);
+        inp.aim = Math.atan2(ty, tx);
+        inp.pitch = game.telPitchFor(dc);
+        fwd = side = 0;
+      }
       const c = Math.cos(inp.aim), s = Math.sin(inp.aim);
       side *= over;
       inp.mx = c * fwd - s * side;
@@ -755,7 +779,7 @@
     // step was. The host runs each guest's fighter on exactly those commands, so both come to the same place; a
     // snapshot names the newest command it holds, and the guest replays the ones after it on top. The other
     // fighters are drawn a moment in the past, between two snapshots.
-    const OWN = new Set(['jump', 'land', 'step', 'dash', 'stance', 'splash', 'stroke']);
+    const OWN = new Set(['jump', 'land', 'step', 'dash', 'stance', 'splash', 'stroke', 'rung']);
     const INTERP = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'walk', 'low'];
     // remote.by[seat]: the commands of the guest in that seat (host only, see newRemote).
     const remote = { by: {} };
@@ -1433,7 +1457,6 @@
         }
       }
       game.events = events;
-      if (game.over && mode === 'attract') newGame('attract');
       if (mode === 'host' && link) {
         if (events.length) link.send({ t: 'ev', e: events }, true);
         sendT += Math.min(0.15, elapsed);
@@ -1490,7 +1513,6 @@
       }
       scoreboard();
       waveBar(real);
-      if (screen === 'menu') onAir();
       game.events = [];
 
     }
@@ -1529,19 +1551,19 @@
     const whenDrawn = (fn) => afterPaint(function look() { if (view.fresh) requestAnimationFrame(look); else afterPaint(fn); });
     function setMap(name, quiet, then) {
       if (!layouts[name]) return;
-      choose('map', name);
-      if (RH.showThreats) setTimeout(RH.showThreats, 0);
       if (name === mapName) {
         // Already this map, or on its way: run then() once it is in place.
         if (then) { if (waiting) waiting.push(then); else then(); }
         return;
       }
       mapName = name;
+      renderSolo();
       if (!quiet) store.set('map', name);
       const turn = ++loadTurn;
       waiting = then ? [then] : [];
       loadEl.dataset.map = name;
-      $('loadshot').style.backgroundImage = RH.LOAD_SHOTS && RH.LOAD_SHOTS[name] ? `url(${RH.LOAD_SHOTS[name]})` : '';
+      const still = RH.loadShot && RH.loadShot(name);
+      $('loadshot').style.backgroundImage = still ? `url(${still})` : '';
       // Restart the drift for every pick.
       $('loadshot').style.animation = 'none'; void $('loadshot').offsetWidth; $('loadshot').style.animation = '';
       $('loadname').textContent = MAP_LABEL[name] || name;
@@ -1610,37 +1632,6 @@
         });
       });
     }
-    for (const b of document.querySelectorAll('[data-map]')) b.addEventListener('click', () => setMap(b.dataset.map));
-    choose('map', mapName);
-    for (const b of document.querySelectorAll('[data-skill]')) b.addEventListener('click', () => { difficulty = b.dataset.skill; store.set('difficulty', difficulty); choose('skill', difficulty); });
-    // Solo: one to three bots.
-    const botsNote = () => { $('solosub').textContent = botCount === 1 ? 'Against a bot' : `Against ${botCount} bots`; };
-    for (const b of document.querySelectorAll('[data-bots]')) b.addEventListener('click', () => { botCount = Number(b.dataset.bots); store.set('bots', String(botCount)); choose('bots', String(botCount)); botsNote(); });
-    choose('bots', String(botCount));
-    // Threats: the start screen's switches (a room has its own, see RULES).
-    const THREAT_MAP = { leader: 'base', hazards: 'roundhouse', tide: 'cinema', gravity: 'plumb' };
-    // Each map has at most one threat: only its switch shows, and a map without one shows none.
-    function showThreats() {
-      for (const b of document.querySelectorAll('[data-threat]')) {
-        const k = b.dataset.threat, here = THREAT_MAP[k] === mapName;
-        b.setAttribute('aria-pressed', String(threats[k]));
-        b.hidden = !here;
-        if (!b.dataset.tip) b.dataset.tip = b.title;
-        b.title = (threats[k] ? 'On · ' : 'Off · ') + b.dataset.tip;
-      }
-      for (const seg of document.querySelectorAll('.seg.threats')) seg.hidden = !seg.querySelector('[data-threat]:not([hidden])');
-    }
-    for (const b of document.querySelectorAll('[data-threat]')) b.addEventListener('click', () => {
-      const k = b.dataset.threat;
-      threats[k] = !threats[k];
-      store.set(k, threats[k] ? 'on' : 'off');
-      showThreats();
-      // The match behind the menu is a showcase: it keeps them. A paused solo match keeps its own.
-    });
-    RH.showThreats = showThreats;
-    showThreats();
-    botsNote();
-    choose('skill', difficulty);
     // Slider fill: the amber part of the track follows the value.
     const fill = (el) => el.style.setProperty('--v', ((el.value - el.min) / (el.max - el.min)) * 100 + '%');
     // Look speed: fine steps and the number beside the slider, so a setting can be found again.
@@ -1719,7 +1710,7 @@
     // Updates: the version in the corner, and the list behind it. A dot marks a version not yet opened.
     $('version').textContent = RH.VERSION;
     $('loglist').innerHTML = RH.CHANGELOG.map(([v, title, items]) => `<li><b>v${v}</b><span>${title}</span><ul>${items.map((t) => `<li>${t}</li>`).join('')}</ul></li>`).join('');
-    $('logsub').innerHTML = `Now on <b>${RH.VERSION}</b> · ${RH.CHANGELOG.length} releases`;
+    $('logsub').innerHTML = `Version <b>${RH.CHANGELOG[0][0]}</b> - Update <b>${RH.CHANGELOG.length}</b>`;
     if (store.get('seen') !== RH.VERSION) $('logbtn').classList.add('new');
     $('logbtn').addEventListener('click', () => { openSheet('changelog'); store.set('seen', RH.VERSION); $('logbtn').classList.remove('new'); });
     const SHEET_BTN = { settings: 'setbtn', controls: 'ctlbtn', changelog: 'logbtn' };
@@ -1740,9 +1731,15 @@
       if (e.code === 'KeyC') { openSheet('controls'); return true; }
       if (e.code === 'KeyS') { openSheet('settings'); return true; }
       if (e.code === 'ArrowDown' || e.code === 'ArrowUp') {
-        const modes = Array.from(document.querySelectorAll('.mode'));
-        const i = modes.indexOf(document.activeElement);
-        modes[(i + (e.code === 'ArrowDown' ? 1 : i < 0 ? 0 : -1) + modes.length) % modes.length].focus();
+        $(document.activeElement === $('one') ? 'online' : 'one').focus();
+        e.preventDefault();
+        return true;
+      }
+      // Along the maps; Enter picks the one with the focus.
+      if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+        const all = Array.from($('solomaps').children), i = all.indexOf(document.activeElement);
+        const from = i < 0 ? all.findIndex((b) => b.getAttribute('aria-pressed') === 'true') : i;
+        all[(from + (e.code === 'ArrowRight' ? 1 : -1) + all.length) % all.length].focus();
         e.preventDefault();
         return true;
       }
@@ -1759,15 +1756,6 @@
       if (e.code === 'KeyC') { openSheet('controls'); return true; }
       if (e.code === 'KeyS') { openSheet('settings'); return true; }
       return false;
-    }
-    // The match playing behind the menu: its score, the fighter the camera rides with lit.
-    let airShown = '';
-    function onAir() {
-      const a = game.players[0].score, b = game.players[1].score, on = view.show ? view.show.id : -1;
-      const key = `${a}|${b}|${on}`;
-      if (key === airShown) return;
-      airShown = key;
-      $('airscore').innerHTML = `<u style="background:var(--p1);opacity:${on === 1 ? 0.5 : 1}">${a}</u> <u style="background:var(--p2);opacity:${on === 0 ? 0.5 : 1}">${b}</u>`;
     }
     // Browsers with no full screen for pages (iPhones) get no button for it.
     if (!document.documentElement.requestFullscreen) $('full').hidden = $('pfull').hidden = true;
@@ -1807,16 +1795,17 @@
     // Every map's picture, once: anything with data-shot shows it.
     {
       const css = document.createElement('style');
-      css.textContent = Object.entries(RH.LOAD_SHOTS || {}).map(([m, url]) => `[data-shot="${m}"]{background-image:url(${url})}`).join('\n');
+      css.textContent = Object.entries(RH.LOAD_SHOTS || {}).map(([m, urls]) => `[data-shot="${m}"]{background-image:url(${urls[0]})}`).join('\n');
       document.head.appendChild(css);
     }
     // The rules of a room: k names it, list(rules) gives its choices as [value, label]. map: only there; when: only then.
     const ONOFF = [['on', 'On'], ['off', 'Off']];
     const RULES = [
+      { k: 'bots', solo: true, label: 'Bots', list: () => [['1', '1'], ['2', '2'], ['3', '3']] },
       { k: 'seats', label: 'Players', list: () => [['2', '2'], ['3', '3'], ['4', '4']] },
       { k: 'len', label: 'Kills to win', list: (r) => ['short', 'normal', 'long'].map((v) => [v, String(killsFor(v, r.seats))]) },
       { k: 'guns', label: 'Guns', list: () => [['all', 'All'], ['plain', 'Plain'], ['none', 'Sidearm']] },
-      { k: 'skill', label: 'Bot level', when: (q) => q.bots > 0, list: () => [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']] },
+      { k: 'skill', label: 'Bot level', when: (q) => q.solo || q.bots > 0, list: () => [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']] },
       { k: 'hazards', map: 'roundhouse', label: 'Yard traps', icon: 'i-yard', list: () => ONOFF },
       { k: 'drums', map: 'beach', label: 'Burning drums', list: () => [['none', 'None'], ['some', 'Some'], ['all', 'All']] },
       { k: 'leader', map: 'base', label: 'The Leader', icon: 'i-leader', list: () => ONOFF },
@@ -1826,24 +1815,26 @@
     ];
     // Half, the usual, or twice the kills for this many players.
     function killsFor(len, n) { const usual = RH.toWinFor(RH.clamp(Number(n) || 2, 2, 4)); return len === 'short' ? Math.ceil(usual / 2) : len === 'long' ? usual * 2 : usual; }
-    // The rules as this page has them set, for a room it hosts.
-    function ownRules() {
-      const r = { seats: String(seats), skill: difficulty };
+    // The rules as this page has them set, for a room it hosts or, with n fighters, a match against bots.
+    function ownRules(n) {
+      const r = { bots: String(botCount), seats: String(n || seats), skill: difficulty };
       for (const k in threats) r[k] = threats[k] ? 'on' : 'off';
       return readRules(Object.assign(r, extra));
     }
     // Rules from the outside (another page, or storage): anything unknown becomes the usual.
     function readRules(from) {
-      const r = {}, usual = { seats: '2', len: 'normal', guns: 'all', skill: 'hard', drums: 'some', machines: 'all' };
+      const r = {}, usual = { bots: '1', seats: '2', len: 'normal', guns: 'all', skill: 'hard', drums: 'some', machines: 'all' };
       for (const o of RULES) { const v = from ? String(from[o.k]) : ''; r[o.k] = o.list(r).some((c) => c[0] === v) ? v : usual[o.k] || 'on'; }
       return r;
     }
     function setRule(k, v) {
-      if (k === 'seats') { seats = Number(v); store.set('seats', v); }
-      else if (k === 'skill') { difficulty = v; store.set('difficulty', v); choose('skill', v); }
-      else if (k in threats) { threats[k] = v === 'on'; store.set(k, v); showThreats(); }
+      if (k === 'bots') { botCount = Number(v); store.set('bots', v); }
+      else if (k === 'seats') { seats = Number(v); store.set('seats', v); }
+      else if (k === 'skill') { difficulty = v; store.set('difficulty', v); }
+      else if (k in threats) { threats[k] = v === 'on'; store.set(k, v); }
       else { extra[k] = v; store.set(k, v); }
       roomChanged();
+      renderSolo();
     }
     const NAMES = ['Stoker', 'Shunter', 'Brakeman', 'Fireman', 'Signal', 'Switchman', 'Linesman', 'Driver', 'Guard', 'Ganger'];
     function cleanName(v) { return String(v || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16); }
@@ -1883,6 +1874,49 @@
     };
     const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; if (tag === 'button') e.type = 'button'; return e; };
 
+    const focusKey = () => (document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key || '' : '');
+    const key = (e, k) => { e.dataset.key = k; return e; };
+    // The maps as pictures to pick from.
+    const mapThumbs = (now, pick) => Object.keys(MAP_LABEL).map((m) => {
+      const b = key(make('button', 'thumb'), 'map:' + m), pic = make('i');
+      pic.dataset.shot = m;
+      b.append(pic, make('span', '', MAP_LABEL[m]));
+      b.setAttribute('aria-pressed', String(m === now));
+      b.addEventListener('click', () => { if (m !== now) pick(m); });
+      return b;
+    });
+    // One rule as a line: its name and its choices (for a guest only the one that holds).
+    function ruleRow(o, q) {
+      const seg = make('div', 'seg'), name = make('span', '', o.label);
+      seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', o.label);
+      if (o.icon) name.prepend(icon(o.icon));
+      seg.append(name);
+      for (const [v, label] of o.list(q.rules)) {
+        const on = q.rules[o.k] === v;
+        if (!q.host) { if (on) seg.append(make('b', '', label)); continue; }
+        const b = key(make('button', '', label), o.k + ':' + v);
+        b.setAttribute('aria-pressed', String(on));
+        b.disabled = o.k === 'seats' && Number(v) < q.people.length;
+        b.addEventListener('click', () => { if (!on) setRule(o.k, v); });
+        seg.append(b);
+      }
+      return seg;
+    }
+    // The start screen is a room for one: the same map pictures and rules, for a match against bots.
+    function renderSolo() {
+      const q = { solo: true, host: true, map: mapName, rules: ownRules(1 + botCount) };
+      const at = focusKey();
+      const rules = RULES.filter((o) => o.k !== 'seats' && (!o.map || o.map === q.map) && (!o.when || o.when(q)));
+      $('solomaps').replaceChildren(...mapThumbs(q.map, (m) => setMap(m)));
+      // (How good the bots are goes with how many.)
+      const first = ['bots', 'skill'], place = (o) => (first.indexOf(o.k) + 1 || 9);
+      $('solorules').replaceChildren(...rules.filter((o) => !o.map).sort((a, b) => place(a) - place(b)).map((o) => ruleRow(o, q)));
+      $('solomaprules').replaceChildren(...rules.filter((o) => o.map).map((o) => ruleRow(o, q)));
+      const back = at && document.querySelector(`#menu [data-key="${at}"]`);
+      if (back) back.focus();
+    }
+    renderSolo();
+
     // The room on screen, the same for the host and the guests; only the host's has anything to press.
     // room: { host, map, rules, people: [names], bots, code, goAt: when it starts by itself (0: it does not) }.
     function renderRoom() {
@@ -1894,41 +1928,18 @@
       $('netbacktext').textContent = q ? 'Leave room' : 'Back';
       if (!q) return;
       // Everything is made anew: what had the focus gets it back.
-      const at = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : '';
-      const key = (e, k) => { e.dataset.key = k; return e; };
+      const at = focusKey();
       $('roomview').classList.toggle('guest', !q.host);
       // The map, and the others to pick from.
       $('hero').dataset.shot = q.map;
       $('roommap').textContent = MAP_LABEL[q.map];
       $('thumbs').hidden = !q.host;
-      $('thumbs').replaceChildren(...(q.host ? Object.keys(MAP_LABEL) : []).map((m) => {
-        const b = key(make('button', 'thumb'), 'map:' + m);
-        const pic = make('i'); pic.dataset.shot = m;
-        b.append(pic, make('span', '', MAP_LABEL[m]));
-        b.setAttribute('aria-pressed', String(m === q.map));
-        b.addEventListener('click', () => { if (room && room.map !== m) { room.map = m; roomChanged(); } });
-        return b;
-      }));
+      $('thumbs').replaceChildren(...(q.host ? mapThumbs(q.map, (m) => { if (room) { room.map = m; roomChanged(); } }) : []));
       // The rules: what every map has beside the players, what only this one has under its picture.
-      const row = (o) => {
-        const seg = make('div', 'seg'), name = make('span', '', o.label);
-        seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', o.label);
-        if (o.icon) name.prepend(icon(o.icon));
-        seg.append(name);
-        for (const [v, label] of o.list(q.rules)) {
-          const on = q.rules[o.k] === v;
-          if (!q.host) { if (on) seg.append(make('b', '', label)); continue; }
-          const b = key(make('button', '', label), o.k + ':' + v);
-          b.setAttribute('aria-pressed', String(on));
-          b.disabled = o.k === 'seats' && Number(v) < q.people.length;
-          b.addEventListener('click', () => { if (!on) setRule(o.k, v); });
-          seg.append(b);
-        }
-        return seg;
-      };
-      const rules = RULES.filter((o) => (!o.map || o.map === q.map) && (!o.when || o.when(q)));
+      const row = (o) => ruleRow(o, q);
+      const rules = RULES.filter((o) => !o.solo && (!o.map || o.map === q.map) && (!o.when || o.when(q)));
       // How many can play stands over the seats.
-      const seatRow = row(RULES[0]);
+      const seatRow = row(RULES.find((o) => o.k === 'seats'));
       seatRow.firstChild.remove();
       $('seatpick').replaceChildren(...(q.host ? [seatRow] : []));
       $('rules').replaceChildren(...rules.filter((o) => !o.map && o.k !== 'seats').map(row));
@@ -1993,13 +2004,6 @@
     function renderLobby() {
       const st = lobby ? lobby.state : 'down';
       const rooms = lobby && st === 'live' ? lobby.rooms : [];
-      // Start screen: the count of open rooms on the Online line.
-      const sub = $('onlinesub');
-      sub.textContent = rooms.length ? `${rooms.length} open room${rooms.length === 1 ? '' : 's'} · join one` : 'Find a room or host one';
-      sub.classList.toggle('live', rooms.length > 0);
-      let badge = $('online').querySelector('.count');
-      if (rooms.length && !badge) { badge = document.createElement('span'); badge.className = 'count'; $('online').appendChild(badge); }
-      if (badge) { if (rooms.length) badge.textContent = `${rooms.length} open`; else badge.remove(); }
       // Lobby
       const tag = $('lobbystate');
       tag.className = 'status ' + (st === 'live' ? 'live' : st === 'down' ? 'down' : '');
@@ -2139,7 +2143,7 @@
         },
         resume() { botsHeld = false; },
         // Free first-person camera at (x, y, z) in sim units; fly(null) gives the view back.
-        fly(x, y, z, yaw, pitch) {
+        fly(x, y, z, yaw, pitch) { // (the menu's own angles are in src/shots.js)
           const on = x != null;
           view.fly = on ? { x, y, z: z == null ? RH.EYE : z, yaw: yaw || 0, pitch: pitch || 0 } : null;
           document.body.classList.toggle('flying', on);

@@ -770,7 +770,9 @@
     const k = RH.VEH.tel;
     const cx = W / 2, cy = H / 2;
     const missile = (game.ord || []).find((o) => o.type === 'icbm' && o.id === v.missile);
-    const state = v.erect >= 1 && v.loaded ? 'READY' : !v.loaded ? 'RELOAD ' + Math.ceil(v.reload || 0) + 's' : v.rig < 1 ? 'OUTRIGGERS ' + Math.round((v.rig || 0) * 100) + '%' : 'ERECTING ' + Math.round((v.erect || 0) * 100) + '%';
+    const state0 = v.erect >= 1 && v.loaded ? 'READY' : !v.loaded ? 'RELOAD ' + Math.ceil(v.reload || 0) + 's' : v.rig < 1 ? 'OUTRIGGERS ' + Math.round((v.rig || 0) * 100) + '%' : 'ERECTING ' + Math.round((v.erect || 0) * 100) + '%';
+    const state = v.queued && state0 !== 'READY' ? 'LAUNCH QUEUED · ' + state0 : state0;
+    const locked = v.lock >= 0 ? game.players[v.lock] : null;
     if (v.mode) {
       g.save();
       // Thermal-ish tint and a coordinate grid over the strike view.
@@ -781,8 +783,23 @@
       for (let x = (cx % step) - Math.ceil(inset / step) * step; x < W + inset; x += step) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
       for (let y = (cy % step); y < H; y += step) { g.beginPath(); g.moveTo(-inset, y); g.lineTo(W + inset, y); g.stroke(); }
       const p = project(c, v.tx, v.ty, 0);
+      // Lock: corner brackets that close in on the locked fighter, pulsing.
+      if (locked && locked.alive) {
+        const lp = project(c, locked.x, locked.y, 40);
+        if (lp) {
+          const pulse = 0.5 + 0.5 * Math.sin((game.time || 0) * 10), b = 22 + 6 * pulse, e = 9;
+          g.strokeStyle = RED; g.lineWidth = 2.5;
+          g.beginPath();
+          for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+            g.moveTo(lp.x + sx * b, lp.y + sy * (b - e)); g.lineTo(lp.x + sx * b, lp.y + sy * b); g.lineTo(lp.x + sx * (b - e), lp.y + sy * b);
+          }
+          g.stroke();
+          if (p && !missile) { g.setLineDash([4, 5]); g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(lp.x, lp.y); g.stroke(); g.setLineDash([]); }
+          label(c, 'LOCK', lp.x, lp.y - b - 8, RED, 'center', 12);
+        }
+      }
       if (p && !missile) {
-        g.strokeStyle = GREEN; g.lineWidth = 2;
+        g.strokeStyle = locked ? RED : GREEN; g.lineWidth = 2;
         g.beginPath(); g.moveTo(p.x - 40, p.y); g.lineTo(p.x - 10, p.y); g.moveTo(p.x + 10, p.y); g.lineTo(p.x + 40, p.y); g.moveTo(p.x, p.y - 40); g.lineTo(p.x, p.y - 10); g.moveTo(p.x, p.y + 10); g.lineTo(p.x, p.y + 40); g.stroke();
       }
       const range = Math.hypot(v.tx - v.x, v.ty - v.y);
@@ -791,7 +808,7 @@
       label(c, 'RNG ' + (range / 40 / 1000).toFixed(2) + ' km', 30, 66, GREEN, 'left', 14);
       label(c, 'BRG ' + String(Math.round(heading(brg))).padStart(3, '0') + ' ' + compassName(brg), 30, 86, GREEN, 'left', 14);
       label(c, 'MIN ' + (k.minR / 40 / 1000).toFixed(2) + ' · MAX ' + (k.maxR / 40 / 1000).toFixed(2) + ' km', 30, 106, 'rgba(125,255,154,.7)', 'left', 11);
-      const flight = 7.5 + range / 1500;
+      const flight = game.telFlight ? game.telFlight(range) : 4.2 + range / 2600;
       label(c, 'TOF ' + flight.toFixed(1) + ' s', 30, 126, GREEN, 'left', 14);
       // Who is in the ring right now.
       const r = RH.ORD.icbm.r;
@@ -802,18 +819,19 @@
       if (missile) {
         const left = Math.max(0, (missile.T || flight) - (missile.t || 0));
         label(c, 'IMPACT IN ' + left.toFixed(1) + ' s', cx, 60, RED, 'center', 22);
-        label(c, missile.phase === 'boost' ? 'BOOST' : left < 2.5 ? 'TERMINAL' : 'MIDCOURSE', cx, 88, AMBER, 'center', 14);
+        label(c, (missile.phase === 'boost' ? 'BOOST' : missile.phase === 'terminal' ? 'TERMINAL' : 'MIDCOURSE') + (locked && missile.phase !== 'terminal' ? ' · TRACKING LOCK' : ''), cx, 88, AMBER, 'center', 14);
       } else {
         label(c, state, cx, H - 70, state === 'READY' ? GREEN : AMBER, 'center', 20);
-        label(c, c.pane.touch ? (state === 'READY' ? 'Fire to launch  ·  Set up to go back to driving' : 'Drag to aim  ·  up and down sets range') : state === 'READY' ? 'Click to launch  ·  right click back to driving' : 'Mouse aims  ·  up and down sets range', cx, H - 44, 'rgba(125,255,154,.75)', 'center', 12);
-        if (foeIn || machines) label(c, (foeIn ? 'TARGET IN RING' : '') + (machines ? (foeIn ? ' · ' : '') + machines + ' VEHICLE' + (machines > 1 ? 'S' : '') : ''), cx, 60, RED, 'center', 16);
+        label(c, c.pane.touch ? (state === 'READY' ? 'Fire to launch  ·  drag or stick moves the reticle  ·  Set up to drive' : 'Fire now: it launches the moment it is up  ·  drag moves the reticle') : state === 'READY' ? 'Click to launch  ·  mouse or WASD moves the reticle  ·  right click to drive' : 'Click now: it launches the moment it is up  ·  mouse or WASD moves the reticle', cx, H - 44, 'rgba(125,255,154,.75)', 'center', 12);
+        if (locked) label(c, 'LOCKED ON  ·  the missile tracks them until it dives', cx, 60, RED, 'center', 16);
+        else if (foeIn || machines) label(c, (foeIn ? 'TARGET IN RING' : '') + (machines ? (foeIn ? ' · ' : '') + machines + ' VEHICLE' + (machines > 1 ? 'S' : '') : ''), cx, 60, RED, 'center', 16);
       }
       g.restore();
     } else {
       label(c, 'MISSILE LAUNCHER', W - 20, H - 120 * c.scale, WHITE, 'right', 16);
       label(c, v.loaded ? 'MISSILE ON RAIL' : 'RELOADING ' + Math.ceil(v.reload || 0) + 's', W - 20, H - 96 * c.scale, v.loaded ? '#9fe07a' : AMBER, 'right', 13);
       if (!v.loaded) bar(c, W - 20 - 160 * c.scale, H - 86 * c.scale, 160 * c.scale, 6, 1 - (v.reload || 0) / k.reload, AMBER);
-      label(c, c.pane.touch ? 'Set up: stop and open targeting' : 'Right click: stop and open targeting', W - 20, H - 66 * c.scale, '#bfb49c', 'right', 11);
+      label(c, c.pane.touch ? 'Set up or Fire: stop and open targeting' : 'Click or right click: stop and open targeting', W - 20, H - 66 * c.scale, '#bfb49c', 'right', 11);
       label(c, Math.round(Math.abs(v.speed) * KMH) + ' km/h', W - 20, H - 44 * c.scale, WHITE, 'right', 14);
       if (missile) label(c, 'MISSILE IN FLIGHT', W / 2, 60, AMBER, 'center', 16);
     }

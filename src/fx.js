@@ -15,7 +15,7 @@
     const pos = new Float32Array(count * 3), col = new Float32Array(count * 3), size = new Float32Array(count), alpha = new Float32Array(count), rot = new Float32Array(count);
     const vel = new Float32Array(count * 3);
     // One lasting record per slot, and which slots are in the air (a burst fills hundreds at once: no garbage).
-    const info = Array.from({ length: count }, () => ({ t: 0, life: 1, s0: 0, s1: 0, a: 1, g: 0, drag: 0, floor: false, soft: false, spin: 0 })), live = new Uint8Array(count);
+    const info = Array.from({ length: count }, () => ({ t: 0, life: 1, s0: 0, s1: 0, a: 1, g: 0, drag: 0, floor: false, at: 0, stick: false, soft: false, spin: 0 })), live = new Uint8Array(count);
     // Whether the buffers may differ from what the card has. With nothing in the air they are left alone.
     let stale = true;
     const geo = new THREE.BufferGeometry();
@@ -45,7 +45,7 @@
         rot[i] = Math.random() * TAU;
         const p = info[i];
         p.t = 0; p.life = o.life; p.s0 = o.size; p.s1 = o.end === undefined ? o.size : o.end; p.a = o.alpha === undefined ? 1 : o.alpha;
-        p.g = o.gravity || 0; p.drag = o.drag || 0; p.floor = !!o.floor; p.soft = !!o.soft; p.spin = o.soft ? (Math.random() - 0.5) * 1.2 : 0;
+        p.g = o.gravity || 0; p.drag = o.drag || 0; p.floor = !!o.floor || o.floor === 0; p.at = typeof o.floor === 'number' ? o.floor : 0; p.stick = !!o.stick; p.soft = !!o.soft; p.spin = o.soft ? (Math.random() - 0.5) * 1.2 : 0;
         live[i] = 1; stale = true;
       },
       update(dt) {
@@ -62,7 +62,9 @@
           vel[i * 3] *= d; vel[i * 3 + 2] *= d;
           vel[i * 3 + 1] = vel[i * 3 + 1] * d - p.g * dt;
           pos[i * 3] += vel[i * 3] * dt; pos[i * 3 + 1] += vel[i * 3 + 1] * dt; pos[i * 3 + 2] += vel[i * 3 + 2] * dt;
-          if (p.floor && pos[i * 3 + 1] < 0.02) { pos[i * 3 + 1] = 0.02; vel[i * 3 + 1] *= -0.3; vel[i * 3] *= 0.6; vel[i * 3 + 2] *= 0.6; }
+          // (stick: what lands stays where it lands.)
+          if (p.floor && p.stick && pos[i * 3 + 1] < p.at + 0.02) { pos[i * 3 + 1] = p.at + 0.02; vel[i * 3] = vel[i * 3 + 1] = vel[i * 3 + 2] = 0; }
+          else if (p.floor && pos[i * 3 + 1] < p.at + 0.02) { pos[i * 3 + 1] = p.at + 0.02; vel[i * 3 + 1] *= -0.3; vel[i * 3] *= 0.6; vel[i * 3 + 2] *= 0.6; }
           // Smoke grows fast then slows, swells in and thins away; sparks just fade.
           if (p.soft) {
             size[i] = p.s0 + (p.s1 - p.s0) * (1 - (1 - k) * (1 - k));

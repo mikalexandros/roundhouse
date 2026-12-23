@@ -10,7 +10,8 @@ first number, a feature the second, a fix the third (the list is `RH.CHANGELOG` 
 
 ## How to play
 
-- **1 player**: you against one, two or three bots (pick **Bots** 1 to 3; Easy, Normal or Hard). Free for all: the bots fight each other as well as you.
+- **Solo**: you against one, two or three bots. The start screen is set up like an online room: the map from pictures, **Bots** (1 to 3), **Bot level**
+  (Easy, Normal or Hard), **Kills to win**, **Guns**, and the rules that belong to the map. Free for all: the bots fight each other as well as you.
 - **Online**: two to four players over the internet, each with their own full screen. Everyone against everyone.
   - Click **Online** for the list of open rooms, live: click one to join it. **Quick match** joins the room that has waited
     longest (it only shows when there is one). A 5-letter code or an invite link works too.
@@ -36,7 +37,8 @@ walker in a striped roll-neck, a bush hat and square glasses with a daypack and 
 the hitboxes are the same. Standing still they shift their weight, look around and look their gun over; after a run
 they are out of breath, and the gun swings a little behind a fast turn.
 
-The start screen rides behind one of the two bots fighting in the yard. **C** opens the controls, **S** the settings
+Behind the start screen a slow camera pans over the chosen map, with nobody and no loot in it; every visit takes the next of the map's
+three angles (`src/shots.js`), and with reduced motion set it stands still. **C** opens the controls, **S** the settings
 (look speed); both work on the pause screen too. That one also shows the score, and has restart (solo), sound, full screen,
 leave, and sliders for look speed, scope speed and volume. **Scope speed** is the look speed of a gamepad stick or a thumb on the screen.
 
@@ -52,7 +54,8 @@ them away (held at the frame if they are off the window). The map picture is dra
 the window uses, and the ring, fog and view cone are one more picture made once, so a frame costs two image draws
 and a handful of marks. The Leader's and the machines' marks plug in through `RH.Hud.layers`.
 
-The start-up screen shows a graded still of each map in turn (`assets/load-<map>.jpg`). The turns are pure CSS
+The start-up screen shows a still of each map in turn (`assets/load-<map>-<n>.webp`, three angles per map; the next one each time, `RH.loadShot` in `src/boot.js`).
+`node tools/stills.js` takes them from the angles in `src/shots.js` and `tools/grade.py` paints them; build the page before and after. The turns are pure CSS
 (opacity and transform animations), so they keep going even while the game's scripts hold the page up.
 
 Controls: WASD move, mouse look, click or F fire, right click aim, R reload, E take a gun, G lightning cloud (when you carry one), Q / mouse wheel / 1 / 2 switch weapon slot,
@@ -163,8 +166,8 @@ out; run the survey again after changing a layout.
 - **Yaraskyeet** (epic): a wolf-headed cannon. Wind it up (the ears fold, the jaws open) and it howls down a
   cone in front of you: whoever is in it is thrown high across the map and lands stunned. Three howls, 2.6 s apart.
   Aim it at the ground at your feet with nobody in the cone and it throws you yourself to the far side, unhurt and on
-  your feet. On the Army base it can throw the Leader too, once a minute: he cartwheels through the sky, crashes flat on
-  his back (mind where he lands) and hauls himself up again.
+  your feet. On the Army base it can throw the Leader too, as often as you like and without using a howl: he cartwheels
+  through the sky, crashes flat on his back (mind where he lands) and hauls himself up again.
 - **Fles-Beng**: a swing-top bottle full of glowing powder. Lob it: it glances off one wall and bursts on the floor,
   a player or a second wall into a white flash. Everyone who sees it is blinded and reels, you too if too close,
   and the glare hangs there a moment. No fire, no damage.
@@ -216,6 +219,10 @@ out; run the survey again after changing a layout.
   player they came from, the shooter too: 9 when one lands on you, 5 every 0.45 s for standing in one, credited to the
   goo. In the last 2.5 s the lumps crawl home and jump back in, the goo winds itself up into a person and runs off
   them. Kill the goo and its lumps dry up after 5 s.
+  All of it sticks to what is really there: goo and lumps feel out the ground round them, hang over edges, press flat
+  against walls and bend with steps and roofs. A lump that hits a wall holds on for a moment and oozes down it, one whose
+  crate is shot away drops, and on the way home they crawl over what is in between (or round it, if it is tall).
+  Marks and trails fold over the same edges. `node tools/goo-test.js` checks where the lumps lie, hang and crawl.
 - **Karel** (epic): a cel-shaded cartoon seagull held by its legs, beak wide open. Hold the trigger and it
   draws breath: the chest puffs, the neck stretches, the beak trembles open and fat 3D letters push out of it, one more
   A every half second, up to 15 seconds. Let go and it screams the word out as a row of chunky, bevelled cartoon letters,
@@ -347,9 +354,16 @@ Walk up to a machine and press **E** to get in; **E** again gets out (in the air
   `node tools/jet-test.js` checks how both jets fly, offline and as an online guest sees it.
 - **Drone**: WASD fly, Space up, Shift down, mouse looks. Click fires the gun, right click zooms, Q drops a grenade,
   R turns it into a kamikaze. Your body stays behind, so hide it first. The battery runs down.
-- **Missile launcher**: drive it like a truck, right click sets it up for firing (jacks down, missile up).
-  Mouse left/right sets the bearing and up/down the range of the strike reticle; click launches. Keep steering the reticle
-  while the missile flies; everyone sees a warning ring where it will land.
+- **Missile launcher**: drive it like a truck; click (or right click) stops it and opens targeting (jacks down,
+  missile up). Move the strike reticle with the mouse or WASD, straight across the map. Click to launch: click before the
+  missile is up and it goes the moment it is ready. Put the reticle near a fighter and it locks on (red brackets): the
+  missile then tracks them until its final dive. Without a lock, keep steering the reticle while it flies. Everyone sees
+  a warning ring where it will land.
+- **Ladders**: the watchtowers and fuel tanks have ladders. Walk into one to climb it (no key): W/S up and down (or look
+  down and hold W), crouch slides down, jump pushes off backwards, A/D steps off to the side. Climb to the top and you
+  pull yourself over onto the roof; walk off the top edge onto the ladder to climb back down. You cannot shoot while
+  climbing, and a hard hit knocks you off. `node tools/ladder-test.js` climbs them all and
+  checks the launcher.
 
 Machines that are destroyed burn out and come back on their spot after a while.
 

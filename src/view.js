@@ -318,7 +318,8 @@
       this.buildWorld(arena);
       this.eyes = [0, 1, 2, 3].map((id) => this.makeEye(id));
       this.orbit = new THREE.PerspectiveCamera(50, 1.6, 0.2, 400);
-      this.orbitAngle = 0.9;
+      this.shot = null; this.panT = 0;
+      this.calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
       // Free camera for the dev hook: {x, y, z, yaw, pitch} in sim units, or null.
       this.fly = null;
       this.flyCam = new THREE.PerspectiveCamera(70, 1.6, 0.05, 400);
@@ -719,6 +720,7 @@
         this.touches.push(f.root);
         // Your own sleeves go with it.
         for (const e of this.eyes || []) if (e.id === i) for (const t in e.guns) for (const m of e.guns[t].userData.arms) RH.models.sleeve(this.gear, i, m.userData.how, kind, m);
+        for (const e of this.eyes || []) if (e.id === i && e.climbArms) for (const m of e.climbArms.userData.arms) RH.models.sleeve(this.gear, i, m.userData.how, kind, m);
       }
     }
     kindOf(id) { const f = this.fighters && this.fighters[id]; return f ? f.kind : RH.body.KIND(id); }
@@ -756,6 +758,7 @@
     // Changes map on the same renderer. Eyes, the guns in hand and the spare models are kept.
     setArena(arena) {
       if (arena === this.arena) return;
+      this.shot = null;
       // Pickups and the figures' guns go back to their pools first, out of reach of the clearing below.
       for (const p of this.pickups.values()) this.dropPickup(p);
       this.pickups.clear();
@@ -931,6 +934,51 @@
       eye.cp.w = eye.cyw.w = 14 + r.w * 0.35;
     }
 
+    // First person on a ladder: both arms out to the rungs, hand over hand, from the same climbing body
+    // the others see (src/skeleton.js solveClimb). Drawn in the gun's own scene, turned so the hands
+    // stay on the ladder while the view looks about.
+    climbHands(eye, p, dt) {
+      const k = eye.climbK || 0;
+      if (k < 0.01 || !p.alive) { if (eye.climbArms) eye.climbArms.visible = false; return; }
+      const THREE = this.THREE;
+      if (!eye.climbArms) {
+        const g = new THREE.Group();
+        g.rotation.order = 'XYZ';
+        // The fighter's own arms, each closed over a rung.
+        g.userData.arms = ['rungL', 'rungR'].map((how) => { const m = RH.models.sleeve(this.gear, eye.id, how, this.kindOf(eye.id)); g.add(m); return m; });
+        eye.vm.add(g);
+        eye.climbArms = g;
+        eye.climbRec = RH.skeleton.create();
+        eye.climbV = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+      }
+      const g = eye.climbArms, rec = eye.climbRec, V = eye.climbV;
+      // The pose with the full climb in it, whatever the blend: the arms slide in from below instead.
+      if (!(p.ladder >= 0)) { g.visible = false; return; }
+      RH.skeleton.pose(p, rec);
+      const yaw = p.ladderYaw || 0, ca = Math.cos(yaw), sa = Math.sin(yaw), ez = (p.z || 0) + RH.eyeOf(p);
+      // World sim units to ladder space (metres, x right, y up, -z ahead), the eye at the origin.
+      const toL = (v, j) => { const dx = j[0] - p.x, dy = j[1] - p.y; return v.set((-dx * sa + dy * ca) / 40, (j[2] - ez) / 40, -(dx * ca + dy * sa) / 40); };
+      const drop = (1 - Math.min(1, k * 1.15)) * 0.35;
+      // The arms are drawn with the narrower gun camera: squeeze them by the ratio of the two lenses
+      // so the gloves land on the rungs the world camera shows.
+      const fovK = Math.tan(eye.vmCam.fov * Math.PI / 360) / Math.tan(eye.camera.fov * Math.PI / 360);
+      for (let si = 0; si < 2; si++) {
+        const L = si === 0, m = g.userData.arms[si];
+        const w = rec[L ? 'wristL' : 'wristR'], H = rec[L ? 'handLF' : 'handRF'];
+        const fistW = [w[0] + H[0][0] * RH.skeleton.HAND_A + H[1][0] * RH.skeleton.HAND_B, w[1] + H[0][1] * RH.skeleton.HAND_A + H[1][1] * RH.skeleton.HAND_B, w[2] + H[0][2] * RH.skeleton.HAND_A + H[1][2] * RH.skeleton.HAND_B];
+        const F = toL(V[0], fistW), W = toL(V[1], w), E = toL(V[2], rec[L ? 'elbowL' : 'elbowR']);
+        // Then drawn a little narrower, lower and further out than true, so the reaching glove reads
+        // near the middle of the view and not lost at its edge.
+        for (const v of [F, W, E]) { v.x *= fovK * 0.8; v.y = v.y * fovK * 0.72 - 0.03 - drop; v.z *= 1.3; }
+        m.position.copy(F);
+        m.quaternion.setFromUnitVectors(m.geometry.userData.back, V[3].subVectors(E, W).normalize());
+      }
+      // Turned from the ladder's frame into the view's.
+      const pitch = p.input.pitch + p.punchP;
+      g.rotation.set(-pitch, RH.wrapAngle(p.input.aim - yaw), 0);
+      g.visible = true;
+    }
+
     // Weapon plus the two forearms holding it. ready: the gun itself, when there is one already.
     handGun(eye, type, ready) {
       const THREE = this.THREE, kit = this.gear;
@@ -990,6 +1038,7 @@
 
     reset() {
       this.fx.clear();
+      this.nextShot();
       if (this.leader && this.leader.home) this.leader.home();
       if (this.tide) this.tide.reset();
       if (this.boneView) this.boneView.clear();
@@ -1024,6 +1073,8 @@
         p.root.position.set(k.x * M, (k.z || 0) * M, k.y * M);
         p.root.rotation.x = k.up ? Math.PI : 0;
         const on = k.active;
+        // Behind the menus there is only the map.
+        p.root.visible = !this.showcase;
         // A sky spot sends a beam up, so it can be found from the ground.
         if (k.sky && !p.beam) {
           const THREE = this.THREE;
@@ -1467,6 +1518,13 @@
       if (eye.lowTw > 0.01) low = Math.max(low, 0.42 * eye.lowTw * (eye.lowDown > 0 ? 1 : 0.7));
       // Thrown through the air: the gun drops away until the landing.
       if (p.flyT > 0) low = Math.max(low, Math.sin(Math.PI * Math.min(1, (1 - p.flyT / RH.FLIGHT) * 1.15)) * 0.9);
+      // On a ladder: the gun goes over the shoulder and both hands take the rungs (climbHands below).
+      const onLadder = p.alive && p.ladder >= 0;
+      eye.climbK = follow(eye.climbK || 0, onLadder ? 1 : 0, onLadder ? 11 : 7, dt);
+      if (eye.climbK > 0.001) low = Math.max(low, Math.min(1, eye.climbK * 1.25));
+      // Once it has dropped out of sight on a ladder it is put away, hands and all.
+      eye.rig.visible = eye.climbK < 0.8;
+      this.climbHands(eye, p, dt);
       const loose = 1 - a * 0.85, still = 1 - a * 0.7;
       const br = Math.sin(t * 1.7), br2 = Math.sin(t * 0.85 + 1.3), arc = Math.sin(Math.PI * a);
       const small = vt === 'pistol' || vt === 'revolver' || vt === 'stay' || vt === 'bottle' || vt === 'boogie';
@@ -1592,8 +1650,16 @@
         const fk = p.flyT > 0 ? 1 - p.flyT / RH.FLIGHT : 0;
         const tumble = p.flyT > 0 ? smoother(fk) * Math.PI * 2 : 0;
         const lowRoll = ltw * 0.09 * (eye.lowSide || 1) * (eye.lowR || 1);
-        cam.rotation.set(pitch + p.punchP + eye.cp.x + by + rx + Math.sin(Math.PI * fk) * 0.25 - dPitch, eye.yaw - p.punchY + eye.cyw.x + bx + ry,
-          eye.roll * (1 - a) + eye.cr.x + 0.0022 * amp * sway + (jx - jy) * 1.2 + reel * (Math.sin(t * 1.7) * 0.1 + Math.sin(t * 2.9) * 0.03) + tumble + dRoll + lowRoll + 0.026 * Math.sin(cph) * crw * (1 - a * 0.7) + (0.014 * eye.swimGo * Math.sin(sW) + 0.004 * Math.sin(t * 1.05)) * swim);
+        // Climbing: the head rocks from hand to hand and dips with each pull; over the top it nods
+        // forward as the chest goes over the edge, and back up as the legs come under.
+        const ck = eye.climbK || 0, cmv = p.ladder >= 0 ? RH.clamp(Math.abs(p.vz) / 120, 0, 1) : 0;
+        const cph2 = Math.PI * 2 * ((((p.z || 0) + 8) / 48) % 1);
+        const mOver = p.ladder >= 0 && p.mantle > 0 ? Math.sin(Math.PI * p.mantle) : 0;
+        eye.climbMv = follow(eye.climbMv || 0, cmv, 8, dt);
+        cam.position.y -= ck * (0.014 * Math.abs(Math.sin(cph2)) * eye.climbMv + 0.05 * mOver);
+        const climbRoll = ck * 0.03 * Math.sin(cph2) * eye.climbMv, climbNod = -0.2 * mOver * ck + ck * 0.01 * Math.cos(cph2 * 2) * eye.climbMv;
+        cam.rotation.set(pitch + p.punchP + eye.cp.x + by + rx + Math.sin(Math.PI * fk) * 0.25 - dPitch + climbNod, eye.yaw - p.punchY + eye.cyw.x + bx + ry,
+          eye.roll * (1 - a) + eye.cr.x + 0.0022 * amp * sway + (jx - jy) * 1.2 + reel * (Math.sin(t * 1.7) * 0.1 + Math.sin(t * 2.9) * 0.03) + tumble + dRoll + lowRoll + climbRoll + 0.026 * Math.sin(cph) * crw * (1 - a * 0.7) + (0.014 * eye.swimGo * Math.sin(sW) + 0.004 * Math.sin(t * 1.05)) * swim);
         // Made to dance: the camera pulls out in front so you watch yourself, circles slowly to
         // the beat, and comes back in just before the dance ends. Walls push it closer.
         // Down to the bone (the Skeleton Gun): the same camera pulls out lower and closer, to watch
@@ -1767,49 +1833,20 @@
       if (this.world.pointScale) this.world.pointScale(s, this.renderer.getPixelRatio());
     }
 
-    // Start screen camera: over the shoulder of one attract fighter, kept to the right of the
-    // frame (the menu sits on the left). Switches fighter after a death, a machine or a while.
-    // Returns false when nobody can be followed.
-    chase(game, dt, cam) {
-      const M = RH.M;
-      const s = this.show || (this.show = { id: 0, t: 0, dead: 0, aim: 0, x: 0, y: 0, z: 0, cut: true });
-      const free = (i) => { const p = game.players[i]; return !!p && !(p.veh >= 0) && !(this.veh && this.veh.hidesBody(game, i)); };
-      s.t += dt;
-      s.dead = game.players[s.id] && game.players[s.id].alive ? 0 : s.dead + dt;
-      if (!free(s.id) || s.dead > 1.8 || s.t > 18) {
-        const n = game.players.length;
-        let o = -1;
-        for (let k = 1; k < n && o < 0; k++) {
-          const c = (s.id + k) % n;
-          if (free(c) && game.players[c].alive) o = c;
-        }
-        if (o >= 0) { s.id = o; s.cut = true; s.dead = 0; }
-        else if (!free(s.id)) return false;
-        s.t = 0;
-      }
-      const p = game.players[s.id];
-      const cut = s.cut;
-      s.cut = false;
-      s.aim += RH.wrapAngle(p.aim - s.aim) * (cut ? 1 : 1 - Math.exp(-dt * 2.4));
-      const fx = Math.cos(s.aim), fy = Math.sin(s.aim), lx = fy, ly = -fx;
-      const breathe = Math.sin(this.time * 0.31);
-      const back = 150 + breathe * 14, side = 44, pz = p.z || 0, over = p.inv ? -1 : 1, head = pz + 58 * over;
-      let tx = p.x - fx * back + lx * side, ty = p.y - fy * back + ly * side, tz = pz + (92 + breathe * 6) * over;
-      // Keep the camera on this side of any wall: the wanted spot is pulled in front of the
-      // nearest hit, and the eased spot is checked again, so the camera never slides through a
-      // wall on its way to the wanted spot.
-      const t = this.camReach(game, p.x, p.y, head, tx, ty, tz, 16);
-      if (t < 1) { tx = p.x + (tx - p.x) * t; ty = p.y + (ty - p.y) * t; tz = head + (tz - head) * t; }
-      const far = Math.hypot(tx - s.x, ty - s.y) > 700;
-      const k = cut || far ? 1 : 1 - Math.exp(-dt * 3.2);
-      s.x += (tx - s.x) * k; s.y += (ty - s.y) * k; s.z += (tz - s.z) * k;
-      const t2 = this.camReach(game, p.x, p.y, head, s.x, s.y, s.z, 16);
-      if (t2 < 1) { s.x = p.x + (s.x - p.x) * t2; s.y = p.y + (s.y - p.y) * t2; s.z = head + (s.z - head) * t2; }
-      cam.fov = 46;
-      cam.position.set(s.x * M, s.z * M, s.y * M);
-      const lookX = p.x + fx * 520 + lx * side * 1.15, lookY = p.y + fy * 520 + ly * side * 1.15;
-      cam.lookAt(lookX * M, (head - 6) * M, lookY * M);
-      return true;
+    // The camera behind the menus: a slow pan along one of the map's angles (src/shots.js), there and back.
+    // s: how far along, -1 to 1; 0 is the angle itself, the way tools/stills.js takes it.
+    pan(cam, shot, s) {
+      const M = RH.M, on = (i) => (shot.at[i] + shot.go[i] * s) * M, to = (i) => (shot.to[i] + shot.look[i] * s) * M;
+      cam.fov = shot.fov;
+      cam.position.set(on(0), on(2), on(1));
+      cam.lookAt(to(0), to(2), to(1));
+    }
+    // Another angle than the last one, from the start of its pan.
+    nextShot() {
+      const list = RH.SHOTS[this.arena.theme];
+      const was = this.shot ? list.indexOf(this.shot) : -1, n = list.length;
+      this.shot = list[was < 0 ? Math.floor(Math.random() * n) : (was + 1) % n];
+      this.panT = 0;
     }
 
     // The quality setting: 'auto' adapts to the frame rate, the others pin a step (high 0, medium 2, low 4: no glow).
@@ -1845,7 +1882,7 @@
       }
     }
 
-    // ids: which players get a view. None means the attract fly-round.
+    // ids: which players get a view. None: the menus, with nobody in the picture, only the map (see pan).
     render(game, ids, dt) {
       const renderer = this.renderer, M = RH.M;
       this.time += dt;
@@ -1927,27 +1964,25 @@
         return;
       }
       if (!ids.length) {
-        this.orbitAngle += dt * 0.055;
-        const cam = this.orbit, a = this.orbitAngle;
+        const cam = this.orbit;
+        if (!this.shot) this.nextShot();
+        // (Asked for less movement: the angle itself, standing still.)
+        if (!this.calm) this.panT += dt;
         cam.aspect = this.w / this.h;
-        const big = this.arena.w / 2400;
         cam.far = this.far;
-        // The start screen rides behind one of the fighters; the fly-round when neither can be followed.
-        if (!(this.showcase && this.chase(game, dt, cam))) {
-          if (this.show) this.show.cut = true;
-          cam.fov = 50;
-          cam.position.set(Math.cos(a) * 25 * big, (15 + Math.sin(a * 0.7) * 3) * (big > 1 ? big * 1.2 : 1), Math.sin(a) * 17 * big);
-          cam.lookAt(0, 0, 0);
-        }
+        this.pan(cam, this.shot, this.calm ? 0 : -Math.cos((this.panT / RH.PAN_TIME) * Math.PI * 2));
         cam.updateProjectionMatrix();
-        for (let i = 0; i < this.fighters.length; i++) { this.fighters[i].root.visible = i < count && !this.boneHides(i); this.boneShow(i, true); }
+        for (let i = 0; i < this.fighters.length; i++) { this.fighters[i].root.visible = false; this.boneShow(i, false); }
         renderer.setViewport(0, 0, this.w, this.h);
         renderer.setScissor(0, 0, this.w, this.h);
         this.pointScale(cam, this.h);
         renderer.clear();
         if (this.tide) this.tide.eye(cam, game);
         RH.fuse.step();
+        const light = renderer.toneMappingExposure;
+        renderer.toneMappingExposure = light * (this.panLight || RH.PAN_LIGHT[this.arena.theme] || 1);
         renderer.render(this.scene, cam);
+        renderer.toneMappingExposure = light;
         if (this.glowOn()) this.post.apply(0, 0, 0, this.w, this.h);
         return;
       }

@@ -84,6 +84,13 @@
   const toWinFor = (n) => (n >= 4 ? 10 : n === 3 ? 9 : 7);
   const FLIGHT = 1.45; // seconds a Yaraskyeet throw lasts
   const FLIGHT_H = 560; // how high the arc goes
+  // Ladders (arena.ladders). Walk into the rungs and you are on them: up and down with the keys
+  // (looking well down, forward climbs down), hold crouch to slide, jump to push off backwards, a
+  // strafe steps off to the side. At the top you climb over onto it; walking off the top over a
+  // ladder takes you onto it. stand: how far the body hangs in front of the rungs; reach: how far
+  // out a body can be and still take hold; over: how far in past the rungs a climb over ends.
+  const LADDER = { up: 135, down: 200, slide: 520, stand: 15, reach: 32, over: 36, rung: 12, topOut: 44, mantle: 0.5, mount: 0.42 };
+  const smoothK = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
   const SPEED = 285;
   const ACCEL = 2600;
@@ -396,6 +403,7 @@
       this.turntable = { angle: 0, from: 0, to: 0, state: 'idle', t: arena.turntable ? arena.turntable.period : Infinity, turns: 0 };
       this.deck = RH.deckObstacles(arena, 0);
       this.roofs = arena.roofs || [];
+      this.ladders = arena.ladders || [];
       this.players = Array.from({ length: count }, (_, id) => ({
         id, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, aim: 0, pitch: 0, hp: 100, alive: false, respawn: 0, score: 0,
         weapon: null, cool: 0, charge: 0, spin: 0, dashT: 0, dashCd: 0, dashX: 0, dashY: 0, invuln: 0, ground: true,
@@ -410,6 +418,7 @@
         air: 9, swim: false, wet: false,
         // 1 while down is up for this one (Plumb, src/gravity.js): z is still where the feet are, the head is below them.
         inv: 0,
+        ladder: -1, ladderYaw: 0, ladderTop: 0, ladderCd: 0, mantle: 0, mantleDir: 0, mtx0: 0, mty0: 0, mtz0: 0, mtx1: 0, mty1: 0, mtz1: 0,
       }));
       // Machines to drive and fly (the army base; src/vehicles.js).
       if (this.vehInit) this.vehInit();
@@ -600,12 +609,13 @@
 
     // Nearest thing a line through the air runs into: {t, nx, ny, o, part} (o is null for the floor; part: the part of
     // o it met, see barriers). skip: what it may pass through, solids or parts.
-    raycast3(x1, y1, z1, x2, y2, z2, skip) {
+    // near: only these solids are looked at (many lines about one spot: gooNear, src/groene.js).
+    raycast3(x1, y1, z1, x2, y2, z2, skip, near) {
       let best = null;
       const dz = z2 - z1;
       // Shot blockers (arena.shots) stop lines of fire and sight but never feet.
-      const lists = [this.barriers(), this.deck, this.arena.shots || NO_SHOTS];
-      for (let l = 0; l < 3; l++) {
+      const lists = near ? [near] : [this.barriers(), this.deck, this.arena.shots || NO_SHOTS];
+      for (let l = 0; l < lists.length; l++) {
         const list = lists[l];
         for (let i = 0; i < list.length; i++) {
           const o = list[i];
@@ -764,6 +774,7 @@
       p.bleedT = 0; p.bleedBy = -1; p.bleedTick = 0;
       p.fireHeld = !!p.input.fire; p.jumpHeld = !!p.input.jump;
       p.veh = -1; p.chute = 0;
+      p.ladder = -1; p.mantle = 0; p.mantleDir = 0; p.ladderCd = 0;
       p.stance = 0; p.stanceDir = 1; p.low = 0; p.stanceHeld = !!p.input.stance;
       if (this.plumb) this.plane = p.inv ? this.plumb.ceil - EYE : 0;
       p.aim = this.outlook(p.x, p.y); p.pitch = 0;
@@ -912,7 +923,9 @@
       // A person's shot leaves from where they stood when they saw what they shot at, not a step further on.
       const nx = p.x, ny = p.y, nz = p.z, back = p.assist && oi === !!p.inv && Math.abs(nx - ox) + Math.abs(ny - oy) + Math.abs(nz - oz) < 40;
       if (back) { p.x = ox; p.y = oy; p.z = oz; }
-      this.stepWeapon(p, dt);
+      // Both hands on the rungs: nothing is fired (a wind-up or a breath drawn is let go).
+      if (p.ladder >= 0) { p.charge = 0; p.spin = 0; p.fireBuf = 0; }
+      else this.stepWeapon(p, dt);
       if (back) { p.x = nx; p.y = ny; p.z = nz; }
       // (Goo has no hands.)
       if (!(p.goo > 0)) this.stepPickups(p);
@@ -1001,13 +1014,14 @@
       }
       p.reloadHeld = inp.reload;
       if (p.reloadP > 0) p.reloadP = Math.max(0, p.reloadP - dt);
-      const want = inp.ads && p.dashT <= 0 && p.reloadP <= 0 && !(p.dance > 0) && !(p.bone > 0) && !(p.goo > 0);
+      const want = inp.ads && p.dashT <= 0 && p.reloadP <= 0 && !(p.dance > 0) && !(p.bone > 0) && !(p.goo > 0) && !(p.ladder >= 0);
       p.ads = RH.clamp(p.ads + ((want ? 1 : -1) * dt) / WEAPONS[p.typeP || heldType(p)].adsTime, 0, 1);
     }
 
     predictTrigger(p, dt) {
       const type = p.typeP || heldType(p), w = WEAPONS[type];
-      const out = p.stun > 0 || p.dance > 0 || p.bone > 0 || p.goo > 0;
+      const out = p.stun > 0 || p.dance > 0 || p.bone > 0 || p.goo > 0 || p.ladder >= 0;
+      if (p.ladder >= 0) p.fireBuf = 0;
       p.spinP = w.spin ? wind(p.spinP, w, !out && p.reloadP <= 0 && (p.input.fire || p.input.ads), dt) : 0;
       if (out || !(w.hold || w.charge)) { p.chargeP = 0; return; }
       const want = p.input.fire || p.fireBuf > 0;
@@ -1114,6 +1128,8 @@
       let mx = stunned && !shuffle ? 0 : inp.mx, my = stunned && !shuffle ? 0 : inp.my;
       const ml = RH.hypot(mx, my);
       if (ml > 1) { mx /= ml; my /= ml; }
+      p.ladderCd = Math.max(0, (p.ladderCd || 0) - dt);
+      if (p.ladder >= 0) { this.climb(p, dt, mx, my, stunned); return; }
       // The cinema's flood: how far it comes up the body, and what is left of the pace in it (src/tide.js).
       const deep = this.soak ? this.soak(p) : 0, wade = deep > 0 ? this.wadePace(p, deep) : 1;
       this.stepStance(p, dt, p.dance > 0 || p.bone > 0 || p.swim || goo);
@@ -1218,6 +1234,7 @@
       this.collide(p);
       const vz0 = p.vz;
       this.fall(p, dt);
+      if (this.ladders.length && !stunned && this.grabLadder(p, mx, my, ml)) return;
       const moved = RH.hypot(p.x - ox, p.y - oy);
       p.walk += moved;
       if (deep > 0 || p.wet) this.splashes(p, moved, vz0);
@@ -1232,6 +1249,132 @@
         const pace = Math.min(1, moved / Math.max(1e-6, dt) / SPEED);
         this.emit('step', { x: p.x, y: p.y, z: p.z, id: p.id, pace, foot: Math.floor(p.stride * 2) & 1, wet: deep > 3 });
         this.noise(p.x, p.y, p.id, p.low > 1.5 ? 110 : pace < 0.7 ? 200 : 340);
+      }
+    }
+
+    // Takes hold of a ladder the fighter walks into: from the floor or the air in front of the rungs, or
+    // from the top, walking off its edge over the ladder (then a short climb over onto the rungs).
+    grabLadder(p, mx, my, ml) {
+      if (ml < 0.3 || p.ladderCd > 0 || p.veh >= 0 || p.flyT > 0 || p.chute || p.low > 1.05 || p.dance > 0 || p.bone > 0 || p.goo > 0) return false;
+      for (let i = 0; i < this.ladders.length; i++) {
+        const L = this.ladders[i], rx = p.x - L.x, ry = p.y - L.y;
+        if (rx > 90 || rx < -90 || ry > 90 || ry < -90) continue;
+        const tx = -L.ny, ty = L.nx, lat = rx * tx + ry * ty, out = rx * L.nx + ry * L.ny;
+        if (lat > L.half + 8 || lat < -L.half - 8) continue;
+        const toward = -(mx * L.nx + my * L.ny) / Math.max(ml, 1e-6);
+        if (out > -4 && out < LADDER.reach && p.z >= L.z0 - 1 && p.z < L.top - LADDER.topOut - 6 && toward > 0.5 && p.vz < 260) {
+          this.takeLadder(p, i);
+          if (p.jetOn) { p.jetOn = false; this.emit('jetoff', { x: p.x, y: p.y, z: p.z, id: p.id }); }
+          p.vz = 0;
+          return true;
+        }
+        if (p.ground && Math.abs(p.z - L.top) < 3 && out < -L.face + 4 && out > -L.face - 34 && toward < -0.6) {
+          this.takeLadder(p, i);
+          p.mantle = 1e-4; p.mantleDir = -1;
+          p.mtx0 = p.x; p.mty0 = p.y; p.mtz0 = p.z;
+          p.mtx1 = L.x + tx * RH.clamp(lat, -4, 4) + L.nx * LADDER.stand; p.mty1 = L.y + ty * RH.clamp(lat, -4, 4) + L.ny * LADDER.stand; p.mtz1 = L.top - LADDER.topOut - 14;
+          return true;
+        }
+      }
+      return false;
+    }
+
+    takeLadder(p, i) {
+      const L = this.ladders[i];
+      p.ladder = i; p.ladderYaw = Math.atan2(-L.ny, -L.nx); p.ladderTop = L.top;
+      p.vx = p.vy = 0; p.dashT = 0; p.ground = false; p.coyote = 0; p.jumpBuf = 0;
+      p.stance = 0; p.stanceDir = 1; p.charge = 0;
+      this.emit('rung', { x: p.x, y: p.y, z: p.z + 40, id: p.id, grab: true });
+      this.noise(p.x, p.y, p.id, 260);
+    }
+
+    leaveLadder(p, cd) {
+      p.ladder = -1; p.mantle = 0; p.mantleDir = 0; p.ladderCd = cd;
+    }
+
+    // On a ladder: hands and feet on the rungs, the body held in front of them, no gravity.
+    climb(p, dt, mx, my, stunned) {
+      const inp = p.input, L = this.ladders[p.ladder];
+      const jumpPress = !!inp.jump && !p.jumpHeld;
+      p.jumpHeld = !!inp.jump; p.dashHeld = inp.dash; p.jumpBuf = 0; p.stanceHeld = !!inp.stance;
+      p.stance = 0; p.stanceDir = 1; p.low = Math.max(0, (p.low || 0) - dt * 4); p.dashT = 0; p.coyote = 0;
+      // (Goo has no hands to hold on with.)
+      if (!L || !p.alive || p.veh >= 0 || p.goo > 0) { this.leaveLadder(p, 0.3); return; }
+      const tx = -L.ny, ty = L.nx;
+      // Climbing over the top (mantleDir 1) or down onto the rungs from it (-1): a set move.
+      if (p.mantle > 0) {
+        const z0 = p.z;
+        p.mantle = Math.min(1, p.mantle + dt / (p.mantleDir > 0 ? LADDER.mantle : LADDER.mount));
+        const u = p.mantle;
+        const hk = p.mantleDir > 0 ? smoothK(0.4, 1, u) : smoothK(0, 0.55, u), zk = p.mantleDir > 0 ? smoothK(0, 0.62, u) : smoothK(0.3, 1, u);
+        p.x = p.mtx0 + (p.mtx1 - p.mtx0) * hk; p.y = p.mty0 + (p.mty1 - p.mty0) * hk; p.z = p.mtz0 + (p.mtz1 - p.mtz0) * zk;
+        p.vx = p.vy = 0; p.vz = (p.z - z0) / Math.max(dt, 1e-4); p.ground = false;
+        if (u >= 1) {
+          p.mantle = 0; p.vz = 0;
+          if (p.mantleDir > 0) {
+            this.leaveLadder(p, 0.35);
+            p.z = p.mtz1; p.ground = true;
+            this.emit('land', { x: p.x, y: p.y, z: p.z, id: p.id, v: 160 });
+          }
+          p.mantleDir = 0;
+        }
+        return;
+      }
+      // A blast or a shove since the last step knocks the fighter off.
+      if (p.vx * p.vx + p.vy * p.vy > 300 * 300) { this.leaveLadder(p, 0.6); p.ground = false; return; }
+      const rx = p.x - L.x, ry = p.y - L.y;
+      const lat = rx * tx + ry * ty, out = rx * L.nx + ry * L.ny;
+      const into = -(mx * L.nx + my * L.ny), side = mx * tx + my * ty;
+      // Jump: push off backwards. A strafe with no climbing in it: step off to the side.
+      if (jumpPress && !stunned) {
+        this.leaveLadder(p, 0.5);
+        p.vx = L.nx * 250 + tx * side * 120; p.vy = L.ny * 250 + ty * side * 120; p.vz = 240; p.ground = false;
+        this.emit('jump', { x: p.x, y: p.y, z: p.z, id: p.id });
+        this.noise(p.x, p.y, p.id, 420);
+        return;
+      }
+      if (!stunned && Math.abs(side) > 0.7 && Math.abs(into) < 0.45) {
+        this.leaveLadder(p, 0.45);
+        p.vx = tx * side * 170 + L.nx * 60; p.vy = ty * side * 170 + L.ny * 60; p.vz = 0; p.ground = false;
+        return;
+      }
+      // Up or down: forward climbs (down, when looking well down), back climbs down; crouch held slides.
+      let want = 0;
+      if (!stunned) {
+        const v = into * (p.pitch < -0.6 && into > 0 ? -1 : 1);
+        want = v > 0 ? v * LADDER.up : v * LADDER.down;
+        if (inp.stance) want = -LADDER.slide;
+      }
+      p.vz += (want - p.vz) * Math.min(1, dt * (want < -LADDER.down ? 6 : 14));
+      const z0 = p.z;
+      p.z += p.vz * dt;
+      // Held in the line in front of the rungs.
+      const k = Math.min(1, dt * 14), nl = lat * (1 - k), no = out + (LADDER.stand - out) * k;
+      p.x = L.x + tx * nl + L.nx * no; p.y = L.y + ty * nl + L.ny * no;
+      p.vx = p.vy = 0; p.ground = false;
+      // A rung under each hand and foot as it passes: the clank of the climb.
+      if (Math.floor(z0 / (LADDER.rung * 2)) !== Math.floor(p.z / (LADDER.rung * 2))) {
+        this.emit('rung', { x: p.x, y: p.y, z: p.z + 40, id: p.id, slide: p.vz < -LADDER.down - 40 });
+        this.noise(p.x, p.y, p.id, 200);
+      }
+      // The floor: off and standing.
+      if (p.z <= L.z0) {
+        p.z = L.z0;
+        if (p.vz < 0) {
+          const hard = p.vz < -300;
+          this.leaveLadder(p, 0.35);
+          p.ground = true; p.vz = 0;
+          if (hard) this.emit('land', { x: p.x, y: p.y, z: p.z, id: p.id, v: 300 });
+          return;
+        }
+      }
+      // The top: over onto it.
+      if (p.z >= L.top - LADDER.topOut && p.vz > 0) {
+        p.z = Math.min(p.z, L.top - LADDER.topOut + 4);
+        p.mantle = 1e-4; p.mantleDir = 1;
+        p.mtx0 = p.x; p.mty0 = p.y; p.mtz0 = p.z;
+        p.mtx1 = L.x - L.nx * LADDER.over + tx * RH.clamp(nl, -6, 6); p.mty1 = L.y - L.ny * LADDER.over + ty * RH.clamp(nl, -6, 6); p.mtz1 = L.top;
+        this.emit('rung', { x: p.x, y: p.y, z: p.z + 40, id: p.id, grab: true });
       }
     }
 
@@ -1304,7 +1447,7 @@
           else if (!p.weapon) p.pistolMag = WEAPONS.pistol.mag;
         }
       }
-      const want = inp.ads && p.dashT <= 0 && p.reload <= 0 && !(p.dance > 0) && !(p.bone > 0) && !(p.goo > 0);
+      const want = inp.ads && p.dashT <= 0 && p.reload <= 0 && !(p.dance > 0) && !(p.bone > 0) && !(p.goo > 0) && !(p.ladder >= 0);
       p.ads = RH.clamp(p.ads + ((want ? 1 : -1) * dt) / w.adsTime, 0, 1);
       p.bloom *= Math.exp(-dt * 7);
       // The sights hold up while firing, then come back down; the change of pace is eased over
@@ -2062,13 +2205,17 @@
       }
       for (const t of hits) if (this.hurt(t, w.dmg, p.id, ux, uy, 'yeet', false, null) && t.alive) this.launch(t, p.id);
       // Aimed down at your own feet with nobody in the cone: it throws you, unhurt, to the far side.
-      if (!caught && (p.inv ? -up : up) < -0.8 && p.alive && !(p.veh >= 0)) { end = Math.min(end, 60); p.selfFly = true; this.launch(p, p.id); }
-      // The Leader on the Army base can be thrown too, once a minute.
-      else if (!caught && this.leaderYeet && this.leaderYeet(p, x1, y1, ux, uy)) caught = true;
+      const self = !caught && (p.inv ? -up : up) < -0.8 && p.alive && !(p.veh >= 0);
+      if (self) { end = Math.min(end, 60); p.selfFly = true; this.launch(p, p.id); }
+      // The Leader on the Army base can be thrown too, as often as the howl catches him: those howls
+      // cost no charge, so the statue can be thrown for as long as you like.
+      let free = false;
+      if (!caught && !self && this.leaderYeet && this.leaderYeet(p, x1, y1, ux, uy)) caught = free = true;
       this.emit('howl', { x: x1, y: y1, z: z1, x2: x1 + ux * end, y2: y1 + uy * end, z2: z1 + uz * end, id: p.id, hit: caught });
       this.emit('shot', { x: x1, y: y1, z: z1, a: yaw, q: up, id: p.id, weapon: 'yeet' });
       this.noise(p.x, p.y, p.id, 2100);
       this.punch(p, 'yeet', w);
+      if (free) return;
       if (p.weapon) p.weapon.mag--;
       if (p.weapon && --p.weapon.ammo <= 0) this.emptied(p);
     }
@@ -2088,6 +2235,7 @@
       t.fx0 = t.x; t.fy0 = t.y; t.fx1 = best.x; t.fy1 = best.y;
       t.flyT = FLIGHT;
       t.charge = 0; t.reload = 0; t.ads = 0; t.dashT = 0; t.ground = false;
+      t.ladder = -1; t.mantle = 0; t.mantleDir = 0;
       this.emit('yeet', { x: t.x, y: t.y, z: t.z, x2: best.x, y2: best.y, id: t.id, from: owner });
       this.noise(t.x, t.y, owner, 1800);
     }
@@ -2267,6 +2415,7 @@
       // The gun in hand falls; the Knol never does.
       if (p.weapon && p.weapon.ammo > 0 && p.weapon.type !== 'knol') this.drop(p.x, p.y, p.weapon, p.z);
       p.weapon = null; p.slots = [null, null]; p.blaster = false; p.flyT = 0;
+      p.ladder = -1; p.mantle = 0; p.mantleDir = 0;
       // Blowing yourself up gives the point away: to the other player, or in a crowd to whoever
       // hurt you last (within 8 s). With nobody to credit, the fall costs you a point instead.
       const self = from === p.id || !this.players[from];
@@ -2440,5 +2589,5 @@
 
   // A solid's name in src/fits.js.
   RH.fitKey = (o) => `${o.kind}@${o.x.toFixed(0)},${o.y.toFixed(0)}`;
-  Object.assign(RH, { eyeZ, midZ, VOID, GRAVITY, GOO, gooTall, kaahReach, pitchLimit, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, JET_FUEL, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, STAND_H, BOOST_JUMP, PIT_DEPTH, LIMB_MULT, eyeOf, bodyOf, STANCE_EYE, STANCE_BODY, STANCE_SPEED, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
+  Object.assign(RH, { LADDER, eyeZ, midZ, VOID, GRAVITY, GOO, gooTall, kaahReach, pitchLimit, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, JET_FUEL, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, STAND_H, BOOST_JUMP, PIT_DEPTH, LIMB_MULT, eyeOf, bodyOf, STANCE_EYE, STANCE_BODY, STANCE_SPEED, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
 })(globalThis.RH = globalThis.RH || {});
