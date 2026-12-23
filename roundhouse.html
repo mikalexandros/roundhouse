@@ -262,6 +262,34 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
 .btn.go:hover:not(:disabled) { background: #ff6646; box-shadow: none; transform: translateY(-1px); }
 .btn.sm { padding: 10px 14px 9px; font: 700 15px/1 var(--ui); letter-spacing: .12em; }
 
+/* Pause: the score, one big way back in, a row of icon tiles, and the sliders you reach for mid-match. */
+.pausebox { width: min(640px, 100%); }
+.phead { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px 24px; }
+.phead .sub { font-size: 14px; letter-spacing: .2em; line-height: 1.2; }
+#pausescore { display: flex; flex: none; gap: 2px; }
+#pausescore b { display: grid; justify-items: center; gap: 2px; min-width: 58px; padding: 6px 10px 4px; background: var(--c); color: var(--ink); font: 900 30px/.95 var(--display); }
+#pausescore small { max-width: 7em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 11px/1 var(--ui); letter-spacing: .12em; text-transform: uppercase; }
+#pause svg { flex: none; width: 24px; height: 24px; }
+#pause kbd { padding: 2px 5px; border: 1px solid var(--faint); font: 600 11px/1 var(--ui); letter-spacing: .04em; color: var(--dim); }
+#resume { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 22px; font-size: 26px; }
+#resume kbd { margin-left: auto; border-color: rgba(255, 255, 255, .45); color: #fff; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 2px; margin-top: 2px; }
+.tiles button { position: relative; display: grid; justify-items: center; align-content: center; gap: 9px; min-height: 80px; padding: 12px 4px 10px; background: rgba(238, 232, 218, .05); font: 700 13px/1 var(--ui); letter-spacing: .1em; text-transform: uppercase; text-align: center; color: rgba(238, 232, 218, .78); transition: background .15s, color .15s; }
+.tiles button::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--amber); transform: scaleX(0); transform-origin: left; transition: transform .25s var(--ease); }
+.tiles button:hover, .tiles button:focus-visible { background: rgba(238, 232, 218, .1); color: var(--paper); }
+.tiles button:hover::after, .tiles button:focus-visible::after { transform: scaleX(1); }
+.tiles button:focus-visible { outline-offset: -2px; }
+.tiles kbd { position: absolute; top: 5px; right: 5px; }
+.tiles .leave { color: var(--signal); }
+.tiles .leave:hover, .tiles .leave:focus-visible { background: var(--signal); color: #fff; }
+#psnd .off, #psnd.muted .on { display: none; }
+#psnd.muted .off { display: inline; }
+#psnd.muted { color: var(--dim); }
+.psets { margin-top: 20px; }
+.psets .pick { margin-top: 6px; }
+.psets .pick > span { display: flex; align-items: center; gap: 10px; width: 158px; }
+.psets .pick svg { width: 20px; height: 20px; color: var(--amber); }
+
 /* Controls as a two-column sheet of key caps. */
 .keys { display: grid; grid-template-columns: 1fr 1fr; gap: 26px 40px; margin-top: 24px; }
 .keys h3 { margin-bottom: 8px; font: 700 13px/1 var(--ui); letter-spacing: .22em; text-transform: uppercase; }
@@ -398,7 +426,7 @@ html.touchui .roster .seatbtn { min-height: 40px; padding: 0 12px; }
 /* Touch screens: fingers need more room than a pointer, and there is no hover to reveal anything. */
 .touchkeys { display: none; }
 html.touchui .touchkeys { display: block; order: -1; }
-html.touchui .bar kbd { display: none; }
+html.touchui .bar kbd, html.touchui #pause kbd { display: none; }
 html.touchui .mode em { max-height: 2em; opacity: 1; margin-top: 4px; }
 html.touchui .mode:hover, html.touchui .mode:focus-visible { transform: none; }
 html.touchui .modes:hover .mode:not(:hover) { opacity: 1; }
@@ -427,11 +455,27 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
   .keys { gap: 14px 28px; margin-top: 14px; }
   .keys dl { font-size: 14px; gap: 5px 14px; }
   .actions { margin-top: 16px; }
+  /* On its side a phone has width to spare: the tiles left, the sliders right. */
+  .pausebox { width: min(800px, 100%); }
+  .phead { align-items: center; }
+  .phead .sub { margin-top: 4px; font-size: 12px; }
+  .pmain { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: center; margin-top: 14px; }
+  #resume { margin-top: 0; padding: 11px 18px 10px; font-size: 22px; }
+  .tiles button { min-height: 62px; padding: 8px 4px 7px; gap: 6px; }
+  .psets { margin-top: 0; }
+  .psets .pick > span { width: 124px; letter-spacing: .12em; }
   #over .actions { margin-top: 10px; }
   .lobby h2 { font-size: clamp(40px, 12vh, 56px); }
   .name { margin-top: 12px; }
   .listhead { margin-top: 16px; }
   #rooms { max-height: 28vh; }
+}
+
+@media (max-width: 600px) {
+  .phead { flex-wrap: wrap; }
+  .pmain { display: block; }
+  .psets { margin-top: 16px; }
+  .psets .pick > span { width: 116px; letter-spacing: .1em; }
 }
 
 @media (max-width: 480px) {
@@ -698,7 +742,7 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
     <button type="button" class="x" data-close>Close</button>
     <h2>Settings</h2>
     <label class="pick"><span>Look speed</span><input type="range" class="look" min="0.05" max="2.5" step="0.05" value="1" aria-label="Look speed"></label>
-    <label class="pick"><span>Thumb look speed</span><input type="range" class="lookthumb" min="0.05" max="2.5" step="0.01" value="1" aria-label="Look speed with a gamepad stick or the touch screen"></label>
+    <label class="pick"><span>Scope speed</span><input type="range" class="lookthumb" min="0.05" max="2.5" step="0.01" value="1" aria-label="Scope speed: look speed with a gamepad stick or the touch screen"></label>
     <label class="pick"><span>Aimed look speed</span><input type="range" class="lookads" min="0.2" max="1.5" step="0.01" value="1" aria-label="Share of the look speed while aiming"></label>
     <label class="pick"><span>Volume</span><input type="range" class="vol" min="0" max="100" step="1" value="80" aria-label="Volume"></label>
     <label class="pick"><span>Field of view</span><input type="range" class="fovset" min="80" max="120" step="1" value="100" aria-label="Field of view"></label>
@@ -781,11 +825,29 @@ html.touchui .room { padding-top: 18px; padding-bottom: 17px; }
 </div>
 
 <div id="pause" class="screen sheet" hidden>
-  <div class="panel">
-    <h2 id="pausetitle">Paused</h2>
-    <label class="pick"><span>Look speed</span><input type="range" class="look" min="0.05" max="2.5" step="0.05" value="1" aria-label="Look speed"></label>
-    <label class="pick"><span>Thumb look speed</span><input type="range" class="lookthumb" min="0.05" max="2.5" step="0.01" value="1" aria-label="Look speed with a gamepad stick or the touch screen"></label>
-    <div class="actions"><button type="button" class="btn go" id="resume">Resume</button><button type="button" class="btn" id="quit">Leave match</button></div>
+  <div class="panel pausebox" role="dialog" aria-labelledby="pausetitle">
+    <div class="phead">
+      <div><h2 id="pausetitle">Paused</h2><p class="sub" id="pausesub"></p></div>
+      <div id="pausescore" aria-label="Score"></div>
+    </div>
+    <div class="pmain">
+      <div>
+        <button type="button" class="btn go" id="resume"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 3.5L20 12 6 20.5z"/></svg>Resume<kbd>Esc</kbd></button>
+        <div class="tiles">
+          <button type="button" id="restart"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M5.2 14.5A7.2 7.2 0 1 0 6.6 7.2L4.5 9.5M4.5 4.5v5h5"/></g></svg>Restart</button>
+          <button type="button" id="psetbtn"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M4 6h8M18 6h2M4 12h2M12 12h8M4 18h9M19 18h1"/><path d="M13 3.5h4v5h-4zM7 9.5h4v5H7zM14 15.5h4v5h-4z"/></g></svg>Settings<kbd>S</kbd></button>
+          <button type="button" id="pctlbtn"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><rect x="2.5" y="6" width="19" height="12"/><path d="M6.5 10h.01M10.2 10h.01M13.8 10h.01M17.5 10h.01M8 14h8"/></g></svg>Controls<kbd>C</kbd></button>
+          <button type="button" id="psnd"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="on" d="M15.5 9.5c1.3 1.6 1.3 3.4 0 5M18.5 7c2.6 3 2.6 7 0 10"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></g></svg><span></span><kbd>M</kbd></button>
+          <button type="button" id="pfull"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></g></svg><span>Full screen</span></button>
+          <button type="button" id="quit" class="leave"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M13 4H5v16h8M10 12h10M16.5 8.5L20 12l-3.5 3.5"/></g></svg>Leave</button>
+        </div>
+      </div>
+      <div class="psets">
+        <label class="pick"><span><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><rect x="6.5" y="3" width="11" height="18" rx="5.5"/><path d="M12 7v3"/></g></svg>Look speed</span><input type="range" class="look" min="0.05" max="2.5" step="0.05" value="1" aria-label="Look speed"></label>
+        <label class="pick"><span><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><circle cx="12" cy="12" r="7"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></g></svg>Scope speed</span><input type="range" class="lookthumb" min="0.05" max="2.5" step="0.01" value="1" aria-label="Scope speed: look speed with a gamepad stick or the touch screen"></label>
+        <label class="pick"><span><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9.5c1.3 1.6 1.3 3.4 0 5M18.5 7c2.6 3 2.6 7 0 10"/></g></svg>Volume</span><input type="range" class="vol" min="0" max="100" step="1" value="80" aria-label="Volume"></label>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -62780,6 +62842,7 @@ html.touchui .pane .slots div b { top: 9px; }
   // Versions: a big update moves the first number, a feature the second, a fix the third.
   // Each entry: version, a short title, then a few very short lines. Newest first.
   RH.CHANGELOG = [
+    ['6.5', 'A better pause', ['The pause screen shows the score and the map, and has a button for everything you need: restart, settings, controls, sound, full screen and leave', 'Volume can be set right there', 'S opens the settings and C the controls while paused. A gamepad works on it too', 'Thumb look speed is now called scope speed']],
     ['6.4', 'Shots that land', ['Aim about right and you hit. A shot that would just slip past somebody now finds the nearest part of them you can see, and a miss nearly always means there really was something in the way', 'Corners you could not see are gone: shots stop at what is drawn, not at an invisible box round it, and a hair of an edge no longer eats a bullet', 'The middle of your screen is where the shot goes, also while landing, crawling, dashing or being hit. The view no longer shakes off target', 'A shot leaves where you aimed at the moment of the click, and a click a touch too early still counts', 'Online: your spray goes where you saw it go, and what you saw is what gets hit', 'Guns stray less in your hands, least of all with the sights up. Headshots still have to be aimed', 'Gamepad and touch: no more pull towards one player. Turning slows near a target and follows it a little, so you can switch targets freely', 'A grey mark means: on target, but they cannot be hurt just now', 'New settings: look speed for thumbs, and while aiming']],
     ['6.3', 'Jets that listen', ['Jets fly where you point, at once: small corrections no longer roll you over, turns are quicker and stop where you aim', 'The camera follows your mouse without delay and stays inside the hangar', 'Easier take-offs, landings and pulling out of a dive. Let go of the power in the air and the air brake comes out', 'Your own jet flies much smoother in online games', 'The Red Comet is lighter to draw, and one slow computer no longer puts the whole online match in slow motion', 'Bots fly round the statue']],
     ['6.2', 'Loot that thinks', ['Every match picks its own arsenal: ten to fourteen things that go together, and other ones than last time', 'Now and then something turns up that is not in it', 'Guns no longer stay on fixed spots. Used up on both sides, they move on to somewhere else', 'They lie where they make sense: rifles at a long view, shotguns in tight corners, plain guns near where you come in, the strong ones where it is dangerous', 'New guns come quicker when the map is empty or full of players, and what nobody wants moves on', 'Both sides always get the same, at the same moment', 'The burst rifle no longer looks cut open when you aim it']],
@@ -63002,6 +63065,8 @@ html.touchui .pane .slots div b { top: 9px; }
       view.showcase = next === 'menu' || next === 'net';
       // Online the match cannot stop: the pause card is only a way out.
       $('pausetitle').textContent = online() ? 'Still playing' : 'Paused';
+      // Starting over is for solo: online the others are still in it.
+      $('restart').hidden = online();
       if (next === 'pause') $('resume').focus();
       if (next === 'over') $('rematch').focus();
       if (next === 'play' && document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -63090,6 +63155,7 @@ html.touchui .pane .slots div b { top: 9px; }
       const typing = !!(e.target && e.target.tagName === 'INPUT' && e.target.type !== 'range');
       if (e.code === 'KeyM' && !e.repeat && !typing) toggleSound();
       if ((screen === 'menu' || screen === 'net') && menuKey(e, typing)) return;
+      if (screen === 'pause' && pauseKey(e)) return;
       if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) {
         if (screen === 'play') show('pause');
         else if (screen === 'pause' && performance.now() - lostLock > 300) resume();
@@ -63383,6 +63449,19 @@ html.touchui .pane .slots div b { top: 9px; }
         a.textContent = names[0]; b.textContent = names[1];
         mid.append(a, ` · first to ${game.toWin} · `, b);
       } else mid.textContent = `first to ${game.toWin}`;
+      pauseHead(scores);
+    }
+    // The pause card's head: the map, what it takes to win, and everybody's score.
+    function pauseHead(scores) {
+      const rule = game.sandbox ? 'Sandbox' : `First to ${game.toWin}`;
+      $('pausesub').textContent = [MAP_LABEL[mapName] || mapName, rule].concat(mode === '1p' ? [difficulty] : []).join(' · ');
+      $('pausescore').replaceChildren(...scores.map((n, i) => {
+        const b = document.createElement('b'), who = document.createElement('small');
+        b.style.setProperty('--c', `var(--p${i + 1})`);
+        who.textContent = names[i];
+        b.append(who, String(n));
+        return b;
+      }));
     }
 
     // ---------- wave bar ----------
@@ -63488,11 +63567,12 @@ html.touchui .pane .slots div b { top: 9px; }
       }
       const fresh = act && act !== menuPad;
       menuPad = act;
-      if (!fresh || (screen !== 'menu' && screen !== 'over') || now - shownAt < 800) return;
-      const box = $(screen);
-      const buttons = Array.from(box.querySelectorAll('button'));
+      if (!fresh || (screen !== 'menu' && screen !== 'over' && screen !== 'pause') || now - shownAt < 800) return;
+      // Paused, the settings or controls may lie over the card.
+      const box = screen === 'pause' && ['settings', 'controls'].map($).find((el) => !el.hidden) || $(screen);
+      const buttons = Array.from(box.querySelectorAll('button')).filter((b) => b.getClientRects().length);
       const i = buttons.indexOf(document.activeElement);
-      if (act === 'go') (i >= 0 ? buttons[i] : $(screen === 'menu' ? 'one' : 'rematch')).click();
+      if (act === 'go') (i >= 0 ? buttons[i] : (screen === 'pause' ? buttons[0] : $(screen === 'menu' ? 'one' : 'rematch'))).click();
       else buttons[(i + (act === 'next' ? 1 : -1) + buttons.length) % buttons.length].focus();
     }
 
@@ -64212,7 +64292,13 @@ html.touchui .pane .slots div b { top: 9px; }
       sound.on = !sound.on;
       if (sound.on) sound.wake();
       store.set('sound', sound.on ? 'on' : 'off');
-      $('snd').textContent = sound.on ? 'Sound on' : 'Sound off';
+      showSound();
+    }
+    function showSound() {
+      const text = sound.on ? 'Sound on' : 'Sound off';
+      $('snd').textContent = text;
+      $('psnd').querySelector('span').textContent = text;
+      $('psnd').classList.toggle('muted', !sound.on);
     }
     function choose(attr, value) {
       for (const b of document.querySelectorAll(`[data-${attr}]`)) b.setAttribute('aria-pressed', String(b.dataset[attr] === value));
@@ -64385,6 +64471,8 @@ html.touchui .pane .slots div b { top: 9px; }
     showThreats();
     botsNote();
     choose('skill', difficulty);
+    // Slider fill: the amber part of the track follows the value.
+    const fill = (el) => el.style.setProperty('--v', ((el.value - el.min) / (el.max - el.min)) * 100 + '%');
     // Look speed: fine steps and the number beside the slider, so a setting can be found again.
     const lookSliders = Array.from(document.querySelectorAll('.look'));
     const lookShown = lookSliders.map((slider) => {
@@ -64396,15 +64484,14 @@ html.touchui .pane .slots div b { top: 9px; }
     });
     const setLook = (v, from) => {
       look = RH.clamp(Number(v) || 1, 0.05, 2.5);
-      for (const s of lookSliders) if (s !== from) s.value = look;
+      for (const s of lookSliders) if (s !== from) { s.value = look; fill(s); }
       for (const o of lookShown) o.textContent = look.toFixed(2);
     };
     for (const slider of lookSliders) {
       slider.addEventListener('input', () => { setLook(slider.value, slider); store.set('look', String(look)); });
     }
     setLook(look);
-    // Slider fill: the amber part of the track follows the value.
-    const fill = (el) => el.style.setProperty('--v', ((el.value - el.min) / (el.max - el.min)) * 100 + '%');
+    // The amber part of every track follows its value.
     for (const el of document.querySelectorAll('.pick input[type=range]')) { fill(el); el.addEventListener('input', () => fill(el)); }
     // The thumbs' own look speed, and what is left of either with the sights up.
     const thumbEls = Array.from(document.querySelectorAll('.lookthumb')), aimedEl = $('settings').querySelector('.lookads');
@@ -64420,11 +64507,13 @@ html.touchui .pane .slots div b { top: 9px; }
     aimedEl.value = lookAds; fill(aimedEl);
     aimedEl.addEventListener('input', () => { lookAds = +aimedEl.value; store.set('lookads', String(lookAds)); });
     // Volume: the master gain (0.5 is the old fixed level), kept on as the audio context comes up.
-    const vol = $('settings').querySelector('.vol'), fovEl = $('settings').querySelector('.fovset');
+    const vols = Array.from(document.querySelectorAll('.vol')), fovEl = $('settings').querySelector('.fovset');
     let volume = RH.clamp(Number(store.get('vol', '80')), 0, 100);
     const applyVol = () => { if (sound.gain) sound.gain.gain.value = 0.5 * (volume / 80); };
-    vol.value = volume; fill(vol);
-    vol.addEventListener('input', () => { volume = +vol.value; store.set('vol', String(volume)); applyVol(); });
+    const volShown = vols.map((el) => { const o = document.createElement('output'); o.style.cssText = 'flex:none;width:3.2em;text-align:right;font-variant-numeric:tabular-nums'; el.after(o); return o; });
+    const showVol = () => vols.forEach((el, i) => { el.value = volume; fill(el); volShown[i].textContent = volume; });
+    for (const el of vols) el.addEventListener('input', () => { volume = +el.value; store.set('vol', String(volume)); applyVol(); showVol(); });
+    showVol();
     setInterval(applyVol, 500);
     // Field of view, sideways degrees at 16:9.
     RH.fovSet = RH.clamp(Number(store.get('fov', '100')) || 100, 80, 120);
@@ -64435,27 +64524,28 @@ html.touchui .pane .slots div b { top: 9px; }
     const setGfx = (m) => { gfx = m; choose('gfx', m); store.set('gfx', m); if (view && view.setQuality) view.setQuality(m); };
     for (const b of document.querySelectorAll('[data-gfx]')) b.addEventListener('click', () => setGfx(b.dataset.gfx));
     setGfx(gfx);
-    // The number beside the volume and field-of-view sliders.
-    for (const el of [vol, fovEl, aimedEl]) {
+    // The number beside the field-of-view and aimed sliders.
+    for (const el of [fovEl, aimedEl]) {
       const o = document.createElement('output');
       o.style.cssText = 'flex:none;width:3.2em;text-align:right;font-variant-numeric:tabular-nums';
       el.after(o);
       const show = () => { o.textContent = (el === aimedEl ? (+el.value).toFixed(2) : el.value) + (el === fovEl ? '°' : ''); };
       show(); el.addEventListener('input', show);
     }
-    $('snd').textContent = sound.on ? 'Sound on' : 'Sound off';
-    $('snd').addEventListener('click', toggleSound);
+    showSound();
+    for (const id of ['snd', 'psnd']) $(id).addEventListener('click', toggleSound);
 
-    // Settings and controls: sheets over the start screen.
-    function closeSheets() { $('settings').hidden = true; $('controls').hidden = true; $('changelog').hidden = true; }
+    // Settings and controls: sheets over the start screen, or in place of the pause card.
+    function closeSheets() { $('settings').hidden = true; $('controls').hidden = true; $('changelog').hidden = true; $('pause').hidden = screen !== 'pause'; }
     function openSheet(id) {
       closeSheets();
+      $('pause').hidden = true;
       $(id).hidden = false;
       const x = $(id).querySelector('[data-close]');
       if (x) x.focus();
     }
-    $('setbtn').addEventListener('click', () => openSheet('settings'));
-    $('ctlbtn').addEventListener('click', () => openSheet('controls'));
+    for (const id of ['setbtn', 'psetbtn']) $(id).addEventListener('click', () => openSheet('settings'));
+    for (const id of ['ctlbtn', 'pctlbtn']) $(id).addEventListener('click', () => openSheet('controls'));
     // Updates: the version in the corner, and the list behind it. A dot marks a version not yet opened.
     $('version').textContent = RH.VERSION;
     $('loglist').innerHTML = RH.CHANGELOG.map(([v, title, items]) => `<li><b>v${v}</b><span>${title}</span><ul>${items.map((t) => `<li>${t}</li>`).join('')}</ul></li>`).join('');
@@ -64463,8 +64553,10 @@ html.touchui .pane .slots div b { top: 9px; }
     if (store.get('seen') !== RH.VERSION) $('logbtn').classList.add('new');
     $('logbtn').addEventListener('click', () => { openSheet('changelog'); store.set('seen', RH.VERSION); $('logbtn').classList.remove('new'); });
     const SHEET_BTN = { settings: 'setbtn', controls: 'ctlbtn', changelog: 'logbtn' };
+    // Back to where it was opened from.
+    function leaveSheet(id) { closeSheets(); $((screen === 'pause' ? 'p' : '') + SHEET_BTN[id]).focus(); }
     for (const id of ['settings', 'controls', 'changelog']) {
-      $(id).addEventListener('click', (e) => { if (e.target === $(id) || e.target.closest('[data-close]')) { closeSheets(); $(SHEET_BTN[id]).focus(); } });
+      $(id).addEventListener('click', (e) => { if (e.target === $(id) || e.target.closest('[data-close]')) leaveSheet(id); });
     }
     const sheetOpen = () => !$('settings').hidden || !$('controls').hidden || !$('changelog').hidden;
     // Keys on the start screen and in the lobby. True when the key was used here.
@@ -64486,6 +64578,18 @@ html.touchui .pane .slots div b { top: 9px; }
       }
       return false;
     }
+    // Keys on the pause card, besides Esc and P to go on. Esc in a sheet only closes the sheet.
+    function pauseKey(e) {
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return false;
+      if (sheetOpen()) {
+        if (e.code !== 'Escape') return false;
+        leaveSheet($('settings').hidden ? 'controls' : 'settings');
+        return true;
+      }
+      if (e.code === 'KeyC') { openSheet('controls'); return true; }
+      if (e.code === 'KeyS') { openSheet('settings'); return true; }
+      return false;
+    }
     // The match playing behind the menu: its score, the fighter the camera rides with lit.
     let airShown = '';
     function onAir() {
@@ -64496,8 +64600,9 @@ html.touchui .pane .slots div b { top: 9px; }
       $('airscore').innerHTML = `<u style="background:var(--p1);opacity:${on === 1 ? 0.5 : 1}">${a}</u> <u style="background:var(--p2);opacity:${on === 0 ? 0.5 : 1}">${b}</u>`;
     }
     // Browsers with no full screen for pages (iPhones) get no button for it.
-    if (!document.documentElement.requestFullscreen) $('full').hidden = true;
-    $('full').addEventListener('click', () => {
+    if (!document.documentElement.requestFullscreen) $('full').hidden = $('pfull').hidden = true;
+    document.addEventListener('fullscreenchange', () => { $('pfull').querySelector('span').textContent = document.fullscreenElement ? 'Windowed' : 'Full screen'; });
+    for (const id of ['full', 'pfull']) $(id).addEventListener('click', () => {
       try {
         const done = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
         if (done && done.catch) done.catch(() => {});
@@ -64514,6 +64619,7 @@ html.touchui .pane .slots div b { top: 9px; }
       });
     }
     $('resume').addEventListener('click', resume);
+    $('restart').addEventListener('click', () => play('1p'));
     $('rematch').addEventListener('click', () => {
       if (mode === 'host') startHosted();
       else if (mode === 'guest') {

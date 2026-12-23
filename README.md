@@ -37,7 +37,8 @@ the hitboxes are the same. Standing still they shift their weight, look around a
 they are out of breath, and the gun swings a little behind a fast turn.
 
 The start screen rides behind one of the two bots fighting in the yard. **C** opens the controls, **S** the settings
-(look speed).
+(look speed); both work on the pause screen too. That one also shows the score, and has restart (solo), sound, full screen,
+leave, and sliders for look speed, scope speed and volume. **Scope speed** is the look speed of a gamepad stick or a thumb on the screen.
 
 Ultra-wide screens (21:9, 32:9) are handled automatically: the sideways field of view grows only a little past 16:9
 (so nothing stretches or shrinks), and the health, ammo, map and kill feed stay in the middle 2:1 of the picture instead of the

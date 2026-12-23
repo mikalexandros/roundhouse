@@ -5,6 +5,7 @@
   // Versions: a big update moves the first number, a feature the second, a fix the third.
   // Each entry: version, a short title, then a few very short lines. Newest first.
   RH.CHANGELOG = [
+    ['6.5', 'A better pause', ['The pause screen shows the score and the map, and has a button for everything you need: restart, settings, controls, sound, full screen and leave', 'Volume can be set right there', 'S opens the settings and C the controls while paused. A gamepad works on it too', 'Thumb look speed is now called scope speed']],
     ['6.4', 'Shots that land', ['Aim about right and you hit. A shot that would just slip past somebody now finds the nearest part of them you can see, and a miss nearly always means there really was something in the way', 'Corners you could not see are gone: shots stop at what is drawn, not at an invisible box round it, and a hair of an edge no longer eats a bullet', 'The middle of your screen is where the shot goes, also while landing, crawling, dashing or being hit. The view no longer shakes off target', 'A shot leaves where you aimed at the moment of the click, and a click a touch too early still counts', 'Online: your spray goes where you saw it go, and what you saw is what gets hit', 'Guns stray less in your hands, least of all with the sights up. Headshots still have to be aimed', 'Gamepad and touch: no more pull towards one player. Turning slows near a target and follows it a little, so you can switch targets freely', 'A grey mark means: on target, but they cannot be hurt just now', 'New settings: look speed for thumbs, and while aiming']],
     ['6.3', 'Jets that listen', ['Jets fly where you point, at once: small corrections no longer roll you over, turns are quicker and stop where you aim', 'The camera follows your mouse without delay and stays inside the hangar', 'Easier take-offs, landings and pulling out of a dive. Let go of the power in the air and the air brake comes out', 'Your own jet flies much smoother in online games', 'The Red Comet is lighter to draw, and one slow computer no longer puts the whole online match in slow motion', 'Bots fly round the statue']],
     ['6.2', 'Loot that thinks', ['Every match picks its own arsenal: ten to fourteen things that go together, and other ones than last time', 'Now and then something turns up that is not in it', 'Guns no longer stay on fixed spots. Used up on both sides, they move on to somewhere else', 'They lie where they make sense: rifles at a long view, shotguns in tight corners, plain guns near where you come in, the strong ones where it is dangerous', 'New guns come quicker when the map is empty or full of players, and what nobody wants moves on', 'Both sides always get the same, at the same moment', 'The burst rifle no longer looks cut open when you aim it']],
@@ -227,6 +228,8 @@
       view.showcase = next === 'menu' || next === 'net';
       // Online the match cannot stop: the pause card is only a way out.
       $('pausetitle').textContent = online() ? 'Still playing' : 'Paused';
+      // Starting over is for solo: online the others are still in it.
+      $('restart').hidden = online();
       if (next === 'pause') $('resume').focus();
       if (next === 'over') $('rematch').focus();
       if (next === 'play' && document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -315,6 +318,7 @@
       const typing = !!(e.target && e.target.tagName === 'INPUT' && e.target.type !== 'range');
       if (e.code === 'KeyM' && !e.repeat && !typing) toggleSound();
       if ((screen === 'menu' || screen === 'net') && menuKey(e, typing)) return;
+      if (screen === 'pause' && pauseKey(e)) return;
       if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) {
         if (screen === 'play') show('pause');
         else if (screen === 'pause' && performance.now() - lostLock > 300) resume();
@@ -608,6 +612,19 @@
         a.textContent = names[0]; b.textContent = names[1];
         mid.append(a, ` · first to ${game.toWin} · `, b);
       } else mid.textContent = `first to ${game.toWin}`;
+      pauseHead(scores);
+    }
+    // The pause card's head: the map, what it takes to win, and everybody's score.
+    function pauseHead(scores) {
+      const rule = game.sandbox ? 'Sandbox' : `First to ${game.toWin}`;
+      $('pausesub').textContent = [MAP_LABEL[mapName] || mapName, rule].concat(mode === '1p' ? [difficulty] : []).join(' · ');
+      $('pausescore').replaceChildren(...scores.map((n, i) => {
+        const b = document.createElement('b'), who = document.createElement('small');
+        b.style.setProperty('--c', `var(--p${i + 1})`);
+        who.textContent = names[i];
+        b.append(who, String(n));
+        return b;
+      }));
     }
 
     // ---------- wave bar ----------
@@ -713,11 +730,12 @@
       }
       const fresh = act && act !== menuPad;
       menuPad = act;
-      if (!fresh || (screen !== 'menu' && screen !== 'over') || now - shownAt < 800) return;
-      const box = $(screen);
-      const buttons = Array.from(box.querySelectorAll('button'));
+      if (!fresh || (screen !== 'menu' && screen !== 'over' && screen !== 'pause') || now - shownAt < 800) return;
+      // Paused, the settings or controls may lie over the card.
+      const box = screen === 'pause' && ['settings', 'controls'].map($).find((el) => !el.hidden) || $(screen);
+      const buttons = Array.from(box.querySelectorAll('button')).filter((b) => b.getClientRects().length);
       const i = buttons.indexOf(document.activeElement);
-      if (act === 'go') (i >= 0 ? buttons[i] : $(screen === 'menu' ? 'one' : 'rematch')).click();
+      if (act === 'go') (i >= 0 ? buttons[i] : (screen === 'pause' ? buttons[0] : $(screen === 'menu' ? 'one' : 'rematch'))).click();
       else buttons[(i + (act === 'next' ? 1 : -1) + buttons.length) % buttons.length].focus();
     }
 
@@ -1437,7 +1455,13 @@
       sound.on = !sound.on;
       if (sound.on) sound.wake();
       store.set('sound', sound.on ? 'on' : 'off');
-      $('snd').textContent = sound.on ? 'Sound on' : 'Sound off';
+      showSound();
+    }
+    function showSound() {
+      const text = sound.on ? 'Sound on' : 'Sound off';
+      $('snd').textContent = text;
+      $('psnd').querySelector('span').textContent = text;
+      $('psnd').classList.toggle('muted', !sound.on);
     }
     function choose(attr, value) {
       for (const b of document.querySelectorAll(`[data-${attr}]`)) b.setAttribute('aria-pressed', String(b.dataset[attr] === value));
@@ -1610,6 +1634,8 @@
     showThreats();
     botsNote();
     choose('skill', difficulty);
+    // Slider fill: the amber part of the track follows the value.
+    const fill = (el) => el.style.setProperty('--v', ((el.value - el.min) / (el.max - el.min)) * 100 + '%');
     // Look speed: fine steps and the number beside the slider, so a setting can be found again.
     const lookSliders = Array.from(document.querySelectorAll('.look'));
     const lookShown = lookSliders.map((slider) => {
@@ -1621,15 +1647,14 @@
     });
     const setLook = (v, from) => {
       look = RH.clamp(Number(v) || 1, 0.05, 2.5);
-      for (const s of lookSliders) if (s !== from) s.value = look;
+      for (const s of lookSliders) if (s !== from) { s.value = look; fill(s); }
       for (const o of lookShown) o.textContent = look.toFixed(2);
     };
     for (const slider of lookSliders) {
       slider.addEventListener('input', () => { setLook(slider.value, slider); store.set('look', String(look)); });
     }
     setLook(look);
-    // Slider fill: the amber part of the track follows the value.
-    const fill = (el) => el.style.setProperty('--v', ((el.value - el.min) / (el.max - el.min)) * 100 + '%');
+    // The amber part of every track follows its value.
     for (const el of document.querySelectorAll('.pick input[type=range]')) { fill(el); el.addEventListener('input', () => fill(el)); }
     // The thumbs' own look speed, and what is left of either with the sights up.
     const thumbEls = Array.from(document.querySelectorAll('.lookthumb')), aimedEl = $('settings').querySelector('.lookads');
@@ -1645,11 +1670,13 @@
     aimedEl.value = lookAds; fill(aimedEl);
     aimedEl.addEventListener('input', () => { lookAds = +aimedEl.value; store.set('lookads', String(lookAds)); });
     // Volume: the master gain (0.5 is the old fixed level), kept on as the audio context comes up.
-    const vol = $('settings').querySelector('.vol'), fovEl = $('settings').querySelector('.fovset');
+    const vols = Array.from(document.querySelectorAll('.vol')), fovEl = $('settings').querySelector('.fovset');
     let volume = RH.clamp(Number(store.get('vol', '80')), 0, 100);
     const applyVol = () => { if (sound.gain) sound.gain.gain.value = 0.5 * (volume / 80); };
-    vol.value = volume; fill(vol);
-    vol.addEventListener('input', () => { volume = +vol.value; store.set('vol', String(volume)); applyVol(); });
+    const volShown = vols.map((el) => { const o = document.createElement('output'); o.style.cssText = 'flex:none;width:3.2em;text-align:right;font-variant-numeric:tabular-nums'; el.after(o); return o; });
+    const showVol = () => vols.forEach((el, i) => { el.value = volume; fill(el); volShown[i].textContent = volume; });
+    for (const el of vols) el.addEventListener('input', () => { volume = +el.value; store.set('vol', String(volume)); applyVol(); showVol(); });
+    showVol();
     setInterval(applyVol, 500);
     // Field of view, sideways degrees at 16:9.
     RH.fovSet = RH.clamp(Number(store.get('fov', '100')) || 100, 80, 120);
@@ -1660,27 +1687,28 @@
     const setGfx = (m) => { gfx = m; choose('gfx', m); store.set('gfx', m); if (view && view.setQuality) view.setQuality(m); };
     for (const b of document.querySelectorAll('[data-gfx]')) b.addEventListener('click', () => setGfx(b.dataset.gfx));
     setGfx(gfx);
-    // The number beside the volume and field-of-view sliders.
-    for (const el of [vol, fovEl, aimedEl]) {
+    // The number beside the field-of-view and aimed sliders.
+    for (const el of [fovEl, aimedEl]) {
       const o = document.createElement('output');
       o.style.cssText = 'flex:none;width:3.2em;text-align:right;font-variant-numeric:tabular-nums';
       el.after(o);
       const show = () => { o.textContent = (el === aimedEl ? (+el.value).toFixed(2) : el.value) + (el === fovEl ? '°' : ''); };
       show(); el.addEventListener('input', show);
     }
-    $('snd').textContent = sound.on ? 'Sound on' : 'Sound off';
-    $('snd').addEventListener('click', toggleSound);
+    showSound();
+    for (const id of ['snd', 'psnd']) $(id).addEventListener('click', toggleSound);
 
-    // Settings and controls: sheets over the start screen.
-    function closeSheets() { $('settings').hidden = true; $('controls').hidden = true; $('changelog').hidden = true; }
+    // Settings and controls: sheets over the start screen, or in place of the pause card.
+    function closeSheets() { $('settings').hidden = true; $('controls').hidden = true; $('changelog').hidden = true; $('pause').hidden = screen !== 'pause'; }
     function openSheet(id) {
       closeSheets();
+      $('pause').hidden = true;
       $(id).hidden = false;
       const x = $(id).querySelector('[data-close]');
       if (x) x.focus();
     }
-    $('setbtn').addEventListener('click', () => openSheet('settings'));
-    $('ctlbtn').addEventListener('click', () => openSheet('controls'));
+    for (const id of ['setbtn', 'psetbtn']) $(id).addEventListener('click', () => openSheet('settings'));
+    for (const id of ['ctlbtn', 'pctlbtn']) $(id).addEventListener('click', () => openSheet('controls'));
     // Updates: the version in the corner, and the list behind it. A dot marks a version not yet opened.
     $('version').textContent = RH.VERSION;
     $('loglist').innerHTML = RH.CHANGELOG.map(([v, title, items]) => `<li><b>v${v}</b><span>${title}</span><ul>${items.map((t) => `<li>${t}</li>`).join('')}</ul></li>`).join('');
@@ -1688,8 +1716,10 @@
     if (store.get('seen') !== RH.VERSION) $('logbtn').classList.add('new');
     $('logbtn').addEventListener('click', () => { openSheet('changelog'); store.set('seen', RH.VERSION); $('logbtn').classList.remove('new'); });
     const SHEET_BTN = { settings: 'setbtn', controls: 'ctlbtn', changelog: 'logbtn' };
+    // Back to where it was opened from.
+    function leaveSheet(id) { closeSheets(); $((screen === 'pause' ? 'p' : '') + SHEET_BTN[id]).focus(); }
     for (const id of ['settings', 'controls', 'changelog']) {
-      $(id).addEventListener('click', (e) => { if (e.target === $(id) || e.target.closest('[data-close]')) { closeSheets(); $(SHEET_BTN[id]).focus(); } });
+      $(id).addEventListener('click', (e) => { if (e.target === $(id) || e.target.closest('[data-close]')) leaveSheet(id); });
     }
     const sheetOpen = () => !$('settings').hidden || !$('controls').hidden || !$('changelog').hidden;
     // Keys on the start screen and in the lobby. True when the key was used here.
@@ -1711,6 +1741,18 @@
       }
       return false;
     }
+    // Keys on the pause card, besides Esc and P to go on. Esc in a sheet only closes the sheet.
+    function pauseKey(e) {
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return false;
+      if (sheetOpen()) {
+        if (e.code !== 'Escape') return false;
+        leaveSheet($('settings').hidden ? 'controls' : 'settings');
+        return true;
+      }
+      if (e.code === 'KeyC') { openSheet('controls'); return true; }
+      if (e.code === 'KeyS') { openSheet('settings'); return true; }
+      return false;
+    }
     // The match playing behind the menu: its score, the fighter the camera rides with lit.
     let airShown = '';
     function onAir() {
@@ -1721,8 +1763,9 @@
       $('airscore').innerHTML = `<u style="background:var(--p1);opacity:${on === 1 ? 0.5 : 1}">${a}</u> <u style="background:var(--p2);opacity:${on === 0 ? 0.5 : 1}">${b}</u>`;
     }
     // Browsers with no full screen for pages (iPhones) get no button for it.
-    if (!document.documentElement.requestFullscreen) $('full').hidden = true;
-    $('full').addEventListener('click', () => {
+    if (!document.documentElement.requestFullscreen) $('full').hidden = $('pfull').hidden = true;
+    document.addEventListener('fullscreenchange', () => { $('pfull').querySelector('span').textContent = document.fullscreenElement ? 'Windowed' : 'Full screen'; });
+    for (const id of ['full', 'pfull']) $(id).addEventListener('click', () => {
       try {
         const done = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
         if (done && done.catch) done.catch(() => {});
@@ -1739,6 +1782,7 @@
       });
     }
     $('resume').addEventListener('click', resume);
+    $('restart').addEventListener('click', () => play('1p'));
     $('rematch').addEventListener('click', () => {
       if (mode === 'host') startHosted();
       else if (mode === 'guest') {
