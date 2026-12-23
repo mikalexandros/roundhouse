@@ -64955,7 +64955,7 @@ html.touchui .pane .slots div b { top: 9px; }
     // Updates: the version in the corner, and the list behind it. A dot marks a version not yet opened.
     $('version').textContent = RH.VERSION;
     $('loglist').innerHTML = RH.CHANGELOG.map(([v, title, items]) => `<li><b>v${v}</b><span>${title}</span><ul>${items.map((t) => `<li>${t}</li>`).join('')}</ul></li>`).join('');
-    $('logsub').innerHTML = `Now on <b>${RH.VERSION}</b> · ${RH.CHANGELOG.length} releases`;
+    $('logsub').innerHTML = `Version <b>${RH.CHANGELOG[0][0]}</b> - Update <b>${RH.CHANGELOG.length}</b>`;
     if (store.get('seen') !== RH.VERSION) $('logbtn').classList.add('new');
     $('logbtn').addEventListener('click', () => { openSheet('changelog'); store.set('seen', RH.VERSION); $('logbtn').classList.remove('new'); });
     const SHEET_BTN = { settings: 'setbtn', controls: 'ctlbtn', changelog: 'logbtn' };
