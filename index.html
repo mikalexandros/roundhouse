@@ -238,8 +238,18 @@ h1 { font: 900 clamp(64px, 10.5vw, 160px)/.78 var(--display); text-transform: up
 .panel { position: relative; width: min(560px, 100%); padding: 30px 34px 28px; background: #12110f; border-top: 4px solid var(--signal); box-shadow: 0 30px 80px rgba(0, 0, 0, .55); animation: rise .35s var(--ease) both; }
 .panel.wide { width: min(860px, 100%); }
 .panel h2, #pausetitle { font: 900 48px/.9 var(--display); text-transform: uppercase; letter-spacing: .01em; }
-.panel .x { position: absolute; top: 18px; right: 20px; font: 600 14px/1 var(--ui); letter-spacing: .18em; text-transform: uppercase; color: var(--dim); }
-.panel .x:hover { color: var(--paper); }
+/* Close: a hand-cut red block with a fat white cross, pinned over the panel's corner. The face sinks into its side when pressed. */
+.panel .x { position: absolute; z-index: 1; top: -17px; right: -13px; width: 46px; height: 46px; padding: 0; transition: transform .18s var(--ease); }
+.panel .x svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 5px 7px rgba(0, 0, 0, .5)); }
+.panel .x .side { fill: #8e1a0c; }
+.panel .x .face { fill: var(--signal); transition: fill .15s; }
+.panel .x .edge { fill: none; stroke: #ff8a6b; stroke-width: 1.5; }
+.panel .x .cross { fill: #fff; }
+.panel .x .top { transition: transform .1s; }
+.panel .x:hover { transform: rotate(-4deg) scale(1.06); }
+.panel .x:hover .face { fill: #ff5f40; }
+.panel .x:active .top { transform: translateY(4px); }
+html.touchui .panel .x { width: 52px; height: 52px; }
 .panel .seg, .panel .pick { margin-top: 20px; }
 .pick { display: flex; align-items: center; gap: 12px; }
 .pick > span { width: 128px; flex: none; font: 600 13px/1 var(--ui); letter-spacing: .2em; text-transform: uppercase; color: var(--dim); }
@@ -423,7 +433,7 @@ html.touchui #code, html.touchui #join { min-height: 44px; }
 #logbtn:hover { color: var(--paper); box-shadow: inset 0 0 0 1px var(--amber); }
 #logbtn.new::after { content: ""; position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--signal); }
 .panel.log { width: min(600px, 100%); padding: 24px 0 14px 28px; display: flex; flex-direction: column; }
-.panel.log h2 { font-size: 36px; padding-right: 100px; }
+.panel.log h2 { font-size: 36px; padding-right: 60px; }
 .log .sub { margin-top: 6px; font: 600 12px/1 var(--ui); letter-spacing: .22em; text-transform: uppercase; color: var(--dim); }
 .log .sub b { color: var(--amber); font-weight: 700; }
 /* The list: the same height as before, wider rows, a slim scrollbar in the game's colours, and a soft fade
@@ -458,7 +468,7 @@ html.touchui .bar kbd, html.touchui #pause kbd { display: none; }
 html.touchui .mode em { max-height: 2em; opacity: 1; margin-top: 4px; }
 html.touchui .mode:hover, html.touchui .mode:focus-visible { transform: none; }
 html.touchui .modes:hover .mode:not(:hover) { opacity: 1; }
-html.touchui .seg button, html.touchui .bar button, html.touchui .back, html.touchui .panel .x { min-height: 44px; display: inline-flex; align-items: center; }
+html.touchui .seg button, html.touchui .bar button, html.touchui .back { min-height: 44px; display: inline-flex; align-items: center; }
 html.touchui .seg button::after { bottom: 6px; }
 html.touchui .btn { min-height: 48px; }
 html.touchui .pick input[type=range] { min-height: 44px; }
@@ -787,7 +797,7 @@ html.touchui .pick input[type=range] { min-height: 44px; }
 
 <div id="settings" class="screen sheet" hidden>
   <div class="panel" role="dialog" aria-label="Settings">
-    <button type="button" class="x" data-close>Close</button>
+    <button type="button" class="x" data-close aria-label="Close"><svg viewBox="0 0 46 46" aria-hidden="true"><path class="side" d="M2.5 14L43.5 11L44.5 42L4 45Z"/><g class="top"><path class="face" d="M2 4L43 1L44.5 37.5L4 40.5Z"/><path class="edge" d="M2.8 4.7L42.4 1.8"/><path class="cross" d="M16.5 9.5L23.5 15.7L30 9L35.5 14.5L29 21L35.3 27L29.5 32.5L23.3 26.5L16.7 33L11.2 27.3L17.7 20.9L11 15Z"/></g></svg></button>
     <h2>Settings</h2>
     <label class="pick"><span>Look speed</span><input type="range" class="look" min="0.05" max="2.5" step="0.05" value="1" aria-label="Look speed"></label>
     <label class="pick"><span>Scope speed</span><input type="range" class="lookthumb" min="0.05" max="2.5" step="0.01" value="1" aria-label="Scope speed: look speed with a gamepad stick or the touch screen"></label>
@@ -800,7 +810,7 @@ html.touchui .pick input[type=range] { min-height: 44px; }
 
 <div id="changelog" class="screen sheet" hidden>
   <div class="panel log" role="dialog" aria-label="Updates">
-    <button type="button" class="x" data-close>Close</button>
+    <button type="button" class="x" data-close aria-label="Close"><svg viewBox="0 0 46 46" aria-hidden="true"><path class="side" d="M2.5 14L43.5 11L44.5 42L4 45Z"/><g class="top"><path class="face" d="M2 4L43 1L44.5 37.5L4 40.5Z"/><path class="edge" d="M2.8 4.7L42.4 1.8"/><path class="cross" d="M16.5 9.5L23.5 15.7L30 9L35.5 14.5L29 21L35.3 27L29.5 32.5L23.3 26.5L16.7 33L11.2 27.3L17.7 20.9L11 15Z"/></g></svg></button>
     <h2>Updates</h2>
     <p class="sub" id="logsub"></p>
     <ol id="loglist"></ol>
@@ -809,7 +819,7 @@ html.touchui .pick input[type=range] { min-height: 44px; }
 
 <div id="controls" class="screen sheet" hidden>
   <div class="panel wide" role="dialog" aria-label="Controls">
-    <button type="button" class="x" data-close>Close</button>
+    <button type="button" class="x" data-close aria-label="Close"><svg viewBox="0 0 46 46" aria-hidden="true"><path class="side" d="M2.5 14L43.5 11L44.5 42L4 45Z"/><g class="top"><path class="face" d="M2 4L43 1L44.5 37.5L4 40.5Z"/><path class="edge" d="M2.8 4.7L42.4 1.8"/><path class="cross" d="M16.5 9.5L23.5 15.7L30 9L35.5 14.5L29 21L35.3 27L29.5 32.5L23.3 26.5L16.7 33L11.2 27.3L17.7 20.9L11 15Z"/></g></svg></button>
     <h2>Controls</h2>
     <div class="keys">
       <section class="touchkeys span">
@@ -63239,31 +63249,32 @@ html.touchui .pane .slots div b { top: 9px; }
 
   // Versions: a big update moves the first number, a feature the second, a fix the third.
   // Each entry: version, a short title, then a few very short lines. Newest first.
+  // One fact a line, about ten words at most, no filler. The full rules are in CLAUDE.md.
   RH.CHANGELOG = [
-    ['6.7', 'The minigun', ['New: the minigun (rare). Twenty rounds a second, once its barrels are up to speed', 'Hold the trigger or the sights to wind it up. Keep the sights up and it fires the moment you want it to. You walk slower while it turns, and everybody hears it', 'Two makes: the Turntable, an electric yard tool in signal yellow with lamps that fill as it winds up, and the Calliope, a brass steam organ with a flywheel, a gauge and a governor', 'The belt runs, the box comes off with a reload, and the muzzles start to glow when you keep at it', 'The Army base has a little more choice in rare things']],
-    ['6.6.1', 'Just the map', ['Maps show their name only: no more line of text under it, in the room and while a map loads']],
-    ['6.6', 'A calmer online page', ['Online is two simple pages now: the open rooms, and the room you are in', 'Pick the map from pictures, in the room itself. You can still change it while people come in', 'Everybody in the room sees who is there, the map and the rules', 'New rules: kills to win, which guns lie about, and the level of the bots', 'Some rules belong to a map: vehicles on the Army base, burning drums at the Beach house', 'A full room counts down before it starts, so the host has time to change something', 'Hide your room from the list, for friends with the code']],
-    ['6.5', 'A better pause', ['The pause screen shows the score and the map, and has a button for everything you need: restart, settings, controls, sound, full screen and leave', 'Volume can be set right there', 'S opens the settings and C the controls while paused. A gamepad works on it too', 'Thumb look speed is now called scope speed']],
-    ['6.4', 'Shots that land', ['Aim about right and you hit. A shot that would just slip past somebody now finds the nearest part of them you can see, and a miss nearly always means there really was something in the way', 'Corners you could not see are gone: shots stop at what is drawn, not at an invisible box round it, and a hair of an edge no longer eats a bullet', 'The middle of your screen is where the shot goes, also while landing, crawling, dashing or being hit. The view no longer shakes off target', 'A shot leaves where you aimed at the moment of the click, and a click a touch too early still counts', 'Online: your spray goes where you saw it go, and what you saw is what gets hit', 'Guns stray less in your hands, least of all with the sights up. Headshots still have to be aimed', 'Gamepad and touch: no more pull towards one player. Turning slows near a target and follows it a little, so you can switch targets freely', 'A grey mark means: on target, but they cannot be hurt just now', 'New settings: look speed for thumbs, and while aiming']],
-    ['6.3', 'Jets that listen', ['Jets fly where you point, at once: small corrections no longer roll you over, turns are quicker and stop where you aim', 'The camera follows your mouse without delay and stays inside the hangar', 'Easier take-offs, landings and pulling out of a dive. Let go of the power in the air and the air brake comes out', 'Your own jet flies much smoother in online games', 'The Red Comet is lighter to draw, and one slow computer no longer puts the whole online match in slow motion', 'Bots fly round the statue']],
-    ['6.2', 'Loot that thinks', ['Every match picks its own arsenal: ten to fourteen things that go together, and other ones than last time', 'Now and then something turns up that is not in it', 'Guns no longer stay on fixed spots. Used up on both sides, they move on to somewhere else', 'They lie where they make sense: rifles at a long view, shotguns in tight corners, plain guns near where you come in, the strong ones where it is dangerous', 'New guns come quicker when the map is empty or full of players, and what nobody wants moves on', 'Both sides always get the same, at the same moment', 'The burst rifle no longer looks cut open when you aim it']],
-    ['6.1', 'Three new guns & a calmer Plumb', ['New: the revolver (common). Six heavy shots, three to the body, and every one shoves you back the way you came. Shoot the floor in a jump to go higher', 'New: the burst rifle (uncommon). One click, three rounds', 'New: the crossbow (uncommon). One quiet bolt that falls a little on the way: a head is enough, and no map shows who shot. Bolts stay in the wall', 'Each comes in two makes that look different and play the same', 'Plumb has a new look: plain pale stone, an evening sky, one line of light to say which way is down, fewer walls and guns in the way', 'Fix: the lifts on Plumb. Step in from any side and you are carried up in the middle, turned over once and set down. No more bouncing or flipping at the edge', 'Bots find their way back down']],
-    ['6.0', 'New fighters & a much faster game', ['All three fighters modelled again from nothing: new faces, hands, boots and clothes with real folds, seams, straps and buckles. The same outfits as before', 'New walk, run, sidestep, crouch and crawl: feet stay where they are put down and knees bend like knees', 'Your own hands and sleeves are now the real ones of your fighter, and they really hold the gun. While swimming the hand opens', 'The game draws far less for the same picture, so it runs a lot smoother, most of all on the Army base', 'Maps load faster, and going back to a map you already played is much quicker', 'Online: far lighter for the host when bots play along, and a slow computer is no longer thrown out of a room for a short freeze']],
-    ['5.7', 'The Leader learns new tricks & the lightning cloud', ['The Leader: eight new attacks. He throws his medals, claps up a blast, leaps at you, calls in an air raid, tosses you across the base, charges, draws his sabre and fires quick shots from his eyes', 'He also reacts to what happens around him, and has 11 new gestures between attacks', 'His whole body moves better: hips, shoulders, wrists, breathing and weight', 'New: the lightning cloud. Two strikes, one every 10 seconds (G, d-pad up or Storm). It hits a random player for 45 to 75% of the health they have left. One time in ten that is you', 'New rarities: grey, green, blue, purple, gold and red. The rarer, the less often you find it. Round pad: gun. Hexagon: power-up. Cross: health', 'Every item has its own emblem on its pad, and now hovers and turns exactly over the middle of it', 'The Spring Boots are now one big purple sneaker with new feathered wings. They work the same']],
-    ['5.6', 'The Beerput & twelve new guns', ['New: the Beerput. One launcher in three is a filthy one: it covers 26% of your screen with every hit, on top of what is already there. It runs off 4 seconds after the last hit', 'It has three shots, one every 2.5 seconds. Hit all three and you get a fourth', 'Sidearm, SMG, shotgun, assault rifle, rifle and launcher rebuilt: the same guns, far better made', 'Each of those six also comes in a second make. It looks different and shoots exactly the same']],
-    ['5.5', 'Burning drums & the unicorn tank', ['Some oil drums burn. Stay close and every second there is a 25% chance that it blows up', 'New: the unicorn tank. About one tank in three arrives with a rainbow mane and a horn that fires confetti, a little weaker than the real thing', 'Bomb, air-to-air missile and ballistic missile rebuilt', 'Skeleton Gun: a real skull', 'Yaraskyeet: same gun, same wolf, far more depth', 'Stay Connected: the text on the gun is gone']],
-    ['5.4', 'New map: Plumb', ['Two plates of black stone between two storms, one over the other, and no outer wall: you can fall off', 'The boss is gravity. It drops you, leans on the whole map, turns it over and at last splits it down the middle', 'Aqua is down, crimson is up. When the bob on its line moves, it is about to happen', 'Both plates are a full map with guns of their own', 'Two shafts of rain work against the pull, and the loose walls fall when you do', 'Gravity on/off switch', 'Fix: Booget balls and Skeleton Gun shots show again']],
-    ['5.3', 'Cinema: every room redone', ['Every room of the Cinema gone over: nothing floats, pokes through walls or lies in the way', 'New: upright piano, model of the Majestic, wall lamps, film posters, sweets counter, party tables, coffins and more', 'Real lamps in the back rooms, and far less to draw, so it runs lighter', 'The big screen now rips open: light through the splits, the cloth peels back in torn strips round the ferry', 'Skeleton Gun and Booget Bomb: no more lag when you tap or hold']],
-    ['5.2', 'Die Groene', ['New gun: Die Groene. A hit melts you into a small green goo that can only slide, very slowly', 'Shoot the goo and it spreads: the lumps burn everyone they touch', 'When time is up the lumps crawl home and the goo stands up as a person again']],
-    ['5.1', 'Smooth online, real swimming', ['Online guests: no more skipping back, others and machines move smoothly', 'Driving and flying answer at once for guests', 'Swimmers really swim: arm strokes, kicking legs, treading water', 'Smile Dog: new run, leap and bite, and it swims', 'Updates list: every missing update added']],
-    ['5.0', 'The night ferry & the Red Comet', ['Cinema boss: the ferry in the film turns, comes at you and breaks through the screen', 'Then the water rises in four stages. Hold jump to swim, you have 9 s of air', 'A real 3D film on the big screen', 'New jet on the Army base: the Red Comet, faster, with its own red hangar and strip', 'Thunderclap (R in the Red Comet): a supersonic burst that sheds missiles and hits what you pass', 'Ferry on/off switch', 'Fix: wrecks no longer carry over into a rematch']],
-    ['4.3', 'Everything looks better', ['Crates, drums, wagons, machines and scenery rebuilt with planks, rivets, bolts and wear on all four maps', 'More detail on the guns, the drone, the medkit and the Spring Boots', 'Tyres, tins, cones, gas bottles and other clutter remade', 'New rings under pickups', 'Same sizes and cover as before']],
-    ['4.2.3', 'Cinema: stairs and street art', ['The stairs can really be climbed now', 'Graffiti, posters, litter and more on the walls', 'A shotgun, an SMG and a rifle out in the open on the Army base']],
-    ['4.2.2', 'Cinema: walls and carpets', ['Woven carpets, laid floorboards, moulded walls and ceiling beams']],
-    ['4.2.1', 'Cinema: new props', ['Chairs, arcades, projectors, piano, chandelier and counters rebuilt', 'New: radiators, wall clock, coin telephone, gumball machine']],
-    ['4.2', 'New map: Cinema', ['New map: the Majestic, an abandoned cinema, all indoors', 'Two screens, a balcony with a projection booth, a grand lobby and back rooms', 'Raked rows of seats to hide behind and jump over', 'The power comes and goes: lights, arcades and a film on the big screen', 'Pigeons scatter at gunfire, the chandelier swings, bullets hole the screens']],
-    ['4.1', 'New minimap, lighter online', ['Minimap rebuilt: square, closer, turns with you', 'Fighters show on it only nearby, or when they give themselves away', 'Online matches send a quarter of the data', 'Fighters and the Leader off screen cost nothing to draw', 'New loading stills that keep turning while the game loads', 'Wider, roomier updates list']],
-    ['4.0', 'Jetpack & sky loot', ['New: jetpack. Hold jump in the air, 30 s of fuel', 'Flyers show on the map, shots from the air hit 25% softer and stray more', 'Strong guns lie on roofs and wagons: reach them with Spring Boots or a jetpack', 'Threat switch only shows on its own map', 'Updates list (this)', 'Fix: no more beeping after a crash']],
+    ['6.7', 'Minigun', ['New: minigun (rare), 20 rounds a second', 'Hold fire or aim to wind it up', 'You walk slower while it spins', 'Two makes: Turntable and Calliope', 'More rare loot on the Army base']],
+    ['6.6.1', 'Map names', ['Maps show only their name']],
+    ['6.6', 'New online page', ['Two pages: open rooms and your room', 'Pick the map and rules inside the room', 'New rules: kills to win, guns, bot level, vehicles, burning drums', 'A full room counts down before the start', 'Code-only rooms for friends']],
+    ['6.5', 'New pause screen', ['Shows the score and the map', 'Restart, settings, controls, sound, full screen and leave', 'Volume slider', 'Works with a gamepad', 'Thumb look speed is now called scope speed']],
+    ['6.4', 'Better aim', ['Near misses now hit', 'Shots stop at what you see, not at invisible boxes', 'Shots go to the middle of your screen', 'Less spread on all guns', 'Online: what you saw is what you hit', 'Aim help no longer pulls you to one player', 'Grey mark: on target, but cannot be hurt now']],
+    ['6.3', 'Better jets', ['Jets fly where you point', 'Easier take-off and landing', 'Let go of the power to brake in the air', 'Smoother jets online', 'One slow computer no longer slows the match', 'Bots fly around the statue']],
+    ['6.2', 'New loot system', ['Every match has its own 10 to 14 items', 'Guns move to a new spot when used up', 'Rifles lie at long views, shotguns in corners', 'Empty maps refill faster', 'Both sides get the same loot', 'Fix: burst rifle looked cut open when aiming']],
+    ['6.1', 'Three new guns', ['New: revolver, six heavy shots that push you back', 'New: burst rifle, three rounds per click', 'New: crossbow, quiet and hidden on the map', 'Two makes of each', 'Plumb: new look, fewer walls', 'Fix: lifts on Plumb no longer bounce or flip you']],
+    ['6.0', 'New fighters, faster game', ['All three fighters rebuilt', 'New walk, run, crouch and crawl', 'Your own hands and sleeves hold the gun', 'Smoother on every map, most on the Army base', 'Maps load faster', 'Online: short freezes no longer kick you']],
+    ['5.7', 'Leader attacks, lightning cloud', ['Leader: 8 new attacks and 11 gestures', 'New: lightning cloud (G), two strikes on random players, sometimes you', 'New rarity colours: grey, green, blue, purple, gold, red', 'Pad shapes: round for guns, hexagon for power-ups, cross for health', 'Spring Boots: new look']],
+    ['5.6', 'Beerput, new gun models', ['New: Beerput, a launcher that dirties 26% of your screen per hit', 'Three shots; hit all three for a fourth', 'Six guns rebuilt', 'A second look for each of the six']],
+    ['5.5', 'Burning drums, unicorn tank', ['Burning drums can blow up when you stand close', 'New: unicorn tank, fires confetti', 'Bombs and missiles rebuilt', 'New look: Skeleton Gun and Yaraskyeet', 'Stay Connected: text removed']],
+    ['5.4', 'New map: Plumb', ['Two plates between two storms; you can fall off', 'Gravity is the boss: it drops, flips and splits the map', 'Aqua is down, crimson is up', 'The bob moves before gravity does', 'Gravity on/off switch', 'Fix: Booget balls and Skeleton Gun shots show again']],
+    ['5.3', 'Cinema rooms', ['Every room cleaned up', 'New props: piano, posters, sweets counter, coffins', 'The ferry rips the screen open', 'Runs faster', 'Fix: Skeleton Gun and Booget Bomb lag']],
+    ['5.2', 'Die Groene', ['New: Die Groene, melts you into slow green goo', 'Shoot the goo and it splits into burning lumps', 'After a while the goo stands up again']],
+    ['5.1', 'Smooth online, swimming', ['Online: smoother movement for guests', 'Online: driving and flying respond at once', 'New swimming animations', 'Smile Dog: new moves, and it swims']],
+    ['5.0', 'Night ferry, Red Comet', ['New Cinema boss: a ferry breaks through the screen', 'The water rises; hold jump to swim, 9 s of air', 'New jet: Red Comet, with Thunderclap (R)', 'Ferry on/off switch', 'Fix: wrecks stayed after a rematch']],
+    ['4.3', 'New props', ['Crates, wagons, machines and scenery rebuilt', 'More detail on guns, drone, medkit and Spring Boots', 'New rings under pickups', 'Same cover as before']],
+    ['4.2.3', 'Cinema stairs', ['Fix: you can climb the stairs', 'Graffiti and posters on the walls', 'Shotgun, SMG and rifle in the open on the Army base']],
+    ['4.2.2', 'Cinema walls and floors', ['New carpets, floorboards, walls and ceiling beams']],
+    ['4.2.1', 'Cinema props', ['Chairs, arcades, projectors, piano and counters rebuilt', 'New: radiators, clock, telephone, gumball machine']],
+    ['4.2', 'New map: Cinema', ['An abandoned cinema, all indoors', 'Two screens, balcony, lobby and back rooms', 'Hide behind the seats or jump over them', 'The power comes and goes']],
+    ['4.1', 'New minimap', ['Square, closer, turns with you', 'Shows fighters nearby or when they give themselves away', 'Online uses a quarter of the data', 'New loading screens']],
+    ['4.0', 'Jetpack', ['New: jetpack, hold jump in the air, 30 s of fuel', 'Shots from the air hit 25% softer', 'Strong guns on roofs and wagons', 'Updates list', 'Fix: beeping after a crash']],
     ['3.11', 'Balance, dash, Leader wave 4', ['SMG stronger, one-shot guns softer', 'Smoother dash', 'Leader: real leap, 4th wave with quake and fissure', 'Bots in online rooms', 'Leader and Yard on/off', 'Yaraskyeet: launch yourself, throw the Leader', 'Fix: jet sound after a crash']],
     ['3.10', 'Spring Boots', ['New: Spring Boots, one air jump', '5% less damage on all guns', 'Shots stop at walls', 'Higher jump']],
     ['3.9.1', 'Air aim, loading', ['Aim help for jets and drones', 'Loading screens instead of black']],
@@ -64954,7 +64965,7 @@ html.touchui .pane .slots div b { top: 9px; }
     // Updates: the version in the corner, and the list behind it. A dot marks a version not yet opened.
     $('version').textContent = RH.VERSION;
     $('loglist').innerHTML = RH.CHANGELOG.map(([v, title, items]) => `<li><b>v${v}</b><span>${title}</span><ul>${items.map((t) => `<li>${t}</li>`).join('')}</ul></li>`).join('');
-    $('logsub').innerHTML = `Now on <b>${RH.VERSION}</b> · ${RH.CHANGELOG.length} releases`;
+    $('logsub').innerHTML = `Version <b>${RH.CHANGELOG[0][0]}</b> - Update <b>${RH.CHANGELOG.length}</b>`;
     if (store.get('seen') !== RH.VERSION) $('logbtn').classList.add('new');
     $('logbtn').addEventListener('click', () => { openSheet('changelog'); store.set('seen', RH.VERSION); $('logbtn').classList.remove('new'); });
     const SHEET_BTN = { settings: 'setbtn', controls: 'ctlbtn', changelog: 'logbtn' };
