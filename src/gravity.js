@@ -162,7 +162,13 @@
     return { z: c.up ? D * k : D * (1 - k), up: c.up, moving: k < 1, t: c.t };
   }
 
-  RH.gravity = { LIFT, STARTS, STAGES, FULL, NAMES, DROP, LEAN, TURN, SPLIT, BOB, heat, stage, state, upAt, hand, bob, looseAt, turns };
+  // How much of its length the bob's point shows when its middle is at z: the upper one (side 1) or the lower (-1). The one
+  // that says which way is down is long, both are in the split (src/plumb.js draws it so, src/sim.js stops shots with it).
+  function bobPoint(z, split, side) {
+    const e = smooth((z - BOB.low) / (BOB.high - BOB.low));
+    return 0.42 + 0.58 * (split ? 1 : side > 0 ? e : 1 - e);
+  }
+  RH.gravity = { LIFT, STARTS, STAGES, FULL, NAMES, DROP, LEAN, TURN, SPLIT, BOB, heat, stage, state, upAt, hand, bob, looseAt, turns, bobPoint };
   // Not for a place where the floor comes and goes: a dog at heel cannot follow you on to a ceiling.
   RH.PLUMB_BAN = ['smile'];
 

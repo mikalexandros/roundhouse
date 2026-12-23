@@ -675,7 +675,7 @@
       const R = this.bobRoot;
       R.position.set(b.x * M, y, b.y * M);
       const e = smooth(q), split = s.split ? 1 : 0;
-      this.tips[0].scale.y = 0.42 + 0.58 * (split ? 1 : e); this.tips[1].scale.y = 0.42 + 0.58 * (split ? 1 : 1 - e);
+      this.tips[0].scale.y = g.bobPoint(b.z, split, 1); this.tips[1].scale.y = g.bobPoint(b.z, split, -1);
       R.rotation.y = s.split ? -s.split.a : 0;
       // The line leans with it, from where it is made fast far above (or below).
       const top = split || e < 0.5, bot = split || e >= 0.5;

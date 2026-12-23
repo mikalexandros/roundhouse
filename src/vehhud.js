@@ -62,7 +62,7 @@
         } else if (e.type === 'vhit' && e.id === pane.id) {
           pane.hot = 0.12;
           pane.markKind = 'hit'; pane.markDur = pane.markT = 0.2;
-          pane.mark.classList.remove('head', 'kill');
+          pane.mark.classList.remove('head', 'kill', 'ward');
         } else if (e.type === 'vdamage' && e.id === pane.id) {
           pane.hurt = Math.min(1, pane.hurt + e.dmg / 400);
           pane.vs.jolt = Math.min(1, (pane.vs.jolt || 0) + e.dmg / 300);

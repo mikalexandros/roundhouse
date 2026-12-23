@@ -71,14 +71,14 @@ The view leans into a sideways dash and widens most going forward; the gun trail
 Under something low you only get up as far as fits. The eye, the shots and the hitboxes all follow the body down.
 Every change is animated and varies: a crouch is a low squat or down on one knee, getting down to the floor goes
 hand first, via both knees or as a quick drop, getting up is a push-up or knees first; lying flat one leg is often
-drawn up, and crawling the legs and shoulders work in turn. In first person the view sinks and settles, nods towards
-the floor and rolls as you go down, and rocks from shoulder to shoulder as you crawl.
+drawn up, and crawling the legs and shoulders work in turn. In first person the view sinks, settles and
+rolls as you go down, and rocks from shoulder to shoulder as you crawl.
 
 **Phones and tablets** get on-screen controls (play sideways): hold and drag on the left to move (a stick opens under your thumb),
 drag on the right to look (or drag from **Fire** to fire and look together), **Aim** toggles the sights, and **Jump**,
 **Dash**, **Reload**, **Switch**, **Use** and **Duck** (crouch / lie down) sit under the right thumb (**Storm** joins them while you carry a lightning cloud). The buttons rename themselves in tanks, jets and drones.
 Tap either gun slot in the read-out to switch to it. Buttons are at least 48 px, with a little extra hit area and clear gaps; phones
-that can vibrate buzz briefly when you are hit, hit someone, kill or die. Pinch and double-tap zoom are off. The **II** button pauses. Touch aiming gets the same gentle aim help as a gamepad stick. Turned upright, a phone shows a
+that can vibrate buzz briefly when you are hit, hit someone, kill or die. Pinch and double-tap zoom are off. The **II** button pauses. Touch aiming gets the same help as a gamepad stick (see *Aiming*). Turned upright, a phone shows a
 "turn your phone" card and a solo match waits.
 
 ## Weapons and loot
@@ -258,6 +258,25 @@ server to introduce the browsers. The host runs the match and every guest connec
 the menu announces itself, a host also announces its room code, and an entry disappears as soon as its browser
 leaves. Nothing is stored in a database, and nothing runs on a server of our own. Some strict networks
 (certain office or school networks) can block the direct connection.
+
+## Aiming
+
+Aim about right and you hit; a miss should mean that something was in the way. The view is the player's: nothing ever turns it
+for them, and what is in the middle of the screen is what a shot goes to. The help sits between the trigger and the barrel
+(`src/aim.js`), for people only. Bots shoot exactly as they did.
+
+- **Near misses.** A shot within 8 units of a body's skin (12 with a stick or a thumb, less up close) goes into the nearest part
+  of it that can be seen. Slow rounds are sent to where the target will be, drop included. A head has to be aimed at: a
+  bent shot counts for the body. Rockets, throws and the Howl get no help, nor does anyone who is dazzled.
+- **Corners.** A shot may graze up to 3 units of an edge. What it meets is cut from what is drawn: `src/fits.js`, made by
+  `node tools/fit.js` (run it after changing a layout or the look of a wagon, palm or tower). Feet still meet the simple boxes.
+- **What you saw counts.** The shot leaves from where you stood when you saw it, at the angle of the click itself, and quick
+  rounds are judged by where the target was on your screen, online too.
+- **Stray** is smaller for people than for bots, never outside the crosshair's gap, and hardly grows by running with the
+  sights up. A thin ring round the dot shows it when it is large.
+- **Stick and touch.** Near a target your turning slows down and follows it part of the way. With both still, nothing moves.
+
+`node tools/aim-test.js` checks it, and says when the shapes are out of date.
 
 ## The roundhouse wakes up
 

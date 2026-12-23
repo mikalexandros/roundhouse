@@ -12,7 +12,7 @@
 //   away: how far a walk from each spawn, in the order of arena.spawns, in tens
 'use strict';
 const fs = require('fs'), path = require('path');
-for (const f of ['geom', 'skeleton', 'arena', 'rarity', 'rotation', 'sim', 'hazards', 'vehicles', 'nav', 'leader', 'tide', 'gravity', 'smile', 'groene', 'drums', 'drek', 'storm']) require(`../src/${f}.js`);
+for (const f of ['geom', 'skeleton', 'arena', 'rarity', 'rotation', 'fits', 'sim', 'aim', 'hazards', 'vehicles', 'nav', 'leader', 'tide', 'gravity', 'smile', 'groene', 'drums', 'drek', 'storm']) require(`../src/${f}.js`);
 const RH = globalThis.RH;
 
 // How many places a side gets (on each plate, for Plumb), how far apart, how far sight counts, and what to stay clear of.
