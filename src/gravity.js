@@ -162,7 +162,13 @@
     return { z: c.up ? D * k : D * (1 - k), up: c.up, moving: k < 1, t: c.t };
   }
 
-  RH.gravity = { LIFT, STARTS, STAGES, FULL, NAMES, DROP, LEAN, TURN, SPLIT, BOB, heat, stage, state, upAt, hand, bob, looseAt, turns };
+  // How much of its length the bob's point shows when its middle is at z: the upper one (side 1) or the lower (-1). The one
+  // that says which way is down is long, both are in the split (src/plumb.js draws it so, src/sim.js stops shots with it).
+  function bobPoint(z, split, side) {
+    const e = smooth((z - BOB.low) / (BOB.high - BOB.low));
+    return 0.42 + 0.58 * (split ? 1 : side > 0 ? e : 1 - e);
+  }
+  RH.gravity = { LIFT, STARTS, STAGES, FULL, NAMES, DROP, LEAN, TURN, SPLIT, BOB, heat, stage, state, upAt, hand, bob, looseAt, turns, bobPoint };
   // Not for a place where the floor comes and goes: a dog at heel cannot follow you on to a ceiling.
   RH.PLUMB_BAN = ['smile'];
 
@@ -223,15 +229,9 @@
 
   // The high loot: laid out by hand, both copies.
   P.plumbSky = function () {
-    const G = this.plumb;
-    for (let i = 0; i < G.sky.length; i += 2) {
-      const item = this.skyItem(), a = this.pickups.length;
-      for (const q of [G.sky[i], G.sky[i + 1]]) {
-        this.pickups.push({ id: this.nextPickupId++, x: q.x, y: q.y, z: q.z, up: q.up ? 1 : 0, sky: true, item, side: q.side, loot: false, center: false, active: true, timer: 0, wait: 0, dropped: false, ammo: null });
-      }
-      this.pickups[a].pair = this.pickups[a + 1].id;
-      this.pickups[a + 1].pair = this.pickups[a].id;
-    }
+    const S = this.plumb.sky, out = [];
+    for (let i = 0; i < S.length; i += 2) out.push([S[i], S[i + 1]]);
+    return out;
   };
 
   // ---- Which way, and how hard ------------------------------------------------------------------------

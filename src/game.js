@@ -5,6 +5,9 @@
   // Versions: a big update moves the first number, a feature the second, a fix the third.
   // Each entry: version, a short title, then a few very short lines. Newest first.
   RH.CHANGELOG = [
+    ['6.4', 'Shots that land', ['Aim about right and you hit. A shot that would just slip past somebody now finds the nearest part of them you can see, and a miss nearly always means there really was something in the way', 'Corners you could not see are gone: shots stop at what is drawn, not at an invisible box round it, and a hair of an edge no longer eats a bullet', 'The middle of your screen is where the shot goes, also while landing, crawling, dashing or being hit. The view no longer shakes off target', 'A shot leaves where you aimed at the moment of the click, and a click a touch too early still counts', 'Online: your spray goes where you saw it go, and what you saw is what gets hit', 'Guns stray less in your hands, least of all with the sights up. Headshots still have to be aimed', 'Gamepad and touch: no more pull towards one player. Turning slows near a target and follows it a little, so you can switch targets freely', 'A grey mark means: on target, but they cannot be hurt just now', 'New settings: look speed for thumbs, and while aiming']],
+    ['6.3', 'Jets that listen', ['Jets fly where you point, at once: small corrections no longer roll you over, turns are quicker and stop where you aim', 'The camera follows your mouse without delay and stays inside the hangar', 'Easier take-offs, landings and pulling out of a dive. Let go of the power in the air and the air brake comes out', 'Your own jet flies much smoother in online games', 'The Red Comet is lighter to draw, and one slow computer no longer puts the whole online match in slow motion', 'Bots fly round the statue']],
+    ['6.2', 'Loot that thinks', ['Every match picks its own arsenal: ten to fourteen things that go together, and other ones than last time', 'Now and then something turns up that is not in it', 'Guns no longer stay on fixed spots. Used up on both sides, they move on to somewhere else', 'They lie where they make sense: rifles at a long view, shotguns in tight corners, plain guns near where you come in, the strong ones where it is dangerous', 'New guns come quicker when the map is empty or full of players, and what nobody wants moves on', 'Both sides always get the same, at the same moment', 'The burst rifle no longer looks cut open when you aim it']],
     ['6.1', 'Three new guns & a calmer Plumb', ['New: the revolver (common). Six heavy shots, three to the body, and every one shoves you back the way you came. Shoot the floor in a jump to go higher', 'New: the burst rifle (uncommon). One click, three rounds', 'New: the crossbow (uncommon). One quiet bolt that falls a little on the way: a head is enough, and no map shows who shot. Bolts stay in the wall', 'Each comes in two makes that look different and play the same', 'Plumb has a new look: plain pale stone, an evening sky, one line of light to say which way is down, fewer walls and guns in the way', 'Fix: the lifts on Plumb. Step in from any side and you are carried up in the middle, turned over once and set down. No more bouncing or flipping at the edge', 'Bots find their way back down']],
     ['6.0', 'New fighters & a much faster game', ['All three fighters modelled again from nothing: new faces, hands, boots and clothes with real folds, seams, straps and buckles. The same outfits as before', 'New walk, run, sidestep, crouch and crawl: feet stay where they are put down and knees bend like knees', 'Your own hands and sleeves are now the real ones of your fighter, and they really hold the gun. While swimming the hand opens', 'The game draws far less for the same picture, so it runs a lot smoother, most of all on the Army base', 'Maps load faster, and going back to a map you already played is much quicker', 'Online: far lighter for the host when bots play along, and a slow computer is no longer thrown out of a room for a short freeze']],
     ['5.7', 'The Leader learns new tricks & the lightning cloud', ['The Leader: eight new attacks. He throws his medals, claps up a blast, leaps at you, calls in an air raid, tosses you across the base, charges, draws his sabre and fires quick shots from his eyes', 'He also reacts to what happens around him, and has 11 new gestures between attacks', 'His whole body moves better: hips, shoulders, wrists, breathing and weight', 'New: the lightning cloud. Two strikes, one every 10 seconds (G, d-pad up or Storm). It hits a random player for 45 to 75% of the health they have left. One time in ten that is you', 'New rarities: grey, green, blue, purple, gold and red. The rarer, the less often you find it. Round pad: gun. Hexagon: power-up. Cross: health', 'Every item has its own emblem on its pad, and now hovers and turns exactly over the middle of it', 'The Spring Boots are now one big purple sneaker with new feathered wings. They work the same']],
@@ -120,7 +123,11 @@
 
     let difficulty = store.get('difficulty', 'hard');
     if (!RH.SKILLS[difficulty]) difficulty = 'hard';
-    let look = RH.clamp(Number(store.get('look', '1')) || 1, 0.3, 2.5);
+    // Look speed: with the mouse, with a thumb (stick, screen; until set the same as the mouse), and how much of it
+    // is left with the sights up (on top of the zoom).
+    let look = RH.clamp(Number(store.get('look', '1')) || 1, 0.05, 2.5);
+    let lookThumb = RH.clamp(Number(store.get('lookthumb', String(look))) || 1, 0.05, 2.5);
+    let lookAds = RH.clamp(Number(store.get('lookads', '1')) || 1, 0.2, 1.5);
     sound.on = store.get('sound', 'on') === 'on';
 
     // Solo: how many bots (1 to 3) you face.
@@ -149,8 +156,9 @@
     // One flick of the wheel is one switch (src/wheel.js); it is fed to the sim as a single press.
     const wheel = RH.wheelGate();
     let wheelPending = false;
-    // What each player last touched: aim help is for sticks and keys, not the mouse.
-    const onPad = [false];
+    // What you look around with: a mouse, or a thumb (a stick, or the screen). The help with aiming goes by it
+    // (p.assist, src/aim.js). A mouse that moved within the last second has the say.
+    let thumb = false, mouseAt = -9999;
 
     // Online: 'host' runs the match as player 0 (the guests are seats 1 to 3, bots take over a seat
     // whose guest leaves); a 'guest' plays its seat and draws the host's reports.
@@ -165,14 +173,18 @@
     window.addEventListener('resize', resize);
 
     // cfg: online matches bring their roster, { names: [...every seat's name], seat: your own seat }.
+    let worn = null; // the arsenal of the last match played
     function newGame(next, cfg) {
+      if (game && mode !== 'attract' && !game.guest) worn = game.rotation.arsenal;
       mode = next;
       seed = (seed + 7919) >>> 0;
       cfg = cfg || {};
       const count = next === '1p' ? 1 + botCount : (next === 'host' || next === 'guest') && cfg.names ? RH.clamp(cfg.names.length, 2, 4) : 2;
       mySeat = next === 'guest' ? RH.clamp(cfg.seat | 0, 1, count - 1) : 0;
       const live = mode === 'attract' ? { leader: true, hazards: true, tide: true, gravity: true } : mode === 'guest' ? { leader: cfg.leader !== false, hazards: cfg.hazards !== false, tide: cfg.tide !== false, gravity: cfg.gravity !== false } : threats;
-      game = new RH.Game(arena, { seed, toWin: mode === 'attract' ? 99 : RH.toWinFor(count), count, sandbox: sandbox && mode === '1p', chars: cfg.chars, leader: live.leader, hazards: live.hazards, tide: live.tide, gravity: live.gravity });
+      game = new RH.Game(arena, { seed, toWin: mode === 'attract' ? 99 : RH.toWinFor(count), count, sandbox: sandbox && mode === '1p', chars: cfg.chars, leader: live.leader, hazards: live.hazards, tide: live.tide, gravity: live.gravity,
+        // What the last match had is less likely to be in this one.
+        before: worn });
       sandboxTag.hidden = !(sandbox && mode === '1p');
       game.guest = mode === 'guest';
       if (mode === 'attract') bots = [new RH.Bot(game, nav, 0, 'hard', seed + 1), new RH.Bot(game, nav, 1, 'hard', seed + 2)];
@@ -314,7 +326,6 @@
       if (touchAuto) { touchAuto = false; setTouch(false); }
       // Windows can lose the release of one Shift while the other is down.
       if (!e.shiftKey) { keys.delete('ShiftLeft'); keys.delete('ShiftRight'); }
-      onPad[0] = false;
       if (GAME_KEYS.has(e.code)) e.preventDefault();
       if (!e.repeat) tapped.add(e.code);
       keys.add(e.code);
@@ -343,7 +354,6 @@
       // Once raw updates have been seen they are the only source: the batched moves carry the same
       // motion again, and taking them in a frame with no raw update (the tail of a flick) doubled it.
       if (raw) { mouse.rx += x; mouse.ry += y; mouse.raw = true; mouse.rawSeen = true; } else if (!mouse.rawSeen) { mouse.dx += x; mouse.dy += y; }
-      if (x || y) onPad[0] = false;
     };
     window.addEventListener('mousemove', (e) => moveFrom(e, false));
     // A real mouse (touches never report as one) takes the screen back from the on-screen controls.
@@ -353,6 +363,7 @@
     const takeMouse = () => {
       const x = mouse.raw || mouse.rawSeen ? mouse.rx : mouse.dx, y = mouse.raw || mouse.rawSeen ? mouse.ry : mouse.dy;
       mouse.dx = mouse.dy = mouse.rx = mouse.ry = 0;
+      if (x || y) mouseAt = performance.now();
       mouse.raw = false;
       return [x, y];
     };
@@ -361,10 +372,13 @@
       if (screen !== 'play') return;
       window.focus();
       if (online()) sound.wake();
-      onPad[0] = false;
       const locked = document.pointerLockElement === canvas;
       if (!locked) { mouse.drag = true; lock(); }
-      if (e.button === 0) { mouse.down = mouse.tapped = true; mouse.presses = (mouse.presses || 0) + 1; }
+      if (e.button === 0) {
+        mouse.down = mouse.tapped = true; mouse.presses = (mouse.presses || 0) + 1;
+        // How far the mouse had come by then: the shot goes where the sights were at the click (see humanInput).
+        mouse.click = mouse.rawSeen ? [mouse.rx, mouse.ry] : [mouse.dx, mouse.dy];
+      }
       if (e.button === 2) mouse.ads = true;
     });
     window.addEventListener('wheel', (e) => {
@@ -388,31 +402,42 @@
     }
 
     // Any pad is yours.
-    function padFor() { return pads()[0]; }
+    // (One whose buttons the browser knows by name first; others may be anything, a wheel or a pedal.)
+    function padFor() { return pads().find((p) => p.mapping === 'standard') || pads()[0]; }
 
-    // Where the sights need to be to hit another player, if one can be seen: of everyone in
-    // sight, the one the sights are already closest to.
-    function target(id) {
-      const me = game.players[id];
-      if (!me.alive) return null;
-      let best = null, bestOff = Infinity;
-      for (const foe of game.players) {
-        if (foe.id === id || !foe.alive) continue;
-        const d = RH.hypot(foe.x - me.x, foe.y - me.y);
-        if (d > 1500 || d < 1) continue;
-        const eye = RH.eyeZ(me);
-        // Heights from the posed body, so a crouched or lying fighter is found where they are.
-        const hc = game.aimOffset(foe, 'chest')[2], hh = game.aimOffset(foe, 'head')[2];
-        const chest = [hc, hh, hc * 0.6].find((h) => game.clear3(me.x, me.y, eye, foe.x, foe.y, foe.z + h));
-        if (chest === undefined) continue;
-        const w = RH.WEAPONS[game.weaponOf(me)];
-        const t = w.speed ? d / w.speed : 0;
-        const x = foe.x + foe.vx * t * 0.7, y = foe.y + foe.vy * t * 0.7;
-        const yaw = Math.atan2(y - me.y, x - me.x), off = Math.abs(RH.wrapAngle(yaw - me.input.aim));
-        if (off < bestOff) { bestOff = off; best = { yaw, pitch: Math.atan2(foe.z + chest - 6 - eye, d), d }; }
+    // Help for a thumb (stick or screen; a mouse needs none). Near a foe that can be seen, its own turning slows
+    // down, and part of the way that foe moves across the view is followed. It never turns towards anybody: with the
+    // foe and the thumb still, nothing moves. Returns [how much slower, turn, tilt].
+    const held1 = { id: -1, yaw: 0, pitch: 0 };
+    function thumbHelp(me) {
+      const inp = me.input, eye = RH.eyeZ(me);
+      let best = null, bestAt = 1;
+      if (me.alive && !(me.blind > 0.3) && !(RH.mucky && RH.mucky(me))) {
+        for (const foe of game.players) {
+          if (foe.id === me.id || !foe.alive || foe.invuln > 0 || foe.bone > 0 || foe.veh >= 0) continue;
+          const d = RH.hypot(foe.x - me.x, foe.y - me.y);
+          if (d > 1800 || d < 20) continue;
+          // Heights from the posed body, so a crouched or lying fighter is found where they are.
+          const hc = game.aimOffset(foe, 'chest')[2], hh = game.aimOffset(foe, 'head')[2], lo = Math.min(0, hh), hi = Math.max(0, hh);
+          const yaw = Math.atan2(foe.y - me.y, foe.x - me.x), z = eye + Math.tan(inp.pitch) * d - foe.z;
+          const gap = Math.max(0, RH.hypot(RH.wrapAngle(yaw - inp.aim) * d, z > hi ? z - hi : z < lo ? lo - z : 0) - 9);
+          const k = gap / (18 + d * 0.03), at = held1.id === foe.id ? k - 0.25 : k;
+          if (k >= 1 || at >= bestAt) continue;
+          if (![hc, hh].some((h) => game.clear3(me.x, me.y, eye, foe.x, foe.y, foe.z + h) && !game.veiled(me.x, me.y, eye, foe.x, foe.y, foe.z + h))) continue;
+          bestAt = at; best = { id: foe.id, yaw, pitch: Math.atan2(foe.z + hh * 0.7 - eye, d), w: 1 - k * k * (3 - 2 * k) };
+        }
       }
-      return best;
+      const same = best && held1.id === best.id, w = best ? best.w : 0;
+      const out = [1 - 0.4 * w, same ? RH.clamp(RH.wrapAngle(best.yaw - held1.yaw), -0.05, 0.05) * 0.5 * w : 0, same ? RH.clamp(best.pitch - held1.pitch, -0.05, 0.05) * 0.5 * w : 0];
+      if (best) { held1.id = best.id; held1.yaw = best.yaw; held1.pitch = best.pitch; } else held1.id = -1;
+      return out;
     }
+    // A stick as [sideways, down], the same in every direction: nothing near the middle, slow at first, all of it
+    // just before the rim.
+    const lookStick = (x, y) => {
+      const m = RH.hypot(x || 0, y || 0), n = RH.clamp((m - 0.16) / 0.82, 0, 1), k = m > 0 ? Math.pow(n, 1.8) / m : 0;
+      return [(x || 0) * k, (y || 0) * k];
+    };
 
     function humanInput(id, dt) {
       const p = game.players[id], inp = p.input;
@@ -421,7 +446,8 @@
       // Turning slows as the sights zoom in.
       // In a machine (src/vehicles.js) the look speed is the machine's; jets may look straight up.
       const inVeh = p.veh >= 0 && game.vehLookScale;
-      const fine = inVeh ? game.vehLookScale(p) : 1 + (RH.WEAPONS[game.weaponOf(p)].zoom - 1) * p.ads;
+      const fine = inVeh ? game.vehLookScale(p) : (1 + (RH.WEAPONS[game.weaponOf(p)].zoom - 1) * p.ads) * (1 + (lookAds - 1) * p.ads);
+      let ldx = 0, ldy = 0, clicked = false;
       const pmax = inVeh ? 1.5 : 1.25;
       // Standing on the underside (src/gravity.js) you see the world turned over: left and right, up and down swap.
       const over = p.inv ? -1 : 1;
@@ -433,7 +459,7 @@
         // hold: let go for one step so every click is its own pull (semi-automatic guns need it).
         if (mouse.presses > 0) {
           if (p.fireHeld) fire = false;
-          else { fire = true; mouse.presses = 0; }
+          else { fire = true; mouse.presses = 0; clicked = true; }
         }
         jump = held('Space');
         dash = held('ShiftLeft');
@@ -454,11 +480,15 @@
         }
         // Same scale both ways, so a circle drawn with the mouse is a circle on screen.
         const [mdx, mdy] = takeMouse();
-        inp.aim = RH.wrapAngle(inp.aim + over * mdx * MOUSE_RAD * look * fine);
-        inp.pitch = RH.clamp(inp.pitch - over * mdy * MOUSE_RAD * look * fine, -pmax, pmax);
+        const k = over * MOUSE_RAD * look * fine;
+        if (mouse.click) {
+          mouse.at = [inp.aim + mouse.click[0] * k, RH.clamp(inp.pitch - mouse.click[1] * k, -pmax, pmax)];
+          mouse.click = null;
+        }
+        inp.aim = RH.wrapAngle(inp.aim + mdx * k);
+        inp.pitch = RH.clamp(inp.pitch - mdy * k, -pmax, pmax);
       }
 
-      let stickAim = false;
       if (touch.enabled) {
         // Which machine is under the buttons, and the sights drop with the gun in hand or the fighter.
         const veh = p.veh >= 0 && game.vehicles ? game.vehicles[p.veh] : null;
@@ -479,24 +509,17 @@
         stance = stance || touch.held('stance');
         touch.show('storm', p.alive && p.storm > 0, p.stormCd > 0);
         storm = storm || touch.held('storm');
-        const [ldx, ldy] = touch.take();
-        if (ldx || ldy) {
-          stickAim = true;
-          inp.aim = RH.wrapAngle(inp.aim + over * ldx * TOUCH_RAD * look * fine);
-          inp.pitch = RH.clamp(inp.pitch - over * ldy * TOUCH_RAD * look * fine, -pmax, pmax);
-        }
+        [ldx, ldy] = touch.take();
+        ldx *= TOUCH_RAD; ldy *= TOUCH_RAD;
+        if (performance.now() - mouseAt > 1000) thumb = true;
       }
       if (pad) {
         const curve = (v) => (Math.abs(v || 0) < 0.16 ? 0 : v);
-        const lx = curve(pad.axes[0]), ly = curve(pad.axes[1]), rx = curve(pad.axes[2]), ry = curve(pad.axes[3]);
+        const lx = curve(pad.axes[0]), ly = curve(pad.axes[1]), [rx, ry] = lookStick(pad.axes[2], pad.axes[3]);
         const b = (i) => !!(pad.buttons[i] && pad.buttons[i].pressed);
-        if (lx || ly || rx || ry || pad.buttons.some((x) => x.pressed)) onPad[0] = true;
         if (lx || ly) { side = lx; fwd = -ly; }
-        if (rx || ry) {
-          stickAim = true;
-          inp.aim = RH.wrapAngle(inp.aim + over * rx * Math.abs(rx) * 3.4 * look * fine * dt);
-          inp.pitch = RH.clamp(inp.pitch - over * ry * Math.abs(ry) * 2.3 * look * fine * dt, -pmax, pmax);
-        }
+        if ((rx || ry) && performance.now() - mouseAt > 1000) thumb = true;
+        ldx += rx * 3.6 * dt; ldy += ry * 2.6 * dt;
         fire = fire || b(7) || b(5);
         jump = jump || b(0);
         dash = dash || b(1) || b(4) || b(10);
@@ -512,19 +535,23 @@
 
       if (turn) inp.aim = RH.wrapAngle(inp.aim + over * turn * 2.9 * fine * dt);
 
-      // Sticks and keys get help holding the sights on a target.
-      const stick = !!pad && onPad[0];
-      const helped = stick || touch.enabled;
-      if (helped && p.alive && !inVeh) {
-        const t = target(id);
-        const off = t ? Math.abs(RH.wrapAngle(t.yaw - inp.aim)) : 9;
-        const cone = 0.16;
-        if (t && off < cone) {
-          const pull = (stickAim || fire ? 1.3 : 0.6) * dt;
-          inp.aim = RH.wrapAngle(inp.aim + RH.clamp(RH.wrapAngle(t.yaw - inp.aim), -pull, pull));
-          inp.pitch += RH.clamp(t.pitch - p.punchP * 0.7 - inp.pitch, -pull, pull);
-        }
-      }
+      if (performance.now() - mouseAt < 1000) thumb = false;
+      if (ldx || ldy || (thumb && fire)) {
+        const [slow, da, dq] = thumb && !inVeh ? thumbHelp(p) : [1, 0, 0], k = over * lookThumb * fine * slow;
+        inp.aim = RH.wrapAngle(inp.aim + ldx * k + da);
+        inp.pitch = RH.clamp(inp.pitch - ldy * k + dq, -pmax, pmax);
+      } else held1.id = -1;
+      p.assist = thumb ? 2 : 1;
+      inp.thumb = thumb;
+
+      // A shot goes where the sights were at the click, not where the rest of the frame took them.
+      inp.la = inp.lp = 0;
+      // (Lying down the sights stop sooner than the hand.)
+      const reach = (q) => (inVeh ? q : over * RH.pitchLimit(p, over * q));
+      if (clicked && mouse.at) { inp.la = RH.clamp(RH.wrapAngle(mouse.at[0] - inp.aim), -0.4, 0.4); inp.lp = RH.clamp(reach(mouse.at[1]) - reach(inp.pitch), -0.4, 0.4); }
+      if (clicked || !p.alive) mouse.at = null;
+      // A guest's shot also goes by the kick last drawn on its own screen: the host's is not the one it aimed with.
+      if (mode === 'guest' && p.alive && !inVeh) { inp.la += guest.kick[0]; inp.lp += guest.kick[1] * over; }
 
       const c = Math.cos(inp.aim), s = Math.sin(inp.aim);
       side *= over;
@@ -716,11 +743,11 @@
     function resetNet() {
       remote.by = {};
       Object.assign(guest, { match: 0, hist: [], seq: 0, ep: 0, first: 1, marks: [], packets: 0, sendT: 0, snaps: [], events: [], latest: null, ring: [], snapN: 0, err: [0, 0, 0],
-        off: null, late: 0.01, gap: 0.034, heard: 0, clock: null, delay: 0.08, view: null, seen: -1, pt: 0, lead: null, near: [], table: {}, tableA: null, drawn: {}, ease: {}, past: 0, fired: {} });
+        off: null, late: 0.01, gap: 0.034, heard: 0, clock: null, delay: 0.08, view: null, seen: -1, pt: 0, lead: null, near: [], table: {}, tableA: null, drawn: {}, ease: {}, past: 0, fired: {}, kick: [0, 0] });
       sendT = 0;
     }
     resetNet();
-    const quietInput = (inp) => Object.assign(inp, { mx: 0, my: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false, slot1: false, slot2: false, stance: false, storm: false });
+    const quietInput = (inp) => Object.assign(inp, { mx: 0, my: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false, slot1: false, slot2: false, stance: false, storm: false, la: 0, lp: 0, guest: false });
 
     // ---- host: a guest's fighter ----
     // Time a guest may use at once after a pause in its commands; a slower-filling reserve on top of that lets a
@@ -803,9 +830,11 @@
         taps |= c.b & ~r.bits;
         r.bits = c.b;
         inp.aim = c.a; inp.pitch = c.p; inp.mx = c.mx; inp.my = c.my;
+        inp.la = c.la; inp.lp = c.lp; inp.guest = true;
         RH.unpackButtons(c.b, inp);
+        p.assist = inp.thumb ? 2 : 1;
         // How late that guest saw the other fighters just then: its shots are judged there.
-        p.lag = c.v >= 0 ? RH.clamp(game.time - c.v, 0, 0.35) : 0;
+        p.lag = c.v >= 0 ? RH.clamp(game.time - c.v, 0, 0.45) : 0;
         game.stepPlayer(p, c.dt);
         if (game.over || !p.alive || noteSeat(p, r)) { moved = true; break; }
       }
@@ -829,7 +858,7 @@
         if (p.veh >= 0) RH.NET_BUTTONS.forEach((k, i) => { if (taps & (1 << i) && VEH_HELD[k]) p[VEH_HELD[k]] = false; });
       }
       // Far more than any connection should owe: give up on the oldest.
-      if (r.buf.size > 300) { const upto = Math.max(...r.buf.keys()) - 60; dropCommands(r, (c) => c.s > upto); }
+      if (r.buf.size > 400) { const upto = Math.max(...r.buf.keys()) - 60; dropCommands(r, (c) => c.s > upto); }
       return true;
     }
 
@@ -930,7 +959,7 @@
     // Commands go out about 60 times a second. Each message brings the new ones and those of the four before it
     // again, every third one all that the host has not confirmed (as many as fit a network packet): a lost message
     // costs nothing. If the line is full nothing goes out; the next message has it all.
-    const PACKET = 26;
+    const PACKET = 19;
     function guestSend(elapsed) {
       guest.sendT += elapsed;
       if (guest.sendT < 1 / 60 - 0.001) return;
@@ -951,7 +980,7 @@
       if (guest.packets % 3 === 0 && guest.lead !== null) {
         let owed = 0;
         for (const c of h) owed += c.dt;
-        if (owed > guest.lead + 0.1) for (let i = 0, n = Math.min(h.length - PACKET, PACKET * 10); i < n; i += PACKET) put(h.slice(i, Math.min(i + PACKET, n)));
+        if (owed > guest.lead + 0.1) for (let i = 0, n = Math.min(h.length - PACKET, PACKET * 14); i < n; i += PACKET) put(h.slice(i, Math.min(i + PACKET, n)));
       }
     }
 
@@ -1247,7 +1276,7 @@
         game.players[seat].sm = null;
         names[seat] = s.name;
         shown = '';
-        if (!game.over) { bots[seat] = new RH.Bot(game, nav, seat, difficulty, seed + 20 + seat); game.players[seat].lag = 0; }
+        if (!game.over) { bots[seat] = new RH.Bot(game, nav, seat, difficulty, seed + 20 + seat); const p = game.players[seat]; p.lag = 0; p.assist = 0; quietInput(p.input); }
         link.send({ t: 'left', seat, name: s.name }, true);
       }
       // Everyone else gone: back to the menu, unless the host filled seats with bots on purpose.
@@ -1320,10 +1349,13 @@
         events.push(...guest.events);
         guest.events.length = 0;
       } else if (running && real > 0) {
-        const steps = Math.max(1, Math.ceil(real / STEP - 0.05));
-        const dt = real / steps;
+        // Hosting, the match belongs to everyone: a host whose picture stutters still plays it at full speed
+        // (else a few heavy frames there are slow motion for all of them).
+        const run = mode === 'host' ? Math.min(0.15, elapsed) : real;
+        const steps = Math.max(1, Math.ceil(run / STEP - 0.05));
+        const dt = run / steps;
         // The part of a stall the match does not make up for has gone by at the guests: they may still use it.
-        if (elapsed > real) for (const id in remote.by) remote.by[id].credit = Math.min(CREDIT, remote.by[id].credit + elapsed - real);
+        if (elapsed > run) for (const id in remote.by) remote.by[id].credit = Math.min(CREDIT, remote.by[id].credit + elapsed - run);
         for (let i = 0; i < steps && !game.over; i++) {
           if (screen === 'play') humanInput(0, dt);
           else if (mode === 'host') quietInput(game.players[0].input);
@@ -1341,7 +1373,7 @@
       if (game.over && mode === 'attract') newGame('attract');
       if (mode === 'host' && link) {
         if (events.length) link.send({ t: 'ev', e: events }, true);
-        sendT += real;
+        sendT += Math.min(0.15, elapsed);
         if (sendT >= 1 / 30) { sendT = Math.min(sendT - 1 / 30, 1 / 30); hostSnapshot(); }
       }
       if (game.over && (screen === 'play' || (online() && screen === 'pause'))) {
@@ -1389,7 +1421,10 @@
       }
       for (const q of moved) { const p = q[0]; p.x = q[1]; p.y = q[2]; p.z = q[3]; p.walk = q[4]; p.stride = q[5]; }
       moved.length = 0;
-      if (mode === 'guest') guest.seen = guest.view === null ? -1 : guest.view;
+      if (mode === 'guest') {
+        guest.seen = guest.view === null ? -1 : guest.view;
+        guest.kick = [game.players[mySeat].punchY, game.players[mySeat].punchP];
+      }
       scoreboard();
       waveBar(real);
       if (screen === 'menu') onAir();
@@ -1585,7 +1620,7 @@
       return out;
     });
     const setLook = (v, from) => {
-      look = RH.clamp(Number(v) || 1, 0.3, 2.5);
+      look = RH.clamp(Number(v) || 1, 0.05, 2.5);
       for (const s of lookSliders) if (s !== from) s.value = look;
       for (const o of lookShown) o.textContent = look.toFixed(2);
     };
@@ -1596,6 +1631,19 @@
     // Slider fill: the amber part of the track follows the value.
     const fill = (el) => el.style.setProperty('--v', ((el.value - el.min) / (el.max - el.min)) * 100 + '%');
     for (const el of document.querySelectorAll('.pick input[type=range]')) { fill(el); el.addEventListener('input', () => fill(el)); }
+    // The thumbs' own look speed, and what is left of either with the sights up.
+    const thumbEls = Array.from(document.querySelectorAll('.lookthumb')), aimedEl = $('settings').querySelector('.lookads');
+    const thumbShown = thumbEls.map((el) => { const o = document.createElement('output'); o.style.cssText = 'flex:none;width:3.2em;text-align:right;font-variant-numeric:tabular-nums'; el.after(o); return o; });
+    const setThumb = (v) => {
+      lookThumb = RH.clamp(Number(v) || 1, 0.05, 2.5);
+      thumbEls.forEach((el, i) => { el.value = lookThumb; fill(el); thumbShown[i].textContent = lookThumb.toFixed(2); });
+    };
+    for (const el of thumbEls) el.addEventListener('input', () => { setThumb(el.value); store.set('lookthumb', String(lookThumb)); });
+    // (Until it is set, it goes with the other one.)
+    for (const el of lookSliders) el.addEventListener('input', () => { if (!store.get('lookthumb', '')) setThumb(look); });
+    setThumb(lookThumb);
+    aimedEl.value = lookAds; fill(aimedEl);
+    aimedEl.addEventListener('input', () => { lookAds = +aimedEl.value; store.set('lookads', String(lookAds)); });
     // Volume: the master gain (0.5 is the old fixed level), kept on as the audio context comes up.
     const vol = $('settings').querySelector('.vol'), fovEl = $('settings').querySelector('.fovset');
     let volume = RH.clamp(Number(store.get('vol', '80')), 0, 100);
@@ -1613,11 +1661,11 @@
     for (const b of document.querySelectorAll('[data-gfx]')) b.addEventListener('click', () => setGfx(b.dataset.gfx));
     setGfx(gfx);
     // The number beside the volume and field-of-view sliders.
-    for (const el of [vol, fovEl]) {
+    for (const el of [vol, fovEl, aimedEl]) {
       const o = document.createElement('output');
       o.style.cssText = 'flex:none;width:3.2em;text-align:right;font-variant-numeric:tabular-nums';
       el.after(o);
-      const show = () => { o.textContent = el.value + (el === fovEl ? '°' : ''); };
+      const show = () => { o.textContent = (el === aimedEl ? (+el.value).toFixed(2) : el.value) + (el === fovEl ? '°' : ''); };
       show(); el.addEventListener('input', show);
     }
     $('snd').textContent = sound.on ? 'Sound on' : 'Sound off';

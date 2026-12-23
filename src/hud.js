@@ -19,6 +19,7 @@
   const CSS = `
 .pane .mark { transform-origin: 0 0; }
 .pane .mark i { transition: none; }
+.pane .mark.ward i { background: #8d96a0; }
 .pane .mark.head i { background: #fff; width: 17px; height: 3px; left: -8.5px; }
 .pane .mark.head i:nth-child(1) { transform: rotate(45deg) translateX(-17px); }
 .pane .mark.head i:nth-child(2) { transform: rotate(135deg) translateX(-17px); }
@@ -30,6 +31,7 @@
 .pane .mark.kill i:nth-child(3) { transform: rotate(225deg) translateX(-14px); }
 .pane .mark.kill i:nth-child(4) { transform: rotate(315deg) translateX(-14px); }
 .pane .cross i { transition: background-color .12s; }
+.pane .cross.stray::before { content: ""; position: absolute; box-sizing: border-box; width: calc(var(--stray) * 2); height: calc(var(--stray) * 2); left: calc(var(--stray) * -1); top: calc(var(--stray) * -1); border: 1px solid rgba(246,240,218,.6); border-radius: 50%; }
 .pane .cross.hot i { background: #fff; }
 .pane .feed { zoom: var(--hs, 1); position: absolute; top: 232px; left: calc(12px + var(--ix, 0px)); display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
 .pane.narrow .feed, .pane.short .feed { top: 166px; }
@@ -445,7 +447,7 @@
                 pane.markKind = e.head ? 'head' : 'hit';
                 pane.markDur = pane.markT = e.head ? 0.32 : 0.2;
                 pane.mark.classList.toggle('head', !!e.head);
-                pane.mark.classList.remove('kill');
+                pane.mark.classList.remove('kill', 'ward');
               }
               pane.hot = 0.12;
               let n = pane.numbers[pane.numbers.length - 1];
@@ -459,6 +461,12 @@
               n.node.textContent = Math.round(n.total);
               n.node.className = n.head ? 'head' : '';
             }
+          } else if (e.type === 'ward') {
+            // On target, but nothing gets through just now (only just back, or a heap of bones).
+            if (e.from === pane.id && pane.markT <= 0) {
+              pane.markKind = 'ward'; pane.markDur = pane.markT = 0.2;
+              pane.mark.classList.remove('head', 'kill'); pane.mark.classList.add('ward');
+            }
           } else if (e.type === 'death') {
             const hazard = RH.HAZARD_NAMES && RH.HAZARD_NAMES[e.weapon];
             const weapon = e.weapon === 'blast' ? 'Blast' : e.weapon === 'kaahfloor' ? 'Karel · stepped on the letters' : e.weapon === 'groenvlek' ? 'Die Groene · touched the goo' : e.weapon === 'smile' || e.weapon === 'bleed' ? (e.weapon === 'bleed' ? 'Bled out · Smile Dog' : 'Smile Dog') : hazard || (RH.WEAPONS[e.weapon] ? RH.WEAPONS[e.weapon].name : String(e.weapon || ''));
@@ -466,7 +474,7 @@
             if (e.by === pane.id && !e.self) {
               pane.markKind = 'kill';
               pane.markDur = pane.markT = 0.55;
-              pane.mark.classList.remove('head');
+              pane.mark.classList.remove('head', 'ward');
               pane.mark.classList.add('kill');
             }
             // by is -1 when nobody scores: the death cost a point and no name goes with it.
@@ -625,7 +633,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
         const eye = view.eyes[pane.id];
         const reach = (pane.h / 2) / Math.tan((eye.camera.fov * Math.PI) / 360);
         // The gap eases towards the true spread and opens briefly with each shot.
-        const target = 4 + Math.tan(game.spreadOf(me)) * reach;
+        const stray = Math.tan(game.spreadOf(me)) * reach, target = 2 + stray;
         pane.gap = dt > 0 ? pane.gap + (target - pane.gap) * (1 - Math.exp(-dt * 16)) : target;
         pane.kick *= Math.exp(-dt * 11);
         const gap = Math.min(pane.h * 0.3, pane.gap + pane.kick * (pane.kickPx || 5) * (1 - me.ads * 0.6));
@@ -639,6 +647,9 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
         vary(pane.cross, '--tint', power ? '#ff3a2a' : charging ? '#c6ff4f' : '#f6f0da');
         pane.cross.classList.toggle('charging', reloading || charging || recharging);
         pane.cross.classList.toggle('ads', aiming);
+        // Sights up and still not sure (jumping, dazzled, a hot barrel, a shotgun): a thin ring as wide as it strays.
+        pane.cross.classList.toggle('stray', aiming && !power && stray > 6);
+        vary(pane.cross, '--stray', aiming ? (gap - 2).toFixed(0) + 'px' : '0px');
         pane.cross.classList.toggle('power', power);
         css(pane.scope, 'opacity', me.alive ? Math.min(1, (eye.scopeZ || 0) * 1.25).toFixed(3) : 0);
         pane.node.classList.toggle('scoped', eye.scoped && me.alive);

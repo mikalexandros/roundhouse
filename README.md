@@ -71,14 +71,14 @@ The view leans into a sideways dash and widens most going forward; the gun trail
 Under something low you only get up as far as fits. The eye, the shots and the hitboxes all follow the body down.
 Every change is animated and varies: a crouch is a low squat or down on one knee, getting down to the floor goes
 hand first, via both knees or as a quick drop, getting up is a push-up or knees first; lying flat one leg is often
-drawn up, and crawling the legs and shoulders work in turn. In first person the view sinks and settles, nods towards
-the floor and rolls as you go down, and rocks from shoulder to shoulder as you crawl.
+drawn up, and crawling the legs and shoulders work in turn. In first person the view sinks, settles and
+rolls as you go down, and rocks from shoulder to shoulder as you crawl.
 
 **Phones and tablets** get on-screen controls (play sideways): hold and drag on the left to move (a stick opens under your thumb),
 drag on the right to look (or drag from **Fire** to fire and look together), **Aim** toggles the sights, and **Jump**,
 **Dash**, **Reload**, **Switch**, **Use** and **Duck** (crouch / lie down) sit under the right thumb (**Storm** joins them while you carry a lightning cloud). The buttons rename themselves in tanks, jets and drones.
 Tap either gun slot in the read-out to switch to it. Buttons are at least 48 px, with a little extra hit area and clear gaps; phones
-that can vibrate buzz briefly when you are hit, hit someone, kill or die. Pinch and double-tap zoom are off. The **II** button pauses. Touch aiming gets the same gentle aim help as a gamepad stick. Turned upright, a phone shows a
+that can vibrate buzz briefly when you are hit, hit someone, kill or die. Pinch and double-tap zoom are off. The **II** button pauses. Touch aiming gets the same help as a gamepad stick (see *Aiming*). Turned upright, a phone shows a
 "turn your phone" card and a solo match waits.
 
 ## Weapons and loot
@@ -92,12 +92,12 @@ so pressed against a wall you hit the wall, and a rocket fired into it bursts on
 a body, the width of a Karel word and a blast's reach never carry round or through a wall. In the beach house the
 chairs, the toilet and basin and the twin-tub stop bullets and sight but not your feet.
 
-What lies on the weapon spots follows a loot rotation that runs in the background (there is no setting for it):
+What lies about, where and when follows a loot rotation that runs in the background (`src/rotation.js`; there is no setting for it):
 
 - How rare a thing is comes from one ladder (`src/rarity.js`), and everything else follows from it: how often it is drawn,
-  how long its spot stays empty, and its one colour on the pad, the name, the glow, the minimap and the HUD.
+  how long it takes to turn up, and its one colour on the pad, the name, the glow, the minimap and the HUD.
 
-  | Step | Colour | Share of draws | Back after | Guns | Power-ups |
+  | Step | Colour | Share of draws | There after | Guns | Power-ups |
   | --- | --- | --- | --- | --- | --- |
   | Common | grey | 32% | 10 s | SMG, shotgun, revolver (and the sidearm) | |
   | Uncommon | green | 27% | 13 s | AR, rifle, burst rifle, crossbow, Fles-Beng | |
@@ -110,16 +110,27 @@ What lies on the weapon spots follows a loot rotation that runs in the backgroun
   minimap uses the same shapes). In the middle of every pad lies the item's
   own emblem (`src/emblem.js`), drawn flat after its own model on a round medallion, all one size. Under each name is a row of pips, one per step, so the ladder also reads without colour;
   the pads get richer on the way up, and from epic a low curtain of light stands on them.
-- Every match draws its own roster: everything common and uncommon, plus three of the rare things, three or four of the
-  epic ones and two or three of the legendary ones. What is left out stays home that match.
-- A spot and its copy on the other side of the map always hold the same thing, so neither side is better off.
-- Matches are short, so the opening layout counts most: at least one spot starts epic or better and one more at least
-  rare, and spots try not to start with the same gun.
-- A spot keeps its gun for one or two refills, then the gun moves on and the spot draws something else.
-- Draws are kept fair: everything on a step comes round once before any repeats, spots try not to double up,
-  and only a few spots may hold something epic or better at once. Refills still come at uneven times and some spots start empty.
+- **What: the arsenal.** Every match picks its own ten to fourteen things out of the twenty and lives off those. The pick is
+  balanced: always a plain gun for close by, for the middle distance and for far, a way up when there is loot on the
+  roofs, a launcher where there are tanks. What was in the last match is less likely to be in the next.
+- **Strays.** Every draw has a small chance of something from outside the arsenal. The chance grows until one turns up,
+  so most matches see one to three, and never two at once.
+- **Where: the places.** Each map has about twice as many places as there are things lying about. `node tools/survey.js`
+  walks the maps, finds them and measures each one (how far you can see, how far it is from every spawn, how near it is
+  for one side as for the other, how many people pass) and writes `src/places.js`. A rifle goes to a long view, a shotgun
+  to a tight corner; plain guns lie where people come in, strong ones where it is dangerous. After one or two takes a
+  side a thing is used up and something else turns up elsewhere: in the emptiest part of the map, not beside anybody,
+  and something strong only where nobody has a head start.
+- **When.** A match opens with plain guns in reach of every spawn (more of them on the Army base), something rare after about six seconds and a first prize
+  (epic or better) after about a dozen. Then the supply follows the match: quicker when the map is picked clean and with more
+  players, slower when plenty lies about. What nobody wants moves on. The ladder leans to the plain side early and to the
+  strong side late, and after a while without anything strong the next thing is.
+- **Fair.** Everything lies there twice, once a side, at the same moment and for as many takes. On the Beach a place on
+  the middle line holds one, as near for both.
 
-The middle of the map draws only from rare upwards. Medkits and the Knol stay where they are.
+The middle of the map draws only from rare upwards. Medkits, the Knol and the high spots stay where they are; the high spots
+hold the strong part of the arsenal or the Knol. `node tools/loot-test.js` checks all of this and prints how a match works
+out; run the survey again after changing a layout.
 
 - **Balance**: the SMG hits about an eighth harder than it did (a body takes nine rounds, not ten). The guns that made
   one-shot kills easy hit a little softer: the shotgun (a full point-blank pump leaves a sliver), the rifle (a headshot
@@ -248,6 +259,25 @@ the menu announces itself, a host also announces its room code, and an entry dis
 leaves. Nothing is stored in a database, and nothing runs on a server of our own. Some strict networks
 (certain office or school networks) can block the direct connection.
 
+## Aiming
+
+Aim about right and you hit; a miss should mean that something was in the way. The view is the player's: nothing ever turns it
+for them, and what is in the middle of the screen is what a shot goes to. The help sits between the trigger and the barrel
+(`src/aim.js`), for people only. Bots shoot exactly as they did.
+
+- **Near misses.** A shot within 8 units of a body's skin (12 with a stick or a thumb, less up close) goes into the nearest part
+  of it that can be seen. Slow rounds are sent to where the target will be, drop included. A head has to be aimed at: a
+  bent shot counts for the body. Rockets, throws and the Howl get no help, nor does anyone who is dazzled.
+- **Corners.** A shot may graze up to 3 units of an edge. What it meets is cut from what is drawn: `src/fits.js`, made by
+  `node tools/fit.js` (run it after changing a layout or the look of a wagon, palm or tower). Feet still meet the simple boxes.
+- **What you saw counts.** The shot leaves from where you stood when you saw it, at the angle of the click itself, and quick
+  rounds are judged by where the target was on your screen, online too.
+- **Stray** is smaller for people than for bots, never outside the crosshair's gap, and hardly grows by running with the
+  sights up. A thin ring round the dot shows it when it is large.
+- **Stick and touch.** Near a target your turning slows down and follows it part of the way. With both still, nothing moves.
+
+`node tools/aim-test.js` checks it, and says when the shapes are out of date.
+
 ## The roundhouse wakes up
 
 On the roundhouse map the building turns on both players the longer a match runs. A gauge of five pips
@@ -296,14 +326,16 @@ Walk up to a machine and press **E** to get in; **E** again gets out (in the air
 - **Unicorn tank**: each time a tank arrives there is a 32% chance that it is this one: pearl paint, a rainbow mane and
   tail, eyelashes, and a twisted horn for a barrel. It drives like the other and fires confetti shells and sprinkles, which do
   a little less damage.
-- **Jet**: hold W for full throttle down the runway (holding it in the air lights the afterburner), S to slow.
-  Point with the mouse and the jet flies there; A/D roll. Click fires the cannon (follow the lead pipper),
+- **Jet**: hold W for full throttle down the runway (it lifts off by itself; holding W in the air lights the afterburner),
+  S to slow, with the air brake out once the throttle is shut. Point with the mouse and the jet flies there: it uses the
+  rudder for small corrections, banks for big ones, and levels out on your aim. A/D roll by hand. Click fires the cannon (follow the lead pipper),
   right click fires a missile once the seeker has locked on (hold the target in the circle), Space drops a bomb on the
   CCIP mark, Shift fires flares against missiles. Stay inside the area and above the ground.
 - **Red Comet**: a second, faster jet per side (about 11% more top speed, slightly less armour), in a red hangar of its
   own behind the launcher compound with its own take-off strip. It flies like the jet, and **R** fires the
   **Thunderclap**: a 1.3 s supersonic burst that shakes off missiles and locks. Its shock wave hits everything it passes
   within 20 m; people on the ground are thrown if you go low over them. Ready again after 14 s, in the air only.
+  `node tools/jet-test.js` checks how both jets fly, offline and as an online guest sees it.
 - **Drone**: WASD fly, Space up, Shift down, mouse looks. Click fires the gun, right click zooms, Q drops a grenade,
   R turns it into a kamikaze. Your body stays behind, so hide it first. The battery runs down.
 - **Missile launcher**: drive it like a truck, right click sets it up for firing (jacks down, missile up).

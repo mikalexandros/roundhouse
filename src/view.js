@@ -73,7 +73,7 @@
   };
   // Aimed: how far out the gun is held, and the near clip that hides the stock lying along the sight line.
   const ADS = {
-    pistol: { z: -0.5, near: 0 }, smg: { z: -0.56, near: 0.38 }, ar: { z: -0.56, near: 0.36 }, revolver: { z: -0.5, near: 0 }, burst: { z: -0.54, near: 0.36 }, crossbow: { z: -0.56, near: 0.34 }, shotgun: { z: -0.54, near: 0.31 }, rifle: { z: -0.54, near: 0.3 },
+    pistol: { z: -0.5, near: 0 }, smg: { z: -0.56, near: 0.38 }, ar: { z: -0.56, near: 0.36 }, revolver: { z: -0.5, near: 0 }, burst: { z: -0.33, near: 0 }, crossbow: { z: -0.56, near: 0.34 }, shotgun: { z: -0.54, near: 0.31 }, rifle: { z: -0.54, near: 0.3 },
     launcher: { z: -0.64, near: 0.56 }, drek: { z: -0.64, near: 0.56 }, ray: { z: -0.6, near: 0 }, knol: { z: -0.56, near: 0 },
     stay: { z: -0.5, near: 0 }, bottle: { z: -0.48, near: 0 }, boogie: { z: -0.48, near: 0 }, yeet: { z: -0.6, near: 0 }, bone: { z: -0.56, near: 0 }, groen: { z: -0.6, near: 0 }, meeuw: { z: -0.6, near: 0 },
   };
@@ -1370,11 +1370,11 @@
         const dS = (-(p.dashX || 0) * Math.sin(aim) + (p.dashY || 0) * Math.cos(aim)) / dl;
         eye.dashF = follow(eye.dashF || 0, dF, 30, dt); eye.dashS = follow(eye.dashS || 0, dS, 30, dt);
         // The first frame of a dash: the view ducks into it and the head is pulled back by the push.
-        if (!eye.dashOn) { shove(eye.cl, -0.012); shove(eye.cp, -0.006 - 0.008 * Math.max(0, dF)); shove(eye.cr, -0.02 * dS); shove(eye.vb, -0.012); }
+        if (!eye.dashOn) { shove(eye.cl, -0.012); shove(eye.vr, -0.02 - 0.02 * Math.max(0, dF)); shove(eye.cr, -0.026 * dS); shove(eye.vb, -0.012); }
         eye.dashOn = true;
       } else if (eye.dashOn) {
         // Coming out of it the weight settles forward.
-        eye.dashOn = false; shove(eye.cp, 0.005 * Math.max(0, eye.dashF || 0)); shove(eye.cr, 0.012 * (eye.dashS || 0));
+        eye.dashOn = false; shove(eye.vr, 0.012 * Math.max(0, eye.dashF || 0)); shove(eye.cr, 0.012 * (eye.dashS || 0));
       }
 
       // Swimming (the cinema's flood): swimK is how far into it the view is, swimUp how high the gun is held clear
@@ -1394,21 +1394,22 @@
       if (eye.jumped) { shove(eye.vb, -0.016); shove(eye.vr, -0.05); eye.jumped = 0; }
       if (eye.landed) {
         const hard = RH.clamp(-(eye.fallV || -240) / 300, 0.5, 1.6);
-        shove(eye.vb, -0.026 * hard); shove(eye.vr, -0.06 * hard); shove(eye.cl, -0.045 * hard); shove(eye.cp, -0.01 * hard);
+        shove(eye.vb, -0.026 * hard); shove(eye.vr, -0.06 * hard); shove(eye.cl, -0.05 * hard);
         eye.landed = 0; eye.fallV = 0;
       }
 
+      // (Nothing here may turn the camera up, down or aside but the aim, the kick and the breath of a scope: what is in
+      // the middle of the screen is what a shot goes to. Weight and blows show in height, in roll and in the gun.)
       // Stances. The eye's height is the sim's (shots leave from it); on top of that each change
       // moves the head the way a body would, a little differently every time: into a crouch it
       // sinks a touch past and settles, out of one it lifts; getting down to the floor the view
-      // nods towards it and rolls to one side while the gun goes down with the free hand, and
-      // getting back up it tips back. Crawling rocks the view from shoulder to shoulder.
+      // rolls to one side while the gun goes down with the free hand. Crawling rocks the view from shoulder to shoulder.
       if (p.stanceN !== eye.stanceN) {
         if (eye.stanceN !== undefined && p.alive) {
           const from = eye.stance | 0, to = p.stance | 0, r = 0.8 + Math.random() * 0.45, sd = Math.random() < 0.5 ? -1 : 1;
-          if (to === 1 && from === 0) { shove(eye.cl, -0.024 * r); shove(eye.cp, -0.012 * r); shove(eye.cr, sd * 0.014 * r); shove(eye.vb, -0.014 * r); shove(eye.vr, -0.045 * r); }
-          else if (to === 0) { shove(eye.cl, 0.012 * r); shove(eye.cp, 0.008 * r); shove(eye.vb, -0.01 * r); shove(eye.cr, sd * 0.006 * r); }
-          else if (to === 1 && from === 2) { shove(eye.cp, 0.016 * r); shove(eye.cr, sd * 0.012 * r); }
+          if (to === 1 && from === 0) { shove(eye.cl, -0.028 * r); shove(eye.cr, sd * 0.018 * r); shove(eye.vb, -0.014 * r); shove(eye.vr, -0.045 * r); }
+          else if (to === 0) { shove(eye.cl, 0.015 * r); shove(eye.vb, -0.01 * r); shove(eye.cr, sd * 0.006 * r); }
+          else if (to === 1 && from === 2) { shove(eye.cl, 0.014 * r); shove(eye.cr, sd * 0.016 * r); }
           eye.lowSide = sd; eye.lowR = r;
         }
         eye.stanceN = p.stanceN; eye.stance = p.stance;
@@ -1422,7 +1423,7 @@
         eye.prone = follow(eye.prone || 0, smooth(u), 12, dt);
         // A thump as the chest meets the floor.
         const flat = low >= 2 && p.stance === 2;
-        if (flat && !eye.flatHit && p.alive) { const r = eye.lowR || 1; shove(eye.cl, -0.016 * r); shove(eye.cp, -0.014 * r); shove(eye.vb, -0.018 * r); shove(eye.kp, 0.04 * r); }
+        if (flat && !eye.flatHit && p.alive) { const r = eye.lowR || 1; shove(eye.cl, -0.022 * r); shove(eye.vb, -0.018 * r); shove(eye.kp, 0.04 * r); }
         eye.flatHit = flat;
         const crawlWant = eye.prone > 0.8 && p.ground ? RH.clamp(speed / (RH.SPEED * 0.18), 0, 1) : 0;
         eye.crawl = follow(eye.crawl || 0, crawlWant, crawlWant > (eye.crawl || 0) ? 6 : 4, dt);
@@ -1572,8 +1573,8 @@
         // The view rides the recoil; the sights go where the shots will.
         // Dazzled by a Fles-Beng the view reels like a drunk; stunned, it trembles; thrown, it tumbles.
         const reel = Math.min(1, p.blind / 2), tremble = p.stun > 0 ? Math.min(1, p.stun * 3) * 0.012 : 0;
-        const rx = reel * (Math.sin(t * 1.3) * 0.03 + Math.sin(t * 2.9) * 0.012) + (Math.random() - 0.5) * tremble;
-        const ry = reel * Math.sin(t * 0.9 + 1) * 0.04 + (Math.random() - 0.5) * tremble;
+        const rx = (Math.random() - 0.5) * tremble, ry = (Math.random() - 0.5) * tremble;
+        cam.position.y += reel * Math.sin(t * 1.3) * 0.02 + (jx + jy) * 0.3;
         // Dancing: the head bobs on the beat and sways on the bar.
         const dz = p.dance > 0 ? Math.min(1, p.dance * 3) : 0;
         const dbeat = game.time * Math.PI * 2.05;
@@ -1581,10 +1582,9 @@
         const dRoll = dz * Math.sin(dbeat) * 0.09, dPitch = dz * Math.abs(Math.sin(dbeat)) * 0.04;
         const fk = p.flyT > 0 ? 1 - p.flyT / RH.FLIGHT : 0;
         const tumble = p.flyT > 0 ? smoother(fk) * Math.PI * 2 : 0;
-        // Getting down the view nods towards the floor; getting up it tips back a little.
-        const lowNod = ltw * (eye.lowDown > 0 ? -0.13 : 0.07) * (eye.lowR || 1), lowRoll = ltw * 0.07 * (eye.lowSide || 1) * (eye.lowR || 1);
-        cam.rotation.set(pitch + p.punchP + eye.cp.x + by + jx + rx + Math.sin(Math.PI * fk) * 0.25 - dPitch + lowNod + 0.006 * Math.cos(cph * 2) * crw, eye.yaw - p.punchY + eye.cyw.x + bx + jy + ry + 0.012 * Math.sin(cph) * crw,
-          eye.roll * (1 - a) + eye.cr.x + 0.0022 * amp * sway + reel * Math.sin(t * 1.7) * 0.07 + tumble + dRoll + lowRoll + 0.022 * Math.sin(cph) * crw * (1 - a * 0.7) + (0.014 * eye.swimGo * Math.sin(sW) + 0.004 * Math.sin(t * 1.05)) * swim);
+        const lowRoll = ltw * 0.09 * (eye.lowSide || 1) * (eye.lowR || 1);
+        cam.rotation.set(pitch + p.punchP + eye.cp.x + by + rx + Math.sin(Math.PI * fk) * 0.25 - dPitch, eye.yaw - p.punchY + eye.cyw.x + bx + ry,
+          eye.roll * (1 - a) + eye.cr.x + 0.0022 * amp * sway + (jx - jy) * 1.2 + reel * (Math.sin(t * 1.7) * 0.1 + Math.sin(t * 2.9) * 0.03) + tumble + dRoll + lowRoll + 0.026 * Math.sin(cph) * crw * (1 - a * 0.7) + (0.014 * eye.swimGo * Math.sin(sW) + 0.004 * Math.sin(t * 1.05)) * swim);
         // Made to dance: the camera pulls out in front so you watch yourself, circles slowly to
         // the beat, and comes back in just before the dance ends. Walls push it closer.
         // Down to the bone (the Skeleton Gun): the same camera pulls out lower and closer, to watch
@@ -1851,10 +1851,10 @@
         if (e.type === 'land') { eye.landed = 1; if (e.v > 0) eye.fallV = Math.min(eye.fallV || 0, -e.v); }
         else if (e.type === 'jump') eye.jumped = 1;
         else if (e.type === 'hit' && e.from !== e.id && e.weapon !== 'bleed') {
-          // Flinch: the view rolls away from the side the hit came from and nods back.
+          // Flinch: the view rolls away from the side the hit came from and gives way; the gun jumps, the sights stay.
           const p = game.players[e.id], k = RH.clamp(e.dmg / 40, 0.3, 1.6) * (1 - 0.5 * eye.ads);
           const side = (e.dx || 0) * -Math.sin(p.aim) + (e.dy || 0) * Math.cos(p.aim);
-          shove(eye.cr, side * 0.03 * k); shove(eye.cp, 0.012 * k); shove(eye.cyw, -side * 0.006 * k);
+          shove(eye.cr, side * 0.036 * k); shove(eye.cl, -0.012 * k); shove(eye.vr, 0.03 * k);
         }
       }
       if (this.world.sync(game, this.time)) renderer.shadowMap.needsUpdate = true;

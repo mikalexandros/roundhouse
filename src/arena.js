@@ -249,7 +249,12 @@
       makeRect('brick', w / 2 + edge / 2, 0, edge, h, 0, bh),
     ];
 
+    // Where loot may lie, from the survey (src/places.js), if that was made of this very layout.
+    const own = pickups.find((p) => !p.center && p.item !== 'medkit' && p.item !== 'knol'), list = RH.PLACES && RH.PLACES[theme];
+    const places = own && list && list[0].x === own.x && list[0].y === own.y && list[0].away.length === spawns.length ? list : null;
+
     return {
+      places,
       name: layout.name || 'Roundhouse', title: layout.title || layout.name || 'Roundhouse', theme,
       symmetry: mirror ? 'mirror' : 'rotate', w, h, turntable: tt, layout,
       statics: bounds.concat(statics), shots, crates, barrels, lamps, spawns, pickups, decor, deckCover,

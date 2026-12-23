@@ -1,6 +1,6 @@
 // node tools/plumb-test.js  ->  checks the map where gravity turns over: the layout, the mirror, the clock.
 'use strict';
-for (const f of ['geom', 'skeleton', 'arena', 'rarity', 'rotation', 'sim', 'hazards', 'vehicles', 'nav', 'bot', 'vehbot', 'leader', 'leadermoves', 'tide', 'gravity', 'smile']) require(`../src/${f}.js`);
+for (const f of ['geom', 'skeleton', 'arena', 'rarity', 'places', 'rotation', 'fits', 'sim', 'aim', 'hazards', 'vehicles', 'nav', 'bot', 'vehbot', 'leader', 'leadermoves', 'tide', 'gravity', 'smile']) require(`../src/${f}.js`);
 const RH = globalThis.RH, layout = require('../layouts/plumb.json');
 const arena = RH.buildArena(layout), G = arena.plumb, C = G.ceil, V = RH.gravity;
 let checks = 0;

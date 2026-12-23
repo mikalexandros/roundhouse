@@ -56,11 +56,8 @@
   };
   // Seconds until a taken item is back, by rarity (src/rarity.js).
   const RESPAWN = RH.RARITY_RESPAWN;
-  // Which gun lies on a weapon spot is decided by the match's loot rotation (src/rotation.js): a roster
-  // drawn per match, mirrored spots stocked alike, guns that stay put for a few refills and then move on.
   // Sky spots: loot on high tops (wall heads, roofs, wagons) that takes the Spring Boots or a jetpack to
-  // reach. They hold the top of the ladder: what lies there is drawn from this list, both copies of a pair alike.
-  const SKY_LOOT = RH.RARITY_SKY;
+  // reach. They hold the top of the ladder (Rotation.high), both copies of a pair alike.
   // Jetpack: 30 s of burn, spent only while Space is held in the air. Flying is loud and shown on every
   // map, shots from it stray more and hit for less, so the sky is a way round, not a safe perch.
   const JET_FUEL = 30, JET_ACC = 1500, JET_CLIMB = 300, JET_DMG = 0.75, JET_SPREAD = 0.03;
@@ -271,6 +268,8 @@
   }
 
   // Player fields the pose depends on; the cached hitboxes are rebuilt when any changes.
+  // (Those of them that lie between two moments kept, see ghost.)
+  const MIXED = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'walk', 'low', 'pitch'];
   const HB_KEYS = ['x', 'y', 'z', 'aim', 'pitch', 'walk', 'stride', 'vx', 'vy', 'vz', 'ground', 'ads', 'dashT', 'recoil', 'reload', 'alive', 'low', 'stance', 'stanceN', 'swim', 'inv', 'goo', 'gooOut'];
 
   // Damage scale for a part kind; headMult is the weapon's headshot multiplier.
@@ -316,6 +315,19 @@
     return { d: Math.max(0, bd), part: bo && bo.part, x: bo ? (bo.ax + bo.bx) / 2 : x, y: bo ? (bo.ay + bo.by) / 2 : y, z: bo ? (bo.az + bo.bz) / 2 : z };
   }
 
+  // Plumb's bob as it is drawn (src/plumb.js), for shots: one of its two points, [from, to, half its width] from the
+  // middle out. The one that shows which way is down is at full length, both of them in the split, the other short.
+  const BOB_FIT = [[0, 10, 34], [10, 20, 28], [20, 30, 19], [30, 42, 12.5], [42, 54, 7], [54, 78, 3.5]];
+  // How long a pull of the trigger is remembered: for people longer with a slow gun, so a click a bit early still counts.
+  const fireBuffer = (p, type) => (p.assist ? RH.clamp(0.35 * WEAPONS[type].rate, FIRE_BUFFER, 0.3) : FIRE_BUFFER);
+
+  // Two rolls within a square, made into a spot in the circle inside it, more often near the middle.
+  const inCircle = (a, b, r) => {
+    if (!(r > 0)) return [a, b];
+    const l = r * Math.pow(Math.abs(b / r), 0.7), c = a / r * Math.PI;
+    return [Math.cos(c) * l, Math.sin(c) * l];
+  };
+
   const blankInput = () => ({ mx: 0, my: 0, aim: 0, pitch: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false, slot1: false, slot2: false, stance: false });
 
   // True when a line on the floor plan certainly passes box b by: all of it to one side, or all four corners of the
@@ -356,22 +368,18 @@
       if (this.drumsInit) this.drumsInit(this.seed);
       this.worldVersion = 0;
       if (this.makesInit) this.makesInit(this.seed);
-      this.pickups = arena.pickups.map((p, i) => {
-        // Weapon spots (and the middle spot) are loot spots: the rotation decides what lies there.
-        const loot = !!p.center || (p.item !== 'knol' && p.item !== 'medkit' && !!WEAPONS[p.item]);
-        return { id: i, x: p.x, y: p.y, z: p.z || 0, item: p.item, side: p.side, loot, center: !!p.center, active: false, timer: 0, wait: 0, dropped: false, ammo: null, up: p.up ? 1 : 0, v: 0 };
+      // Medkits and the Knol have spots of their own; everything else is the rotation's (src/rotation.js).
+      this.pickups = arena.pickups.filter((p) => p.item === 'knol' || p.item === 'medkit').map((p, i) => {
+        const wait = p.item === 'knol' ? 6 : 0;
+        return { id: i, x: p.x, y: p.y, z: p.z || 0, item: p.item, side: p.side, loot: false, center: false, active: !wait, timer: wait, wait, dropped: false, ammo: null, up: p.up ? 1 : 0, v: 0 };
       });
-      this.rotation = new RH.Rotation(this.rand, this.pickups.filter((k) => k.loot), this.plumb ? RH.PLUMB_BAN : null, this.makeOf ? (item) => this.makeOf(item) : null);
-      for (const k of this.pickups) {
-        // Some spots start empty and fill at a random moment, so no two matches open the same.
-        const late = k.loot && !k.center && this.rand() < 0.3;
-        k.timer = k.wait = k.center ? 9 : k.item === 'knol' ? 6 : late ? 3 + this.rand() * 12 : 0;
-        k.active = k.timer <= 0;
-        // A spot that starts full counts as its first fill; one that starts empty shows what it will hold.
-        if (k.loot) { const g = this.rotation.groups[k.group]; if (k.active) this.rotation.fill(k); k.item = g.lay; k.v = g.v; }
-      }
+      const sky = this.plumb ? this.plumbSky() : this.skySpots(arena);
+      this.rotation = new RH.Rotation(this, {
+        count, sky, before: opts.before, ban: this.plumb ? RH.PLUMB_BAN : null, must: arena.vehicles && arena.vehicles.length ? ['launcher'] : null,
+        make: this.makeOf ? (item) => this.makeOf(item) : null,
+      });
       this.nextPickupId = this.pickups.length;
-      this.placeSky(arena);
+      this.placeSky(sky);
       // A map without a table keeps an idle one that never turns, so readers need no checks.
       this.turntable = { angle: 0, from: 0, to: 0, state: 'idle', t: arena.turntable ? arena.turntable.period : Infinity, turns: 0 };
       this.deck = RH.deckObstacles(arena, 0);
@@ -380,7 +388,7 @@
         id, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, aim: 0, pitch: 0, hp: 100, alive: false, respawn: 0, score: 0,
         weapon: null, cool: 0, charge: 0, dashT: 0, dashCd: 0, dashX: 0, dashY: 0, invuln: 0, ground: true,
         swapHeld: false, dashHeld: false, jumpHeld: false, reloadHeld: false, cycleHeld: false, ads: 0, bloom: 0, punchP: 0, punchY: 0, shots: 0, reload: 0, pistolMag: 12, blaster: false, blastCool: 0, blastTotal: 8, rewarded: false, walk: 0, stride: 0, recoil: 0, flash: 0, lastHit: -9, shotAt: -9, input: blankInput(),
-        fireHeld: false, fireBuf: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null, stun: 0, blind: 0, hand: 0, dance: 0, danceLen: 0, danceMove: 0, bone: 0, boneLen: 0, goo: 0, gooLen: 0, gooOut: 0, muck: 0, muckT: 0, pv: 0,
+        fireHeld: false, fireBuf: 0, pulled: false, assist: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null, stun: 0, blind: 0, hand: 0, dance: 0, danceLen: 0, danceMove: 0, bone: 0, boneLen: 0, goo: 0, gooLen: 0, gooOut: 0, muck: 0, muckT: 0, pv: 0,
         slots: [null, null], active: 0, switchAt: -9, slot1Held: false, slot2Held: false,
         slow: 0, boost: 0, storm: 0, stormCd: 0, stormHeld: false, jet: 0, jetOn: false, jetPuff: 0, dashV0: 0, selfFly: false, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fx1: 0, fy1: 0, lag: 0,
         veh: -1, chute: 0, chuteT: 0, seatT: 0, hitBy: -1, hitByT: -99,
@@ -412,8 +420,8 @@
 
     // Sky spots: a few high tops on each side (copied to the other side like everything else) get a
     // loot spot each, out of reach of a plain jump: up to 273 with the Spring Boots, any height with a jetpack.
-    placeSky(arena) {
-      if (this.plumb) return this.plumbSky();
+    // Returns them as pairs: [[here, its copy], ...].
+    skySpots(arena) {
       const mirror = arena.symmetry === 'mirror', big = arena.w > 5000;
       const copy = (q) => (mirror ? { x: -q.x, y: q.y, z: q.z } : { x: -q.x, y: -q.y, z: q.z });
       // Indoors a top counts only with a body's room (and some) under the ceiling over it.
@@ -443,23 +451,16 @@
         if (picked.some((o) => RH.hypot(o.x - c.x, o.y - c.y) < gap || RH.hypot(o.x - m.x, o.y - m.y) < gap)) continue;
         picked.push(c);
       }
-      for (const c of picked) {
-        const item = this.skyItem(), a = this.pickups.length;
-        for (const q of [c, copy(c)]) {
-          this.pickups.push({ id: this.nextPickupId++, x: q.x, y: q.y, z: q.z, sky: true, item, side: q === c ? 0 : 1, loot: false, center: false, active: true, timer: 0, wait: 0, dropped: false, ammo: null });
-        }
+      return picked.map((c) => [c, copy(c)]);
+    }
+
+    placeSky(pairs) {
+      for (const pair of pairs) {
+        const item = this.rotation.high(), a = this.pickups.length;
+        pair.forEach((q, side) => this.pickups.push({ id: this.nextPickupId++, x: q.x, y: q.y, z: q.z, up: q.up ? 1 : 0, sky: true, item, side, loot: false, center: false, active: true, timer: 0, wait: 0, dropped: false, ammo: null }));
         this.pickups[a].pair = this.pickups[a + 1].id;
         this.pickups[a + 1].pair = this.pickups[a].id;
       }
-    }
-
-    skyItem() {
-      const list = this.plumb ? SKY_LOOT.filter(([it]) => !RH.PLUMB_BAN.includes(it)) : SKY_LOOT;
-      let total = 0;
-      for (const [, w] of list) total += w;
-      let r = this.rand() * total;
-      for (const [it, w] of list) { r -= w; if (r < 0) return it; }
-      return 'bone';
     }
 
     stockSandbox() {
@@ -529,7 +530,9 @@
       const base = (w.hip * 0.8 + (w.aim - w.hip * 0.8) * p.ads) * (still && p.shots === 0 ? 0.55 : still ? 0.85 : 1) * lowLerp(STANCE_AIM, p.low);
       // Dazzled by a Fles-Beng: shots reel about.
       const reel = (p.blind > 0 ? Math.min(0.09, p.blind * 0.03) : 0) + (this.hz && this.hz.tremor > 0 ? this.hz.tremorK * 0.018 : 0);
-      return base + w.move * 0.75 * Math.pow(speed, 1.3) * (1 - p.ads * 0.45) + (p.ground ? 0 : 0.025) + (p.jetOn ? JET_SPREAD : 0) + p.bloom * 0.8 * (1 - p.ads * 0.35) + reel;
+      if (!p.assist) return base + w.move * 0.75 * Math.pow(speed, 1.3) * (1 - p.ads * 0.45) + (p.ground ? 0 : 0.025) + (p.jetOn ? JET_SPREAD : 0) + p.bloom * 0.8 * (1 - p.ads * 0.35) + reel;
+      // In a person's hands (src/aim.js): less of it all, and with the sights up running hardly matters.
+      return (base + w.move * 0.75 * Math.pow(speed, 1.3) * (1 - p.ads * 0.9) + (p.ground ? 0 : 0.025) + p.bloom * 0.8 * (1 - p.ads * 0.35)) * RH.AIM.stray(heldType(p), p.ads) + (p.jetOn ? JET_SPREAD : 0) + reel;
     }
 
     startReload(p) {
@@ -543,6 +546,39 @@
 
     solids() { if (this.plumb) return this.plumbSolids(); return this._solids || (this._solids = (this.shipStatics || this.arena.statics).concat(this.crates, this.barrels, this.shipSolids || NO_SHOTS)); }
 
+    // What stops a shot or a look: the solids, but those that are drawn slimmer than the box that stops feet come
+    // in the parts they are drawn in (src/fits.js, cut from the drawing by tools/fit.js). of: the solid a part is of.
+    barriers() {
+      const S = this.solids(), kept = this._bars || (this._bars = new WeakMap());
+      let out = kept.get(S);
+      if (!out) {
+        const F = (RH.FITS && RH.FITS[this.arena.theme]) || {};
+        out = [];
+        for (const o of S) {
+          if (o.twin) { out.push(o); continue; }
+          if (o.kind === 'bob') { out.bob = [1, -1].flatMap((side) => BOB_FIT.map(([lo, hi, r]) => ({ kind: 'bob', circle: true, r, lo, hi, side, x: NaN, y: 0, base: 0, height: 0, bbox: [0, 0, 0, 0], of: o }))); out.push(...out.bob); continue; }
+          const fit = F[RH.fitKey(o)];
+          if (!fit) { out.push(o); continue; }
+          for (const [lo, hi, q] of fit) {
+            const pts = [];
+            for (let i = 0; i < q.length; i += 2) pts.push([o.x + q[i], o.y + q[i + 1]]);
+            const e = Object.assign({}, o, { circle: false, pts, base: lo, height: hi, of: o });
+            e.bbox = RH.bboxOf(e);
+            out.push(e);
+          }
+        }
+        kept.set(S, out);
+      }
+      if (out.bob) {
+        const o = out.bob[0].of, e0 = out.bob[0], split = !!this.gravState().split;
+        if (e0.x !== o.x || e0.y !== o.y || out.bobAt !== o.base || out.bobSplit !== split) for (const e of out.bob) {
+          const long = RH.gravity.bobPoint(o.base + RH.gravity.BOB.half, split, e.side), mid = o.base + RH.gravity.BOB.half;
+          out.bobAt = o.base; out.bobSplit = split;
+          e.x = o.x; e.y = o.y; e.base = mid + (e.side > 0 ? e.lo : -e.hi) * long; e.height = mid + (e.side > 0 ? e.hi : -e.lo) * long; e.bbox = [e.x - e.r, e.y - e.r, e.x + e.r, e.y + e.r]; }
+      }
+      return out;
+    }
+
     floorBelow(x, y) {
       if (this.plumb) return VOID;
       const def = this.arena.turntable;
@@ -550,17 +586,20 @@
       return RH.onDeck(def, x, y, this.turntable.angle, 0) ? 0 : -PIT_DEPTH;
     }
 
-    // Nearest thing a line through the air runs into: {t, nx, ny, o} (o is null for the floor).
+    // Nearest thing a line through the air runs into: {t, nx, ny, o, part} (o is null for the floor; part: the part of
+    // o it met, see barriers). skip: what it may pass through, solids or parts.
     raycast3(x1, y1, z1, x2, y2, z2, skip) {
       let best = null;
       const dz = z2 - z1;
       // Shot blockers (arena.shots) stop lines of fire and sight but never feet.
-      const lists = [this.solids(), this.deck, this.arena.shots || NO_SHOTS];
+      const lists = [this.barriers(), this.deck, this.arena.shots || NO_SHOTS];
       for (let l = 0; l < 3; l++) {
         const list = lists[l];
         for (let i = 0; i < list.length; i++) {
           const o = list[i];
-          if (o.dead || misses(x1, y1, x2, y2, o.bbox) || (skip && skip.has(o))) continue;
+          if (o.dead || misses(x1, y1, x2, y2, o.bbox) || (skip && (skip.has(o) || (o.of && skip.has(o.of))))) continue;
+          // (A line that starts within a part, up against a leaning trunk say, is not stopped by it.)
+          if (o.of && (o.of.dead || (z1 >= o.base && z1 <= o.height && (o.circle ? RH.hypot(x1 - o.x, y1 - o.y) < o.r : RH.pointInPts(x1, y1, o.pts))))) continue;
           const h = RH.segHit(x1, y1, x2, y2, o);
           if (!h) continue;
           const z = z1 + dz * h.t, lo = o.base > 0 ? o.base : -Infinity;
@@ -579,6 +618,7 @@
           if (c && (!best || c.t < best.t)) best = c;
         }
       }
+      if (best) { best.part = best.o; if (best.o.of) best.o = best.o.of; }
       // Pitched roofs are thin sheets: a line through one stops on it, from above (top) or below.
       const roofs = this.roofs || NO_SHOTS;
       for (let i = 0; i < roofs.length; i++) {
@@ -612,10 +652,10 @@
     lineClear(x1, y1, x2, y2) {
       const z = this.plane || EYE;
       for (let l = 0; l < 3; l++) {
-        const list = l === 0 ? this.solids() : l === 1 ? this.deck : this.arena.shots || NO_SHOTS;
+        const list = l === 0 ? this.barriers() : l === 1 ? this.deck : this.arena.shots || NO_SHOTS;
         for (let i = 0; i < list.length; i++) {
           const o = list[i];
-          if (o.dead || z > o.height || (o.base > 0 && z < o.base) || misses(x1, y1, x2, y2, o.bbox)) continue;
+          if (o.dead || (o.of && o.of.dead) || z > o.height || (o.base > 0 && z < o.base) || misses(x1, y1, x2, y2, o.bbox)) continue;
           const h = RH.segHit(x1, y1, x2, y2, o);
           if (h && h.t <= 0.999) return false;
         }
@@ -627,8 +667,8 @@
     // only at what lies that way and no further off. For use at once, while nothing moves.
     lookout(x1, y1) {
       const z = this.plane || EYE, N = 256, way = Array.from({ length: N }, () => []), per = N / RH.TAU;
-      for (const list of [this.solids(), this.deck, this.arena.shots || NO_SHOTS]) for (const o of list) {
-        if (o.dead || z > o.height || (o.base > 0 && z < o.base)) continue;
+      for (const list of [this.barriers(), this.deck, this.arena.shots || NO_SHOTS]) for (const o of list) {
+        if (o.dead || (o.of && o.of.dead) || z > o.height || (o.base > 0 && z < o.base)) continue;
         const b = o.bbox, dx = Math.max(b[0] - x1, 0, x1 - b[2]), dy = Math.max(b[1] - y1, 0, y1 - b[3]), e = { o, near: RH.hypot(dx, dy) - 1 };
         if (e.near < 1) { for (const w of way) w.push(e); continue; }
         // The corners as seen from here, measured from the middle: never more than half a turn apart.
@@ -722,7 +762,7 @@
 
     step(dt) {
       if (this.over) return;
-      this.time += dt;
+      this.time += dt; this.dt = dt;
       if (this.plumb) this.gravSync();
       while (this.noises.length && this.time - this.noises[0].t > 0.6) this.noises.shift();
       this.stepTurntable(dt);
@@ -844,7 +884,8 @@
         return;
       }
       // The trigger keeps the part of a tick it overshot, so fire rates are exact at any frame rate.
-      if (inp.fire && !p.fireHeld) p.fireBuf = FIRE_BUFFER;
+      p.pulled = !!inp.fire && !p.fireHeld;
+      if (p.pulled) p.fireBuf = fireBuffer(p, heldType(p));
       else p.fireBuf = Math.max(0, p.fireBuf - dt);
       p.fireHeld = !!inp.fire;
       p.cool = inp.fire || p.fireBuf > 0 ? Math.max(-dt, p.cool - dt) : Math.max(0, p.cool - dt);
@@ -854,8 +895,13 @@
       p.aim = inp.aim;
       p.pitch = inp.pitch = p.inv ? -pitchLimit(p, -(inp.pitch || 0)) : pitchLimit(p, inp.pitch);
       this.stepHands(p, dt);
+      const ox = p.x, oy = p.y, oz = p.z, oi = !!p.inv;
       this.move(p, dt);
+      // A person's shot leaves from where they stood when they saw what they shot at, not a step further on.
+      const nx = p.x, ny = p.y, nz = p.z, back = p.assist && oi === !!p.inv && Math.abs(nx - ox) + Math.abs(ny - oy) + Math.abs(nz - oz) < 40;
+      if (back) { p.x = ox; p.y = oy; p.z = oz; }
       this.stepWeapon(p, dt);
+      if (back) { p.x = nx; p.y = ny; p.z = nz; }
       // (Goo has no hands.)
       if (!(p.goo > 0)) this.stepPickups(p);
       p.swapHeld = inp.swap;
@@ -904,7 +950,7 @@
         held();
         return;
       }
-      if (inp.fire && !p.fireHeld) p.fireBuf = FIRE_BUFFER;
+      if (inp.fire && !p.fireHeld) p.fireBuf = fireBuffer(p, p.typeP || heldType(p));
       else p.fireBuf = Math.max(0, p.fireBuf - dt);
       p.fireHeld = !!inp.fire;
       p.dashCd = Math.max(0, p.dashCd - dt);
@@ -1400,7 +1446,7 @@
       }
       const want = p.input.fire || p.fireBuf > 0;
       // A fresh pull on a gun that cannot answer gives a dry click.
-      if (p.fireBuf === FIRE_BUFFER && p.charge <= 0 && (p.reload > 0 || (type === 'knol' && p.blastCool > 0 && p.cool <= 0))) {
+      if (p.pulled && p.fireBuf > 0 && p.charge <= 0 && (p.reload > 0 || (type === 'knol' && p.blastCool > 0 && p.cool <= 0))) {
         this.emit('dry', { x: p.x, y: p.y, z: p.z, id: p.id, weapon: type });
       }
       if (w.hold) {
@@ -1436,7 +1482,7 @@
       // A pull stays armed while the trigger is held, so a click a bit early still fires the moment
       // the gun is ready; letting go (past the buffer) disarms it. Firing uses the pull up.
       if (w.semi) {
-        if (p.fireBuf === FIRE_BUFFER) p.semiArmed = true;
+        if (p.pulled && p.fireBuf > 0) p.semiArmed = true;
         else if (!p.input.fire && !(p.fireBuf > 0)) p.semiArmed = false;
         if (!p.semiArmed) return;
       }
@@ -1445,6 +1491,13 @@
       p.fireBuf = 0;
       if (this.loaded(p) <= 0) this.startReload(p);
       else this.fire(p, type, w);
+    }
+
+    // How far off the aim the sights are: [sideways, up] (up: away from the feet). The gun's kick, and where in this
+    // step's look the click came (inp.la, inp.lp, src/game.js). For a guest both together, as its own screen showed them.
+    kick(p) {
+      const i = p.input, la = i.la || 0, lp = (i.lp || 0) * (p.inv ? -1 : 1);
+      return i.guest ? [la, lp] : [p.punchY + la, p.punchP + lp];
     }
 
     fire(p, type, w) {
@@ -1457,7 +1510,8 @@
       const eye = eyeZ(p);
       // Two guns fire in turn, one from each hand.
       // Each barrel is turned in a touch so both meet the sight line at the gun's best range.
-      let sx = p.x, sy = p.y, conv = 0;
+      const [ky, kp] = this.kick(p);
+      let sx = p.x, sy = p.y, conv = 0, help = null;
       if (type === 'stay') {
         p.hand = p.hand ? 0 : 1;
         const side = p.hand ? 4 : -4;
@@ -1468,12 +1522,17 @@
       const lift = w.throw ? 0.14 : 0, up = p.inv ? -1 : 1;
       for (let i = 0; i < w.pellets; i++) {
         let da = (this.rand() - 0.5) * 2 * spread, dp = (this.rand() - 0.5) * 2 * spread;
+        // (The same two rolls, for people as a circle, thicker in the middle: never outside what the crosshair shows.)
+        if (p.assist) [da, dp] = inCircle(da, dp, spread);
         if (w.pellets > 1 && i > 0) {
-          const ring = ((i - 1) / (w.pellets - 1)) * RH.TAU;
-          da = Math.cos(ring) * spread * 0.8 + da * 0.35;
-          dp = Math.sin(ring) * spread * 0.8 + dp * 0.35;
+          const ring = ((i - 1) / (w.pellets - 1)) * RH.TAU, R = p.assist ? 0.65 : 0.8;
+          da = Math.cos(ring) * spread * R + da * 0.35;
+          dp = Math.sin(ring) * spread * R + dp * 0.35;
         }
-        const a = p.aim + p.punchY + da + conv, q = tilt(p, p.punchP + dp * up + lift);
+        let a = p.aim + ky + da + conv, q = tilt(p, kp + dp * up + lift);
+        // The help behind the scenes (src/aim.js); a cone of pellets is helped as one.
+        if (i === 0 && p.assist) help = w.pellets > 1 ? this.assist(p, w, p.aim + ky, tilt(p, kp), sx, sy, eye) : this.assist(p, w, a, q, sx, sy, eye);
+        if (help) { a += help.da; q += help.dq; }
         const sp = w.speed * (w.pellets > 1 ? 0.92 + this.rand() * 0.16 : 1);
         const ch = Math.cos(q) * sp;
         this.projectiles.push({
@@ -1481,10 +1540,11 @@
           vx: Math.cos(a) * ch, vy: Math.sin(a) * ch, vz: Math.sin(q) * sp,
           owner: p.id, type, dmg: w.dmg, life: w.life, max: w.life, born: this.time, lag: p.lag || 0,
         });
+        this.brief(p, w, help, i);
         if (type === 'crossbow' && p.weapon && p.weapon.v) this.projectiles[this.projectiles.length - 1].v = 1;
         if (type === 'drek') this.drekShot(this.projectiles[this.projectiles.length - 1], p.weapon);
       }
-      this.emit('shot', { x: p.x, y: p.y, z: eye, a: p.aim + p.punchY, q: p.pitch + p.punchP * up, id: p.id, weapon: type, hand: p.hand });
+      this.emit('shot', { x: p.x, y: p.y, z: eye, a: p.aim + ky, q: p.pitch + kp * up, id: p.id, weapon: type, hand: p.hand });
       this.noise(p.x, p.y, p.id, w.quiet ? 150 : w.throw ? 500 : 1700);
       if (w.push) this.recoilPush(p, w);
       if (w.burst) { p.burstN = w.burst - 1; p.burstT = w.gap; p.burstOf = type; }
@@ -1515,14 +1575,20 @@
       p.cool = Math.min(0, p.cool) + w.rate;
       p.recoil = 1; p.invuln = 0; p.shotAt = this.time; p.shotType = 'meeuw';
       const eye = eyeZ(p);
-      const a = p.aim + p.punchY + (this.rand() - 0.5) * 2 * spread, q = tilt(p, p.punchP + (this.rand() - 0.5) * 2 * spread + 0.02);
+      const [ky, kp] = this.kick(p);
+      let da = (this.rand() - 0.5) * 2 * spread, dp = (this.rand() - 0.5) * 2 * spread;
+      if (p.assist) [da, dp] = inCircle(da, dp, spread);
+      let a = p.aim + ky + da, q = tilt(p, kp + dp + 0.02);
+      const help = p.assist ? this.assist(p, w, a, q, p.x, p.y, eye) : null;
+      if (help) { a += help.da; q += help.dq; }
       const sp = w.speed * (1 - n * 0.004), ch = Math.cos(q) * sp;
       this.projectiles.push({
         id: this.shotNo = (this.shotNo || 0) + 1, x: p.x, y: p.y, z: eye, ox: p.x, oy: p.y, oz: eye,
         vx: Math.cos(a) * ch, vy: Math.sin(a) * ch, vz: Math.sin(q) * sp,
         owner: p.id, type: 'meeuw', dmg: kaahDmg(n), n, life: w.life, max: w.life, born: this.time, lag: p.lag || 0,
       });
-      this.emit('shot', { x: p.x, y: p.y, z: eye, a: p.aim + p.punchY, q: p.pitch + p.punchP * (p.inv ? -1 : 1), id: p.id, weapon: 'meeuw', hand: p.hand, n });
+      this.brief(p, w, help);
+      this.emit('shot', { x: p.x, y: p.y, z: eye, a: p.aim + ky, q: p.pitch + kp * (p.inv ? -1 : 1), id: p.id, weapon: 'meeuw', hand: p.hand, n });
       this.noise(p.x, p.y, p.id, 900 + n * 60);
       this.punch(p, 'meeuw', w);
       this.spend(p);
@@ -1565,7 +1631,7 @@
     }
 
     fireKnol(p, w) {
-      const a = p.aim + p.punchY, q = p.pitch + p.punchP * (p.inv ? -1 : 1), eye = eyeZ(p);
+      const [ky, kp] = this.kick(p), a = p.aim + ky, q = p.pitch + kp * (p.inv ? -1 : 1), eye = eyeZ(p);
       p.cool = 0.5;
       p.recoil = 1;
       p.invuln = 0;
@@ -1616,15 +1682,15 @@
       return c.boxes;
     }
 
-    // Lag compensation. The host keeps the last half second of each fighter's pose; a shot by a
+    // Lag compensation. The host keeps the last moments (AIM.keep) of each fighter's pose; a shot by a
     // player who sees the world lag seconds late (the online guest) is tested against the target
     // as it stood then, so what the guest hit on screen is what counts.
     // An online guest's fighter moves here in the hops its commands come in; the others see it evened out
     // (p.sm, see src/game.js), so that is where it is kept.
     record() {
       const past = this.past || (this.past = []);
-      const e = past.length && this.time - past[0].t > 0.5 ? past.shift() : { t: 0, s: this.players.map(() => ({})) };
-      while (past.length && this.time - past[0].t > 0.5) past.shift();
+      const e = past.length && this.time - past[0].t > RH.AIM.keep ? past.shift() : { t: 0, s: this.players.map(() => ({})) };
+      while (past.length && this.time - past[0].t > RH.AIM.keep) past.shift();
       e.t = this.time;
       for (const p of this.players) {
         const o = e.s[p.id];
@@ -1637,12 +1703,22 @@
     ghost(p, lag) {
       const past = this.past;
       if (!past || !past.length || !(lag > 0)) return p;
-      const at = this.time - Math.min(lag, 0.35);
-      let e = past[0];
-      for (let i = past.length - 1; i >= 0; i--) if (past[i].t <= at) { e = past[i]; break; }
+      const at = this.time - Math.min(lag, RH.AIM.keep - 0.05);
+      let i = past.length - 1;
+      while (i > 0 && past[i].t > at + 1e-9) i--;
+      const next = past[Math.min(i + 1, past.length - 1)], A = past[i].s[p.id], B = next.s[p.id];
       const g = (this.ghosts || (this.ghosts = []))[p.id] || (this.ghosts[p.id] = {});
-      Object.assign(g, p, e.s[p.id]);
-      g.alive = p.alive && e.s[p.id].alive;
+      Object.assign(g, p, A);
+      // Between the two moments kept, unless something sudden came in between.
+      const k = next.t > past[i].t ? RH.clamp((at - past[i].t) / (next.t - past[i].t), 0, 1) : 0;
+      if (k > 0 && A.alive && B.alive && !A.inv === !B.inv && Math.abs(A.x - B.x) + Math.abs(A.y - B.y) + Math.abs(A.z - B.z) < 60) {
+        for (const f of MIXED) g[f] = A[f] + (B[f] - A[f]) * k;
+        g.aim = RH.wrapAngle(A.aim + RH.wrapAngle(B.aim - A.aim) * k);
+        let s = B.stride - A.stride;
+        if (s > 0.5) s -= 1; else if (s < -0.5) s += 1;
+        g.stride = (A.stride + s * k + 1) % 1;
+      }
+      g.alive = p.alive && A.alive;
       g.hb = p.id + 4;
       return g;
     }
@@ -1674,11 +1750,13 @@
       p.recoil = 1;
       p.invuln = 0;
       p.shotAt = this.time; p.shotType = 'ray';
-      const yaw = p.aim + p.punchY, up = p.pitch + p.punchP * (p.inv ? -1 : 1), ch = Math.cos(up);
-      const ux = Math.cos(yaw) * ch, uy = Math.sin(yaw) * ch, uz = Math.sin(up);
-      const x1 = p.x, y1 = p.y, z1 = eyeZ(p);
+      const [ky, kp] = this.kick(p), x1 = p.x, y1 = p.y, z1 = eyeZ(p);
+      let yaw = p.aim + ky, up = p.pitch + kp * (p.inv ? -1 : 1);
+      const help = p.assist ? this.assist(p, w, yaw, up, x1, y1, z1) : null;
+      if (help) { yaw += help.da; up += help.dq; }
+      const ch = Math.cos(up), ux = Math.cos(yaw) * ch, uy = Math.sin(yaw) * ch, uz = Math.sin(up);
       const ex = x1 + ux * w.range, ey = y1 + uy * w.range, ez = z1 + uz * w.range;
-      const skip = new Set();
+      const skip = new Set(help && help.skip ? help.skip : []);
       let end = 1;
       for (;;) {
         const h = this.raycast3(x1, y1, z1, ex, ey, ez, skip);
@@ -1698,7 +1776,8 @@
       for (const t of this.players) {
         if (t.id === p.id || !t.alive) continue;
         // The beam is a thick bolt: a few units of slack around every part.
-        const h = this.bodyHit(p.lag ? this.ghost(t, p.lag) : t, x1, y1, z1, x1 + (ex - x1) * end, y1 + (ey - y1) * end, z1 + (ez - z1) * end, 4);
+        const h = this.bodyHit(p.lag || p.assist ? this.ghost(t, Math.max(p.lag || 0, p.assist ? this.dt || 0 : 0)) : t, x1, y1, z1, x1 + (ex - x1) * end, y1 + (ey - y1) * end, z1 + (ez - z1) * end, 4);
+        if (h && help && help.nohead && h.head) { h.head = false; h.kind = 'body'; }
         if (h) this.hurt(t, w.dmg * partMult(h.kind, 1.4), p.id, ux, uy, 'ray', h.head, h);
       }
       if (this.splish) this.splish(x1, y1, z1, x1 + (ex - x1) * end, y1 + (ey - y1) * end, z1 + (ez - z1) * end);
@@ -1720,12 +1799,14 @@
         if (b.type === 'stay') this.homeIn(b, step);
         const x2 = b.x + b.vx * step, y2 = b.y + b.vy * step, z2 = b.z + b.vz * step;
         b.life -= dt;
-        let hit = this.raycast3(b.x, b.y, b.z, x2, y2, z2);
+        let hit = this.raycast3(b.x, b.y, b.z, x2, y2, z2, b.skip);
+        // An online guest's shots are tested against the target where the guest saw it; a person's quick round for a
+        // moment against the very pose the trigger was pulled on (src/aim.js), so what looked like a hit is one.
+        const back = b.quick ? b.lag + Math.min(this.time - b.born, RH.AIM.flight) : b.lag;
         for (const t of this.players) {
           if (t.id === b.owner || !t.alive) continue;
           // Bullets get a little slack round every part; rockets are fat and graze sooner.
-          // An online guest's shots are tested against the target where the guest saw it.
-          const h = this.bodyHit(b.lag ? this.ghost(t, b.lag) : t, b.x, b.y, b.z, x2, y2, z2, b.n ? kaahReach(b.n) : WEAPONS[b.type].rocket ? 9 : WEAPONS[b.type].fat || 2.5);
+          const h = this.bodyHit(back ? this.ghost(t, back) : t, b.x, b.y, b.z, x2, y2, z2, b.n ? kaahReach(b.n) : WEAPONS[b.type].rocket ? 9 : WEAPONS[b.type].fat || 2.5);
           if (h && (!hit || h.t < hit.t)) hit = { t: h.t, player: t, z: h.z, body: h };
         }
         // Machines are hit too (the army base).
@@ -1772,6 +1853,8 @@
         if (hit.player) {
           // Rockets do the same damage wherever they land; bullets care which part they hit.
           const w = WEAPONS[b.type], h = hit.body;
+          // (A head it was not aimed at.)
+          if (b.nohead && h.head) { h.head = false; h.kind = 'body'; }
           const head = !w.rocket && h.head;
           const done = this.hurt(hit.player, b.dmg * fall * (w.rocket ? 1 : partMult(h.kind, w.head || 1.5)), b.owner, ux, uy, b.type, head, h);
           took = done;
@@ -1935,7 +2018,7 @@
       p.cool = Math.min(0, p.cool) + w.rate;
       p.recoil = 1; p.invuln = 0;
       p.shotAt = this.time; p.shotType = 'yeet';
-      const yaw = p.aim + p.punchY, up = p.pitch + p.punchP * (p.inv ? -1 : 1), ch = Math.cos(up);
+      const [ky, kp] = this.kick(p), yaw = p.aim + ky, up = p.pitch + kp * (p.inv ? -1 : 1), ch = Math.cos(up);
       const ux = Math.cos(yaw) * ch, uy = Math.sin(yaw) * ch, uz = Math.sin(up);
       const x1 = p.x, y1 = p.y, z1 = eyeZ(p);
       const wall = this.raycast3(x1, y1, z1, x1 + ux * w.range, y1 + uy * w.range, z1 + uz * w.range);
@@ -2117,7 +2200,10 @@
 
     // hit: optional {part, x, y, z} where the body was struck.
     hurt(p, dmg, from, dx, dy, weapon, head, hit) {
-      if (this.over || !p.alive || p.invuln > 0) return false;
+      if (this.over || !p.alive) return false;
+      // Just back, or bones: nothing gets through, and whoever shot is told so.
+      if ((p.invuln > 0 || p.bone > 0) && hit && from >= 0 && from !== p.id) this.emit('ward', { x: hit.x, y: hit.y, z: hit.z, id: p.id, from });
+      if (p.invuln > 0) return false;
       if (this.sandbox && p.id === 0) return false;
       // Bones cannot be hurt: the skeleton is already as dead as it looks.
       if (p.bone > 0) return false;
@@ -2284,30 +2370,33 @@
     }
 
     take(k, p) {
+      let taken = false;
       k.active = false;
       if (k.dropped) k.gone = true;
+      else if (k.loot) { const g = this.rotation.groups[k.group]; if (g && g.spots.includes(k)) taken = true; }
       // Refills come at uneven times.
       else k.timer = k.wait = k.sandbox ? 0.8 : RESPAWN[k.item] * (0.6 + this.rand() * 0.8);
       this.emit('pickup', { x: k.x, y: k.y, z: (k.z || 0) + (k.up ? -20 : 20), item: k.item, id: p.id });
       this.noise(p.x, p.y, p.id, 480);
+      // Last, for it may be somewhere else after this.
+      if (taken) this.rotation.taken(k);
     }
 
     stepWorld(dt) {
+      this.rotation.step();
       for (let i = this.pickups.length - 1; i >= 0; i--) {
         const k = this.pickups[i];
         if (k.dropped) {
           k.ttl -= dt;
           if (k.gone || k.ttl <= 0) this.pickups.splice(i, 1);
-        } else if (!k.active) {
+        } else if (!k.active && !k.gone) {
           k.timer -= dt;
           if (k.timer <= 0) {
             k.active = true;
-            // A loot spot asks the rotation what to hold each time it fills.
-            if (k.loot) { this.rotation.fill(k); const g = this.rotation.groups[k.group]; if (g) { k.item = g.lay; k.v = g.v; } }
             // The gallery shows both makes in turn.
-            else if (k.sandbox) k.v = k.v ? 0 : 1;
+            if (k.sandbox) k.v = k.v ? 0 : 1;
             // A sky spot matches its copy if that still lies there, else both draw anew.
-            if (k.sky) { const o = this.pickups.find((q) => q.id === k.pair); k.item = o && o.active ? o.item : this.skyItem(); }
+            if (k.sky) { const o = this.pickups.find((q) => q.id === k.pair); k.item = o && o.active ? o.item : this.rotation.high(); }
             this.emit('restock', { x: k.x, y: k.y, z: (k.z || 0) + (k.up ? -20 : 20), item: k.item });
           }
         }
@@ -2327,5 +2416,7 @@
     }
   }
 
-  Object.assign(RH, { eyeZ, midZ, VOID, GRAVITY, GOO, gooTall, kaahReach, pitchLimit, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, SKY_LOOT, JET_FUEL, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, STAND_H, BOOST_JUMP, PIT_DEPTH, LIMB_MULT, eyeOf, bodyOf, STANCE_EYE, STANCE_BODY, STANCE_SPEED, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
+  // A solid's name in src/fits.js.
+  RH.fitKey = (o) => `${o.kind}@${o.x.toFixed(0)},${o.y.toFixed(0)}`;
+  Object.assign(RH, { eyeZ, midZ, VOID, GRAVITY, GOO, gooTall, kaahReach, pitchLimit, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, JET_FUEL, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, STAND_H, BOOST_JUMP, PIT_DEPTH, LIMB_MULT, eyeOf, bodyOf, STANCE_EYE, STANCE_BODY, STANCE_SPEED, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
 })(globalThis.RH = globalThis.RH || {});

@@ -755,66 +755,115 @@
   };
 
   // ---- Jet -----------------------------------------------------------------------------------------
+  // The pilot points, the jet flies there. One rule for every direction, with nothing in it that switches over: the
+  // nose is turned straight towards the point aimed at (as fast as the pull allows, slowing as it gets there), and
+  // the wings bank by how far off to the side that point is, so that the pull is what carries the nose round.
+  const FLY = {
+    k: 6, ease: 16,           // nose: turn rate per radian off, and how fast the rates follow
+    kr: 5.5, easeR: 13,       // the same for the bank
+    level: 0.13,              // radians off to the side that make a 45 degree bank (less: steeper sooner)
+    yaw: 0.5, push: 0.7,      // rudder (rad/s), and how much of the pull there is the other way
+    lever: 1.1, brake: 520,   // throttle lever per second; the air brake (idle in the air), units/s/s
+  };
   P.stepJet = function (v, inp, p, dt) {
     const k = specOf(v), box = this.airBox;
     const [fwd, side] = fwdSide(inp);
     // Throttle: W and S move the lever; held at the top it lights the afterburner.
     if (inp) {
-      v.throttle = RH.clamp(v.throttle + fwd * dt * 0.7, 0, 1);
-      v.burner = RH.clamp(v.burner + (fwd > 0.5 && v.throttle >= 1 ? dt * 3 : -dt * 2), 0, 1);
+      v.throttle = RH.clamp(v.throttle + fwd * dt * FLY.lever, 0, 1);
+      v.burner = RH.clamp(v.burner + (fwd > 0.5 && v.throttle >= 1 ? dt * 4 : -dt * 2.5), 0, 1);
     } else { v.throttle = Math.max(0, v.throttle - dt * 0.4); v.burner = 0; }
     const brake = !!inp && fwd < -0.5 && v.throttle <= 0.02;
+
+    const s = v.speed;
+    const lift = RH.clamp((s / k.stall) * (s / k.stall), 0, 1);
+    const auth = RH.clamp((s - 450) / 1100, 0.12, 1);
+    const ROLL = k.roll * auth, PITCH = Math.min(1.35, (9 * G) / Math.max(400, s)) * auth, YAW = FLY.yaw * auth;
 
     // Where the pilot wants the nose: the eyes (mouse-aim), steered back in near the edge of the air.
     let D = inp ? dirOf(inp.aim, RH.clamp(inp.pitch, -1.5, 1.5)) : [v.f[0], v.f[1], Math.min(v.f[2], 0.05)];
     if (!inp && !v.ground) D = norm([v.f[0], v.f[1], 0.12]);
-    const edgeX = Math.abs(v.x) - (box.hw - 2600), edgeY = Math.abs(v.y) - (box.hh - 2600);
+    // (A fast one flying straight at the edge needs more room to come round, so for it the turn begins sooner.)
+    const R = s / Math.max(0.2, PITCH), wide = Math.max(0, R * 1.5 - 1700);
+    const edgeX = Math.abs(v.x) - (box.hw - 2600) + wide * Math.max(0, v.f[0] * Math.sign(v.x));
+    const edgeY = Math.abs(v.y) - (box.hh - 2600) + wide * Math.max(0, v.f[1] * Math.sign(v.y));
     v.out = Math.max(0, Math.max(edgeX, edgeY) / 1600);
     if (v.out > 0) {
-      const home = norm([-v.x, -v.y, 0]);
-      const k2 = Math.min(1, v.out * 1.4);
-      D = norm([D[0] * (1 - k2) + home[0] * k2, D[1] * (1 - k2) + home[1] * k2, D[2] * (1 - k2) + 0.05 * k2]);
+      // Turned by degrees from where the pilot looks to the way home; looking straight away from it, round by the
+      // side the nose is already on.
+      const k2 = Math.min(1, v.out * 2.5), look = Math.atan2(D[1], D[0]), q = Math.asin(RH.clamp(D[2], -1, 1)) * (1 - k2) + 0.05 * k2;
+      let da = RH.wrapAngle(Math.atan2(-v.y, -v.x) - look);
+      if (Math.abs(da) > 2.4 && da * RH.wrapAngle(Math.atan2(v.f[1], v.f[0]) - look) < 0) da -= Math.sign(da) * 2 * Math.PI;
+      D = dirOf(look + da * k2, q);
     }
     if (v.z > box.top - 500) D = norm([D[0], D[1], Math.min(D[2], -0.2 * (v.z - (box.top - 500)) / 500)]);
-    // Low over the ground with the wheels up, the nose is not allowed into the dirt.
-    if (!v.ground && v.z < 260 && D[2] < 0 && v.vz < 0) D = norm([D[0], D[1], D[2] * RH.clamp(v.z / 260, 0, 1)]);
-    // Landing assist: low, slow-ish and sinking gently with the gear out, it rolls the wings level
-    // and flares the nose a touch so a sensible approach ends on the wheels, not in a fireball.
-    v.landAssist = !v.ground && v.z < 220 && v.gear > 0.5 && v.vz < 40 && v.speed < 2400 ? RH.clamp(1 - v.z / 220, 0, 1) : 0;
+    // The ground: never a steeper dive than can still be pulled out of from this height. With the wheels out and
+    // slow enough a sink is left over that eases off with the height, so aiming at the runway lands on it, gently;
+    // and the last of it the wings are held level (landAssist).
+    v.landAssist = !v.ground && v.z < 220 && v.gear > 0.5 && v.vz < 40 && s < 2400 ? RH.clamp(1 - v.z / 220, 0, 1) : 0;
+    let sunk = 0; // 0..1: the nose is below what the height allows
+    if (inp && !v.ground && Math.min(D[2], v.f[2]) < 0.1) {
+      const room = Math.max(0, v.z - 50 + Math.min(0, v.vz) * 0.12), c1 = RH.clamp(1 - room / (R * 1.35), 0, 1);
+      let low = -Math.sqrt(1 - c1 * c1);
+      if (v.gear > 0.6 && s < 2400) low = Math.min(low, RH.clamp(((1 - lift) * 640 - 60 - Math.max(0, v.z) * 1.1) / Math.max(700, s), -0.19, 0.1));
+      // Under power it does not skim along on its wheels: a little up, until there is some air underneath.
+      if (v.throttle > 0.7 && v.z < 200) low = Math.max(low, 0.12 * (1 - v.z / 200));
+      if (D[2] < low) {
+        const h = RH.hypot(D[0], D[1]), c = Math.sqrt(1 - low * low);
+        const q = h > 1e-3 ? [D[0] / h, D[1] / h] : norm([v.f[0], v.f[1], 0]);
+        D = [q[0] * c, q[1] * c, low];
+      }
+      sunk = RH.clamp((low - 0.02 - v.f[2]) * 6, 0, 1);
+    }
+    // A long way round is flown as a level turn: the shortest way to a point behind may well lead under the horizon.
+    // Never more than a good way round at a time, then; and up before round while too low.
+    const flat = RH.hypot(v.f[0], v.f[1]), hd = RH.hypot(D[0], D[1]);
+    if (!v.ground && flat > 0.3 && hd > 1e-3) {
+      const yaw = Math.atan2(v.f[1], v.f[0]), da = RH.wrapAngle(Math.atan2(D[1], D[0]) - yaw);
+      const most = (1 + (Math.PI - 1) * RH.clamp((0.6 - flat) / 0.3, 0, 1)) * (1 - 0.85 * sunk);
+      if (Math.abs(da) > most) { const a = yaw + Math.sign(da) * most; D = [Math.cos(a) * hd, Math.sin(a) * hd, D[2]]; }
+    }
 
     const df = dot(D, v.f), dr = dot(D, v.r), du = dot(D, v.u);
-    const off = Math.acos(RH.clamp(df, -1, 1));
-    const s = v.speed;
-    const lift = RH.clamp((s / k.stall) * (s / k.stall), 0, 1);
-    const auth = RH.clamp((s - 450) / 1100, 0.12, 1);
-    const ROLL = k.roll, PITCH = Math.min(1.35, (9 * G) / Math.max(400, s)), YAW = 0.32;
+    const off = Math.acos(RH.clamp(df, -1, 1)), across = Math.sqrt(dr * dr + du * du);
 
-    let rollCmd = 0, pitchCmd = 0, yawCmd = 0;
+    let rollCmd = 0, pitchCmd = 0, yawCmd = 0, ease = 1 - Math.exp(-dt * FLY.ease);
     if (!v.ground) {
-      // Bank so the target lies "up", pull towards it; small corrections push the nose without rolling.
-      const push = du < 0 && off < 0.4;
-      const rollTo = push ? Math.atan2(-dr, -du) : Math.atan2(dr, du);
-      const level = Math.atan2(v.r[2], v.u[2]);
-      const w = RH.clamp((off - 0.03) / 0.12, 0, 1);
-      rollCmd = side ? side : RH.clamp((rollTo * w + level * (1 - w)) * 2.2, -1, 1);
-      pitchCmd = RH.clamp(du * 6, -0.45, 1);
-      if (v.landAssist > 0) {
-        rollCmd = RH.clamp(rollCmd * (1 - v.landAssist) + level * 2.4 * v.landAssist, -1, 1);
-        const pitchNow = Math.asin(RH.clamp(v.f[2], -1, 1));
-        if (pitchNow < 0.04) pitchCmd = Math.max(pitchCmd, RH.clamp((0.06 - pitchNow) * 8, 0, 0.6) * v.landAssist);
-      }
-      if (df < 0.25 && !push) pitchCmd = Math.max(pitchCmd, RH.clamp(du / Math.max(0.15, Math.hypot(dr, du)), 0, 1));
-      yawCmd = RH.clamp(dr * 5, -1, 1);
+      // How far off, split along the wings (er) and the canopy (eu). (Dead astern: round by the right.)
+      const er = across > 1e-4 ? (dr / across) * off : df < 0 ? off : 0, eu = across > 1e-4 ? (du / across) * off : 0;
+      pitchCmd = RH.clamp((eu * FLY.k) / PITCH, -FLY.push, 1);
+      // (With the pull at its limit the rudder gives way in step, or the nose would leave the straight way there.)
+      const slack = Math.min(1, PITCH / Math.max(1e-6, Math.abs(eu) * FLY.k));
+      yawCmd = RH.clamp((er * FLY.k * slack) / YAW, -1, 1);
+      // The bank: the wings' top is turned towards where the nose has to go, and towards the sky. The sky counts
+      // for little once the turn is a big one, and for nothing when flying straight up or down.
+      // upR, upU: the world's up, seen from the seat. side, rise: the way still to go, level and upwards.
+      const upR = v.r[2], upU = v.u[2], cosP = RH.hypot(upR, upU);
+      const nr = cosP > 1e-3 ? upR / cosP : 0, nu = cosP > 1e-3 ? upU / cosP : 1;
+      const lat = er * nu - eu * nr;
+      let rise = er * nr + eu * nu;
+      // Straight down is pushed, not rolled over for; down and well to the side is rolled into.
+      if (rise < 0) rise *= Math.abs(lat) / (Math.abs(lat) - rise + 1e-6);
+      const up = FLY.level * cosP + rise;
+      const Lr = lat * nu + up * nr, Lu = -lat * nr + up * nu, L = RH.hypot(Lr, Lu);
+      const bank = L > 1e-5 ? Math.atan2(Lr, Lu) * RH.clamp(L / 0.05, 0, 1) : 0;
+      let auto = RH.clamp((bank * FLY.kr) / Math.max(0.3, ROLL), -1, 1);
+      if (v.landAssist > 0) auto = RH.clamp(auto * (1 - v.landAssist) + Math.atan2(upR, upU) * 2.4 * v.landAssist, -1, 1);
+      // A and D (or the stick) roll it by hand; the nose keeps to its point meanwhile. A stick pushed forward for
+      // the throttle is never quite straight: that much to the side is let go by.
+      const hand = RH.clamp((Math.abs(side) - 0.3) / 0.35, 0, 1);
+      rollCmd = auto * (1 - hand) + side * hand;
     } else {
-      // On the wheels: steer the nose wheel, rotate at take-off speed.
+      // On the wheels: steer the nose wheel, rotate at take-off speed (by itself at full power, once well past it).
       yawCmd = RH.clamp(side + dr * 3, -1, 1);
       pitchCmd = s > k.rotate && du > 0.03 ? RH.clamp(du * 5, 0, 1) : 0;
+      if (inp && s > k.rotate * 1.12 && v.throttle > 0.7 && v.f[2] < 0.12) pitchCmd = Math.max(pitchCmd, 0.45);
+      ease = 1 - Math.exp(-dt * 9);
     }
     // Rates ease in like real controls.
-    const ease = 1 - Math.exp(-dt * 9);
-    v.rollRate += (rollCmd * ROLL * auth - v.rollRate) * ease;
-    v.pitchRate += (pitchCmd * PITCH * auth - v.pitchRate) * ease;
-    v.yawRate += (yawCmd * (v.ground ? 0.75 * RH.clamp(1 - s / 2200, 0.25, 1) : YAW * auth) - v.yawRate) * ease;
+    v.rollRate += (rollCmd * ROLL - v.rollRate) * (v.ground ? ease : 1 - Math.exp(-dt * FLY.easeR));
+    v.pitchRate += (pitchCmd * PITCH - v.pitchRate) * ease;
+    v.yawRate += (yawCmd * (v.ground ? 0.75 * RH.clamp(1 - s / 2200, 0.25, 1) : YAW) - v.yawRate) * ease;
     v.ail = RH.clamp(rollCmd, -1, 1); v.elev = RH.clamp(pitchCmd, -1, 1); v.rud = RH.clamp(yawCmd, -1, 1);
 
     if (v.ground) {
@@ -843,7 +892,8 @@
     if (k.boom) this.cometStep(v, p, inp, k.boom, dt);
     const thrust = (v.throttle * 700) * (1 + v.burner * 0.95) * k.thrust;
     const drag = 1.22e-4 * k.drag * s * s + 0.12 * Math.abs(v.pitchRate) * s * (v.ground ? 0 : 1);
-    const roll = v.ground ? 18 + (brake ? 760 : 0) : 0;
+    // (The air brake lets go before it could bring on a stall.)
+    const roll = v.ground ? 18 + (brake ? 760 : 0) : inp && v.throttle <= 0.02 ? FLY.brake * RH.clamp((s - k.stall * 1.25) / 500, 0, 1) : 0;
     v.speed = Math.max(0, s + (thrust - drag - G * v.f[2] - roll) * dt);
     // In the burst nothing holds it back; afterwards the drag alone brings it down to its own top speed again.
     if (v.boomT > 0) v.speed = Math.max(s, s + (k.boom.vmax - s) * (1 - Math.exp(-dt * 5)));
@@ -870,7 +920,7 @@
     } else if (v.z <= 0) {
       // Touchdown: gentle, wings level, nose not down and the gear out; anything else is a crash.
       const bank = Math.abs(v.roll), pitch = Math.asin(RH.clamp(v.f[2], -1, 1));
-      if (v.vz < -480 || bank > 0.6 || pitch < -0.2 || v.gear < 0.6 || v.speed > 2700) {
+      if (v.vz < -520 || bank > 0.6 || pitch < -0.25 || v.gear < 0.6 || v.speed > 2700) {
         v.z = 0; this.jetCrash(v); return;
       }
       v.z = 0; v.ground = true; v.vz = 0;

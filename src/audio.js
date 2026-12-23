@@ -496,7 +496,7 @@
         // Interrupted reloads stop making noise.
         if ((ev.type === 'switch' || ev.type === 'spawn' || ev.type === 'death' || (ev.type === 'pickup' && !RH.noSlot(ev.item))) && ev.id !== undefined) this.stopReload(ev.id);
         // Out of earshot: nothing to play (hits and deaths still give their own confirm sounds).
-        if (v <= 0 && ev.type !== 'hit' && ev.type !== 'death') continue;
+        if (v <= 0 && ev.type !== 'hit' && ev.type !== 'death' && ev.type !== 'ward') continue;
 
         if (SEA[ev.type]) { SEA[ev.type].call(this, ev, v, pan, own); continue; }
         if (ev.type === 'shot') {
@@ -651,6 +651,10 @@
           // A bleed tick: no thud, just a wet drip for the one bleeding (src/smileview.js does the rest).
           if (ear && ev.id === ear.id) { this.tone(0.05 * base, 0.08, 900, 300, 'sine', 0); this.hiss(0.04 * base, 0.04, 600, 'lowpass', 0); }
         } else if (ev.type === 'hit') this.hit(ev, ear, base, pan, v);
+        else if (ev.type === 'ward') {
+          // On target, but it does not get through: a dull tick, for whoever shot.
+          if (ear && ev.from === ear.id) { this.wet = 0; this.tone(0.1 * base, 0.05, 420, 300, 'triangle', 0); }
+        }
         else if (ev.type === 'death') {
           this.death(ev, ear, base, pan, v);
           // A Skeleton Gun kill: the bones fall and stay down.

@@ -62,7 +62,7 @@
         } else if (e.type === 'vhit' && e.id === pane.id) {
           pane.hot = 0.12;
           pane.markKind = 'hit'; pane.markDur = pane.markT = 0.2;
-          pane.mark.classList.remove('head', 'kill');
+          pane.mark.classList.remove('head', 'kill', 'ward');
         } else if (e.type === 'vdamage' && e.id === pane.id) {
           pane.hurt = Math.min(1, pane.hurt + e.dmg / 400);
           pane.vs.jolt = Math.min(1, (pane.vs.jolt || 0) + e.dmg / 300);
@@ -264,8 +264,8 @@
     g.save();
     g.lineWidth = 1;
     g.strokeStyle = g.fillStyle = color;
-    g.shadowColor = color;
-    g.shadowBlur = s.boomBeat > 0 ? 4 + 22 * s.boomBeat : 4;
+    // (A flash on top of the soft glow everything here has, see glowing.)
+    if (s.boomBeat > 0) { g.shadowColor = color; g.shadowBlur = 22 * s.boomBeat; }
     for (let i = 0; i < n; i++) {
       const a = RH.clamp(k * n - i, 0, 1), px = x + i * (cw + gap);
       // Raked cells, like the slash on its fin.
@@ -284,6 +284,24 @@
     g.restore();
   }
 
+  // The soft light round the lines and letters of the display: each is first drawn wider and faint. (As canvas shadows
+  // it was a hundred separate blurs a frame, dear on the graphics cards that can least spare it.)
+  function glowing(g, on) {
+    if (!on) { delete g.stroke; delete g.strokeRect; delete g.fillText; return; }
+    const pen = Object.getPrototypeOf(g), wide = (draw, w) => {
+      const lw = g.lineWidth, a = g.globalAlpha;
+      g.lineWidth = lw + w; g.globalAlpha = a * 0.2; draw();
+      g.lineWidth = lw; g.globalAlpha = a;
+    };
+    g.stroke = () => { wide(() => pen.stroke.call(g), 4); pen.stroke.call(g); };
+    g.strokeRect = (x, y, w, h) => { wide(() => pen.strokeRect.call(g, x, y, w, h), 4); pen.strokeRect.call(g, x, y, w, h); };
+    g.fillText = (t, x, y) => {
+      const st = g.strokeStyle;
+      g.lineJoin = 'round'; g.strokeStyle = g.fillStyle; wide(() => pen.strokeText.call(g, t, x, y), 2.5); g.strokeStyle = st;
+      pen.fillText.call(g, t, x, y);
+    };
+  }
+
   // Jet: a green head-up display.
   DRAW.jet = function (c) {
     const { g, W, H, v, game, s } = c;
@@ -291,8 +309,7 @@
     const cx = W / 2, cy = H / 2;
     const col = GREEN;
     g.save();
-    g.shadowColor = 'rgba(80,255,140,.6)';
-    g.shadowBlur = 4;
+    glowing(g, true);
     g.strokeStyle = col;
     g.fillStyle = col;
     g.lineWidth = 1.6;
@@ -431,6 +448,7 @@
 
     // Targets: boxes round enemy machines and people, range in metres; lead pipper for the gun.
     const cannon = RH.ORD.cannon.speed;
+    g.strokeStyle = g.fillStyle = col;
     for (const t of foes(c)) {
       const p = project(c, t.x, t.y, t.z);
       if (!p) continue;
@@ -498,6 +516,7 @@
       }
     }
     g.restore();
+    glowing(g, false);
 
     // Warnings: missile in the air at you, stall, ground, leaving the area.
     const flash = Math.floor(s.blink * 4) % 2 === 0;

@@ -309,7 +309,9 @@
   // 8: the Beerput and the second makes of the guns.
   // 9: the lightning cloud and the Leader's new moves.
   // 10: the new walk, which the leg hitboxes follow.
-  const LOBBY_VERSION = 10;
+  // 11: the new way the jets fly, which a guest works out for itself.
+  // 12: the aim (src/aim.js): commands carry where the sights were at the click.
+  const LOBBY_VERSION = 12;
 
   let sbLoading = null;
   function loadSupabase() {
@@ -556,23 +558,24 @@
   }
 
   // Guest controls: buttons packed into one number.
-  const BUTTONS = ['fire', 'ads', 'dash', 'jump', 'swap', 'reload', 'cycle', 'slot1', 'slot2', 'stance', 'storm'];
+  const BUTTONS = ['fire', 'ads', 'dash', 'jump', 'swap', 'reload', 'cycle', 'slot1', 'slot2', 'stance', 'storm', 'thumb'];
   const packButtons = (inp) => BUTTONS.reduce((n, k, i) => n | (inp[k] ? 1 << i : 0), 0);
   const unpackButtons = (n, inp) => { for (let i = 0; i < BUTTONS.length; i++) inp[BUTTONS[i]] = !!(n & (1 << i)); return inp; };
 
   // One movement command: what a guest pressed during one step of its own match, and how long that step was. The
   // guest steps its fighter with exactly the numbers that travel (rounded here, before use), so the host, running
   // the same command, comes to the same result. { s: number, dt, a: aim, p: pitch, mx, my, b: buttons, v: the
-  // host time the guest saw the others at (-1: not yet) }.
-  const Q = 100000;
+  // host time the guest saw the others at (-1: not yet), la, lp: how far off that aim a shot goes, by the kick on the
+  // guest's own screen and by when in the step the click came }.
+  const Q = 100000, OFF = 0.4;
   // (+ 0: JSON has no minus nought.)
   const whole = (v, q) => Math.round((v || 0) * q) / q + 0;
-  const command = (s, dt, inp, view) => ({ s, dt: Math.max(1, Math.round(dt * Q)) / Q, a: whole(inp.aim, Q), p: whole(inp.pitch, Q), mx: whole(inp.mx, 1000), my: whole(inp.my, 1000), b: packButtons(inp), v: view });
-  // A row of them, each number one up from the last, as whole numbers in one flat list: seven each.
-  const CMD = 7;
+  const command = (s, dt, inp, view) => ({ s, dt: Math.max(1, Math.round(dt * Q)) / Q, a: whole(inp.aim, Q), p: whole(inp.pitch, Q), mx: whole(inp.mx, 1000), my: whole(inp.my, 1000), b: packButtons(inp), v: view, la: whole(RH.clamp(inp.la || 0, -OFF, OFF), Q), lp: whole(RH.clamp(inp.lp || 0, -OFF, OFF), Q) });
+  // A row of them, each number one up from the last, as whole numbers in one flat list: nine each.
+  const CMD = 9;
   function packCommands(list) {
     const c = [];
-    for (const m of list) c.push(Math.round(m.dt * Q), Math.round(m.a * Q), Math.round(m.p * Q), Math.round(m.mx * 1000), Math.round(m.my * 1000), m.b, m.v >= 0 ? Math.round(m.v * 1000) : -1);
+    for (const m of list) c.push(Math.round(m.dt * Q), Math.round(m.a * Q), Math.round(m.p * Q), Math.round(m.mx * 1000), Math.round(m.my * 1000), m.b, m.v >= 0 ? Math.round(m.v * 1000) : -1, Math.round((m.la || 0) * Q), Math.round((m.lp || 0) * Q));
     return c;
   }
   function unpackCommands(first, c) {
@@ -581,7 +584,8 @@
     for (let i = 0; i + CMD <= c.length && out.length < 128; i += CMD) {
       for (let j = 0; j < CMD; j++) if (!Number.isInteger(c[i + j])) return out;
       // No step is longer than a sixtieth and a bit.
-      out.push({ s: first + out.length, dt: RH.clamp(c[i], 1, 1800) / Q, a: c[i + 1] / Q, p: c[i + 2] / Q, mx: c[i + 3] / 1000, my: c[i + 4] / 1000, b: c[i + 5] & ((1 << BUTTONS.length) - 1), v: c[i + 6] < 0 ? -1 : c[i + 6] / 1000 });
+      out.push({ s: first + out.length, dt: RH.clamp(c[i], 1, 1800) / Q, a: c[i + 1] / Q, p: c[i + 2] / Q, mx: c[i + 3] / 1000, my: c[i + 4] / 1000, b: c[i + 5] & ((1 << BUTTONS.length) - 1), v: c[i + 6] < 0 ? -1 : c[i + 6] / 1000,
+        la: RH.clamp(c[i + 7] / Q, -OFF, OFF), lp: RH.clamp(c[i + 8] / Q, -OFF, OFF) });
     }
     return out;
   }
