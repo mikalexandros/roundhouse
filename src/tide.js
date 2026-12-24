@@ -23,6 +23,7 @@
   const FULL = 240;
   // The surface at the end of each stage: over the shoes, to the knees, to the chest, over the head.
   // (Stage floor 30, back of the stalls 60, balcony 162: those stay dry longest.)
+  // (How much water, how strong the surges and how long a breath: src/boss.js, by level; see use.)
   const LEVELS = [0, 16, 40, 76, 114];
   const STAGES = STARTS.map((s) => Math.max(0.0001, (s - BREACH) / (FULL - BREACH)));
   const SCREEN = { x0: -430, x1: 430, z0: 70, z1: 392, y: -281.5 };
@@ -86,9 +87,17 @@
 
   const heat = (t) => clamp01((t - BREACH) / (FULL - BREACH));
 
-  const AIR = 9; // seconds of breath
+  // At another boss level the same story is told with other water. The tables above are changed in place.
+  let B = RH.BOSS.of('tide', 'hard'), now = '';
+  function use(lv) {
+    if (lv === now) return;
+    now = lv; B = RH.BOSS.of('tide', lv);
+    LEVELS.splice(0, 5, ...B.levels);
+    Object.assign(SURGE, { first: B.first, every: B.every, warn: B.warn, run: B.run, high: B.high });
+    RH.tide.AIR = B.air; // seconds of breath
+  }
 
-  RH.tide = { AIR, TURN, OMEN, BREACH, LAND, REST, STARTS, RISE, FULL, LEVELS, STAGES, SCREEN, FERRY, SURGE, ship, omen, level, stage, spread, surge, heat };
+  RH.tide = { AIR: B.air, use, TURN, OMEN, BREACH, LAND, REST, STARTS, RISE, FULL, LEVELS, STAGES, SCREEN, FERRY, SURGE, ship, omen, level, stage, spread, surge, heat };
 
   const Game = RH.Game;
   if (!Game) return;
@@ -322,7 +331,7 @@
       const side = p.x < 0 || (p.x === 0 && p.id % 2) ? -1 : 1;
       if (!this._rammed.has(p.id)) {
         this._rammed.add(p.id);
-        strike(this, p, 65, 'ferry', side, -0.45, 620, 300);
+        strike(this, p, B.ram, 'ferry', side, -0.45, 620, 300);
         if (!p.alive) continue;
       }
       p.x += side * Math.min(edge - off, 1400 * dt);
@@ -347,14 +356,14 @@
       if (!p.alive || p.surgeN === n || p.flyT > 0 || Math.abs(p.x) > SURGE.halfW) continue;
       if (p.y > y0 + 12 || p.y < now.y - 6 || p.z > top) continue;
       p.surgeN = n;
-      strike(this, p, Math.round(14 * now.k), 'surge', clamp(p.x / 900, -0.4, 0.4), -1, 380 + 300 * now.k, 90 + 130 * now.k);
+      strike(this, p, Math.max(1, Math.round(14 * now.k * B.dmg)), 'surge', clamp(p.x / 900, -0.4, 0.4), -1, (380 + 300 * now.k) * B.push, 90 + 130 * now.k);
       if (p.alive) this.emit('splash', { x: p.x, y: p.y, z: Math.max(p.z, top - 10), k: 0.9 });
     }
   };
 
   // Breath: counts down while the eyes are under, comes back fast above. Out of it, the sea starts to win.
   P.stepBreath = function (dt) {
-    const lv = this.waterLevel();
+    const lv = this.waterLevel(), AIR = B.air;
     for (const p of this.players) {
       if (!p.alive) continue;
       if (p.air === undefined) p.air = AIR;
@@ -368,7 +377,7 @@
       if (p.drownT > 0) continue;
       p.drownT = 0.8;
       this.emit('drowning', { x: p.x, y: p.y, z: p.z + 60, id: p.id });
-      this.hazardHit(p, 12, 'drown', 0, -1, 0, 0);
+      this.hazardHit(p, Math.round(12 * B.dmg), 'drown', 0, -1, 0, 0);
     }
   };
 

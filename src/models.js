@@ -4,14 +4,10 @@
 
   const TAU = Math.PI * 2;
 
-  const TEAM = [
-    { main: '#ff6a3d', coat: '#b8432a', dark: '#6e2617' },
-    { main: '#3fd6c8', coat: '#23807c', dark: '#12494a' },
-    { main: '#b98bff', coat: '#6f4aa8', dark: '#3a2460' },
-    { main: '#f2d23a', coat: '#a88a1a', dark: '#5c4a0c' },
-  ];
+  // Team colours and what each fighter wears live in src/skins.js, which the skin maker shares.
+  const TEAM = RH.TEAM, OUTFIT = RH.OUTFIT;
 
-  const LABEL = { knol: 'KNOL-POWERBLAST', smg: 'SMG', ar: 'AR', shotgun: 'SHOTGUN', rifle: 'RIFLE', revolver: 'REVOLVER', burst: 'BURST RIFLE', crossbow: 'CROSSBOW', mini: 'MINIGUN', launcher: 'LAUNCHER', ray: 'RAY GUN', medkit: 'MEDKIT', pistol: 'SIDEARM', stay: 'STAY CONNECTED', bottle: 'FLES-BENG', boogie: 'BOOGET BOMB', yeet: 'YARASKYEET', bone: 'SKELETON GUN', groen: 'DIE GROENE', drek: 'BEERPUT', meeuw: 'KAREL', smile: 'SMILE DOG', boots: 'SPRING BOOTS', jetpack: 'JETPACK', storm: 'LIGHTNING CLOUD' };
+  const LABEL = { knol: 'KNOL-POWERBLAST', smg: 'SMG', ar: 'AR', shotgun: 'SHOTGUN', rifle: 'RIFLE', revolver: 'REVOLVER', burst: 'BURST RIFLE', crossbow: 'CROSSBOW', mini: 'MINIGUN', launcher: 'LAUNCHER', ray: 'RAY GUN', medkit: 'MEDKIT', pistol: 'SIDEARM', stay: 'STAY CONNECTED', bottle: 'FLES-BENG', boogie: 'BOOGET BOMB', yeet: 'YARASKYEET', bone: 'SKELETON GUN', groen: 'DIE GROENE', drek: 'BEERPUT', meeuw: 'KAREL', smile: 'SMILE DOG', boots: 'SPRING BOOTS', jetpack: 'JETPACK', storm: 'LIGHTNING CLOUD', tp: '/tp' };
   // ---------- painted textures ----------
   // Small tiles painted once and shared. They wrap, so UVs can be in metres.
 
@@ -809,38 +805,17 @@
 
   // ---------- fighters ----------
 
-  // Four rival scavengers (two cuts of jacket, see src/body.js). Each entry says what they wear;
-  // team colour is the jacket and the band.
-  const OUTFIT = [
-    {
-      jacket: '#a5532f', trousers: '#4a4634', lining: '#5a3f2b', boots: '#4a3424', gloves: '#8a6a48', skin: '#b98466',
-      torso: [[0.19, -0.115], [0.212, -0.1], [0.21, -0.04], [0.197, 0.06], [0.193, 0.16], [0.206, 0.28], [0.216, 0.4], [0.21, 0.48], [0.19, 0.545], [0.14, 0.595], [0.085, 0.625], [0.07, 0.64]],
-    },
-    {
-      jacket: '#2f746c', trousers: '#3d4044', lining: '#2a2c2c', boots: '#2e2925', gloves: '#3a3833', skin: '#8d5e45',
-      torso: [[0.2, -0.215], [0.224, -0.2], [0.218, -0.08], [0.203, 0.06], [0.198, 0.16], [0.21, 0.28], [0.22, 0.4], [0.214, 0.48], [0.194, 0.545], [0.145, 0.595], [0.095, 0.625], [0.085, 0.66]],
-    },
-    {
-      jacket: '#6c4aa4', trousers: '#34383a', lining: '#3a2a4a', boots: '#3a3030', gloves: '#5a4a68', skin: '#d2a07c',
-      torso: [[0.19, -0.115], [0.208, -0.1], [0.206, -0.04], [0.195, 0.06], [0.19, 0.16], [0.202, 0.28], [0.21, 0.4], [0.204, 0.48], [0.186, 0.545], [0.138, 0.595], [0.083, 0.625], [0.07, 0.64]],
-    },
-    {
-      jacket: '#b09a28', trousers: '#4a3f30', lining: '#3a3220', boots: '#3a2c20', gloves: '#6a5a30', skin: '#6b4632',
-      torso: [[0.2, -0.215], [0.22, -0.2], [0.214, -0.08], [0.2, 0.06], [0.196, 0.16], [0.208, 0.28], [0.217, 0.4], [0.211, 0.48], [0.192, 0.545], [0.143, 0.595], [0.093, 0.625], [0.083, 0.66]],
-    },
-  ];
-
   // A figure about 1.85 m tall, facing +x: one smooth skinned body (src/body.js) posed from
   // RH.skeleton, holding the same weapon models as before.
   // Returns { root, body, bones, hold, guns, shadow, type, dead, equip(type), pose(p, dt, floor),
   // hit(dx, dy, dmg, head), die(dx, dy), revive() }.
   // rack (optional): { take(type), give(type, gun) }, where its guns come from and go back to (src/view.js).
   function fighter(kit, id, kind, rack) {
-    return RH.body.fighter(kit, id, { look: look(kit), outfit: OUTFIT[id], team: TEAM[id], weapon: rack ? (k, type) => rack.take(type) : weapon, stow: rack ? rack.give : null, kind });
+    return RH.body.fighter(kit, id, { look: look(kit), outfit: OUTFIT[id], team: TEAM[id], weapon: rack ? (k, type) => rack.take(type) : weapon, stow: rack ? rack.give : null, kind, skin: RH.skins.of(id) });
   }
 
   // An arm of that same body for the first-person view (how: see TAKE in src/body.js).
-  const sleeve = (kit, id, how, kind, m) => RH.body.sleeve(kit, id, how, kind, { look: look(kit), outfit: OUTFIT[id], team: TEAM[id] }, m);
+  const sleeve = (kit, id, how, kind, m) => RH.body.sleeve(kit, id, how, kind, { look: look(kit), outfit: OUTFIT[id], team: TEAM[id], skin: RH.skins.of(id) }, m);
 
   // Name plate that hides behind walls like anything else.
   // tier: a pickup's rarity; the plate gets an edge in its colour and a row of pips, one per step of the ladder.
@@ -1045,15 +1020,15 @@
     const spin = new THREE.Group();
     // Smile Dog sits on its pad, not a gun: its model lives in src/smileview.js.
     const dog = item === 'smile' && RH.smile;
-    const boots = item === 'boots', jet = item === 'jetpack' && RH.jetpack, storm = item === 'storm' && RH.storm;
+    const boots = item === 'boots', jet = item === 'jetpack' && RH.jetpack, storm = item === 'storm' && RH.storm, tp = item === 'tp' && RH.tp;
     // A plain gun or medkit on its pad turns as one piece: baked into a few meshes, it looks the same for far fewer draws.
     // Loot that moves inside (eyes, bones, the gull, the dog) keeps its parts.
-    const model = dog ? RH.smile.pickupModel(kit) : boots ? RH.boots.model(kit) : jet ? RH.jetpack.model(kit, true) : storm ? RH.storm.model(kit)
+    const model = dog ? RH.smile.pickupModel(kit) : boots ? RH.boots.model(kit) : jet ? RH.jetpack.model(kit, true) : storm ? RH.storm.model(kit) : tp ? RH.tp.model(kit)
       : item !== 'medkit' ? solidWeapon(kit, make) : still(kit, 'pad medkit', () => compact(kit, medkit(kit)));
     const power = item === 'knol';
     if (boots) model.scale.setScalar(1.5);
     else if (jet) model.scale.setScalar(1.25);
-    else if (storm) model.scale.setScalar(1);
+    else if (storm || tp) model.scale.setScalar(1);
     else if (item !== 'medkit' && !dog) {
       model.scale.setScalar(power ? 1.6 : item === 'bottle' ? 1.9 : item === 'boogie' ? 1.7 : 1.45);
       model.position.x = -model.userData.muzzle * 0.45;

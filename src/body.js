@@ -284,8 +284,117 @@ diffuseColor.rgb = cRH * mix(0.42, 1.0, smoothstep(0.0, 0.85, seenRH));
 diffuseColor.rgb *= 1.0 + sheenRH * 1.7 * pow(1.0 - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0), 3.0);
 hRH *= clamp(1.5 - distRH * 0.085, 0.0, 1.0);`;
 
+  // ---------- player-made skins (src/skins.js) ----------
+  // The same shader with a few things more: colour and finish per part from the skin, patterns, brush paint
+  // (a colour per vertex) and stickers laid on flat from one sheet.
+  const VERT_SKIN = `\nattribute vec4 aPaint; uniform vec4 uPc[${NM}]; uniform vec4 uPp[${NM}]; varying vec4 vPaint; varying vec4 vPatC; varying vec4 vPatP;`;
+  const FRAG_SKIN = `
+varying vec4 vPaint; varying vec4 vPatC; varying vec4 vPatP;
+uniform float uGrime; uniform sampler2D tDecal; uniform int uDecals; uniform vec4 uDP[16]; uniform vec4 uDT[16]; uniform vec4 uDN[16];`;
+  const PATTERN = `vec3 tintRH = vTint;
+int ptRH = int(vPatC.a + 0.5);
+if (ptRH > 0) {
+  float s = max(vPatP.x, 0.006), ca = cos(vPatP.y), sa = sin(vPatP.y);
+  vec2 q = mat2(ca, sa, -sa, ca) * vec2(roundRH(vObj, runRH, 0.0), vObj.y) / s;
+  float k = 0.0, mean = 0.5;
+  if (ptRH == 1) k = step(0.5, fract(q.y * 0.5));
+  else if (ptRH == 2) { k = step(abs(fract(q.x) - 0.5), 0.09); mean = 0.18; }
+  else if (ptRH == 3) k = mod(floor(q.x) + floor(q.y), 2.0);
+  else if (ptRH == 4) { vec2 d = q; d.x += 0.5 * mod(floor(d.y), 2.0); k = step(length(fract(d) - 0.5), 0.3); mean = 0.28; }
+  else if (ptRH == 5) k = step(0.5, fract(q.y * 0.5 + abs(fract(q.x * 0.5) - 0.5)));
+  else if (ptRH == 6) { float n1 = triRH(vObj, twRH, 0.25 / s).a, n2 = triRH(vObj.zxy + 0.37, twRH.zxy, 0.25 / s).a; k = n1 > 0.54 ? 1.0 : n2 > 0.56 ? 0.45 : 0.0; }
+  else if (ptRH == 7) k = smoothstep(0.64, 0.67, triRH(vObj + 0.21, twRH, 0.2 / s).a);
+  else k = clamp(dot(vec2(vObj.y - 1.0, vObj.x), vec2(ca, sa)) / (s * 6.0) + 0.5, 0.0, 1.0);
+  if (ptRH < 6) k = mix(mean, k, clamp(1.8 - pxRH / s * 3.0, 0.0, 1.0));
+  tintRH = mix(tintRH, vPatC.rgb, k);
+}
+tintRH = tintRH * (1.0 - vPaint.a) + vPaint.rgb;
+`;
+  const DECALS = `
+vec3 dxRH = dFdx(vObj), dyRH = dFdy(vObj);
+for (int i = 0; i < 16; i++) {
+  if (i >= uDecals) break;
+  vec3 d = vObj - uDP[i].xyz, n = uDN[i].xyz, t = uDT[i].xyz, b = cross(n, t);
+  float u = dot(d, t) * uDP[i].w, v = dot(d, b) * uDT[i].w;
+  if (abs(u) < 0.5 && abs(v) < 0.5 && abs(dot(d, n)) < 0.4 / uDP[i].w + 0.015 && dot(onRH, n) > 0.2) {
+    float c = uDN[i].w; vec2 cell = vec2(mod(c, 4.0), 3.0 - floor(c / 4.0));
+    vec4 px = textureGrad(tDecal, (cell + vec2(u, v) + 0.5) * 0.25, vec2(dot(dxRH, t) * uDP[i].w, dot(dxRH, b) * uDT[i].w) * 0.25, vec2(dot(dyRH, t) * uDP[i].w, dot(dyRH, b) * uDT[i].w) * 0.25);
+    cRH = mix(cRH, px.rgb * (0.86 + 0.28 * dtRH.r), px.a);
+  }
+}
+`;
+  const SKIN_COLOR = [
+    ['wearRH = vDat.z * 2.0 - 1.0,', 'wearRH = (vDat.z * 2.0 - 1.0) * uGrime,'],
+    ['float stainRH = grRH.a;', 'float stainRH = mix(0.59, grRH.a, uGrime);'],
+    ['vec3 cRH = vTint; float hRH', PATTERN + 'vec3 cRH = tintRH; float hRH'],
+    ['cRH = mix(cRH, vTint * vec3(0.86, 0.5, 0.46), lip * 0.72)', 'cRH = mix(cRH, tintRH * vec3(0.86, 0.5, 0.46), lip * 0.72)'],
+    ['float mudRH = fRH == 8.0 ? 0.0 : smoothstep', 'float mudRH = fRH == 8.0 ? 0.0 : uGrime * smoothstep'],
+    ['vTint * 1.5 + 0.045', 'tintRH * 1.5 + 0.045'],
+    ['diffuseColor.rgb = cRH * mix(0.42', DECALS + 'diffuseColor.rgb = cRH * mix(0.42'],
+  ].reduce((src, [a, b]) => src.replace(a, () => b), FRAG_COLOR);
+
+  // Puts a compiled skin into a material's uniforms. Also used to change one that is already being drawn.
+  function dress(THREE, U, c) {
+    const s = c.skin, C = (h) => new THREE.Color(h);
+    for (const name in MAT) {
+      const i = MAT[name], p = s.parts[name], col = C(p.c), two = C(p.pc);
+      U.uCol.value[i].set(col.r, col.g, col.b, p.g);
+      U.uFin.value[i].set(p.r, p.m, p.f, 0);
+      U.uPc.value[i].set(two.r, two.g, two.b, p.pt);
+      U.uPp.value[i].set(p.ps, p.pa * Math.PI / 180, 0, 0);
+    }
+    U.uIris.value.set(s.iris); U.uIris2.value.set(s.iris2); U.uFace.value.x = s.beard; U.uGrime.value = s.grime;
+    U.uDecals.value = c.slots.length;
+    c.slots.forEach((d, i) => {
+      const k = 1 / d.size;
+      U.uDP.value[i].set(d.p[0], d.p[1], d.p[2], k);
+      U.uDT.value[i].set(d.t[0], d.t[1], d.t[2], k);
+      U.uDN.value[i].set(d.n[0], d.n[1], d.n[2], d.cell);
+    });
+    if (!c.tex) { c.tex = new THREE.CanvasTexture(c.atlas); c.tex.colorSpace = THREE.SRGBColorSpace; c.tex.anisotropy = 4; }
+    U.tDecal.value = c.tex;
+  }
+
+  // A body's geometry with this skin's paint on it: everything else is the shared one's.
+  function painted(THREE, base, paint) {
+    const geo = new THREE.BufferGeometry();
+    for (const n in base.attributes) geo.setAttribute(n, base.attributes[n]);
+    geo.setIndex(base.index);
+    // The paint goes to the card with its colour in linear light and already weighted by its amount.
+    const a = new Float32Array(paint.length);
+    for (let i = 0; i < paint.length; i += 4) premultiply(a, paint, i, i);
+    geo.setAttribute('aPaint', new THREE.BufferAttribute(a, 4));
+    geo.boundingSphere = base.boundingSphere.clone();
+    geo.userData = base.userData;
+    geo.setDrawRange(base.drawRange.start, base.drawRange.count);
+    return geo;
+  }
+  function premultiply(out, paint, to, from) {
+    const k = paint[from + 3] / 255;
+    for (let c = 0; c < 3; c++) out[to + c] = Math.pow(paint[from + c] / 255, 2.2) * k;
+    out[to + 3] = k;
+  }
+  function skinGeo(THREE, kind, c) {
+    if (!c.geos[kind]) {
+      const G = buildPieces(THREE, kind);
+      c.geos[kind] = painted(THREE, G.geo, RH.skins.decodePaint(c.skin.paint[kind], G.verts));
+    }
+    return c.geos[kind];
+  }
+  function skinArm(THREE, kind, how, c) {
+    const key = kind + how;
+    if (!c.arms[key]) {
+      const base = armShape(THREE, kind, how), all = RH.skins.decodePaint(c.skin.paint[kind], buildPieces(THREE, kind).verts);
+      const mine = new Uint8Array(base.userData.src.length * 4);
+      base.userData.src.forEach((v, q) => { for (let k = 0; k < 4; k++) mine[q * 4 + k] = all[v * 4 + k]; });
+      c.arms[key] = painted(THREE, base, mine);
+    }
+    return c.arms[key];
+  }
+
   // still: for an arm cut out of the body and set in one pose (sleeve), which brings its place in the bind pose along.
-  function bodyMaterial(THREE, L, id, fit, team, kind, still) {
+  // skin: a compiled player-made skin, or nothing for the game's own look.
+  function bodyMaterial(THREE, L, id, fit, team, kind, still, skin) {
     const pal = palette(id, fit, team, kind), col = [], fin = [];
     for (let i = 0; i < NM; i++) {
       const p = pal[i], c = new THREE.Color(p.c);
@@ -295,20 +404,26 @@ hRH *= clamp(1.5 - distRH * 0.085, 0.0, 1.0);`;
     }
     const C = (h) => new THREE.Color(h);
     const U = { tDetail: { value: detailMap(THREE) }, uCol: { value: col }, uFin: { value: fin }, uStripe: { value: C(fit.jacket) }, uIris: { value: C(IRIS[id][0]) }, uIris2: { value: C(IRIS[id][1]) }, uFace: { value: new THREE.Vector3(kind === 0 ? 0.62 : kind === 1 ? 0.7 : 0.22, 0, 0) } };
+    if (skin) {
+      const list = (n) => Array.from({ length: n }, () => new THREE.Vector4());
+      Object.assign(U, { uPc: { value: list(NM) }, uPp: { value: list(NM) }, uGrime: { value: 1 }, tDecal: { value: null }, uDecals: { value: 0 }, uDP: { value: list(16) }, uDT: { value: list(16) }, uDN: { value: list(16) } });
+      dress(THREE, U, skin);
+    }
     const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMap: L.env, envMapIntensity: 0.4 });
+    mat.userData.U = U;
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U);
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', VERT_HEAD + (still ? '\nattribute vec3 aBind; attribute vec3 aBindN;' : '')).replace('#include <begin_vertex>', `#include <begin_vertex>
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', VERT_HEAD + (skin ? VERT_SKIN : '') + (still ? '\nattribute vec3 aBind; attribute vec3 aBindN;' : '')).replace('#include <begin_vertex>', `#include <begin_vertex>
 int mRH = int(aDat.x * 255.0 + 0.5); vTint = uCol[mRH].rgb; vFin = vec4(uFin[mRH].xyz, uCol[mRH].w);
-vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj = position; vObjN = normal;'}`);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', FRAG_HEAD).replace('#include <color_fragment>', FRAG_COLOR)
+vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj = position; vObjN = normal;'}${skin ? ' vPaint = aPaint; vPatC = uPc[mRH]; vPatP = uPp[mRH];' : ''}`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', FRAG_HEAD + (skin ? FRAG_SKIN : '')).replace('#include <color_fragment>', () => (skin ? SKIN_COLOR : FRAG_COLOR))
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(roRH, 0.05, 1.0);')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vFin.y > 1.5 ? 0.0 : vFin.y;')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = bumpRH(-vViewPosition, normal, hRH, faceDirection);')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vFin.w;')
         .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= 0.3 + 0.7 * seenRH; reflectedLight.indirectSpecular *= seenRH * seenRH; reflectedLight.directSpecular *= seenRH;');
     };
-    mat.customProgramCacheKey = () => (still ? 'rhsleeve1' : 'rhbody2');
+    mat.customProgramCacheKey = () => (still ? 'rhsleeve1' : 'rhbody2') + (skin ? 'skin' : '');
     return mat;
   }
 
@@ -361,6 +476,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
     at('position', pos, 3); at('normal', nor, 4, true); at('aDat', dat, 4, true); at('aRun', run, 1); at('aBind', bp, 3); at('aBindN', bn, 4, true);
     geo.setIndex(new THREE.BufferAttribute(new Uint16Array(idx), 1)); geo.computeBoundingSphere();
     geo.userData.back = dir.clone().negate();
+    geo.userData.src = Uint32Array.from(to.keys());
     return (ARMS[key] = geo);
   }
   const arms = (THREE, kind) => { for (const how in TAKE) armShape(THREE, kind, how); };
@@ -369,8 +485,9 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
   // from the hand. m: an arm made before, to put into other clothes.
   function sleeve(kit, id, how, kind, opts, m) {
     let own = SKINS.get(kit); if (!own) SKINS.set(kit, (own = {}));
-    const mat = own[id + '/' + kind] || (own[id + '/' + kind] = bodyMaterial(kit.THREE, opts.look, id, opts.outfit, opts.team, kind, true));
-    const geo = armShape(kit.THREE, kind, how); if (m) { m.geometry = geo; m.material = mat; } else { m = new kit.THREE.Mesh(geo, mat); m.userData.how = how; }
+    const c = opts.skin, key = id + '/' + kind + (c ? '/' + c.key : '');
+    const mat = own[key] || (own[key] = bodyMaterial(kit.THREE, opts.look, id, opts.outfit, opts.team, kind, true, c));
+    const geo = c ? skinArm(kit.THREE, kind, how, c) : armShape(kit.THREE, kind, how); if (m) { m.geometry = geo; m.material = mat; } else { m = new kit.THREE.Mesh(geo, mat); m.userData.how = how; }
     return m;
   }
 
@@ -400,20 +517,21 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
   function fighter(kit, id, opts) {
     const { THREE } = kit;
     const L = opts.look, fit = opts.outfit, team = opts.team;
-    const kind = opts.kind === undefined ? KIND(id) : opts.kind;
+    const skin = opts.skin, kind = skin ? skin.kind : opts.kind === undefined ? KIND(id) : opts.kind;
     const G = buildPieces(THREE, kind);
+    const geo = skin ? skinGeo(THREE, kind, skin) : G.geo;
     const root = new THREE.Group();
     const bones = ALL.map((n) => { const b = new THREE.Bone(); b.name = n; b.matrixAutoUpdate = false; root.add(b); return b; });
     const skel = new THREE.Skeleton(bones, BD.inv.map((m) => new THREE.Matrix4().fromArray(m)));
-    const material = bodyMaterial(THREE, L, id, fit, team, kind);
-    const body = new THREE.SkinnedMesh(G.geo, material);
+    const material = bodyMaterial(THREE, L, id, fit, team, kind, false, skin);
+    const body = new THREE.SkinnedMesh(geo, material);
     body.bind(skel, new THREE.Matrix4());
     // As fine as it can be seen: by how tall the figure stands on the screen, scopes and split screens included.
     body.onBeforeRender = (renderer, scene, camera) => {
       const e = camera.matrixWorld.elements, w = root.matrixWorld.elements, far = Math.hypot(e[12] - w[12], e[13] - w[13] - 1, e[14] - w[14]);
       const tall = 1.85 * camera.projectionMatrix.elements[5] / Math.max(0.1, far) * 0.5; // share of the picture's height
       const l = G.lods[model.lod = tall > 0.17 ? 0 : tall > 0.062 ? 1 : 2];
-      G.geo.setDrawRange(l[0], l[1]);
+      geo.setDrawRange(l[0], l[1]);
     };
     // Culled only when no part of it can be on screen (its ball follows the bones: see cull.js).
     if (!(RH.cull && RH.cull.skinned(THREE, body))) body.frustumCulled = false;
@@ -442,7 +560,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
     const guns = {}, had = {};
     let again = false;
     const model = {
-      root, body, bones, skeleton: skel, hold, guns, shadow, type: null, dead: 0, rec, kind, drv: d,
+      root, body, bones, skeleton: skel, hold, guns, shadow, type: null, dead: 0, rec, kind, skinKey: skin ? skin.key : '', drv: d,
       stats: { tris: G.tris, verts: G.verts, ms: G.ms },
     };
     const holdM = new THREE.Matrix4(), tmpM = new THREE.Matrix4();
@@ -1058,5 +1176,5 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
     return model;
   }
 
-  RH.body = { fighter, sleeve, arms, KIND, BONES, MAT, buildPieces, BASES, inflate };
+  RH.body = { fighter, sleeve, arms, KIND, BONES, MAT, buildPieces, BASES, inflate, palette, IRIS, material: bodyMaterial, dress, painted, premultiply };
 })(globalThis.RH = globalThis.RH || {});

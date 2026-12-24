@@ -30,7 +30,7 @@
     pistol: 'common', smg: 'common', shotgun: 'common', revolver: 'common',
     ar: 'uncommon', rifle: 'uncommon', burst: 'uncommon', crossbow: 'uncommon', bottle: 'uncommon',
     launcher: 'rare', mini: 'rare', drek: 'rare', boots: 'rare', jetpack: 'rare',
-    boogie: 'epic', meeuw: 'epic', stay: 'epic', yeet: 'epic', storm: 'epic',
+    boogie: 'epic', meeuw: 'epic', stay: 'epic', yeet: 'epic', storm: 'epic', tp: 'epic',
     ray: 'legendary', groen: 'legendary', smile: 'legendary', bone: 'legendary',
     knol: 'mythic', medkit: 'supply',
   };
@@ -43,7 +43,7 @@
   for (const t of TIERS.concat(SUPPLY)) BY[t.id] = t;
 
   // Things that take no gun slot.
-  const POWERS = new Set(['boots', 'jetpack', 'smile', 'storm']);
+  const POWERS = new Set(['boots', 'jetpack', 'smile', 'storm', 'tp']);
   const noSlot = (item) => item === 'medkit' || POWERS.has(item);
   const rarityOf = (item) => BY[ITEMS[item]] || TIERS[0];
   const kindOf = (item) => (item === 'medkit' ? 'health' : POWERS.has(item) ? 'power' : 'gun');

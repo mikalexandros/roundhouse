@@ -13,6 +13,7 @@ LOOK = {
     'beach': dict(lift=1.08, dark=(8, 62, 88), light=(255, 214, 150), sky=(92, 196, 206), tone=.52, sat=1.5, glow=.32),
     'base': dict(lift=1.12, dark=(62, 18, 40), light=(255, 190, 92), sky=(236, 84, 48), tone=.62, sat=1.35, glow=.40),
     'cinema': dict(lift=2.1, dark=(28, 14, 48), light=(255, 188, 104), tone=.34, sat=1.3, glow=.42, raw=.5),
+    'nimbus': dict(lift=.96, dark=(38, 44, 110), light=(255, 214, 150), tone=.30, sat=1.22, glow=.30),
     'plumb': dict(lift=.98, dark=(42, 20, 84), light=(255, 178, 150), tone=.40, sat=1.42, glow=.34),
 }
 

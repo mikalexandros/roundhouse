@@ -14,9 +14,9 @@
   if (!Game) return;
   const P = Game.prototype;
 
-  const START = 40;   // seconds before he stirs
-  const FULL = 300;   // seconds until he is at his worst
-  const heatAt = (t) => RH.clamp((t - START) / (FULL - START), 0, 1);
+  // How he fights at each boss level (src/boss.js): when he stirs, when he is at his worst, and how fast, how hard and
+  // how much. B.pace runs his whole clock faster or slower: what he tells the world about it (below) is put right.
+  const heatAt = (t, lv) => { const B = RH.BOSS.of('leader', lv); return RH.clamp((t - B.start) / (B.full - B.start), 0, 1); };
   // Four waves. Each brings more of his blows, and every blow hits harder as the fury builds: early on
   // they hurt a good deal less, and only at his worst (the end of the fourth wave) do they land as hard as ever.
   const STAGES = [0.0001, 0.27, 0.52, 0.76];
@@ -63,6 +63,31 @@
   const ICOOL = { scan: 9, point: 8, salute: 16, laugh: 11, taunt: 12, pound: 14, peer: 12, feint: 15, spin: 6, swat: 5, pose: 18, kick: 7, stumble: 30 };
   const IW = { scan: [3, 1], point: [2.5, 1.5], salute: [2, 0.4], laugh: [0.6, 2], taunt: [0.8, 2.5], pound: [0.5, 2.2], peer: [2, 1], feint: [0.4, 2], pose: [1.8, 0.6], spin: [5, 5], swat: [6, 6], kick: [3, 3.5] };
   const NOISY = { explosion: 1, vboom: 1, vdestroy: 1, vcrash: 1, flashbang: 1, death: 1, shot: 0.3 };
+
+  // Times and speeds he announces are by his own clock; everybody else goes by the real one.
+  const CLOCKED = { lwarn: { t: -1 }, lstrip: { t: -1, T: -1 }, lact: { T: -1 }, lleap: { T: -1 }, lyeet: { T: -1 }, llob: { T: -1 }, lquake: { gap: -1, speed: 1 }, lfissure: { delay: -1, speed: 1 }, lslash: { speed: 1 } };
+  const emit = P.emit, wreckIt = P.damageVehicle;
+  P.emit = function (type, data) {
+    const c = this._pace && CLOCKED[type];
+    if (c) for (const k in c) if (typeof data[k] === 'number') data[k] = c[k] < 0 ? data[k] / this._pace : data[k] * this._pace;
+    return emit.call(this, type, data);
+  };
+  // Machines have their own share of the level. (Whatever he does to one happens inside his own step.)
+  if (wreckIt) P.damageVehicle = function (v, dmg, by, weapon, quiet) { return wreckIt.call(this, v, this._mach && by === -1 && dmg < 9999 ? dmg * this._mach : dmg, by, weapon, quiet); };
+  // Runs fn on his clock.
+  P.leaderClock = function (fn) {
+    const B = this.bossLv('leader');
+    if (B.pace !== 1) this._pace = B.pace;
+    if (B.mach !== 1) this._mach = B.mach;
+    fn(B);
+    this._pace = this._mach = 0;
+  };
+  // How hot he runs, and what goes with it: shots is how many his eyes fire in a row (the view needs it too).
+  P.leaderWarm = function () {
+    const L = this.leader, B = this.bossLv('leader');
+    L.heat = heatAt(this.time, this.boss); L.shots = B.shots[L.heat > 0.88 ? 1 : 0]; L.pace = B.pace;
+    return L.heat;
+  };
 
   P.leaderOn = function () { return !this.noLeader && !!(this.arena.layout && this.arena.layout.theme === 'base' && this.arena.statics.some((o) => o.kind === 'statue')); };
 
@@ -124,7 +149,7 @@
   };
 
   // What a blow does to a person at this point of the fight (machines take their full share).
-  P.leaderDmg = function (v) { return Math.max(1, Math.round(v * dmgK(this.leader ? this.leader.heat : 1))); };
+  P.leaderDmg = function (v) { return Math.max(1, Math.round(v * dmgK(this.leader ? this.leader.heat : 1) * this.bossLv('leader').dmg)); };
 
   // The person he is after: whoever is ahead, else the nearest; now and then someone else.
   P.leaderPick = function () {
@@ -154,7 +179,7 @@
     // Which of his ways of doing it, and with which side (the view poses it; the swipe and stomp change side for real).
     L.v = Math.floor(this.rand() * 3); L.side = this.rand() < 0.5 ? 1 : -1;
     if (L.beam) { L.beam = null; this.emit('lbeamoff', { x: L.x, y: L.y, z: 0 }); }
-    L.cool[act] = this.time + (COOL[act] || 4) * (1.2 - 0.5 * L.heat);
+    L.cool[act] = this.time + (COOL[act] || 4) * (1.2 - 0.5 * L.heat) * this.bossLv('leader').cool;
     this.emit('lact', { x: L.x, y: L.y, z: 0, act, tx, ty, T: L.T, n: L.n });
   };
 
@@ -169,8 +194,12 @@
       }
       return;
     }
-    const L = this.leader || this.leaderInit();
-    const heat = (L.heat = heatAt(this.time));
+    if (!this.leader) this.leaderInit();
+    this.leaderClock((B) => this.leaderStep(dt * B.pace));
+  };
+  // dt from here on is his own time.
+  P.leaderStep = function (dt) {
+    const L = this.leader, heat = this.leaderWarm();
     while (L.stage < STAGES.length && heat >= STAGES[L.stage]) {
       L.stage++;
       this.emit('lstage', { x: L.x, y: L.y, z: 0, stage: L.stage });
@@ -297,8 +326,10 @@
     if (L.beam) { L.beam = null; this.emit('lbeamoff', { x: L.x, y: L.y, z: 0 }); }
     L.act = 'yeeted'; L.t = 0; L.T = YEET.T; L.did = 0; L.n++; L.carry = ''; L.swing = -1; L.z = 0;
     L.fx0 = L.x; L.fy0 = L.y; L.tx = tx; L.ty = ty; L.tz = 0;
-    this.emit('lyeet', { x: L.x, y: L.y, z: 1500, tx, ty, from: p.id, T: YEET.fly });
-    this.emit('lact', { x: L.x, y: L.y, z: 0, act: 'yeeted', tx, ty, T: L.T, n: L.n });
+    this.leaderClock(() => {
+      this.emit('lyeet', { x: L.x, y: L.y, z: 1500, tx, ty, from: p.id, T: YEET.fly });
+      this.emit('lact', { x: L.x, y: L.y, z: 0, act: 'yeeted', tx, ty, T: L.T, n: L.n });
+    });
     return true;
   };
   // Where he is at time t of the throw (a pure function: a guest replays it).
@@ -380,7 +411,7 @@
     if (!tgt) tgt = this.leaderPick();
     const finish = () => {
       if (this.rand() < 0.3 + 0.15 * L.heat && this.leaderBeatPick(tgt)) return;
-      L.act = 'walk'; L.t = 0; L.T = 0; L.swing = -1; L.next = 2.8 - 1.8 * L.heat + this.rand() * 1.5;
+      L.act = 'walk'; L.t = 0; L.T = 0; L.swing = -1; L.next = (2.8 - 1.8 * L.heat + this.rand() * 1.5) * this.bossLv('leader').rest;
     };
     if (!tgt) { L.tx = this.rand() * 4000 - 2000; L.ty = this.rand() * 2400 - 1200; finish(); return; }
     // Only finish a stride before acting.
@@ -411,7 +442,7 @@
     if (this.leaderMoveStart) this.leaderMoveStart(act, tgt);
     if (act === 'stomp') {
       // Aim where they will be, then plant the boot there after the wind-up.
-      const lead = 0.7;
+      const lead = 0.7 * this.bossLv('leader').lead;
       let sx = tgt.x + (tgt.vx || 0) * lead, sy = tgt.y + (tgt.vy || 0) * lead;
       const dd = RH.hypot(sx - L.x, sy - L.y), reach = 900;
       if (dd > reach) { sx = L.x + (sx - L.x) / dd * reach; sy = L.y + (sy - L.y) / dd * reach; }
@@ -424,7 +455,7 @@
     if (act === 'beam') this.emit('lbeamwarn', { x: L.x, y: L.y, z: 1700, id: tgt.id });
     if (act === 'roar') this.emit('lroarwarn', { x: L.x, y: L.y, z: 1700 });
     if (act === 'throw') L.carry = this.rand() < 0.6 ? 'jet' : 'tank';
-    if (act === 'quake') this.emit('lquakewarn', { x: L.x, y: L.y, z: 0, r: QUAKE.reach });
+    if (act === 'quake') this.emit('lquakewarn', { x: L.x, y: L.y, z: 0, r: QUAKE.reach * this.bossLv('leader').reach });
   };
 
   // Quake: crouch, a hop that should not be possible for a 40 m statue, and three shockwaves.
@@ -444,8 +475,9 @@
     if (!(L.did & 2)) {
       L.did |= 2;
       this.leaderHurtAt(L.x, L.y, 420, 70, 20, 'lquake', 900, 480, 500, 300, null);
-      for (let i = 0; i < QUAKE.n; i++) L.quakes.push({ x: L.x, y: L.y, t: -i * QUAKE.gap, hit: 0 });
-      this.emit('lquake', { x: L.x, y: L.y, z: 0, n: QUAKE.n, gap: QUAKE.gap, speed: QUAKE.speed, reach: QUAKE.reach });
+      const B = this.bossLv('leader');
+      for (let i = 0; i < B.quakes; i++) L.quakes.push({ x: L.x, y: L.y, t: -i * QUAKE.gap, hit: 0 });
+      this.emit('lquake', { x: L.x, y: L.y, z: 0, n: B.quakes, gap: QUAKE.gap, speed: QUAKE.speed, reach: QUAKE.reach * B.reach });
     }
   };
 
@@ -453,11 +485,12 @@
   P.stepQuakes = function (dt) {
     const L = this.leader;
     if (!L.quakes.length) return;
+    const reach = QUAKE.reach * this.bossLv('leader').reach;
     for (let i = L.quakes.length - 1; i >= 0; i--) {
       const q = L.quakes[i], r0 = Math.max(0, q.t * QUAKE.speed);
       q.t += dt;
       const r1 = q.t * QUAKE.speed;
-      if (r1 > QUAKE.reach + QUAKE.band) { L.quakes.splice(i, 1); continue; }
+      if (r1 > reach + QUAKE.band) { L.quakes.splice(i, 1); continue; }
       if (r1 <= 0 || this.guest) continue;
       for (const p of this.players) {
         if (!p.alive || (q.hit & (1 << p.id))) continue;
@@ -466,7 +499,7 @@
         const dx = p.x - q.x, dy = p.y - q.y, d = RH.hypot(dx, dy);
         if (d < r0 - QUAKE.band || d > r1 + QUAKE.band) continue;
         q.hit |= 1 << p.id;
-        const k = 1 - 0.5 * d / QUAKE.reach;
+        const k = 1 - 0.5 * d / reach;
         if (this.shielded && this.shielded(p)) { const v = this.vehicles[p.veh]; if (v) this.damageVehicle(v, Math.round(90 * k), -1, 'lquake'); continue; }
         this.hazardHit(p, this.leaderDmg(18 * k), 'lquake', dx || 1, dy, 520 * k, 420);
       }
@@ -489,7 +522,7 @@
       let gx = p ? p.x + (p.vx || 0) * 0.5 : L.x + fx * 2400, gy = p ? p.y + (p.vy || 0) * 0.5 : L.y + fy * 2400;
       let dx = gx - x0, dy = gy - y0, d = RH.hypot(dx, dy);
       if (d < 1) { dx = fx; dy = fy; d = 1; }
-      const len = RH.clamp(d + 500, FISSURE.min, FISSURE.max);
+      const len = RH.clamp(d + 500, FISSURE.min, FISSURE.max * this.bossLv('leader').crack);
       const hw = this.arena.w / 2 - 60, hh = this.arena.h / 2 - 60;
       const ux = dx / d, uy = dy / d;
       // Stop it at the edge of the base.
@@ -629,7 +662,8 @@
       if (p) {
         const d = RH.hypot(p.x - h[0], p.y - h[1]), T = RH.clamp(1.6 + d / 3500, 1.6, 3.4);
         // Lead them a little, not perfectly.
-        gx = p.x + (p.vx || 0) * T * 0.6; gy = p.y + (p.vy || 0) * T * 0.6;
+        const lead = 0.6 * this.bossLv('leader').lead;
+        gx = p.x + (p.vx || 0) * T * lead; gy = p.y + (p.vy || 0) * T * lead;
         this.leaderLob(L.carry || 'jet', h[0], h[1], h[2], gx, gy, T, (this.rand() - 0.5) * 6);
         this.emit('lwarn', { x: gx, y: gy, z: 0, r: R.throw, t: T, kind: 'throw' });
       }
@@ -643,12 +677,12 @@
     if (L.t > 1.4 && !L.did) {
       L.did = 1;
       const h = this.leaderHand(false);
-      const n = 3 + Math.round(L.heat * 2);
+      const B = this.bossLv('leader'), n = B.bombs + Math.round(L.heat * B.more), lead = 1.2 * B.lead;
       for (const p of this.players) {
         if (!p.alive) continue;
-        for (let i = 0; i < (p.id === L.target ? n : 1); i++) {
+        for (let i = 0; i < (p.id === L.target ? n : B.others); i++) {
           const a = this.rand() * Math.PI * 2, r = i === 0 ? 0 : 200 + this.rand() * 520;
-          const gx = p.x + Math.cos(a) * r + (p.vx || 0) * 1.2, gy = p.y + Math.sin(a) * r + (p.vy || 0) * 1.2;
+          const gx = p.x + Math.cos(a) * r + (p.vx || 0) * lead, gy = p.y + Math.sin(a) * r + (p.vy || 0) * lead;
           const T = 1.9 + this.rand() * 0.9 + RH.hypot(gx - h[0], gy - h[1]) / 9000;
           this.leaderLob('bomb', h[0], h[1], h[2], gx, gy, T, (this.rand() - 0.5) * 8);
           this.emit('lwarn', { x: gx, y: gy, z: 0, r: R.bomb, t: T, kind: 'bomb' });
@@ -674,7 +708,7 @@
     if (this.guest) return;
     // Slower than a running person, so it can be outrun, but it never gives up.
     if (tgt) {
-      const dx = tgt.x - b.x, dy = tgt.y - b.y, d = RH.hypot(dx, dy), sp = 250 + 60 * L.heat;
+      const dx = tgt.x - b.x, dy = tgt.y - b.y, d = RH.hypot(dx, dy), sp = (250 + 60 * L.heat) * this.bossLv('leader').beam;
       if (d > 1) { const s = Math.min(d, sp * dt); b.x += dx / d * s; b.y += dy / d * s; }
     }
     b.tick = (b.tick || 0) + dt;
@@ -697,12 +731,13 @@
     const L = this.leader;
     if (L.t > 1.0 && !L.did) {
       L.did = 1;
-      this.emit('lroar', { x: L.x, y: L.y, z: 1700, r: 2600 });
+      const reach = 2600 * this.bossLv('leader').roar;
+      this.emit('lroar', { x: L.x, y: L.y, z: 1700, r: reach });
       for (const p of this.players) {
         if (!p.alive) continue;
         const dx = p.x - L.x, dy = p.y - L.y, d = RH.hypot(dx, dy);
-        if (d > 2600) continue;
-        const k = 1 - d / 2600;
+        if (d > reach) continue;
+        const k = 1 - d / reach;
         if (this.shielded && this.shielded(p)) {
           const v = this.vehicles[p.veh];
           if (v) { this.damageVehicle(v, Math.round(140 * k), -1, 'lroar'); v.vx = (v.vx || 0) + dx / (d || 1) * 900 * k; v.vy = (v.vy || 0) + dy / (d || 1) * 900 * k; if (v.kind === 'jet') v.vz = (v.vz || 0) + 300 * k; }
@@ -975,6 +1010,7 @@
   };
   // What he threw, late seconds after the newest report: it flies by its own clock and waits where it lands.
   P.leaderThrown = function (late) {
+    late *= this.leader.pace || 1;
     for (const o of this.leader.thrown) {
       const t = o.t = Math.min(o.T, o.t0 + late);
       o.x = o.sx + o.vx * t; o.y = o.sy + o.vy * t; o.z = o.sz + o.vz * t - 0.5 * G * t * t;
@@ -1009,12 +1045,12 @@
     L.did = s[18];
     if (s.length > 19) { L.v = s[19]; L.side = s[20]; L.tz = s[21]; }
     if (s.length > 23) { L.fx0 = s[22]; L.fy0 = s[23]; }
-    L.heat = heatAt(this.time);
+    this.leaderWarm();
     this.leaderBody();
   };
 
   if (RH.HAZARD_NAMES) Object.assign(RH.HAZARD_NAMES, NAMES);
-  Object.assign(RH, { LEADER_NAMES: NAMES, LEADER_R: R, LEADER_S: S, LEADER_HIP: HIP, LEADER_PLINTH: PLINTH, leaderHeat: heatAt, LEADER_STAGES: STAGES, LEADER_START: START, LEADER_G: G, LEADER_LEAP: LEAP, LEADER_QUAKE: QUAKE, LEADER_FISSURE: FISSURE, LEADER_YEET: YEET, leaderDmgK: dmgK });
+  Object.assign(RH, { LEADER_NAMES: NAMES, LEADER_R: R, LEADER_S: S, LEADER_HIP: HIP, LEADER_PLINTH: PLINTH, leaderHeat: heatAt, LEADER_STAGES: STAGES, LEADER_G: G, LEADER_LEAP: LEAP, LEADER_QUAKE: QUAKE, LEADER_FISSURE: FISSURE, LEADER_YEET: YEET, leaderDmgK: dmgK });
   // For src/leadermoves.js, which adds to them.
   RH.leaderTables = { NEED, COOL, DUR, IDUR, ICOOL, IW, NAMES, R, FOOT_SIDE, STRIDE };
   // How wide a thrown thing hits.

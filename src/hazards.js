@@ -6,12 +6,11 @@
 (function (RH) {
   'use strict';
 
-  const START = 35;  // seconds before the first stirring
-  const FULL = 250;  // seconds until it is at full steam
-  const heatAt = (t) => RH.clamp((t - START) / (FULL - START), 0, 1);
+  // How it goes at each boss level (src/boss.js): when it first stirs, when it is at full steam, and how hard it hits.
+  const heatAt = (t, lv) => { const B = RH.BOSS.of('hazards', lv); return RH.clamp((t - B.start) / (B.full - B.start), 0, 1); };
   // Heat at which each stage is announced, and what each hazard needs before it joins in.
   const STAGES = [0.0001, 0.3, 0.62, 1];
-  const NEED = { tremor: 0, slate: 0.06, vent: 0.14, cart: 0.22, hook: 0.36, crate: 0.5, barrel: 0.72, frenzy: 0.8 };
+  const NEED = { tremor: 0, slate: 0.06, vent: 0.14, cart: 0.22, hook: 0.36, crate: 0.5, barrel: 0.72 };
   // What a hazard is called when it kills (the kill feed and banners).
   const NAMES = { slate: 'Falling slate', vent: 'Steam vent', cart: 'Runaway handcar', hook: 'Crane hook', crate: 'Hungry crate', barrel: 'Waddling barrel' };
 
@@ -136,7 +135,8 @@
   P.stepHazards = function (dt) {
     if (!this.hazardsOn()) return;
     const hz = this.hz || this.hazardsInit();
-    const heat = (hz.heat = heatAt(this.time));
+    const B = this.bossLv('hazards'), D = (v) => Math.max(1, Math.round(v * B.dmg));
+    const heat = (hz.heat = heatAt(this.time, this.boss));
     while (hz.stage < STAGES.length && heat >= STAGES[hz.stage]) {
       hz.stage++;
       this.emit('stir', { x: 0, y: 0, z: 0, stage: hz.stage });
@@ -148,9 +148,9 @@
     // ---- tremors: the whole building shudders, harder and more often ----
     hz.nextTremor -= dt;
     if (hz.nextTremor <= 0) {
-      hz.tremorK = 0.3 + 0.7 * heat;
+      hz.tremorK = (0.3 + 0.7 * heat) * B.shake;
       hz.tremor = 0.9 + 0.9 * heat;
-      hz.nextTremor = 15 - 9 * heat + rand() * 4;
+      hz.nextTremor = (15 - 9 * heat + rand() * 4) * B.wait;
       this.emit('tremor', { x: 0, y: 0, z: 0, k: hz.tremorK, t: hz.tremor });
     }
     hz.tremor = Math.max(0, hz.tremor - dt);
@@ -159,15 +159,15 @@
     if (heat >= NEED.slate) {
       hz.nextSlate -= dt;
       if (hz.nextSlate <= 0 && alive.length) {
-        hz.nextSlate = 6.5 - 5 * heat + rand() * 1.6;
+        hz.nextSlate = (6.5 - 5 * heat + rand() * 1.6) * B.wait;
         const who = alive[Math.floor(rand() * alive.length)];
-        const n = heat > 0.7 && rand() < 0.45 ? 3 : heat > 0.4 && rand() < 0.3 ? 2 : 1;
+        const n = Math.min(B.slates, heat > 0.7 && rand() < 0.45 * B.more ? Math.max(3, B.slates) : heat > 0.4 && rand() < 0.3 * B.more ? Math.max(2, B.slates - 2) : 1);
         for (let i = 0; i < n; i++) {
           const a = rand() * Math.PI * 2, d = 30 + rand() * (190 - 110 * heat);
           const x = RH.clamp(who.x + who.vx * 0.6 + Math.cos(a) * d, -this.arena.w / 2 + 30, this.arena.w / 2 - 30);
           const y = RH.clamp(who.y + who.vy * 0.6 + Math.sin(a) * d, -this.arena.h / 2 + 30, this.arena.h / 2 - 30);
           if (RH.hypot(x, y) < this.arena.turntable.radius + 10) continue;
-          const t = SLATE_WARN + i * 0.22;
+          const t = SLATE_WARN * B.warn + i * 0.22;
           hz.slates.push({ x, y, t, T: t, spin: rand() * 6 });
           this.emit('slatewarn', { x, y, z: 0, t });
         }
@@ -183,7 +183,7 @@
         const d = RH.hypot(p.x - s.x, p.y - s.y);
         if (d > SLATE_R + RH.PLAYER_R * 0.5 || p.z > 100) continue;
         hit = true;
-        this.hazardHit(p, 24, 'slate', p.x - s.x || 1, p.y - s.y, 260, 120);
+        this.hazardHit(p, D(24), 'slate', p.x - s.x || 1, p.y - s.y, 260, 120);
         p.stun = Math.max(p.stun, 0.25);
       }
       this.emit('slate', { x: s.x, y: s.y, z: 0, hit });
@@ -193,8 +193,8 @@
     if (heat >= NEED.vent && hz.vents.length) {
       hz.nextVent -= dt;
       if (hz.nextVent <= 0) {
-        hz.nextVent = 6 - 4 * heat + rand() * 2;
-        const n = heat > 0.7 ? 2 : 1;
+        hz.nextVent = (6 - 4 * heat + rand() * 2) * B.wait;
+        const n = heat > 0.7 ? B.vents : Math.max(1, B.vents - 1);
         for (let k = 0; k < n; k++) {
           // Mostly a vent near someone; sometimes any.
           const idle = hz.vents.filter((v) => v.state === 0);
@@ -204,7 +204,7 @@
             let bd = Infinity;
             for (const v of idle) for (const p of alive) { const d = RH.hypot(v.x - p.x, v.y - p.y) + rand() * 120; if (d < bd) { bd = d; pick = v; } }
           }
-          pick.state = 1; pick.t = 1.0;
+          pick.state = 1; pick.t = B.warn;
           this.emit('ventwarn', { x: pick.x, y: pick.y, z: 40, r: pick.r });
         }
       }
@@ -222,7 +222,7 @@
           for (const p of alive) {
             const dx = p.x - v.x, dy = p.y - v.y, d = RH.hypot(dx, dy);
             if (d > v.r + RH.PLAYER_R || p.z > 130) continue;
-            this.hazardHit(p, 7, 'vent', dx || 1, dy, 230, 0);
+            this.hazardHit(p, D(7), 'vent', dx || 1, dy, 230, 0);
             p.blind = Math.max(p.blind, 0.45);
           }
         }
@@ -233,8 +233,8 @@
     // ---- runaway handcars: a bell and a lamp at the end of a line, then it comes ----
     if (heat >= NEED.cart && hz.runs.length) {
       hz.nextCart -= dt;
-      if (hz.nextCart <= 0 && hz.carts.length < (heat > 0.65 ? 2 : 1)) {
-        hz.nextCart = 12 - 7 * heat + rand() * 3;
+      if (hz.nextCart <= 0 && hz.carts.length < (heat > 0.65 ? B.carts : Math.max(1, B.carts - 1))) {
+        hz.nextCart = (12 - 7 * heat + rand() * 3) * B.wait;
         // Lines that pass near someone are likelier.
         const near = hz.runs.filter((r) => alive.some((p) => {
           const rx = p.x - r.x, ry = p.y - r.y, along = rx * r.ux + ry * r.uy;
@@ -243,7 +243,7 @@
         const pool = near.length && rand() < 0.75 ? near : hz.runs;
         const run = pool[Math.floor(rand() * pool.length)];
         if (!hz.carts.some((c) => c.run === hz.runs.indexOf(run))) {
-          const c = { run: hz.runs.indexOf(run), s: 0, v: 0, state: 1, t: 1.4, x: run.x, y: run.y, ux: run.ux, uy: run.uy, hit: 0, vmax: 380 + 440 * heat };
+          const c = { run: hz.runs.indexOf(run), s: 0, v: 0, state: 1, t: 1.4 * B.warn, x: run.x, y: run.y, ux: run.ux, uy: run.uy, hit: 0, vmax: (380 + 440 * heat) * B.cart };
           hz.carts.push(c);
           this.emit('cartwarn', { x: c.x, y: c.y, z: 20, ux: c.ux, uy: c.uy });
         }
@@ -276,7 +276,7 @@
         // Thrown forward and to the side it was standing on.
         const side = d > 1 ? 1 / d : 0;
         const sp = c.v / c.vmax;
-        this.hazardHit(p, Math.round(18 + 22 * sp), 'cart', c.ux * 1.2 + ox * side, c.uy * 1.2 + oy * side, 500 + 500 * sp, 260 + 140 * sp);
+        this.hazardHit(p, D(18 + 22 * sp), 'cart', c.ux * 1.2 + ox * side, c.uy * 1.2 + oy * side, 500 + 500 * sp, 260 + 140 * sp);
         this.emit('carthit', { x: p.x, y: p.y, z: 30, id: p.id });
       }
       if (crash) {
@@ -287,7 +287,7 @@
 
     // ---- crane hooks: they sway, then swing wider and wider; the deck hook rides the table ----
     for (const h of hz.hooks) {
-      const want = heat < 0.15 ? 0 : heat < NEED.hook ? 0.05 : 0.05 + (h.maxAmp - 0.05) * RH.clamp((heat - NEED.hook) / 0.4, 0, 1);
+      const want = heat < 0.15 ? 0 : heat < NEED.hook ? 0.05 : 0.05 + (h.maxAmp * B.hook - 0.05) * RH.clamp((heat - NEED.hook) / 0.4, 0, 1);
       h.amp += (want - h.amp) * Math.min(1, dt * 0.4);
       h.low = Math.min(1, (h.low || 0) + (heat >= 0.15 ? dt * 0.25 : 0));
       const before = Math.cos(h.phi);
@@ -310,7 +310,7 @@
         if (dx * dx + dy * dy + dz * dz > (26 + RH.PLAYER_R) * (26 + RH.PLAYER_R)) continue;
         h.hitT[p.id] = 0.9;
         const dir = Math.sign(b.v) || 1;
-        this.hazardHit(p, Math.round(16 + Math.abs(b.v) * 0.08), 'hook', Math.cos(b.psi) * dir, Math.sin(b.psi) * dir, 650 + Math.abs(b.v) * 1.2, 300);
+        this.hazardHit(p, D(16 + Math.abs(b.v) * 0.08), 'hook', Math.cos(b.psi) * dir, Math.sin(b.psi) * dir, 650 + Math.abs(b.v) * 1.2, 300);
         this.emit('hookhit', { x: b.x, y: b.y, z: b.z, id: p.id });
       }
     }
@@ -319,7 +319,7 @@
     if (heat >= NEED.crate && alive.length) {
       hz.nextHop -= dt;
       if (hz.nextHop <= 0) {
-        hz.nextHop = 2.4 - 1.6 * RH.clamp((heat - NEED.crate) / 0.5, 0, 1) + rand() * 0.8;
+        hz.nextHop = (2.4 - 1.6 * RH.clamp((heat - NEED.crate) / 0.5, 0, 1) + rand() * 0.8) * B.hop;
         const pick = [];
         for (const o of this.crates) {
           if (o.dead || o.hopT > 0) continue;
@@ -350,7 +350,7 @@
         this.emit('thud', { x: o.x, y: o.y, z: 0 });
         for (const p of alive) {
           if (p.z > o.height || !RH.circleTouches(p.x, p.y, RH.PLAYER_R + 6, o)) continue;
-          this.hazardHit(p, 14, 'crate', p.x - o.x || 1, p.y - o.y, 420, 160);
+          this.hazardHit(p, D(14), 'crate', p.x - o.x || 1, p.y - o.y, 420, 160);
           this.collide(p);
         }
       }
@@ -358,7 +358,7 @@
 
     // ---- barrels: they waddle towards the nearest player they can see ----
     if (heat >= NEED.barrel && alive.length) {
-      const speed = 70 + 100 * RH.clamp((heat - NEED.barrel) / (1 - NEED.barrel), 0, 1);
+      const speed = (70 + 100 * RH.clamp((heat - NEED.barrel) / (1 - NEED.barrel), 0, 1)) * B.barrel;
       for (const o of this.barrels) {
         o.rest = Math.max(0, (o.rest || 0) - dt);
         if (o.dead || o.rest > 0) continue;
@@ -372,7 +372,7 @@
         const sway = Math.sin(o.wad) * 0.5;
         const nx = o.x + (ux - uy * sway) * speed * dt, ny = o.y + (uy + ux * sway) * speed * dt;
         if (bd < o.r + RH.PLAYER_R + 3) {
-          this.hazardHit(tgt, 12, 'barrel', ux, uy, 380, 140);
+          this.hazardHit(tgt, D(12), 'barrel', ux, uy, 380, 140);
           o.rest = 2.6; o.walk = 0;
           this.emit('bonk', { x: o.x, y: o.y, z: 30 });
           continue;
@@ -381,6 +381,10 @@
       }
     }
   };
+
+  // Late in a match the turntable goes wild: it turns twice as far, and waits less and less between turns (src/sim.js).
+  P.tableWild = function () { return this.hz && this.hz.heat >= this.bossLv('hazards').wild ? 2 : 1; };
+  P.tableRest = function () { return this.hz ? 1 - this.bossLv('hazards').spin * this.hz.heat : 1; };
 
   // Can this prop see the player? (Looks past itself.)
   P.propSees = function (o, z, p) {
@@ -420,7 +424,7 @@
   P.hazardsUnpack = function (s) {
     if (!s || !this.hazardsOn()) return;
     const hz = this.hz || this.hazardsInit();
-    hz.heat = heatAt(this.time);
+    hz.heat = heatAt(this.time, this.boss);
     [hz.stage, hz.tremor, hz.tremorK] = s;
     // What runs by itself also keeps its reported value (t0, s0, phi0, ...), for hazardsCarry.
     hz.tremor0 = hz.tremor;
@@ -466,5 +470,5 @@
     }
   };
 
-  Object.assign(RH, { hazardHeat: heatAt, hookBob, HAZARD_NAMES: NAMES, HAZARD_NEED: NEED, HAZARD_STAGES: STAGES, HAZARD_START: START, SLATE_R, CART_HALF, CART_WIDE, HOP_TIME });
+  Object.assign(RH, { hazardHeat: heatAt, hookBob, HAZARD_NAMES: NAMES, HAZARD_NEED: NEED, HAZARD_STAGES: STAGES, SLATE_R, CART_HALF, CART_WIDE, HOP_TIME });
 })(globalThis.RH = globalThis.RH || {});

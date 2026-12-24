@@ -24,8 +24,10 @@ first number, a feature the second, a fix the third (the list is `RH.CHANGELOG` 
   - The host presses **Start match** once two are in. A full room starts by itself after 8 seconds; every change starts that
     count again. The map is only built then, on all computers at once.
   - **Threat**: the **Leader** (the statue on the Army base), the **Yard** (the Roundhouse's slates, steam, handcars,
-    hooks and hungry crates), the **Ferry** (the Cinema) and **Gravity** (Plumb) each have a switch, on the start screen for solo and in the room for a match you host.
+    hooks and hungry crates), the **Ferry** (the Cinema), **Gravity** (Plumb) and the **Spirit** (Cloudhouse) each have a switch, on the start screen for solo and in the room for a match you host.
     Only the chosen map's own threat shows (the beach house has none). Struck through is off. Guests play with the host's pick.
+  - **Boss level**: Easy, Normal, Hard or Extreme, next to that switch (see [Boss levels](#boss-levels)). Solo and rooms
+    both start at Hard.
   - Online games cannot be paused. If a guest leaves mid-match a bot takes their seat and the game goes on; if the host
     leaves, or everyone but the host does, the others go back to the menu.
   - A death to the building, the Leader or your own blast gives the point to whoever hurt you last in the previous 8 seconds;
@@ -80,7 +82,7 @@ rolls as you go down, and rocks from shoulder to shoulder as you crawl.
 
 **Phones and tablets** get on-screen controls (play sideways): hold and drag on the left to move (a stick opens under your thumb),
 drag on the right to look (or drag from **Fire** to fire and look together), **Aim** toggles the sights, and **Jump**,
-**Dash**, **Reload**, **Switch**, **Use** and **Duck** (crouch / lie down) sit under the right thumb (**Storm** joins them while you carry a lightning cloud). The buttons rename themselves in tanks, jets and drones.
+**Dash**, **Reload**, **Switch**, **Use** and **Duck** (crouch / lie down) sit under the right thumb (**Storm** and **/tp** join them while you carry a lightning cloud or a /tp). The buttons rename themselves in tanks, jets and drones.
 Tap either gun slot in the read-out to switch to it. Buttons are at least 48 px, with a little extra hit area and clear gaps; phones
 that can vibrate buzz briefly when you are hit, hit someone, kill or die. Pinch and double-tap zoom are off. The **II** button pauses. Touch aiming gets the same help as a gamepad stick (see *Aiming*). Turned upright, a phone shows a
 "turn your phone" card and a solo match waits.
@@ -259,6 +261,12 @@ out; run the survey again after changing a layout.
   has left (any number in between), so it never kills on its own, not even several in a row. Somebody who just came back is
   not struck until their protection is over; if the victim dies first, the cloud drifts to somebody else. A box above the weapon slots shows
   the strikes left and the wait. Lost when you die. The rules are in `src/storm.js`, the strike in `src/stormview.js`.
+- **/tp** (epic): no slot. A taped-up charge with a big button and lightning jumping between its four coils. Press **T** (d-pad down,
+  **/tp** on a phone) and it lies where you stand; carry on with your guns, press again and you are back there, facing the same way.
+  Three trips, 4 seconds between a trip and the next one you set. On Plumb it remembers the gravity: you come back to the
+  same plate and stay on it, whichever way things fall by then, also out of a fall over the edge. It falls to the floor, rides the turntable and comes
+  down when what it lay on goes. Not from inside a machine, nor stunned, dancing, melted, boned or thrown. A box above the weapon slots shows the
+  trips left and how far off it is, the minimap where. Lost when you die. The rules are in `src/tp.js`, the look in `src/tpview.js`, the checks in `tools/tp-test.js`.
 - **Sky spots**: on every map a few high tops (and their copies on the other side) hold a loot spot with a light
   beam over it, out of reach of a plain jump. They hold only epic and better (and now and then a Knol), both copies alike. Reach them with the Spring Boots or a jetpack.
 
@@ -475,6 +483,68 @@ Which way things fall is a pure function of the match clock and the place (`src/
 agrees. `src/plumb.js` draws it: every surface comes from one stone shader. `layouts/gen-plumb.js` makes the layout and
 `tools/plumb-test.js` checks it (reach, spawns, landings and falls). The **Gravity** switch turns the boss off; the
 lifts keep running.
+
+## Boss levels
+
+Every boss keeps its waves at every level (four, and five for the spirit); what is in them changes. The numbers are tables in `src/boss.js`, one row a
+level for each boss.
+
+- **Easy** and **Normal**: the same attacks, told longer before they land, further apart, fewer at a time, with a shorter
+  reach and less damage. The waves also take longer to build up.
+- **Hard**: the boss as it was before there were levels.
+- **Extreme**: the old attacks come faster and in greater number, and every wave adds moves of its own on top.
+
+| Wave | Yard | Leader | Night ferry | Gravity |
+| --- | --- | --- | --- | --- |
+| 1 | Slate march, slates in a ring round you | Tracer fire, shells in a ring round you | Loose cargo, her horn, plaster in a ring | Starfall, stars in a ring |
+| 2 | Ghost train, steam wall | Carpet bombing, firestorm | Falling lamps, live wires | Black star |
+| 3 | Dropped load, crane magnet | Judgement (crossed lines), iron grip | Whirlpool, burning oil | Lightning, crossed threads |
+| 4 | Rush hour, furnace, boilers | Meteors, the plinth breaks | Depth charges, two whirlpools, she breaks up | Eclipse, storm wall, twin stars |
+
+The spirit of Cloudhouse has five stages. What each adds at Extreme:
+
+| Stage | Spirit |
+| --- | --- |
+| 1 | Quills from the sky, quills in a ring round you |
+| 2 | Quills that follow you, a curtain of light |
+| 3 | Three bells, crossed spokes over the floor |
+| 4 | A call that pulls you in, columns of light |
+| 5 | Falling suns, more than one dawn |
+
+At Extreme the old attacks also leave something new behind (a slate splinters, a missile leaves fire), and whoever stays in
+one place too long gets the next move. It is all marked on the ground and on the minimap before it hits, and a line on the
+screen says what to do about it.
+
+The new moves (`src/extreme.js`) are built from five things: a blast, a ring to jump, a patch that stays, a pull and a
+lane. The host plays them and sends the list; `src/extremeview.js` draws that list with the match clock, so everybody sees
+the same. `node tools/boss-test.js` lets blind wanderers walk every map at every level (each level has to hurt more than
+the one before), tries every move, and checks the warnings and the guest's copy.
+
+## Cloudhouse
+
+A house of cloud in the open sky, 87 by 65 m. Everything on it is soft: you sink in as you land and come up again, and
+whoever jumps just as they land goes higher each time. There is no wall round it, only a wind that blows you back.
+
+In the middle a round dais under a ring of gold on six columns. Past it lie the **terrace** with its gate, the **wave** (a
+curved wall that breaks before it), the **nave** of five arches with a round **chapel** off its side, the **organ** (pipes you
+climb from knee-high to seven metres), the **tower** and the ramparts of the **crescent**, and the **garden**. The other half is
+the same, turned round. Two stairs of loose steps wind up from the dais to the islets, and the islets, bridges and
+ramparts hang together, so you can cross most of the map without touching the floor. Gold rings on the floor are
+**springs**: they throw you up there at once.
+
+The boss is **the spirit**, a creature of gold light. The match brings it on in five stages, and the day goes with them,
+from morning to a last dawn: a dove, a seraph, a wheel of eyes, a throne of six wings, and the glory. It knows nineteen
+attacks and learns more of them with each stage; later on it does two at once. For many it takes on another shape: a
+great eye that judges, a hand that follows you and comes down, a river of light that runs over the floor, a rose window, a sun.
+Shoot it until it flies apart: feathers fall that heal, whoever broke it wears its halo for a while (26 seconds at Easy, 12 at Extreme) and is safe from
+it, and then it gathers itself again. While it gathers for a big attack its **heart** is open, and shots there do double damage. Below a
+third of its light it gets quicker. The **Spirit** switch in the rules turns it off, and the boss level sets how hard it is.
+
+- `layouts/gen-nimbus.js` makes the layout, `src/nimbus.js` draws it (the map is called `nimbus` everywhere in the code).
+- `src/spirit.js` has the rules. All of it is a pure function of the match clock and a short list of what it is doing, so every
+  screen online agrees. `tools/nimbus-test.js` checks that, and that every attack ends, hits and can be got out of the way of.
+- `src/spiritform.js` is its body: up to 65,536 grains, each on a spring to its place in the shape, moved on the graphics
+  card. A slow machine draws fewer. Also its ribbons and the rivers of light. `src/spiritview.js` says what it does with them.
 
 ## Host it on GitHub Pages
 

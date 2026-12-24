@@ -6,6 +6,10 @@
   // Each entry: version, a short title, then a few very short lines. Newest first.
   // One fact a line, about ten words at most, no filler. The full rules are in CLAUDE.md.
   RH.CHANGELOG = [
+    ['7.0', 'New map: Cloudhouse', ['Clouds bounce: jump as you land to go higher', 'Gold rings on the floor launch you to the islands', 'New boss: a spirit of light, five stages, 19 attacks', 'Its heart opens as it attacks: shoot it for double damage', 'Shoot it apart: feathers heal, its halo protects you', 'Four boss levels, or turn it off in the rules', 'New: arrows to scroll through the maps']],
+    ['6.11', 'Skin maker', ['New: Skins button on the start screen', 'Start blank or from the four fighters', 'Colours, patterns, stickers, text, pictures and paint', 'Wear your skin, or give it to bots', 'Online: others see your skin']],
+    ['6.10', 'Boss levels', ['New: boss level, on the start screen and in rooms', 'Easy, Normal, Hard and Extreme, for every boss', 'Easy and Normal: every wave, with weaker and slower attacks', 'Hard is the boss as it was', 'Extreme: new attacks in every wave', 'Extreme: marks on the floor show where they hit']],
+    ['6.9', '/tp', ['New: /tp (epic), press T to set a spot', 'Press T again to go back to it', 'Three trips, no gun slot needed', 'Plumb: it remembers your gravity', 'Phone: /tp button, gamepad: d-pad down']],
     ['6.8', 'Ladders and start screen', ['New: start screen, loading pictures and close buttons', 'Solo: set the kills, guns, drums and vehicles', 'New: ladders on the Army base, walk into one to climb', 'Missile launcher: click to aim, click to launch, locks on, reloads faster', 'Yaraskyeet: throw the Leader without waiting or using ammo', 'Goo and its lumps stick to walls and edges', 'Kill feed: one blast is one line']],
     ['6.7', 'Minigun', ['New: minigun (rare), 20 rounds a second', 'Hold fire or aim to wind it up', 'You walk slower while it spins', 'Two makes: Turntable and Calliope', 'More rare loot on the Army base']],
     ['6.6.1', 'Map names', ['Maps show only their name']],
@@ -142,12 +146,14 @@
     let seats = RH.clamp(Math.floor(Number(store.get('seats', '2'))) || 2, 2, 4);
     // ...and the other rules of a room you host (see RULES): how long a match is, which guns lie about, what burns on
     // the beach, which machines stand on the base. listed: is the room in everybody's list, or only for who has the code?
-    const extra = { len: store.get('len', 'normal'), guns: store.get('guns', 'all'), drums: store.get('drums', 'some'), machines: store.get('machines', 'all') };
+    const extra = { len: store.get('len', 'normal'), guns: store.get('guns', 'all'), drums: store.get('drums', 'some'), machines: store.get('machines', 'all'),
+      // How hard the map's boss hits (src/boss.js).
+      boss: store.get('boss', 'hard') };
     let listed = store.get('listed', 'on') !== 'off';
     // Threats: the Leader on the Army base, the yard's traps on the Roundhouse, the night ferry in the
     // Cinema and gravity itself on Plumb, each on or off.
     // Solo and for a room you host; a guest plays with whatever the host picked.
-    const threats = { leader: store.get('leader', 'on') !== 'off', hazards: store.get('hazards', 'on') !== 'off', tide: store.get('tide', 'on') !== 'off', gravity: store.get('gravity', 'on') !== 'off' };
+    const threats = { leader: store.get('leader', 'on') !== 'off', hazards: store.get('hazards', 'on') !== 'off', tide: store.get('tide', 'on') !== 'off', gravity: store.get('gravity', 'on') !== 'off', spirit: store.get('spirit', 'on') !== 'off' };
     // Online: bots the host has seated in the room's open seats (they sit after the people).
     let roomBots = 0;
     let game, bots, mode = 'attract', screen = 'menu', overAt = 0, names = ['', ''], botsHeld = false, touchSig = '';
@@ -193,10 +199,12 @@
       cfg = cfg || {};
       const count = next === '1p' ? 1 + botCount : (next === 'host' || next === 'guest') && cfg.names ? RH.clamp(cfg.names.length, 2, 4) : 2;
       mySeat = next === 'guest' ? RH.clamp(cfg.seat | 0, 1, count - 1) : 0;
+      // Who wears which player-made skin (src/skins.js).
+      RH.skins.deal(next, count, mySeat, cfg.skins);
       // Online the room's rules hold, solo the ones on the start screen (testing: none).
       const rules = online() ? cfg.rules || {} : mode === '1p' && !sandbox ? ownRules(count) : {};
-      const live = mode === 'attract' ? { leader: false, hazards: false, tide: false, gravity: false } : mode === 'guest' ? { leader: rules.leader !== 'off', hazards: rules.hazards !== 'off', tide: rules.tide !== 'off', gravity: rules.gravity !== 'off' } : threats;
-      game = new RH.Game(arena, { seed, toWin: mode === 'attract' ? 99 : rules.len ? killsFor(rules.len, rules.seats) : RH.toWinFor(count), count, sandbox: sandbox && mode === '1p', chars: cfg.chars, guns: rules.guns, drums: rules.drums, machines: rules.machines, leader: live.leader, hazards: live.hazards, tide: live.tide, gravity: live.gravity,
+      const live = mode === 'attract' ? { leader: false, hazards: false, tide: false, gravity: false, spirit: false } : mode === 'guest' ? { leader: rules.leader !== 'off', hazards: rules.hazards !== 'off', tide: rules.tide !== 'off', gravity: rules.gravity !== 'off', spirit: rules.spirit !== 'off' } : threats;
+      game = new RH.Game(arena, { seed, toWin: mode === 'attract' ? 99 : rules.len ? killsFor(rules.len, rules.seats) : RH.toWinFor(count), count, sandbox: sandbox && mode === '1p', chars: cfg.chars, guns: rules.guns, boss: rules.boss || (mode === '1p' ? extra.boss : undefined), drums: rules.drums, machines: rules.machines, leader: live.leader, hazards: live.hazards, tide: live.tide, gravity: live.gravity, spirit: live.spirit,
         // What the last match had is less likely to be in this one.
         before: worn });
       sandboxTag.hidden = !(sandbox && mode === '1p');
@@ -216,7 +224,7 @@
         game.drive = hostDrive;
       }
       view.reset();
-      hud.setup(viewIds().map((id) => ({ id, name: names[id], swapKey: touch.enabled ? 'USE' : 'E', stormKey: touch.enabled ? 'STORM' : 'G', switchKey: 'Q', touch: touch.enabled, switchNote: touch.enabled ? 'tap SWITCH to change gun' : '' })));
+      hud.setup(viewIds().map((id) => ({ id, name: names[id], swapKey: touch.enabled ? 'USE' : 'E', stormKey: touch.enabled ? 'STORM' : 'G', tpKey: touch.enabled ? '/tp button' : 'T', switchKey: 'Q', touch: touch.enabled, switchNote: touch.enabled ? 'tap SWITCH to change gun' : '' })));
       buildScore();
       resize();
       overAt = 0;
@@ -327,7 +335,7 @@
     }
 
     // ---------- input ----------
-    const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyF', 'KeyQ', 'KeyR', 'Semicolon', 'BracketRight', 'Space', 'ShiftLeft', 'ShiftRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'NumpadEnter', 'Comma', 'Period', 'Slash', 'Quote', 'PageUp', 'PageDown', 'Tab', 'KeyC', 'KeyG']);
+    const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyF', 'KeyQ', 'KeyR', 'Semicolon', 'BracketRight', 'Space', 'ShiftLeft', 'ShiftRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'NumpadEnter', 'Comma', 'Period', 'Slash', 'Quote', 'PageUp', 'PageDown', 'Tab', 'KeyC', 'KeyG', 'KeyT']);
     window.addEventListener('keydown', (e) => {
       const typing = !!(e.target && e.target.tagName === 'INPUT' && e.target.type !== 'range');
       if (e.code === 'KeyM' && !e.repeat && !typing) toggleSound();
@@ -460,7 +468,7 @@
     function humanInput(id, dt) {
       const p = game.players[id], inp = p.input;
       const pad = padFor(id);
-      let fwd = 0, side = 0, turn = 0, fire = false, dash = false, jump = false, swap = false, ads = false, reload = false, cycle = false, slot1 = false, slot2 = false, stance = false, storm = false;
+      let fwd = 0, side = 0, turn = 0, fire = false, dash = false, jump = false, swap = false, ads = false, reload = false, cycle = false, slot1 = false, slot2 = false, stance = false, storm = false, tp = false;
       // Turning slows as the sights zoom in.
       // In a machine (src/vehicles.js) the look speed is the machine's; jets may look straight up.
       const inVeh = p.veh >= 0 && game.vehLookScale;
@@ -495,6 +503,8 @@
         stance = held('Tab', 'KeyC');
         // The lightning cloud, on foot and in a machine.
         storm = held('KeyG');
+        // The /tp button.
+        tp = held('KeyT');
         if (wheelPending && !cycle) { cycle = true; wheelPending = false; }
         if (mode === '1p' || online()) {
           fwd = fwd || axis(['ArrowDown'], ['ArrowUp']);
@@ -531,6 +541,8 @@
         stance = stance || touch.held('stance');
         touch.show('storm', p.alive && p.storm > 0, p.stormCd > 0);
         storm = storm || touch.held('storm');
+        touch.show('tp', p.alive && p.tp > 0, p.tpCd > 0 || p.veh >= 0);
+        tp = tp || touch.held('tp');
         [ldx, ldy] = touch.take();
         ldx *= TOUCH_RAD; ldy *= TOUCH_RAD;
         if (performance.now() - mouseAt > 1000) thumb = true;
@@ -553,6 +565,8 @@
         stance = stance || b(11);
         // Up on the cross: the lightning cloud.
         storm = storm || b(12);
+        // Down on the cross: the /tp button.
+        tp = tp || b(13);
       }
 
       if (turn) inp.aim = RH.wrapAngle(inp.aim + over * turn * 2.9 * fine * dt);
@@ -598,7 +612,7 @@
       inp.my = s * fwd + c * side;
       inp.hullDrive = false;
       inp.fire = fire; inp.dash = dash; inp.jump = jump; inp.swap = swap;
-      inp.ads = ads; inp.reload = reload; inp.cycle = cycle; inp.slot1 = slot1; inp.slot2 = slot2; inp.stance = stance; inp.storm = storm;
+      inp.ads = ads; inp.reload = reload; inp.cycle = cycle; inp.slot1 = slot1; inp.slot2 = slot2; inp.stance = stance; inp.storm = storm; inp.tp = tp;
     }
 
     // ---------- score line ----------
@@ -652,7 +666,7 @@
     // The pause card's head: the map, what it takes to win, and everybody's score.
     function pauseHead(scores) {
       const rule = game.sandbox ? 'Sandbox' : `First to ${game.toWin}`;
-      $('pausesub').textContent = [MAP_LABEL[mapName] || mapName, rule].concat(mode === '1p' ? [difficulty] : []).join(' · ');
+      $('pausesub').textContent = [MAP_LABEL[mapName] || mapName, rule].concat(mode === '1p' ? [difficulty + ' bots'] : [], waveSource() ? [game.boss + ' boss'] : []).join(' · ');
       $('pausescore').replaceChildren(...scores.map((n, i) => {
         const b = document.createElement('b'), who = document.createElement('small');
         b.style.setProperty('--c', `var(--p${i + 1})`);
@@ -673,13 +687,13 @@
     function waveSource() {
       if (game.leaderOn && game.leaderOn()) {
         const L = game.leader;
-        return { kind: 'leader', stages: RH.LEADER_STAGES, start: RH.LEADER_START || 40, stage: L ? L.stage : 0,
-          heat: RH.leaderHeat ? RH.leaderHeat(game.time) : L ? L.heat : 0, act: !!(L && WAVE_ACTS.has(L.act)), shake: false };
+        return { kind: 'leader', stages: RH.LEADER_STAGES, start: RH.BOSS.of('leader', game.boss).start, stage: L ? L.stage : 0,
+          heat: RH.leaderHeat(game.time, game.boss), act: !!(L && WAVE_ACTS.has(L.act)), shake: false };
       }
       if (game.hazardsOn && game.hazardsOn()) {
         const hz = game.hz;
-        return { kind: 'rh', stages: RH.HAZARD_STAGES, start: RH.HAZARD_START || 35, stage: hz ? hz.stage : 0,
-          heat: RH.hazardHeat ? RH.hazardHeat(game.time) : hz ? hz.heat : 0, act: false, shake: !!(hz && hz.tremor > 0) };
+        return { kind: 'rh', stages: RH.HAZARD_STAGES, start: RH.BOSS.of('hazards', game.boss).start, stage: hz ? hz.stage : 0,
+          heat: RH.hazardHeat(game.time, game.boss), act: false, shake: !!(hz && hz.tremor > 0) };
       }
       if (game.tideOn && game.tideOn()) {
         // The cinema: grey until the ferry comes through the screen, then a wave per stage of water.
@@ -693,6 +707,11 @@
         waveEl.classList.toggle('up', !!(s.warn ? s.warn.kind === 'turn' && s.warn.up : s.up));
         return { kind: 'gravity', stages: G.STAGES, start: G.STARTS[0], stage: G.stage(t), heat: G.heat(t),
           act: !!(s.warn || s.lean || s.slam || s.split), shake: !!s.slam };
+      }
+      if (game.spiritOn && game.spiritOn()) {
+        // Cloudhouse: a wave per shape of the spirit; the thin line under them is how much light it has left.
+        const R = RH.spirit, S = game.spirit, t = game.time, here = !!S && S.stage > 0 && t >= S.gone;
+        return { kind: 'spirit', stages: R.STAGES, start: R.STARTS[0], stage: R.stage(t), heat: R.heat(t), act: here && S.acts.length > 0, shake: false, life: here ? RH.clamp(S.hp / R.TOUGH[S.stage], 0, 1) : 0 };
       }
       return null;
     }
@@ -719,6 +738,8 @@
         });
       }
       waveEl.classList.add('on');
+      waveEl.classList.toggle('extreme', game.boss === 'extreme');
+      if (src.life !== undefined && wave.life !== src.life) { wave.life = src.life; waveEl.style.setProperty('--life', src.life.toFixed(3)); }
       // Sit under the score, as wide as it (but never narrower than reads well).
       // Measuring makes the browser lay the page out again, so only when something changed, and now and then.
       const look = `${shown}|${screen}|${window.innerWidth}|${window.innerHeight}`;
@@ -779,7 +800,7 @@
     // step was. The host runs each guest's fighter on exactly those commands, so both come to the same place; a
     // snapshot names the newest command it holds, and the guest replays the ones after it on top. The other
     // fighters are drawn a moment in the past, between two snapshots.
-    const OWN = new Set(['jump', 'land', 'step', 'dash', 'stance', 'splash', 'stroke', 'rung']);
+    const OWN = new Set(['jump', 'land', 'step', 'dash', 'stance', 'splash', 'stroke', 'rung', 'soft', 'spring']);
     const INTERP = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'walk', 'low'];
     // remote.by[seat]: the commands of the guest in that seat (host only, see newRemote).
     const remote = { by: {} };
@@ -800,7 +821,7 @@
       sendT = 0;
     }
     resetNet();
-    const quietInput = (inp) => Object.assign(inp, { mx: 0, my: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false, slot1: false, slot2: false, stance: false, storm: false, la: 0, lp: 0, guest: false });
+    const quietInput = (inp) => Object.assign(inp, { mx: 0, my: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false, slot1: false, slot2: false, stance: false, storm: false, tp: false, la: 0, lp: 0, guest: false });
 
     // ---- host: a guest's fighter ----
     // Time a guest may use at once after a pause in its commands; a slower-filling reserve on top of that lets a
@@ -812,15 +833,17 @@
     const VEH_HELD = { fire: 'vehFireHeld', ads: 'vehAdsHeld', dash: 'vehDashHeld', jump: 'vehJumpHeld', reload: 'vehReloadHeld', cycle: 'vehCycleHeld', slot1: 'vehS1', slot2: 'vehS2' };
     // buf: commands in, by number; run: the newest one dealt with; bits: the buttons it held; k: the newest snapshot
     // the guest has; ep: the seat (p.ep) its commands are for; the rest keeps the fighter's motion even (see even).
-    const newRemote = () => ({ buf: new Map(), run: 0, bits: 0, k: 0, heard: 0, fullAt: 0, credit: 0.1, reserve: 1, gapAt: 0, idle: 0, ep: 0, alive: false, veh: -1, mean: 0.1, v: [0, 0, 0, 0], drawn: null });
+    const newRemote = () => ({ buf: new Map(), run: 0, bits: 0, k: 0, heard: 0, fullAt: 0, credit: 0.1, reserve: 1, gapAt: 0, idle: 0, ep: 0, at: 0, alive: false, veh: -1, mean: 0.1, v: [0, 0, 0, 0], drawn: null });
 
     // Set down somewhere else by the match (back to life, into a machine, out of one): p.ep goes up. What the guest
     // pressed before it knew of that is not meant for the new place; commands say which ep they are for.
+    // (/tp counts it up by itself, see src/tp.js.)
     function noteSeat(p, r) {
-      const moved = p.alive && (!r.alive || p.veh !== r.veh);
+      const moved = p.alive && (!r.alive || p.veh !== r.veh), hop = p.alive && (p.ep | 0) !== r.at;
       r.alive = p.alive; r.veh = p.veh;
       if (moved) p.ep = (p.ep | 0) + 1;
-      return moved;
+      r.at = p.ep | 0;
+      return moved || hop;
     }
     // Throws away the commands that fail keep(c). Of the buttons only what was down all along stays down.
     function dropCommands(r, keep) {
@@ -1178,6 +1201,7 @@
       }
       if (game.tideLoot) game.tideLoot();
       if (game.plumb) game.gravSync();
+      if (game.spiritAdvance) game.spiritAdvance(dt);
       if (!game.netPose) {
         if (game.vehAdvance) game.vehAdvance(dt);
         if (game.petAdvance) game.petAdvance(dt);
@@ -1211,6 +1235,7 @@
         }
         else if (m.t === 'rematch' && mode === 'host' && game.over) startHosted();
         else if (m.t === 'hello') guestHello(seat, cleanName(m.name), m.v);
+        else if (m.t === 'skin') { const g = link.guests.find((q) => q.seat === seat); if (g && !g.skin) g.skin = RH.skins.sanitize(m.skin); }
       } else {
         if ((m.t === 'start' || m.t === 'room') && m.v !== RH.NET_VERSION) link.close(RH.NET_OTHER_VERSION);
         else if (m.t === 'load') {
@@ -1226,7 +1251,7 @@
             // The host left while the map was being built.
             if (link !== l) { newGame('attract'); return; }
             room = null;
-            newGame('guest', { names: (Array.isArray(m.names) ? m.names : []).map(cleanName), seat: m.seat | 0, match: m.g, chars: Array.isArray(m.chars) ? m.chars.slice(0, 4) : null, rules: readRules(m.rules) });
+            newGame('guest', { names: (Array.isArray(m.names) ? m.names : []).map(cleanName), seat: m.seat | 0, match: m.g, chars: Array.isArray(m.chars) ? m.chars.slice(0, 4) : null, skins: Array.isArray(m.skins) ? m.skins.slice(0, 4) : null, rules: readRules(m.rules) });
             show('play');
             lock();
           });
@@ -1366,10 +1391,10 @@
         // Still half way in: too late, and its seat number is about to be given out again.
         for (const g of link.guests.slice()) if (!g.open) link.turnAway(g, { t: 'full' });
         here.forEach((g, i) => { g.seat = i + 1; });
-        hostSeats = [{ name: myName, human: true }].concat(here.map((g) => ({ name: g.name || 'Guest', human: true })));
+        hostSeats = [{ name: myName, human: true, skin: RH.skins.wire(0) }].concat(here.map((g) => ({ name: g.name || 'Guest', human: true, skin: g.skin || null })));
         startRules = ownRules();
         // The bots the host seated take the seats after the people.
-        for (const n of botNames(hostSeats.length, Math.min(roomBots, 4 - hostSeats.length))) hostSeats.push({ name: n, human: false, picked: true });
+        for (const n of botNames(hostSeats.length, Math.min(roomBots, 4 - hostSeats.length))) hostSeats.push({ name: n, human: false, picked: true, skin: RH.skins.wire(hostSeats.length) });
         startMap = room ? room.map : mapName;
         endRoom();
       }
@@ -1392,11 +1417,12 @@
     function launch() {
       const bot = hostSeats.map((s) => !s.human);
       matchNo++;
-      newGame('host', { names: hostSeats.map((s) => s.name), bot, rules: startRules });
+      const skins = hostSeats.map((s) => s.skin || null);
+      newGame('host', { names: hostSeats.map((s) => s.name), bot, skins, rules: startRules });
       for (const g of link.guests) {
         if (!g.open) continue;
         g.grace = performance.now() + GRACE;
-        link.send({ t: 'start', v: RH.NET_VERSION, g: matchNo, map: mapName, names: hostSeats.map((s) => s.name), seat: g.seat, chars: game.chars, rules: startRules }, true, g.seat);
+        link.send({ t: 'start', v: RH.NET_VERSION, g: matchNo, map: mapName, names: hostSeats.map((s) => s.name), seat: g.seat, chars: game.chars, skins, rules: startRules }, true, g.seat);
       }
       show('play');
     }
@@ -1538,7 +1564,7 @@
     // Building a map holds the page up for a while, so a loading screen for that map goes up
     // first; its animations run off the main thread and keep moving through the build.
     // then(): runs once the new map is in place.
-    const MAP_LABEL = { roundhouse: 'Roundhouse', beach: 'Beach house', base: 'Army base', cinema: 'Cinema', plumb: 'Plumb' };
+    const MAP_LABEL = { roundhouse: 'Roundhouse', beach: 'Beach house', base: 'Army base', cinema: 'Cinema', plumb: 'Plumb', nimbus: 'Cloudhouse' };
     let loadTurn = 0, loadShown = 0, waiting = null;
     const loadEl = $('load');
     // The bar on the loading screen, put straight to f (no slide back from a full bar).
@@ -1739,7 +1765,8 @@
       if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
         const all = Array.from($('solomaps').children), i = all.indexOf(document.activeElement);
         const from = i < 0 ? all.findIndex((b) => b.getAttribute('aria-pressed') === 'true') : i;
-        all[(from + (e.code === 'ArrowRight' ? 1 : -1) + all.length) % all.length].focus();
+        const to = all[RH.clamp(from + (e.code === 'ArrowRight' ? 1 : -1), 0, all.length - 1)];
+        if (!e.defaultPrevented) { to.focus({ preventScroll: true }); mapBar($('solomaps')).show(to, true); }
         e.preventDefault();
         return true;
       }
@@ -1757,6 +1784,8 @@
       if (e.code === 'KeyS') { openSheet('settings'); return true; }
       return false;
     }
+    // The skin maker is a page of its own beside this one.
+    $('skinbtn').addEventListener('click', () => { location.href = 'skins.html'; });
     // Browsers with no full screen for pages (iPhones) get no button for it.
     if (!document.documentElement.requestFullscreen) $('full').hidden = $('pfull').hidden = true;
     document.addEventListener('fullscreenchange', () => { $('pfull').querySelector('span').textContent = document.fullscreenElement ? 'Windowed' : 'Full screen'; });
@@ -1807,11 +1836,14 @@
       { k: 'guns', label: 'Guns', list: () => [['all', 'All'], ['plain', 'Plain'], ['none', 'Sidearm']] },
       { k: 'skill', label: 'Bot level', when: (q) => q.solo || q.bots > 0, list: () => [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']] },
       { k: 'hazards', map: 'roundhouse', label: 'Yard traps', icon: 'i-yard', list: () => ONOFF },
-      { k: 'drums', map: 'beach', label: 'Burning drums', list: () => [['none', 'None'], ['some', 'Some'], ['all', 'All']] },
       { k: 'leader', map: 'base', label: 'The Leader', icon: 'i-leader', list: () => ONOFF },
-      { k: 'machines', map: 'base', label: 'Vehicles', list: () => [['all', 'All'], ['ground', 'No jets'], ['none', 'None']] },
       { k: 'tide', map: 'cinema', label: 'Night ferry', icon: 'i-ferry', list: () => ONOFF },
       { k: 'gravity', map: 'plumb', label: 'Gravity', icon: 'i-plumb', list: () => ONOFF },
+      { k: 'spirit', map: 'nimbus', label: 'The spirit', icon: 'i-nimbus', list: () => ONOFF },
+      // Whichever of those five this map has, as long as it is on. (here: with the map's own rules.)
+      { k: 'boss', here: true, label: 'Boss level', when: (q) => q.rules[RH.BOSS.ON[q.map]] === 'on', list: () => [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard'], ['extreme', 'Extreme']] },
+      { k: 'drums', map: 'beach', label: 'Burning drums', list: () => [['none', 'None'], ['some', 'Some'], ['all', 'All']] },
+      { k: 'machines', map: 'base', label: 'Vehicles', list: () => [['all', 'All'], ['ground', 'No jets'], ['none', 'None']] },
     ];
     // Half, the usual, or twice the kills for this many players.
     function killsFor(len, n) { const usual = RH.toWinFor(RH.clamp(Number(n) || 2, 2, 4)); return len === 'short' ? Math.ceil(usual / 2) : len === 'long' ? usual * 2 : usual; }
@@ -1823,7 +1855,7 @@
     }
     // Rules from the outside (another page, or storage): anything unknown becomes the usual.
     function readRules(from) {
-      const r = {}, usual = { bots: '1', seats: '2', len: 'normal', guns: 'all', skill: 'hard', drums: 'some', machines: 'all' };
+      const r = {}, usual = { bots: '1', seats: '2', len: 'normal', guns: 'all', skill: 'hard', drums: 'some', machines: 'all', boss: 'hard' };
       for (const o of RULES) { const v = from ? String(from[o.k]) : ''; r[o.k] = o.list(r).some((c) => c[0] === v) ? v : usual[o.k] || 'on'; }
       return r;
     }
@@ -1885,6 +1917,44 @@
       b.addEventListener('click', () => { if (m !== now) pick(m); });
       return b;
     });
+    // They stand in a row that slides: an arrow at each end, gone when there is nothing further that way. Swiping works too,
+    // and so do the arrow keys (they walk along the pictures, Enter picks one).
+    const mapBars = new Map();
+    function mapBar(row) {
+      let bar = mapBars.get(row);
+      if (bar) return bar;
+      const go = (d) => { const one = row.firstChild ? row.firstChild.offsetWidth + 4 : row.clientWidth; row.scrollTo({ left: row.scrollLeft + d * Math.max(one, row.clientWidth - 2 * one), behavior: 'smooth' }); };
+      const arrow = (d) => {
+        const b = make('button', 'mapgo ' + (d < 0 ? 'back' : 'on')); b.append(icon('i-chevron')); b.setAttribute('aria-label', d < 0 ? 'Earlier maps' : 'More maps');
+        b.addEventListener('click', () => go(d)); row.parentNode.append(b); return b;
+      };
+      const back = arrow(-1), on = arrow(1);
+      bar = { map: '', wide: 0,
+        look() {
+          const l = row.scrollLeft, end = row.scrollWidth - row.clientWidth;
+          for (const [b, gone] of [[back, l < 4], [on, l > end - 4]]) if (b.classList.contains('gone') !== gone) { b.classList.toggle('gone', gone); b.tabIndex = gone ? -1 : 0; }
+        },
+        // The picked one in sight, without sliding when it is there already.
+        show(e, glide) { if (!e || !row.clientWidth) return; const x = e.offsetLeft - row.offsetLeft, l = row.scrollLeft, w = row.clientWidth; const to = x < l ? x : x + e.offsetWidth > l + w ? x + e.offsetWidth - w : l; if (Math.abs(to - l) > 1) row.scrollTo({ left: to, behavior: glide ? 'smooth' : 'instant' }); },
+      };
+      row.addEventListener('scroll', () => bar.look(), { passive: true });
+      row.addEventListener('keydown', (e) => {
+        const d = e.code === 'ArrowLeft' ? -1 : e.code === 'ArrowRight' ? 1 : 0, all = [...row.children], i = all.indexOf(document.activeElement);
+        if (!d || i < 0) return;
+        const to = all[RH.clamp(i + d, 0, all.length - 1)]; e.preventDefault(); to.focus({ preventScroll: true }); bar.show(to, true);
+      });
+      // It was hidden, or the window changed: look again.
+      new ResizeObserver(() => { if (row.clientWidth !== bar.wide) { bar.wide = row.clientWidth; bar.show(row.querySelector('[aria-pressed="true"]')); } bar.look(); }).observe(row);
+      mapBars.set(row, bar);
+      return bar;
+    }
+    function fillMaps(row, now, pick) {
+      const bar = mapBar(row), at = row.scrollLeft;
+      row.replaceChildren(...(pick ? mapThumbs(now, pick) : []));
+      row.scrollLeft = at;
+      if (bar.map !== now) { bar.map = now; bar.show(row.querySelector('[aria-pressed="true"]')); }
+      bar.look();
+    }
     // One rule as a line: its name and its choices (for a guest only the one that holds).
     function ruleRow(o, q) {
       const seg = make('div', 'seg'), name = make('span', '', o.label);
@@ -1907,13 +1977,13 @@
       const q = { solo: true, host: true, map: mapName, rules: ownRules(1 + botCount) };
       const at = focusKey();
       const rules = RULES.filter((o) => o.k !== 'seats' && (!o.map || o.map === q.map) && (!o.when || o.when(q)));
-      $('solomaps').replaceChildren(...mapThumbs(q.map, (m) => setMap(m)));
+      fillMaps($('solomaps'), q.map, (m) => setMap(m));
       // (How good the bots are goes with how many.)
       const first = ['bots', 'skill'], place = (o) => (first.indexOf(o.k) + 1 || 9);
-      $('solorules').replaceChildren(...rules.filter((o) => !o.map).sort((a, b) => place(a) - place(b)).map((o) => ruleRow(o, q)));
-      $('solomaprules').replaceChildren(...rules.filter((o) => o.map).map((o) => ruleRow(o, q)));
+      $('solorules').replaceChildren(...rules.filter((o) => !o.map && !o.here).sort((a, b) => place(a) - place(b)).map((o) => ruleRow(o, q)));
+      $('solomaprules').replaceChildren(...rules.filter((o) => o.map || o.here).map((o) => ruleRow(o, q)));
       const back = at && document.querySelector(`#menu [data-key="${at}"]`);
-      if (back) back.focus();
+      if (back) back.focus({ preventScroll: true });
     }
     renderSolo();
 
@@ -1933,8 +2003,8 @@
       // The map, and the others to pick from.
       $('hero').dataset.shot = q.map;
       $('roommap').textContent = MAP_LABEL[q.map];
-      $('thumbs').hidden = !q.host;
-      $('thumbs').replaceChildren(...(q.host ? mapThumbs(q.map, (m) => { if (room) { room.map = m; roomChanged(); } }) : []));
+      $('thumbs').parentNode.hidden = !q.host;
+      fillMaps($('thumbs'), q.map, q.host ? (m) => { if (room) { room.map = m; roomChanged(); } } : null);
       // The rules: what every map has beside the players, what only this one has under its picture.
       const row = (o) => ruleRow(o, q);
       const rules = RULES.filter((o) => !o.solo && (!o.map || o.map === q.map) && (!o.when || o.when(q)));
@@ -1942,8 +2012,8 @@
       const seatRow = row(RULES.find((o) => o.k === 'seats'));
       seatRow.firstChild.remove();
       $('seatpick').replaceChildren(...(q.host ? [seatRow] : []));
-      $('rules').replaceChildren(...rules.filter((o) => !o.map && o.k !== 'seats').map(row));
-      $('maprules').replaceChildren(...rules.filter((o) => o.map).map(row));
+      $('rules').replaceChildren(...rules.filter((o) => !o.map && !o.here && o.k !== 'seats').map(row));
+      $('maprules').replaceChildren(...rules.filter((o) => o.map || o.here).map(row));
       // The seats: people, then the host's bots, then the open ones.
       const max = Number(q.rules.seats), names = q.people.concat(botNames(q.people.length, q.bots));
       $('roomcrowd').textContent = `${names.length} of ${max}`;
@@ -1971,7 +2041,7 @@
       $('room').textContent = q.code;
       startLabel();
       const back = at && document.querySelector(`#roomview [data-key="${at}"]`);
-      if (back) back.focus(); else if (at) $('startnow').focus();
+      if (back) back.focus({ preventScroll: true }); else if (at) $('startnow').focus();
     }
     // The Start button, or for a guest what everybody waits for.
     function startLabel() {
@@ -2095,7 +2165,11 @@
       const l = newLink('guest');
       l.code = code;
       netMsg(`Joining ${name || code}…`);
-      l.on.ready = () => { l.send({ t: 'hello', v: RH.NET_VERSION, name: myName }, true); };
+      l.on.ready = () => {
+        l.send({ t: 'hello', v: RH.NET_VERSION, name: myName }, true);
+        const skin = RH.skins.wire(0);
+        if (skin) l.send({ t: 'skin', skin }, true);
+      };
       l.join(code).catch((e) => l.close(e.message));
     }
     $('online').addEventListener('click', openOnline);

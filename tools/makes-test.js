@@ -1,13 +1,13 @@
 // node tools/makes-test.js: the Beerput and the two makes of every regular gun (src/drek.js), checked on the rules alone.
 'use strict';
 globalThis.RH = {};
-for (const f of ['geom', 'skeleton', 'arena', 'rarity', 'places', 'rotation', 'fits', 'sim', 'aim', 'hazards', 'vehicles', 'nav', 'bot', 'vehbot', 'leader', 'leadermoves', 'tide', 'gravity', 'smile', 'groene', 'drums', 'drek', 'storm', 'net']) require(`../src/${f}.js`);
+for (const f of ['geom', 'skeleton', 'arena', 'rarity', 'places', 'rotation', 'fits', 'sim', 'aim', 'boss', 'hazards', 'vehicles', 'nav', 'bot', 'vehbot', 'leader', 'leadermoves', 'tide', 'gravity', 'smile', 'groene', 'drums', 'drek', 'storm', 'tp', 'sky', 'spirit', 'extreme', 'net']) require(`../src/${f}.js`);
 const RH = globalThis.RH, DT = 1 / 60, D = RH.DREK;
 let n = 0, bad = 0;
 const ok = (yes, what) => { n++; if (!yes) { bad++; console.log('  FAIL ' + what); } };
 const near = (v, want, by, what) => ok(Math.abs(v - want) <= by, `${what}: ${Number(v).toFixed(3)}, wanted ${want} +- ${by}`);
 const maps = {};
-for (const m of ['roundhouse', 'beach', 'base', 'cinema', 'plumb']) maps[m] = RH.buildArena(require(`../layouts/${m}.json`));
+for (const m of ['roundhouse', 'beach', 'base', 'cinema', 'plumb', 'nimbus']) maps[m] = RH.buildArena(require(`../layouts/${m}.json`));
 const start = (m, seed, o) => { const g = new RH.Game(maps[m], Object.assign({ seed, count: 2 }, o)); for (const p of g.players) p.input = Object.assign({}, p.input); return g; };
 
 // ---------- what lies about ----------
