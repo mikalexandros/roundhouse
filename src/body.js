@@ -286,40 +286,90 @@ hRH *= clamp(1.5 - distRH * 0.085, 0.0, 1.0);`;
 
   // ---------- player-made skins (src/skins.js) ----------
   // The same shader with a few things more: colour and finish per part from the skin, patterns, brush paint
-  // (a colour per vertex) and stickers laid on flat from one sheet.
+  // (a colour per vertex), stickers laid on flat from one sheet, and things that move and glow.
   const VERT_SKIN = `\nattribute vec4 aPaint; uniform vec4 uPc[${NM}]; uniform vec4 uPp[${NM}]; varying vec4 vPaint; varying vec4 vPatC; varying vec4 vPatP;`;
+  const SLOTS = 24, FX = { get value() { return ((typeof performance !== 'undefined' ? performance.now() : 0) / 1000) % 1000; } };
+  // The materials of the legs: their patterns go round each leg.
+  const LEGS = ['TROUSER', 'BOOT', 'SOLE', 'LACE'];
   const FRAG_SKIN = `
 varying vec4 vPaint; varying vec4 vPatC; varying vec4 vPatP;
-uniform float uGrime; uniform sampler2D tDecal; uniform int uDecals; uniform vec4 uDP[16]; uniform vec4 uDT[16]; uniform vec4 uDN[16];`;
-  const PATTERN = `vec3 tintRH = vTint;
-int ptRH = int(vPatC.a + 0.5);
+uniform float uGrime; uniform float uTime; uniform sampler2D tDecal; uniform int uDecals; uniform vec4 uDP[${SLOTS}]; uniform vec4 uDT[${SLOTS}]; uniform vec4 uDN[${SLOTS}];
+float hashRH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+// Cells: how far to the nearest middle, how far to the edge, the cell's own number.
+vec3 cellRH(vec2 q) {
+  vec2 g = floor(q), f = fract(q); float a = 9.0, b = 9.0, id = 0.0;
+  for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) {
+    vec2 o = vec2(float(x), float(y)), c = g + o, r = o + 0.15 + 0.7 * vec2(hashRH(c), hashRH(c + 71.7)) - f; float d = dot(r, r);
+    if (d < a) { b = a; a = d; id = hashRH(c + 13.1); } else if (d < b) b = d;
+  }
+  return vec3(sqrt(a), sqrt(b) - sqrt(a), id);
+}
+vec3 rainRH(float h) { return pow(clamp(0.5 + 0.5 * cos(6.28318 * (h + vec3(0.0, 0.333, 0.667))), 0.0, 1.0), vec3(1.4)); }`;
+  const PATTERN = `vec3 tintRH = vTint, plusRH = vec3(0.0);
+bool legRH = vPatC.a > 99.0 || (runRH < 0.72 && vObj.y < 0.93 && abs(vObj.z) < 0.3);
+int ptRH = int(mod(vPatC.a + 0.5, 100.0)), fxRH = int(vPatP.z + 0.001);
+float tmRH = uTime * fract(vPatP.z + 0.001) * 4.0, glowRH = vFin.w, kRH = 0.0;
+if (fxRH == 2) tintRH = rainRH(vObj.y * 0.7 + vObj.z * 0.25 - tmRH * 0.12);
 if (ptRH > 0) {
-  float s = max(vPatP.x, 0.006), ca = cos(vPatP.y), sa = sin(vPatP.y);
-  vec2 q = mat2(ca, sa, -sa, ca) * vec2(roundRH(vObj, runRH, 0.0), vObj.y) / s;
-  float k = 0.0, mean = 0.5;
+  float s = max(vPatP.x, 0.006), ca = cos(vPatP.y), sa = sin(vPatP.y), run = fxRH == 3 ? tmRH * 0.7 : 0.0;
+  vec2 q = mat2(ca, sa, -sa, ca) * vec2(roundRH(vObj, runRH, legRH ? 1.0 : 0.0), vObj.y) / s;
+  vec3 o = vObj - vec3(0.0, run * s, 0.0); q.y -= run;
+  float k = 0.0, mean = 0.5, w = clamp(pxRH / s * 1.2, 0.015, 0.4);
   if (ptRH == 1) k = step(0.5, fract(q.y * 0.5));
   else if (ptRH == 2) { k = step(abs(fract(q.x) - 0.5), 0.09); mean = 0.18; }
   else if (ptRH == 3) k = mod(floor(q.x) + floor(q.y), 2.0);
   else if (ptRH == 4) { vec2 d = q; d.x += 0.5 * mod(floor(d.y), 2.0); k = step(length(fract(d) - 0.5), 0.3); mean = 0.28; }
   else if (ptRH == 5) k = step(0.5, fract(q.y * 0.5 + abs(fract(q.x * 0.5) - 0.5)));
-  else if (ptRH == 6) { float n1 = triRH(vObj, twRH, 0.25 / s).a, n2 = triRH(vObj.zxy + 0.37, twRH.zxy, 0.25 / s).a; k = n1 > 0.54 ? 1.0 : n2 > 0.56 ? 0.45 : 0.0; }
-  else if (ptRH == 7) k = smoothstep(0.64, 0.67, triRH(vObj + 0.21, twRH, 0.2 / s).a);
-  else k = clamp(dot(vec2(vObj.y - 1.0, vObj.x), vec2(ca, sa)) / (s * 6.0) + 0.5, 0.0, 1.0);
-  if (ptRH < 6) k = mix(mean, k, clamp(1.8 - pxRH / s * 3.0, 0.0, 1.0));
-  tintRH = mix(tintRH, vPatC.rgb, k);
+  else if (ptRH == 6) { float n1 = triRH(o, twRH, 0.25 / s).a, n2 = triRH(o.zxy + 0.37, twRH.zxy, 0.25 / s).a; k = n1 > 0.54 ? 1.0 : n2 > 0.56 ? 0.45 : 0.0; }
+  else if (ptRH == 7) k = smoothstep(0.64, 0.67, triRH(o + 0.21, twRH, 0.2 / s).a);
+  else if (ptRH == 8) { k = dot(vec2(vObj.y - 1.0, vObj.x), vec2(ca, sa)) / (s * 6.0) + 0.5; k = fxRH == 3 ? 0.5 + 0.5 * sin(k * 3.14159 - run * 1.5) : clamp(k, 0.0, 1.0); }
+  else if (ptRH == 9) { vec2 r = vec2(1.0, 1.732), h = r * 0.5, a = mod(q, r) - h, b = mod(q - h, r) - h, g = abs(dot(a, a) < dot(b, b) ? a : b); k = smoothstep(0.45 - w * 0.6, 0.45 + w * 0.6, max(dot(g, r * 0.5), g.x)); mean = 0.25; }
+  else if (ptRH == 10) { float row = floor(q.y * 2.0); vec2 f = vec2(fract(q.x + 0.5 * mod(row, 2.0)) - 0.5, fract(q.y * 2.0) * 0.5); float d = length(f); if (d > 0.5) d = length(vec2(abs(f.x) - 0.5, f.y - 0.5)); k = pow(clamp(d * 2.0, 0.0, 1.0), 3.0); mean = 0.35; }
+  else if (ptRH == 11) { float n1 = triRH(o, twRH, 0.1 / s).a, n2 = triRH(o.zxy + 0.37, twRH.zxy, 0.16 / s).a; k = smoothstep(-0.1, 0.1, sin((q.y * 0.75 + n1 * 2.2) * 6.28318) - 0.2 - (n2 - 0.5) * 4.5); }
+  else if (ptRH == 12) { vec3 c = cellRH(q); float n = triRH(o, twRH, 0.9 / s).a; float rim = smoothstep(0.17, 0.2, c.x) * smoothstep(0.42, 0.38, c.x + (n - 0.5) * 0.7); k = max(rim * step(0.44, n + 0.12 * c.z), smoothstep(0.2, 0.17, c.x) * 0.35); mean = 0.35; }
+  else if (ptRH == 13) { float row = floor(q.y * 2.0); vec2 f = vec2(fract(q.x + 0.5 * mod(row, 2.0)), fract(q.y * 2.0)); f = 0.5 - abs(f - 0.5); k = max(1.0 - smoothstep(0.035 - w * 0.4, 0.035 + w * 0.6, f.x), 1.0 - smoothstep(0.07 - w * 0.8, 0.07 + w * 1.2, f.y)); mean = 0.2; }
+  else if (ptRH == 14) { vec2 f = fract(q * 0.5); k = 0.42 * step(0.5, f.x) + 0.42 * step(0.5, f.y); k = max(k, max(step(abs(f.x - 0.25), 0.03), step(abs(f.y - 0.25), 0.03)) * 0.9); mean = 0.45; }
+  else if (ptRH == 15) k = smoothstep(-w, w, sin((q.y + 0.35 * sin(q.x * 3.14159)) * 3.14159));
+  else if (ptRH == 16) { vec2 c = floor(q * 2.0), f = fract(q * 2.0); k = mod(c.x + c.y, 4.0) < 1.5 ? 0.35 + 0.65 * sin(f.x * 3.14159) : 0.3 * sin(f.y * 3.14159); mean = 0.4; }
+  else if (ptRH == 17) {
+    vec2 c = floor(q), f = fract(q) - 0.5; float th = 0.05 - w * 0.4, line = 0.0;
+    if (f.x > 0.0 ? hashRH(c) > 0.45 : hashRH(c - vec2(1.0, 0.0)) > 0.45) line = max(line, 1.0 - smoothstep(th, th + w, abs(f.y)));
+    if (f.y > 0.0 ? hashRH(c + 57.0) > 0.45 : hashRH(c + 57.0 - vec2(0.0, 1.0)) > 0.45) line = max(line, 1.0 - smoothstep(th, th + w, abs(f.x)));
+    float d = length(f); if (hashRH(c + 9.0) > 0.62) line = max(line * step(0.2, d), 1.0 - smoothstep(0.05, 0.05 + w, abs(d - 0.16)));
+    k = line; mean = 0.2;
+  }
+  else if (ptRH == 18) { float n = triRH(o, twRH, 0.35 / s).a; k = 1.0 - smoothstep(max(0.0, 0.05 - w * 0.5), 0.07 + w * 0.5, cellRH(q * 0.7 + n * 1.4).y); mean = 0.16; }
+  else if (ptRH == 19) {
+    float n = triRH(o, twRH, 0.09 / s).a; vec2 c = floor(q * 2.0), f = fract(q * 2.0) - 0.5; float h = hashRH(c);
+    k = smoothstep(0.44, 0.7, n) * 0.75; float star = step(0.82, h) * smoothstep(0.05 + 0.2 * fract(h * 41.0), 0.0, length(f - 0.3 * vec2(fract(h * 77.0) - 0.5, fract(h * 131.0) - 0.5)));
+    star *= clamp(1.6 - pxRH / s * 4.0, 0.0, 1.0); plusRH = vec3(star); k = max(k, star); mean = k;
+  }
+  else if (ptRH == 20) { vec2 c = floor(q * 2.0), b = floor(q * 0.5); float n = 0.5 * hashRH(b) + 0.3 * hashRH(floor(q) + 5.0) + 0.2 * hashRH(c + 11.0); k = n > 0.58 ? 1.0 : n > 0.44 ? 0.45 : 0.0; mean = 0.42; }
+  else if (ptRH == 21) { vec2 d = q; d.x += 0.5 * mod(floor(d.y), 2.0); float r = 0.68 * (1.0 - clamp(vObj.y / 1.75, 0.0, 1.0)) + 0.06; k = 1.0 - smoothstep(r - w, r + w, length(fract(d) - 0.5)); mean = clamp(r * r * 3.0, 0.0, 1.0); }
+  else if (ptRH == 22) { vec2 h = vec2(q.x - q.y * 0.577, q.y * 1.155), c = floor(h), f = fract(h); k = hashRH(c * 2.0 + (f.x + f.y > 1.0 ? 1.0 : 0.0) + 3.0); mean = k; }
+  else if (ptRH == 23) { vec2 d = q; d.x += 0.5 * mod(floor(d.y), 2.0); d = fract(d) - 0.5; float a = abs(mod(atan(d.x, d.y) + 0.62832, 1.25664) - 0.62832), r = length(d); vec2 e = vec2(cos(a), sin(a)) * r - vec2(0.4, 0.0); k = smoothstep(-w, w, -dot(e, vec2(0.314, 0.949))); mean = 0.2; }
+  else { float c = q.x * 1.4, i = floor(c), f = fract(c) - 0.5, top = vObj.y > 1.0 ? 1.36 : 0.74, n = hashRH(vec2(i, top)), low = top - (0.04 + 0.22 * n); float d = vObj.y > low ? abs(f) - 0.36 : length(vec2(f, (vObj.y - low) / s * 1.4)) - 0.36; k = max(step(top - 0.02, vObj.y + 0.02 * cos(f * 6.28318)), 1.0 - smoothstep(-w, w, d)); if (vObj.y > 1.0 ? vObj.y < 1.02 : vObj.y < 0.4) k = 0.0; mean = k; }
+  if (ptRH != 6 && ptRH != 7 && ptRH != 8) k = mix(mean, k, clamp(1.8 - pxRH / s * 3.0, 0.0, 1.0));
+  tintRH = mix(tintRH, vPatC.rgb, k) + plusRH * 0.8; glowRH = mix(glowRH, vPatP.w, k); kRH = k;
 }
+if (fxRH == 1) glowRH = max(glowRH, 0.5) * (0.2 + 0.8 * (0.5 + 0.5 * sin(tmRH * 2.4)));
+else if (fxRH == 4) glowRH = max(glowRH, 0.4) * (0.55 + 0.9 * texture2D(tDetail, vec2(tmRH * 0.055, vObj.y * 0.12 + tmRH * 0.02)).a);
+else if (fxRH == 5) { float b = pow(0.5 + 0.5 * sin((vObj.y + vObj.z * 0.4) * 4.5 - tmRH * 1.8), 26.0); tintRH += (tintRH + 0.12) * b; glowRH += 0.5 * b; }
+else if (fxRH == 6) tintRH = mix(tintRH, vPatC.rgb, smoothstep(0.9, 0.35, abs(dot(normalize(vNormal), normalize(vViewPosition)))));
+glowRH *= 1.0 - vPaint.a;
 tintRH = tintRH * (1.0 - vPaint.a) + vPaint.rgb;
 `;
   const DECALS = `
-vec3 dxRH = dFdx(vObj), dyRH = dFdy(vObj);
-for (int i = 0; i < 16; i++) {
+vec3 dxRH = dFdx(vObj), dyRH = dFdy(vObj), lampRH = vec3(0.0);
+for (int i = 0; i < ${SLOTS}; i++) {
   if (i >= uDecals) break;
   vec3 d = vObj - uDP[i].xyz, n = uDN[i].xyz, t = uDT[i].xyz, b = cross(n, t);
   float u = dot(d, t) * uDP[i].w, v = dot(d, b) * uDT[i].w;
-  if (abs(u) < 0.5 && abs(v) < 0.5 && abs(dot(d, n)) < 0.4 / uDP[i].w + 0.015 && dot(onRH, n) > 0.2) {
-    float c = uDN[i].w; vec2 cell = vec2(mod(c, 4.0), 3.0 - floor(c / 4.0));
+  if (abs(u) < 0.5 && abs(v) < 0.5 && abs(dot(d, n)) < 0.4 / min(uDP[i].w, uDT[i].w) + 0.015 && dot(onRH, n) > 0.2) {
+    float c = floor(uDN[i].w + 0.001); vec2 cell = vec2(mod(c, 4.0), 3.0 - floor(c / 4.0));
     vec4 px = textureGrad(tDecal, (cell + vec2(u, v) + 0.5) * 0.25, vec2(dot(dxRH, t) * uDP[i].w, dot(dxRH, b) * uDT[i].w) * 0.25, vec2(dot(dyRH, t) * uDP[i].w, dot(dyRH, b) * uDT[i].w) * 0.25);
     cRH = mix(cRH, px.rgb * (0.86 + 0.28 * dtRH.r), px.a);
+    glowRH *= 1.0 - px.a; lampRH = lampRH * (1.0 - px.a) + px.rgb * px.a * fract(uDN[i].w + 0.001) * 4.0;
   }
 }
 `;
@@ -340,16 +390,17 @@ for (int i = 0; i < 16; i++) {
       const i = MAT[name], p = s.parts[name], col = C(p.c), two = C(p.pc);
       U.uCol.value[i].set(col.r, col.g, col.b, p.g);
       U.uFin.value[i].set(p.r, p.m, p.f, 0);
-      U.uPc.value[i].set(two.r, two.g, two.b, p.pt);
-      U.uPp.value[i].set(p.ps, p.pa * Math.PI / 180, 0, 0);
+      U.uPc.value[i].set(two.r, two.g, two.b, p.pt + (LEGS.includes(name) ? 100 : 0));
+      // The effect's number, and its speed behind the point.
+      U.uPp.value[i].set(p.ps, p.pa * Math.PI / 180, p.fx + p.fs / 4, p.pg);
     }
     U.uIris.value.set(s.iris); U.uIris2.value.set(s.iris2); U.uFace.value.x = s.beard; U.uGrime.value = s.grime;
     U.uDecals.value = c.slots.length;
     c.slots.forEach((d, i) => {
       const k = 1 / d.size;
       U.uDP.value[i].set(d.p[0], d.p[1], d.p[2], k);
-      U.uDT.value[i].set(d.t[0], d.t[1], d.t[2], k);
-      U.uDN.value[i].set(d.n[0], d.n[1], d.n[2], d.cell);
+      U.uDT.value[i].set(d.t[0], d.t[1], d.t[2], 1 / d.high);
+      U.uDN.value[i].set(d.n[0], d.n[1], d.n[2], d.cell + d.glow / 4);
     });
     if (!c.tex) { c.tex = new THREE.CanvasTexture(c.atlas); c.tex.colorSpace = THREE.SRGBColorSpace; c.tex.anisotropy = 4; }
     U.tDecal.value = c.tex;
@@ -406,7 +457,7 @@ for (int i = 0; i < 16; i++) {
     const U = { tDetail: { value: detailMap(THREE) }, uCol: { value: col }, uFin: { value: fin }, uStripe: { value: C(fit.jacket) }, uIris: { value: C(IRIS[id][0]) }, uIris2: { value: C(IRIS[id][1]) }, uFace: { value: new THREE.Vector3(kind === 0 ? 0.62 : kind === 1 ? 0.7 : 0.22, 0, 0) } };
     if (skin) {
       const list = (n) => Array.from({ length: n }, () => new THREE.Vector4());
-      Object.assign(U, { uPc: { value: list(NM) }, uPp: { value: list(NM) }, uGrime: { value: 1 }, tDecal: { value: null }, uDecals: { value: 0 }, uDP: { value: list(16) }, uDT: { value: list(16) }, uDN: { value: list(16) } });
+      Object.assign(U, { uPc: { value: list(NM) }, uPp: { value: list(NM) }, uGrime: { value: 1 }, uTime: FX, tDecal: { value: null }, uDecals: { value: 0 }, uDP: { value: list(SLOTS) }, uDT: { value: list(SLOTS) }, uDN: { value: list(SLOTS) } });
       dress(THREE, U, skin);
     }
     const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMap: L.env, envMapIntensity: 0.4 });
@@ -422,10 +473,10 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(roRH, 0.05, 1.0);')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vFin.y > 1.5 ? 0.0 : vFin.y;')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = bumpRH(-vViewPosition, normal, hRH, faceDirection);')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vFin.w;')
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += ${skin ? 'diffuseColor.rgb * glowRH + lampRH' : 'diffuseColor.rgb * vFin.w'};`)
         .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= 0.3 + 0.7 * seenRH; reflectedLight.indirectSpecular *= seenRH * seenRH; reflectedLight.directSpecular *= seenRH;' + (still ? ' if (!gl_FrontFacing) { reflectedLight.directDiffuse *= 0.2; reflectedLight.indirectDiffuse *= 0.35; reflectedLight.directSpecular *= 0.0; reflectedLight.indirectSpecular *= 0.0; }' : ''));
     };
-    mat.customProgramCacheKey = () => (still ? 'rhsleeve2' : 'rhbody2') + (skin ? 'skin' : '');
+    mat.customProgramCacheKey = () => (still ? 'rhsleeve2' : 'rhbody2') + (skin ? 'skin2' : '');
     return mat;
   }
 

@@ -546,6 +546,20 @@ third of its light it gets quicker. The **Spirit** switch in the rules turns it 
 - `src/spiritform.js` is its body: up to 65,536 grains, each on a spring to its place in the shape, moved on the graphics
   card. A slow machine draws fewer. Also its ribbons and the rivers of light. `src/spiritview.js` says what it does with them.
 
+## Skin maker
+
+**Skins** on the start screen opens `skins.html`: make a skin, wear it, or give it to a bot. Others see it online.
+
+- **Ideas**: type what it should look like ("lava ninja", "red tiger 07") for nine tries, or use Surprise me, More like mine
+  or a theme. Your paint stays, and so does what you lock or switch on under Keep my. One undo takes an idea back.
+- **Colours**: five colours for the whole outfit, ready sets, or five taken from a picture.
+- **Parts**: looks, patterns, glow and moving effects per part. Ctrl+click for several parts at once.
+- **Paint** and **Stickers**: brush, spray, smooth, fill; shapes, text, emoji, pictures and a pad to draw your own.
+
+`src/skins.js` says what a skin holds and makes one from elsewhere safe, `src/skinideas.js` has the words, themes and looks,
+`src/skinlab.js` is the page and the shader is in `src/body.js`. A new pattern or effect goes at the end of its list in
+`src/skins.js`: saved skins keep its number. `node tools/skins-test.js` checks the ideas.
+
 ## Host it on GitHub Pages
 
 1. Push this folder to a GitHub repository.
