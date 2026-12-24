@@ -43,7 +43,8 @@
   // How high over its own floor a pickup lies: on Plumb's upper plate that floor is the ceiling.
   const climb = (game, k) => (game.plumb && k.up ? game.plumb.ceil - k.z : dryZ(k));
 
-  const BIG = 60000, CELLS = 6000; // a grid of more cells than BIG is searched CELLS at a time
+  // A way is looked for this many cells of the grid at a time: more at once on the big map, where the ways are long.
+  const CELLS = (nav) => (nav.size > 60000 ? 4000 : 1500);
   // Which 60 by 60 tile of the floor each cell of the grid lies in: whether an enemy sees it is asked once a tile.
   function tiles(nav) {
     const at = new Uint16Array(nav.size), seen = new Map();
@@ -333,7 +334,7 @@
       // Two plates (Plumb): it walks and looks along the one it is on, and keeps off the rails.
       this.nav.layer = me.inv;
       game.plane = me.inv ? game.plumb.ceil - RH.EYE : 0;
-      if (this.layer !== me.inv) { this.layer = me.inv; this.path = this.spot = this.search = this.goal = null; }
+      if (this.layer !== me.inv) { this.layer = me.inv; this.path = this.quest = this.spot = this.search = this.goal = null; }
       this.think(dt);
       if (me.alive && !(me.flyT > 0)) game.gravGuard(me, me.input);
       game.plane = 0;
@@ -615,8 +616,24 @@
     swim(me, inp) {
       const game = this.game, lv = game.waterLevel ? game.waterLevel() : 0;
       if (lv - me.z < 50) return;
-      inp.jump = this.unstick && this.unstick.hop && me.swim ? !me.jumpHeld : true;
+      const under = me.air > 2 ? this.lintel(me, lv) : Infinity;
+      // A doorway on the way with its top under water: down far enough to pass it, and up again behind it.
+      if (under < Infinity) inp.jump = me.z < under - RH.BODY - 16;
+      else inp.jump = this.unstick && this.unstick.hop && me.swim ? !me.jumpHeld : true;
       if (me.air < 5 && game.shipSolids && Math.abs(me.x) < 112 && me.y < -270) { inp.mx = me.x < 0 ? -1 : 1; inp.my = 0; }
+    }
+
+    // The underside of the lowest lintel a swimmer at the surface would run into over the next stretch of its way.
+    lintel(me, lv) {
+      const list = this.lintels || (this.lintels = this.game.arena.statics.filter((o) => o.move && o.base >= RH.BODY + 8 && o.base < 200));
+      const to = this.path && this.path[0], d = to ? RH.hypot(to[0] - me.x, to[1] - me.y) : 0;
+      let low = Infinity;
+      if (!list.length || d < 1) return low;
+      for (const o of list) {
+        if (o.base >= low || o.base > lv + 24) continue;
+        for (let s = 0; s <= 80; s += 20) if (RH.circleTouches(me.x + ((to[0] - me.x) / d) * s, me.y + ((to[1] - me.y) / d) * s, RH.PLAYER_R + 2, o)) { low = o.base; break; }
+      }
+      return low;
     }
 
     // How much more a spot counts for lying higher, while the water is up (0 on dry maps).
@@ -856,19 +873,21 @@
       const moved = this.pathTarget ? RH.hypot(tx - this.pathTarget[0], ty - this.pathTarget[1]) : Infinity;
       const version = this.game.turntable.state === 'turn' ? -1 : this.game.turntable.turns * 100 + this.game.worldVersion;
       // (One under way for a mark that has only shifted a little is finished first.)
-      const due = this.quest ? moved > 400 || version !== this.pathVersion : !this.path || this.pathTimer <= 0 || moved > 90 || version !== this.pathVersion;
+      const due = this.quest ? moved > 400 || version !== this.pathVersion : (!this.path && !(this.noWay > this.game.time)) || this.pathTimer <= 0 || moved > 90 || version !== this.pathVersion;
       if (due) {
-        // Across the army base a way can lead past a hundred thousand cells: that is looked for a part at a time,
-        // walking on the old way meanwhile, so no single frame has to wait for all of it.
-        if (this.nav.size > BIG) this.quest = this.nav.seek(this.game, me.x, me.y, tx, ty, extra, this.desk || (this.desk = this.nav.desk()));
-        else this.path = this.nav.path(this.game, me.x, me.y, tx, ty, extra);
+        // A way can lead past a hundred thousand cells on the army base, and one that keeps out of sight is slow to work
+        // out anywhere: it is looked for a part at a time, walking on the old way meanwhile, so no single frame has to
+        // wait for all of it.
+        this.quest = this.nav.seek(this.game, me.x, me.y, tx, ty, extra, this.desk || (this.desk = this.nav.desk()));
         this.pathTarget = [tx, ty];
         this.pathVersion = version;
         this.pathTimer = 0.45 + this.rand() * 0.25;
       } else if (this.quest) this.pathTimer += dt;
-      if (this.quest && this.nav.search(this.quest, this.path ? CELLS : CELLS * 3)) {
+      if (this.quest && this.nav.search(this.quest, CELLS(this.nav) * (this.path ? 1 : 3))) {
         this.path = this.nav.route(this.quest, me.x, me.y, true);
         this.quest = null;
+        // No way there: not looked for again on every single step.
+        if (!this.path) this.noWay = this.game.time + 0.4;
       }
       if (!this.path) return [0, 0];
       while (this.path.length > 1 && RH.hypot(this.path[0][0] - me.x, this.path[0][1] - me.y) < 18) this.path.shift();

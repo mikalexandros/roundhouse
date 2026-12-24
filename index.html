@@ -4372,7 +4372,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
         swapHeld: false, dashHeld: false, jumpHeld: false, reloadHeld: false, cycleHeld: false, ads: 0, bloom: 0, punchP: 0, punchY: 0, shots: 0, reload: 0, pistolMag: 12, blaster: false, blastCool: 0, blastTotal: 8, rewarded: false, walk: 0, stride: 0, recoil: 0, flash: 0, lastHit: -9, shotAt: -9, input: blankInput(),
         fireHeld: false, fireBuf: 0, pulled: false, assist: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null, stun: 0, blind: 0, hand: 0, dance: 0, danceLen: 0, danceMove: 0, bone: 0, boneLen: 0, goo: 0, gooLen: 0, gooOut: 0, muck: 0, muckT: 0, pv: 0,
         slots: [null, null], active: 0, switchAt: -9, slot1Held: false, slot2Held: false,
-        slow: 0, boost: 0, storm: 0, stormCd: 0, stormHeld: false, tp: 0, tpCd: 0, tpHeld: false, jet: 0, jetOn: false, jetPuff: 0, dashV0: 0, selfFly: false, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fx1: 0, fy1: 0, lag: 0,
+        slow: 0, boost: 0, storm: 0, stormCd: 0, stormHeld: false, tp: 0, tpCd: 0, tpHeld: false, jet: 0, jetOn: false, jetPuff: 0, dashV0: 0, selfFly: false, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fz0: 0, fx1: 0, fy1: 0, lag: 0,
         veh: -1, chute: 0, chuteT: 0, seatT: 0, hitBy: -1, hitByT: -99,
         bleedT: 0, bleedBy: -1, bleedTick: 0,
         stance: 0, stanceDir: 1, stanceHeld: false, low: 0, stanceN: 0,
@@ -4724,6 +4724,8 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
       if (this.beacons) this.beacons[p.id] = null;
       p.x = spot.x; p.y = spot.y; p.z = 0; p.vx = p.vy = p.vz = 0; p.ground = true; p.soft = p.softT = 0; p.inv = 0; p.lift = 0; p.grip = 0;
       if (spot.up) { p.z = this.plumb.ceil; p.inv = 1; }
+      // A spot on a terrace or a cloud: on top of it, not inside (that shoved you clean out of its side).
+      else if (!this.plumb) { p.z = this.floorUnder(p.x, p.y, STAND_H); this.collide(p); }
       // In a flood (src/tide.js) you come back afloat, with full lungs.
       p.air = this.airMax; p.swim = p.wet = false;
       if (this.afloat) this.afloat(p);
@@ -6221,7 +6223,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
         const v = RH.hypot(s.x - mx, s.y - my) + this.rand() * 80;
         if (v < bv) { bv = v; best = s; }
       }
-      t.fx0 = t.x; t.fy0 = t.y; t.fx1 = best.x; t.fy1 = best.y;
+      t.fx0 = t.x; t.fy0 = t.y; t.fz0 = t.z; t.fx1 = best.x; t.fy1 = best.y;
       t.flyT = FLIGHT;
       t.charge = 0; t.reload = 0; t.ads = 0; t.dashT = 0; t.ground = false;
       t.ladder = -1; t.mantle = 0; t.mantleDir = 0;
@@ -6237,8 +6239,9 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
       p.vx = (nx - p.x) / Math.max(dt, 1e-4); p.vy = (ny - p.y) / Math.max(dt, 1e-4);
       p.x = nx; p.y = ny;
       // Between two plates there is less room to be thrown in, and from the upper one it goes the other way.
-      const H = this.plumb ? 320 : FLIGHT_H, home = p.inv ? this.plumb.ceil : 0, up = p.inv ? -1 : 1;
-      p.z = home + up * H * 4 * k * (1 - k);
+      const H = this.plumb ? 320 : FLIGHT_H, home = p.inv ? this.plumb.ceil : this.plumb ? 0 : this.floorUnder(p.fx1, p.fy1, STAND_H), up = p.inv ? -1 : 1;
+      // From the height they were thrown at (a roof, a jump) to the floor they come down on.
+      p.z = home + (p.fz0 - home) * (1 - k) + up * H * 4 * k * (1 - k);
       p.vz = up * H * 4 * (1 - 2 * k) / FLIGHT;
       p.ground = false;
       if (p.flyT <= 0) {
@@ -9211,7 +9214,8 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   // How high over its own floor a pickup lies: on Plumb's upper plate that floor is the ceiling.
   const climb = (game, k) => (game.plumb && k.up ? game.plumb.ceil - k.z : dryZ(k));
 
-  const BIG = 60000, CELLS = 6000; // a grid of more cells than BIG is searched CELLS at a time
+  // A way is looked for this many cells of the grid at a time: more at once on the big map, where the ways are long.
+  const CELLS = (nav) => (nav.size > 60000 ? 4000 : 1500);
   // Which 60 by 60 tile of the floor each cell of the grid lies in: whether an enemy sees it is asked once a tile.
   function tiles(nav) {
     const at = new Uint16Array(nav.size), seen = new Map();
@@ -9501,7 +9505,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
       // Two plates (Plumb): it walks and looks along the one it is on, and keeps off the rails.
       this.nav.layer = me.inv;
       game.plane = me.inv ? game.plumb.ceil - RH.EYE : 0;
-      if (this.layer !== me.inv) { this.layer = me.inv; this.path = this.spot = this.search = this.goal = null; }
+      if (this.layer !== me.inv) { this.layer = me.inv; this.path = this.quest = this.spot = this.search = this.goal = null; }
       this.think(dt);
       if (me.alive && !(me.flyT > 0)) game.gravGuard(me, me.input);
       game.plane = 0;
@@ -9783,8 +9787,24 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
     swim(me, inp) {
       const game = this.game, lv = game.waterLevel ? game.waterLevel() : 0;
       if (lv - me.z < 50) return;
-      inp.jump = this.unstick && this.unstick.hop && me.swim ? !me.jumpHeld : true;
+      const under = me.air > 2 ? this.lintel(me, lv) : Infinity;
+      // A doorway on the way with its top under water: down far enough to pass it, and up again behind it.
+      if (under < Infinity) inp.jump = me.z < under - RH.BODY - 16;
+      else inp.jump = this.unstick && this.unstick.hop && me.swim ? !me.jumpHeld : true;
       if (me.air < 5 && game.shipSolids && Math.abs(me.x) < 112 && me.y < -270) { inp.mx = me.x < 0 ? -1 : 1; inp.my = 0; }
+    }
+
+    // The underside of the lowest lintel a swimmer at the surface would run into over the next stretch of its way.
+    lintel(me, lv) {
+      const list = this.lintels || (this.lintels = this.game.arena.statics.filter((o) => o.move && o.base >= RH.BODY + 8 && o.base < 200));
+      const to = this.path && this.path[0], d = to ? RH.hypot(to[0] - me.x, to[1] - me.y) : 0;
+      let low = Infinity;
+      if (!list.length || d < 1) return low;
+      for (const o of list) {
+        if (o.base >= low || o.base > lv + 24) continue;
+        for (let s = 0; s <= 80; s += 20) if (RH.circleTouches(me.x + ((to[0] - me.x) / d) * s, me.y + ((to[1] - me.y) / d) * s, RH.PLAYER_R + 2, o)) { low = o.base; break; }
+      }
+      return low;
     }
 
     // How much more a spot counts for lying higher, while the water is up (0 on dry maps).
@@ -10024,19 +10044,21 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
       const moved = this.pathTarget ? RH.hypot(tx - this.pathTarget[0], ty - this.pathTarget[1]) : Infinity;
       const version = this.game.turntable.state === 'turn' ? -1 : this.game.turntable.turns * 100 + this.game.worldVersion;
       // (One under way for a mark that has only shifted a little is finished first.)
-      const due = this.quest ? moved > 400 || version !== this.pathVersion : !this.path || this.pathTimer <= 0 || moved > 90 || version !== this.pathVersion;
+      const due = this.quest ? moved > 400 || version !== this.pathVersion : (!this.path && !(this.noWay > this.game.time)) || this.pathTimer <= 0 || moved > 90 || version !== this.pathVersion;
       if (due) {
-        // Across the army base a way can lead past a hundred thousand cells: that is looked for a part at a time,
-        // walking on the old way meanwhile, so no single frame has to wait for all of it.
-        if (this.nav.size > BIG) this.quest = this.nav.seek(this.game, me.x, me.y, tx, ty, extra, this.desk || (this.desk = this.nav.desk()));
-        else this.path = this.nav.path(this.game, me.x, me.y, tx, ty, extra);
+        // A way can lead past a hundred thousand cells on the army base, and one that keeps out of sight is slow to work
+        // out anywhere: it is looked for a part at a time, walking on the old way meanwhile, so no single frame has to
+        // wait for all of it.
+        this.quest = this.nav.seek(this.game, me.x, me.y, tx, ty, extra, this.desk || (this.desk = this.nav.desk()));
         this.pathTarget = [tx, ty];
         this.pathVersion = version;
         this.pathTimer = 0.45 + this.rand() * 0.25;
       } else if (this.quest) this.pathTimer += dt;
-      if (this.quest && this.nav.search(this.quest, this.path ? CELLS : CELLS * 3)) {
+      if (this.quest && this.nav.search(this.quest, CELLS(this.nav) * (this.path ? 1 : 3))) {
         this.path = this.nav.route(this.quest, me.x, me.y, true);
         this.quest = null;
+        // No way there: not looked for again on every single step.
+        if (!this.path) this.noWay = this.game.time + 0.4;
       }
       if (!this.path) return [0, 0];
       while (this.path.length > 1 && RH.hypot(this.path[0][0] - me.x, this.path[0][1] - me.y) < 18) this.path.shift();
@@ -10809,7 +10831,9 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
     let dir = [tx - v.x, ty - v.y];
     if (this.nav) {
       st.pathT = (st.pathT || 0) - dt;
-      if (!st.path || st.pathT <= 0) { st.path = this.nav.path(this.game, v.x, v.y, tx, ty); st.pathT = 1.2; }
+      // (A part of the search at a time, driving on along the old way meanwhile: see follow in src/bot.js.)
+      if (!st.quest && (!st.path || st.pathT <= 0)) { st.quest = this.nav.seek(this.game, v.x, v.y, tx, ty, null, this.vehDesk || (this.vehDesk = this.nav.desk())); st.pathT = 1.2; }
+      if (st.quest && this.nav.search(st.quest, st.path ? 4000 : 12000)) { st.path = this.nav.route(st.quest, v.x, v.y, true); st.quest = null; }
       if (st.path) {
         while (st.path.length > 1 && RH.hypot(st.path[0][0] - v.x, st.path[0][1] - v.y) < 140) st.path.shift();
         if (st.path.length) dir = [st.path[0][0] - v.x, st.path[0][1] - v.y];
@@ -12799,7 +12823,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   // Set down on a flooded floor (a spawn, the end of a throw): at the surface instead, if it is that deep.
   P.afloat = function (p) {
     const z = this.waterLevel() - FLOAT;
-    if (z > 0) { p.z = z; p.ground = false; p.swim = p.wet = true; }
+    if (z > 0 && z > p.z) { p.z = z; p.ground = false; p.swim = p.wet = true; }
   };
   // A shot going into the water, or out of it, throws up a little spout.
   P.splish = function (x1, y1, z1, x2, y2, z2) {
@@ -35765,6 +35789,9 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
       ]);
       add(new THREE.TubeGeometry(pipe, 40, 0.016, 16), chrome, 0, 0, 0);
       add(new THREE.TorusGeometry(0.019, 0.006, 10, 24), iron, -0.27, 0.075, s * 0.062, 0, Math.PI / 2, -0.6);
+      // Its mouth is black inside, not a way through the wall of the pipe.
+      const end = pipe.getPoint(0.97), soot = add(new THREE.CircleGeometry(0.0162, 20), L.plain(0x070707, 1, 0), end.x, end.y, end.z);
+      soot.lookAt(end.clone().add(pipe.getTangent(0.97)));
     }
 
     // Bolts where the stroke is fixed to the frame, both sides.
@@ -45793,6 +45820,8 @@ for (int i = 0; i < 16; i++) {
       dress(THREE, U, skin);
     }
     const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMap: L.env, envMapIntensity: 0.4 });
+    // Your own arms are seen from close by and end at the shoulder: look into a cuff or a sleeve and there is cloth, in shadow.
+    if (still) mat.side = THREE.DoubleSide;
     mat.userData.U = U;
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U);
@@ -45804,9 +45833,9 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vFin.y > 1.5 ? 0.0 : vFin.y;')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = bumpRH(-vViewPosition, normal, hRH, faceDirection);')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vFin.w;')
-        .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= 0.3 + 0.7 * seenRH; reflectedLight.indirectSpecular *= seenRH * seenRH; reflectedLight.directSpecular *= seenRH;');
+        .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= 0.3 + 0.7 * seenRH; reflectedLight.indirectSpecular *= seenRH * seenRH; reflectedLight.directSpecular *= seenRH;' + (still ? ' if (!gl_FrontFacing) { reflectedLight.directDiffuse *= 0.2; reflectedLight.indirectDiffuse *= 0.35; reflectedLight.directSpecular *= 0.0; reflectedLight.indirectSpecular *= 0.0; }' : ''));
     };
-    mat.customProgramCacheKey = () => (still ? 'rhsleeve1' : 'rhbody2') + (skin ? 'skin' : '');
+    mat.customProgramCacheKey = () => (still ? 'rhsleeve2' : 'rhbody2') + (skin ? 'skin' : '');
     return mat;
   }
 
@@ -49284,7 +49313,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
             this.glows.add(x + Math.cos(a) * 0.2, y + 0.05, z + Math.sin(a) * 0.2, Math.cos(a) * v, rnd(-1.6, -0.4), Math.sin(a) * v, { color: i % 3 ? 0xb48cff : 0xffffff, size: 0.07, end: 0.01, life: 0.45, drag: 3 });
           }
           for (let i = 0; i < 8; i++) this.smoke.add(x + rnd(-0.2, 0.2), y + 0.05, z + rnd(-0.2, 0.2), rnd(-0.9, 0.9), rnd(-0.6, -0.1), rnd(-0.9, 0.9), { color: 0xd8d0f0, size: 0.18, end: 0.7, life: 0.55, alpha: 0.25, drag: 2.5, soft: true });
-        } else if (e.type === 'soft' || (e.type === 'dash' && this.arena.theme === 'nimbus')) {
+        } else if (e.type === 'soft' || (e.type === 'dash' && game.arena.theme === 'nimbus')) {
           // Cloud pushed out from under the feet: a low ring of it, that hangs.
           const k = e.type === 'dash' ? 0.7 : Math.min(1, (e.v || 200) / 420), n = Math.round(6 + 12 * k);
           for (let i = 0; i < n; i++) { const a = (i / n) * TAU + rnd(-0.2, 0.2), s = rnd(1, 2.4) * (0.4 + k); this.smoke.add(x + Math.cos(a) * 0.25, y + 0.1, z + Math.sin(a) * 0.25, Math.cos(a) * s - (e.dx || 0), rnd(0.2, 0.7) * k, Math.sin(a) * s - (e.dy || 0), { color: i % 3 ? 0xf6f0ea : 0xdfe4f6, size: 0.16, end: 0.45 + 0.5 * k, life: rnd(0.6, 1.2), alpha: 0.5, drag: 2.6, soft: true }); }
@@ -53372,11 +53401,12 @@ void main() {
     mini:     { roll: -0.24, pitch: 0.14, hx: -0.17, hy: -0.24, hz: -0.1, slide: 0.84 },
     launcher: { roll: 0.2, pitch: -0.18, hx: -0.3, hy: -0.06, hz: 0.04, slide: 2 },
   };
-  // Aimed: how far out the gun is held, and the near clip that hides the stock lying along the sight line.
+  // Aimed: how far out the gun is held. Nothing is ever clipped away: the whole gun, stock and all, stays in view
+  // under the sight line (a cut stock shows its hollow inside).
   const ADS = {
-    pistol: { z: -0.5, near: 0 }, smg: { z: -0.56, near: 0.38 }, ar: { z: -0.56, near: 0.36 }, revolver: { z: -0.5, near: 0 }, burst: { z: -0.33, near: 0 }, crossbow: { z: -0.56, near: 0.34 }, shotgun: { z: -0.54, near: 0.31 }, rifle: { z: -0.54, near: 0.3 },
-    launcher: { z: -0.64, near: 0.56 }, mini: { z: -0.56, near: 0 }, drek: { z: -0.64, near: 0.56 }, ray: { z: -0.6, near: 0 }, knol: { z: -0.56, near: 0 },
-    stay: { z: -0.5, near: 0 }, bottle: { z: -0.48, near: 0 }, boogie: { z: -0.48, near: 0 }, yeet: { z: -0.6, near: 0 }, bone: { z: -0.56, near: 0 }, groen: { z: -0.6, near: 0 }, meeuw: { z: -0.6, near: 0 },
+    pistol: -0.5, smg: -0.56, ar: -0.56, revolver: -0.5, burst: -0.33, crossbow: -0.56, shotgun: -0.54, rifle: -0.54,
+    launcher: -0.64, mini: -0.56, drek: -0.64, ray: -0.6, knol: -0.56,
+    stay: -0.5, bottle: -0.48, boogie: -0.48, yeet: -0.6, bone: -0.56, groen: -0.6, meeuw: -0.6,
   };
   // Swimming: the free hand's way through your own view, an eighth of a stroke apart (right, up, back from the
   // eye, metres): in ahead, out long, down and past, then round the left side to the front again.
@@ -53854,6 +53884,7 @@ void main() {
         for (const t of MADE) if (t !== 'pistol') this.warmList.push(['pickup', t + '1'], ['pickup', t + '1']);
         for (let i = 0; i < RH.drekview.KINDS; i++) this.warmList.push(['splat', i]);
         for (const type of Object.keys(RECOIL)) this.warmList.push(['spare', type], ['spare', type]);
+        this.warmFirst();
       }
       const job = this.warmList.shift();
       // Everything is made: draw each once (see speck), the shaders have had time to finish by now.
@@ -53891,6 +53922,22 @@ void main() {
         }
       } catch (err) { console.error(err); }
     }
+    // What the match about to start hands out (its arsenal) is made ready before everything else.
+    warmFirst() {
+      const want = this.wanted, list = this.warmList;
+      this.warmNeed = 0;
+      if (!want || !list) return;
+      const need = (j) => j[0] === 'kind' || want.has(j[0] === 'splat' ? 'drek' : baseOf(String(j[1])));
+      const first = list.filter(need);
+      // (Of the rest the Beerput's splats first: they take longest, and one can turn up in any match.)
+      const rest = list.filter((j) => !need(j)), splat = (j) => j[0] === 'splat';
+      this.warmList = first.concat(rest.filter(splat), rest.filter((j) => !splat(j)));
+      this.warmNeed = first.length;
+    }
+    prepare(items) {
+      this.wanted = items && new Set(['pistol', 'knol', 'medkit'].concat(items));
+      this.warmFirst();
+    }
     // Draws the given models once: a gun in hand in its own little scene, the rest in the world.
     touch(list) {
       const world = [];
@@ -53901,13 +53948,16 @@ void main() {
       }
       if (world.length) this.speck(this.scene, world, false);
     }
-    // On the start screen (set by game.js). Leaving it for a match finishes what prewarm had left, up to a couple of
-    // seconds, behind the card that is up at that moment.
+    // On the start screen (set by game.js). Leaving it for a match finishes what prewarm had left behind the card that is
+    // up at that moment: what this match needs, and the rest as far as a couple of seconds go (see render for what
+    // is still left then).
     get showcase() { return !!this.onShow; }
     set showcase(on) {
       if (this.onShow && !on) {
         const t0 = performance.now();
-        while ((!this.warmList || this.warmList.length) && performance.now() - t0 < 2500) this.prewarm();
+        if (!this.warmList) this.prewarm();
+        const all = this.warmList.length, need = this.warmNeed || 0;
+        while (this.warmList.length && performance.now() - t0 < (all - this.warmList.length < need ? 8000 : 2500)) this.prewarm();
       }
       this.onShow = !!on;
     }
@@ -54834,7 +54884,7 @@ void main() {
       const small = vt === 'pistol' || vt === 'revolver' || vt === 'stay' || vt === 'bottle' || vt === 'boogie';
       const hipX = small ? 0.14 : 0.17, hipY = small ? -0.15 : -0.165, hipZ = small ? -0.52 : -0.5;
       // The sight line runs through the middle of the screen for every gun.
-      const adsY = -gun.sight, adsZ = ADS[vt].z;
+      const adsY = -gun.sight, adsZ = ADS[vt];
       const dash = eye.dash * (1 - a), dF = eye.dashF || 0, dS = eye.dashS || 0;
       // Dash: forward pulls the gun in and down, back pushes it out, sideways it trails and leans the other way.
       const dkx = -0.034 * dS * dash, dky = -0.024 * dash, dkz = (dF > 0 ? 0.04 : 0.022) * dF * dash;
@@ -54862,8 +54912,6 @@ void main() {
       }
       if (eye.brassDue) { eye.brassDue = 0; if (p.alive && BRASS[vt]) this.ejectBrass(eye, vt, gun, a); }
       this.stepBrass(eye, dt);
-      // Aimed with the stock clipped away, the arms sink a little so the clip never cuts through a sleeve in view; hands follow the reload.
-      gun.limbs.position.y = ADS[vt].near ? -a * 0.075 : 0;
       gun.support.position.set(an[6], an[7], an[8]);
       gun.main.position.set(an[9], an[10], an[11]);
       this.swimHand(eye, gun, sPh, a);
@@ -54891,8 +54939,6 @@ void main() {
       }
       eye.ads = a;
       eye.vmCam.fov = 54 - a * (vt === 'rifle' ? 6 : 4);
-      const a4 = a * a * a * a;
-      eye.vmCam.near = 0.02 + Math.max(0, ADS[vt].near - 0.02) * a4;
 
       // Rifle: the eye meets the scope, a blink, then the overlay and the real zoom.
       const wasScoped = eye.scoped;
@@ -55257,6 +55303,8 @@ void main() {
       if (this.fresh) { this.quality.last = 0; if (!this.settle()) return; }
       else if (this.showcase) { if (!this.warmList || this.warmList.length || this.touches.length) this.quality.last = 0; this.prewarm(); }
       else if (this.touches.length) { this.touch(this.touches.splice(0)); this.quality.last = 0; }
+      // What was not ready when the match began is made while the game is paused.
+      else if (ids.length && dt === 0 && this.warmList && this.warmList.length) { this.prewarm(); this.quality.last = 0; }
       renderer.setScissorTest(true);
       if (this.fly) {
         const f = this.fly, cam = this.flyCam;
@@ -67691,6 +67739,9 @@ void main() {
   const PART = 9000, BIG = 15000;
   // More than this still waiting to leave: the line is full, and one more snapshot would only wait behind the rest.
   const BACKLOG = 4000;
+  // ms a room may take to open, or a connection to come up, before we say so instead of waiting for ever.
+  const PATIENCE = 20000;
+  const NO_BROKER = 'Could not reach the matchmaking server.', NO_WAY = 'Could not connect to that room. Try again, or open the room on the other side.';
   class Link {
     constructor() {
       this.peer = null; this.rel = null; this.fast = null; this.raw = null; this.rawAt = -1e9; this.role = '';
@@ -67701,21 +67752,35 @@ void main() {
 
     host(onCode) {
       this.role = 'host';
-      return loadPeer().then(() => this._host(onCode, 0));
+      setTimeout(() => { if (!this.code) this.close(NO_BROKER); }, PATIENCE);
+      return loadPeer().then(() => { if (!this.closed) this._host(onCode, 0); });
+    }
+
+    // The broker only introduces browsers to each other. When the line to it drops, the ones already joined play on,
+    // and it is called again, each time after a longer wait, so that a room still open can be found.
+    _again(peer) {
+      if (this.closed || peer !== this.peer || this.againT) return;
+      const n = (this.calls = (this.calls || 0) + 1);
+      this.againT = setTimeout(() => {
+        this.againT = 0;
+        if (!this.closed && peer === this.peer && peer.disconnected !== false && !peer.destroyed) { try { peer.reconnect(); } catch (err) { /* gone */ } }
+      }, Math.min(15000, 250 * 2 ** (n - 1)));
     }
 
     _host(onCode, tries) {
       const code = newCode();
       const peer = this.peer = new window.Peer(PREFIX + code);
-      peer.on('open', () => { this.code = code; onCode(code); });
+      // (Said again each time the broker is back: the room itself opens once.)
+      peer.on('open', () => { this.calls = 0; if (this.code || this.closed) return; this.code = code; onCode(code); });
       peer.on('connection', (c) => this._incoming(c));
       peer.on('error', (e) => {
+        if (this.closed) return;
+        // A broker hiccup must not end a match that is already running between the browsers, nor close a room.
+        if (this.code) return;
         if (e.type === 'unavailable-id' && tries < 4) { peer.destroy(); this._host(onCode, tries + 1); return; }
-        // A broker hiccup must not end a match that is already running between the browsers.
-        if (this.guests.some((g) => g.open)) return;
         this._fail(e);
       });
-      peer.on('disconnected', () => { if (!this.closed) { try { peer.reconnect(); } catch (err) { /* gone */ } } });
+      peer.on('disconnected', () => { if (this.code) this._again(peer); });
     }
 
     // A guest's channel arrives (two per guest, told apart by label and by the guest's peer id).
@@ -67746,14 +67811,18 @@ void main() {
     join(code) {
       this.role = 'guest';
       code = String(code || '').toUpperCase().replace(/[^A-Z]/g, '');
+      setTimeout(() => { if (!this.open) this.close(NO_WAY); }, PATIENCE);
       return loadPeer().then(() => {
+        if (this.closed) return;
         const peer = this.peer = new window.Peer();
         peer.on('open', () => {
+          if (this.rel || this.closed) return;
           this.rel = peer.connect(PREFIX + code, { label: 'rel', reliable: true, serialization: 'json' });
           this.fast = peer.connect(PREFIX + code, { label: 'fast', reliable: false, serialization: 'json' });
           this._wire(this.rel, null); this._wire(this.fast, null);
         });
-        peer.on('error', (e) => this._fail(e));
+        // Once both channels stand, whatever goes wrong with the broker is no concern of the match.
+        peer.on('error', (e) => { if (!this.open) this._fail(e); });
       });
     }
 
@@ -67780,11 +67849,11 @@ void main() {
         }
       });
       c.on('data', (m) => this._take(m, g));
-      c.on('close', () => { c.up = false; if (g) this._drop(g, 'The other player left.'); else this.close('The host left.'); });
+      c.on('close', () => { c.up = false; if (g) this._drop(g, 'The other player left.'); else this.close(this.open ? 'The host left.' : NO_WAY); });
       c.on('error', (e) => {
         // A message PeerJS would not take is lost; the connection itself is fine.
         if (e && (e.type === 'message-too-big' || e.type === 'not-open-yet')) return;
-        if (g) this._drop(g, 'The connection broke.'); else this.close('The connection broke.');
+        if (g) this._drop(g, 'The connection broke.'); else this.close(this.open ? 'The connection broke.' : NO_WAY);
       });
     }
 
@@ -67885,7 +67954,7 @@ void main() {
 
     _fail(e) {
       const why = e && e.type === 'peer-unavailable' ? 'No game with that code. Check it and try again.'
-        : e && (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error') ? 'Could not reach the matchmaking server.'
+        : e && (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error') ? NO_BROKER
           : e && e.type === 'browser-incompatible' ? 'This browser cannot play online.'
             : 'Online play failed' + (e && e.type ? ` (${e.type}).` : '.');
       this.close(why);
@@ -67963,7 +68032,8 @@ void main() {
   // 13: the room and its rules (kills, guns, machines), which a guest plays by too.
   // 15: ladders, and the launcher that locks on, which a guest works out for itself.
   // 18: Cloudhouse and the spirit, /tp, boss levels, and skins people made themselves.
-  const LOBBY_VERSION = 18;
+  // 19: the height a throw starts from.
+  const LOBBY_VERSION = 19;
 
   let sbLoading = null;
   function loadSupabase() {
@@ -68058,7 +68128,7 @@ void main() {
   const P_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'aim', 'pitch', 'hp', 'alive', 'respawn', 'score', 'cool', 'charge', 'spin', 'dashT', 'dashCd', 'dashX', 'dashY', 'dashV0', 'invuln', 'ground',
     'ads', 'bloom', 'punchP', 'punchY', 'shots', 'reload', 'pistolMag', 'blaster', 'blastCool', 'blastTotal', 'walk', 'stride', 'recoil', 'flash', 'lastHit', 'shotAt', 'shotType',
     'lastHitHead', 'fireBuf', 'semiArmed', 'jumpBuf', 'coyote', 'fireHeld', 'jumpHeld', 'dashHeld', 'swapHeld', 'reloadHeld', 'cycleHeld', 'rewarded', 'stun', 'blind', 'muck', 'muckT', 'pv', 'dance', 'danceLen', 'danceMove', 'bone', 'boneLen', 'goo', 'gooLen', 'gooOut', 'hand',
-    'active', 'switchAt', 'slot1Held', 'slot2Held', 'slow', 'linkT', 'linkBy', 'linkHits', 'flyT', 'selfFly', 'fx0', 'fy0', 'fx1', 'fy1', 'veh', 'chute', 'chuteT', 'bleedT', 'bleedBy', 'stance', 'stanceDir', 'stanceHeld', 'low', 'stanceN', 'boost', 'storm', 'stormCd', 'tp', 'tpCd', 'jet', 'jetOn', 'air', 'swim', 'wet', 'ep', 'inv', 'lift', 'grip',
+    'active', 'switchAt', 'slot1Held', 'slot2Held', 'slow', 'linkT', 'linkBy', 'linkHits', 'flyT', 'selfFly', 'fx0', 'fy0', 'fz0', 'fx1', 'fy1', 'veh', 'chute', 'chuteT', 'bleedT', 'bleedBy', 'stance', 'stanceDir', 'stanceHeld', 'low', 'stanceN', 'boost', 'storm', 'stormCd', 'tp', 'tpCd', 'jet', 'jetOn', 'air', 'swim', 'wet', 'ep', 'inv', 'lift', 'grip',
     'ladder', 'ladderYaw', 'ladderTop', 'ladderCd', 'mantle', 'mantleDir', 'mtx0', 'mty0', 'mtz0', 'mtx1', 'mty1', 'mtz1', 'soft', 'softT'];
   // What a guest's replay starts from: a thousandth off in one of these grows into a step you can see (a dash
   // goes 860 a second, a throw further), so they travel with two digits more.
@@ -69278,6 +69348,8 @@ html.touchui .pane .slots div b { top: 9px; }
   // Each entry: version, a short title, then a few very short lines. Newest first.
   // One fact a line, about ten words at most, no filler. The full rules are in CLAUDE.md.
   RH.CHANGELOG = [
+    ['7.0.2', 'Whole guns, steadier online', ['Fix: guns looked cut open and hollow when you aimed', 'Fix: online moves and shots seconds late after a hitch', 'Fix: online match ended when the room server dropped', 'Fix: slow computers thrown out while the map loaded', 'Fix: joining a room could wait forever', 'Fix: guests froze when a new gun came up']],
+    ['7.0.1', 'Smoother game', ['Fix: the picture froze after a dash', 'Fix: freeze when you picked up a gun for the first time', 'Fix: stutter while bots looked for a way', 'Fix: Cloudhouse spawns that threw you aside', 'Fix: Yaraskyeet throws from a roof start at the roof', 'Fix: mouse stuck after a quick Esc and Resume', 'Fix: bots stuck at doors in the flooded Cinema']],
     ['7.0', 'New map: Cloudhouse', ['Clouds bounce: jump as you land to go higher', 'Gold rings on the floor launch you to the islands', 'New boss: a spirit of light, five stages, 19 attacks', 'Its heart opens as it attacks: shoot it for double damage', 'Shoot it apart: feathers heal, its halo protects you', 'Four boss levels, or turn it off in the rules', 'New: arrows to scroll through the maps']],
     ['6.11', 'Skin maker', ['New: Skins button on the start screen', 'Start blank or from the four fighters', 'Colours, patterns, stickers, text, pictures and paint', 'Wear your skin, or give it to bots', 'Online: others see your skin']],
     ['6.10', 'Boss levels', ['New: boss level, on the start screen and in rooms', 'Easy, Normal, Hard and Extreme, for every boss', 'Easy and Normal: every wave, with weaker and slower attacks', 'Hard is the boss as it was', 'Extreme: new attacks in every wave', 'Extreme: marks on the floor show where they hit']],
@@ -69519,6 +69591,8 @@ html.touchui .pane .slots div b { top: 9px; }
       if (next !== 'play' && document.pointerLockElement) document.exitPointerLock();
       $('net').hidden = next !== 'net';
       closeSheets();
+      // (A guest does not know what the host's match will hand out.)
+      if (view.showcase && next === 'play') view.prepare(game.guest ? guest.guns : game.rotation.arsenal);
       view.showcase = next === 'menu' || next === 'net';
       // Online the match cannot stop: the pause card is only a way out.
       $('pausetitle').textContent = online() ? 'Still playing' : 'Paused';
@@ -69531,20 +69605,35 @@ html.touchui .pane .slots div b { top: 9px; }
 
     // Only works from a click or key press; some frames refuse it.
     // Raw mouse counts where the browser offers them (no OS acceleration), plain lock otherwise.
-    let rawOk = true, locking = false;
-    function lock() {
+    let rawOk = true, locking = false, lockTries = 0, lockTimer = 0;
+    // Right after Esc a browser refuses the mouse for about a second: asked again until it is given, so that a quick
+    // Resume does not leave the view stuck.
+    function relock() {
+      clearTimeout(lockTimer);
+      if (lockTries >= 8) return;
+      lockTimer = setTimeout(() => {
+        if (document.pointerLockElement === canvas) return;
+        if (screen === 'play') { lockTries++; lock(true); } else if (busyRunning) relock(); // (the match is still being set up)
+      }, 250);
+    }
+    function lock(again) {
+      if (!again) lockTries = 0;
       // Fingers have no pointer to capture.
       if (touch.enabled) return;
       try {
         if (!canvas.requestPointerLock || document.pointerLockElement === canvas || locking) return;
-        const plain = () => { const d = canvas.requestPointerLock(); if (d && d.catch) d.catch(() => {}); };
+        const plain = () => { const d = canvas.requestPointerLock(); if (d && d.catch) d.catch(relock); };
         const done = rawOk ? canvas.requestPointerLock({ unadjustedMovement: true }) : canvas.requestPointerLock();
         if (done && done.then) {
           locking = true;
-          done.then(() => { locking = false; }, (err) => {
+          done.then(() => {
+            locking = false;
+            // Given late, with the game paused again by now.
+            if (screen === 'pause' && document.pointerLockElement === canvas) document.exitPointerLock();
+          }, (err) => {
             locking = false;
             // Only fall back when raw input is the problem, not when the lock itself was refused.
-            if (rawOk && err && err.name === 'NotSupportedError') { rawOk = false; try { plain(); } catch (e) { /* drag to look */ } }
+            if (rawOk && err && err.name === 'NotSupportedError') { rawOk = false; try { plain(); } catch (e) { /* drag to look */ } } else relock();
           });
         }
       } catch (e) {
@@ -69630,10 +69719,12 @@ html.touchui .pane .slots div b { top: 9px; }
     });
     window.addEventListener('keyup', (e) => {
       keys.delete(e.code);
+      // On a Mac no key let go while Command is down is ever reported: nothing stays pressed after it.
+      if (e.key === 'Meta') keys.clear();
       if (!e.shiftKey) { keys.delete('ShiftLeft'); keys.delete('ShiftRight'); }
       if (e.code === 'Space' && screen === 'over' && performance.now() - shownAt < 800) e.preventDefault();
     });
-    window.addEventListener('blur', () => { keys.clear(); mouse.down = mouse.ads = false; if (screen === 'play') show('pause'); });
+    window.addEventListener('blur', () => { keys.clear(); tapped.clear(); mouse.down = mouse.ads = false; if (screen === 'play') show('pause'); });
     document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') show('pause'); });
     document.addEventListener('pointerlockchange', () => {
       const locked = document.pointerLockElement === canvas;
@@ -70205,8 +70296,18 @@ html.touchui .pane .slots div b { top: 9px; }
         RH.unpackButtons(r.bits | taps, inp);
         if (p.veh >= 0) RH.NET_BUTTONS.forEach((k, i) => { if (taps & (1 << i) && VEH_HELD[k]) p[VEH_HELD[k]] = false; });
       }
-      // Far more than any connection should owe: give up on the oldest.
-      if (r.buf.size > 400) { const upto = Math.max(...r.buf.keys()) - 60; dropCommands(r, (c) => c.s > upto); }
+      // More than it may ever catch up (the line or this page stood still for long): left waiting, everything that guest
+      // does from now on would come that much too late. The oldest goes, and it is up to date again.
+      if (r.buf.size > 6) {
+        const may = r.credit + r.reserve;
+        let owed = 0;
+        for (const c of r.buf.values()) owed += c.dt;
+        if (owed > may + 0.1) {
+          let over = owed - may, upto = 0;
+          for (const c of Array.from(r.buf.values()).sort((a, b) => a.s - b.s)) { if (over <= 0) break; over -= c.dt; upto = c.s; }
+          dropCommands(r, (c) => c.s > upto);
+        }
+      }
       return true;
     }
 
@@ -70524,6 +70625,8 @@ html.touchui .pane .slots div b { top: 9px; }
             if (link !== l) { newGame('attract'); return; }
             room = null;
             newGame('guest', { names: (Array.isArray(m.names) ? m.names : []).map(cleanName), seat: m.seat | 0, match: m.g, chars: Array.isArray(m.chars) ? m.chars.slice(0, 4) : null, skins: Array.isArray(m.skins) ? m.skins.slice(0, 4) : null, rules: readRules(m.rules) });
+            // What the host dealt this match, to have those guns ready before it begins.
+            guest.guns = Array.isArray(m.guns) ? m.guns.filter((t) => typeof t === 'string').slice(0, 30) : null;
             show('play');
             lock();
           });
@@ -70547,8 +70650,9 @@ html.touchui .pane .slots div b { top: 9px; }
       }
     }
 
-    // ms after a start in which the other end may be silent: a slow page can take many seconds to build the map.
-    const GRACE = 20000;
+    // ms after a start in which the other end may be silent: a slow page can take half a minute to build a big map. (Who
+    // closes the page or loses the line in the meantime is noticed all the same: the browser reports it.)
+    const GRACE = 60000;
 
     // Host: one snapshot for every guest, each sent as the change from the newest one that guest has.
     function hostSnapshot() {
@@ -70694,7 +70798,7 @@ html.touchui .pane .slots div b { top: 9px; }
       for (const g of link.guests) {
         if (!g.open) continue;
         g.grace = performance.now() + GRACE;
-        link.send({ t: 'start', v: RH.NET_VERSION, g: matchNo, map: mapName, names: hostSeats.map((s) => s.name), seat: g.seat, chars: game.chars, skins, rules: startRules }, true, g.seat);
+        link.send({ t: 'start', v: RH.NET_VERSION, g: matchNo, map: mapName, names: hostSeats.map((s) => s.name), seat: g.seat, chars: game.chars, skins, rules: startRules, guns: game.rotation.arsenal }, true, g.seat);
       }
       show('play');
     }
@@ -70720,17 +70824,28 @@ html.touchui .pane .slots div b { top: 9px; }
       w.onmessage = () => { if (online() && performance.now() - drawnAt > 120) tick(performance.now(), false); };
     } catch (e) { /* no workers: the host simply holds while hidden */ }
 
+    // Something in one step of the match went wrong. Told once; the match goes on with the next step, and online the
+    // others keep hearing from it: stopping here would leave everybody standing still for good.
+    const slips = new Set();
+    function slip(e) {
+      const key = String((e && e.stack) || e).split('\n').slice(0, 2).join(' ');
+      if (slips.has(key) || slips.size > 50) return;
+      slips.add(key);
+      console.error(e);
+    }
+
     function tick(now, draw) {
       frameNo++;
       // Sim time follows real time exactly, cut into steps no longer than STEP; a long stall
       // (tab switch, debugger) is capped so the match never lurches forward.
+      // (A frame's own time can lie before that of the worker's last tick: that stretch is not counted twice.)
       const elapsed = Math.max(0, (now - last) / 1000), real = Math.min(0.05, elapsed);
-      last = now;
+      last = Math.max(last, now);
       // A phone held upright shows the turn-it-sideways card; a solo match waits behind it.
       const running = (screen !== 'pause' && !(screen === 'play' && sideways())) || online();
       const events = [];
       if (mode === 'guest') {
-        guestFrame(now, Math.min(1, elapsed));
+        try { guestFrame(now, Math.min(1, elapsed)); } catch (e) { slip(e); }
         events.push(...guest.events);
         guest.events.length = 0;
       } else if (running && real > 0) {
@@ -70745,8 +70860,10 @@ html.touchui .pane .slots div b { top: 9px; }
           if (screen === 'play') humanInput(0, dt);
           else if (mode === 'host') quietInput(game.players[0].input);
           if (screen !== 'play') mouse.presses = 0; // menu clicks are not pulls of the trigger
-          if (!botsHeld) for (const b of bots) if (b) b.update(dt);
-          game.step(dt);
+          try {
+            if (!botsHeld) for (const b of bots) if (b) b.update(dt);
+            game.step(dt);
+          } catch (e) { slip(e); }
           tapped.clear();
           touch.endStep();
           mouse.tapped = false;
@@ -70783,28 +70900,34 @@ html.touchui .pane .slots div b { top: 9px; }
 
       // Drawn a little beside where the match has them, and put back afterwards: a guest's own fighter while a
       // correction is eased in, on the host the guests' fighters (see even).
-      if (mode === 'guest') {
-        if (game.netPose && guest.clock !== null) game.netPose(guest.view === null ? guest.clock - guest.delay : guest.view, real);
-        const e = guest.err, k = Math.exp(-real * 12);
-        e[0] *= k; e[1] *= k; e[2] *= k;
-        drawAt(game.players[mySeat], e[0], e[1], e[2], 0, 0);
-      } else if (mode === 'host') for (const p of game.players) if (p.sm) drawAt(p, ...p.sm);
-      sound.consume(game.events, arena.w, mode === 'attract', screen === 'play' ? viewIds() : [], game);
-      sound.engines(game, screen === 'play' || online() ? viewIds() : [], arena.w, running);
-      hud.consume(game, names);
-      view.render(game, viewIds(), running ? real : 0);
-      hud.update(game, view, running ? real : 0);
-      if (touch.enabled) touch.hintUse(screen === 'play' && !!(hud.panes[0] && hud.panes[0].useHint));
-      if (touch.enabled && screen === 'play') {
-        // Buzz when you are hit, when you hit someone, and for a kill or a death (phones that can).
-        const me = viewIds()[0];
-        for (const e of game.events) {
-          if (e.type === 'hit') { if (e.id === me && e.from !== me) touch.buzz(22); else if (e.from === me && e.id !== me) touch.buzz(9); }
-          else if (e.type === 'death') { if (e.id === me) touch.buzz([60, 40, 120]); else if (e.by === me) touch.buzz([30, 30, 30]); }
+      try {
+        if (mode === 'guest') {
+          if (game.netPose && guest.clock !== null) game.netPose(guest.view === null ? guest.clock - guest.delay : guest.view, real);
+          const e = guest.err, k = Math.exp(-real * 12);
+          e[0] *= k; e[1] *= k; e[2] *= k;
+          drawAt(game.players[mySeat], e[0], e[1], e[2], 0, 0);
+        } else if (mode === 'host') for (const p of game.players) if (p.sm) drawAt(p, ...p.sm);
+        sound.consume(game.events, arena.w, mode === 'attract', screen === 'play' ? viewIds() : [], game);
+        sound.engines(game, screen === 'play' || online() ? viewIds() : [], arena.w, running);
+        hud.consume(game, names);
+        view.render(game, viewIds(), running ? real : 0);
+        hud.update(game, view, running ? real : 0);
+        if (touch.enabled) touch.hintUse(screen === 'play' && !!(hud.panes[0] && hud.panes[0].useHint));
+        if (touch.enabled && screen === 'play') {
+          // Buzz when you are hit, when you hit someone, and for a kill or a death (phones that can).
+          const me = viewIds()[0];
+          for (const e of game.events) {
+            if (e.type === 'hit') { if (e.id === me && e.from !== me) touch.buzz(22); else if (e.from === me && e.id !== me) touch.buzz(9); }
+            else if (e.type === 'death') { if (e.id === me) touch.buzz([60, 40, 120]); else if (e.by === me) touch.buzz([30, 30, 30]); }
+          }
         }
+      } finally {
+        // (Also when something in there went wrong: else the fighters would drift off a little more every frame.)
+        for (const q of moved) { const p = q[0]; p.x = q[1]; p.y = q[2]; p.z = q[3]; p.walk = q[4]; p.stride = q[5]; }
+        moved.length = 0;
+        // (And what happened this frame is over: left lying it would come round again, and go wrong again, every frame.)
+        game.events = [];
       }
-      for (const q of moved) { const p = q[0]; p.x = q[1]; p.y = q[2]; p.z = q[3]; p.walk = q[4]; p.stride = q[5]; }
-      moved.length = 0;
       if (mode === 'guest') {
         guest.seen = guest.view === null ? -1 : guest.view;
         guest.kick = [game.players[mySeat].punchY, game.players[mySeat].punchP];

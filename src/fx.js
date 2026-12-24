@@ -1138,7 +1138,7 @@
             this.glows.add(x + Math.cos(a) * 0.2, y + 0.05, z + Math.sin(a) * 0.2, Math.cos(a) * v, rnd(-1.6, -0.4), Math.sin(a) * v, { color: i % 3 ? 0xb48cff : 0xffffff, size: 0.07, end: 0.01, life: 0.45, drag: 3 });
           }
           for (let i = 0; i < 8; i++) this.smoke.add(x + rnd(-0.2, 0.2), y + 0.05, z + rnd(-0.2, 0.2), rnd(-0.9, 0.9), rnd(-0.6, -0.1), rnd(-0.9, 0.9), { color: 0xd8d0f0, size: 0.18, end: 0.7, life: 0.55, alpha: 0.25, drag: 2.5, soft: true });
-        } else if (e.type === 'soft' || (e.type === 'dash' && this.arena.theme === 'nimbus')) {
+        } else if (e.type === 'soft' || (e.type === 'dash' && game.arena.theme === 'nimbus')) {
           // Cloud pushed out from under the feet: a low ring of it, that hangs.
           const k = e.type === 'dash' ? 0.7 : Math.min(1, (e.v || 200) / 420), n = Math.round(6 + 12 * k);
           for (let i = 0; i < n; i++) { const a = (i / n) * TAU + rnd(-0.2, 0.2), s = rnd(1, 2.4) * (0.4 + k); this.smoke.add(x + Math.cos(a) * 0.25, y + 0.1, z + Math.sin(a) * 0.25, Math.cos(a) * s - (e.dx || 0), rnd(0.2, 0.7) * k, Math.sin(a) * s - (e.dy || 0), { color: i % 3 ? 0xf6f0ea : 0xdfe4f6, size: 0.16, end: 0.45 + 0.5 * k, life: rnd(0.6, 1.2), alpha: 0.5, drag: 2.6, soft: true }); }

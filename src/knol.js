@@ -170,6 +170,9 @@
       ]);
       add(new THREE.TubeGeometry(pipe, 40, 0.016, 16), chrome, 0, 0, 0);
       add(new THREE.TorusGeometry(0.019, 0.006, 10, 24), iron, -0.27, 0.075, s * 0.062, 0, Math.PI / 2, -0.6);
+      // Its mouth is black inside, not a way through the wall of the pipe.
+      const end = pipe.getPoint(0.97), soot = add(new THREE.CircleGeometry(0.0162, 20), L.plain(0x070707, 1, 0), end.x, end.y, end.z);
+      soot.lookAt(end.clone().add(pipe.getTangent(0.97)));
     }
 
     // Bolts where the stroke is fixed to the frame, both sides.

@@ -73,11 +73,12 @@
     mini:     { roll: -0.24, pitch: 0.14, hx: -0.17, hy: -0.24, hz: -0.1, slide: 0.84 },
     launcher: { roll: 0.2, pitch: -0.18, hx: -0.3, hy: -0.06, hz: 0.04, slide: 2 },
   };
-  // Aimed: how far out the gun is held, and the near clip that hides the stock lying along the sight line.
+  // Aimed: how far out the gun is held. Nothing is ever clipped away: the whole gun, stock and all, stays in view
+  // under the sight line (a cut stock shows its hollow inside).
   const ADS = {
-    pistol: { z: -0.5, near: 0 }, smg: { z: -0.56, near: 0.38 }, ar: { z: -0.56, near: 0.36 }, revolver: { z: -0.5, near: 0 }, burst: { z: -0.33, near: 0 }, crossbow: { z: -0.56, near: 0.34 }, shotgun: { z: -0.54, near: 0.31 }, rifle: { z: -0.54, near: 0.3 },
-    launcher: { z: -0.64, near: 0.56 }, mini: { z: -0.56, near: 0 }, drek: { z: -0.64, near: 0.56 }, ray: { z: -0.6, near: 0 }, knol: { z: -0.56, near: 0 },
-    stay: { z: -0.5, near: 0 }, bottle: { z: -0.48, near: 0 }, boogie: { z: -0.48, near: 0 }, yeet: { z: -0.6, near: 0 }, bone: { z: -0.56, near: 0 }, groen: { z: -0.6, near: 0 }, meeuw: { z: -0.6, near: 0 },
+    pistol: -0.5, smg: -0.56, ar: -0.56, revolver: -0.5, burst: -0.33, crossbow: -0.56, shotgun: -0.54, rifle: -0.54,
+    launcher: -0.64, mini: -0.56, drek: -0.64, ray: -0.6, knol: -0.56,
+    stay: -0.5, bottle: -0.48, boogie: -0.48, yeet: -0.6, bone: -0.56, groen: -0.6, meeuw: -0.6,
   };
   // Swimming: the free hand's way through your own view, an eighth of a stroke apart (right, up, back from the
   // eye, metres): in ahead, out long, down and past, then round the left side to the front again.
@@ -555,6 +556,7 @@
         for (const t of MADE) if (t !== 'pistol') this.warmList.push(['pickup', t + '1'], ['pickup', t + '1']);
         for (let i = 0; i < RH.drekview.KINDS; i++) this.warmList.push(['splat', i]);
         for (const type of Object.keys(RECOIL)) this.warmList.push(['spare', type], ['spare', type]);
+        this.warmFirst();
       }
       const job = this.warmList.shift();
       // Everything is made: draw each once (see speck), the shaders have had time to finish by now.
@@ -592,6 +594,22 @@
         }
       } catch (err) { console.error(err); }
     }
+    // What the match about to start hands out (its arsenal) is made ready before everything else.
+    warmFirst() {
+      const want = this.wanted, list = this.warmList;
+      this.warmNeed = 0;
+      if (!want || !list) return;
+      const need = (j) => j[0] === 'kind' || want.has(j[0] === 'splat' ? 'drek' : baseOf(String(j[1])));
+      const first = list.filter(need);
+      // (Of the rest the Beerput's splats first: they take longest, and one can turn up in any match.)
+      const rest = list.filter((j) => !need(j)), splat = (j) => j[0] === 'splat';
+      this.warmList = first.concat(rest.filter(splat), rest.filter((j) => !splat(j)));
+      this.warmNeed = first.length;
+    }
+    prepare(items) {
+      this.wanted = items && new Set(['pistol', 'knol', 'medkit'].concat(items));
+      this.warmFirst();
+    }
     // Draws the given models once: a gun in hand in its own little scene, the rest in the world.
     touch(list) {
       const world = [];
@@ -602,13 +620,16 @@
       }
       if (world.length) this.speck(this.scene, world, false);
     }
-    // On the start screen (set by game.js). Leaving it for a match finishes what prewarm had left, up to a couple of
-    // seconds, behind the card that is up at that moment.
+    // On the start screen (set by game.js). Leaving it for a match finishes what prewarm had left behind the card that is
+    // up at that moment: what this match needs, and the rest as far as a couple of seconds go (see render for what
+    // is still left then).
     get showcase() { return !!this.onShow; }
     set showcase(on) {
       if (this.onShow && !on) {
         const t0 = performance.now();
-        while ((!this.warmList || this.warmList.length) && performance.now() - t0 < 2500) this.prewarm();
+        if (!this.warmList) this.prewarm();
+        const all = this.warmList.length, need = this.warmNeed || 0;
+        while (this.warmList.length && performance.now() - t0 < (all - this.warmList.length < need ? 8000 : 2500)) this.prewarm();
       }
       this.onShow = !!on;
     }
@@ -1535,7 +1556,7 @@
       const small = vt === 'pistol' || vt === 'revolver' || vt === 'stay' || vt === 'bottle' || vt === 'boogie';
       const hipX = small ? 0.14 : 0.17, hipY = small ? -0.15 : -0.165, hipZ = small ? -0.52 : -0.5;
       // The sight line runs through the middle of the screen for every gun.
-      const adsY = -gun.sight, adsZ = ADS[vt].z;
+      const adsY = -gun.sight, adsZ = ADS[vt];
       const dash = eye.dash * (1 - a), dF = eye.dashF || 0, dS = eye.dashS || 0;
       // Dash: forward pulls the gun in and down, back pushes it out, sideways it trails and leans the other way.
       const dkx = -0.034 * dS * dash, dky = -0.024 * dash, dkz = (dF > 0 ? 0.04 : 0.022) * dF * dash;
@@ -1563,8 +1584,6 @@
       }
       if (eye.brassDue) { eye.brassDue = 0; if (p.alive && BRASS[vt]) this.ejectBrass(eye, vt, gun, a); }
       this.stepBrass(eye, dt);
-      // Aimed with the stock clipped away, the arms sink a little so the clip never cuts through a sleeve in view; hands follow the reload.
-      gun.limbs.position.y = ADS[vt].near ? -a * 0.075 : 0;
       gun.support.position.set(an[6], an[7], an[8]);
       gun.main.position.set(an[9], an[10], an[11]);
       this.swimHand(eye, gun, sPh, a);
@@ -1592,8 +1611,6 @@
       }
       eye.ads = a;
       eye.vmCam.fov = 54 - a * (vt === 'rifle' ? 6 : 4);
-      const a4 = a * a * a * a;
-      eye.vmCam.near = 0.02 + Math.max(0, ADS[vt].near - 0.02) * a4;
 
       // Rifle: the eye meets the scope, a blink, then the overlay and the real zoom.
       const wasScoped = eye.scoped;
@@ -1958,6 +1975,8 @@
       if (this.fresh) { this.quality.last = 0; if (!this.settle()) return; }
       else if (this.showcase) { if (!this.warmList || this.warmList.length || this.touches.length) this.quality.last = 0; this.prewarm(); }
       else if (this.touches.length) { this.touch(this.touches.splice(0)); this.quality.last = 0; }
+      // What was not ready when the match began is made while the game is paused.
+      else if (ids.length && dt === 0 && this.warmList && this.warmList.length) { this.prewarm(); this.quality.last = 0; }
       renderer.setScissorTest(true);
       if (this.fly) {
         const f = this.fly, cam = this.flyCam;

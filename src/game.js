@@ -6,6 +6,8 @@
   // Each entry: version, a short title, then a few very short lines. Newest first.
   // One fact a line, about ten words at most, no filler. The full rules are in CLAUDE.md.
   RH.CHANGELOG = [
+    ['7.0.2', 'Whole guns, steadier online', ['Fix: guns looked cut open and hollow when you aimed', 'Fix: online moves and shots seconds late after a hitch', 'Fix: online match ended when the room server dropped', 'Fix: slow computers thrown out while the map loaded', 'Fix: joining a room could wait forever', 'Fix: guests froze when a new gun came up']],
+    ['7.0.1', 'Smoother game', ['Fix: the picture froze after a dash', 'Fix: freeze when you picked up a gun for the first time', 'Fix: stutter while bots looked for a way', 'Fix: Cloudhouse spawns that threw you aside', 'Fix: Yaraskyeet throws from a roof start at the roof', 'Fix: mouse stuck after a quick Esc and Resume', 'Fix: bots stuck at doors in the flooded Cinema']],
     ['7.0', 'New map: Cloudhouse', ['Clouds bounce: jump as you land to go higher', 'Gold rings on the floor launch you to the islands', 'New boss: a spirit of light, five stages, 19 attacks', 'Its heart opens as it attacks: shoot it for double damage', 'Shoot it apart: feathers heal, its halo protects you', 'Four boss levels, or turn it off in the rules', 'New: arrows to scroll through the maps']],
     ['6.11', 'Skin maker', ['New: Skins button on the start screen', 'Start blank or from the four fighters', 'Colours, patterns, stickers, text, pictures and paint', 'Wear your skin, or give it to bots', 'Online: others see your skin']],
     ['6.10', 'Boss levels', ['New: boss level, on the start screen and in rooms', 'Easy, Normal, Hard and Extreme, for every boss', 'Easy and Normal: every wave, with weaker and slower attacks', 'Hard is the boss as it was', 'Extreme: new attacks in every wave', 'Extreme: marks on the floor show where they hit']],
@@ -247,6 +249,8 @@
       if (next !== 'play' && document.pointerLockElement) document.exitPointerLock();
       $('net').hidden = next !== 'net';
       closeSheets();
+      // (A guest does not know what the host's match will hand out.)
+      if (view.showcase && next === 'play') view.prepare(game.guest ? guest.guns : game.rotation.arsenal);
       view.showcase = next === 'menu' || next === 'net';
       // Online the match cannot stop: the pause card is only a way out.
       $('pausetitle').textContent = online() ? 'Still playing' : 'Paused';
@@ -259,20 +263,35 @@
 
     // Only works from a click or key press; some frames refuse it.
     // Raw mouse counts where the browser offers them (no OS acceleration), plain lock otherwise.
-    let rawOk = true, locking = false;
-    function lock() {
+    let rawOk = true, locking = false, lockTries = 0, lockTimer = 0;
+    // Right after Esc a browser refuses the mouse for about a second: asked again until it is given, so that a quick
+    // Resume does not leave the view stuck.
+    function relock() {
+      clearTimeout(lockTimer);
+      if (lockTries >= 8) return;
+      lockTimer = setTimeout(() => {
+        if (document.pointerLockElement === canvas) return;
+        if (screen === 'play') { lockTries++; lock(true); } else if (busyRunning) relock(); // (the match is still being set up)
+      }, 250);
+    }
+    function lock(again) {
+      if (!again) lockTries = 0;
       // Fingers have no pointer to capture.
       if (touch.enabled) return;
       try {
         if (!canvas.requestPointerLock || document.pointerLockElement === canvas || locking) return;
-        const plain = () => { const d = canvas.requestPointerLock(); if (d && d.catch) d.catch(() => {}); };
+        const plain = () => { const d = canvas.requestPointerLock(); if (d && d.catch) d.catch(relock); };
         const done = rawOk ? canvas.requestPointerLock({ unadjustedMovement: true }) : canvas.requestPointerLock();
         if (done && done.then) {
           locking = true;
-          done.then(() => { locking = false; }, (err) => {
+          done.then(() => {
+            locking = false;
+            // Given late, with the game paused again by now.
+            if (screen === 'pause' && document.pointerLockElement === canvas) document.exitPointerLock();
+          }, (err) => {
             locking = false;
             // Only fall back when raw input is the problem, not when the lock itself was refused.
-            if (rawOk && err && err.name === 'NotSupportedError') { rawOk = false; try { plain(); } catch (e) { /* drag to look */ } }
+            if (rawOk && err && err.name === 'NotSupportedError') { rawOk = false; try { plain(); } catch (e) { /* drag to look */ } } else relock();
           });
         }
       } catch (e) {
@@ -358,10 +377,12 @@
     });
     window.addEventListener('keyup', (e) => {
       keys.delete(e.code);
+      // On a Mac no key let go while Command is down is ever reported: nothing stays pressed after it.
+      if (e.key === 'Meta') keys.clear();
       if (!e.shiftKey) { keys.delete('ShiftLeft'); keys.delete('ShiftRight'); }
       if (e.code === 'Space' && screen === 'over' && performance.now() - shownAt < 800) e.preventDefault();
     });
-    window.addEventListener('blur', () => { keys.clear(); mouse.down = mouse.ads = false; if (screen === 'play') show('pause'); });
+    window.addEventListener('blur', () => { keys.clear(); tapped.clear(); mouse.down = mouse.ads = false; if (screen === 'play') show('pause'); });
     document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') show('pause'); });
     document.addEventListener('pointerlockchange', () => {
       const locked = document.pointerLockElement === canvas;
@@ -933,8 +954,18 @@
         RH.unpackButtons(r.bits | taps, inp);
         if (p.veh >= 0) RH.NET_BUTTONS.forEach((k, i) => { if (taps & (1 << i) && VEH_HELD[k]) p[VEH_HELD[k]] = false; });
       }
-      // Far more than any connection should owe: give up on the oldest.
-      if (r.buf.size > 400) { const upto = Math.max(...r.buf.keys()) - 60; dropCommands(r, (c) => c.s > upto); }
+      // More than it may ever catch up (the line or this page stood still for long): left waiting, everything that guest
+      // does from now on would come that much too late. The oldest goes, and it is up to date again.
+      if (r.buf.size > 6) {
+        const may = r.credit + r.reserve;
+        let owed = 0;
+        for (const c of r.buf.values()) owed += c.dt;
+        if (owed > may + 0.1) {
+          let over = owed - may, upto = 0;
+          for (const c of Array.from(r.buf.values()).sort((a, b) => a.s - b.s)) { if (over <= 0) break; over -= c.dt; upto = c.s; }
+          dropCommands(r, (c) => c.s > upto);
+        }
+      }
       return true;
     }
 
@@ -1252,6 +1283,8 @@
             if (link !== l) { newGame('attract'); return; }
             room = null;
             newGame('guest', { names: (Array.isArray(m.names) ? m.names : []).map(cleanName), seat: m.seat | 0, match: m.g, chars: Array.isArray(m.chars) ? m.chars.slice(0, 4) : null, skins: Array.isArray(m.skins) ? m.skins.slice(0, 4) : null, rules: readRules(m.rules) });
+            // What the host dealt this match, to have those guns ready before it begins.
+            guest.guns = Array.isArray(m.guns) ? m.guns.filter((t) => typeof t === 'string').slice(0, 30) : null;
             show('play');
             lock();
           });
@@ -1275,8 +1308,9 @@
       }
     }
 
-    // ms after a start in which the other end may be silent: a slow page can take many seconds to build the map.
-    const GRACE = 20000;
+    // ms after a start in which the other end may be silent: a slow page can take half a minute to build a big map. (Who
+    // closes the page or loses the line in the meantime is noticed all the same: the browser reports it.)
+    const GRACE = 60000;
 
     // Host: one snapshot for every guest, each sent as the change from the newest one that guest has.
     function hostSnapshot() {
@@ -1422,7 +1456,7 @@
       for (const g of link.guests) {
         if (!g.open) continue;
         g.grace = performance.now() + GRACE;
-        link.send({ t: 'start', v: RH.NET_VERSION, g: matchNo, map: mapName, names: hostSeats.map((s) => s.name), seat: g.seat, chars: game.chars, skins, rules: startRules }, true, g.seat);
+        link.send({ t: 'start', v: RH.NET_VERSION, g: matchNo, map: mapName, names: hostSeats.map((s) => s.name), seat: g.seat, chars: game.chars, skins, rules: startRules, guns: game.rotation.arsenal }, true, g.seat);
       }
       show('play');
     }
@@ -1448,17 +1482,28 @@
       w.onmessage = () => { if (online() && performance.now() - drawnAt > 120) tick(performance.now(), false); };
     } catch (e) { /* no workers: the host simply holds while hidden */ }
 
+    // Something in one step of the match went wrong. Told once; the match goes on with the next step, and online the
+    // others keep hearing from it: stopping here would leave everybody standing still for good.
+    const slips = new Set();
+    function slip(e) {
+      const key = String((e && e.stack) || e).split('\n').slice(0, 2).join(' ');
+      if (slips.has(key) || slips.size > 50) return;
+      slips.add(key);
+      console.error(e);
+    }
+
     function tick(now, draw) {
       frameNo++;
       // Sim time follows real time exactly, cut into steps no longer than STEP; a long stall
       // (tab switch, debugger) is capped so the match never lurches forward.
+      // (A frame's own time can lie before that of the worker's last tick: that stretch is not counted twice.)
       const elapsed = Math.max(0, (now - last) / 1000), real = Math.min(0.05, elapsed);
-      last = now;
+      last = Math.max(last, now);
       // A phone held upright shows the turn-it-sideways card; a solo match waits behind it.
       const running = (screen !== 'pause' && !(screen === 'play' && sideways())) || online();
       const events = [];
       if (mode === 'guest') {
-        guestFrame(now, Math.min(1, elapsed));
+        try { guestFrame(now, Math.min(1, elapsed)); } catch (e) { slip(e); }
         events.push(...guest.events);
         guest.events.length = 0;
       } else if (running && real > 0) {
@@ -1473,8 +1518,10 @@
           if (screen === 'play') humanInput(0, dt);
           else if (mode === 'host') quietInput(game.players[0].input);
           if (screen !== 'play') mouse.presses = 0; // menu clicks are not pulls of the trigger
-          if (!botsHeld) for (const b of bots) if (b) b.update(dt);
-          game.step(dt);
+          try {
+            if (!botsHeld) for (const b of bots) if (b) b.update(dt);
+            game.step(dt);
+          } catch (e) { slip(e); }
           tapped.clear();
           touch.endStep();
           mouse.tapped = false;
@@ -1511,28 +1558,34 @@
 
       // Drawn a little beside where the match has them, and put back afterwards: a guest's own fighter while a
       // correction is eased in, on the host the guests' fighters (see even).
-      if (mode === 'guest') {
-        if (game.netPose && guest.clock !== null) game.netPose(guest.view === null ? guest.clock - guest.delay : guest.view, real);
-        const e = guest.err, k = Math.exp(-real * 12);
-        e[0] *= k; e[1] *= k; e[2] *= k;
-        drawAt(game.players[mySeat], e[0], e[1], e[2], 0, 0);
-      } else if (mode === 'host') for (const p of game.players) if (p.sm) drawAt(p, ...p.sm);
-      sound.consume(game.events, arena.w, mode === 'attract', screen === 'play' ? viewIds() : [], game);
-      sound.engines(game, screen === 'play' || online() ? viewIds() : [], arena.w, running);
-      hud.consume(game, names);
-      view.render(game, viewIds(), running ? real : 0);
-      hud.update(game, view, running ? real : 0);
-      if (touch.enabled) touch.hintUse(screen === 'play' && !!(hud.panes[0] && hud.panes[0].useHint));
-      if (touch.enabled && screen === 'play') {
-        // Buzz when you are hit, when you hit someone, and for a kill or a death (phones that can).
-        const me = viewIds()[0];
-        for (const e of game.events) {
-          if (e.type === 'hit') { if (e.id === me && e.from !== me) touch.buzz(22); else if (e.from === me && e.id !== me) touch.buzz(9); }
-          else if (e.type === 'death') { if (e.id === me) touch.buzz([60, 40, 120]); else if (e.by === me) touch.buzz([30, 30, 30]); }
+      try {
+        if (mode === 'guest') {
+          if (game.netPose && guest.clock !== null) game.netPose(guest.view === null ? guest.clock - guest.delay : guest.view, real);
+          const e = guest.err, k = Math.exp(-real * 12);
+          e[0] *= k; e[1] *= k; e[2] *= k;
+          drawAt(game.players[mySeat], e[0], e[1], e[2], 0, 0);
+        } else if (mode === 'host') for (const p of game.players) if (p.sm) drawAt(p, ...p.sm);
+        sound.consume(game.events, arena.w, mode === 'attract', screen === 'play' ? viewIds() : [], game);
+        sound.engines(game, screen === 'play' || online() ? viewIds() : [], arena.w, running);
+        hud.consume(game, names);
+        view.render(game, viewIds(), running ? real : 0);
+        hud.update(game, view, running ? real : 0);
+        if (touch.enabled) touch.hintUse(screen === 'play' && !!(hud.panes[0] && hud.panes[0].useHint));
+        if (touch.enabled && screen === 'play') {
+          // Buzz when you are hit, when you hit someone, and for a kill or a death (phones that can).
+          const me = viewIds()[0];
+          for (const e of game.events) {
+            if (e.type === 'hit') { if (e.id === me && e.from !== me) touch.buzz(22); else if (e.from === me && e.id !== me) touch.buzz(9); }
+            else if (e.type === 'death') { if (e.id === me) touch.buzz([60, 40, 120]); else if (e.by === me) touch.buzz([30, 30, 30]); }
+          }
         }
+      } finally {
+        // (Also when something in there went wrong: else the fighters would drift off a little more every frame.)
+        for (const q of moved) { const p = q[0]; p.x = q[1]; p.y = q[2]; p.z = q[3]; p.walk = q[4]; p.stride = q[5]; }
+        moved.length = 0;
+        // (And what happened this frame is over: left lying it would come round again, and go wrong again, every frame.)
+        game.events = [];
       }
-      for (const q of moved) { const p = q[0]; p.x = q[1]; p.y = q[2]; p.z = q[3]; p.walk = q[4]; p.stride = q[5]; }
-      moved.length = 0;
       if (mode === 'guest') {
         guest.seen = guest.view === null ? -1 : guest.view;
         guest.kick = [game.players[mySeat].punchY, game.players[mySeat].punchP];
