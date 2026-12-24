@@ -1,5 +1,5 @@
 // How hard the boss of a map hits: easy, normal, hard or extreme, picked on the start screen or by the host of a room.
-// Hard is the boss as each file has it (src/hazards.js, leader.js, tide.js, gravity.js). Easy and normal keep all four
+// Hard is the boss as each file has it (src/hazards.js, leader.js, tide.js, gravity.js, spirit.js). Easy and normal keep all the
 // waves and every attack in them, but slower, smaller, fewer and softer; extreme is quicker and wider than hard, and
 // adds attacks of its own to every wave (src/extreme.js).
 // Only numbers here. Hard must stay all ones and the plain values, so that nothing changes for it. No DOM.
@@ -56,9 +56,20 @@
       turn: { at: [[100, 109], [117, 126], [134, 143]], warn: 3, back: 2.4 }, split: { warn: 4, slow: 40, fast: 25, ramp: 65, sway: 1.2 } },
   };
 
-  const TABLES = { hazards: YARD, leader: LEADER, tide: TIDE, gravity: GRAVITY };
+  // The spirit. start, full: the clock of its five stages. pace: how fast everything it does goes (the warning, the blow and
+  // the way it flies). size: of every blow. less: how many stages behind it is in how much it sends at once. wait: time
+  // between two attacks. pairs: how often it does two at once. tough: how much it takes before it flies apart; gone: how
+  // long it stays away then; grace: how long its halo is worn; heal: what one feather gives.
+  const SPIRIT = {
+    easy: { start: 30, full: 320, pace: 0.74, dmg: 0.5, size: 0.85, less: 2, wait: 1.6, pairs: 0, tough: 0.6, gone: 10, grace: 26, heal: 45 },
+    normal: { start: 26, full: 285, pace: 0.87, dmg: 0.75, size: 0.93, less: 1, wait: 1.25, pairs: 0.5, tough: 0.8, gone: 8, grace: 22, heal: 35 },
+    hard: { start: 22, full: 250, pace: 1, dmg: 1, size: 1, less: 0, wait: 1, pairs: 1, tough: 1, gone: 7, grace: 18, heal: 30 },
+    extreme: { start: 16, full: 195, pace: 1.12, dmg: 1.12, size: 1.05, less: -1, wait: 0.65, pairs: 1.3, tough: 1.3, gone: 5, grace: 12, heal: 30 },
+  };
+
+  const TABLES = { hazards: YARD, leader: LEADER, tide: TIDE, gravity: GRAVITY, spirit: SPIRIT };
   // Which boss each map has, by the name of its switch (src/game.js); the beach has none.
-  const ON = { roundhouse: 'hazards', base: 'leader', cinema: 'tide', plumb: 'gravity' };
+  const ON = { roundhouse: 'hazards', base: 'leader', cinema: 'tide', plumb: 'gravity', nimbus: 'spirit' };
   const level = (v) => (LIST.includes(v) ? v : 'hard');
 
   RH.BOSS = { LIST, ON, level, TABLES, of: (boss, lv) => TABLES[boss][level(lv)] };
@@ -68,10 +79,11 @@
   const P = Game.prototype;
   // The table for one of the bosses at this match's level.
   P.bossLv = function (boss) { return TABLES[boss][this.boss] || TABLES[boss].hard; };
-  // The sea and gravity are worked out from the clock alone, by functions that know no match: they are told the level
+  // The sea, gravity and the spirit are worked out from the clock alone, by functions that know no match: they are told the level
   // of whichever match is being stepped or drawn.
   P.bossUse = function () {
     if (RH.tide) RH.tide.use(this.boss);
     if (RH.gravity) RH.gravity.use(this.boss);
+    if (RH.spirit) RH.spirit.use(this.boss);
   };
 })(globalThis.RH = globalThis.RH || {});

@@ -888,7 +888,10 @@ html.touchui .pick input[type=range] { min-height: 44px; }
         <dl>
           <dt>Bounce</dt><dd>Clouds give way and throw you back. Jump as you land to go higher, crouch to stay down</dd>
           <dt>Springs</dt><dd>A gold ring on the floor launches you to the islands. You can also climb the loose steps by the columns</dd>
-          <dt>Spirit</dt><dd>Shoot it until it flies apart. Feathers heal, and its halo keeps you safe for 18 seconds</dd>
+          <dt>Spirit</dt><dd>Shoot it until it flies apart. Feathers heal, and its halo keeps you safe for a while</dd>
+          <dt>Heart</dt><dd>It opens as the spirit gathers for a big attack. Shots there do double damage</dd>
+          <dt>Tied</dt><dd>It pulls you back to where you stood, then that spot blows up. Run out, or put a wall between</dd>
+          <dt>Three spirits</dt><dd>Two are false and break in one hit. Shoot them before they fire</dd>
           <dt>The hand</dt><dd>It follows you, stops, then comes down. Run on when it stops, or turn round</dd>
           <dt>Dawn</dt><dd>When the sky goes dark, get something between you and the light</dd>
         </dl>
@@ -6744,7 +6747,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
 <script>globalThis.RH && RH.bootStep && RH.bootStep(0.163)</script>
 <script>
 // How hard the boss of a map hits: easy, normal, hard or extreme, picked on the start screen or by the host of a room.
-// Hard is the boss as each file has it (src/hazards.js, leader.js, tide.js, gravity.js). Easy and normal keep all four
+// Hard is the boss as each file has it (src/hazards.js, leader.js, tide.js, gravity.js, spirit.js). Easy and normal keep all the
 // waves and every attack in them, but slower, smaller, fewer and softer; extreme is quicker and wider than hard, and
 // adds attacks of its own to every wave (src/extreme.js).
 // Only numbers here. Hard must stay all ones and the plain values, so that nothing changes for it. No DOM.
@@ -6801,9 +6804,20 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
       turn: { at: [[100, 109], [117, 126], [134, 143]], warn: 3, back: 2.4 }, split: { warn: 4, slow: 40, fast: 25, ramp: 65, sway: 1.2 } },
   };
 
-  const TABLES = { hazards: YARD, leader: LEADER, tide: TIDE, gravity: GRAVITY };
+  // The spirit. start, full: the clock of its five stages. pace: how fast everything it does goes (the warning, the blow and
+  // the way it flies). size: of every blow. less: how many stages behind it is in how much it sends at once. wait: time
+  // between two attacks. pairs: how often it does two at once. tough: how much it takes before it flies apart; gone: how
+  // long it stays away then; grace: how long its halo is worn; heal: what one feather gives.
+  const SPIRIT = {
+    easy: { start: 30, full: 320, pace: 0.74, dmg: 0.5, size: 0.85, less: 2, wait: 1.6, pairs: 0, tough: 0.6, gone: 10, grace: 26, heal: 45 },
+    normal: { start: 26, full: 285, pace: 0.87, dmg: 0.75, size: 0.93, less: 1, wait: 1.25, pairs: 0.5, tough: 0.8, gone: 8, grace: 22, heal: 35 },
+    hard: { start: 22, full: 250, pace: 1, dmg: 1, size: 1, less: 0, wait: 1, pairs: 1, tough: 1, gone: 7, grace: 18, heal: 30 },
+    extreme: { start: 16, full: 195, pace: 1.12, dmg: 1.12, size: 1.05, less: -1, wait: 0.65, pairs: 1.3, tough: 1.3, gone: 5, grace: 12, heal: 30 },
+  };
+
+  const TABLES = { hazards: YARD, leader: LEADER, tide: TIDE, gravity: GRAVITY, spirit: SPIRIT };
   // Which boss each map has, by the name of its switch (src/game.js); the beach has none.
-  const ON = { roundhouse: 'hazards', base: 'leader', cinema: 'tide', plumb: 'gravity' };
+  const ON = { roundhouse: 'hazards', base: 'leader', cinema: 'tide', plumb: 'gravity', nimbus: 'spirit' };
   const level = (v) => (LIST.includes(v) ? v : 'hard');
 
   RH.BOSS = { LIST, ON, level, TABLES, of: (boss, lv) => TABLES[boss][level(lv)] };
@@ -6813,11 +6827,12 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   const P = Game.prototype;
   // The table for one of the bosses at this match's level.
   P.bossLv = function (boss) { return TABLES[boss][this.boss] || TABLES[boss].hard; };
-  // The sea and gravity are worked out from the clock alone, by functions that know no match: they are told the level
+  // The sea, gravity and the spirit are worked out from the clock alone, by functions that know no match: they are told the level
   // of whichever match is being stepped or drawn.
   P.bossUse = function () {
     if (RH.tide) RH.tide.use(this.boss);
     if (RH.gravity) RH.gravity.use(this.boss);
+    if (RH.spirit) RH.spirit.use(this.boss);
   };
 })(globalThis.RH = globalThis.RH || {});
 </script>
@@ -14510,18 +14525,18 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   const smooth = (v) => { const t = clamp01(v); return t * t * t * (t * (t * 6 - 15) + 10); };
 
   // ---- the clock --------------------------------------------------------------------------------
-  const DAWN = 12;                         // the light starts to gather
-  const STARTS = [22, 64, 108, 154, 202];  // the five stages
-  const FULL = 250;
-  const STAGES = STARTS.map((s) => Math.max(0.0001, (s - STARTS[0]) / (FULL - STARTS[0])));
+  // The five stages, as shares of the time from the first to full strength. When those are goes by the boss level
+  // (src/boss.js), and so do the numbers further down that use() sets.
+  const STAGES = [0.0001, 42 / 228, 86 / 228, 132 / 228, 180 / 228];
+  let B = RH.BOSS.of('spirit', 'hard'), now = '';
+  const STARTS = [0, 0, 0, 0, 0];
   const stageAt = (t) => { let n = 0; while (n < 5 && t >= STARTS[n]) n++; return n; };
-  const heatAt = (t) => clamp01((t - STARTS[0]) / (FULL - STARTS[0]));
+  const heatAt = (t) => clamp01((t - B.start) / (B.full - B.start));
   const NAMES = ['', 'Dove', 'Seraph', 'Wheel', 'Throne', 'Glory'];
   const RISE = 4.2;                        // it holds still while it changes shape
   // How big a target it is, how much it takes before it flies apart, and how high it likes to be, by stage.
-  const SIZE = [0, 56, 64, 96, 88, 112], TOUGH = [1, 330, 420, 500, 590, 700], HIGH = [0, 370, 440, 440, 490, 530];
-  const SCATTER = 7;                       // how long it is gone when it does
-  const GRACE = 18;                        // how long its halo is worn
+  const SIZE = [0, 56, 64, 96, 88, 112], TOUGH = [1, 0, 0, 0, 0, 0], HIGH = [0, 370, 440, 440, 490, 530];
+  const HEART = 30;                        // its heart, in the middle of that: open while it takes aim, and a hit there counts double
 
   // ---- the attacks ------------------------------------------------------------------------------
   // from: the stage it joins in. w: how likely. dmg, r: a hit and its reach. name: for the kill feed.
@@ -14542,10 +14557,13 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
     choir: { from: 4, w: 2.2, dmg: 20, r: 30, name: 'The choir' },
     veil: { from: 4, w: 1.6, dmg: 26, v: 360, gap: 140, name: 'The veil' },
     nova: { from: 5, w: 2.4, dmg: 55, name: 'The dawn' },
+    bond: { from: 2, w: 1.9, dmg: 36, r: 190, name: 'The bond' },
+    mirror: { from: 3, w: 2.1, dmg: 24, r: 32, near: 70, splash: 10, name: 'Its reflection' },
+    swords: { from: 4, w: 2.3, dmg: 28, r: 60, half: 40, name: 'The swords' },
   };
   const SPOT_HIGH = 64; // a blast from above reaches this far up from what it strikes
   // Light in the hand while something else is going on: these go together without shutting every way out.
-  const PAIRS = { halo: ['feathers', 'motes', 'judge'], rapture: ['choir', 'feathers', 'lance'], gust: ['feathers', 'pillars', 'halo'], motes: ['sweep', 'lance', 'pillars'], judge: ['feathers', 'motes', 'halo'], sweep: ['judge', 'motes'], choir: ['motes', 'feathers'], swoop: ['pillars', 'feathers'], lance: ['halo', 'feathers'], veil: ['motes'], river: ['feathers', 'pillars', 'judge'], hand: ['motes', 'pillars', 'feathers'] };
+  const PAIRS = { halo: ['feathers', 'motes', 'judge'], rapture: ['choir', 'feathers', 'lance'], gust: ['feathers', 'pillars', 'halo'], motes: ['sweep', 'lance', 'pillars'], judge: ['feathers', 'motes', 'halo'], sweep: ['judge', 'motes'], choir: ['motes', 'feathers'], swoop: ['pillars', 'feathers'], lance: ['halo', 'feathers'], veil: ['motes'], river: ['feathers', 'pillars', 'judge'], hand: ['motes', 'pillars', 'feathers'], bond: ['motes', 'feathers'], mirror: ['feathers', 'halo'], swords: ['motes', 'judge'] };
   const GUST_AT = [1.15, 1.95, 2.75], GUST_ON = 0.5;
   const LANCE = { track: 1.45, lock: 0.5, on: 0.3, every: 1.0, drag: 1.7 };
   const RIVER = { warn: 1.25 };                         // it turns to light before it runs
@@ -14558,10 +14576,29 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   const VEIL = { warn: 1.5, half: 1880 };
   const CHOIR = { n: 5, r: 1060, z: 340, first: 1.5, every: 0.5, lock: 0.6 };
 
+  const BOND = { tie: 0.9, at: 3.7, T: 4.4, slack: 50, pull: 150 };   // tied to where they stood, and that place goes up
+  const MIRROR = { n: 3, come: 1.1, first: 2.7, every: 0.45, lock: 0.55 };
+  const SWORDS = { first: 1.35, every: 0.22, stand: 1.25, run: 0.55 }; // they come down, stand, and fly back to the middle
+  // When its heart is open, in each of what it does.
+  const OPEN = { lance: [0.4, 1.95], judge: [0.6, 3.45], nova: [0.8, 3.7], choir: [1, 3.2], rapture: [1.2, 4.2], mirror: [1.1, 3.7], swords: [0.3, 1.6], gust: [0.3, 1.15], bond: [1, 3.6] };
+
+  // The level of the match that is being stepped or drawn. What a blow does and how wide it is, is changed in place: the
+  // picture goes by the same numbers.
+  const PLAIN = JSON.parse(JSON.stringify(ACTS)), TOUGH0 = [1, 330, 420, 500, 590, 700];
+  function use(lv) {
+    if (lv === now) return;
+    now = lv; B = RH.BOSS.of('spirit', lv);
+    STAGES.forEach((s, i) => { STARTS[i] = Math.round((B.start + (i ? s : 0) * (B.full - B.start)) * 100) / 100; });
+    TOUGH0.forEach((v, i) => { TOUGH[i] = i ? Math.round(v * B.tough) : 1; });
+    for (const k in ACTS) for (const q of ['dmg', 'splash', 'r', 'near', 'wave']) if (PLAIN[k][q]) ACTS[k][q] = Math.max(1, Math.round(PLAIN[k][q] * (q === 'dmg' || q === 'splash' ? B.dmg : B.size)));
+    Object.assign(RH.spirit, { DAWN: B.start - 10, FULL: B.full, SCATTER: B.gone, GRACE: B.grace, HEAL: B.heal, level: lv });
+  }
+
   // ---- moving -----------------------------------------------------------------------------------
   // mo: [kind, t0, blend, x0, y0, z0, ...]. It leaves from (x0, y0, z0) and is on the new line when blend is over.
-  function curve(m, t) {
-    const e = t - m[1], a = m;
+  // e: how long it has been on it, by its own clock (S.pace: how fast that runs).
+  function curve(m, e) {
+    const a = m;
     switch (m[0]) {
       case 1: { const w = a[10] + a[9] * e; return [a[6] + Math.cos(w) * a[8], a[7] + Math.sin(w) * a[8], a[11] + Math.sin(e * 0.9) * 46]; }           // round and round
       case 2: return [a[6] + Math.sin(e * 0.6) * 5, a[7] + Math.sin(e * 0.47) * 5, a[8] + Math.sin(e * 1.5) * 3];                                     // sitting still
@@ -14582,18 +14619,20 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
     }
   }
   function place(S, t, out) {
-    const m = S.mo, c = curve(m, t), k = 1 - smooth((t - m[1]) / Math.max(0.01, m[2]));
+    const m = S.mo, e = (t - m[1]) * S.pace, c = curve(m, e), k = 1 - smooth(e / Math.max(0.01, m[2]));
     out = out || {};
     out.x = c[0]; out.y = c[1]; out.z = c[2];
-    if (k > 0) { const c0 = curve(m, m[1]); out.x += (m[3] - c0[0]) * k; out.y += (m[4] - c0[1]) * k; out.z += (m[5] - c0[2]) * k; }
+    if (k > 0) { const c0 = curve(m, 0); out.x += (m[3] - c0[0]) * k; out.y += (m[4] - c0[1]) * k; out.z += (m[5] - c0[2]) * k; }
     return out;
   }
   // The river: where the stream is that passed its head `back` units ago, or null before it runs.
-  function riverAt(S, t, back) { const m = S.mo; if (!m || m[0] !== 6) return null; const e = t - m[1] - RIVER.warn - back / m[6]; return e < 0 ? null : curve(m, t - back / m[6]); }
+  function riverAt(S, t, back) { const m = S.mo; if (!m || m[0] !== 6) return null; const e = (t - m[1]) * S.pace - back / m[6]; return e < RIVER.warn ? null : curve(m, e); }
+  // How far into one of its attacks it is, by that same clock.
+  const since = (a, t) => (t - a.t0) * (a.pace || 1);
   // The hand is where it points, not where the body was: it comes over them, stops, and comes down.
   function handOver(S, t) {
     for (const a of S.acts) if (a.k === 'hand' && a.aim) {
-      const e = t - a.t0; if (e > HAND.at + HAND.stay || S.mo[1] > a.t0 + 1) continue;
+      const e = since(a, t); if (e > HAND.at + HAND.stay || S.mo[1] > a.t0 + 1) continue;
       const k = smooth(e / HAND.come), down = clamp01((e - HAND.at + 0.24) / 0.24), z = HAND.over + 26 * Math.sin(e * 2.2) * (1 - down) + 60 * smooth((e - HAND.follow) / 0.4), A = S.at;
       A.x += (a.aim[0] - A.x) * k; A.y += (a.aim[1] - A.y) * k; A.z += (z + (a.aim[2] + 66 - z) * down * down - A.z) * k;
     }
@@ -14607,12 +14646,22 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   // The arms of the wheel: how far round at e seconds in, and how far along they have grown.
   const armTurn = (a, e) => { const q = Math.max(0, e - SWEEP.warn), w = a.p[1], v = a.p[2]; return a.p[0] + w * q + (v ? (w > 0 ? -1 : 1) * 1.1 * Math.max(0, q - v) ** 1.5 * 0.9 : 0); };
   const armOut = (e) => clamp01((e - SWEEP.warn + 0.9) / 0.9) * clamp01((SWEEP.T - e) / 0.6);
-  const choirAt = (a, i, t) => { const w = a.p[0] + (i / CHOIR.n) * TAU + (t - a.t0) * 0.16; return { x: Math.cos(w) * CHOIR.r, y: Math.sin(w) * CHOIR.r, z: CHOIR.z + Math.sin((t - a.t0) * 1.3 + i * 2) * 24 }; };
+  const choirAt = (a, i, t) => { const e = since(a, t), w = a.p[0] + (i / CHOIR.n) * TAU + e * 0.16; return { x: Math.cos(w) * CHOIR.r, y: Math.sin(w) * CHOIR.r, z: CHOIR.z + Math.sin(e * 1.3 + i * 2) * 24 }; };
   // The veil: a sheet of light across the whole map, how far along it is, and whether (x, y) is in one of its doors.
-  const veilAt = (a, t) => -VEIL.half + ACTS.veil.v * Math.max(0, t - a.t0 - VEIL.warn);
+  const veilAt = (a, t) => -VEIL.half + ACTS.veil.v * Math.max(0, since(a, t) - VEIL.warn);
   const inDoor = (a, s) => { for (let i = 2; i < a.p.length; i++) if (Math.abs(s - a.p[i]) < ACTS.veil.gap) return true; return false; };
 
-  RH.spirit = { DAWN, STARTS, FULL, STAGES, NAMES, RISE, SIZE, TOUGH, SCATTER, GRACE, ACTS, GUST_AT, GUST_ON, LANCE, JUDGE, RAPT, NOVA, RIVER, HAND, riverAt, SWEEP, HALO, VEIL, CHOIR, SPOT_HIGH, stage: stageAt, heat: heatAt, place, diver, armTurn, armOut, choirAt, veilAt, inDoor, smooth };
+  // A sword on its way back: 0 where it stood, 1 in the middle.
+  const swordRun = (a, e) => { const u = clamp01((e - a.p[2]) / SWORDS.run); return u * u; };
+  // Is its heart open?
+  function heartOpen(S, t) {
+    if (!(S.stage > 0 && t >= S.gone)) return false;
+    for (const a of S.acts) { const o = OPEN[a.k], e = since(a, t); if (o && e > o[0] && e < o[1]) return true; }
+    return false;
+  }
+
+  RH.spirit = { use, STARTS, STAGES, NAMES, RISE, SIZE, TOUGH, HEART, OPEN, heartOpen, since, BOND, MIRROR, SWORDS, swordRun, ACTS, GUST_AT, GUST_ON, LANCE, JUDGE, RAPT, NOVA, RIVER, HAND, riverAt, SWEEP, HALO, VEIL, CHOIR, SPOT_HIGH, stage: stageAt, heat: heatAt, place, diver, armTurn, armOut, choirAt, veilAt, inDoor, smooth };
+  use('hard');
 
   const P = RH.Game && RH.Game.prototype;
   if (!P) return;
@@ -14622,7 +14671,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   RH.SPIRIT_NAMES = who;
 
   P.spiritOn = function () { return !this.noSpirit && this.arena.theme === 'nimbus'; };
-  const init = (game) => (game.spirit = { stage: 0, hp: TOUGH[1], gone: 0, since: 0, look: -1, mo: [0, 0, 0.01, 0, 0, 900, 0, 0, 900], acts: [], motes: [], gifts: [], grace: [-1, 0], n: 0, at: { x: 0, y: 0, z: 900 }, next: 0, idle: 0, last: [], heat: 0 });
+  const init = (game) => (game.spirit = { pace: B.pace, stage: 0, hp: TOUGH[1], gone: 0, since: 0, look: -1, mo: [0, 0, 0.01, 0, 0, 900, 0, 0, 900], acts: [], motes: [], gifts: [], grace: [-1, 0], n: 0, at: { x: 0, y: 0, z: 900 }, next: 0, idle: 0, last: [], heat: 0 });
   // Is it there to be seen (and shot at)?
   const here = (S, t) => S.stage > 0 && t >= S.gone;
 
@@ -14643,7 +14692,13 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
     let best = null;
     if (here(S, this.time)) {
       const t = ball(x1, y1, z1, x2, y2, z2, S.at.x, S.at.y, S.at.z, SIZE[S.stage] + (fat || 0));
-      if (t >= 0) best = { t };
+      if (t >= 0) best = { t, heart: heartOpen(S, this.time) && ball(x1, y1, z1, x2, y2, z2, S.at.x, S.at.y, S.at.z, HEART + (fat || 0)) >= 0 };
+      // The false ones.
+      for (const a of S.acts) if (a.k === 'mirror' && since(a, this.time) > MIRROR.come) for (const q of a.s) {
+        if (!q[3]) continue;
+        const u = ball(x1, y1, z1, x2, y2, z2, q[0], q[1], q[2], SIZE[S.stage] * 0.8 + (fat || 0));
+        if (u >= 0 && (!best || u < best.t)) best = { t: u, glass: q };
+      }
     }
     for (const m of S.motes) {
       const t = ball(x1, y1, z1, x2, y2, z2, m.x, m.y, m.z, 15 + (fat || 0));
@@ -14657,22 +14712,27 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
       if (S.motes.includes(h.mote)) { S.motes.splice(S.motes.indexOf(h.mote), 1); this.emit('spmote', { x: h.mote.x, y: h.mote.y, z: h.mote.z, shot: 1 }); }
       return;
     }
+    const p = this.players[from];
+    if (h.glass) {
+      if (h.glass[3]) { h.glass[3] = 0; this.emit('spshatter', { x: h.glass[0], y: h.glass[1], z: h.glass[2], id: from }); if (p) p.dealt = { t: this.time, head: false, dmg, kill: true, weapon: 'spirit' }; }
+      return;
+    }
+    if (h.heart) dmg *= 2;
     S.hp -= dmg;
     S.sore = (S.sore || 0) + dmg;
-    const p = this.players[from];
-    if (p) p.dealt = { t: this.time, head: false, dmg, kill: S.hp <= 0, weapon: 'spirit' };
-    this.emit('sphurt', { x, y, z, id: from, k: clamp01(1 - S.hp / TOUGH[S.stage]) });
+    if (p) p.dealt = { t: this.time, head: !!h.heart, dmg, kill: S.hp <= 0, weapon: 'spirit' };
+    this.emit('sphurt', { x, y, z, id: from, heart: h.heart ? 1 : 0, k: clamp01(1 - S.hp / TOUGH[S.stage]) });
     if (S.hp <= 0 && here(S, this.time)) scatter(this, S, from);
   };
 
   // The light flies apart: what it was doing is over, and it owes them something.
   function scatter(game, S, by) {
     const t = game.time, a = S.at, last = game.players[by];
-    S.gone = t + SCATTER; S.since = t;
-    S.acts = []; S.motes = [];
+    S.gone = t + B.gone; S.since = t;
+    S.acts = []; S.motes = []; S.then = null;
     S.hp = TOUGH[S.stage];
     S.next = S.gone + 2.4; S.idle = S.gone;
-    if (last && last.alive) S.grace = [by, t + GRACE];
+    if (last && last.alive) S.grace = [by, t + B.grace];
     gifts(game, S, 3, a.x, a.y, a.z);
     // It comes back somewhere else.
     const w = game.rand() * TAU, r = 300 + game.rand() * 420;
@@ -14691,25 +14751,27 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
 
   // ---- what it does -----------------------------------------------------------------------------
   const mark = (game, x, y) => { x = clamp(x, -1700, 1700); y = clamp(y, -1260, 1260); return [x, y, game.floorUnder(x, y, 500)]; };
+  // How much it sends at once goes by its stage: a stage or two behind that on easy and normal, one ahead at extreme.
+  const force = (S) => clamp(S.stage - B.less, 1, 6);
   const start = {
     feathers(game, S, a, p) {
-      const all = game.players.filter((q) => q.alive), n = 5 + 3 * S.stage;
+      const pw = force(S), all = game.players.filter((q) => q.alive), n = 5 + 3 * pw;
       for (let i = 0; i < n; i++) {
         const q = i % 3 ? p : all[Math.floor(i / 3) % all.length], w = game.rand() * TAU, r = i < 2 ? 14 : 70 + game.rand() * 210;
         const [x, y, z] = mark(game, q.x + q.vx * 0.55 + Math.cos(w) * r, q.y + q.vy * 0.55 + Math.sin(w) * r);
-        a.s.push([x, y, z, 1.2 + i * (0.13 - 0.012 * S.stage)]);
+        a.s.push([x, y, z, 1.2 + i * (0.13 - 0.012 * pw)]);
       }
       a.T = a.s[n - 1][3] + 1.2;
       hover(game, S, p, 520, 0.9);
     },
     swoop(game, S, a, p) {
-      const at = S.at, n = S.stage >= 5 ? 3 : S.stage >= 4 ? 2 : 1, w0 = Math.atan2(p.y - at.y, p.x - at.x), hz0 = 330 + 20 * S.stage, T = 1.5 - 0.05 * S.stage;
+      const pw = force(S), at = S.at, n = pw >= 5 ? 3 : pw >= 4 ? 2 : 1, w0 = Math.atan2(p.y - at.y, p.x - at.x), hz0 = 330 + 20 * S.stage, T = 1.5 - 0.05 * S.stage;
       for (let i = 0; i < n; i++) {
-        const w = w0 + (S.stage >= 5 ? (i - 1) * 1.05 : i * 1.3), tx = p.x + p.vx * 0.4, ty = p.y + p.vy * 0.4, d = 820;
-        a.s.push([tx - Math.cos(w) * d, ty - Math.sin(w) * d, tx + Math.cos(w) * d, ty + Math.sin(w) * d, 1.35 + (S.stage >= 5 ? Math.abs(i - 1) * 0.22 : i * 1.75), T, hz0]);
+        const w = w0 + (n === 3 ? (i - 1) * 1.05 : i * 1.3), tx = p.x + p.vx * 0.4, ty = p.y + p.vy * 0.4, d = 820;
+        a.s.push([tx - Math.cos(w) * d, ty - Math.sin(w) * d, tx + Math.cos(w) * d, ty + Math.sin(w) * d, 1.35 + (n === 3 ? Math.abs(i - 1) * 0.22 : i * 1.75), T, hz0]);
       }
       // Its own body flies the first line, or the middle one of three.
-      a.p = [S.stage >= 5 ? 1 : 0];
+      a.p = [n === 3 ? 1 : 0];
       const l = a.s[a.p[0]];
       go(game, S, [0, 1.0, l[0], l[1], l[6]]);
       a.T = Math.max(...a.s.map((q) => q[4] + q[5])) + 0.5;
@@ -14729,7 +14791,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
     },
     lance(game, S, a, p) {
       a.id2 = p.id; a.aim = [p.x + (game.rand() - 0.5) * 260, p.y + (game.rand() - 0.5) * 260, p.z + 34];
-      a.p = [p.id, S.stage >= 4 ? 1 : 0, 1 + (S.stage >= 3 ? 1 : 0) + (S.stage >= 5 ? 1 : 0)];
+      const pw = force(S); a.p = [p.id, pw >= 4 ? 1 : 0, 1 + (pw >= 3 ? 1 : 0) + (pw >= 5 ? 1 : 0)];
       hover(game, S, p, 560, 1.1);
       a.T = LANCE.track + LANCE.lock + LANCE.on + (a.p[2] - 1) * LANCE.every + (a.p[1] ? LANCE.drag : 0) + 0.6;
     },
@@ -14741,62 +14803,62 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
       const X = p.x + p.vx * 1.1, Y = p.y + p.vy * 1.1, far = Math.min(520, hypot(X - A.x, Y - A.y) * 0.6 + 120);
       add(X - Math.cos(w) * far + Math.sin(w) * side * 160, Y - Math.sin(w) * far - Math.cos(w) * side * 160, 130);
       add(X, Y);
-      for (let i = 1; i <= 2 + (S.stage > 3 ? 2 : 0); i++) { const v = w + side * i * 1.55, r = 230 + 40 * i; add(X + Math.cos(v) * r, Y + Math.sin(v) * r); }
+      for (let i = 1; i <= 2 + (force(S) > 3 ? 2 : 0); i++) { const v = w + side * i * 1.55, r = 230 + 40 * i; add(X + Math.cos(v) * r, Y + Math.sin(v) * r); }
       const o = all.length ? all[Math.floor(game.rand() * all.length)] : p; add(o.x + o.vx * 0.8, o.y + o.vy * 0.8);
       const v = game.rand() * TAU; add(o.x + Math.cos(v) * 380, o.y + Math.sin(v) * 380, 90); add(o.x * 0.6 + Math.cos(v) * 640, o.y * 0.6 + Math.sin(v) * 640, HIGH[S.stage]);
       let l = 0; for (let i = 3; i < q.length; i += 3) l += Math.sqrt((q[i] - q[i - 3]) ** 2 + (q[i + 1] - q[i - 2]) ** 2 + (q[i + 2] - q[i - 1]) ** 2);
-      const V = ACTS.river.v + 25 * S.stage;
+      const V = ACTS.river.v + 25 * force(S);
       S.mo = [6, game.time, 0.5, A.x, A.y, A.z, V].concat(q);
       a.p = [p.id]; a.T = RIVER.warn + l / V + 0.5; a.cool = {};
     },
     hand(game, S, a, p) { a.aim = [p.x, p.y, 0]; a.p = [p.id]; a.T = HAND.T; hold(game, S, 0.6, HIGH[S.stage]); },
     pillars(game, S, a, p) {
-      const kind = Math.floor(game.rand() * 4), add = (x, y, t) => { if (Math.abs(x) < 1720 && Math.abs(y) < 1280) a.s.push([...mark(game, x, y), t]); };
+      const pw = force(S), arms = 4 + (pw > 3 ? 1 : 0), kind = Math.floor(game.rand() * 4), add = (x, y, t) => { if (Math.abs(x) < 1720 && Math.abs(y) < 1280) a.s.push([...mark(game, x, y), t]); };
       a.p = [kind];
       if (kind === 0) { // rank after rank, marching over them
         const w = Math.atan2(p.y - S.at.y, p.x - S.at.x), c = Math.cos(w), s = Math.sin(w);
-        for (let r = 0; r < 5; r++) for (let i = -2; i <= 2; i++) { const f = (r - 1) * 165, g = (i + ((r + 1) % 2) * 0.5) * 185; add(p.x + c * f - s * g, p.y + s * f + c * g, 1.25 + r * 0.42); }
+        for (let r = 0; r < 5 - B.less; r++) for (let i = -2; i <= 2; i++) { const f = (r - 1) * 165, g = (i + ((r + 1) % 2) * 0.5) * 185; add(p.x + c * f - s * g, p.y + s * f + c * g, 1.25 + r * 0.42); }
       } else if (kind === 1) { // rings that close
         const o = game.rand();
-        [[360, 11, 1.2], [235, 8, 1.75], [112, 5, 2.3], [0, 1, 2.8]].forEach(([r, n, t], k) => { for (let i = 0; i < n; i++) { const w = ((i + o + k * 0.5) / n) * TAU; add(p.x + Math.cos(w) * r, p.y + Math.sin(w) * r, t); } });
+        [[360, 11, 1.2], [235, 8, 1.75], [112, 5, 2.3], [0, 1, 2.8]].forEach(([r, m, t], k) => { const n = Math.ceil(m * (1 - 0.18 * Math.max(0, B.less))); for (let i = 0; i < n; i++) { const w = ((i + o + k * 0.5) / n) * TAU; add(p.x + Math.cos(w) * r, p.y + Math.sin(w) * r, t); } });
       } else if (kind === 2) { // a spiral out of the middle
         const o = game.rand() * TAU, sgn = game.rand() < 0.5 ? 1 : -1;
-        for (let j = 1; j <= 7; j++) for (let i = 0; i < 4 + (S.stage > 3 ? 1 : 0); i++) { const w = o + (i / (4 + (S.stage > 3 ? 1 : 0))) * TAU + sgn * j * 0.3; add(Math.cos(w) * j * 190, Math.sin(w) * j * 190, 1.1 + j * 0.2); }
-      } else a.hunt = { id: p.id, n: 8 + S.stage, next: 0.25 }; // one after the other, at their heels
-      a.T = kind === 3 ? 0.25 + (8 + S.stage) * 0.4 + 1.6 : Math.max(1, ...a.s.map((q) => q[3])) + 1;
+        for (let j = 1; j <= 7; j++) for (let i = 0; i < arms; i++) { const w = o + (i / arms) * TAU + sgn * j * 0.3; add(Math.cos(w) * j * 190, Math.sin(w) * j * 190, 1.1 + j * 0.2); }
+      } else a.hunt = { id: p.id, n: 8 + pw, next: 0.25 }; // one after the other, at their heels
+      a.T = kind === 3 ? 0.25 + (8 + pw) * 0.4 + 1.6 : Math.max(1, ...a.s.map((q) => q[3])) + 1;
       hold(game, S, 0.6, HIGH[S.stage]);
     },
     motes(game, S, a) {
       hold(game, S, 0.6, 330);
-      a.p = [2 + S.stage]; a.T = 1.6 + 0.12 * a.p[0];
+      a.p = [2 + force(S)]; a.T = 1.6 + 0.12 * a.p[0];
     },
     halo(game, S, a, p) {
-      const at = S.stage >= 5 && game.rand() < 0.6 ? [clamp(p.x + (game.rand() - 0.5) * 500, -1130, 1130), clamp(p.y + (game.rand() - 0.5) * 500, -880, 880)] : [0, 0];
-      a.p = [at[0], at[1], S.stage - 1 - (S.stage >= 5 ? 1 : 0)];
+      const pw = force(S), at = S.stage >= 5 && game.rand() < 0.6 ? [clamp(p.x + (game.rand() - 0.5) * 500, -1130, 1130), clamp(p.y + (game.rand() - 0.5) * 500, -880, 880)] : [0, 0];
+      a.p = [at[0], at[1], Math.max(1, pw - 1 - (pw >= 5 ? 1 : 0))];
       go(game, S, [0, 0.95, at[0], at[1], 230]);
       a.T = HALO.warn + (a.p[2] - 1) * HALO.every + ACTS.halo.max / ACTS.halo.v * 0.75;
     },
     sweep(game, S, a) {
-      const n = S.stage >= 5 ? 4 : S.stage >= 4 ? 3 : 2, d = game.rand() < 0.5 ? 1 : -1;
+      const pw = force(S), n = pw >= 5 ? 4 : pw >= 4 ? 3 : 2, d = game.rand() < 0.5 ? 1 : -1;
       // p: where the first arm points, how fast it turns, when it turns back (0: never), how many.
-      a.p = [game.rand() * TAU, d * (0.62 + 0.07 * S.stage - n * 0.04), S.stage >= 4 ? 3.2 + game.rand() * 1.4 : 0, n];
+      a.p = [game.rand() * TAU, d * (0.62 + 0.07 * pw - n * 0.04), pw >= 4 ? 3.2 + game.rand() * 1.4 : 0, n];
       go(game, S, [2, 1.2, 0, 0, 92]);
       a.T = SWEEP.T;
     },
     judge(game, S, a, p) {
       const all = game.players.filter((q) => q.alive && q.id !== p.id && game.time > (q.id === S.grace[0] ? S.grace[1] : 0));
-      a.p = [p.id]; if (S.stage >= 5 && all.length) a.p.push(all[Math.floor(game.rand() * all.length)].id);
+      a.p = [p.id]; if (force(S) >= 5 && all.length) a.p.push(all[Math.floor(game.rand() * all.length)].id);
       hold(game, S, 0.8, HIGH[S.stage]);
       a.T = JUDGE.follow + JUDGE.lock + 0.9;
     },
     rapture(game, S, a, p) {
-      const n = 3 + (S.stage >= 5 ? 1 : 0), w0 = game.rand() * TAU;
+      const n = 3 + (force(S) >= 5 ? 1 : 0), w0 = game.rand() * TAU;
       for (let i = 0; i < n; i++) { const w = w0 + (i / (n - 1)) * TAU, r = i ? 300 + game.rand() * 160 : 0; const [x, y] = mark(game, p.x + p.vx * 0.5 + Math.cos(w) * r, p.y + p.vy * 0.5 + Math.sin(w) * r); a.s.push([x, y, 0, RAPT.warn]); }
       go(game, S, [5, 1, p.x * 0.4, p.y * 0.4, 260, game.rand() * TAU, HIGH[S.stage]]);
       a.T = RAPT.warn + RAPT.on + 0.7;
     },
     choir(game, S, a) {
-      a.p = [game.rand() * TAU, S.stage >= 5 ? 2 : 1]; a.did = 0;
+      a.p = [game.rand() * TAU, force(S) >= 5 ? 2 : 1]; a.did = 0;
       go(game, S, [0, 1.2, 0, 0, HIGH[S.stage] + 60]);
       a.T = CHOIR.first + (CHOIR.n * a.p[1] - 1) * CHOIR.every + 1;
     },
@@ -14811,6 +14873,23 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
     nova(game, S, a) {
       go(game, S, [2, 1.6, 0, 0, 440]);
       a.T = NOVA.T;
+    },
+    bond(game, S, a, p) { a.p = [p.id]; a.T = BOND.T; hover(game, S, p, 480, 0.9); },
+    mirror(game, S, a, p) {
+      // Three of it round them, one of them real. s: where the false ones are, and whether they are still whole; aims in aim.
+      const w0 = game.rand() * TAU, real = Math.floor(game.rand() * MIRROR.n), at = (i) => { const w = w0 + (i / MIRROR.n) * TAU, r = 560; return [clamp(p.x + Math.cos(w) * r, -1310, 1310), clamp(p.y + Math.sin(w) * r, -1030, 1030), HIGH[S.stage] - 60]; };
+      a.p = [p.id, real];
+      for (let i = 0; i < MIRROR.n; i++) if (i !== real) a.s.push([...at(i), 1, i]);
+      a.aim = new Array(MIRROR.n * 3).fill(0);
+      go(game, S, [0, MIRROR.come, ...at(real)]);
+      a.T = MIRROR.first + (MIRROR.n - 1) * MIRROR.every + 0.9;
+    },
+    swords(game, S, a, p) {
+      const n = 3 + Math.min(4, force(S)), w0 = game.rand() * TAU, cx = p.x + p.vx * 0.5, cy = p.y + p.vy * 0.5;
+      for (let i = 0; i < n; i++) { const w = w0 + (i / n) * TAU, r = i % 2 ? 330 : 215; a.s.push([...mark(game, cx + Math.cos(w) * r, cy + Math.sin(w) * r), SWORDS.first + ((i * 2) % n) * SWORDS.every]); }
+      a.p = [...mark(game, cx, cy).slice(0, 2), SWORDS.first + (n - 1) * SWORDS.every + SWORDS.stand];
+      hold(game, S, 0.8, HIGH[S.stage]);
+      a.T = a.p[2] + SWORDS.run + 0.8;
     },
   };
 
@@ -14849,7 +14928,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
     return best;
   }
   function begin(game, S, k, p) {
-    const a = { id: ++S.n, k, t0: game.time, T: 3, p: [], s: [] };
+    const a = { id: ++S.n, k, t0: game.time, pace: S.pace, T: 3, p: [], s: [] };
     a.hit = new Set();
     S.look = p.id;
     start[k](game, S, a, p);
@@ -14875,13 +14954,14 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
     for (const [q, w] of list) { r -= w; if (r <= 0) { k = q; break; } }
     S.last.push(k); if (S.last.length > (S.stage > 1 ? 3 : 1)) S.last.shift();
     const a = begin(game, S, k, p);
-    let end = a.T;
+    const end = a.T / S.pace;
     // Later on it does two things at once.
-    if (S.stage >= 3 && PAIRS[k] && game.rand() < [0, 0, 0, 0.25, 0.5, 0.8][S.stage]) {
+    if (S.stage >= 3 && PAIRS[k] && game.rand() < [0, 0, 0, 0.25, 0.5, 0.8][S.stage] * B.pairs) {
       const can = PAIRS[k].filter((q) => ACTS[q].from <= S.stage), q = can[Math.floor(game.rand() * can.length)];
       if (q) S.then = { k: q, at: game.time + 0.9 + game.rand() * 0.8 };
     }
-    const calm = [0, 2.9, 2.4, 2, 1.5, 0.9][S.stage];
+    // Down to its last light it hardly stops to breathe.
+    const calm = [0, 2.9, 2.4, 2, 1.5, 0.9][S.stage] * B.wait * (S.hp < TOUGH[S.stage] * 0.35 ? 0.6 : 1);
     S.next = game.time + end + calm * (0.7 + game.rand() * 0.8);
     S.idle = game.time + end;
   }
@@ -14932,7 +15012,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
     },
     swoop(game, S, a, e, was) {
       a.s.forEach((l, i) => {
-        if (i === a.p[0] && was < l[4] - 0.12 && e >= l[4] - 0.12) { const at = S.at; S.mo = [4, a.t0 + l[4], 0.14, at.x, at.y, at.z, l[0], l[1], l[2], l[3], l[5], l[6]]; }
+        if (i === a.p[0] && was < l[4] - 0.12 && e >= l[4] - 0.12) { const at = S.at; S.mo = [4, a.t0 + l[4] / S.pace, 0.14, at.x, at.y, at.z, l[0], l[1], l[2], l[3], l[5], l[6]]; }
         if (was < l[4] && e >= l[4]) game.emit('spdive', { x: l[0], y: l[1], z: l[6], n: i });
         // The second pass of its own body goes from where it came up.
         const d = diver(l, e), b = diver(l, Math.max(l[4], was));
@@ -14945,8 +15025,8 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
           smite(game, p, 'swoop', ACTS.swoop.dmg, vx, vy, 520, 270);
         }
       });
-      if (S.stage === 4 && a.s[1] && was < a.s[1][4] - 0.12 && e >= a.s[1][4] - 0.12) { const l = a.s[1], at = S.at; S.mo = [4, a.t0 + l[4], 0.14, at.x, at.y, at.z, l[0], l[1], l[2], l[3], l[5], l[6]]; }
-      else if (S.stage === 4 && a.s[1] && was < a.s[0][4] + a.s[0][5] && e >= a.s[0][4] + a.s[0][5]) go(game, S, [0, 0.26, a.s[1][0], a.s[1][1], a.s[1][6]]);
+      if (a.s.length === 2 && was < a.s[1][4] - 0.12 && e >= a.s[1][4] - 0.12) { const l = a.s[1], at = S.at; S.mo = [4, a.t0 + l[4] / S.pace, 0.14, at.x, at.y, at.z, l[0], l[1], l[2], l[3], l[5], l[6]]; }
+      else if (a.s.length === 2 && was < a.s[0][4] + a.s[0][5] && e >= a.s[0][4] + a.s[0][5]) go(game, S, [0, 0.26, a.s[1][0], a.s[1][1], a.s[1][6]]);
     },
     gust(game, S, a, e, was) {
       for (const T of GUST_AT) if (was < T && e >= T) {
@@ -14976,7 +15056,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
         const dx = p.x - a.aim[0], dy = p.y - a.aim[1], d = hypot(dx, dy) || 1, st = Math.min(d, 235 * dt);
         if (p.alive) { a.aim[0] += (dx / d) * st; a.aim[1] += (dy / d) * st; a.aim[2] += (p.z + 10 - a.aim[2]) * Math.min(1, dt * 4); }
         a.tick = (a.tick || 0) - dt;
-        if (a.tick <= 0) { a.tick = 0.22; burn(game, a, 'lance', S.at.x, S.at.y, S.at.z, a.aim[0], a.aim[1], a.aim[2], ACTS.lance.r * 0.8, 9, 1); }
+        if (a.tick <= 0) { a.tick = 0.22; burn(game, a, 'lance', S.at.x, S.at.y, S.at.z, a.aim[0], a.aim[1], a.aim[2], ACTS.lance.r * 0.8, 9 * B.dmg, 1); }
       }
     },
     river(game, S, a, e, was, dt) {
@@ -15097,6 +15177,44 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
       }
       game.emit('spnova', { x: q.x, y: q.y, z: q.z });
     },
+    bond(game, S, a, e, was) {
+      const p = game.players[a.p[0]];
+      if (was < BOND.tie && e >= BOND.tie && !spared(game, p)) { a.s.push([p.x, p.y, p.z, BOND.at, 0]); game.emit('spbond', { x: p.x, y: p.y, z: p.z, id: p.id }); }
+      const q = a.s[0];
+      if (!q || q[4]) return;
+      // Something solid between them and that place cuts it.
+      if (e < BOND.at && (!p.alive || !game.clear3(q[0], q[1], q[2] + 40, p.x, p.y, p.z + 40))) { q[4] = 1; game.emit('spsnap', { x: p.x, y: p.y, z: p.z + 40, id: p.id }); a.T = Math.min(a.T, e + 0.4); }
+      else if (was < BOND.at && e >= BOND.at) strike(game, a, 'bond', q[0], q[1], q[2], ACTS.bond.r, ACTS.bond.dmg, 260);
+    },
+    mirror(game, S, a, e, was) {
+      const p = game.players[a.p[0]];
+      for (let i = 0; i < MIRROR.n; i++) {
+        const fire = MIRROR.first + i * MIRROR.every, lock = fire - MIRROR.lock, false_ = i === a.p[1] ? null : a.s.find((q) => q[4] === i);
+        if (false_ && !false_[3]) continue;
+        if (was < lock && e >= lock) { a.aim[i * 3] = p.x + p.vx * 0.2; a.aim[i * 3 + 1] = p.y + p.vy * 0.2; a.aim[i * 3 + 2] = p.z + 34; game.emit('splock', { x: p.x, y: p.y, z: p.z }); }
+        if (was < fire && e >= fire) {
+          const c = false_ ? { x: false_[0], y: false_[1], z: false_[2] } : S.at, to = burn(game, { hit: new Set() }, 'mirror', c.x, c.y, c.z, a.aim[i * 3], a.aim[i * 3 + 1], a.aim[i * 3 + 2], ACTS.mirror.r, ACTS.mirror.dmg);
+          game.emit('splance', { x: c.x, y: c.y, z: c.z, x2: to[0], y2: to[1], z2: to[2], n: i + 1 });
+        }
+      }
+    },
+    swords(game, S, a, e, was) {
+      const [cx, cy, back] = a.p, D = ACTS.swords;
+      for (const q of a.s) if (was < q[3] && e >= q[3]) strike(game, a, 'swords', q[0], q[1], q[2], D.r, D.dmg);
+      if (was < back && e >= back) game.emit('spswords', { x: cx, y: cy, z: 40 });
+      if (e < back || was > back + SWORDS.run) return;
+      const u0 = swordRun(a, was), u1 = swordRun(a, e);
+      for (const q of a.s) {
+        const dx = cx - q[0], dy = cy - q[1], l = hypot(dx, dy) || 1;
+        for (const p of game.players) {
+          if (!p.alive || a.hit.has(p.id)) continue;
+          const s = ((p.x - q[0]) * dx + (p.y - q[1]) * dy) / l, off = (-(p.x - q[0]) * dy + (p.y - q[1]) * dx) / l;
+          if (s < u0 * l - 20 || s > u1 * l + 20 || Math.abs(off) > D.half || p.z > q[2] + 80 || p.z < q[2] - 60) continue;
+          a.hit.add(p.id);
+          smite(game, p, 'swords', D.dmg * 0.8, dx, dy, 260, 170);
+        }
+      }
+    },
   };
 
   // How hard the gust blows on p now (0: not at all): less far away, and not behind something as tall as they are.
@@ -15112,10 +15230,13 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
     const S = this.spirit;
     if (!S || !S.acts.length || !p.alive || (p.id === S.grace[0] && this.time < S.grace[1])) return;
     for (const a of S.acts) {
-      const e = this.time - a.t0;
-      if (a.k === 'gust') {
+      const e = since(a, this.time);
+      if (a.k === 'bond' && a.p[0] === p.id && a.s[0] && !a.s[0][4] && e < BOND.at) {
+        const dx = a.s[0][0] - p.x, dy = a.s[0][1] - p.y, d = hypot(dx, dy), k = clamp((d - BOND.slack) * 0.9, 0, BOND.pull) * dt;
+        if (k > 0) { p.x += (dx / d) * k; p.y += (dy / d) * k; }
+      } else if (a.k === 'gust') {
         for (const T of GUST_AT) if (e > T && e < T + GUST_ON) {
-          const k = gustOn(this, a, p) * Math.sin(((e - T) / GUST_ON) * Math.PI) * (p.low > 0.5 ? 0.45 : 1) * ACTS.gust.push * dt * 1.5;
+          const k = gustOn(this, a, p) * Math.sin(((e - T) / GUST_ON) * Math.PI) * (p.low > 0.5 ? 0.45 : 1) * ACTS.gust.push * dt * 1.5 * (a.pace || 1);
           p.x += Math.cos(a.p[0]) * k; p.y += Math.sin(a.p[0]) * k;
         }
       } else if (a.k === 'rapture' && e > RAPT.warn && e < RAPT.warn + RAPT.on) {
@@ -15153,7 +15274,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
     if (!this.spiritOn()) return;
     const S = this.spirit || init(this), t = this.time, was = t - dt;
     S.heat = heatAt(t);
-    if (was < DAWN && t >= DAWN) this.emit('spdawn', { x: 0, y: 0, z: 500 });
+    if (was < B.start - 10 && t >= B.start - 10) this.emit('spdawn', { x: 0, y: 0, z: 500 });
     const st = stageAt(t);
     if (st > S.stage) {
       const first = S.stage === 0;
@@ -15174,7 +15295,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
       if (e < g.T) continue;
       for (const p of this.players) {
         if (!p.alive || p.hp >= 100 || hypot(p.x - g.x, p.y - g.y) > 40 || Math.abs(p.z - g.z) > 70) continue;
-        p.hp = Math.min(100, p.hp + 30);
+        p.hp = Math.min(100, p.hp + B.heal);
         this.emit('spheal', { x: g.x, y: g.y, z: g.z, id: p.id });
         S.gifts.splice(i, 1);
         break;
@@ -15185,8 +15306,8 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
     for (let i = S.acts.length - 1; i >= 0; i--) {
       const a = S.acts[i];
       if (!a) continue;
-      run[a.k](this, S, a, t - a.t0, was - a.t0, dt);
-      if (t - a.t0 > a.T && S.acts.includes(a)) S.acts.splice(S.acts.indexOf(a), 1);
+      run[a.k](this, S, a, since(a, t), since(a, was), dt * S.pace);
+      if (since(a, t) > a.T && S.acts.includes(a)) S.acts.splice(S.acts.indexOf(a), 1);
     }
     place(S, t, S.at); handOver(S, t); // where it is now that they have moved it: a guest is told the same
     if (S.quiet) return; // (tests: nothing of its own accord)
@@ -15218,7 +15339,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
     if (!s || !this.spiritOn()) return;
     const S = this.spirit || init(this), had = new Map(S.acts.map((a) => [a.id, a]));
     [S.stage, S.hp, S.gone, S.since, S.look, S.mo] = s;
-    S.acts = s[6].map((q) => { const a = had.get(q[0]) || { id: q[0], hit: new Set() }; a.k = q[1]; a.t0 = q[2]; a.T = q[3]; a.p = q[4]; a.s = q[5]; a.aim = q[6] || null; return a; });
+    S.acts = s[6].map((q) => { const a = had.get(q[0]) || { id: q[0], hit: new Set() }; a.k = q[1]; a.pace = S.pace; a.t0 = q[2]; a.T = q[3]; a.p = q[4]; a.s = q[5]; a.aim = q[6] || null; return a; });
     const flying = new Map(S.motes.map((m) => [m.id, m]));
     S.motes = s[7].map((q) => Object.assign(flying.get(q[0]) || { id: q[0] }, { x: q[1], y: q[2], z: q[3], vx: q[4], vy: q[5], vz: q[6] }));
     S.gifts = s[8].map((q) => ({ id: q[0], x: q[1], y: q[2], z: q[3], t0: q[4], z0: q[5], T: q[6] }));
@@ -15250,7 +15371,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
         // Seen it coming, or not: rolled once for each thing it does.
         if (!known.has(a.id)) { if (known.size > 20) known.clear(); known.set(a.id, this.rand() < 0.35 + 0.6 * this.skill.aware); }
         if (!known.get(a.id)) continue;
-        const e = game.time - a.t0, left = (T) => T - e;
+        const e = since(a, game.time), left = (T) => T - e;
         if (a.k === 'feathers' || a.k === 'pillars' || a.k === 'judge') { for (const q of a.s) if (left(q[3]) > -0.05 && left(q[3]) < 1) away(q[0], q[1], ACTS[a.k].r + 60, 1.8); }
         if (a.k === 'judge' && e < JUDGE.follow && a.p.includes(me.id)) { px += Math.cos(me.id + a.id); py += Math.sin(me.id + a.id); }
         if (a.k === 'swoop') for (const l of a.s) if (left(l[4]) < 1 && left(l[4] + l[5]) > 0) off(l[0], l[1], Math.atan2(l[3] - l[1], l[2] - l[0]), 150, 1.8);
@@ -15266,6 +15387,12 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
         if (a.k === 'sweep' && e > SWEEP.warn - 0.2) {
           const d = hypot(me.x, me.y), w = Math.atan2(me.y, me.x), v = armTurn(a, e + 0.02) - armTurn(a, e);
           if (d < ACTS.sweep.len && me.z < 34) for (let i = 0; i < a.p[3]; i++) { const o = RH.wrapAngle(w - armTurn(a, e) - (i / a.p[3]) * TAU) * Math.sign(v || 1); if (o > 0 && o < 0.06 + Math.abs(v) * 50 * 0.26) hop(); }
+        }
+        if (a.k === 'bond' && a.p[0] === me.id && a.s[0] && !a.s[0][4] && e < BOND.at) away(a.s[0][0], a.s[0][1], ACTS.bond.r + 90, 2.4);
+        if (a.k === 'mirror') for (let i = 0; i < MIRROR.n; i++) { const T = left(MIRROR.first + i * MIRROR.every); if (T > 0 && T < MIRROR.lock) away(a.aim[i * 3], a.aim[i * 3 + 1], 110, 2); }
+        if (a.k === 'swords') {
+          for (const q of a.s) if (left(q[3]) > 0 && left(q[3]) < 1) away(q[0], q[1], ACTS.swords.r + 50, 1.8);
+          if (left(a.p[2]) < 0.9 && left(a.p[2] + SWORDS.run) > 0) for (const q of a.s) { const w = Math.atan2(a.p[1] - q[1], a.p[0] - q[0]), s = (me.x - q[0]) * Math.cos(w) + (me.y - q[1]) * Math.sin(w); if (s > 0 && s < 340) off(q[0], q[1], w, 70, 1.6); }
         }
         if (a.k === 'veil') {
           const c = Math.cos(a.p[0]), s = Math.sin(a.p[0]), d = me.x * c + me.y * s - veilAt(a, game.time), q = -me.x * s + me.y * c;
@@ -15375,6 +15502,15 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
     wallring: { n: 'The falling walls', dmg: 11, push: 90, lift: 190 },
     eclipse: { n: 'The eclipse', dmg: 14, push: 60, lift: 200 },
     storm: { n: 'The storm wall', dmg: 6, push: 0, lift: 0, high: 90 },
+    // the spirit
+    quill: { n: 'Feather of light', dmg: 17, push: 130, lift: 90, high: 110 },
+    toll: { n: 'Ring of light', dmg: 14, push: 220, lift: 200 },
+    glare: { n: 'Burning light', dmg: 6, push: 0, lift: 0, high: 60 },
+    curtain: { n: 'Wall of light', dmg: 7, push: 60, lift: 0, high: 130 },
+    spoke: { n: 'The turning wheel', dmg: 22, push: 240, lift: 170, high: 100 },
+    call: { n: 'The call', dmg: 0 },
+    burst: { n: 'The call', dmg: 32, push: 420, lift: 300, high: 150 },
+    sunfall: { n: 'Falling sun', dmg: 27, push: 380, lift: 240, high: 140 },
   };
   const KEYS = Object.keys(KINDS);
   // The deaths, by whose they are (the death screen and the kill feed: src/hud.js). The game knows them as x + kind.
@@ -15383,6 +15519,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
     const id = 'x' + k, n = KINDS[k].n, i = KEYS.indexOf(k);
     if (RH.HAZARD_NAMES) RH.HAZARD_NAMES[id] = n;
     if (FERRY.includes(k)) { if (RH.TIDE_NAMES) RH.TIDE_NAMES[id] = 'The sea'; }
+    else if (i >= KEYS.indexOf('quill')) { if (RH.SPIRIT_NAMES) RH.SPIRIT_NAMES[id] = 'The spirit'; }
     else if (i >= KEYS.indexOf('slamring')) { if (RH.GRAVITY_NAMES) RH.GRAVITY_NAMES[id] = 'Gravity'; }
     else if (i >= KEYS.indexOf('after') && i < KEYS.indexOf('cargo')) { if (RH.LEADER_NAMES) RH.LEADER_NAMES[id] = n; }
   }
@@ -15397,6 +15534,8 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
     depth: ['Depth charges', 'away from the marks'], twins: ['Two whirlpools', 'keep to the edges'], sink: ['She breaks up', 'jump or dive'],
     stars: ['Starfall', 'watch the floor'], blackstar: ['Black star', 'run from the middle'], walk: ['Lightning', 'keep moving'], threads: ['Crossed threads', 'stand between the lines'], eclipse: ['Eclipse', 'jump the closing rings'],
     wall: ['Storm wall', 'through the gaps'], twinstars: ['Twin stars', 'keep off the middle'],
+    quills: ['Feather rain', 'watch the floor'], beams: ['Hunting light', 'keep moving'], curtain: ['Wall of light', 'through the gaps'], bells: ['Three bells', 'jump the rings'], spokes: ['Crossed light', 'stand between the lines'],
+    call: ['The call', 'run, it ends with a blast'], columns: ['Marching light', 'step out of the line'], suns: ['The suns fall', 'watch the floor'], dawns: ['Closing dawn', 'jump the closing rings'],
   };
 
   const r1 = (v) => Math.round(v * 10) / 10, r3 = (v) => Math.round(v * 1000) / 1000;
@@ -15405,13 +15544,14 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   // Whose match this is, or '' (another level, no boss, or no map with one).
   P.xBoss = function () {
     if (this.boss !== 'extreme') return '';
+    if (this.spiritOn && this.spiritOn()) return 'spirit';
     if (this.gravOn && this.gravOn()) return 'gravity';
     if (this.tideOn && this.tideOn()) return 'tide';
     if (this.leaderOn && this.leaderOn()) return 'leader';
     return this.hazardsOn && this.hazardsOn() ? 'hazards' : '';
   };
-  const wave = (g, b) => (b === 'gravity' ? RH.gravity.stage(g.time) : b === 'tide' ? RH.tide.stage(g.time) : b === 'leader' ? (g.leader ? g.leader.stage : 0) : g.hz ? g.hz.stage : 0);
-  const heatOf = (g, b) => (b === 'gravity' ? RH.gravity.heat(g.time) : b === 'tide' ? RH.tide.heat(g.time) : b === 'leader' ? RH.leaderHeat(g.time, g.boss) : RH.hazardHeat(g.time, g.boss));
+  const wave = (g, b) => (b === 'spirit' ? (g.spirit ? g.spirit.stage : 0) : b === 'gravity' ? RH.gravity.stage(g.time) : b === 'tide' ? RH.tide.stage(g.time) : b === 'leader' ? (g.leader ? g.leader.stage : 0) : g.hz ? g.hz.stage : 0);
+  const heatOf = (g, b) => (b === 'spirit' ? RH.spirit.heat(g.time) : b === 'gravity' ? RH.gravity.heat(g.time) : b === 'tide' ? RH.tide.heat(g.time) : b === 'leader' ? RH.leaderHeat(g.time, g.boss) : RH.hazardHeat(g.time, g.boss));
 
   // The slots everything lies in: 0 or an entity. A guest gets the same list from the host.
   const fresh = () => ({ slots: new Array(SLOTS).fill(0), id: 1, jobs: [], wave: 0, next: 0, last: null, mem: [], camp: [], rng: null, count: 0 });
@@ -15449,6 +15589,8 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   const feet = (g, p) => (g.plumb && p.inv ? g.plumb.ceil - p.z : p.z);
   P.xHit = function (p, o, K, dx, dy, k) {
     const id = 'x' + o.kind, dmg = Math.max(1, Math.round(K.dmg * k));
+    // Whoever wears the spirit's halo is left alone by all of it.
+    if (this.spirit && p.id === this.spirit.grace[0] && this.time < this.spirit.grace[1]) return false;
     if (this.shielded && this.shielded(p)) { const v = this.vehicles[p.veh]; if (v) this.damageVehicle(v, dmg * 8, -1, id, o.type === 'patch'); return true; }
     const ok = this.hazardHit(p, dmg, id, dx || 0.01, dy, K.push * k, p.inv ? 0 : K.lift * k);
     if (ok && p.alive && p.inv && K.lift) { p.vz = Math.min(p.vz, -K.lift * k); p.ground = false; }
@@ -15674,6 +15816,27 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
       { k: 'wall', w: 4, go(h, w) { h.front('storm', w, 5, 66, 185, 330, 100, 6.5); } },
       { k: 'twinstars', w: 4, go(h, w) { hole(h, w, 300, 170); hole(h, { x: -w.x, y: -w.y, z: w.z, inv: w.inv }, 300, 170); } },
     ],
+    spirit: [
+      { k: 'quills', w: 1, first: true, go(h) { h.rain('quill', 5, 0, 2.6, 0, 230, 58, 1.15); } },
+      { k: 'cage', w: 1, go(h, w) { h.cage('quill', w, 9, 165, 48, 84); } },
+      { k: 'beams', w: 2, first: true, go(h, w) { h.trail('quill', w, 9, 0.42, 0.95, 66, (o) => { if (h.rand() < 0.4) h.patch('glare', o.x, o.y, w, 1.1, 3.5, 60); }); } },
+      { k: 'curtain', w: 2, go(h, w) { h.front('curtain', w, 5, 78, 215, 360, 105, 7); } },
+      { k: 'bells', w: 3, first: true, go(h, w) {
+        const a = h.rand() * TAU;
+        for (let i = 0; i < 3; i++) { const q = a + (i / 3) * TAU, x = w.x + Math.cos(q) * 420, y = w.y + Math.sin(q) * 420; h.ring('toll', x, y, 0, 0, 1 + i * 0.85, 430, 900, 40); }
+      } },
+      { k: 'spokes', w: 3, go(h, w) { h.grid('spoke', w, 3, 250, 34, 1700, 1.5, 1700); } },
+      { k: 'call', w: 4, first: true, go(h, w) {
+        const a = h.rand() * TAU, x = w.x + Math.cos(a) * 180, y = w.y + Math.sin(a) * 180;
+        if (h.well('call', x, y, w, 0.7, 3.2, 480, 205)) h.blast('burst', x, y, w, 3.9, 160, 2.2);
+      } },
+      { k: 'columns', w: 4, go(h, w) {
+        const v = RH.hypot(w.vx, w.vy), a = v > 60 ? Math.atan2(w.vy, w.vx) : h.rand() * TAU, ux = Math.cos(a), uy = Math.sin(a);
+        for (let k = -1; k <= 1; k++) for (let i = 0; i < 7; i++) { const s = (i - 2) * 125, q = k * 210; h.blast('quill', w.x + ux * s - uy * q, w.y + uy * s + ux * q, w, 1.1 + i * 0.2 + Math.abs(k) * 0.35, 58); }
+      } },
+      { k: 'suns', w: 5, first: true, go(h) { h.rain('sunfall', 5, 0, 4, 20, 330, 98, 1.35, (o, p) => { if (h.rand() < 0.4) h.patch('glare', o.x, o.y, p, 1.4, 5, 82); }); } },
+      { k: 'dawns', w: 5, go(h) { for (let i = 0; i < 3; i++) h.ring('toll', 0, 0, 0, 0, 1 + i * 1.4, -400, 1650, 90); } },
+    ],
   };
   // A whirlpool where there is water enough; a waterspout when it closes.
   function whirl(h, w, off, r) {
@@ -15740,10 +15903,21 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
       gravturn(h) { h.later(1.6, () => h.rain('bolt', 3, 0, 1.2, 0, 170, 56, 0.95)); },
       looseland(h, e) { h.ring('wallring', e.x, e.y, e.z, e.up, 0.05, 330, 260, 30); },
     },
+    spirit: {
+      // The hand rings the floor, a lance and a judgement leave it burning, and it does not fly apart quietly.
+      spstrike(h, e) {
+        if (e.k === 'hand') h.ring('toll', e.x, e.y, e.z, 0, 0.25, 430, 900, 160);
+        else if (e.k === 'judge' || (e.k === 'swords' && h.rand() < 0.35)) h.patch('glare', e.x, e.y, flat, 0.4, 5, e.k === 'judge' ? 95 : 60);
+        else if (e.k === 'bond') h.ring('toll', e.x, e.y, e.z, 0, 0.2, 430, 620, 190);
+      },
+      splance(h, e) { if (e.z2 < 130 && (!e.n || h.rand() < 0.3)) h.patch('glare', e.x2, e.y2, { z: Math.max(0, e.z2 - 20), inv: 0 }, 0.4, 4.5, 72); },
+      spscatter(h, e) { h.ring('toll', e.x, e.y, 0, 0, 0.8, 430, 1000, 60); },
+      spstage(h, e) { if (e.stage > 1) for (let i = 0; i < 2; i++) h.ring('toll', 0, 0, 0, 0, 1.2 + i, 460, 1700, 60); },
+    },
   };
 
   // How long between two moves at first, with one opponent.
-  const PACE = { hazards: 7, leader: 7.5, tide: 7.5, gravity: 7.5 };
+  const PACE = { hazards: 7, leader: 7.5, tide: 7.5, gravity: 7.5, spirit: 8.5 };
 
   P.stepExtreme = function (dt) {
     const b = this.xBoss();
@@ -15767,7 +15941,8 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
       const alive = this.players.filter((p) => p.alive && !(p.flyT > 0) && p.lift !== 1);
       let load = 0;
       for (const o of X.slots) if (o && o.type !== 'patch') load++;
-      if (!alive.length || load > 34) X.next = t + 0.6;
+      // (The spirit has flown apart: nobody is there to do it.)
+      if (!alive.length || load > 34 || (b === 'spirit' && t < this.spirit.gone)) X.next = t + 0.6;
       else {
         this.xMove(h, b, w, this.xPick(alive));
         X.next = t + PACE[b] * (1 - 0.42 * heat) * h.rnd(0.85, 1.2) / (0.7 + 0.15 * alive.length);
@@ -65598,6 +65773,9 @@ void main() {
   // 'fire' an explosion, 'dust', 'steam', 'glass', 'water', 'spark'.
   const SKIN = {
     splinter: { c: 0xffa040, fall: 'slate', h: 3, s: 0.3, boom: 'dust' }, slates: { c: 0xff8a30, fall: 'slate', h: 11, s: 0.85, boom: 'dust' }, shudder: { c: 0xffb060 }, scald: { c: 0xdfeee8, patch: 'steam' }, steam: { c: 0xf0f4f0, patch: 'steam', high: 2.6 },
+    // (deep colours: they lie on white cloud)
+    quill: { c: 0xf08a10, fall: 'quill', trail: 0xffc040, h: 12, s: 1.1, boom: 'spark' }, toll: { c: 0xf59a18 }, glare: { c: 0xf07810, patch: 'light' }, curtain: { c: 0xf59a20, patch: 'light', high: 2.6 }, spoke: { c: 0xf08a10 },
+    call: { c: 0xd86a08, well: 'call' }, burst: { c: 0xe06008, boom: 'spark' }, sunfall: { c: 0xe86a08, fall: 'sun', trail: 0xffa020, h: 20, s: 1.5, boom: 'fire' },
     wreckage: { c: 0xff5a20, boom: 'fire' }, fire: { c: 0xff7a20, patch: 'fire' }, ghost: { c: 0x8fe8d8, run: 'train' }, crateload: { c: 0xffc070 }, slag: { c: 0xff5010, patch: 'slag' }, load: { c: 0xffb020, fall: 'crate', h: 13, s: 2.1, boom: 'dust' },
     magnet: { c: 0xffd040, well: 'magnet' }, keg: { c: 0xff5a20, boom: 'fire' }, furnace: { c: 0xff6a18 }, boiler: { c: 0xffd8a0, boom: 'steam' },
     after: { c: 0xffb060 }, shard: { c: 0xffc040, fall: 'medal', h: 12, s: 1.1, boom: 'spark' }, echo: { c: 0xffd8a0 }, trace: { c: 0xff4020, fall: 'shell', h: 60, s: 0.8, boom: 'fire' }, barrage: { c: 0xff3a18, fall: 'shell', h: 80, s: 1.3, boom: 'fire' }, blaze: { c: 0xff6a18, patch: 'fire' }, burn: { c: 0xff3010, patch: 'slag' },
@@ -65652,7 +65830,9 @@ void main() {
   // The standing part of a ring, a wall or a low flame: brightest at the foot.
   const WALL_V = 'varying float y; varying float u; void main() { y = position.y + 0.5; u = uv.x; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
   const WALL_F = 'varying float y; varying float u; uniform vec3 c; uniform float a, time; void main() { float f = pow(1.0 - y, 1.6) * (0.75 + 0.25 * sin(u * 180.0 + time * 9.0)); gl_FragColor = vec4(c * f * a, 1.0); }';
-  const MODE = { fire: 1, slag: 1, steam: 1, live: 5 };
+  // On white cloud light alone cannot be seen: there the marks cover what is under them.
+  const cover = (fs) => fs.replace('gl_FragColor = vec4(col * o * a, 1.0);', 'float A = clamp(o * a, 0.0, 1.0); gl_FragColor = vec4(col * A, A);').replace('gl_FragColor = vec4(c * f * a, 1.0);', 'float A = clamp(f * a, 0.0, 1.0); gl_FragColor = vec4(c * A, A);');
+  const MODE = { fire: 1, light: 1, slag: 1, steam: 1, live: 5 };
 
   class ExtremeView {
     constructor(view) {
@@ -65663,19 +65843,23 @@ void main() {
       this.geo = {
         flat: new T.PlaneGeometry(1, 1), hoop: new T.CylinderGeometry(1, 1, 1, 96, 1, true), wall: new T.PlaneGeometry(1, 1), ball: new T.SphereGeometry(1, 24, 16),
         slate: new T.BoxGeometry(1, 0.08, 0.7), crate: new T.BoxGeometry(1, 0.9, 1), medal: new T.CylinderGeometry(0.5, 0.5, 0.12, 10), shell: new T.ConeGeometry(0.28, 1.5, 10).rotateX(Math.PI), plate: new T.BoxGeometry(1.3, 0.12, 0.8), rock: new T.DodecahedronGeometry(0.55, 0),
-        lamp: new T.CylinderGeometry(0.16, 0.5, 0.5, 12, 1, true), keg: new T.CylinderGeometry(0.38, 0.38, 1, 12).rotateZ(Math.PI / 2), star: new T.OctahedronGeometry(0.6, 0),
+        lamp: new T.CylinderGeometry(0.16, 0.5, 0.5, 12, 1, true), keg: new T.CylinderGeometry(0.38, 0.38, 1, 12).rotateZ(Math.PI / 2), star: new T.OctahedronGeometry(0.6, 0), sun: new T.SphereGeometry(0.6, 20, 14), quill: new T.ConeGeometry(0.16, 1.7, 5).rotateX(Math.PI),
         boiler: new T.CylinderGeometry(0.72, 0.72, 4.4, 16).rotateZ(Math.PI / 2), cab: new T.BoxGeometry(1.7, 2.4, 1.9), stack: new T.CylinderGeometry(0.3, 0.2, 0.9, 12), bed: new T.BoxGeometry(6.6, 0.35, 1.7),
       };
       const solid = (color, o) => new T.MeshStandardMaterial(Object.assign({ color, roughness: 0.85, metalness: 0.05 }, o));
       this.mat = { slate: solid(0x3c4148), crate: solid(0x7a5532), medal: solid(0xd8a838, { metalness: 0.8, roughness: 0.35, emissive: 0x402800 }), shell: solid(0x2c2e2a, { metalness: 0.5 }), plate: solid(0x5a5f4a, { metalness: 0.5, roughness: 0.6 }), rock: solid(0x8a8074, { flatShading: true }),
-        lamp: solid(0xffe0a0, { emissive: 0xffc060, emissiveIntensity: 1.6, side: T.DoubleSide }), keg: solid(0x4a4e52, { metalness: 0.6, roughness: 0.5 }), star: new T.MeshBasicMaterial({ color: 0xf0e4ff }), meteor: solid(0x3a2018, { emissive: 0xff5010, emissiveIntensity: 1.4, flatShading: true }),
+        lamp: solid(0xffe0a0, { emissive: 0xffc060, emissiveIntensity: 1.6, side: T.DoubleSide }), keg: solid(0x4a4e52, { metalness: 0.6, roughness: 0.5 }), star: new T.MeshBasicMaterial({ color: 0xf0e4ff }), sun: new T.ShaderMaterial({ vertexShader: 'varying vec3 n; varying vec3 p; void main() { vec4 q = modelViewMatrix * vec4(position, 1.0); n = normalMatrix * normal; p = q.xyz; gl_Position = projectionMatrix * q; }', fragmentShader: 'varying vec3 n; varying vec3 p; void main() { float f = clamp(-dot(normalize(n), normalize(p)), 0.0, 1.0); gl_FragColor = vec4(mix(vec3(1.0, 0.3, 0.02), mix(vec3(1.0, 0.68, 0.14), vec3(1.0, 0.97, 0.82), smoothstep(0.55, 1.0, f)), smoothstep(0.0, 0.6, f)), 1.0); }' }), quill: new T.MeshBasicMaterial({ color: 0xffe9a8 }), meteor: solid(0x3a2018, { emissive: 0xff5010, emissiveIntensity: 1.4, flatShading: true }),
         black: new T.MeshBasicMaterial({ color: 0x050308 }), ghost: new T.MeshBasicMaterial({ color: 0x7fe0d0, transparent: true, opacity: 0.34, blending: T.AdditiveBlending, depthWrite: false }) };
       // One set of pieces for every slot, made when first needed.
       this.slots = new Array(X.SLOTS).fill(null);
       this.t = 0; this.budget = 0;
     }
     // additive: what is drawn with the shader above.
-    shade(vs, fs, uniforms) { return new this.T.ShaderMaterial({ uniforms, vertexShader: vs, fragmentShader: fs, transparent: true, depthWrite: false, side: this.T.DoubleSide, blending: this.T.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }); }
+    shade(vs, fs, uniforms) {
+      const T = this.T;
+      if (this.view.arena.theme === 'nimbus') return new T.ShaderMaterial({ uniforms, vertexShader: vs, fragmentShader: cover(fs), transparent: true, depthWrite: false, fog: false, side: T.DoubleSide, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+      return new this.T.ShaderMaterial({ uniforms, vertexShader: vs, fragmentShader: fs, transparent: true, depthWrite: false, side: this.T.DoubleSide, blending: this.T.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+    }
     slot(i) {
       let s = this.slots[i];
       if (s) return s;
@@ -65734,7 +65918,7 @@ void main() {
     on(o, fn) { const fx = this.view.fx; fx.over = o.up ? o.z * this.M : 0; fn(o.up ? 0 : o.z * this.M); fx.over = 0; }
 
     blast(s, o, K, t) {
-      const M = this.M, r = o.a * M, from = o.t - o.T, k = clamp((t - from) / o.T, 0, 1), left = o.t - t, near = (o.kind === 'load' || o.kind === 'crush' || o.kind === 'nova' || o.kind === 'spout') && o.T > 1.8;
+      const M = this.M, r = o.a * M, from = o.t - o.T, k = clamp((t - from) / o.T, 0, 1), left = o.t - t, near = (o.kind === 'load' || o.kind === 'crush' || o.kind === 'nova' || o.kind === 'burst' || o.kind === 'spout') && o.T > 1.8;
       if (t < from || left <= 0) { s.g.visible = false; return; }
       s.fu.mode.value = 0; s.fu.k.value = k; s.fu.a.value = Math.min(1, (t - from) * 6) * (near ? 0.9 : 0.8); s.fu.size.value.set(r, r); s.flat.scale.set(r * 2, r * 2, 1);
       if (s.sea) this.rim(s, r, 0.45, 0.5 + 0.7 * k);
@@ -65745,10 +65929,10 @@ void main() {
       const q = left / fly, b = s.body;
       b.visible = true;
       b.scale.setScalar(K.s); b.position.set(K.h > 30 ? q * K.h * 0.25 : 0, K.s * 0.4 + K.h * q * (0.35 + 0.65 * q), 0);
-      if (K.fall === 'shell') b.rotation.set(0, 0, -0.24); else b.rotation.set(t * 5 + o.id, t * 3.1, t * 2.3);
-      if ((K.fall === 'meteor' || K.fall === 'shell' || K.fall === 'star') && this.puff(1.5)) this.on(o, (y) => {
+      if (K.fall === 'quill') b.rotation.set(0, t * 6 + o.id, 0); else if (K.fall === 'shell') b.rotation.set(0, 0, -0.24); else b.rotation.set(t * 5 + o.id, t * 3.1, t * 2.3);
+      if ((K.fall === 'meteor' || K.fall === 'shell' || K.fall === 'star' || K.fall === 'sun' || K.fall === 'quill') && this.puff(1.5)) this.on(o, (y) => {
         const fx = this.view.fx, x = o.x * M + b.position.x, h = y + b.position.y;
-        fx.glows.add(x, h, o.y * M, rnd(-0.4, 0.4), rnd(0, 2), rnd(-0.4, 0.4), { color: K.fall === 'star' ? 0xd0b0ff : 0xff7a20, size: K.s * (K.fall === 'meteor' ? 1.1 : 0.45), end: 0.05, life: 0.4 });
+        fx.glows.add(x, h, o.y * M, rnd(-0.4, 0.4), rnd(0, 2), rnd(-0.4, 0.4), { color: K.trail || (K.fall === 'star' ? 0xd0b0ff : 0xff7a20), size: K.s * (K.fall === 'meteor' ? 1.1 : 0.45), end: 0.05, life: 0.4 });
         if (K.fall === 'meteor') fx.smoke.add(x, h + 0.6, o.y * M, 0, 1, 0, { color: 0x2a2220, size: 1.1, end: 3, life: 1, alpha: 0.5 });
       });
     }
@@ -65780,7 +65964,7 @@ void main() {
       const a = (e < 0 ? 0.35 + 0.25 * Math.sin(this.t * 22) : 1) * clamp(left / 0.7, 0, 1);
       s.fu.mode.value = e < 0 ? 0 : MODE[K.patch]; s.fu.k.value = 0; s.fu.size.value.set(r, r); s.fu.a.value = a * (K.patch === 'steam' ? 0.4 : wet && lv - o.z < -1 ? 0.25 : 1); s.flat.scale.set(r * 2, r * 2, 1);
       if (e < 0) return;
-      if (K.high || K.patch === 'fire') { s.hoop.visible = true; const h = K.high || 0.55 + 0.12 * Math.sin(this.t * 11 + o.id); s.hoop.scale.set(r * 0.94, h, r * 0.94); s.hoop.position.y = h / 2; s.wu.a.value = a * (K.patch === 'steam' ? 0.3 : 0.5); }
+      if (K.high || K.patch === 'fire' || K.patch === 'light') { s.hoop.visible = true; const h = K.high || 0.55 + 0.12 * Math.sin(this.t * 11 + o.id); s.hoop.scale.set(r * 0.94, h, r * 0.94); s.hoop.position.y = h / 2; s.wu.a.value = a * (K.patch === 'steam' ? 0.3 : 0.5); }
       const big = Math.min(4, 1 + (r / 2 | 0));
       if (!this.puff(big * 1.2)) return;
       this.on(Object.assign({}, o, { z }), (y) => {
@@ -65789,6 +65973,7 @@ void main() {
           const q = Math.random() * TAU, d = Math.sqrt(Math.random()) * r * 0.9, x = at[0] * M + Math.cos(q) * d, w = at[1] * M + Math.sin(q) * d;
           if (K.patch === 'fire') { fx.glows.add(x, y + 0.1, w, rnd(-0.3, 0.3), rnd(1, 2.6), rnd(-0.3, 0.3), { color: Math.random() < 0.5 ? 0xff7a20 : 0xffb040, size: 0.35 + r * 0.06, end: 0.04, life: rnd(0.35, 0.7) }); if (i === 0 && Math.random() < 0.3) fx.smoke.add(x, y + 0.9, w, 0, rnd(1, 2), 0, { color: 0x241e1a, size: 0.5, end: 1.8, life: 1.4, alpha: 0.35 }); }
           else if (K.patch === 'steam') fx.smoke.add(x, y + 0.2, w, rnd(-0.3, 0.3), rnd(0.8, 2.2), rnd(-0.3, 0.3), { color: 0xe8ecea, size: 0.5, end: 1.7, life: rnd(0.6, 1.1), alpha: 0.42 });
+          else if (K.patch === 'light') { fx.glows.add(x, y + 0.1, w, rnd(-0.2, 0.2), rnd(0.8, 2.4), rnd(-0.2, 0.2), { color: Math.random() < 0.5 ? 0xffc040 : 0xff8a20, size: 0.3, end: 0.03, life: rnd(0.4, 0.8) }); if (o.kind === 'curtain') fx.glows.add(x, y + 1.4, w, 0, rnd(0.5, 1.5), 0, { color: 0xffb030, size: 0.4, end: 0.04, life: 0.6 }); }
           else if (K.patch === 'slag') fx.glows.add(x, y + 0.05, w, rnd(-0.2, 0.2), rnd(0.3, 1.2), rnd(-0.2, 0.2), { color: 0xff6a20, size: 0.12, end: 0.02, life: 0.6 });
           else if (Math.random() < 0.6) fx.sparks.add(x, y + 0.1, w, rnd(-2, 2), rnd(1, 4), rnd(-2, 2), { color: K.c, life: 0.35, len: 0.03 });
         }
@@ -65806,7 +65991,7 @@ void main() {
         const fx = this.view.fx;
         for (let i = 0; i < 3; i++) {
           const q = Math.random() * TAU, d = r * rnd(0.35, 0.95), v = 3 + r * 0.35, x = o.x * M + Math.cos(q) * d, w = o.y * M + Math.sin(q) * d;
-          (K.well === 'hole' || K.well === 'magnet' ? fx.glows : fx.smoke).add(x, y + rnd(0.1, 1.2), w, -Math.cos(q) * v - Math.sin(q) * v * 0.6, rnd(0, 0.8), -Math.sin(q) * v + Math.cos(q) * v * 0.6, { color: K.well === 'whirl' ? 0xd8f0f4 : K.well === 'grip' ? 0x9a7a5c : K.c, size: K.well === 'grip' ? 1.2 : 0.16, end: K.well === 'grip' ? 2.4 : 0.03, life: 0.6, alpha: 0.5 });
+          (K.well === 'hole' || K.well === 'magnet' || K.well === 'call' ? fx.glows : fx.smoke).add(x, y + rnd(0.1, 1.2), w, -Math.cos(q) * v - Math.sin(q) * v * 0.6, rnd(0, 0.8), -Math.sin(q) * v + Math.cos(q) * v * 0.6, { color: K.well === 'whirl' ? 0xd8f0f4 : K.well === 'grip' ? 0x9a7a5c : K.c, size: K.well === 'grip' ? 1.2 : 0.16, end: K.well === 'grip' ? 2.4 : 0.03, life: 0.6, alpha: 0.5 });
         }
       });
     }
@@ -66529,8 +66714,10 @@ void main() {
 
   // What a grain of light looks like: white hot in the middle of things, gold, then amber. Over a bright sky it covers
   // what is behind it, at night it only adds (uDay).
+  // At extreme (uRage) it burns down to embers at the edges.
   const GOLD = `
-  vec3 gold(float h){ return h < .4 ? mix(vec3(1., .86, .5), vec3(1., .6, .09), h / .4) : mix(vec3(1., .6, .09), vec3(.86, .24, .015), min(1., (h - .4) / .6)); }`;
+  uniform float uRage;
+  vec3 gold(float h){ h = min(1., h * (1. + .3 * uRage) + .06 * uRage); vec3 c = h < .4 ? mix(vec3(1., .86, .5), vec3(1., .6, .09), h / .4) : mix(vec3(1., .6, .09), vec3(.86, .24, .015), min(1., (h - .4) / .6)); return mix(c, c * vec3(.95, .42, .5) + vec3(.03, 0., .02), uRage * smoothstep(.2, .8, h)); }`;
   const OUT = '\n#include <colorspace_fragment>\n gl_FragColor = vec4(gl_FragColor.rgb * A, A * uDay); }';
   const blend = (THREE) => ({ transparent: true, depthWrite: false, fog: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
 
@@ -66852,7 +67039,7 @@ void main() {
     constructor(view) {
       const THREE = view.THREE, G = (this.g = new THREE.Group()), low = view.quality && view.quality.level > 1;
       this.THREE = THREE;
-      this.shared = { uScale: { value: 500 }, uDay: { value: 0.85 } };
+      this.shared = { uScale: { value: 500 }, uDay: { value: 0.85 }, uRage: { value: 0 } };
       const S = this.shared;
       this.body = new F.Body(THREE, S, view.renderer || null, F.N); G.add(this.body.g);
       // The other birds of the flock: they have no weight, only a place.
@@ -66921,7 +67108,13 @@ void main() {
         vec3 V = normalize(cameraPosition - vW), N = normalize(vP); float f = 1. - abs(dot(V, N)), n = vn(vec2(atan(N.z, N.x) * 6., N.y * 9.) + vQ.y); A = (pow(f, 3.) * 1.1 + .16 * n) * vQ.z; c = gold(.55 - .45 * f);`);
       // Halos over the heads of the choir, and over whoever wears one.
       this.halos = new Lot(THREE, new THREE.TorusGeometry(1, 0.085, 8, 44).rotateX(Math.PI / 2), 14, S, '', `A = vQ.y; c = gold(vQ.x) * (1.05 + .25 * sin(uT * 3. + vU.x * 25.));`, { depthWrite: false });
-      this.lots = [this.marks, this.lanes, this.beams, this.glows, this.feathers, this.rings, this.arms, this.veil, this.shells, this.halos];
+      // Its heart, over everything else of it while it is open: a white coal in a ring with four teeth. q: how open, seed.
+      this.heart = new Lot(THREE, plane(2, 2), 1, S, 'vec4 o = modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.); vec4 vv = viewMatrix * o; float sz = length(instanceMatrix[0].xyz); vv.xy += position.xy * sz; vv.xyz *= 1. - min(.3, 1.5 / max(1., -vv.z)); vW = o.xyz; gl_Position = projectionMatrix * vv; return; ', `
+        float r = length(vP.xy), a = atan(vP.y, vP.x) + uT * 1.3, aw = fwidth(r) * 1.5; if (r > 1.) discard;
+        float coal = smoothstep(.36 + aw, .3, r), ring = smoothstep(.07 + aw, .035, abs(r - .66)), teeth = smoothstep(.86, .93, abs(cos(a * 2.))) * smoothstep(.03, .0, abs(r - .84) - .1), dark = smoothstep(.9, .5, r) * .55;
+        A = clamp(max(max(coal, ring), max(teeth, dark)), 0., 1.) * vQ.x; c = mix(vec3(.42, .06, .02), vec3(1., .97, .86), clamp(max(coal, max(ring, teeth)), 0., 1.));`);
+      this.heart.m.renderOrder = 10;
+      this.lots = [this.marks, this.lanes, this.beams, this.glows, this.feathers, this.rings, this.arms, this.veil, this.shells, this.halos, this.heart];
       for (const l of this.lots) G.add(l.m);
 
       this.t = 0; this.stage = 0; this.form = 0; this.from = 0; this.morph = 1; this.ph = 0; this.spin = 0; this.yaw = 0; this.show = 0; this.hurt = 0; this.rage = 0; this.burst = 9;
@@ -66949,6 +67142,7 @@ void main() {
       this.rivers.begin(T);
       // By day light has to cover what is behind it, at night it only adds.
       const hour = world.hour || 0; this.shared.uDay.value = [0.97, 0.94, 0.9, 0.84, 0.84][Math.min(4, Math.round(hour))];
+      this.shared.uRage.value = game.boss === 'extreme' ? 1 : 0;
       this.events(view, game, S);
 
       const st = S ? S.stage : 0, gone = S && t < S.gone, here = st > 0 && !gone;
@@ -66979,7 +67173,7 @@ void main() {
       if (st === 4) { want.beat = 0.28; want.wing = 0.4; }
       if (st === 5) { want.beat = 0.32; want.wing = 0.42; want.spin = 0.9; }
       let face = S && S.look >= 0 && game.players[S.look] ? game.players[S.look] : null, dive = 0, tilt = 0;
-      if (here) for (const a of S.acts) { const q = this.act(view, game, S, a, t - a.t0, want, dt); if (q && q.face) face = q.face; if (q && q.dive) dive = q.dive; if (q && q.tilt) tilt = q.tilt; }
+      if (here) for (const a of S.acts) { const q = this.act(view, game, S, a, R.since(a, t), want, dt); if (q && q.face) face = q.face; if (q && q.dive) dive = q.dive; if (q && q.tilt) tilt = q.tilt; }
       this.idle(view, game, S, here, dt);
       // From one shape to the next: by way of something else when a stage begins, straight over to do something.
       const goal = st ? (fresh || (this.mid && this.morph < 1) ? st : want.shape || st) : 0;
@@ -67014,6 +67208,8 @@ void main() {
       }
       this.hang(here, st, big(this.form), T, dt);
 
+      const open = here && R.heartOpen(S, t) ? 1 : 0; this.open = (this.open || 0) + (open - (this.open || 0)) * (1 - Math.exp(-dt * 12));
+      if (this.open > 0.03) { const r = R.HEART * M * (1.55 + 0.12 * Math.sin(T * 9) + 0.5 * this.hurt); this.heart.set(P.x, P.y, P.z, r * this.open, 1, 1, 0, this.open, 0, 0, 0); this.glows.set(P.x, P.y, P.z, r * 2.6, 1, 1, 0, 0, 0.8 * this.open, 1, 0.7); }
       // Light round it, on the clouds under it, and in the sky behind it.
       if (here) {
         const k = 0.55 + 0.1 * Math.sin(T * 1.7) + 0.5 * O.hot + 0.6 * this.hurt, wide = [0, 4.2, 5.2, 6.2, 7, 10, 6, 7, 9, 3, 8][this.form] || 5;
@@ -67036,7 +67232,7 @@ void main() {
     }
     // The river, as the body needs it: places down the stream, round where its head is. Before it runs it lies wound up.
     stream(S, t) {
-      const Q = this.body.P.uPath.value, P = this.pos, m = S.mo, n = Q.length, len = R.ACTS.river.len, e = t - m[1];
+      const Q = this.body.P.uPath.value, P = this.pos, m = S.mo, n = Q.length, len = R.ACTS.river.len, e = (t - m[1]) * S.pace;
       for (let i = 0; i < n; i++) {
         const b = (i / (n - 2)) * len, q = m[0] === 6 ? R.riverAt(S, t, b) : null;
         if (q) { Q[i].set(q[0] * M - P.x, q[2] * M - P.y, q[1] * M - P.z); continue; }
@@ -67097,10 +67293,11 @@ void main() {
           a.s.forEach((l, i) => {
             const lead = (e - l[4] + 1.3) / 1.3, u = (e - l[4]) / l[5];
             if (lead > 0 && u < 1) { const dx = l[2] - l[0], dy = l[3] - l[1], L = Math.hypot(dx, dy), k = clamp01(lead); this.lanes.set((l[0] + l[2]) / 2 * M, y0, (l[1] + l[3]) / 2 * M, D.r * M, 1, L * M, Math.atan2(-dx, -dy), k, 0, i, u > 0 ? clamp01(1 - u * 1.4) : 1); }
-            const own = i === a.p[0] || (S.stage === 4);
+            const own = i === a.p[0] || a.s.length === 2;
             if (own) { if (u > -0.45 && u < 1.05) want.shape = 1; if (u > -0.12 && u < 1.02) { out.dive = 1; want.fold = u < 0.55 ? 0.85 : 0.1; want.beat = u < 0.55 ? 0.05 : 0.7; want.wing = 1.6; want.lift = 0.1; want.hot = 0.5; if (u > 0.2 && u < 0.85) for (let j = 0; j < 4; j++) gr.add(P.x + rnd(-2.5, 2.5), P.y + rnd(-0.6, 0.6), P.z + rnd(-2.5, 2.5), this.vel.x * 0.2, rnd(0, 1.5), this.vel.z * 0.2, { life: rnd(0.4, 1), size: rnd(0.05, 0.13) }); } else if (u < 0) { want.lift = 0.6; want.beat = 0.15; } }
             const d = !own && R.diver(l, e), b = this.flock[i > a.p[0] ? 1 : 0];
             if (d) {
+              b.forms(1, 1, 1, 0, 1.6, 1.6);
               const ahead = R.diver(l, e + 0.03) || d, vx = ahead.x - d.x, vy = ahead.y - d.y, vz = ahead.z - d.z, f = M / 0.03, x = d.x * M, y = d.z * M, z = d.y * M; b.g.visible = true; b.live = this.t;
               b.D.uAt.value.set(x, y, z); b.D.uGo.value.set(vx * f, vz * f, vy * f); b.P.uT.value = this.t + i * 3; if (vx || vy) b.P.uRot.value.setFromMatrix4(this.rot.makeRotationFromEuler(this.eul.set(-Math.atan2(vz, Math.hypot(vx, vy)) * 0.9, Math.atan2(vx, vy), 0, 'YXZ')));
               this.wings(b, this.t * 9 + i, { beat: d.u < 0.55 ? 0.05 : 0.5, lift: 0.1, fold: d.u < 0.55 ? 0.85 : 0.1 }); b.D.uShow.value = clamp01(d.u * 8) * clamp01((1 - d.u) * 5);
@@ -67211,6 +67408,45 @@ void main() {
           else { want.fold = 0; want.lift = 0.4; }
           break;
         }
+        case 'bond': { // a thread of light from where they stood; that place is going up
+          const B = R.BOND, q = a.s[0], r = D.r * M; out.face = who; want.hot = 0.3; want.lift = 0.3; if (!who) break;
+          if (!q) { if (e > B.tie || !who.alive) break; const k = e / B.tie, x = who.x * M, z = who.y * M, y = who.z * M; this.rivers.add(P.x, P.y, P.z, P.x, P.y - 4, P.z, x, y + 8, z, x, y + 0.6, z, { flow: k, wide: 0.5, fast: 30, hue: 0.1 }); this.marks.set(x, y + y0, z, r * (1.5 - 0.5 * k), 1, r * (1.5 - 0.5 * k), this.t * 0.6, 1, k * 0.4, a.id, 0.8 * k); break; }
+          if (q[4] || e > B.at) break;
+          const k = (e - B.tie) / (B.at - B.tie), x = q[0] * M, y = q[2] * M, z = q[1] * M, X = who.x * M, Y = who.z * M + 0.95, Z = who.y * M, beat = 0.5 + 0.5 * Math.sin(e * e * 7);
+          this.marks.set(x, y + y0, z, r, 1, r, 0, 0, k, a.id, 0.95); this.marks.set(x, y + y0, z, r * 0.3, 1, r * 0.3, 0, 1, k, 2, 0.9); this.glows.set(x, y + 0.9, z, 0.9 + 1.3 * k + 0.4 * beat, 1, 1, 0, 0.1, 0.9, 1, a.id);
+          this.beams.line(x, y + 0.9, z, x, y + 26, z, 0.12 + 0.1 * k, 0.5 + 0.4 * beat, a.id, 1, 0.6); this.beams.line(x, y + 0.9, z, X, Y, Z, 0.045 + 0.03 * beat, 1.2, 3, 1, 0.3); this.rivers.add(x, y + 0.9, z, x + (X - x) * 0.3, y + 1.6, z + (Z - z) * 0.3, x + (X - x) * 0.7, Y + 0.5, z + (Z - z) * 0.7, X, Y, Z, { flow: 0.9, wide: 0.35, fast: 9, hue: 0.15 });
+          break;
+        }
+        case 'mirror': { // it comes apart into three of itself, and they all take aim
+          const Q = R.MIRROR, st = S.stage, sz = SIZE[st]; out.face = who; want.hot = 0.35; want.lift = 0.3; const go = smooth(e / Q.come), at = [];
+          at[a.p[1]] = [P.x, P.y, P.z];
+          a.s.forEach((q, j) => {
+            if (!q[3]) return; const x = P.x + (q[0] * M - P.x) * go, y = P.y + (q[2] * M - P.y) * go, z = P.z + (q[1] * M - P.z) * go, b = this.flock[j]; at[q[4]] = [x, y, z];
+            b.g.visible = true; b.live = this.t; b.forms(st, st, 1, 0, sz, sz); b.P.uT.value = this.t + j * 5 + 2; b.P.uSpin.value = this.spin + j; b.D.uAt.value.set(x, y, z); b.D.uGo.value.set(0, 0, 0); b.D.uShow.value = clamp01(e / 0.6) * clamp01((a.T - e) * 2.5); if (who) b.P.uRot.value.setFromMatrix4(this.rot.makeRotationFromEuler(this.eul.set(0, Math.atan2(who.x * M - x, who.y * M - z), 0, 'YXZ'))); this.wings(b, this.ph + 1 + j, this.pose);
+            this.glows.set(x, y, z, 5, 1, 1, 0, 0.3, 0.3 * go, 0.4, j); if (Math.random() < 0.6) gr.add(x + rnd(-3, 3), y + rnd(-3, 3), z + rnd(-3, 3), 0, rnd(-1.2, 0), 0, { kind: 2, life: 1.3, size: 0.07 });
+          });
+          for (let i = 0; i < Q.n; i++) {
+            const f = Q.first + i * Q.every, lock = f - Q.lock, c = at[i]; if (!c || e < Q.come || e > f || !who) continue; const hot = e >= lock && a.aim, X = (hot ? a.aim[i * 3] : who.x) * M, Y = hot ? a.aim[i * 3 + 2] * M : who.z * M + 0.85, Z = (hot ? a.aim[i * 3 + 1] : who.y) * M;
+            this.beams.line(c[0], c[1], c[2], X, Y, Z, hot ? 0.035 : 0.022, hot ? 1 : 0.45, i, 1, 0.3); if (hot) this.marks.set(X, Math.max(0, Y - 0.85) + y0, Z, D.r * M * 1.5, 1, D.r * M * 1.5, 0, 0, clamp01((e - lock) / Q.lock), i, 0.95);
+          }
+          break;
+        }
+        case 'swords': { // they hang over the floor, drop one by one, stand, and go back to the middle all at once
+          const Q = R.SWORDS, cx = a.p[0] * M, cz = a.p[1] * M, back = a.p[2]; want.lift = e < back - 0.4 ? 0.7 : -0.5; want.hot = 0.35; want.beat = 0.15;
+          a.s.forEach((q, i) => {
+            const x = q[0] * M, y = q[2] * M, z = q[1] * M, T1 = q[3], came = clamp01((e - 0.1 - i * 0.06) / 0.6), L = 4.6; if (came <= 0) return; spot(0, q, D.r, 1.1);
+            const dx = cx - x, dz = cz - z, l = Math.hypot(dx, dz) || 1, u = R.swordRun(a, e), gone = clamp01((e - back - Q.run) / 0.35); if (gone >= 1) return;
+            let X = x, Y = y - 0.35, Z = z, ax = 0, ay = 1, az = 0;
+            if (e < T1) { const f = clamp01((e - T1 + 0.24) / 0.24), h = 9 + 0.35 * Math.sin(e * 3 + i); Y += h * (1 - f * f); X = P.x + (x - P.x) * smooth(came); Z = P.z + (z - P.z) * smooth(came); Y = P.y + (Y - P.y) * smooth(came); }
+            else if (e > back - 0.45) { const g = clamp01((e - back + 0.45) / 0.45), n = g * g * 1.25; Y += 0.35 + 0.75 * g; X += dx * u; Z += dz * u; ax = -dx / l * Math.sin(n); az = -dz / l * Math.sin(n); ay = Math.cos(n); }
+            const s = (1 - gone) * came, bx = X + ax * L, by = Y + ay * L, bz = Z + az * L, w = i * 1.3, sx = -az * ay + Math.cos(w) * ay * ay, sz2 = ax * ay + Math.sin(w) * ay * ay, gx = X + ax * L * 0.78, gy = Y + ay * L * 0.78, gz = Z + az * L * 0.78;
+            this.beams.line(X, Y, Z, gx, gy, gz, 0.15 * s, 1.4 * s, i, 0.6, 0.15); this.beams.line(X, Y, Z, bx, by, bz, 0.5 * s, 0.4 * s, i, 0.6, 1); this.beams.line(gx, gy, gz, bx, by, bz, 0.07, 1.2 * s, i, 0, 0.3); this.beams.line(gx - sx * 0.7, gy, gz - sz2 * 0.7, gx + sx * 0.7, gy, gz + sz2 * 0.7, 0.08, 1.3 * s, i, 0, 0.3); this.glows.set(bx, by, bz, 0.6, 1, 1, 0, 0, 0.9 * s, 0.7, i);
+            if (e > back - 1.05 && e < back + Q.run) { const k = clamp01((e - back + 1.05) * 3); this.beams.line(x, y + 0.2, z, cx, 0.2, cz, D.half * M * 0.5, 0.55 * k, i, 1, 0.5); }
+            if (u > 0 && u < 1) for (let j = 0; j < 3; j++) gr.add(X + rnd(-0.4, 0.4), Y + rnd(-0.2, 0.6), Z + rnd(-0.4, 0.4), dx / l * 3, rnd(0.5, 3), dz / l * 3, { life: rnd(0.4, 0.9), size: rnd(0.05, 0.12) });
+          });
+          if (e > back - 1.05 && e < back + Q.run) this.marks.set(cx, y0, cz, 1.7, 1, 1.7, 0, 2, clamp01(e - back + 1.05), 1, 0.9);
+          break;
+        }
       }
       return out;
     }
@@ -67244,13 +67480,17 @@ void main() {
           case 'death': if (S && S.stage && game.time >= S.gone) { gr.stream(x, y + 1, z, P.x, P.y, P.z, 90, { life: 1.8, over: 1.1, hue: undefined }); gr.burst(x, y + 0.9, z, 24, 3.5, { life: 1.1, size: 0.08 }); } break; // the light in them goes to it
           case 'spstage': this.waves.push({ x: P.x, y: P.y, z: P.z, r: 34, t: 0, T: 1.8, k: 0.9, s: e.stage }); gr.burst(P.x, P.y, P.z, 260, 16, { life: 2, size: 0.11 }); this.flash = Math.max(this.flash, 0.35); for (let i = 0; i < 10; i++) this.drop(P.x + rnd(-3, 3), P.y + rnd(-2, 2), P.z + rnd(-3, 3), rnd(-3, 3), 0, rnd(-3, 3)); break;
           case 'spstrike': { if (e.k === 'hand') { this.body.hit(0, -1, 0, 9); this.waves.push({ x, y, z, r: R.ACTS.hand.wave * M, t: 0, T: 0.8, k: 0.9, s: 2 }); this.scars.push({ x, y, z, r: e.r * M * 1.2, t: 0, T: 4, s: Math.random() }); for (let i = 0; i < 150; i++) { const w = Math.random() * TAU, v = rnd(8, 19); gr.add(x + Math.cos(w) * 2, y + 0.3, z + Math.sin(w) * 2, Math.cos(w) * v, rnd(1, 7), Math.sin(w) * v, { life: rnd(0.6, 1.4), size: rnd(0.07, 0.16) }); } shake(x, z, 1.8); break; }
-            const j = e.k === 'judge', b = e.k === 'pillars' ? 0.85 : j ? 1.6 : 0; this.scars.push({ x, y, z, r: e.r * M * 1.05, t: 0, T: j ? 3 : 1.6, s: Math.random(), beam: b }); if (this.scars.length > 60) this.scars.shift(); gr.burst(x, y + 0.2, z, j ? 90 : 26, j ? 12 : 7, { up: 1.5, life: j ? 1.4 : 0.9, size: j ? 0.13 : 0.09 }); shake(x, z, j ? 1.1 : b ? 0.5 : 0.25); if (!b) this.drop(x, y + 0.5, z, rnd(-1, 1), 0, rnd(-1, 1)); break; }
+            const j = e.k === 'judge' || e.k === 'bond', b = e.k === 'pillars' ? 0.85 : j ? 1.6 : 0; this.scars.push({ x, y, z, r: e.r * M * 1.05, t: 0, T: j ? 3 : 1.6, s: Math.random(), beam: b }); if (this.scars.length > 60) this.scars.shift(); gr.burst(x, y + 0.2, z, j ? 90 : 26, j ? 12 : 7, { up: 1.5, life: j ? 1.4 : 0.9, size: j ? 0.13 : 0.09 }); shake(x, z, j ? 1.1 : b ? 0.5 : 0.25); if (!b) this.drop(x, y + 0.5, z, rnd(-1, 1), 0, rnd(-1, 1)); break; }
           case 'splance': { const X = e.x2 * M, Y = e.z2 * M, Z = e.y2 * M; gr.burst(X, Y, Z, 40, 9, { up: 1.2, life: 1, size: 0.1 }); this.scars.push({ x: X, y: Y, z: Z, r: 1.3, t: 0, T: 2, s: Math.random() }); if (e.n) this.scars[this.scars.length - 1].from = [x, y, z]; for (let i = 0; i < 26; i++) { const k = Math.random(); gr.add(x + (X - x) * k, y + (Y - y) * k, z + (Z - z) * k, rnd(-1.4, 1.4), rnd(-1, 1.4), rnd(-1.4, 1.4), { life: rnd(0.4, 1.1), size: rnd(0.05, 0.11) }); } if (e.n) this.shot = (this.shot || []).concat({ a: [x, y, z], b: [X, Y, Z], t: 0 }); break; }
+          case 'spshatter': gr.burst(x, y, z, 260, 15, { life: 1.6, size: 0.11 }); this.waves.push({ x, y, z, r: 8, t: 0, T: 0.6, k: 0.9, s: 3 }); for (let i = 0; i < 6; i++) this.drop(x + rnd(-1, 1), y, z + rnd(-1, 1), rnd(-4, 4), 0, rnd(-4, 4)); break;
+          case 'spbond': gr.burst(x, y + 0.4, z, 40, 5, { up: 1, life: 0.8, size: 0.09 }); break;
+          case 'spsnap': gr.burst(x, y, z, 50, 7, { life: 0.8, size: 0.09 }); break;
+          case 'spswords': this.flash = Math.max(this.flash, 0.1); break;
           case 'spmote': gr.burst(x, y, z, 34, 6, { life: 0.8, size: 0.09 }); break;
           case 'spmoteout': gr.burst(P.x, P.y, P.z, 14, 6, { life: 0.6, size: 0.09 }); break;
           case 'spheal': gr.burst(x, y + 0.8, z, 40, 3, { up: 1.6, life: 1.4, size: 0.08, hue: 0.05 }); break;
           case 'spsmite': gr.burst(x, y, z, 26, 6, { life: 0.8, size: 0.09 }); break;
-          case 'sphurt': this.hurt = Math.min(1, this.hurt + 0.3); this.body.hit(x - P.x, y - P.y, z - P.z, 7); gr.burst(x, y, z, 7, 6, { life: 0.8, size: 0.09 }); break;
+          case 'sphurt': this.hurt = Math.min(1, this.hurt + (e.heart ? 0.6 : 0.3)); this.body.hit(x - P.x, y - P.y, z - P.z, e.heart ? 11 : 7); gr.burst(x, y, z, e.heart ? 22 : 7, 6, { life: 0.8, size: 0.09 }); break;
           case 'sphalo': gr.burst(x, 0.5, z, 60, 11, { up: 0.5, life: 0.9, size: 0.1 }); this.flash = Math.max(this.flash, 0.12); break;
           case 'spgust': for (let i = 0; i < 5; i++) this.drop(P.x + rnd(-2, 2), P.y, P.z + rnd(-2, 2), Math.cos(e.a) * 9, 0, Math.sin(e.a) * 9); break;
           case 'spriver': this.waves.push({ x, y, z, r: 9, t: 0, T: 0.7, k: 0.8, s: 5 }); gr.burst(x, y, z, 120, 11, { life: 1.2, size: 0.1 }); break;
@@ -67266,6 +67506,26 @@ void main() {
     dispose() { this.body.dispose(); this.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
   }
   RH.SpiritBody = Spirit;
+
+  // On the minimap: it, its wisps, and where its light comes down.
+  if (RH.Hud && RH.Hud.layers) RH.Hud.layers.push(function (pane, game, me, g) {
+    const S = game.spirit, t = game.time;
+    if (!S || !S.stage || !game.spiritOn() || t < S.gone) return;
+    const A = this._sa || (this._sa = {}), B = this._sb || (this._sb = {});
+    const dot = (x, y, r, fill, line) => { this.mapXY(pane, x, y, A); if (!this.mapIn(A, r)) return; g.beginPath(); g.arc(A.x, A.y, r, 0, TAU); if (fill) { g.fillStyle = fill; g.fill(); } if (line) { g.strokeStyle = line; g.lineWidth = 1.5; g.stroke(); } };
+    const bar = (x, y, X, Y, w, c) => { this.mapXY(pane, x, y, A); this.mapXY(pane, X, Y, B); g.strokeStyle = c; g.lineWidth = Math.max(1.5, this.mapLen(pane, w)); g.beginPath(); g.moveTo(A.x, A.y); g.lineTo(B.x, B.y); g.stroke(); };
+    for (const a of S.acts) {
+      const e = R.since(a, t), D = R.ACTS[a.k];
+      if (a.k === 'feathers' || a.k === 'pillars' || a.k === 'judge' || a.k === 'swords' || (a.k === 'bond' && a.s[0] && !a.s[0][4])) for (const q of a.s) { const k = 1 - (q[3] - e); if (e < q[3] && (k > 0 || a.k === 'bond')) dot(q[0], q[1], Math.max(2, this.mapLen(pane, D.r)), `rgba(255,190,60,${(0.25 + 0.5 * clamp01(k)).toFixed(2)})`); }
+      if (a.k === 'swords' && e > a.p[2] - 1.05 && e < a.p[2] + R.SWORDS.run) for (const q of a.s) bar(q[0], q[1], a.p[0], a.p[1], D.half * 2, 'rgba(255,190,60,.55)');
+      if (a.k === 'swoop') for (const l of a.s) if (e > l[4] - 1.3 && e < l[4] + l[5]) bar(l[0], l[1], l[2], l[3], D.r * 2, 'rgba(255,190,60,.4)');
+      if (a.k === 'hand' && a.aim && e < R.HAND.at) dot(a.aim[0], a.aim[1], this.mapLen(pane, D.r), 'rgba(255,170,40,.5)');
+      if (a.k === 'halo') for (let i = 0; i < a.p[2]; i++) { const r = (e - R.HALO.warn - i * R.HALO.every) * D.v; if (r > 0 && r < D.max) dot(a.p[0], a.p[1], this.mapLen(pane, r), null, 'rgba(255,205,90,.85)'); }
+    }
+    for (const m of S.motes) dot(m.x, m.y, 2, '#ffe9a8');
+    for (const f of S.gifts) dot(f.x, f.y, 2.5, '#fff', 'rgba(255,205,90,.9)');
+    dot(S.at.x, S.at.y, 4.5, '#ffc848', '#5a2a04');
+  });
 
   // From src/view.js, every frame.
   RH.spiritView = function (view, game, dt) {
@@ -67288,12 +67548,15 @@ void main() {
       spdawn(v, pan) { this.wet = 0.9; [196, 294, 392].forEach((f, i) => sing(this, 0.12 * v, f, 7, (i - 1) * 0.4, i * 1.4)); },
       spstage(v, pan, dl, e) { this.wet = 0.95; chord(this, e.stage, 0.34 * v, 4.5, 0); this.tone(0.5 * v, 2.6, 65, 49, 'sine', 0, 0, 0.3); this.hiss(0.2 * v, 3, 2600, 'bandpass', 0, 0.7); for (let i = 0; i < 5; i++) bell(this, 0.08 * v, CHORD[e.stage][i % CHORD[e.stage].length] * 2, rnd(-0.6, 0.6), 0.2 + i * 0.16); },
       spact(v, pan, dl, e) {
-        const st = (this.spStage || 1); this.wet = 0.85;
-        if (e.k === 'nova') { [131, 196, 262, 330, 392, 523].forEach((f, i) => sing(this, 0.12 * v, f * 0.75, 3.9 - i * 0.35, (i - 2.5) * 0.2, i * 0.35)); this.tone(0.35 * v, 3.7, 40, 160, 'sawtooth', 0, 0, 3); this.hiss(0.4 * v, 3.7, 700, 'bandpass', 0, 0.5); }
+        const st = (this.spStage || 1), slow = 1 / (this.spPace || 1); this.wet = 0.85;
+        if (e.k === 'nova') { [131, 196, 262, 330, 392, 523].forEach((f, i) => sing(this, 0.12 * v, f * 0.75, (3.9 - i * 0.35) * slow, (i - 2.5) * 0.2, i * 0.35 * slow)); this.tone(0.35 * v, 3.7 * slow, 40, 160, 'sawtooth', 0, 0, 3 * slow); this.hiss(0.4 * v, 3.7 * slow, 700, 'bandpass', 0, 0.5); }
         else if (e.k === 'judge') { bell(this, 0.3 * v, 196, pan); bell(this, 0.26 * v, 196, pan, 0.9); bell(this, 0.24 * v, 196, pan, 1.8); }
         else if (e.k === 'veil' || e.k === 'choir' || e.k === 'rapture') chord(this, st, 0.26 * v, 2.6, pan);
         else if (e.k === 'hand') { [98, 147, 196].forEach((f, i) => sing(this, 0.22 * v, f, 2.6, pan, i * 0.25)); this.tone(0.4 * v, 2.6, 44, 70, 'sine', pan, 0, 1); }
         else if (e.k === 'river') { CHORD[st].forEach((f, i) => sing(this, 0.12 * v, f * 1.5, 1.4, pan, i * 0.13)); }
+        else if (e.k === 'bond') { for (let i = 0; i < 8; i++) this.tone(0.2 * v, 0.12, 196 + i * 18, 190 + i * 18, 'triangle', pan, (0.9 + 2.8 * (1 - Math.pow(1 - i / 8, 1.6))) * slow); sing(this, 0.16 * v, CHORD[st][0], 1, pan); }
+        else if (e.k === 'mirror') { [0, 1, 2].forEach((i) => sing(this, 0.18 * v, CHORD[st][i], 2.4, (i - 1) * 0.6, i * 0.2)); }
+        else if (e.k === 'swords') { for (let i = 0; i < 5; i++) { bell(this, 0.1 * v, 880 + i * 110, (i - 2) * 0.25, i * 0.12); } chord(this, st, 0.18 * v, 1.8, pan); }
         else if (e.k === 'gust') { this.hiss(0.4 * v, 1.2, 420, 'bandpass', pan, 0.6, 0.2); }
         else if (e.k === 'swoop') { this.tone(0.2 * v, 0.7, 880, 1500, 'sine', pan, 0, 0.1); this.tone(0.16 * v, 0.5, 1500, 900, 'sine', pan, 0.55, 0.1); }
         else sing(this, 0.16 * v, CHORD[st][1] * 1.5, 1.1, pan);
@@ -67307,19 +67570,23 @@ void main() {
       spstrike(v, pan, dl, e) {
         this.wet = 0.45;
         if (e.k === 'hand') { this.tone(1.1 * v, 1.6, 62, 24, 'sine', pan, dl); this.hiss(1 * v, 0.9, 900, 'lowpass', pan, 0, dl); this.hiss(0.6 * v, 1.6, 3000, 'bandpass', pan, 0.5, dl + 0.05); bell(this, 0.3 * v, 98, pan, dl); }
-        else if (e.k === 'judge') { bell(this, 0.4 * v, 131, pan, dl); this.tone(1 * v, 1.4, 70, 26, 'sine', pan, dl); this.hiss(1 * v, 1.1, 1500, 'lowpass', pan, 0, dl); this.tone(0.4 * v, 0.6, 1400, 200, 'sawtooth', pan, dl); }
+        else if (e.k === 'swords') { bell(this, 0.22 * v, 988 + Math.random() * 200, pan, dl); this.tone(0.6 * v, 0.3, 160, 50, 'sine', pan, dl); this.hiss(0.5 * v, 0.12, 5200, 'bandpass', pan, 1, dl); }
+        else if (e.k === 'judge' || e.k === 'bond') { bell(this, 0.4 * v, 131, pan, dl); this.tone(1 * v, 1.4, 70, 26, 'sine', pan, dl); this.hiss(1 * v, 1.1, 1500, 'lowpass', pan, 0, dl); this.tone(0.4 * v, 0.6, 1400, 200, 'sawtooth', pan, dl); }
         else if (e.k === 'pillars') { this.tone(0.6 * v, 0.5, 110, 42, 'sine', pan, dl); this.hiss(0.6 * v, 0.4, 2400, 'bandpass', pan, 0.6, dl); bell(this, 0.1 * v, 700 + Math.random() * 300, pan, dl); }
         else { this.hiss(0.45 * v, 0.14, 4200, 'bandpass', pan, 1, dl); this.tone(0.35 * v, 0.2, 420, 90, 'triangle', pan, dl); bell(this, 0.08 * v, 1200 + Math.random() * 500, pan, dl); }
       },
       spmoteout(v, pan, dl) { this.wet = 0.6; bell(this, 0.1 * v, 1300 + Math.random() * 600, pan, dl); },
       spmote(v, pan, dl) { this.wet = 0.5; this.hiss(0.3 * v, 0.15, 5000, 'bandpass', pan, 1, dl); bell(this, 0.13 * v, 1760, pan, dl); },
       sphalo(v, pan, dl) { this.wet = 0.7; bell(this, 0.34 * v, 262, pan, dl); this.tone(0.7 * v, 0.9, 80, 34, 'sine', pan, dl); this.hiss(0.4 * v, 1.3, 800, 'bandpass', pan, 0.5, dl); },
-      spsweep(v, pan, dl) { this.wet = 0.6; this.tone(0.3 * v, 7.4, 98, 110, 'sawtooth', pan, dl, 0.5); this.tone(0.3 * v, 7.4, 147, 165, 'triangle', pan, dl, 0.5); this.hiss(0.3 * v, 7.4, 1500, 'bandpass', pan, 0.8, dl); },
+      spsweep(v, pan, dl) { this.wet = 0.6; const T = 7.4 / (this.spPace || 1); this.tone(0.3 * v, T, 98, 110, 'sawtooth', pan, dl, 0.5); this.tone(0.3 * v, T, 147, 165, 'triangle', pan, dl, 0.5); this.hiss(0.3 * v, T, 1500, 'bandpass', pan, 0.8, dl); },
       sprapt(v, pan, dl) { this.wet = 0.8; this.tone(0.3 * v, 3, 220, 660, 'triangle', pan, dl, 0.6); this.hiss(0.35 * v, 3, 1900, 'bandpass', pan, 0.7, dl); },
       spnova(v) { this.wet = 1; this.tone(1 * v, 3, 60, 22, 'sine', 0); this.hiss(1 * v, 2.6, 5000, 'lowpass', 0); chord(this, 5, 0.6 * v, 4, 0, 0.05); },
       spgift(v, pan, dl) { this.wet = 0.8; [784, 988, 1175].forEach((f, i) => bell(this, 0.12 * v, f, pan, dl + i * 0.12)); },
       spheal(v, pan, dl) { this.wet = 0.5; [784, 988, 1175, 1568].forEach((f, i) => this.tone(0.16 * v, 0.35, f, f, 'sine', pan, dl + i * 0.06)); },
-      sphurt(v, pan, dl) { this.wet = 0.4; this.tone(0.1 * v, 0.18, 1900 + Math.random() * 500, 1500, 'sine', pan, dl); },
+      spshatter(v, pan, dl) { this.wet = 0.6; [2093, 1760, 1480, 1175].forEach((f, i) => bell(this, 0.12 * v, f, pan, dl + i * 0.04)); this.hiss(0.5 * v, 0.4, 6000, 'highpass', pan, 0, dl); },
+      spsnap(v, pan, dl) { this.wet = 0.4; this.tone(0.4 * v, 0.25, 1400, 300, 'triangle', pan, dl); this.hiss(0.4 * v, 0.1, 4200, 'bandpass', pan, 1, dl); },
+      spswords(v, pan, dl) { this.wet = 0.5; this.hiss(0.7 * v, 0.6, 2600, 'bandpass', pan, 0.8, dl); this.tone(0.3 * v, 0.55, 500, 1700, 'triangle', pan, dl, 0.1); bell(this, 0.2 * v, 1318, pan, dl + 0.5); },
+      sphurt(v, pan, dl, e) { this.wet = 0.4; if (e.heart) bell(this, 0.16 * v, 2093, pan, dl); this.tone(0.1 * v, 0.18, 1900 + Math.random() * 500, 1500, 'sine', pan, dl); },
       spsmite(v, pan, dl) { this.wet = 0.3; this.hiss(0.5 * v, 0.2, 2600, 'bandpass', pan, 0.7, dl); this.tone(0.4 * v, 0.3, 300, 80, 'triangle', pan, dl); },
       spscatter(v) { this.wet = 1; this.hiss(0.8 * v, 1.6, 6000, 'highpass', 0); [1568, 1318, 1046, 784, 659, 523, 392].forEach((f, i) => bell(this, 0.16 * v, f, (i % 2 ? 1 : -1) * 0.3, i * 0.07)); this.tone(0.8 * v, 1.6, 120, 36, 'sine', 0); },
       spback(v, pan, dl, e) { this.wet = 0.9; chord(this, e.stage, 0.24 * v, 2.4, 0); },
@@ -67327,7 +67594,7 @@ void main() {
     S.consume = function (events, width, quiet, ids, game) {
       orig.call(this, events, width, quiet, ids, game);
       if (!this.ctx || !this.on || !game || !game.spirit) return;
-      const ear = ids && ids.length === 1 ? game.players[ids[0]] : null, st = game.spirit.stage; this.spStage = st;
+      const ear = ids && ids.length === 1 ? game.players[ids[0]] : null, st = game.spirit.stage; this.spStage = st; this.spPace = game.spirit.pace;
       let hurt = 0;
       for (const e of events) {
         const fn = LS[e.type];
@@ -67346,7 +67613,7 @@ void main() {
   if (RH.Hud) {
     const H = RH.Hud.prototype, consume = H.consume, update = H.update;
     // What to do about it, said once when it starts. Only where it is not plain to see.
-    const TELL = { nova: ['Hide', 'Get something between you and the light'], sweep: ['Jump', 'Over the turning light'], hand: ['The hand', 'Run. When it stops, run on'], river: ['River of light', 'Get off its path'], halo: ['Jump', 'Over the ring'], veil: ['Find a door', 'The curtain has gaps'] };
+    const TELL = { nova: ['Hide', 'Get something between you and the light'], sweep: ['Jump', 'Over the turning light'], hand: ['The hand', 'Run. When it stops, run on'], river: ['River of light', 'Get off its path'], halo: ['Jump', 'Over the ring'], veil: ['Find a door', 'The curtain has gaps'], mirror: ['Three of it', 'Shoot the false ones'], swords: ['Swords', 'Keep out of the middle'] };
     H.consume = function (game, names) {
       consume.call(this, game, names);
       const S = game.spirit;
@@ -67356,9 +67623,11 @@ void main() {
         else if (e.type === 'spact' && !held) {
           const a = S && S.acts.find((q) => q.id === e.n), t = TELL[e.k];
           if (e.k === 'judge' && a && a.p.includes(me)) this.banner(pane, 'Judged', 'Run when the light stops', 2);
+          else if (e.k === 'bond' && a && a.p[0] === me) this.banner(pane, 'Tied', 'Run out, or put a wall between', 2);
+          else if (!t && R.OPEN[e.k] && e.k !== 'gust' && e.k !== 'judge' && e.k !== 'bond' && !pane.spHeart) { pane.spHeart = true; this.banner(pane, 'Its heart is open', 'Shoot it for double damage', 2); }
           else if (t && !(pane.spTold && pane.spTold[e.k] > (e.k === 'nova' ? 99 : 1))) { (pane.spTold || (pane.spTold = {}))[e.k] = ((pane.spTold || {})[e.k] || 0) + 1; this.banner(pane, t[0], t[1], 2); }
         } else if (e.type === 'spscatter') this.banner(pane, e.id === me ? 'You broke it' : `${names[e.id] || ''} broke it`, e.id === me ? `Its halo is yours for ${R.GRACE}s` : 'Feathers fall. They heal', 2.4);
-        else if (e.type === 'spheal' && e.id === me) { pane.toast = '+30 health'; pane.toastT = 1.2; pane.toastFor = pane.toast; pane.toastTier = 0; }
+        else if (e.type === 'spheal' && e.id === me) { pane.toast = `+${R.HEAL} health`; pane.toastT = 1.2; pane.toastFor = pane.toast; pane.toastTier = 0; }
       }
     };
     H.update = function (game, view, dt) {
@@ -69009,7 +69278,7 @@ html.touchui .pane .slots div b { top: 9px; }
   // Each entry: version, a short title, then a few very short lines. Newest first.
   // One fact a line, about ten words at most, no filler. The full rules are in CLAUDE.md.
   RH.CHANGELOG = [
-    ['7.0', 'New map: Cloudhouse', ['Clouds bounce: jump as you land to go higher', 'Gold rings on the floor launch you to the islands', 'New boss: a spirit of light, five stages, 16 attacks', 'Shoot it apart: feathers heal, its halo protects you', 'The spirit on/off is with the rules', 'New: arrows to scroll through the maps']],
+    ['7.0', 'New map: Cloudhouse', ['Clouds bounce: jump as you land to go higher', 'Gold rings on the floor launch you to the islands', 'New boss: a spirit of light, five stages, 19 attacks', 'Its heart opens as it attacks: shoot it for double damage', 'Shoot it apart: feathers heal, its halo protects you', 'Four boss levels, or turn it off in the rules', 'New: arrows to scroll through the maps']],
     ['6.11', 'Skin maker', ['New: Skins button on the start screen', 'Start blank or from the four fighters', 'Colours, patterns, stickers, text, pictures and paint', 'Wear your skin, or give it to bots', 'Online: others see your skin']],
     ['6.10', 'Boss levels', ['New: boss level, on the start screen and in rooms', 'Easy, Normal, Hard and Extreme, for every boss', 'Easy and Normal: every wave, with weaker and slower attacks', 'Hard is the boss as it was', 'Extreme: new attacks in every wave', 'Extreme: marks on the floor show where they hit']],
     ['6.9', '/tp', ['New: /tp (epic), press T to set a spot', 'Press T again to go back to it', 'Three trips, no gun slot needed', 'Plumb: it remembers your gravity', 'Phone: /tp button, gamepad: d-pad down']],

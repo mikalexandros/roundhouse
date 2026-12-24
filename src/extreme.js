@@ -74,6 +74,15 @@
     wallring: { n: 'The falling walls', dmg: 11, push: 90, lift: 190 },
     eclipse: { n: 'The eclipse', dmg: 14, push: 60, lift: 200 },
     storm: { n: 'The storm wall', dmg: 6, push: 0, lift: 0, high: 90 },
+    // the spirit
+    quill: { n: 'Feather of light', dmg: 17, push: 130, lift: 90, high: 110 },
+    toll: { n: 'Ring of light', dmg: 14, push: 220, lift: 200 },
+    glare: { n: 'Burning light', dmg: 6, push: 0, lift: 0, high: 60 },
+    curtain: { n: 'Wall of light', dmg: 7, push: 60, lift: 0, high: 130 },
+    spoke: { n: 'The turning wheel', dmg: 22, push: 240, lift: 170, high: 100 },
+    call: { n: 'The call', dmg: 0 },
+    burst: { n: 'The call', dmg: 32, push: 420, lift: 300, high: 150 },
+    sunfall: { n: 'Falling sun', dmg: 27, push: 380, lift: 240, high: 140 },
   };
   const KEYS = Object.keys(KINDS);
   // The deaths, by whose they are (the death screen and the kill feed: src/hud.js). The game knows them as x + kind.
@@ -82,6 +91,7 @@
     const id = 'x' + k, n = KINDS[k].n, i = KEYS.indexOf(k);
     if (RH.HAZARD_NAMES) RH.HAZARD_NAMES[id] = n;
     if (FERRY.includes(k)) { if (RH.TIDE_NAMES) RH.TIDE_NAMES[id] = 'The sea'; }
+    else if (i >= KEYS.indexOf('quill')) { if (RH.SPIRIT_NAMES) RH.SPIRIT_NAMES[id] = 'The spirit'; }
     else if (i >= KEYS.indexOf('slamring')) { if (RH.GRAVITY_NAMES) RH.GRAVITY_NAMES[id] = 'Gravity'; }
     else if (i >= KEYS.indexOf('after') && i < KEYS.indexOf('cargo')) { if (RH.LEADER_NAMES) RH.LEADER_NAMES[id] = n; }
   }
@@ -96,6 +106,8 @@
     depth: ['Depth charges', 'away from the marks'], twins: ['Two whirlpools', 'keep to the edges'], sink: ['She breaks up', 'jump or dive'],
     stars: ['Starfall', 'watch the floor'], blackstar: ['Black star', 'run from the middle'], walk: ['Lightning', 'keep moving'], threads: ['Crossed threads', 'stand between the lines'], eclipse: ['Eclipse', 'jump the closing rings'],
     wall: ['Storm wall', 'through the gaps'], twinstars: ['Twin stars', 'keep off the middle'],
+    quills: ['Feather rain', 'watch the floor'], beams: ['Hunting light', 'keep moving'], curtain: ['Wall of light', 'through the gaps'], bells: ['Three bells', 'jump the rings'], spokes: ['Crossed light', 'stand between the lines'],
+    call: ['The call', 'run, it ends with a blast'], columns: ['Marching light', 'step out of the line'], suns: ['The suns fall', 'watch the floor'], dawns: ['Closing dawn', 'jump the closing rings'],
   };
 
   const r1 = (v) => Math.round(v * 10) / 10, r3 = (v) => Math.round(v * 1000) / 1000;
@@ -104,13 +116,14 @@
   // Whose match this is, or '' (another level, no boss, or no map with one).
   P.xBoss = function () {
     if (this.boss !== 'extreme') return '';
+    if (this.spiritOn && this.spiritOn()) return 'spirit';
     if (this.gravOn && this.gravOn()) return 'gravity';
     if (this.tideOn && this.tideOn()) return 'tide';
     if (this.leaderOn && this.leaderOn()) return 'leader';
     return this.hazardsOn && this.hazardsOn() ? 'hazards' : '';
   };
-  const wave = (g, b) => (b === 'gravity' ? RH.gravity.stage(g.time) : b === 'tide' ? RH.tide.stage(g.time) : b === 'leader' ? (g.leader ? g.leader.stage : 0) : g.hz ? g.hz.stage : 0);
-  const heatOf = (g, b) => (b === 'gravity' ? RH.gravity.heat(g.time) : b === 'tide' ? RH.tide.heat(g.time) : b === 'leader' ? RH.leaderHeat(g.time, g.boss) : RH.hazardHeat(g.time, g.boss));
+  const wave = (g, b) => (b === 'spirit' ? (g.spirit ? g.spirit.stage : 0) : b === 'gravity' ? RH.gravity.stage(g.time) : b === 'tide' ? RH.tide.stage(g.time) : b === 'leader' ? (g.leader ? g.leader.stage : 0) : g.hz ? g.hz.stage : 0);
+  const heatOf = (g, b) => (b === 'spirit' ? RH.spirit.heat(g.time) : b === 'gravity' ? RH.gravity.heat(g.time) : b === 'tide' ? RH.tide.heat(g.time) : b === 'leader' ? RH.leaderHeat(g.time, g.boss) : RH.hazardHeat(g.time, g.boss));
 
   // The slots everything lies in: 0 or an entity. A guest gets the same list from the host.
   const fresh = () => ({ slots: new Array(SLOTS).fill(0), id: 1, jobs: [], wave: 0, next: 0, last: null, mem: [], camp: [], rng: null, count: 0 });
@@ -148,6 +161,8 @@
   const feet = (g, p) => (g.plumb && p.inv ? g.plumb.ceil - p.z : p.z);
   P.xHit = function (p, o, K, dx, dy, k) {
     const id = 'x' + o.kind, dmg = Math.max(1, Math.round(K.dmg * k));
+    // Whoever wears the spirit's halo is left alone by all of it.
+    if (this.spirit && p.id === this.spirit.grace[0] && this.time < this.spirit.grace[1]) return false;
     if (this.shielded && this.shielded(p)) { const v = this.vehicles[p.veh]; if (v) this.damageVehicle(v, dmg * 8, -1, id, o.type === 'patch'); return true; }
     const ok = this.hazardHit(p, dmg, id, dx || 0.01, dy, K.push * k, p.inv ? 0 : K.lift * k);
     if (ok && p.alive && p.inv && K.lift) { p.vz = Math.min(p.vz, -K.lift * k); p.ground = false; }
@@ -373,6 +388,27 @@
       { k: 'wall', w: 4, go(h, w) { h.front('storm', w, 5, 66, 185, 330, 100, 6.5); } },
       { k: 'twinstars', w: 4, go(h, w) { hole(h, w, 300, 170); hole(h, { x: -w.x, y: -w.y, z: w.z, inv: w.inv }, 300, 170); } },
     ],
+    spirit: [
+      { k: 'quills', w: 1, first: true, go(h) { h.rain('quill', 5, 0, 2.6, 0, 230, 58, 1.15); } },
+      { k: 'cage', w: 1, go(h, w) { h.cage('quill', w, 9, 165, 48, 84); } },
+      { k: 'beams', w: 2, first: true, go(h, w) { h.trail('quill', w, 9, 0.42, 0.95, 66, (o) => { if (h.rand() < 0.4) h.patch('glare', o.x, o.y, w, 1.1, 3.5, 60); }); } },
+      { k: 'curtain', w: 2, go(h, w) { h.front('curtain', w, 5, 78, 215, 360, 105, 7); } },
+      { k: 'bells', w: 3, first: true, go(h, w) {
+        const a = h.rand() * TAU;
+        for (let i = 0; i < 3; i++) { const q = a + (i / 3) * TAU, x = w.x + Math.cos(q) * 420, y = w.y + Math.sin(q) * 420; h.ring('toll', x, y, 0, 0, 1 + i * 0.85, 430, 900, 40); }
+      } },
+      { k: 'spokes', w: 3, go(h, w) { h.grid('spoke', w, 3, 250, 34, 1700, 1.5, 1700); } },
+      { k: 'call', w: 4, first: true, go(h, w) {
+        const a = h.rand() * TAU, x = w.x + Math.cos(a) * 180, y = w.y + Math.sin(a) * 180;
+        if (h.well('call', x, y, w, 0.7, 3.2, 480, 205)) h.blast('burst', x, y, w, 3.9, 160, 2.2);
+      } },
+      { k: 'columns', w: 4, go(h, w) {
+        const v = RH.hypot(w.vx, w.vy), a = v > 60 ? Math.atan2(w.vy, w.vx) : h.rand() * TAU, ux = Math.cos(a), uy = Math.sin(a);
+        for (let k = -1; k <= 1; k++) for (let i = 0; i < 7; i++) { const s = (i - 2) * 125, q = k * 210; h.blast('quill', w.x + ux * s - uy * q, w.y + uy * s + ux * q, w, 1.1 + i * 0.2 + Math.abs(k) * 0.35, 58); }
+      } },
+      { k: 'suns', w: 5, first: true, go(h) { h.rain('sunfall', 5, 0, 4, 20, 330, 98, 1.35, (o, p) => { if (h.rand() < 0.4) h.patch('glare', o.x, o.y, p, 1.4, 5, 82); }); } },
+      { k: 'dawns', w: 5, go(h) { for (let i = 0; i < 3; i++) h.ring('toll', 0, 0, 0, 0, 1 + i * 1.4, -400, 1650, 90); } },
+    ],
   };
   // A whirlpool where there is water enough; a waterspout when it closes.
   function whirl(h, w, off, r) {
@@ -439,10 +475,21 @@
       gravturn(h) { h.later(1.6, () => h.rain('bolt', 3, 0, 1.2, 0, 170, 56, 0.95)); },
       looseland(h, e) { h.ring('wallring', e.x, e.y, e.z, e.up, 0.05, 330, 260, 30); },
     },
+    spirit: {
+      // The hand rings the floor, a lance and a judgement leave it burning, and it does not fly apart quietly.
+      spstrike(h, e) {
+        if (e.k === 'hand') h.ring('toll', e.x, e.y, e.z, 0, 0.25, 430, 900, 160);
+        else if (e.k === 'judge' || (e.k === 'swords' && h.rand() < 0.35)) h.patch('glare', e.x, e.y, flat, 0.4, 5, e.k === 'judge' ? 95 : 60);
+        else if (e.k === 'bond') h.ring('toll', e.x, e.y, e.z, 0, 0.2, 430, 620, 190);
+      },
+      splance(h, e) { if (e.z2 < 130 && (!e.n || h.rand() < 0.3)) h.patch('glare', e.x2, e.y2, { z: Math.max(0, e.z2 - 20), inv: 0 }, 0.4, 4.5, 72); },
+      spscatter(h, e) { h.ring('toll', e.x, e.y, 0, 0, 0.8, 430, 1000, 60); },
+      spstage(h, e) { if (e.stage > 1) for (let i = 0; i < 2; i++) h.ring('toll', 0, 0, 0, 0, 1.2 + i, 460, 1700, 60); },
+    },
   };
 
   // How long between two moves at first, with one opponent.
-  const PACE = { hazards: 7, leader: 7.5, tide: 7.5, gravity: 7.5 };
+  const PACE = { hazards: 7, leader: 7.5, tide: 7.5, gravity: 7.5, spirit: 8.5 };
 
   P.stepExtreme = function (dt) {
     const b = this.xBoss();
@@ -466,7 +513,8 @@
       const alive = this.players.filter((p) => p.alive && !(p.flyT > 0) && p.lift !== 1);
       let load = 0;
       for (const o of X.slots) if (o && o.type !== 'patch') load++;
-      if (!alive.length || load > 34) X.next = t + 0.6;
+      // (The spirit has flown apart: nobody is there to do it.)
+      if (!alive.length || load > 34 || (b === 'spirit' && t < this.spirit.gone)) X.next = t + 0.6;
       else {
         this.xMove(h, b, w, this.xPick(alive));
         X.next = t + PACE[b] * (1 - 0.42 * heat) * h.rnd(0.85, 1.2) / (0.7 + 0.15 * alive.length);

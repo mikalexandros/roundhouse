@@ -6,7 +6,7 @@
   // Each entry: version, a short title, then a few very short lines. Newest first.
   // One fact a line, about ten words at most, no filler. The full rules are in CLAUDE.md.
   RH.CHANGELOG = [
-    ['7.0', 'New map: Cloudhouse', ['Clouds bounce: jump as you land to go higher', 'Gold rings on the floor launch you to the islands', 'New boss: a spirit of light, five stages, 16 attacks', 'Shoot it apart: feathers heal, its halo protects you', 'The spirit on/off is with the rules', 'New: arrows to scroll through the maps']],
+    ['7.0', 'New map: Cloudhouse', ['Clouds bounce: jump as you land to go higher', 'Gold rings on the floor launch you to the islands', 'New boss: a spirit of light, five stages, 19 attacks', 'Its heart opens as it attacks: shoot it for double damage', 'Shoot it apart: feathers heal, its halo protects you', 'Four boss levels, or turn it off in the rules', 'New: arrows to scroll through the maps']],
     ['6.11', 'Skin maker', ['New: Skins button on the start screen', 'Start blank or from the four fighters', 'Colours, patterns, stickers, text, pictures and paint', 'Wear your skin, or give it to bots', 'Online: others see your skin']],
     ['6.10', 'Boss levels', ['New: boss level, on the start screen and in rooms', 'Easy, Normal, Hard and Extreme, for every boss', 'Easy and Normal: every wave, with weaker and slower attacks', 'Hard is the boss as it was', 'Extreme: new attacks in every wave', 'Extreme: marks on the floor show where they hit']],
     ['6.9', '/tp', ['New: /tp (epic), press T to set a spot', 'Press T again to go back to it', 'Three trips, no gun slot needed', 'Plumb: it remembers your gravity', 'Phone: /tp button, gamepad: d-pad down']],

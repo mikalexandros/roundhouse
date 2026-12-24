@@ -11,6 +11,9 @@
   // 'fire' an explosion, 'dust', 'steam', 'glass', 'water', 'spark'.
   const SKIN = {
     splinter: { c: 0xffa040, fall: 'slate', h: 3, s: 0.3, boom: 'dust' }, slates: { c: 0xff8a30, fall: 'slate', h: 11, s: 0.85, boom: 'dust' }, shudder: { c: 0xffb060 }, scald: { c: 0xdfeee8, patch: 'steam' }, steam: { c: 0xf0f4f0, patch: 'steam', high: 2.6 },
+    // (deep colours: they lie on white cloud)
+    quill: { c: 0xf08a10, fall: 'quill', trail: 0xffc040, h: 12, s: 1.1, boom: 'spark' }, toll: { c: 0xf59a18 }, glare: { c: 0xf07810, patch: 'light' }, curtain: { c: 0xf59a20, patch: 'light', high: 2.6 }, spoke: { c: 0xf08a10 },
+    call: { c: 0xd86a08, well: 'call' }, burst: { c: 0xe06008, boom: 'spark' }, sunfall: { c: 0xe86a08, fall: 'sun', trail: 0xffa020, h: 20, s: 1.5, boom: 'fire' },
     wreckage: { c: 0xff5a20, boom: 'fire' }, fire: { c: 0xff7a20, patch: 'fire' }, ghost: { c: 0x8fe8d8, run: 'train' }, crateload: { c: 0xffc070 }, slag: { c: 0xff5010, patch: 'slag' }, load: { c: 0xffb020, fall: 'crate', h: 13, s: 2.1, boom: 'dust' },
     magnet: { c: 0xffd040, well: 'magnet' }, keg: { c: 0xff5a20, boom: 'fire' }, furnace: { c: 0xff6a18 }, boiler: { c: 0xffd8a0, boom: 'steam' },
     after: { c: 0xffb060 }, shard: { c: 0xffc040, fall: 'medal', h: 12, s: 1.1, boom: 'spark' }, echo: { c: 0xffd8a0 }, trace: { c: 0xff4020, fall: 'shell', h: 60, s: 0.8, boom: 'fire' }, barrage: { c: 0xff3a18, fall: 'shell', h: 80, s: 1.3, boom: 'fire' }, blaze: { c: 0xff6a18, patch: 'fire' }, burn: { c: 0xff3010, patch: 'slag' },
@@ -65,7 +68,9 @@
   // The standing part of a ring, a wall or a low flame: brightest at the foot.
   const WALL_V = 'varying float y; varying float u; void main() { y = position.y + 0.5; u = uv.x; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
   const WALL_F = 'varying float y; varying float u; uniform vec3 c; uniform float a, time; void main() { float f = pow(1.0 - y, 1.6) * (0.75 + 0.25 * sin(u * 180.0 + time * 9.0)); gl_FragColor = vec4(c * f * a, 1.0); }';
-  const MODE = { fire: 1, slag: 1, steam: 1, live: 5 };
+  // On white cloud light alone cannot be seen: there the marks cover what is under them.
+  const cover = (fs) => fs.replace('gl_FragColor = vec4(col * o * a, 1.0);', 'float A = clamp(o * a, 0.0, 1.0); gl_FragColor = vec4(col * A, A);').replace('gl_FragColor = vec4(c * f * a, 1.0);', 'float A = clamp(f * a, 0.0, 1.0); gl_FragColor = vec4(c * A, A);');
+  const MODE = { fire: 1, light: 1, slag: 1, steam: 1, live: 5 };
 
   class ExtremeView {
     constructor(view) {
@@ -76,19 +81,23 @@
       this.geo = {
         flat: new T.PlaneGeometry(1, 1), hoop: new T.CylinderGeometry(1, 1, 1, 96, 1, true), wall: new T.PlaneGeometry(1, 1), ball: new T.SphereGeometry(1, 24, 16),
         slate: new T.BoxGeometry(1, 0.08, 0.7), crate: new T.BoxGeometry(1, 0.9, 1), medal: new T.CylinderGeometry(0.5, 0.5, 0.12, 10), shell: new T.ConeGeometry(0.28, 1.5, 10).rotateX(Math.PI), plate: new T.BoxGeometry(1.3, 0.12, 0.8), rock: new T.DodecahedronGeometry(0.55, 0),
-        lamp: new T.CylinderGeometry(0.16, 0.5, 0.5, 12, 1, true), keg: new T.CylinderGeometry(0.38, 0.38, 1, 12).rotateZ(Math.PI / 2), star: new T.OctahedronGeometry(0.6, 0),
+        lamp: new T.CylinderGeometry(0.16, 0.5, 0.5, 12, 1, true), keg: new T.CylinderGeometry(0.38, 0.38, 1, 12).rotateZ(Math.PI / 2), star: new T.OctahedronGeometry(0.6, 0), sun: new T.SphereGeometry(0.6, 20, 14), quill: new T.ConeGeometry(0.16, 1.7, 5).rotateX(Math.PI),
         boiler: new T.CylinderGeometry(0.72, 0.72, 4.4, 16).rotateZ(Math.PI / 2), cab: new T.BoxGeometry(1.7, 2.4, 1.9), stack: new T.CylinderGeometry(0.3, 0.2, 0.9, 12), bed: new T.BoxGeometry(6.6, 0.35, 1.7),
       };
       const solid = (color, o) => new T.MeshStandardMaterial(Object.assign({ color, roughness: 0.85, metalness: 0.05 }, o));
       this.mat = { slate: solid(0x3c4148), crate: solid(0x7a5532), medal: solid(0xd8a838, { metalness: 0.8, roughness: 0.35, emissive: 0x402800 }), shell: solid(0x2c2e2a, { metalness: 0.5 }), plate: solid(0x5a5f4a, { metalness: 0.5, roughness: 0.6 }), rock: solid(0x8a8074, { flatShading: true }),
-        lamp: solid(0xffe0a0, { emissive: 0xffc060, emissiveIntensity: 1.6, side: T.DoubleSide }), keg: solid(0x4a4e52, { metalness: 0.6, roughness: 0.5 }), star: new T.MeshBasicMaterial({ color: 0xf0e4ff }), meteor: solid(0x3a2018, { emissive: 0xff5010, emissiveIntensity: 1.4, flatShading: true }),
+        lamp: solid(0xffe0a0, { emissive: 0xffc060, emissiveIntensity: 1.6, side: T.DoubleSide }), keg: solid(0x4a4e52, { metalness: 0.6, roughness: 0.5 }), star: new T.MeshBasicMaterial({ color: 0xf0e4ff }), sun: new T.ShaderMaterial({ vertexShader: 'varying vec3 n; varying vec3 p; void main() { vec4 q = modelViewMatrix * vec4(position, 1.0); n = normalMatrix * normal; p = q.xyz; gl_Position = projectionMatrix * q; }', fragmentShader: 'varying vec3 n; varying vec3 p; void main() { float f = clamp(-dot(normalize(n), normalize(p)), 0.0, 1.0); gl_FragColor = vec4(mix(vec3(1.0, 0.3, 0.02), mix(vec3(1.0, 0.68, 0.14), vec3(1.0, 0.97, 0.82), smoothstep(0.55, 1.0, f)), smoothstep(0.0, 0.6, f)), 1.0); }' }), quill: new T.MeshBasicMaterial({ color: 0xffe9a8 }), meteor: solid(0x3a2018, { emissive: 0xff5010, emissiveIntensity: 1.4, flatShading: true }),
         black: new T.MeshBasicMaterial({ color: 0x050308 }), ghost: new T.MeshBasicMaterial({ color: 0x7fe0d0, transparent: true, opacity: 0.34, blending: T.AdditiveBlending, depthWrite: false }) };
       // One set of pieces for every slot, made when first needed.
       this.slots = new Array(X.SLOTS).fill(null);
       this.t = 0; this.budget = 0;
     }
     // additive: what is drawn with the shader above.
-    shade(vs, fs, uniforms) { return new this.T.ShaderMaterial({ uniforms, vertexShader: vs, fragmentShader: fs, transparent: true, depthWrite: false, side: this.T.DoubleSide, blending: this.T.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }); }
+    shade(vs, fs, uniforms) {
+      const T = this.T;
+      if (this.view.arena.theme === 'nimbus') return new T.ShaderMaterial({ uniforms, vertexShader: vs, fragmentShader: cover(fs), transparent: true, depthWrite: false, fog: false, side: T.DoubleSide, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+      return new this.T.ShaderMaterial({ uniforms, vertexShader: vs, fragmentShader: fs, transparent: true, depthWrite: false, side: this.T.DoubleSide, blending: this.T.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+    }
     slot(i) {
       let s = this.slots[i];
       if (s) return s;
@@ -147,7 +156,7 @@
     on(o, fn) { const fx = this.view.fx; fx.over = o.up ? o.z * this.M : 0; fn(o.up ? 0 : o.z * this.M); fx.over = 0; }
 
     blast(s, o, K, t) {
-      const M = this.M, r = o.a * M, from = o.t - o.T, k = clamp((t - from) / o.T, 0, 1), left = o.t - t, near = (o.kind === 'load' || o.kind === 'crush' || o.kind === 'nova' || o.kind === 'spout') && o.T > 1.8;
+      const M = this.M, r = o.a * M, from = o.t - o.T, k = clamp((t - from) / o.T, 0, 1), left = o.t - t, near = (o.kind === 'load' || o.kind === 'crush' || o.kind === 'nova' || o.kind === 'burst' || o.kind === 'spout') && o.T > 1.8;
       if (t < from || left <= 0) { s.g.visible = false; return; }
       s.fu.mode.value = 0; s.fu.k.value = k; s.fu.a.value = Math.min(1, (t - from) * 6) * (near ? 0.9 : 0.8); s.fu.size.value.set(r, r); s.flat.scale.set(r * 2, r * 2, 1);
       if (s.sea) this.rim(s, r, 0.45, 0.5 + 0.7 * k);
@@ -158,10 +167,10 @@
       const q = left / fly, b = s.body;
       b.visible = true;
       b.scale.setScalar(K.s); b.position.set(K.h > 30 ? q * K.h * 0.25 : 0, K.s * 0.4 + K.h * q * (0.35 + 0.65 * q), 0);
-      if (K.fall === 'shell') b.rotation.set(0, 0, -0.24); else b.rotation.set(t * 5 + o.id, t * 3.1, t * 2.3);
-      if ((K.fall === 'meteor' || K.fall === 'shell' || K.fall === 'star') && this.puff(1.5)) this.on(o, (y) => {
+      if (K.fall === 'quill') b.rotation.set(0, t * 6 + o.id, 0); else if (K.fall === 'shell') b.rotation.set(0, 0, -0.24); else b.rotation.set(t * 5 + o.id, t * 3.1, t * 2.3);
+      if ((K.fall === 'meteor' || K.fall === 'shell' || K.fall === 'star' || K.fall === 'sun' || K.fall === 'quill') && this.puff(1.5)) this.on(o, (y) => {
         const fx = this.view.fx, x = o.x * M + b.position.x, h = y + b.position.y;
-        fx.glows.add(x, h, o.y * M, rnd(-0.4, 0.4), rnd(0, 2), rnd(-0.4, 0.4), { color: K.fall === 'star' ? 0xd0b0ff : 0xff7a20, size: K.s * (K.fall === 'meteor' ? 1.1 : 0.45), end: 0.05, life: 0.4 });
+        fx.glows.add(x, h, o.y * M, rnd(-0.4, 0.4), rnd(0, 2), rnd(-0.4, 0.4), { color: K.trail || (K.fall === 'star' ? 0xd0b0ff : 0xff7a20), size: K.s * (K.fall === 'meteor' ? 1.1 : 0.45), end: 0.05, life: 0.4 });
         if (K.fall === 'meteor') fx.smoke.add(x, h + 0.6, o.y * M, 0, 1, 0, { color: 0x2a2220, size: 1.1, end: 3, life: 1, alpha: 0.5 });
       });
     }
@@ -193,7 +202,7 @@
       const a = (e < 0 ? 0.35 + 0.25 * Math.sin(this.t * 22) : 1) * clamp(left / 0.7, 0, 1);
       s.fu.mode.value = e < 0 ? 0 : MODE[K.patch]; s.fu.k.value = 0; s.fu.size.value.set(r, r); s.fu.a.value = a * (K.patch === 'steam' ? 0.4 : wet && lv - o.z < -1 ? 0.25 : 1); s.flat.scale.set(r * 2, r * 2, 1);
       if (e < 0) return;
-      if (K.high || K.patch === 'fire') { s.hoop.visible = true; const h = K.high || 0.55 + 0.12 * Math.sin(this.t * 11 + o.id); s.hoop.scale.set(r * 0.94, h, r * 0.94); s.hoop.position.y = h / 2; s.wu.a.value = a * (K.patch === 'steam' ? 0.3 : 0.5); }
+      if (K.high || K.patch === 'fire' || K.patch === 'light') { s.hoop.visible = true; const h = K.high || 0.55 + 0.12 * Math.sin(this.t * 11 + o.id); s.hoop.scale.set(r * 0.94, h, r * 0.94); s.hoop.position.y = h / 2; s.wu.a.value = a * (K.patch === 'steam' ? 0.3 : 0.5); }
       const big = Math.min(4, 1 + (r / 2 | 0));
       if (!this.puff(big * 1.2)) return;
       this.on(Object.assign({}, o, { z }), (y) => {
@@ -202,6 +211,7 @@
           const q = Math.random() * TAU, d = Math.sqrt(Math.random()) * r * 0.9, x = at[0] * M + Math.cos(q) * d, w = at[1] * M + Math.sin(q) * d;
           if (K.patch === 'fire') { fx.glows.add(x, y + 0.1, w, rnd(-0.3, 0.3), rnd(1, 2.6), rnd(-0.3, 0.3), { color: Math.random() < 0.5 ? 0xff7a20 : 0xffb040, size: 0.35 + r * 0.06, end: 0.04, life: rnd(0.35, 0.7) }); if (i === 0 && Math.random() < 0.3) fx.smoke.add(x, y + 0.9, w, 0, rnd(1, 2), 0, { color: 0x241e1a, size: 0.5, end: 1.8, life: 1.4, alpha: 0.35 }); }
           else if (K.patch === 'steam') fx.smoke.add(x, y + 0.2, w, rnd(-0.3, 0.3), rnd(0.8, 2.2), rnd(-0.3, 0.3), { color: 0xe8ecea, size: 0.5, end: 1.7, life: rnd(0.6, 1.1), alpha: 0.42 });
+          else if (K.patch === 'light') { fx.glows.add(x, y + 0.1, w, rnd(-0.2, 0.2), rnd(0.8, 2.4), rnd(-0.2, 0.2), { color: Math.random() < 0.5 ? 0xffc040 : 0xff8a20, size: 0.3, end: 0.03, life: rnd(0.4, 0.8) }); if (o.kind === 'curtain') fx.glows.add(x, y + 1.4, w, 0, rnd(0.5, 1.5), 0, { color: 0xffb030, size: 0.4, end: 0.04, life: 0.6 }); }
           else if (K.patch === 'slag') fx.glows.add(x, y + 0.05, w, rnd(-0.2, 0.2), rnd(0.3, 1.2), rnd(-0.2, 0.2), { color: 0xff6a20, size: 0.12, end: 0.02, life: 0.6 });
           else if (Math.random() < 0.6) fx.sparks.add(x, y + 0.1, w, rnd(-2, 2), rnd(1, 4), rnd(-2, 2), { color: K.c, life: 0.35, len: 0.03 });
         }
@@ -219,7 +229,7 @@
         const fx = this.view.fx;
         for (let i = 0; i < 3; i++) {
           const q = Math.random() * TAU, d = r * rnd(0.35, 0.95), v = 3 + r * 0.35, x = o.x * M + Math.cos(q) * d, w = o.y * M + Math.sin(q) * d;
-          (K.well === 'hole' || K.well === 'magnet' ? fx.glows : fx.smoke).add(x, y + rnd(0.1, 1.2), w, -Math.cos(q) * v - Math.sin(q) * v * 0.6, rnd(0, 0.8), -Math.sin(q) * v + Math.cos(q) * v * 0.6, { color: K.well === 'whirl' ? 0xd8f0f4 : K.well === 'grip' ? 0x9a7a5c : K.c, size: K.well === 'grip' ? 1.2 : 0.16, end: K.well === 'grip' ? 2.4 : 0.03, life: 0.6, alpha: 0.5 });
+          (K.well === 'hole' || K.well === 'magnet' || K.well === 'call' ? fx.glows : fx.smoke).add(x, y + rnd(0.1, 1.2), w, -Math.cos(q) * v - Math.sin(q) * v * 0.6, rnd(0, 0.8), -Math.sin(q) * v + Math.cos(q) * v * 0.6, { color: K.well === 'whirl' ? 0xd8f0f4 : K.well === 'grip' ? 0x9a7a5c : K.c, size: K.well === 'grip' ? 1.2 : 0.16, end: K.well === 'grip' ? 2.4 : 0.03, life: 0.6, alpha: 0.5 });
         }
       });
     }

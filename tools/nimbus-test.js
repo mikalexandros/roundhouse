@@ -87,6 +87,42 @@ for (const k of KINDS) {
     ok(k === 'mercy' ? !hurt && seen.has('spgift') : hurt > 0, `${k} ${stage}: ${hurt} damage to people who stand still`);
   }
 }
+// The levels: the same nineteen attacks at each, all of which end; a guest is where the host is; the numbers go up.
+{
+  const say = [];
+  for (const lv of RH.BOSS.LIST) {
+    const B = RH.BOSS.of('spirit', lv), g = game({ count: 3, boss: lv }), h = game({ count: 3, boss: lv }), p = g.players[0]; h.guest = true;
+    g.time = 0; g.step(DT); ok(X.STARTS[0] === B.start && Math.abs(X.stage(B.full) - 5) < 1, `${lv}: clock`);
+    g.time = B.start + 0.01; g.stepSpirit(DT); const S = g.spirit; S.quiet = 1; run(g, 4); S.stage = 5; let far = 0, hurt = 0;
+    for (const k of KINDS) {
+      S.hp = 1e9; put(g, p, -40, 420); put(g, g.players[1], -420, 30); put(g, g.players[2], 560, -430);
+      for (const q of g.players) { q.alive = true; q.hp = 100; q.invuln = 0; q.respawn = 0; }
+      if (g.xt) g.xt.next = 1e9;
+      const a = g.spiritDo(k, 0), until = a.T / S.pace + 1 + (k === 'motes' ? 8 : 0);
+      for (let t = 0, i = 0; t < until; t += DT, i++) {
+        g.step(DT);
+        for (const e of g.events) if (e.type === 'hit' && String(e.weapon).startsWith('sp_')) hurt += e.dmg;
+        g.events.length = 0;
+        if (i % 9 === 0) { RH.netApply(h, JSON.parse(JSON.stringify(RH.netSnapshot(g, [])))); h.time = g.time; h.spiritAdvance(0); far = Math.max(far, RH.hypot(S.at.x - h.spirit.at.x, S.at.y - h.spirit.at.y), Math.abs(S.at.z - h.spirit.at.z)); }
+      }
+      ok(!S.acts.length && !S.motes.length, `${lv}: ${k} never ends`);
+    }
+    ok(far < 1, `${lv}: a guest sees it ${far.toFixed(1)} away`); say.push(`${lv} ${Math.round(hurt)}`);
+  }
+  console.log('  all of it once, on three who stand still: ' + say.join(', '));
+}
+// The heart, the false ones and the bond.
+{
+  const g = game({}), p = g.players[0]; g.time = X.STARTS[0] + 0.01; g.stepSpirit(DT); const S = g.spirit; S.quiet = 1; run(g, 4); S.stage = 4; S.hp = X.TOUGH[4]; put(g, p, -40, 420); put(g, g.players[1], 1380, 60, 48);
+  const at = (x, y, z) => g.spiritRay(p.x, p.y, 40, p.x + (x - p.x) * 1.2, p.y + (y - p.y) * 1.2, 40 + (z - 40) * 1.2);
+  ok(!at(S.at.x, S.at.y, S.at.z).heart, 'its heart is shut while it does nothing');
+  const a = g.spiritDo('mirror', 0); run(g, 1.6); ok(a.s.length === 2 && a.s.every((q) => q[3] === 1), 'two false ones');
+  const m = at(S.at.x, S.at.y, S.at.z), hp = S.hp; ok(m && m.heart, 'its heart is open'); g.spiritHurt(m, 20, 0, 0, 0, 0); ok(S.hp === hp - 40 && p.dealt.head, 'and counts double');
+  const f = a.s[0], q = at(f[0], f[1], f[2]); ok(q && q.glass === f, 'a false one can be hit'); g.spiritHurt(q, 5, 0, 0, 0, 0); ok(f[3] === 0 && S.hp === hp - 40, 'and is gone at once');
+  let shots = 0; run(g, 4, () => { for (const e of g.events) if (e.type === 'splance') shots++; g.events.length = 0; }); ok(shots === 2, `${shots} of them fire`);
+  const tied = (drive) => { put(g, p, -40, 520); p.hp = 100; p.alive = true; p.invuln = 0; let h = 0; const b = g.spiritDo('bond', 0); g.events.length = 0; run(g, b.T + 0.5, (t) => { p.input.my = drive && t > 0.95 ? 1 : 0; for (const e of g.events) if (e.type === 'hit' && e.id === 0) h += e.dmg; g.events.length = 0; }); p.input.my = 0; return h; };
+  ok(tied(false) > 0, 'whoever stays in the bond is hit'); ok(!tied(true), 'whoever runs from it is not');
+}
 // Whoever moves as one should takes (next to) nothing.
 {
   const g = game({}), p = g.players[0], q = g.players[1]; g.time = X.STARTS[0] + 0.01; g.stepSpirit(DT); const S = g.spirit; S.quiet = 1; run(g, 4); S.stage = 5; S.hp = 1e9; put(g, q, 1380, 60, 48);

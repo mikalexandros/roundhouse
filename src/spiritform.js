@@ -201,8 +201,10 @@
 
   // What a grain of light looks like: white hot in the middle of things, gold, then amber. Over a bright sky it covers
   // what is behind it, at night it only adds (uDay).
+  // At extreme (uRage) it burns down to embers at the edges.
   const GOLD = `
-  vec3 gold(float h){ return h < .4 ? mix(vec3(1., .86, .5), vec3(1., .6, .09), h / .4) : mix(vec3(1., .6, .09), vec3(.86, .24, .015), min(1., (h - .4) / .6)); }`;
+  uniform float uRage;
+  vec3 gold(float h){ h = min(1., h * (1. + .3 * uRage) + .06 * uRage); vec3 c = h < .4 ? mix(vec3(1., .86, .5), vec3(1., .6, .09), h / .4) : mix(vec3(1., .6, .09), vec3(.86, .24, .015), min(1., (h - .4) / .6)); return mix(c, c * vec3(.95, .42, .5) + vec3(.03, 0., .02), uRage * smoothstep(.2, .8, h)); }`;
   const OUT = '\n#include <colorspace_fragment>\n gl_FragColor = vec4(gl_FragColor.rgb * A, A * uDay); }';
   const blend = (THREE) => ({ transparent: true, depthWrite: false, fog: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
 

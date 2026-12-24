@@ -1,9 +1,9 @@
 // The four boss levels (src/boss.js, src/extreme.js): node tools/boss-test.js [map...]
-// Every map in a process of its own. Each level is played for the length of all four waves by three bodies that wander
+// Every map in a process of its own. Each level is played for the length of all its waves by three bodies that wander
 // about without looking; then what Extreme adds is tried one by one.
 'use strict';
 const { spawn } = require('child_process');
-const MAPS = ['roundhouse', 'base', 'cinema', 'plumb'], want = process.argv.slice(2);
+const MAPS = ['roundhouse', 'base', 'cinema', 'plumb', 'nimbus'], want = process.argv.slice(2);
 if (want.length !== 1) {
   let bad = 0;
   Promise.all((want.length ? want : MAPS).map((m) => new Promise((ok) => {
@@ -18,13 +18,14 @@ if (want.length !== 1) {
   let checks = 0; const failed = [];
   const ok = (v, what) => { checks++; if (!v) failed.push(what); };
   const start = (lv, o) => new RH.Game(A, Object.assign({ seed: 41, count: 3, toWin: 99999, boss: lv, machines: 'none' }, o));
-  const stage = (g) => (boss === 'gravity' ? RH.gravity.stage(g.time) : boss === 'tide' ? RH.tide.stage(g.time) : boss === 'leader' ? (g.leader ? g.leader.stage : 0) : g.hz ? g.hz.stage : 0);
+  const WAVES = boss === 'spirit' ? 5 : 4;
+  const stage = (g) => (boss === 'spirit' ? (g.spirit ? g.spirit.stage : 0) : boss === 'gravity' ? RH.gravity.stage(g.time) : boss === 'tide' ? RH.tide.stage(g.time) : boss === 'leader' ? (g.leader ? g.leader.stage : 0) : g.hz ? g.hz.stage : 0);
   const names = Object.keys(RH.HAZARD_NAMES), X = RH.extreme;
 
   ok(start(undefined).boss === 'hard' && start('nonsense').boss === 'hard', 'the usual level is hard');
   // Bodies that wander: the same steps at every level, and nobody ever dies of it (but the drop still counts as a full life).
   function wander(lv, until, watch) {
-    const g = start(lv), r = RH.rng(9), out = { dmg: 0, hits: 0, waves: [0, 0, 0, 0], kinds: {}, calls: {}, most: 0 };
+    const g = start(lv), r = RH.rng(9), out = { dmg: 0, hits: 0, waves: new Array(WAVES).fill(0), kinds: {}, calls: {}, most: 0 };
     const hurt = g.hurt;
     g.hurt = function (p, dmg, from, dx, dy, weapon) {
       if (names.includes(weapon)) {
@@ -58,7 +59,7 @@ if (want.length !== 1) {
     out.stage = stage(g); out.g = g;
     return out;
   }
-  const until = { hazards: 330, leader: 370, tide: 270, gravity: 260 }[boss], res = {};
+  const until = { hazards: 330, leader: 370, tide: 270, gravity: 260, spirit: 330 }[boss], res = {};
   const nets = [];
   for (const lv of RH.BOSS.LIST) {
     // Now and then over the wire: the guest's copy has the same things in the same places.
@@ -73,7 +74,7 @@ if (want.length !== 1) {
       const a = g.xList().map((o) => o && [o.id, o.type, o.kind, o.x, o.y, o.z, o.t, o.T, o.a, o.b, o.c, o.d].join()), b = guest.xList().map((o) => o && [o.id, o.type, o.kind, o.x, o.y, o.z, o.t, o.T, o.a, o.b, o.c, o.d].join());
       ok(a.join('|') === b.join('|'), `a guest has other things at ${g.time.toFixed(1)}`);
     });
-    ok(res[lv].stage === 4, `${lv}: only ${res[lv].stage} waves`);
+    ok(res[lv].stage === WAVES, `${lv}: only ${res[lv].stage} waves`);
     if (lv !== 'extreme') ok(res[lv].most === 0, `${lv} has things only extreme should have`);
   }
   const per = (r) => (r.dmg / until * 60 / 3);
@@ -85,8 +86,8 @@ if (want.length !== 1) {
 
   // Every move and every answer by itself.
   const M = X.MOVES[boss], waves = new Set(M.map((m) => m.w));
-  ok([1, 2, 3, 4].every((w) => waves.has(w) && M.filter((m) => m.w === w && m.first).length === 1), 'a wave without an opener');
-  const at = { hazards: 200, leader: 240, tide: 246, gravity: 160 }[boss];
+  ok(res.hard.waves.map((v, i) => i + 1).every((w) => waves.has(w) && M.filter((m) => m.w === w && m.first).length === 1), 'a wave without an opener');
+  const at = { hazards: 200, leader: 240, tide: 246, gravity: 160, spirit: 180 }[boss];
   for (const m of M) {
     ok(X.SAY[m.k] && X.SAY[m.k].length === 2, `${m.k} has no words`);
     let put = 0, hit = 0;
@@ -94,9 +95,9 @@ if (want.length !== 1) {
       const g = start('extreme', { seed: 100 + n });
       g.time = at; for (let i = 0; i < 40; i++) { g.step(DT); g.events.length = 0; }
       const p = g.players[0]; for (const q of g.players) { q.invuln = 0; q.hp = 1e6; }
-      g.xt.slots.fill(0); g.xt.jobs.length = 0; g.xt.next = 1e9; g.xt.wave = 4;
+      g.xt.slots.fill(0); g.xt.jobs.length = 0; g.xt.next = 1e9; g.xt.wave = WAVES; if (g.spirit) { g.spirit.quiet = 1; g.spirit.acts = []; }
       const hurt = g.hurt; g.hurt = function (q, d, f, x, y, w) { if (String(w)[0] === 'x') hit++; q.invuln = 0; return hurt.apply(this, arguments); };
-      g.xMove(g.xt.hand, boss, 4, p, m.k);
+      g.xMove(g.xt.hand, boss, WAVES, p, m.k);
       const seen = new Set();
       // In the flood it keeps itself afloat: at the bottom most of this goes over its head.
       for (let i = 0; i < 60 * 9; i++) { for (const q of g.players) q.input.jump = boss === 'tide'; g.step(DT); g.events.length = 0; for (const o of g.xList()) if (o) seen.add(o.id); }

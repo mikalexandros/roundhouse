@@ -14,18 +14,18 @@
   const smooth = (v) => { const t = clamp01(v); return t * t * t * (t * (t * 6 - 15) + 10); };
 
   // ---- the clock --------------------------------------------------------------------------------
-  const DAWN = 12;                         // the light starts to gather
-  const STARTS = [22, 64, 108, 154, 202];  // the five stages
-  const FULL = 250;
-  const STAGES = STARTS.map((s) => Math.max(0.0001, (s - STARTS[0]) / (FULL - STARTS[0])));
+  // The five stages, as shares of the time from the first to full strength. When those are goes by the boss level
+  // (src/boss.js), and so do the numbers further down that use() sets.
+  const STAGES = [0.0001, 42 / 228, 86 / 228, 132 / 228, 180 / 228];
+  let B = RH.BOSS.of('spirit', 'hard'), now = '';
+  const STARTS = [0, 0, 0, 0, 0];
   const stageAt = (t) => { let n = 0; while (n < 5 && t >= STARTS[n]) n++; return n; };
-  const heatAt = (t) => clamp01((t - STARTS[0]) / (FULL - STARTS[0]));
+  const heatAt = (t) => clamp01((t - B.start) / (B.full - B.start));
   const NAMES = ['', 'Dove', 'Seraph', 'Wheel', 'Throne', 'Glory'];
   const RISE = 4.2;                        // it holds still while it changes shape
   // How big a target it is, how much it takes before it flies apart, and how high it likes to be, by stage.
-  const SIZE = [0, 56, 64, 96, 88, 112], TOUGH = [1, 330, 420, 500, 590, 700], HIGH = [0, 370, 440, 440, 490, 530];
-  const SCATTER = 7;                       // how long it is gone when it does
-  const GRACE = 18;                        // how long its halo is worn
+  const SIZE = [0, 56, 64, 96, 88, 112], TOUGH = [1, 0, 0, 0, 0, 0], HIGH = [0, 370, 440, 440, 490, 530];
+  const HEART = 30;                        // its heart, in the middle of that: open while it takes aim, and a hit there counts double
 
   // ---- the attacks ------------------------------------------------------------------------------
   // from: the stage it joins in. w: how likely. dmg, r: a hit and its reach. name: for the kill feed.
@@ -46,10 +46,13 @@
     choir: { from: 4, w: 2.2, dmg: 20, r: 30, name: 'The choir' },
     veil: { from: 4, w: 1.6, dmg: 26, v: 360, gap: 140, name: 'The veil' },
     nova: { from: 5, w: 2.4, dmg: 55, name: 'The dawn' },
+    bond: { from: 2, w: 1.9, dmg: 36, r: 190, name: 'The bond' },
+    mirror: { from: 3, w: 2.1, dmg: 24, r: 32, near: 70, splash: 10, name: 'Its reflection' },
+    swords: { from: 4, w: 2.3, dmg: 28, r: 60, half: 40, name: 'The swords' },
   };
   const SPOT_HIGH = 64; // a blast from above reaches this far up from what it strikes
   // Light in the hand while something else is going on: these go together without shutting every way out.
-  const PAIRS = { halo: ['feathers', 'motes', 'judge'], rapture: ['choir', 'feathers', 'lance'], gust: ['feathers', 'pillars', 'halo'], motes: ['sweep', 'lance', 'pillars'], judge: ['feathers', 'motes', 'halo'], sweep: ['judge', 'motes'], choir: ['motes', 'feathers'], swoop: ['pillars', 'feathers'], lance: ['halo', 'feathers'], veil: ['motes'], river: ['feathers', 'pillars', 'judge'], hand: ['motes', 'pillars', 'feathers'] };
+  const PAIRS = { halo: ['feathers', 'motes', 'judge'], rapture: ['choir', 'feathers', 'lance'], gust: ['feathers', 'pillars', 'halo'], motes: ['sweep', 'lance', 'pillars'], judge: ['feathers', 'motes', 'halo'], sweep: ['judge', 'motes'], choir: ['motes', 'feathers'], swoop: ['pillars', 'feathers'], lance: ['halo', 'feathers'], veil: ['motes'], river: ['feathers', 'pillars', 'judge'], hand: ['motes', 'pillars', 'feathers'], bond: ['motes', 'feathers'], mirror: ['feathers', 'halo'], swords: ['motes', 'judge'] };
   const GUST_AT = [1.15, 1.95, 2.75], GUST_ON = 0.5;
   const LANCE = { track: 1.45, lock: 0.5, on: 0.3, every: 1.0, drag: 1.7 };
   const RIVER = { warn: 1.25 };                         // it turns to light before it runs
@@ -62,10 +65,29 @@
   const VEIL = { warn: 1.5, half: 1880 };
   const CHOIR = { n: 5, r: 1060, z: 340, first: 1.5, every: 0.5, lock: 0.6 };
 
+  const BOND = { tie: 0.9, at: 3.7, T: 4.4, slack: 50, pull: 150 };   // tied to where they stood, and that place goes up
+  const MIRROR = { n: 3, come: 1.1, first: 2.7, every: 0.45, lock: 0.55 };
+  const SWORDS = { first: 1.35, every: 0.22, stand: 1.25, run: 0.55 }; // they come down, stand, and fly back to the middle
+  // When its heart is open, in each of what it does.
+  const OPEN = { lance: [0.4, 1.95], judge: [0.6, 3.45], nova: [0.8, 3.7], choir: [1, 3.2], rapture: [1.2, 4.2], mirror: [1.1, 3.7], swords: [0.3, 1.6], gust: [0.3, 1.15], bond: [1, 3.6] };
+
+  // The level of the match that is being stepped or drawn. What a blow does and how wide it is, is changed in place: the
+  // picture goes by the same numbers.
+  const PLAIN = JSON.parse(JSON.stringify(ACTS)), TOUGH0 = [1, 330, 420, 500, 590, 700];
+  function use(lv) {
+    if (lv === now) return;
+    now = lv; B = RH.BOSS.of('spirit', lv);
+    STAGES.forEach((s, i) => { STARTS[i] = Math.round((B.start + (i ? s : 0) * (B.full - B.start)) * 100) / 100; });
+    TOUGH0.forEach((v, i) => { TOUGH[i] = i ? Math.round(v * B.tough) : 1; });
+    for (const k in ACTS) for (const q of ['dmg', 'splash', 'r', 'near', 'wave']) if (PLAIN[k][q]) ACTS[k][q] = Math.max(1, Math.round(PLAIN[k][q] * (q === 'dmg' || q === 'splash' ? B.dmg : B.size)));
+    Object.assign(RH.spirit, { DAWN: B.start - 10, FULL: B.full, SCATTER: B.gone, GRACE: B.grace, HEAL: B.heal, level: lv });
+  }
+
   // ---- moving -----------------------------------------------------------------------------------
   // mo: [kind, t0, blend, x0, y0, z0, ...]. It leaves from (x0, y0, z0) and is on the new line when blend is over.
-  function curve(m, t) {
-    const e = t - m[1], a = m;
+  // e: how long it has been on it, by its own clock (S.pace: how fast that runs).
+  function curve(m, e) {
+    const a = m;
     switch (m[0]) {
       case 1: { const w = a[10] + a[9] * e; return [a[6] + Math.cos(w) * a[8], a[7] + Math.sin(w) * a[8], a[11] + Math.sin(e * 0.9) * 46]; }           // round and round
       case 2: return [a[6] + Math.sin(e * 0.6) * 5, a[7] + Math.sin(e * 0.47) * 5, a[8] + Math.sin(e * 1.5) * 3];                                     // sitting still
@@ -86,18 +108,20 @@
     }
   }
   function place(S, t, out) {
-    const m = S.mo, c = curve(m, t), k = 1 - smooth((t - m[1]) / Math.max(0.01, m[2]));
+    const m = S.mo, e = (t - m[1]) * S.pace, c = curve(m, e), k = 1 - smooth(e / Math.max(0.01, m[2]));
     out = out || {};
     out.x = c[0]; out.y = c[1]; out.z = c[2];
-    if (k > 0) { const c0 = curve(m, m[1]); out.x += (m[3] - c0[0]) * k; out.y += (m[4] - c0[1]) * k; out.z += (m[5] - c0[2]) * k; }
+    if (k > 0) { const c0 = curve(m, 0); out.x += (m[3] - c0[0]) * k; out.y += (m[4] - c0[1]) * k; out.z += (m[5] - c0[2]) * k; }
     return out;
   }
   // The river: where the stream is that passed its head `back` units ago, or null before it runs.
-  function riverAt(S, t, back) { const m = S.mo; if (!m || m[0] !== 6) return null; const e = t - m[1] - RIVER.warn - back / m[6]; return e < 0 ? null : curve(m, t - back / m[6]); }
+  function riverAt(S, t, back) { const m = S.mo; if (!m || m[0] !== 6) return null; const e = (t - m[1]) * S.pace - back / m[6]; return e < RIVER.warn ? null : curve(m, e); }
+  // How far into one of its attacks it is, by that same clock.
+  const since = (a, t) => (t - a.t0) * (a.pace || 1);
   // The hand is where it points, not where the body was: it comes over them, stops, and comes down.
   function handOver(S, t) {
     for (const a of S.acts) if (a.k === 'hand' && a.aim) {
-      const e = t - a.t0; if (e > HAND.at + HAND.stay || S.mo[1] > a.t0 + 1) continue;
+      const e = since(a, t); if (e > HAND.at + HAND.stay || S.mo[1] > a.t0 + 1) continue;
       const k = smooth(e / HAND.come), down = clamp01((e - HAND.at + 0.24) / 0.24), z = HAND.over + 26 * Math.sin(e * 2.2) * (1 - down) + 60 * smooth((e - HAND.follow) / 0.4), A = S.at;
       A.x += (a.aim[0] - A.x) * k; A.y += (a.aim[1] - A.y) * k; A.z += (z + (a.aim[2] + 66 - z) * down * down - A.z) * k;
     }
@@ -111,12 +135,22 @@
   // The arms of the wheel: how far round at e seconds in, and how far along they have grown.
   const armTurn = (a, e) => { const q = Math.max(0, e - SWEEP.warn), w = a.p[1], v = a.p[2]; return a.p[0] + w * q + (v ? (w > 0 ? -1 : 1) * 1.1 * Math.max(0, q - v) ** 1.5 * 0.9 : 0); };
   const armOut = (e) => clamp01((e - SWEEP.warn + 0.9) / 0.9) * clamp01((SWEEP.T - e) / 0.6);
-  const choirAt = (a, i, t) => { const w = a.p[0] + (i / CHOIR.n) * TAU + (t - a.t0) * 0.16; return { x: Math.cos(w) * CHOIR.r, y: Math.sin(w) * CHOIR.r, z: CHOIR.z + Math.sin((t - a.t0) * 1.3 + i * 2) * 24 }; };
+  const choirAt = (a, i, t) => { const e = since(a, t), w = a.p[0] + (i / CHOIR.n) * TAU + e * 0.16; return { x: Math.cos(w) * CHOIR.r, y: Math.sin(w) * CHOIR.r, z: CHOIR.z + Math.sin(e * 1.3 + i * 2) * 24 }; };
   // The veil: a sheet of light across the whole map, how far along it is, and whether (x, y) is in one of its doors.
-  const veilAt = (a, t) => -VEIL.half + ACTS.veil.v * Math.max(0, t - a.t0 - VEIL.warn);
+  const veilAt = (a, t) => -VEIL.half + ACTS.veil.v * Math.max(0, since(a, t) - VEIL.warn);
   const inDoor = (a, s) => { for (let i = 2; i < a.p.length; i++) if (Math.abs(s - a.p[i]) < ACTS.veil.gap) return true; return false; };
 
-  RH.spirit = { DAWN, STARTS, FULL, STAGES, NAMES, RISE, SIZE, TOUGH, SCATTER, GRACE, ACTS, GUST_AT, GUST_ON, LANCE, JUDGE, RAPT, NOVA, RIVER, HAND, riverAt, SWEEP, HALO, VEIL, CHOIR, SPOT_HIGH, stage: stageAt, heat: heatAt, place, diver, armTurn, armOut, choirAt, veilAt, inDoor, smooth };
+  // A sword on its way back: 0 where it stood, 1 in the middle.
+  const swordRun = (a, e) => { const u = clamp01((e - a.p[2]) / SWORDS.run); return u * u; };
+  // Is its heart open?
+  function heartOpen(S, t) {
+    if (!(S.stage > 0 && t >= S.gone)) return false;
+    for (const a of S.acts) { const o = OPEN[a.k], e = since(a, t); if (o && e > o[0] && e < o[1]) return true; }
+    return false;
+  }
+
+  RH.spirit = { use, STARTS, STAGES, NAMES, RISE, SIZE, TOUGH, HEART, OPEN, heartOpen, since, BOND, MIRROR, SWORDS, swordRun, ACTS, GUST_AT, GUST_ON, LANCE, JUDGE, RAPT, NOVA, RIVER, HAND, riverAt, SWEEP, HALO, VEIL, CHOIR, SPOT_HIGH, stage: stageAt, heat: heatAt, place, diver, armTurn, armOut, choirAt, veilAt, inDoor, smooth };
+  use('hard');
 
   const P = RH.Game && RH.Game.prototype;
   if (!P) return;
@@ -126,7 +160,7 @@
   RH.SPIRIT_NAMES = who;
 
   P.spiritOn = function () { return !this.noSpirit && this.arena.theme === 'nimbus'; };
-  const init = (game) => (game.spirit = { stage: 0, hp: TOUGH[1], gone: 0, since: 0, look: -1, mo: [0, 0, 0.01, 0, 0, 900, 0, 0, 900], acts: [], motes: [], gifts: [], grace: [-1, 0], n: 0, at: { x: 0, y: 0, z: 900 }, next: 0, idle: 0, last: [], heat: 0 });
+  const init = (game) => (game.spirit = { pace: B.pace, stage: 0, hp: TOUGH[1], gone: 0, since: 0, look: -1, mo: [0, 0, 0.01, 0, 0, 900, 0, 0, 900], acts: [], motes: [], gifts: [], grace: [-1, 0], n: 0, at: { x: 0, y: 0, z: 900 }, next: 0, idle: 0, last: [], heat: 0 });
   // Is it there to be seen (and shot at)?
   const here = (S, t) => S.stage > 0 && t >= S.gone;
 
@@ -147,7 +181,13 @@
     let best = null;
     if (here(S, this.time)) {
       const t = ball(x1, y1, z1, x2, y2, z2, S.at.x, S.at.y, S.at.z, SIZE[S.stage] + (fat || 0));
-      if (t >= 0) best = { t };
+      if (t >= 0) best = { t, heart: heartOpen(S, this.time) && ball(x1, y1, z1, x2, y2, z2, S.at.x, S.at.y, S.at.z, HEART + (fat || 0)) >= 0 };
+      // The false ones.
+      for (const a of S.acts) if (a.k === 'mirror' && since(a, this.time) > MIRROR.come) for (const q of a.s) {
+        if (!q[3]) continue;
+        const u = ball(x1, y1, z1, x2, y2, z2, q[0], q[1], q[2], SIZE[S.stage] * 0.8 + (fat || 0));
+        if (u >= 0 && (!best || u < best.t)) best = { t: u, glass: q };
+      }
     }
     for (const m of S.motes) {
       const t = ball(x1, y1, z1, x2, y2, z2, m.x, m.y, m.z, 15 + (fat || 0));
@@ -161,22 +201,27 @@
       if (S.motes.includes(h.mote)) { S.motes.splice(S.motes.indexOf(h.mote), 1); this.emit('spmote', { x: h.mote.x, y: h.mote.y, z: h.mote.z, shot: 1 }); }
       return;
     }
+    const p = this.players[from];
+    if (h.glass) {
+      if (h.glass[3]) { h.glass[3] = 0; this.emit('spshatter', { x: h.glass[0], y: h.glass[1], z: h.glass[2], id: from }); if (p) p.dealt = { t: this.time, head: false, dmg, kill: true, weapon: 'spirit' }; }
+      return;
+    }
+    if (h.heart) dmg *= 2;
     S.hp -= dmg;
     S.sore = (S.sore || 0) + dmg;
-    const p = this.players[from];
-    if (p) p.dealt = { t: this.time, head: false, dmg, kill: S.hp <= 0, weapon: 'spirit' };
-    this.emit('sphurt', { x, y, z, id: from, k: clamp01(1 - S.hp / TOUGH[S.stage]) });
+    if (p) p.dealt = { t: this.time, head: !!h.heart, dmg, kill: S.hp <= 0, weapon: 'spirit' };
+    this.emit('sphurt', { x, y, z, id: from, heart: h.heart ? 1 : 0, k: clamp01(1 - S.hp / TOUGH[S.stage]) });
     if (S.hp <= 0 && here(S, this.time)) scatter(this, S, from);
   };
 
   // The light flies apart: what it was doing is over, and it owes them something.
   function scatter(game, S, by) {
     const t = game.time, a = S.at, last = game.players[by];
-    S.gone = t + SCATTER; S.since = t;
-    S.acts = []; S.motes = [];
+    S.gone = t + B.gone; S.since = t;
+    S.acts = []; S.motes = []; S.then = null;
     S.hp = TOUGH[S.stage];
     S.next = S.gone + 2.4; S.idle = S.gone;
-    if (last && last.alive) S.grace = [by, t + GRACE];
+    if (last && last.alive) S.grace = [by, t + B.grace];
     gifts(game, S, 3, a.x, a.y, a.z);
     // It comes back somewhere else.
     const w = game.rand() * TAU, r = 300 + game.rand() * 420;
@@ -195,25 +240,27 @@
 
   // ---- what it does -----------------------------------------------------------------------------
   const mark = (game, x, y) => { x = clamp(x, -1700, 1700); y = clamp(y, -1260, 1260); return [x, y, game.floorUnder(x, y, 500)]; };
+  // How much it sends at once goes by its stage: a stage or two behind that on easy and normal, one ahead at extreme.
+  const force = (S) => clamp(S.stage - B.less, 1, 6);
   const start = {
     feathers(game, S, a, p) {
-      const all = game.players.filter((q) => q.alive), n = 5 + 3 * S.stage;
+      const pw = force(S), all = game.players.filter((q) => q.alive), n = 5 + 3 * pw;
       for (let i = 0; i < n; i++) {
         const q = i % 3 ? p : all[Math.floor(i / 3) % all.length], w = game.rand() * TAU, r = i < 2 ? 14 : 70 + game.rand() * 210;
         const [x, y, z] = mark(game, q.x + q.vx * 0.55 + Math.cos(w) * r, q.y + q.vy * 0.55 + Math.sin(w) * r);
-        a.s.push([x, y, z, 1.2 + i * (0.13 - 0.012 * S.stage)]);
+        a.s.push([x, y, z, 1.2 + i * (0.13 - 0.012 * pw)]);
       }
       a.T = a.s[n - 1][3] + 1.2;
       hover(game, S, p, 520, 0.9);
     },
     swoop(game, S, a, p) {
-      const at = S.at, n = S.stage >= 5 ? 3 : S.stage >= 4 ? 2 : 1, w0 = Math.atan2(p.y - at.y, p.x - at.x), hz0 = 330 + 20 * S.stage, T = 1.5 - 0.05 * S.stage;
+      const pw = force(S), at = S.at, n = pw >= 5 ? 3 : pw >= 4 ? 2 : 1, w0 = Math.atan2(p.y - at.y, p.x - at.x), hz0 = 330 + 20 * S.stage, T = 1.5 - 0.05 * S.stage;
       for (let i = 0; i < n; i++) {
-        const w = w0 + (S.stage >= 5 ? (i - 1) * 1.05 : i * 1.3), tx = p.x + p.vx * 0.4, ty = p.y + p.vy * 0.4, d = 820;
-        a.s.push([tx - Math.cos(w) * d, ty - Math.sin(w) * d, tx + Math.cos(w) * d, ty + Math.sin(w) * d, 1.35 + (S.stage >= 5 ? Math.abs(i - 1) * 0.22 : i * 1.75), T, hz0]);
+        const w = w0 + (n === 3 ? (i - 1) * 1.05 : i * 1.3), tx = p.x + p.vx * 0.4, ty = p.y + p.vy * 0.4, d = 820;
+        a.s.push([tx - Math.cos(w) * d, ty - Math.sin(w) * d, tx + Math.cos(w) * d, ty + Math.sin(w) * d, 1.35 + (n === 3 ? Math.abs(i - 1) * 0.22 : i * 1.75), T, hz0]);
       }
       // Its own body flies the first line, or the middle one of three.
-      a.p = [S.stage >= 5 ? 1 : 0];
+      a.p = [n === 3 ? 1 : 0];
       const l = a.s[a.p[0]];
       go(game, S, [0, 1.0, l[0], l[1], l[6]]);
       a.T = Math.max(...a.s.map((q) => q[4] + q[5])) + 0.5;
@@ -233,7 +280,7 @@
     },
     lance(game, S, a, p) {
       a.id2 = p.id; a.aim = [p.x + (game.rand() - 0.5) * 260, p.y + (game.rand() - 0.5) * 260, p.z + 34];
-      a.p = [p.id, S.stage >= 4 ? 1 : 0, 1 + (S.stage >= 3 ? 1 : 0) + (S.stage >= 5 ? 1 : 0)];
+      const pw = force(S); a.p = [p.id, pw >= 4 ? 1 : 0, 1 + (pw >= 3 ? 1 : 0) + (pw >= 5 ? 1 : 0)];
       hover(game, S, p, 560, 1.1);
       a.T = LANCE.track + LANCE.lock + LANCE.on + (a.p[2] - 1) * LANCE.every + (a.p[1] ? LANCE.drag : 0) + 0.6;
     },
@@ -245,62 +292,62 @@
       const X = p.x + p.vx * 1.1, Y = p.y + p.vy * 1.1, far = Math.min(520, hypot(X - A.x, Y - A.y) * 0.6 + 120);
       add(X - Math.cos(w) * far + Math.sin(w) * side * 160, Y - Math.sin(w) * far - Math.cos(w) * side * 160, 130);
       add(X, Y);
-      for (let i = 1; i <= 2 + (S.stage > 3 ? 2 : 0); i++) { const v = w + side * i * 1.55, r = 230 + 40 * i; add(X + Math.cos(v) * r, Y + Math.sin(v) * r); }
+      for (let i = 1; i <= 2 + (force(S) > 3 ? 2 : 0); i++) { const v = w + side * i * 1.55, r = 230 + 40 * i; add(X + Math.cos(v) * r, Y + Math.sin(v) * r); }
       const o = all.length ? all[Math.floor(game.rand() * all.length)] : p; add(o.x + o.vx * 0.8, o.y + o.vy * 0.8);
       const v = game.rand() * TAU; add(o.x + Math.cos(v) * 380, o.y + Math.sin(v) * 380, 90); add(o.x * 0.6 + Math.cos(v) * 640, o.y * 0.6 + Math.sin(v) * 640, HIGH[S.stage]);
       let l = 0; for (let i = 3; i < q.length; i += 3) l += Math.sqrt((q[i] - q[i - 3]) ** 2 + (q[i + 1] - q[i - 2]) ** 2 + (q[i + 2] - q[i - 1]) ** 2);
-      const V = ACTS.river.v + 25 * S.stage;
+      const V = ACTS.river.v + 25 * force(S);
       S.mo = [6, game.time, 0.5, A.x, A.y, A.z, V].concat(q);
       a.p = [p.id]; a.T = RIVER.warn + l / V + 0.5; a.cool = {};
     },
     hand(game, S, a, p) { a.aim = [p.x, p.y, 0]; a.p = [p.id]; a.T = HAND.T; hold(game, S, 0.6, HIGH[S.stage]); },
     pillars(game, S, a, p) {
-      const kind = Math.floor(game.rand() * 4), add = (x, y, t) => { if (Math.abs(x) < 1720 && Math.abs(y) < 1280) a.s.push([...mark(game, x, y), t]); };
+      const pw = force(S), arms = 4 + (pw > 3 ? 1 : 0), kind = Math.floor(game.rand() * 4), add = (x, y, t) => { if (Math.abs(x) < 1720 && Math.abs(y) < 1280) a.s.push([...mark(game, x, y), t]); };
       a.p = [kind];
       if (kind === 0) { // rank after rank, marching over them
         const w = Math.atan2(p.y - S.at.y, p.x - S.at.x), c = Math.cos(w), s = Math.sin(w);
-        for (let r = 0; r < 5; r++) for (let i = -2; i <= 2; i++) { const f = (r - 1) * 165, g = (i + ((r + 1) % 2) * 0.5) * 185; add(p.x + c * f - s * g, p.y + s * f + c * g, 1.25 + r * 0.42); }
+        for (let r = 0; r < 5 - B.less; r++) for (let i = -2; i <= 2; i++) { const f = (r - 1) * 165, g = (i + ((r + 1) % 2) * 0.5) * 185; add(p.x + c * f - s * g, p.y + s * f + c * g, 1.25 + r * 0.42); }
       } else if (kind === 1) { // rings that close
         const o = game.rand();
-        [[360, 11, 1.2], [235, 8, 1.75], [112, 5, 2.3], [0, 1, 2.8]].forEach(([r, n, t], k) => { for (let i = 0; i < n; i++) { const w = ((i + o + k * 0.5) / n) * TAU; add(p.x + Math.cos(w) * r, p.y + Math.sin(w) * r, t); } });
+        [[360, 11, 1.2], [235, 8, 1.75], [112, 5, 2.3], [0, 1, 2.8]].forEach(([r, m, t], k) => { const n = Math.ceil(m * (1 - 0.18 * Math.max(0, B.less))); for (let i = 0; i < n; i++) { const w = ((i + o + k * 0.5) / n) * TAU; add(p.x + Math.cos(w) * r, p.y + Math.sin(w) * r, t); } });
       } else if (kind === 2) { // a spiral out of the middle
         const o = game.rand() * TAU, sgn = game.rand() < 0.5 ? 1 : -1;
-        for (let j = 1; j <= 7; j++) for (let i = 0; i < 4 + (S.stage > 3 ? 1 : 0); i++) { const w = o + (i / (4 + (S.stage > 3 ? 1 : 0))) * TAU + sgn * j * 0.3; add(Math.cos(w) * j * 190, Math.sin(w) * j * 190, 1.1 + j * 0.2); }
-      } else a.hunt = { id: p.id, n: 8 + S.stage, next: 0.25 }; // one after the other, at their heels
-      a.T = kind === 3 ? 0.25 + (8 + S.stage) * 0.4 + 1.6 : Math.max(1, ...a.s.map((q) => q[3])) + 1;
+        for (let j = 1; j <= 7; j++) for (let i = 0; i < arms; i++) { const w = o + (i / arms) * TAU + sgn * j * 0.3; add(Math.cos(w) * j * 190, Math.sin(w) * j * 190, 1.1 + j * 0.2); }
+      } else a.hunt = { id: p.id, n: 8 + pw, next: 0.25 }; // one after the other, at their heels
+      a.T = kind === 3 ? 0.25 + (8 + pw) * 0.4 + 1.6 : Math.max(1, ...a.s.map((q) => q[3])) + 1;
       hold(game, S, 0.6, HIGH[S.stage]);
     },
     motes(game, S, a) {
       hold(game, S, 0.6, 330);
-      a.p = [2 + S.stage]; a.T = 1.6 + 0.12 * a.p[0];
+      a.p = [2 + force(S)]; a.T = 1.6 + 0.12 * a.p[0];
     },
     halo(game, S, a, p) {
-      const at = S.stage >= 5 && game.rand() < 0.6 ? [clamp(p.x + (game.rand() - 0.5) * 500, -1130, 1130), clamp(p.y + (game.rand() - 0.5) * 500, -880, 880)] : [0, 0];
-      a.p = [at[0], at[1], S.stage - 1 - (S.stage >= 5 ? 1 : 0)];
+      const pw = force(S), at = S.stage >= 5 && game.rand() < 0.6 ? [clamp(p.x + (game.rand() - 0.5) * 500, -1130, 1130), clamp(p.y + (game.rand() - 0.5) * 500, -880, 880)] : [0, 0];
+      a.p = [at[0], at[1], Math.max(1, pw - 1 - (pw >= 5 ? 1 : 0))];
       go(game, S, [0, 0.95, at[0], at[1], 230]);
       a.T = HALO.warn + (a.p[2] - 1) * HALO.every + ACTS.halo.max / ACTS.halo.v * 0.75;
     },
     sweep(game, S, a) {
-      const n = S.stage >= 5 ? 4 : S.stage >= 4 ? 3 : 2, d = game.rand() < 0.5 ? 1 : -1;
+      const pw = force(S), n = pw >= 5 ? 4 : pw >= 4 ? 3 : 2, d = game.rand() < 0.5 ? 1 : -1;
       // p: where the first arm points, how fast it turns, when it turns back (0: never), how many.
-      a.p = [game.rand() * TAU, d * (0.62 + 0.07 * S.stage - n * 0.04), S.stage >= 4 ? 3.2 + game.rand() * 1.4 : 0, n];
+      a.p = [game.rand() * TAU, d * (0.62 + 0.07 * pw - n * 0.04), pw >= 4 ? 3.2 + game.rand() * 1.4 : 0, n];
       go(game, S, [2, 1.2, 0, 0, 92]);
       a.T = SWEEP.T;
     },
     judge(game, S, a, p) {
       const all = game.players.filter((q) => q.alive && q.id !== p.id && game.time > (q.id === S.grace[0] ? S.grace[1] : 0));
-      a.p = [p.id]; if (S.stage >= 5 && all.length) a.p.push(all[Math.floor(game.rand() * all.length)].id);
+      a.p = [p.id]; if (force(S) >= 5 && all.length) a.p.push(all[Math.floor(game.rand() * all.length)].id);
       hold(game, S, 0.8, HIGH[S.stage]);
       a.T = JUDGE.follow + JUDGE.lock + 0.9;
     },
     rapture(game, S, a, p) {
-      const n = 3 + (S.stage >= 5 ? 1 : 0), w0 = game.rand() * TAU;
+      const n = 3 + (force(S) >= 5 ? 1 : 0), w0 = game.rand() * TAU;
       for (let i = 0; i < n; i++) { const w = w0 + (i / (n - 1)) * TAU, r = i ? 300 + game.rand() * 160 : 0; const [x, y] = mark(game, p.x + p.vx * 0.5 + Math.cos(w) * r, p.y + p.vy * 0.5 + Math.sin(w) * r); a.s.push([x, y, 0, RAPT.warn]); }
       go(game, S, [5, 1, p.x * 0.4, p.y * 0.4, 260, game.rand() * TAU, HIGH[S.stage]]);
       a.T = RAPT.warn + RAPT.on + 0.7;
     },
     choir(game, S, a) {
-      a.p = [game.rand() * TAU, S.stage >= 5 ? 2 : 1]; a.did = 0;
+      a.p = [game.rand() * TAU, force(S) >= 5 ? 2 : 1]; a.did = 0;
       go(game, S, [0, 1.2, 0, 0, HIGH[S.stage] + 60]);
       a.T = CHOIR.first + (CHOIR.n * a.p[1] - 1) * CHOIR.every + 1;
     },
@@ -315,6 +362,23 @@
     nova(game, S, a) {
       go(game, S, [2, 1.6, 0, 0, 440]);
       a.T = NOVA.T;
+    },
+    bond(game, S, a, p) { a.p = [p.id]; a.T = BOND.T; hover(game, S, p, 480, 0.9); },
+    mirror(game, S, a, p) {
+      // Three of it round them, one of them real. s: where the false ones are, and whether they are still whole; aims in aim.
+      const w0 = game.rand() * TAU, real = Math.floor(game.rand() * MIRROR.n), at = (i) => { const w = w0 + (i / MIRROR.n) * TAU, r = 560; return [clamp(p.x + Math.cos(w) * r, -1310, 1310), clamp(p.y + Math.sin(w) * r, -1030, 1030), HIGH[S.stage] - 60]; };
+      a.p = [p.id, real];
+      for (let i = 0; i < MIRROR.n; i++) if (i !== real) a.s.push([...at(i), 1, i]);
+      a.aim = new Array(MIRROR.n * 3).fill(0);
+      go(game, S, [0, MIRROR.come, ...at(real)]);
+      a.T = MIRROR.first + (MIRROR.n - 1) * MIRROR.every + 0.9;
+    },
+    swords(game, S, a, p) {
+      const n = 3 + Math.min(4, force(S)), w0 = game.rand() * TAU, cx = p.x + p.vx * 0.5, cy = p.y + p.vy * 0.5;
+      for (let i = 0; i < n; i++) { const w = w0 + (i / n) * TAU, r = i % 2 ? 330 : 215; a.s.push([...mark(game, cx + Math.cos(w) * r, cy + Math.sin(w) * r), SWORDS.first + ((i * 2) % n) * SWORDS.every]); }
+      a.p = [...mark(game, cx, cy).slice(0, 2), SWORDS.first + (n - 1) * SWORDS.every + SWORDS.stand];
+      hold(game, S, 0.8, HIGH[S.stage]);
+      a.T = a.p[2] + SWORDS.run + 0.8;
     },
   };
 
@@ -353,7 +417,7 @@
     return best;
   }
   function begin(game, S, k, p) {
-    const a = { id: ++S.n, k, t0: game.time, T: 3, p: [], s: [] };
+    const a = { id: ++S.n, k, t0: game.time, pace: S.pace, T: 3, p: [], s: [] };
     a.hit = new Set();
     S.look = p.id;
     start[k](game, S, a, p);
@@ -379,13 +443,14 @@
     for (const [q, w] of list) { r -= w; if (r <= 0) { k = q; break; } }
     S.last.push(k); if (S.last.length > (S.stage > 1 ? 3 : 1)) S.last.shift();
     const a = begin(game, S, k, p);
-    let end = a.T;
+    const end = a.T / S.pace;
     // Later on it does two things at once.
-    if (S.stage >= 3 && PAIRS[k] && game.rand() < [0, 0, 0, 0.25, 0.5, 0.8][S.stage]) {
+    if (S.stage >= 3 && PAIRS[k] && game.rand() < [0, 0, 0, 0.25, 0.5, 0.8][S.stage] * B.pairs) {
       const can = PAIRS[k].filter((q) => ACTS[q].from <= S.stage), q = can[Math.floor(game.rand() * can.length)];
       if (q) S.then = { k: q, at: game.time + 0.9 + game.rand() * 0.8 };
     }
-    const calm = [0, 2.9, 2.4, 2, 1.5, 0.9][S.stage];
+    // Down to its last light it hardly stops to breathe.
+    const calm = [0, 2.9, 2.4, 2, 1.5, 0.9][S.stage] * B.wait * (S.hp < TOUGH[S.stage] * 0.35 ? 0.6 : 1);
     S.next = game.time + end + calm * (0.7 + game.rand() * 0.8);
     S.idle = game.time + end;
   }
@@ -436,7 +501,7 @@
     },
     swoop(game, S, a, e, was) {
       a.s.forEach((l, i) => {
-        if (i === a.p[0] && was < l[4] - 0.12 && e >= l[4] - 0.12) { const at = S.at; S.mo = [4, a.t0 + l[4], 0.14, at.x, at.y, at.z, l[0], l[1], l[2], l[3], l[5], l[6]]; }
+        if (i === a.p[0] && was < l[4] - 0.12 && e >= l[4] - 0.12) { const at = S.at; S.mo = [4, a.t0 + l[4] / S.pace, 0.14, at.x, at.y, at.z, l[0], l[1], l[2], l[3], l[5], l[6]]; }
         if (was < l[4] && e >= l[4]) game.emit('spdive', { x: l[0], y: l[1], z: l[6], n: i });
         // The second pass of its own body goes from where it came up.
         const d = diver(l, e), b = diver(l, Math.max(l[4], was));
@@ -449,8 +514,8 @@
           smite(game, p, 'swoop', ACTS.swoop.dmg, vx, vy, 520, 270);
         }
       });
-      if (S.stage === 4 && a.s[1] && was < a.s[1][4] - 0.12 && e >= a.s[1][4] - 0.12) { const l = a.s[1], at = S.at; S.mo = [4, a.t0 + l[4], 0.14, at.x, at.y, at.z, l[0], l[1], l[2], l[3], l[5], l[6]]; }
-      else if (S.stage === 4 && a.s[1] && was < a.s[0][4] + a.s[0][5] && e >= a.s[0][4] + a.s[0][5]) go(game, S, [0, 0.26, a.s[1][0], a.s[1][1], a.s[1][6]]);
+      if (a.s.length === 2 && was < a.s[1][4] - 0.12 && e >= a.s[1][4] - 0.12) { const l = a.s[1], at = S.at; S.mo = [4, a.t0 + l[4] / S.pace, 0.14, at.x, at.y, at.z, l[0], l[1], l[2], l[3], l[5], l[6]]; }
+      else if (a.s.length === 2 && was < a.s[0][4] + a.s[0][5] && e >= a.s[0][4] + a.s[0][5]) go(game, S, [0, 0.26, a.s[1][0], a.s[1][1], a.s[1][6]]);
     },
     gust(game, S, a, e, was) {
       for (const T of GUST_AT) if (was < T && e >= T) {
@@ -480,7 +545,7 @@
         const dx = p.x - a.aim[0], dy = p.y - a.aim[1], d = hypot(dx, dy) || 1, st = Math.min(d, 235 * dt);
         if (p.alive) { a.aim[0] += (dx / d) * st; a.aim[1] += (dy / d) * st; a.aim[2] += (p.z + 10 - a.aim[2]) * Math.min(1, dt * 4); }
         a.tick = (a.tick || 0) - dt;
-        if (a.tick <= 0) { a.tick = 0.22; burn(game, a, 'lance', S.at.x, S.at.y, S.at.z, a.aim[0], a.aim[1], a.aim[2], ACTS.lance.r * 0.8, 9, 1); }
+        if (a.tick <= 0) { a.tick = 0.22; burn(game, a, 'lance', S.at.x, S.at.y, S.at.z, a.aim[0], a.aim[1], a.aim[2], ACTS.lance.r * 0.8, 9 * B.dmg, 1); }
       }
     },
     river(game, S, a, e, was, dt) {
@@ -601,6 +666,44 @@
       }
       game.emit('spnova', { x: q.x, y: q.y, z: q.z });
     },
+    bond(game, S, a, e, was) {
+      const p = game.players[a.p[0]];
+      if (was < BOND.tie && e >= BOND.tie && !spared(game, p)) { a.s.push([p.x, p.y, p.z, BOND.at, 0]); game.emit('spbond', { x: p.x, y: p.y, z: p.z, id: p.id }); }
+      const q = a.s[0];
+      if (!q || q[4]) return;
+      // Something solid between them and that place cuts it.
+      if (e < BOND.at && (!p.alive || !game.clear3(q[0], q[1], q[2] + 40, p.x, p.y, p.z + 40))) { q[4] = 1; game.emit('spsnap', { x: p.x, y: p.y, z: p.z + 40, id: p.id }); a.T = Math.min(a.T, e + 0.4); }
+      else if (was < BOND.at && e >= BOND.at) strike(game, a, 'bond', q[0], q[1], q[2], ACTS.bond.r, ACTS.bond.dmg, 260);
+    },
+    mirror(game, S, a, e, was) {
+      const p = game.players[a.p[0]];
+      for (let i = 0; i < MIRROR.n; i++) {
+        const fire = MIRROR.first + i * MIRROR.every, lock = fire - MIRROR.lock, false_ = i === a.p[1] ? null : a.s.find((q) => q[4] === i);
+        if (false_ && !false_[3]) continue;
+        if (was < lock && e >= lock) { a.aim[i * 3] = p.x + p.vx * 0.2; a.aim[i * 3 + 1] = p.y + p.vy * 0.2; a.aim[i * 3 + 2] = p.z + 34; game.emit('splock', { x: p.x, y: p.y, z: p.z }); }
+        if (was < fire && e >= fire) {
+          const c = false_ ? { x: false_[0], y: false_[1], z: false_[2] } : S.at, to = burn(game, { hit: new Set() }, 'mirror', c.x, c.y, c.z, a.aim[i * 3], a.aim[i * 3 + 1], a.aim[i * 3 + 2], ACTS.mirror.r, ACTS.mirror.dmg);
+          game.emit('splance', { x: c.x, y: c.y, z: c.z, x2: to[0], y2: to[1], z2: to[2], n: i + 1 });
+        }
+      }
+    },
+    swords(game, S, a, e, was) {
+      const [cx, cy, back] = a.p, D = ACTS.swords;
+      for (const q of a.s) if (was < q[3] && e >= q[3]) strike(game, a, 'swords', q[0], q[1], q[2], D.r, D.dmg);
+      if (was < back && e >= back) game.emit('spswords', { x: cx, y: cy, z: 40 });
+      if (e < back || was > back + SWORDS.run) return;
+      const u0 = swordRun(a, was), u1 = swordRun(a, e);
+      for (const q of a.s) {
+        const dx = cx - q[0], dy = cy - q[1], l = hypot(dx, dy) || 1;
+        for (const p of game.players) {
+          if (!p.alive || a.hit.has(p.id)) continue;
+          const s = ((p.x - q[0]) * dx + (p.y - q[1]) * dy) / l, off = (-(p.x - q[0]) * dy + (p.y - q[1]) * dx) / l;
+          if (s < u0 * l - 20 || s > u1 * l + 20 || Math.abs(off) > D.half || p.z > q[2] + 80 || p.z < q[2] - 60) continue;
+          a.hit.add(p.id);
+          smite(game, p, 'swords', D.dmg * 0.8, dx, dy, 260, 170);
+        }
+      }
+    },
   };
 
   // How hard the gust blows on p now (0: not at all): less far away, and not behind something as tall as they are.
@@ -616,10 +719,13 @@
     const S = this.spirit;
     if (!S || !S.acts.length || !p.alive || (p.id === S.grace[0] && this.time < S.grace[1])) return;
     for (const a of S.acts) {
-      const e = this.time - a.t0;
-      if (a.k === 'gust') {
+      const e = since(a, this.time);
+      if (a.k === 'bond' && a.p[0] === p.id && a.s[0] && !a.s[0][4] && e < BOND.at) {
+        const dx = a.s[0][0] - p.x, dy = a.s[0][1] - p.y, d = hypot(dx, dy), k = clamp((d - BOND.slack) * 0.9, 0, BOND.pull) * dt;
+        if (k > 0) { p.x += (dx / d) * k; p.y += (dy / d) * k; }
+      } else if (a.k === 'gust') {
         for (const T of GUST_AT) if (e > T && e < T + GUST_ON) {
-          const k = gustOn(this, a, p) * Math.sin(((e - T) / GUST_ON) * Math.PI) * (p.low > 0.5 ? 0.45 : 1) * ACTS.gust.push * dt * 1.5;
+          const k = gustOn(this, a, p) * Math.sin(((e - T) / GUST_ON) * Math.PI) * (p.low > 0.5 ? 0.45 : 1) * ACTS.gust.push * dt * 1.5 * (a.pace || 1);
           p.x += Math.cos(a.p[0]) * k; p.y += Math.sin(a.p[0]) * k;
         }
       } else if (a.k === 'rapture' && e > RAPT.warn && e < RAPT.warn + RAPT.on) {
@@ -657,7 +763,7 @@
     if (!this.spiritOn()) return;
     const S = this.spirit || init(this), t = this.time, was = t - dt;
     S.heat = heatAt(t);
-    if (was < DAWN && t >= DAWN) this.emit('spdawn', { x: 0, y: 0, z: 500 });
+    if (was < B.start - 10 && t >= B.start - 10) this.emit('spdawn', { x: 0, y: 0, z: 500 });
     const st = stageAt(t);
     if (st > S.stage) {
       const first = S.stage === 0;
@@ -678,7 +784,7 @@
       if (e < g.T) continue;
       for (const p of this.players) {
         if (!p.alive || p.hp >= 100 || hypot(p.x - g.x, p.y - g.y) > 40 || Math.abs(p.z - g.z) > 70) continue;
-        p.hp = Math.min(100, p.hp + 30);
+        p.hp = Math.min(100, p.hp + B.heal);
         this.emit('spheal', { x: g.x, y: g.y, z: g.z, id: p.id });
         S.gifts.splice(i, 1);
         break;
@@ -689,8 +795,8 @@
     for (let i = S.acts.length - 1; i >= 0; i--) {
       const a = S.acts[i];
       if (!a) continue;
-      run[a.k](this, S, a, t - a.t0, was - a.t0, dt);
-      if (t - a.t0 > a.T && S.acts.includes(a)) S.acts.splice(S.acts.indexOf(a), 1);
+      run[a.k](this, S, a, since(a, t), since(a, was), dt * S.pace);
+      if (since(a, t) > a.T && S.acts.includes(a)) S.acts.splice(S.acts.indexOf(a), 1);
     }
     place(S, t, S.at); handOver(S, t); // where it is now that they have moved it: a guest is told the same
     if (S.quiet) return; // (tests: nothing of its own accord)
@@ -722,7 +828,7 @@
     if (!s || !this.spiritOn()) return;
     const S = this.spirit || init(this), had = new Map(S.acts.map((a) => [a.id, a]));
     [S.stage, S.hp, S.gone, S.since, S.look, S.mo] = s;
-    S.acts = s[6].map((q) => { const a = had.get(q[0]) || { id: q[0], hit: new Set() }; a.k = q[1]; a.t0 = q[2]; a.T = q[3]; a.p = q[4]; a.s = q[5]; a.aim = q[6] || null; return a; });
+    S.acts = s[6].map((q) => { const a = had.get(q[0]) || { id: q[0], hit: new Set() }; a.k = q[1]; a.pace = S.pace; a.t0 = q[2]; a.T = q[3]; a.p = q[4]; a.s = q[5]; a.aim = q[6] || null; return a; });
     const flying = new Map(S.motes.map((m) => [m.id, m]));
     S.motes = s[7].map((q) => Object.assign(flying.get(q[0]) || { id: q[0] }, { x: q[1], y: q[2], z: q[3], vx: q[4], vy: q[5], vz: q[6] }));
     S.gifts = s[8].map((q) => ({ id: q[0], x: q[1], y: q[2], z: q[3], t0: q[4], z0: q[5], T: q[6] }));
@@ -754,7 +860,7 @@
         // Seen it coming, or not: rolled once for each thing it does.
         if (!known.has(a.id)) { if (known.size > 20) known.clear(); known.set(a.id, this.rand() < 0.35 + 0.6 * this.skill.aware); }
         if (!known.get(a.id)) continue;
-        const e = game.time - a.t0, left = (T) => T - e;
+        const e = since(a, game.time), left = (T) => T - e;
         if (a.k === 'feathers' || a.k === 'pillars' || a.k === 'judge') { for (const q of a.s) if (left(q[3]) > -0.05 && left(q[3]) < 1) away(q[0], q[1], ACTS[a.k].r + 60, 1.8); }
         if (a.k === 'judge' && e < JUDGE.follow && a.p.includes(me.id)) { px += Math.cos(me.id + a.id); py += Math.sin(me.id + a.id); }
         if (a.k === 'swoop') for (const l of a.s) if (left(l[4]) < 1 && left(l[4] + l[5]) > 0) off(l[0], l[1], Math.atan2(l[3] - l[1], l[2] - l[0]), 150, 1.8);
@@ -770,6 +876,12 @@
         if (a.k === 'sweep' && e > SWEEP.warn - 0.2) {
           const d = hypot(me.x, me.y), w = Math.atan2(me.y, me.x), v = armTurn(a, e + 0.02) - armTurn(a, e);
           if (d < ACTS.sweep.len && me.z < 34) for (let i = 0; i < a.p[3]; i++) { const o = RH.wrapAngle(w - armTurn(a, e) - (i / a.p[3]) * TAU) * Math.sign(v || 1); if (o > 0 && o < 0.06 + Math.abs(v) * 50 * 0.26) hop(); }
+        }
+        if (a.k === 'bond' && a.p[0] === me.id && a.s[0] && !a.s[0][4] && e < BOND.at) away(a.s[0][0], a.s[0][1], ACTS.bond.r + 90, 2.4);
+        if (a.k === 'mirror') for (let i = 0; i < MIRROR.n; i++) { const T = left(MIRROR.first + i * MIRROR.every); if (T > 0 && T < MIRROR.lock) away(a.aim[i * 3], a.aim[i * 3 + 1], 110, 2); }
+        if (a.k === 'swords') {
+          for (const q of a.s) if (left(q[3]) > 0 && left(q[3]) < 1) away(q[0], q[1], ACTS.swords.r + 50, 1.8);
+          if (left(a.p[2]) < 0.9 && left(a.p[2] + SWORDS.run) > 0) for (const q of a.s) { const w = Math.atan2(a.p[1] - q[1], a.p[0] - q[0]), s = (me.x - q[0]) * Math.cos(w) + (me.y - q[1]) * Math.sin(w); if (s > 0 && s < 340) off(q[0], q[1], w, 70, 1.6); }
         }
         if (a.k === 'veil') {
           const c = Math.cos(a.p[0]), s = Math.sin(a.p[0]), d = me.x * c + me.y * s - veilAt(a, game.time), q = -me.x * s + me.y * c;
