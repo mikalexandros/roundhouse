@@ -6,6 +6,7 @@
   // Each entry: version, a short title, then a few very short lines. Newest first.
   // One fact a line, about ten words at most, no filler. The full rules are in CLAUDE.md.
   RH.CHANGELOG = [
+    ['6.9', '/tp', ['New: /tp (epic), press T to set a spot', 'Press T again to go back to it', 'Three trips, no gun slot needed', 'Plumb: it remembers your gravity', 'Phone: /tp button, gamepad: d-pad down']],
     ['6.8', 'Ladders and start screen', ['New: start screen, loading pictures and close buttons', 'Solo: set the kills, guns, drums and vehicles', 'New: ladders on the Army base, walk into one to climb', 'Missile launcher: click to aim, click to launch, locks on, reloads faster', 'Yaraskyeet: throw the Leader without waiting or using ammo', 'Goo and its lumps stick to walls and edges', 'Kill feed: one blast is one line']],
     ['6.7', 'Minigun', ['New: minigun (rare), 20 rounds a second', 'Hold fire or aim to wind it up', 'You walk slower while it spins', 'Two makes: Turntable and Calliope', 'More rare loot on the Army base']],
     ['6.6.1', 'Map names', ['Maps show only their name']],
@@ -216,7 +217,7 @@
         game.drive = hostDrive;
       }
       view.reset();
-      hud.setup(viewIds().map((id) => ({ id, name: names[id], swapKey: touch.enabled ? 'USE' : 'E', stormKey: touch.enabled ? 'STORM' : 'G', switchKey: 'Q', touch: touch.enabled, switchNote: touch.enabled ? 'tap SWITCH to change gun' : '' })));
+      hud.setup(viewIds().map((id) => ({ id, name: names[id], swapKey: touch.enabled ? 'USE' : 'E', stormKey: touch.enabled ? 'STORM' : 'G', tpKey: touch.enabled ? '/tp button' : 'T', switchKey: 'Q', touch: touch.enabled, switchNote: touch.enabled ? 'tap SWITCH to change gun' : '' })));
       buildScore();
       resize();
       overAt = 0;
@@ -327,7 +328,7 @@
     }
 
     // ---------- input ----------
-    const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyF', 'KeyQ', 'KeyR', 'Semicolon', 'BracketRight', 'Space', 'ShiftLeft', 'ShiftRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'NumpadEnter', 'Comma', 'Period', 'Slash', 'Quote', 'PageUp', 'PageDown', 'Tab', 'KeyC', 'KeyG']);
+    const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyF', 'KeyQ', 'KeyR', 'Semicolon', 'BracketRight', 'Space', 'ShiftLeft', 'ShiftRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'NumpadEnter', 'Comma', 'Period', 'Slash', 'Quote', 'PageUp', 'PageDown', 'Tab', 'KeyC', 'KeyG', 'KeyT']);
     window.addEventListener('keydown', (e) => {
       const typing = !!(e.target && e.target.tagName === 'INPUT' && e.target.type !== 'range');
       if (e.code === 'KeyM' && !e.repeat && !typing) toggleSound();
@@ -460,7 +461,7 @@
     function humanInput(id, dt) {
       const p = game.players[id], inp = p.input;
       const pad = padFor(id);
-      let fwd = 0, side = 0, turn = 0, fire = false, dash = false, jump = false, swap = false, ads = false, reload = false, cycle = false, slot1 = false, slot2 = false, stance = false, storm = false;
+      let fwd = 0, side = 0, turn = 0, fire = false, dash = false, jump = false, swap = false, ads = false, reload = false, cycle = false, slot1 = false, slot2 = false, stance = false, storm = false, tp = false;
       // Turning slows as the sights zoom in.
       // In a machine (src/vehicles.js) the look speed is the machine's; jets may look straight up.
       const inVeh = p.veh >= 0 && game.vehLookScale;
@@ -495,6 +496,8 @@
         stance = held('Tab', 'KeyC');
         // The lightning cloud, on foot and in a machine.
         storm = held('KeyG');
+        // The /tp button.
+        tp = held('KeyT');
         if (wheelPending && !cycle) { cycle = true; wheelPending = false; }
         if (mode === '1p' || online()) {
           fwd = fwd || axis(['ArrowDown'], ['ArrowUp']);
@@ -531,6 +534,8 @@
         stance = stance || touch.held('stance');
         touch.show('storm', p.alive && p.storm > 0, p.stormCd > 0);
         storm = storm || touch.held('storm');
+        touch.show('tp', p.alive && p.tp > 0, p.tpCd > 0 || p.veh >= 0);
+        tp = tp || touch.held('tp');
         [ldx, ldy] = touch.take();
         ldx *= TOUCH_RAD; ldy *= TOUCH_RAD;
         if (performance.now() - mouseAt > 1000) thumb = true;
@@ -553,6 +558,8 @@
         stance = stance || b(11);
         // Up on the cross: the lightning cloud.
         storm = storm || b(12);
+        // Down on the cross: the /tp button.
+        tp = tp || b(13);
       }
 
       if (turn) inp.aim = RH.wrapAngle(inp.aim + over * turn * 2.9 * fine * dt);
@@ -598,7 +605,7 @@
       inp.my = s * fwd + c * side;
       inp.hullDrive = false;
       inp.fire = fire; inp.dash = dash; inp.jump = jump; inp.swap = swap;
-      inp.ads = ads; inp.reload = reload; inp.cycle = cycle; inp.slot1 = slot1; inp.slot2 = slot2; inp.stance = stance; inp.storm = storm;
+      inp.ads = ads; inp.reload = reload; inp.cycle = cycle; inp.slot1 = slot1; inp.slot2 = slot2; inp.stance = stance; inp.storm = storm; inp.tp = tp;
     }
 
     // ---------- score line ----------
@@ -800,7 +807,7 @@
       sendT = 0;
     }
     resetNet();
-    const quietInput = (inp) => Object.assign(inp, { mx: 0, my: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false, slot1: false, slot2: false, stance: false, storm: false, la: 0, lp: 0, guest: false });
+    const quietInput = (inp) => Object.assign(inp, { mx: 0, my: 0, fire: false, ads: false, dash: false, jump: false, swap: false, reload: false, cycle: false, slot1: false, slot2: false, stance: false, storm: false, tp: false, la: 0, lp: 0, guest: false });
 
     // ---- host: a guest's fighter ----
     // Time a guest may use at once after a pause in its commands; a slower-filling reserve on top of that lets a
@@ -812,15 +819,17 @@
     const VEH_HELD = { fire: 'vehFireHeld', ads: 'vehAdsHeld', dash: 'vehDashHeld', jump: 'vehJumpHeld', reload: 'vehReloadHeld', cycle: 'vehCycleHeld', slot1: 'vehS1', slot2: 'vehS2' };
     // buf: commands in, by number; run: the newest one dealt with; bits: the buttons it held; k: the newest snapshot
     // the guest has; ep: the seat (p.ep) its commands are for; the rest keeps the fighter's motion even (see even).
-    const newRemote = () => ({ buf: new Map(), run: 0, bits: 0, k: 0, heard: 0, fullAt: 0, credit: 0.1, reserve: 1, gapAt: 0, idle: 0, ep: 0, alive: false, veh: -1, mean: 0.1, v: [0, 0, 0, 0], drawn: null });
+    const newRemote = () => ({ buf: new Map(), run: 0, bits: 0, k: 0, heard: 0, fullAt: 0, credit: 0.1, reserve: 1, gapAt: 0, idle: 0, ep: 0, at: 0, alive: false, veh: -1, mean: 0.1, v: [0, 0, 0, 0], drawn: null });
 
     // Set down somewhere else by the match (back to life, into a machine, out of one): p.ep goes up. What the guest
     // pressed before it knew of that is not meant for the new place; commands say which ep they are for.
+    // (/tp counts it up by itself, see src/tp.js.)
     function noteSeat(p, r) {
-      const moved = p.alive && (!r.alive || p.veh !== r.veh);
+      const moved = p.alive && (!r.alive || p.veh !== r.veh), hop = p.alive && (p.ep | 0) !== r.at;
       r.alive = p.alive; r.veh = p.veh;
       if (moved) p.ep = (p.ep | 0) + 1;
-      return moved;
+      r.at = p.ep | 0;
+      return moved || hop;
     }
     // Throws away the commands that fail keep(c). Of the buttons only what was down all along stays down.
     function dropCommands(r, keep) {

@@ -77,6 +77,13 @@
 .pane .storm u { display: block; height: 100%; background: linear-gradient(90deg, var(--rar), #e6bcff); }
 .pane .storm.ready u { box-shadow: 0 0 7px var(--rar); }
 .pane.narrow .storm { bottom: 192px; }
+.pane .tp { --rar: #b152ff; zoom: var(--hs, 1); position: absolute; right: calc(12px + var(--ix, 0px)); bottom: 254px; min-width: 176px; padding: 5px 8px 6px; background: var(--iron); border-bottom: 2px solid var(--rar); color: #dff6ff; font: 700 13px/1 var(--ui); letter-spacing: .06em; white-space: nowrap; pointer-events: none; opacity: 0; transform: translateY(6px); transition: opacity .15s, transform .2s cubic-bezier(.3,1.6,.5,1); }
+.pane .tp.on { opacity: 1; transform: none; }
+.pane .tp b { display: inline-block; width: 9px; height: 9px; margin-right: 4px; border-radius: 50%; background: #ff4a36; box-shadow: 0 0 5px #ff4a36; transition: opacity .2s; }
+.pane .tp.set b { background: #4dff94; box-shadow: 0 0 5px #4dff94; }
+.pane .tp b.spent { opacity: .2; box-shadow: none; }
+.pane .tp span { margin-left: 4px; }
+.pane.narrow .tp { bottom: 234px; }
 .pane .slots div { box-shadow: inset 4px 0 0 var(--rar, transparent); }
 .pane .slots div i u { background: var(--rar, currentColor); }
 .pane .jet { zoom: var(--hs, 1); position: absolute; right: calc(12px + var(--ix, 0px)); bottom: 178px; width: 150px; padding: 4px 8px 6px; background: var(--iron); border-bottom: 2px solid #ff8a2a; color: #ffe6cc; font: 700 13px/1 var(--ui); letter-spacing: .06em; text-transform: uppercase; pointer-events: none; opacity: 0; transition: opacity .15s; }
@@ -362,7 +369,9 @@
         const storm = el('storm', node), stormBolts = [0, 1].map(() => el('', storm, 'b'));
         const stormTxt = el('', storm, 'span');
         const stormFill = el('', el('', storm, 'i'), 'u');
-        for (const [n, it] of [[boost, 'boots'], [storm, 'storm']]) n.style.setProperty('--rar', RH.rarityOf(it).main);
+        // /tp: the trips left, red until it is put down, and how far off it is (src/tpview.js fills it in).
+        const tpBox = el('tp', node), tpPips = [0, 1, 2].map(() => el('', tpBox, 'b')), tpEl = { box: tpBox, pips: tpPips, txt: el('', tpBox, 'span'), was: '' };
+        for (const [n, it] of [[boost, 'boots'], [storm, 'storm'], [tpBox, 'tp']]) n.style.setProperty('--rar', RH.rarityOf(it).main);
         // Jetpack: the fuel left, burning while Space is held in the air.
         const jet = el('jet', node);
         el('', jet, 'b').textContent = '▲';
@@ -381,7 +390,7 @@
           return { d, name, fill, key: '' };
         });
         return {
-          id: info.id, name: info.name, swapKey: info.swapKey, switchKey: info.switchKey, stormKey: info.stormKey || 'G', switchNote: info.switchNote, touch: !!info.touch, useHint: false, cold, air, airTxt, airMarks, airWas: [], swimTip: 0, swimTold: false, scope, reserve, chip, node, vig, blind, stun, disco, danceTag, xray, boneTag, cross, mark, arcs: [], arcRoot: arcs, nums, numbers: [], map, g: map.getContext('2d'), banner, bannerTop, bannerSub, prompt, hpn, bar, dash, count, gun, hurt: 0, markT: 0, bannerT: 0, toast: '', toastT: 0,
+          id: info.id, name: info.name, swapKey: info.swapKey, switchKey: info.switchKey, stormKey: info.stormKey || 'G', tpKey: info.tpKey || 'T', tpEl, switchNote: info.switchNote, touch: !!info.touch, useHint: false, cold, air, airTxt, airMarks, airWas: [], swimTip: 0, swimTold: false, scope, reserve, chip, node, vig, blind, stun, disco, danceTag, xray, boneTag, cross, mark, arcs: [], arcRoot: arcs, nums, numbers: [], map, g: map.getContext('2d'), banner, bannerTop, bannerSub, prompt, hpn, bar, dash, count, gun, hurt: 0, markT: 0, bannerT: 0, toast: '', toastT: 0,
           ammo, reloadBar, feed, slotEls, boost, storm, stormBolts, stormTxt, stormFill, jet, jetTxt, jetFill, lastSwitch: -9, lines: [], markDur: 0.2, markKind: '', gap: 8, kick: 0, hot: 0, state: {},
         };
       });
@@ -483,7 +492,7 @@
             else if (e.by === pane.id) this.banner(pane, e.self ? 'Free point' : 'Kill', e.head ? 'Headshot' : weapon, 1.4);
           } else if (e.type === 'pickup' && e.id === pane.id) {
             const mine = game.players[pane.id], inHand = mine.weapon && mine.weapon.type === e.item;
-const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'hold jump in the air', storm: `${pane.stormKey} calls it down · two strikes` }[e.item];
+const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'hold jump in the air', storm: `${pane.stormKey} calls it down · two strikes`, tp: `${pane.tpKey} sets it · ${pane.tpKey} again takes you back` }[e.item];
             pane.toast = what ? `${RH.LABEL[e.item]}  ·  ${what}` : e.item === 'medkit' || inHand ? RH.LABEL[e.item] : `${RH.LABEL[e.item]}  ·  ${pane.switchNote || pane.switchKey + ' / wheel to switch'}`;
             // Named by its rarity, in its colour.
             pane.toastTier = RH.rarityOf(e.item);

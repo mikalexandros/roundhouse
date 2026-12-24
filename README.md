@@ -80,7 +80,7 @@ rolls as you go down, and rocks from shoulder to shoulder as you crawl.
 
 **Phones and tablets** get on-screen controls (play sideways): hold and drag on the left to move (a stick opens under your thumb),
 drag on the right to look (or drag from **Fire** to fire and look together), **Aim** toggles the sights, and **Jump**,
-**Dash**, **Reload**, **Switch**, **Use** and **Duck** (crouch / lie down) sit under the right thumb (**Storm** joins them while you carry a lightning cloud). The buttons rename themselves in tanks, jets and drones.
+**Dash**, **Reload**, **Switch**, **Use** and **Duck** (crouch / lie down) sit under the right thumb (**Storm** and **/tp** join them while you carry a lightning cloud or a /tp). The buttons rename themselves in tanks, jets and drones.
 Tap either gun slot in the read-out to switch to it. Buttons are at least 48 px, with a little extra hit area and clear gaps; phones
 that can vibrate buzz briefly when you are hit, hit someone, kill or die. Pinch and double-tap zoom are off. The **II** button pauses. Touch aiming gets the same help as a gamepad stick (see *Aiming*). Turned upright, a phone shows a
 "turn your phone" card and a solo match waits.
@@ -259,6 +259,12 @@ out; run the survey again after changing a layout.
   has left (any number in between), so it never kills on its own, not even several in a row. Somebody who just came back is
   not struck until their protection is over; if the victim dies first, the cloud drifts to somebody else. A box above the weapon slots shows
   the strikes left and the wait. Lost when you die. The rules are in `src/storm.js`, the strike in `src/stormview.js`.
+- **/tp** (epic): no slot. A taped-up charge with a big button and lightning jumping between its four coils. Press **T** (d-pad down,
+  **/tp** on a phone) and it lies where you stand; carry on with your guns, press again and you are back there, facing the same way.
+  Three trips, 4 seconds between a trip and the next one you set. On Plumb it remembers the gravity: you come back to the
+  same plate and stay on it, whichever way things fall by then, also out of a fall over the edge. It falls to the floor, rides the turntable and comes
+  down when what it lay on goes. Not from inside a machine, nor stunned, dancing, melted, boned or thrown. A box above the weapon slots shows the
+  trips left and how far off it is, the minimap where. Lost when you die. The rules are in `src/tp.js`, the look in `src/tpview.js`, the checks in `tools/tp-test.js`.
 - **Sky spots**: on every map a few high tops (and their copies on the other side) hold a loot spot with a light
   beam over it, out of reach of a plain jump. They hold only epic and better (and now and then a Knol), both copies alike. Reach them with the Spring Boots or a jetpack.
 

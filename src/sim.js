@@ -410,7 +410,7 @@
         swapHeld: false, dashHeld: false, jumpHeld: false, reloadHeld: false, cycleHeld: false, ads: 0, bloom: 0, punchP: 0, punchY: 0, shots: 0, reload: 0, pistolMag: 12, blaster: false, blastCool: 0, blastTotal: 8, rewarded: false, walk: 0, stride: 0, recoil: 0, flash: 0, lastHit: -9, shotAt: -9, input: blankInput(),
         fireHeld: false, fireBuf: 0, pulled: false, assist: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null, stun: 0, blind: 0, hand: 0, dance: 0, danceLen: 0, danceMove: 0, bone: 0, boneLen: 0, goo: 0, gooLen: 0, gooOut: 0, muck: 0, muckT: 0, pv: 0,
         slots: [null, null], active: 0, switchAt: -9, slot1Held: false, slot2Held: false,
-        slow: 0, boost: 0, storm: 0, stormCd: 0, stormHeld: false, jet: 0, jetOn: false, jetPuff: 0, dashV0: 0, selfFly: false, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fx1: 0, fy1: 0, lag: 0,
+        slow: 0, boost: 0, storm: 0, stormCd: 0, stormHeld: false, tp: 0, tpCd: 0, tpHeld: false, jet: 0, jetOn: false, jetPuff: 0, dashV0: 0, selfFly: false, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fx1: 0, fy1: 0, lag: 0,
         veh: -1, chute: 0, chuteT: 0, seatT: 0, hitBy: -1, hitByT: -99,
         bleedT: 0, bleedBy: -1, bleedTick: 0,
         stance: 0, stanceDir: 1, stanceHeld: false, low: 0, stanceN: 0,
@@ -489,7 +489,7 @@
       // A gallery in the order of the rarity ladder, nearest row first.
       const rows = [
         ['smg', 'shotgun', 'revolver', 'ar', 'rifle', 'burst', 'crossbow', 'bottle', 'medkit'],
-        ['launcher', 'mini', 'drek', 'boots', 'jetpack', 'boogie', 'storm', 'stay'],
+        ['launcher', 'mini', 'drek', 'boots', 'jetpack', 'boogie', 'storm', 'stay', 'tp'],
         ['meeuw', 'yeet', 'ray', 'groen', 'smile', 'bone', 'knol'],
       ];
       const GAP = 120, ROW = 130, NEAR = 190, MIN = 100;
@@ -757,13 +757,14 @@
         }).sort((a, b) => b.v - a.v);
         spot = ranked[0].s;
       }
+      if (this.beacons) this.beacons[p.id] = null;
       p.x = spot.x; p.y = spot.y; p.z = 0; p.vx = p.vy = p.vz = 0; p.ground = true; p.inv = 0; p.lift = 0; p.grip = 0;
       if (spot.up) { p.z = this.plumb.ceil; p.inv = 1; }
       // In a flood (src/tide.js) you come back afloat, with full lungs.
       p.air = 9; p.swim = p.wet = false;
       if (this.afloat) this.afloat(p);
       p.hp = 100; p.alive = true; p.weapon = null; p.slots = [null, null]; p.active = 0; p.cool = 0.2; p.charge = 0; p.spin = 0;
-      p.slow = 0; p.boost = 0; p.storm = 0; p.jet = 0; p.jetOn = false; p.linkT = 0; p.linkBy = -1; p.linkHits = 0; p.flyT = 0; p.selfFly = false;
+      p.slow = 0; p.boost = 0; p.storm = 0; p.tp = 0; p.tpCd = 0; p.jet = 0; p.jetOn = false; p.linkT = 0; p.linkBy = -1; p.linkHits = 0; p.flyT = 0; p.selfFly = false;
       p.dashT = 0; p.dashCd = 0; p.invuln = 1.4; p.flash = 0; p.recoil = 0;
       p.ads = 0; p.bloom = 0; p.punchP = 0; p.punchY = 0; p.shots = 0; p.reload = 0; p.pistolMag = WEAPONS.pistol.mag;
       p.blaster = false; p.blastCool = 0; p.blastTotal = 8;
@@ -815,6 +816,7 @@
       if (this.stepLeader) this.stepLeader(dt);
       if (this.stepTide) this.stepTide(dt);
       if (this.plumb) this.stepGravity(dt);
+      if (this.stepTp) this.stepTp(dt);
     }
 
     stepTurntable(dt) {
@@ -860,6 +862,7 @@
         if (p.alive && carry(p)) { p.aim = RH.wrapAngle(p.aim + da); p.input.aim = RH.wrapAngle(p.input.aim + da); p.carried = (p.carried || 0) + da; }
       }
       for (const k of this.pickups) if (k.dropped) carry(k);
+      if (this.beacons) for (const b of this.beacons) if (b && carry(b)) b.aim = RH.wrapAngle(b.aim + da);
     }
 
     stepPlayer(p, dt) {
@@ -886,6 +889,8 @@
       if (p.linkT > 0) { p.linkT = Math.max(0, p.linkT - dt); if (p.linkT <= 0) { p.linkBy = -1; p.linkHits = 0; } }
       // The lightning cloud answers on foot and in a machine.
       if (this.stormUse) this.stormUse(p, dt);
+      // The /tp button: puts it down, or goes back to it (src/tp.js).
+      if (this.tpUse) this.tpUse(p, dt);
       // Driving or flying something: the machine does the moving (src/vehicles.js).
       if (p.veh >= 0 && this.stepRider) {
         this.stepRider(p, dt);
@@ -2410,7 +2415,7 @@
       p.alive = false;
       // Killed as goo: whatever was lying about dries up on its own.
       if (p.goo > 0) { this.emit('goodie', { x: p.x, y: p.y, z: p.z, id: p.id }); p.goo = 0; p.gooOut = 0; if (this.gooDrop) this.gooDrop(p.id); }
-      p.charge = 0; p.reload = 0; p.ads = 0; p.boost = 0; p.storm = 0; p.jetOn = false;
+      p.charge = 0; p.reload = 0; p.ads = 0; p.boost = 0; p.storm = 0; p.tp = 0; p.jetOn = false;
       p.respawn = RESPAWN_TIME;
       // The gun in hand falls; the Knol never does.
       if (p.weapon && p.weapon.ammo > 0 && p.weapon.type !== 'knol') this.drop(p.x, p.y, p.weapon, p.z);
@@ -2495,6 +2500,12 @@
         // Lightning cloud: no slot, two strikes (src/storm.js). Another one fills it up again.
         if (k.item === 'storm') {
           if (!this.stormTake || !this.stormTake(p)) continue;
+          this.take(k, p);
+          continue;
+        }
+        // /tp: no slot, three trips back to where you put it down (src/tp.js). Another one fills it up again.
+        if (k.item === 'tp') {
+          if (!this.tpTake || !this.tpTake(p)) continue;
           this.take(k, p);
           continue;
         }

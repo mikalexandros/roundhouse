@@ -315,7 +315,7 @@
   // 12: the aim (src/aim.js): commands carry where the sights were at the click.
   // 13: the room and its rules (kills, guns, machines), which a guest plays by too.
   // 15: ladders, and the launcher that locks on, which a guest works out for itself.
-  const LOBBY_VERSION = 15;
+  const LOBBY_VERSION = 16;
 
   let sbLoading = null;
   function loadSupabase() {
@@ -410,7 +410,7 @@
   const P_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'aim', 'pitch', 'hp', 'alive', 'respawn', 'score', 'cool', 'charge', 'spin', 'dashT', 'dashCd', 'dashX', 'dashY', 'dashV0', 'invuln', 'ground',
     'ads', 'bloom', 'punchP', 'punchY', 'shots', 'reload', 'pistolMag', 'blaster', 'blastCool', 'blastTotal', 'walk', 'stride', 'recoil', 'flash', 'lastHit', 'shotAt', 'shotType',
     'lastHitHead', 'fireBuf', 'semiArmed', 'jumpBuf', 'coyote', 'fireHeld', 'jumpHeld', 'dashHeld', 'swapHeld', 'reloadHeld', 'cycleHeld', 'rewarded', 'stun', 'blind', 'muck', 'muckT', 'pv', 'dance', 'danceLen', 'danceMove', 'bone', 'boneLen', 'goo', 'gooLen', 'gooOut', 'hand',
-    'active', 'switchAt', 'slot1Held', 'slot2Held', 'slow', 'linkT', 'linkBy', 'linkHits', 'flyT', 'selfFly', 'fx0', 'fy0', 'fx1', 'fy1', 'veh', 'chute', 'chuteT', 'bleedT', 'bleedBy', 'stance', 'stanceDir', 'stanceHeld', 'low', 'stanceN', 'boost', 'storm', 'stormCd', 'jet', 'jetOn', 'air', 'swim', 'wet', 'ep', 'inv', 'lift', 'grip',
+    'active', 'switchAt', 'slot1Held', 'slot2Held', 'slow', 'linkT', 'linkBy', 'linkHits', 'flyT', 'selfFly', 'fx0', 'fy0', 'fx1', 'fy1', 'veh', 'chute', 'chuteT', 'bleedT', 'bleedBy', 'stance', 'stanceDir', 'stanceHeld', 'low', 'stanceN', 'boost', 'storm', 'stormCd', 'tp', 'tpCd', 'jet', 'jetOn', 'air', 'swim', 'wet', 'ep', 'inv', 'lift', 'grip',
     'ladder', 'ladderYaw', 'ladderTop', 'ladderCd', 'mantle', 'mantleDir', 'mtx0', 'mty0', 'mtz0', 'mtx1', 'mty1', 'mtz1'];
   // What a guest's replay starts from: a thousandth off in one of these grows into a step you can see (a dash
   // goes 860 a second, a throw further), so they travel with two digits more.
@@ -434,7 +434,7 @@
     const tt = game.turntable;
     return { t: 'st', ack: acks, time: r3(game.time), over: game.over, winner: game.winner, players, shots, items, props,
       tt: [r5(tt.angle), r5(tt.from), r5(tt.to), tt.state, Number.isFinite(tt.t) ? r3(tt.t) : -1, tt.turns],
-      hz: game.hazardsPack ? game.hazardsPack() : null, veh: game.vehPack ? game.vehPack() : null, ld: game.leaderPack ? game.leaderPack() : null, pets: game.petPack ? game.petPack() : null, goos: game.gooPack ? game.gooPack() : null };
+      hz: game.hazardsPack ? game.hazardsPack() : null, veh: game.vehPack ? game.vehPack() : null, ld: game.leaderPack ? game.leaderPack() : null, pets: game.petPack ? game.petPack() : null, goos: game.gooPack ? game.gooPack() : null, tps: game.tpPack ? game.tpPack() : null };
   }
 
   // v as it looks once it has travelled as JSON (Infinity as null, nothing left undefined), as a copy of its own.
@@ -529,6 +529,7 @@
     if (s.ld && game.leaderUnpack) game.leaderUnpack(s.ld);
     if (s.pets && game.petUnpack) game.petUnpack(s.pets);
     if (s.goos && game.gooUnpack) game.gooUnpack(s.goos);
+    if (s.tps && game.tpUnpack) game.tpUnpack(s.tps);
   }
 
   // Only what changed: the host sends each guest the difference between this snapshot and the newest one that
@@ -563,7 +564,7 @@
   }
 
   // Guest controls: buttons packed into one number.
-  const BUTTONS = ['fire', 'ads', 'dash', 'jump', 'swap', 'reload', 'cycle', 'slot1', 'slot2', 'stance', 'storm', 'thumb'];
+  const BUTTONS = ['fire', 'ads', 'dash', 'jump', 'swap', 'reload', 'cycle', 'slot1', 'slot2', 'stance', 'storm', 'thumb', 'tp'];
   const packButtons = (inp) => BUTTONS.reduce((n, k, i) => n | (inp[k] ? 1 << i : 0), 0);
   const unpackButtons = (n, inp) => { for (let i = 0; i < BUTTONS.length; i++) inp[BUTTONS[i]] = !!(n & (1 << i)); return inp; };
 

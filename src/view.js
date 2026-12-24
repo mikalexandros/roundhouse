@@ -667,7 +667,9 @@
         floor(game, p) { return (p.inv ? game.underSlab(p.x, p.y, -20) : game.onPlateau(p.x, p.y, -20)) ? 0 : RH.VOID; },
         // How far round a body still has to go: jumps to half a turn when it changes over, then runs out.
         roll(list, id, p, dt, len) {
-          const s = list[id] || (list[id] = { inv: p.inv, k: 0, dir: 1 });
+          const s = list[id] || (list[id] = { inv: p.inv, k: 0, dir: 1, ep: p.ep });
+          // Put somewhere else at once (/tp): there is no turning over on the way.
+          if (s.ep !== p.ep) { s.ep = p.ep; s.inv = p.inv; s.k = 0; }
           if (s.inv !== p.inv) { s.inv = p.inv; s.k = p.alive ? 1 - s.k : 0; s.dir = Math.random() < 0.5 ? -1 : 1; s.slow = p.lift === 1 ? 2.1 : 1; }
           s.k = p.alive ? Math.max(0, s.k - dt / (len * (s.slow || 1))) : 0; // carried by a lift: one long easy roll
           return s.k * s.k * (3 - 2 * s.k) * Math.PI * s.dir;
@@ -1563,6 +1565,7 @@
       gun.support.position.set(an[6], an[7], an[8]);
       gun.main.position.set(an[9], an[10], an[11]);
       this.swimHand(eye, gun, sPh, a);
+      if (RH.tpHand) RH.tpHand(this, eye, p, dt);
       if (gun.tick) {
         const wp = p.weapon && p.weapon.type === vt ? p.weapon : null;
         const st = eye.tickState || (eye.tickState = {});
@@ -1935,6 +1938,8 @@
       if (RH.drekview) RH.drekview.world(this, game, dt);
       // Lightning clouds over whoever they were sent to (src/stormview.js).
       if (RH.stormView) RH.stormView(this, game, dt);
+      // /tp: what lies on the floor, the flash of a trip (src/tpview.js).
+      if (RH.tpView) RH.tpView(this, game, dt);
       if (this.jetView) this.jetView.update(game, this.fighters, this.time, dt);
       this.drawHitboxes(game);
       this.syncPickups(game, dt);
