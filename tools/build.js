@@ -25,7 +25,7 @@ for (const m of MAPS) {
   const list = fs.readdirSync(path.join(root, 'assets')).filter((f) => new RegExp(`^load-${m}-\\d+\\.webp$`).test(f)).sort();
   if (list.length) shots[m] = list.map((f) => dataUrl(`assets/${f}`));
 }
-const files = ['geom', 'skeleton', 'rig', 'arena', 'rarity', 'places', 'rotation', 'fits', 'sim', 'aim', 'boss', 'hazards', 'vehicles', 'nav', 'bot', 'vehbot', 'leader', 'leadermoves', 'tide', 'gravity', 'smile', 'groene', 'drums', 'drek', 'storm', 'tp', 'sky', 'spirit', 'extreme', 'art', 'tune', 'fuse', 'world', 'stock', 'beach', 'ferry', 'cinema', 'plumb', 'nimbus', 'basemap', 'props', 'knol', 'emblem', 'loot', 'meeuw', 'models', 'guns', 'guns2', 'guns3', 'jetpack', 'boots', 'stormcloud', 'keyart', 'vehmodels', 'cull', 'body', 'sculpt', 'statue', 'fx', 'drumfire', 'confetti', 'haunt', 'tideview', 'bones', 'shadowcache', 'shots', 'view', 'vehview', 'hud', 'vehhud', 'audio', 'vehaudio', 'smileview', 'groeneview', 'drekview', 'leaderview', 'leadershow', 'stormview', 'extremeview', 'tpview', 'spiritform', 'spiritview', 'net', 'networld', 'wheel', 'touch', 'game'];
+const files = ['geom', 'skeleton', 'rig', 'skins', 'arena', 'rarity', 'places', 'rotation', 'fits', 'sim', 'aim', 'boss', 'hazards', 'vehicles', 'nav', 'bot', 'vehbot', 'leader', 'leadermoves', 'tide', 'gravity', 'smile', 'groene', 'drums', 'drek', 'storm', 'tp', 'sky', 'spirit', 'extreme', 'art', 'tune', 'fuse', 'world', 'stock', 'beach', 'ferry', 'cinema', 'plumb', 'nimbus', 'basemap', 'props', 'knol', 'emblem', 'loot', 'meeuw', 'models', 'guns', 'guns2', 'guns3', 'jetpack', 'boots', 'stormcloud', 'keyart', 'vehmodels', 'cull', 'body', 'sculpt', 'statue', 'fx', 'drumfire', 'confetti', 'haunt', 'tideview', 'bones', 'shadowcache', 'shots', 'view', 'vehview', 'hud', 'vehhud', 'audio', 'vehaudio', 'smileview', 'groeneview', 'drekview', 'leaderview', 'leadershow', 'stormview', 'extremeview', 'tpview', 'spiritform', 'spiritview', 'net', 'networld', 'wheel', 'touch', 'game'];
 // Cloudhouse's far clouds, baked (tools/bake-clouds.js).
 const nimbusArt = ['sky', 'puffs'].map((k) => `globalThis.RH.NIMBUS_${k.toUpperCase()} = '${dataUrl(`assets/nimbus-${k}.webp`)}';\n`).join('');
 const code = files.map((f) => read(`src/${f}.js`));
@@ -42,4 +42,12 @@ const html = read('src/page.html').replace('<!--BOOT-->', () => boot).replace('<
 fs.writeFileSync(path.join(root, outFile), html);
 // GitHub Pages serves index.html at the site root.
 if (outFile === 'roundhouse.html') fs.writeFileSync(path.join(root, 'index.html'), html);
+// The skin maker: a page of its own with the fighters and only the code they need, beside the game.
+if (outFile === 'roundhouse.html') {
+  const parts = ['geom', 'skeleton', 'rig', 'skins', 'body', 'skinlab'].map((f) => [f, read(`src/${f}.js`)]);
+  parts.forEach(([f, s]) => { try { new Function(s); } catch (e) { console.error(`src/${f}.js: ${e.message}`); process.exit(1); } });
+  const lab = [`<script>\n(globalThis.RH = globalThis.RH || {}).FIGHTERS = '${fs.readFileSync(path.join(root, 'assets/fighters.bin')).toString('base64')}';</script>`]
+    .concat(parts.map(([, s]) => `<script>\n${s}</script>`)).join('\n');
+  fs.writeFileSync(path.join(root, 'skins.html'), read('src/skinpage.html').replace('<!--SCRIPTS-->', () => lab));
+}
 console.log(`${outFile} ${(html.length / 1024).toFixed(0)} KB, maps: ${MAPS.join(', ')}`);

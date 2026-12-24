@@ -709,8 +709,9 @@
     // whose character changed. The meshes are made once per character and shared.
     cast(chars, n) {
       for (let i = 0; i < n && i < this.fighters.length; i++) {
-        const kind = chars[i] | 0, old = this.fighters[i];
-        if (old.kind === kind) continue;
+        // A seat with a player-made skin wears its cut, whatever the match rolled.
+        const skin = RH.skins.of(i), kind = skin ? skin.kind : chars[i] | 0, old = this.fighters[i];
+        if (old.kind === kind && old.skinKey === (skin ? skin.key : '')) continue;
         const f = RH.models.fighter(this.gear, i, kind, this.rack);
         f.root.visible = old.root.visible;
         old.root.removeFromParent();

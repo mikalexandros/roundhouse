@@ -16,4 +16,4 @@ Bad: `Two makes: the Turntable, an electric yard tool in signal yellow with lamp
 
 ## Building
 
-After any change in `src/`, run `node tools/build.js`. It writes `roundhouse.html` and `index.html`; commit both.
+After any change in `src/`, run `node tools/build.js`. It writes `roundhouse.html`, `index.html` and `skins.html`; commit all three.

@@ -260,7 +260,7 @@
         if (!reliable && this._rawUp(end)) { end.raw.send(JSON.stringify(m)); return; }
         const c = reliable ? end.rel : end.fast;
         if (!c || !c.up) return;
-        if (m.t === 'st' || m.t === 'sd' || (m.t === 'ev' && m.e.length > 30)) {
+        if (m.t === 'st' || m.t === 'sd' || m.t === 'skin' || m.t === 'start' || (m.t === 'ev' && m.e.length > 30)) {
           const s = JSON.stringify(m);
           if (s.length >= BIG) {
             const id = this.partNo = (this.partNo || 0) + 1, n = Math.ceil(s.length / PART);

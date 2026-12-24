@@ -792,6 +792,7 @@ html.touchui .pick input[type=range] { min-height: 44px; }
   <footer class="bar">
     <button type="button" id="ctlbtn"><kbd>C</kbd>Controls</button>
     <button type="button" id="setbtn"><kbd>S</kbd>Settings</button>
+    <button type="button" id="skinbtn">Skins</button>
     <button type="button" id="snd">Sound on</button>
     <button type="button" id="full">Full screen</button>
   </footer>
@@ -2499,6 +2500,307 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
 </script>
 <script>globalThis.RH && RH.bootStep && RH.bootStep(0.117)</script>
 <script>
+// Player-made skins: what one holds, the fighters' own colours to start from, keeping them in the browser, and
+// turning one into what src/body.js draws with. Shared by the game and the skin maker (skins.html).
+//
+//   RH.skins.make(base, kind)   a new skin from a base ('blank' or 0..3, the four fighters)
+//   RH.skins.sanitize(o)        a skin from anywhere (file, another player) made safe, or null
+//   RH.skins.compile(skin)      what the body shader needs; the same object for the same skin
+//   RH.skins.deal(...)          who wears what in the match about to start
+//   RH.skins.of(seat)           the compiled skin of a seat, or null for the game's own look
+(function (RH) {
+  'use strict';
+
+  const TEAM = [
+    { main: '#ff6a3d', coat: '#b8432a', dark: '#6e2617' },
+    { main: '#3fd6c8', coat: '#23807c', dark: '#12494a' },
+    { main: '#b98bff', coat: '#6f4aa8', dark: '#3a2460' },
+    { main: '#f2d23a', coat: '#a88a1a', dark: '#5c4a0c' },
+  ];
+  const OUTFIT = [
+    { jacket: '#a5532f', trousers: '#4a4634', lining: '#5a3f2b', boots: '#4a3424', gloves: '#8a6a48', skin: '#b98466' },
+    { jacket: '#2f746c', trousers: '#3d4044', lining: '#2a2c2c', boots: '#2e2925', gloves: '#3a3833', skin: '#8d5e45' },
+    { jacket: '#6c4aa4', trousers: '#34383a', lining: '#3a2a4a', boots: '#3a3030', gloves: '#5a4a68', skin: '#d2a07c' },
+    { jacket: '#b09a28', trousers: '#4a3f30', lining: '#3a3220', boots: '#3a2c20', gloves: '#6a5a30', skin: '#6b4632' },
+  ];
+
+  const LABEL = {
+    SKIN: 'Skin', JACKET: 'Jacket', JDARK: 'Jacket trim', BAND: 'Team band', TROUSER: 'Trousers', PATCH: 'Patches', BOOT: 'Boots', SOLE: 'Soles',
+    BELT: 'Belt', METAL: 'Metal', GLOVE: 'Gloves', LINING: 'Lining', HAIR: 'Hair and brows', CAP: 'Cap', CANVAS: 'Bags', STRAP: 'Straps',
+    SCARF: 'Scarf', EYE: 'Eye whites', LENS: 'Lenses', RUBBER: 'Rubber', BANDANA: 'Mask', BLANKET: 'Bedroll', KNIT: 'Jumper', LACE: 'Laces',
+    BRASS: 'Buckles', FLEECE: 'Fur',
+  };
+  // [the shader's number, name]. 8 is the eye's own and only the eyes have it.
+  const FINISHES = [[0, 'Cloth'], [10, 'Canvas'], [1, 'Leather'], [3, 'Smooth'], [4, 'Rubber'], [5, 'Knit'], [6, 'Corduroy'], [9, 'Wool'], [7, 'Hair'], [2, 'Skin']];
+  const PATTERNS = ['None', 'Stripes', 'Pinstripes', 'Checks', 'Dots', 'Zigzag', 'Camo', 'Splatter', 'Fade'];
+  const CUTS = ['Coat and cap', 'Hooded parka', 'Jumper and bush hat'];
+  const SHAPES = ['star', 'heart', 'bolt', 'circle', 'ring', 'target', 'triangle', 'cross', 'bars', 'skull', 'smile', 'paw', 'flame', 'crown', 'eye', 'chevron'];
+  const MAX_DECALS = 12, SLOTS = 16;
+
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const num = (v, a, b, d) => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, a, b) : d);
+  const hex = (v, d) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : d);
+  const clean = (v, n) => String(v || '').replace(/[\u0000-\u001f<>]/g, '').slice(0, n);
+  const newId = () => 's_' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
+
+  // ---------- bases ----------
+  function baseParts(base, kind) {
+    const id = base === 'blank' ? 0 : base, P = RH.body.palette(id, OUTFIT[id], TEAM[id], kind), out = {};
+    for (const name in RH.rig.MAT) {
+      const p = P[RH.rig.MAT[name]];
+      out[name] = { c: p.c, f: p.f, r: p.r, m: p.m, g: p.glow, pt: 0, pc: '#eee8da', ps: 0.06, pa: 0 };
+    }
+    // The rambler's jumper is striped with the jacket's colour.
+    if (kind === 2) Object.assign(out.KNIT, { pt: 1, pc: OUTFIT[id].jacket, ps: 0.04 });
+    if (base === 'blank') {
+      for (const name in out) Object.assign(out[name], { c: '#bdb8ae', r: 0.85, m: 0, g: 0, pt: 0 });
+      out.HAIR.c = '#8d887f';
+      out.EYE.c = '#e8e3da';
+      out.SOLE.c = '#77736c';
+    }
+    return out;
+  }
+  function make(base, kind) {
+    base = base === 'blank' ? 'blank' : clamp(base | 0, 0, 3);
+    kind = clamp(kind === undefined ? (base === 'blank' ? 0 : base & 1) : kind | 0, 0, 2);
+    const blank = base === 'blank', iris = blank ? ['#5b5852', '#9a958c'] : RH.body.IRIS[base];
+    return {
+      v: 1, id: newId(), name: blank ? 'Blank' : ['Orange', 'Teal', 'Violet', 'Gold'][base] + ' remix', base, kind,
+      grime: blank ? 0 : 1, beard: blank ? 0 : [0.62, 0.7, 0.22][kind], iris: iris[0], iris2: iris[1],
+      parts: baseParts(base, kind), decals: [], paint: {},
+    };
+  }
+
+  // ---------- safety ----------
+  const IMG = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+  const B64 = /^[A-Za-z0-9+/=]*$/;
+  function sanitizeDecal(d) {
+    if (!d || typeof d !== 'object') return null;
+    const k = ['text', 'emoji', 'shape', 'image'].indexOf(d.k) >= 0 ? d.k : null;
+    if (!k) return null;
+    const vec = (v, a) => [0, 1, 2].map((i) => num(v && v[i], -a, a, 0));
+    const n = vec(d.n, 1), l = Math.hypot(n[0], n[1], n[2]);
+    const out = {
+      k, s: clean(d.s, k === 'text' ? 16 : 12), c: hex(d.c, '#ffffff'), o: hex(d.o, ''), p: vec(d.p, 3), n: l > 1e-3 ? n.map((v) => v / l) : [1, 0, 0],
+      size: num(d.size, 0.02, 0.8, 0.14), rot: num(d.rot, -180, 180, 0), a: num(d.a, 0.1, 1, 1), mirror: !!d.mirror,
+    };
+    if (k === 'image') {
+      if (typeof d.img !== 'string' || d.img.length > 150000 || !IMG.test(d.img)) return null;
+      out.img = d.img;
+    }
+    return out;
+  }
+  function sanitize(o) {
+    if (!o || typeof o !== 'object' || o.v !== 1) return null;
+    const base = o.base === 'blank' ? 'blank' : clamp(o.base | 0, 0, 3), kind = clamp(o.kind | 0, 0, 2), s = make(base, kind);
+    if (typeof o.id === 'string' && /^[a-z0-9_]{1,40}$/.test(o.id)) s.id = o.id;
+    s.name = clean(o.name, 24) || s.name;
+    s.grime = num(o.grime, 0, 1, s.grime);
+    s.beard = num(o.beard, 0, 1, s.beard);
+    s.iris = hex(o.iris, s.iris);
+    s.iris2 = hex(o.iris2, s.iris2);
+    for (const name in s.parts) {
+      const q = o.parts && o.parts[name], p = s.parts[name];
+      if (!q || typeof q !== 'object') continue;
+      p.c = hex(q.c, p.c);
+      if (name !== 'EYE' && FINISHES.some((f) => f[0] === q.f)) p.f = q.f;
+      p.r = num(q.r, 0.05, 1, p.r);
+      p.m = num(q.m, 0, 1, p.m);
+      p.g = num(q.g, 0, 3, p.g);
+      p.pt = num(q.pt, 0, PATTERNS.length - 1, p.pt) | 0;
+      p.pc = hex(q.pc, p.pc);
+      p.ps = num(q.ps, 0.008, 0.5, p.ps);
+      p.pa = num(q.pa, -180, 180, p.pa);
+    }
+    s.decals = (Array.isArray(o.decals) ? o.decals : []).slice(0, MAX_DECALS).map(sanitizeDecal).filter(Boolean);
+    for (const k of ['0', '1', '2']) {
+      const v = o.paint && o.paint[k];
+      if (typeof v === 'string' && v.length < 200000 && B64.test(v)) s.paint[k] = v;
+    }
+    return s;
+  }
+
+  // ---------- paint: a colour and an amount for every point of the mesh, run-length packed ----------
+  function encodePaint(a) {
+    const out = [];
+    let any = false;
+    for (let i = 0; i < a.length;) {
+      let n = 1;
+      while (n < 65535 && i + n * 4 < a.length && a[i + n * 4] === a[i] && a[i + n * 4 + 1] === a[i + 1] && a[i + n * 4 + 2] === a[i + 2] && a[i + n * 4 + 3] === a[i + 3]) n++;
+      out.push(n & 255, n >> 8, a[i], a[i + 1], a[i + 2], a[i + 3]);
+      if (a[i + 3]) any = true;
+      i += n * 4;
+    }
+    if (!any) return '';
+    let s = '';
+    for (let i = 0; i < out.length; i += 8192) s += String.fromCharCode.apply(null, out.slice(i, i + 8192));
+    return btoa(s);
+  }
+  function decodePaint(text, verts) {
+    const a = new Uint8Array(verts * 4);
+    if (!text) return a;
+    let s;
+    try { s = atob(text); } catch (e) { return a; }
+    for (let i = 0, at = 0; i + 6 <= s.length && at < a.length; i += 6) {
+      let n = s.charCodeAt(i) | (s.charCodeAt(i + 1) << 8);
+      for (; n > 0 && at < a.length; n--, at += 4) for (let c = 0; c < 4; c++) a[at + c] = s.charCodeAt(i + 2 + c);
+    }
+    return a;
+  }
+
+  // ---------- stickers ----------
+  const PATHS = {
+    star(g) { for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.42 : 1, a = -Math.PI / 2 + i * Math.PI / 5; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); },
+    heart(g) { g.moveTo(0, 0.85); g.bezierCurveTo(-1.5, -0.1, -0.75, -1.15, 0, -0.4); g.bezierCurveTo(0.75, -1.15, 1.5, -0.1, 0, 0.85); g.closePath(); },
+    bolt(g) { [[0.25, -1], [-0.55, 0.15], [-0.05, 0.15], [-0.25, 1], [0.55, -0.15], [0.05, -0.15]].forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); g.closePath(); },
+    circle(g) { g.arc(0, 0, 0.9, 0, 7); },
+    ring(g) { g.arc(0, 0, 0.95, 0, Math.PI * 2); g.moveTo(0.62, 0); g.arc(0, 0, 0.62, 0, Math.PI * 2, true); },
+    target(g) { for (const [r, i] of [[0.98, 0.72], [0.5, 0.26]]) { g.moveTo(r, 0); g.arc(0, 0, r, 0, Math.PI * 2); g.moveTo(i, 0); g.arc(0, 0, i, 0, Math.PI * 2, true); } },
+    triangle(g) { g.moveTo(0, -0.95); g.lineTo(0.92, 0.7); g.lineTo(-0.92, 0.7); g.closePath(); },
+    cross(g) { [[-0.3, -0.95], [0.3, -0.95], [0.3, -0.3], [0.95, -0.3], [0.95, 0.3], [0.3, 0.3], [0.3, 0.95], [-0.3, 0.95], [-0.3, 0.3], [-0.95, 0.3], [-0.95, -0.3], [-0.3, -0.3]].forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); g.closePath(); },
+    bars(g) { for (const y of [-0.7, -0.15, 0.4]) g.rect(-0.98, y, 1.96, 0.32); },
+    skull(g) {
+      g.moveTo(0.82, -0.15); g.arc(0, -0.15, 0.82, 0, Math.PI, true); g.lineTo(-0.82, 0.25); g.lineTo(-0.45, 0.45); g.lineTo(-0.45, 0.95); g.lineTo(0.45, 0.95); g.lineTo(0.45, 0.45); g.lineTo(0.82, 0.25); g.closePath();
+      for (const x of [-0.34, 0.34]) { g.moveTo(x + 0.23, -0.05); g.arc(x, -0.05, 0.23, 0, Math.PI * 2, true); }
+      g.moveTo(0, 0.2); g.lineTo(-0.11, 0.42); g.lineTo(0.11, 0.42); g.closePath();
+    },
+    smile(g) {
+      g.arc(0, 0, 0.95, 0, Math.PI * 2);
+      for (const x of [-0.33, 0.33]) { g.moveTo(x + 0.14, -0.28); g.arc(x, -0.28, 0.14, 0, Math.PI * 2, true); }
+      g.moveTo(0.6, 0.18); g.quadraticCurveTo(0, 0.98, -0.6, 0.18); g.quadraticCurveTo(0, 0.52, 0.6, 0.18);
+    },
+    paw(g) { g.ellipse(0, 0.4, 0.52, 0.45, 0, 0, Math.PI * 2); for (const [x, y] of [[-0.68, -0.15], [-0.26, -0.6], [0.26, -0.6], [0.68, -0.15]]) { g.moveTo(x + 0.22, y); g.ellipse(x, y, 0.22, 0.28, x * 0.5, 0, Math.PI * 2); } },
+    flame(g) { g.moveTo(0.05, -1); g.bezierCurveTo(0.35, -0.45, 0.9, -0.2, 0.7, 0.4); g.bezierCurveTo(0.55, 1.1, -0.55, 1.1, -0.7, 0.4); g.bezierCurveTo(-0.8, 0, -0.55, -0.25, -0.4, -0.45); g.quadraticCurveTo(-0.3, -0.05, -0.05, -0.1); g.quadraticCurveTo(-0.3, -0.5, 0.05, -1); g.closePath(); },
+    crown(g) { [[-0.95, 0.6], [-0.95, -0.55], [-0.45, -0.05], [0, -0.85], [0.45, -0.05], [0.95, -0.55], [0.95, 0.6]].forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); g.closePath(); },
+    eye(g) { g.moveTo(-1, 0); g.quadraticCurveTo(0, -0.95, 1, 0); g.quadraticCurveTo(0, 0.95, -1, 0); g.moveTo(0.34, 0); g.arc(0, 0, 0.34, 0, Math.PI * 2, true); },
+    chevron(g) { for (const y of [-0.55, 0.15]) { g.moveTo(-0.95, y); g.lineTo(0, y + 0.5); g.lineTo(0.95, y); g.lineTo(0.95, y + 0.4); g.lineTo(0, y + 0.9); g.lineTo(-0.95, y + 0.4); g.closePath(); } },
+  };
+  const IMAGES = new Map();
+  function image(url, again) {
+    let img = IMAGES.get(url);
+    if (!img) { img = new Image(); img.waiting = []; img.onload = () => { for (const f of img.waiting.splice(0)) f(); }; img.src = url; IMAGES.set(url, img); }
+    if (!img.complete && again) img.waiting.push(again);
+    return img.complete && img.naturalWidth ? img : null;
+  }
+  // One sticker into its 256 px cell of a 4 x 4 sheet. again: called when a picture has only now arrived.
+  function paintCell(g, i, d, again) {
+    const x = (i % 4) * 256, y = Math.floor(i / 4) * 256;
+    g.clearRect(x, y, 256, 256);
+    g.save();
+    g.beginPath(); g.rect(x + 3, y + 3, 250, 250); g.clip();
+    g.translate(x + 128, y + 128);
+    g.globalAlpha = d.a;
+    g.fillStyle = d.c;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    if (d.k === 'shape') {
+      const path = PATHS[d.s] || PATHS.star;
+      g.scale(112, 112);
+      g.beginPath(); path(g);
+      if (d.o) { g.lineWidth = 0.14; g.lineJoin = 'round'; g.strokeStyle = d.o; g.stroke(); }
+      g.fill();
+    } else if (d.k === 'image') {
+      const img = image(d.img, again);
+      if (img) { const k = 244 / Math.max(img.naturalWidth, img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k; g.drawImage(img, -w / 2, -h / 2, w, h); }
+    } else {
+      const text = d.s || (d.k === 'emoji' ? '🔥' : 'TEXT');
+      const font = (px) => (d.k === 'emoji' ? `${px}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif` : `800 ${px}px "Big Shoulders Stencil Display", Impact, sans-serif`);
+      g.font = font(200);
+      const px = Math.max(12, Math.min(200, 200 * 232 / Math.max(1, g.measureText(text).width)));
+      g.font = font(px);
+      if (d.o && d.k === 'text') { g.lineWidth = px * 0.14; g.lineJoin = 'round'; g.strokeStyle = d.o; g.strokeText(text, 0, 0); }
+      g.fillText(text, 0, 0);
+    }
+    g.restore();
+  }
+  // Where each sticker lies on the body: its middle, the way it faces and its right-hand edge. A mirrored one twice.
+  function slots(skin) {
+    const out = [];
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const unit = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+    const add = (d, cell, p, n, rot) => {
+      if (out.length >= SLOTS) return;
+      const up = Math.abs(n[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], T = unit(cross(up, n)), B = cross(n, T), c = Math.cos(rot), s = Math.sin(rot);
+      out.push({ p, n, t: T.map((v, i) => v * c + B[i] * s), size: d.size, cell });
+    };
+    skin.decals.forEach((d, i) => {
+      const r = d.rot * Math.PI / 180;
+      add(d, i, d.p, d.n, r);
+      if (d.mirror) add(d, i, [d.p[0], d.p[1], -d.p[2]], [d.n[0], d.n[1], -d.n[2]], -r);
+    });
+    return out;
+  }
+
+  // ---------- into what is drawn ----------
+  const hash = (s) => { let a = 2166136261, b = 5381; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = (Math.imul(b, 33) + c) | 0; } return (a >>> 0).toString(36) + (b >>> 0).toString(36); };
+  const COMPILED = new Map();
+  function compile(skin) {
+    if (!skin) return null;
+    const key = hash(JSON.stringify(skin));
+    let c = COMPILED.get(key);
+    if (c) return c;
+    const atlas = document.createElement('canvas');
+    atlas.width = atlas.height = 1024;
+    const g = atlas.getContext('2d');
+    c = { key, skin, kind: skin.kind, slots: slots(skin), atlas, tex: null, geos: {}, arms: {} };
+    const draw = (d, i) => paintCell(g, i, d, () => { draw(d, i); if (c.tex) c.tex.needsUpdate = true; });
+    skin.decals.forEach(draw);
+    COMPILED.set(key, c);
+    return c;
+  }
+
+  // ---------- kept in the browser ----------
+  const read = (k, d) => { try { return JSON.parse(localStorage.getItem('roundhouse.' + k)) || d; } catch (e) { return d; } };
+  const write = (k, v) => { try { localStorage.setItem('roundhouse.' + k, JSON.stringify(v)); return true; } catch (e) { return false; } };
+  const all = () => read('skins', []).map(sanitize).filter(Boolean);
+  const get = (id) => all().find((s) => s.id === id) || null;
+  function put(skin) {
+    const list = all(), i = list.findIndex((s) => s.id === skin.id);
+    if (i >= 0) list[i] = skin; else list.push(skin);
+    return write('skins', list);
+  }
+  function remove(id) {
+    write('skins', all().filter((s) => s.id !== id));
+    setWorn(worn().map((w) => (w === id ? '' : w)));
+  }
+  // Who wears which: [you, bot 1, bot 2, bot 3], a skin's id or ''.
+  function worn() { const w = read('worn', []); return [0, 1, 2, 3].map((i) => (typeof w[i] === 'string' ? w[i] : '')); }
+  function setWorn(w) { return write('worn', w); }
+
+  // What goes to the others online for slot i of worn(): the skin itself, lighter if it is very large.
+  function wire(i) {
+    const s = get(worn()[i]);
+    if (!s) return null;
+    if (JSON.stringify(s).length > 250000) s.paint = {};
+    if (JSON.stringify(s).length > 250000) s.decals = s.decals.filter((d) => d.k !== 'image');
+    return s;
+  }
+
+  // ---------- the match ----------
+  const match = [];
+  // mode: the game's ('attract', '1p', 'host', 'guest'); theirs: online, every seat's skin as the host sent it.
+  function deal(mode, count, mySeat, theirs) {
+    match.length = 0;
+    if (mode === 'attract') return;
+    const mine = worn();
+    for (let i = 0; i < count; i++) {
+      let s = null;
+      if (i === mySeat) s = get(mine[0]);
+      else if (mode === '1p') s = get(mine[i]);
+      else if (theirs && theirs[i]) s = sanitize(theirs[i]);
+      match[i] = compile(s);
+    }
+  }
+  const of = (seat) => match[seat] || null;
+
+  Object.assign(RH, {
+    TEAM, OUTFIT,
+    skins: { LABEL, FINISHES, PATTERNS, CUTS, SHAPES, MAX_DECALS, SLOTS, make, baseParts, sanitize, encodePaint, decodePaint, paintCell, slots, compile, all, get, put, remove, worn, setWorn, wire, deal, of, newId },
+  });
+})(globalThis.RH = globalThis.RH || {});
+</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.123)</script>
+<script>
 // Turns a layout description (one half, copied to the other side) into obstacles.
 // Layout keys: name, title, theme ('roundhouse' | 'beach' | 'base' | 'cinema' | 'plumb' | 'nimbus'), symmetry ('rotate' = 180-degree copy,
 // the default; 'mirror' = reflected x -> -x, the half is the west side), turntable (omit for none),
@@ -2916,7 +3218,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   Object.assign(RH, { W, H, PLAYER_R, CELL, KINDS, buildArena: build, roofsOf, roofTop, ceilingAt, deckObstacles, onDeck, pitPush, makeRect, makeCircle, eachSide, eachCopy });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.123)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.128)</script>
 <script>
 // The rarity ladder: one table that says how special every item is. Everything else reads it: how often a thing turns up
 // (src/rotation.js), how long it takes to turn up (RH.RESPAWN), what may lie on a roof, and the one colour
@@ -2984,7 +3286,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   Object.assign(RH, { MADE, MADE_KEY, baseMake, RARITY: TIERS, RARITY_BY: BY, ITEM_RARITY: ITEMS, ITEM_COLOR, rarityOf, kindOf, noSlot, RARITY_DRAWN: DRAWN, RARITY_RESPAWN: RESPAWN });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.129)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.134)</script>
 <script>
 // Written by tools/survey.js: where loot may lie on each map, and what every place is like. Do not edit by hand.
 (function (RH) {
@@ -3104,7 +3406,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   for (const m in LIST) RH.PLACES[m] = LIST[m].map(([x, y, z, up, solo, view, risk, away]) => ({ x, y, z, up, solo, view, risk, away: away.map((v) => v * 10) }));
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.134)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.140)</script>
 <script>
 // The loot rotation: which guns turn up in a match, where they lie and when. Runs in the background; there is no setting.
 //
@@ -3421,7 +3723,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   RH.LOOT_USE = USE;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.140)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.145)</script>
 <script>
 // Made by tools/fit.js from what the page draws; do not edit. What shots and looks meet where a thing is drawn slimmer
 // than the box that stops feet (Game.barriers, src/sim.js): per solid its parts, [from, to, outline about its middle].
@@ -3647,7 +3949,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   RH.FIT_MARKS = {"roundhouse":781908667,"beach":-971325565,"base":1844165010,"cinema":-1659381089,"plumb":-1291756191,"nimbus":7};
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.146, "Loading the rules")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.151, "Loading the rules")</script>
 <script>
 // The match itself: players, weapons, projectiles, pickups and the turntable.
 // No DOM here so matches can run headless. Units: 40 = 1 metre. z is up.
@@ -6282,7 +6584,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   Object.assign(RH, { LADDER, eyeZ, midZ, VOID, GRAVITY, GOO, gooTall, kaahReach, pitchLimit, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, JET_FUEL, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, STAND_H, BOOST_JUMP, PIT_DEPTH, LIMB_MULT, eyeOf, bodyOf, STANCE_EYE, STANCE_BODY, STANCE_SPEED, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.152)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.157)</script>
 <script>
 // The aim behind the scenes: what becomes of a person's shot between the trigger and the barrel. The view is never
 // touched, bots get none of it, and the host decides (a guest's page only shows what came of it).
@@ -6439,7 +6741,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.157)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.163)</script>
 <script>
 // How hard the boss of a map hits: easy, normal, hard or extreme, picked on the start screen or by the host of a room.
 // Hard is the boss as each file has it (src/hazards.js, leader.js, tide.js, gravity.js). Easy and normal keep all four
@@ -6519,7 +6821,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.163)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.168)</script>
 <script>
 // The roundhouse wakes up. The longer a match runs, the more the building turns on the players:
 // first it trembles and sheds roof slates, then the machines vent scalding steam and runaway
@@ -6996,7 +7298,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   Object.assign(RH, { hazardHeat: heatAt, hookBob, HAZARD_NAMES: NAMES, HAZARD_NEED: NEED, HAZARD_STAGES: STAGES, SLATE_R, CART_HALF, CART_WIDE, HOP_TIME });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.169)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.174)</script>
 <script>
 // Machines on the army base: tanks, fighter jets, drones and ballistic-missile launchers.
 // Anyone on foot can climb into any free machine (E). Host-side simulation, no DOM: runs headless.
@@ -8558,7 +8860,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   Object.assign(RH, { VEH: KIND, ORD, VEH_NAMES: NAMES, VEH_ARMOR: ARMOR, VEH_LABEL: LABEL, UNICORN, vehSpec: specOf, vehLabelOf: labelOf, vehDirOf: dirOf, vehFrame: orthoFrame });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.175)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.180)</script>
 <script>
 // Grid navigation: walkability per turntable position (if the map has one), A*, and path smoothing.
 (function (RH) {
@@ -8847,7 +9149,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   RH.Nav = Nav;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.180, "Training the bots")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.185, "Training the bots")</script>
 <script>
 // Computer opponent. It only knows what it has seen, heard or felt,
 // and it plays through the same inputs a person has.
@@ -10339,7 +10641,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   Object.assign(RH, { Bot, SKILLS });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.186)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.191)</script>
 <script>
 // The computer opponent at the army base: walks to a free machine, climbs in, and fights with
 // it — drives a tank and lays the gun with the shell's drop, flies the jet off the runway and
@@ -10738,7 +11040,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.192)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.197)</script>
 <script>
 // The Leader wakes up. On the army base the colossal statue in the middle stirs after a while,
 // steps down off his plinth and goes to war on every player: he stomps across the base (every
@@ -11843,7 +12145,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.198)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.202)</script>
 <script>
 // More of the Leader (src/leader.js wakes, walks and fights him; this adds to it and takes nothing away).
 // Eight blows of his own, each wound up in plain sight:
@@ -12252,7 +12554,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   Object.assign(RH, { LEADER_LEAPT: LEAP, LEADER_CLAP: CLAP, LEADER_SABRE: SABRE, LEADER_CHARGE: CHARGE, LEADER_PLUCK: PLUCK, LEADER_MEDALS: MEDALS, LEADER_RAID: RAID, LEADER_SALVO: SALVO });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.203)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.208)</script>
 <script>
 // The cinema's boss: the night ferry. The film on Screen 1 follows her across a moonlit sound, side on at first;
 // then the weather turns, she swings her bow round to the house and comes straight at the seats, through the
@@ -12648,7 +12950,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.209)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.214)</script>
 <script>
 // Plumb's boss: gravity. Two plates share one map, a plateau (its floor at z = 0) and a smaller slab hanging face
 // down over the middle of it (its floor is its underside, z = CEIL). Where down is up, bodies drop on to the slab
@@ -13112,7 +13414,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.215)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.219)</script>
 <script>
 // Smile Dog: a pickup that is not a weapon. Walk over it and a husky with a wide human grin comes to
 // heel for 40 seconds. It trots beside its owner, picks the nearest fighter it can see and goes for
@@ -13374,7 +13676,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   RH.SMILE = SMILE;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.221)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.225)</script>
 <script>
 // Die Groene: a gun that spits green slime. Whoever it hits melts into a small green puddle of a creature: no gun,
 // no dash, no jump, only a very slow slide over the floor in any direction. The goo soaks up most of what is shot
@@ -13737,7 +14039,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   GOO.DRY = DRY;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.226)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.231)</script>
 <script>
 // Burning oil drums: now and then a drum's bung has blown out and it stands there alight. It is a fuse with no clock on
 // it: every full second that somebody stands close, there is a one in four chance that it goes up.
@@ -13792,7 +14094,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   RH.DRUM = DRUM;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.232)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.236)</script>
 <script>
 // The Beerput: one launcher in three turns out to have been fed from the cesspit. It lobs a brown glob that hurts far
 // less than a rocket, but whoever it lands on (or close to) gets it in the face: a good quarter of their view goes with
@@ -13875,7 +14177,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   RH.DREK = DREK;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.238)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.242)</script>
 <script>
 // The lightning cloud: a power-up with two strikes in it (no gun slot). Call one and a cloud gathers over one fighter picked
 // at random, wherever they are, and a second later the lightning comes down. One time in ten that fighter is you; the other
@@ -13977,7 +14279,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   RH.STORM = STORM;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.244)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.248)</script>
 <script>
 // /tp: a charge with a button on it (no gun slot). The first press puts it down where you stand; the next one, whenever
 // and wherever, brings you back to it: the same place, facing the same way, on the same plate if gravity has turned
@@ -14123,7 +14425,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   RH.TP = TP;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.249)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.253)</script>
 <script>
 // Cloudhouse: walking on cloud. Everything there gives a little: a landing throws you back up, less each time, until you
 // stand; crouch as you come down and it swallows the fall. A jump on the rebound takes some of the fall with it, so
@@ -14190,7 +14492,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   RH.SOFT = SOFT;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.255)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.259)</script>
 <script>
 // The spirit over Cloudhouse: a creature of gold light that gathers out of the sky, and what it does to the fighters under
 // it. It has five shapes, one for each stage: a dove, a seraph, a wheel of eyes, a throne of six wings, and at the end
@@ -14995,7 +15297,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.261)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.265)</script>
 <script>
 // The boss at Extreme. On top of a quicker, wider version of itself (src/boss.js) every boss gets attacks it has at no
 // other level, in every wave, of two sorts: answers to its own blows (a stomp sends an aftershock, a crashed handcar
@@ -15574,7 +15876,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   RH.extreme = { TYPES, KINDS, KEYS, SAY, MOVES, ANSWERS, SLOTS, front, patchAt, over, pull };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.267, "Mixing the paint")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.270, "Mixing the paint")</script>
 <script>
 // Everything painted by code: the ground of the yard and the surface textures.
 // Painters work like a sign writer would: lay the material down, then weather it with noise,
@@ -16699,7 +17001,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   Object.assign(RH, { STENCIL, art: { weather, weathering, detail, leafLight, consign, canvas, ground, surface, surfaceBump, finish, sign, puff, smoke, flash, weeds, blob, pad, mirrored, noise, valueNoise, disc, ring, box, line, poly } });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.272)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.276)</script>
 <script>
 // Work saved without changing the picture.
 //
@@ -16876,7 +17178,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   RH.tune = { roomy, keep, matrices, env, single, shades, pin, ready };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.278)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.282)</script>
 <script>
 // Models made of many small parts, drawn in a few calls.
 //
@@ -17149,7 +17451,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   RH.fuse = { start(three) { THREE = /[?&]nofuse\b/.test((globalThis.location && location.search) || '') ? null : three; }, watch, release, step, sweep, watched };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.284, "Drawing the yard")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.287, "Drawing the yard")</script>
 <script>
 // The 3D yard: ground, pit, turntable, rolling stock, buildings, sheds, lamps and sky.
 (function (RH) {
@@ -18779,7 +19081,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   Object.assign(RH, { World, M, makeKit, makeBatch, mergeProps });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.290)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.293)</script>
 <script>
 // Things every yard has a heap of, built once properly and used on all the maps: nailed-up crates, oil drums,
 // spoked and flanged wheels, heaps of coal, bolts, valves, gauges, pipes with flanges. All made of real parts
@@ -19055,7 +19357,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   Object.assign(RH, { stock, stockPiece: piece });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.295, "Drawing the beach")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.299, "Drawing the beach")</script>
 <script>
 // The beach house map in broad daylight: a timber house nobody came back to, its beach, pier and road.
 //
@@ -22043,7 +22345,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   RH.BeachWorld = BeachWorld;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.301)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.305)</script>
 <script>
 // The night ferry and the film she stars in.
 //
@@ -24101,7 +24403,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   RH.ferry.Film = Film;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.307, "Drawing the cinema")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.310, "Drawing the cinema")</script>
 <script>
 // The cinema map: the Majestic, a picture palace on a high street that died around it, shut for years.
 // Two screens (the big house with its balcony and projection booth, and a small one half fallen in), a
@@ -29758,7 +30060,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   RH.cinemaArt = { painters, caseCanvas, filmCanvas, menuCanvas, neonCanvas, signCanvas, streetCanvas };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.313, "Hanging the bob")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.316, "Hanging the bob")</script>
 <script>
 // Plumb: two plates of pale stone, one lying and one hanging face down over it, high up in an evening sky. Nothing on
 // them but what matters in a fight: plain walls with a line of light along the foot, on the side things are falling to
@@ -30480,7 +30782,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   RH.PlumbWorld = PlumbWorld;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.318, "Heaping the clouds")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.322, "Heaping the clouds")</script>
 <script>
 // Cloudhouse: a cloister of cloud on top of the clouds. Every wall, column, arch and stair is a box or a drum of the layout
 // (layouts/gen-nimbus.js) drawn as a carved bank of cumulus: heaped, creased, with a scroll cut into its ends and a skirt
@@ -31183,7 +31485,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   RH.NimbusWorld = NimbusWorld;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.324, "Drawing the base")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.327, "Drawing the base")</script>
 <script>
 // The army base map in late-afternoon sun: two halves of a forward air base facing each other
 // across a central plaza, each with a runway, a hardened aircraft shelter, a control tower,
@@ -33230,7 +33532,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   RH.BaseWorld = BaseWorld;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.330)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.333)</script>
 <script>
 // Small hand-made detail on every map: drums, pallets, sandbags, rope, shells, stains and the soft dark
 // where things meet the floor. None of it changes play. Solid-looking props only stand where a player
@@ -35114,7 +35416,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   RH.props = { dress, makeSpace, THEMES, MODELS };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.336)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.339)</script>
 <script>
 // The Knol-powerblast: a red engine-driven cannon built from the KP mark.
 // The camera held on the open hand is its sight.
@@ -35361,7 +35663,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   Object.assign(RH, { knol: { build: knol, logo, badge } });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.341)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.344)</script>
 <script>
 // The emblem in the middle of every pickup's pad, one per item, all of one size and made the way the Yaraskyeet's wolf is:
 // a flat drawing in a few tones with sharp cuts and a heavy dark outline, on a dark medallion with a rim.
@@ -35622,7 +35924,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   RH.emblem = emblem;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.347)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.350)</script>
 <script>
 // The rare loot: Stay Connected (double eyeball pistol), Fles-Beng (blinding bottle)
 // and the Yaraskyeet (wolf cannon). Weapons point along +x with the grip at the origin.
@@ -37375,7 +37677,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   Object.assign(RH, { loot: { build, projectile, stayPattern, wolf, wolfBadge, eyeMap, boneMap, boneKit } });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.353)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.356)</script>
 <script>
 // Karel: a cartoon seagull you hold by its legs. Hold the trigger and it draws breath: the chest
 // puffs, the neck stretches, the beak creeps open and trembles, the eye goes small and mad, and a comic
@@ -38141,7 +38443,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.359, "Carving the guns")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.361, "Carving the guns")</script>
 <script>
 // Fighters, weapons and the things lying around to be picked up.
 (function (RH) {
@@ -38149,12 +38451,8 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
 
   const TAU = Math.PI * 2;
 
-  const TEAM = [
-    { main: '#ff6a3d', coat: '#b8432a', dark: '#6e2617' },
-    { main: '#3fd6c8', coat: '#23807c', dark: '#12494a' },
-    { main: '#b98bff', coat: '#6f4aa8', dark: '#3a2460' },
-    { main: '#f2d23a', coat: '#a88a1a', dark: '#5c4a0c' },
-  ];
+  // Team colours and what each fighter wears live in src/skins.js, which the skin maker shares.
+  const TEAM = RH.TEAM, OUTFIT = RH.OUTFIT;
 
   const LABEL = { knol: 'KNOL-POWERBLAST', smg: 'SMG', ar: 'AR', shotgun: 'SHOTGUN', rifle: 'RIFLE', revolver: 'REVOLVER', burst: 'BURST RIFLE', crossbow: 'CROSSBOW', mini: 'MINIGUN', launcher: 'LAUNCHER', ray: 'RAY GUN', medkit: 'MEDKIT', pistol: 'SIDEARM', stay: 'STAY CONNECTED', bottle: 'FLES-BENG', boogie: 'BOOGET BOMB', yeet: 'YARASKYEET', bone: 'SKELETON GUN', groen: 'DIE GROENE', drek: 'BEERPUT', meeuw: 'KAREL', smile: 'SMILE DOG', boots: 'SPRING BOOTS', jetpack: 'JETPACK', storm: 'LIGHTNING CLOUD', tp: '/tp' };
   // ---------- painted textures ----------
@@ -38954,38 +39252,17 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
 
   // ---------- fighters ----------
 
-  // Four rival scavengers (two cuts of jacket, see src/body.js). Each entry says what they wear;
-  // team colour is the jacket and the band.
-  const OUTFIT = [
-    {
-      jacket: '#a5532f', trousers: '#4a4634', lining: '#5a3f2b', boots: '#4a3424', gloves: '#8a6a48', skin: '#b98466',
-      torso: [[0.19, -0.115], [0.212, -0.1], [0.21, -0.04], [0.197, 0.06], [0.193, 0.16], [0.206, 0.28], [0.216, 0.4], [0.21, 0.48], [0.19, 0.545], [0.14, 0.595], [0.085, 0.625], [0.07, 0.64]],
-    },
-    {
-      jacket: '#2f746c', trousers: '#3d4044', lining: '#2a2c2c', boots: '#2e2925', gloves: '#3a3833', skin: '#8d5e45',
-      torso: [[0.2, -0.215], [0.224, -0.2], [0.218, -0.08], [0.203, 0.06], [0.198, 0.16], [0.21, 0.28], [0.22, 0.4], [0.214, 0.48], [0.194, 0.545], [0.145, 0.595], [0.095, 0.625], [0.085, 0.66]],
-    },
-    {
-      jacket: '#6c4aa4', trousers: '#34383a', lining: '#3a2a4a', boots: '#3a3030', gloves: '#5a4a68', skin: '#d2a07c',
-      torso: [[0.19, -0.115], [0.208, -0.1], [0.206, -0.04], [0.195, 0.06], [0.19, 0.16], [0.202, 0.28], [0.21, 0.4], [0.204, 0.48], [0.186, 0.545], [0.138, 0.595], [0.083, 0.625], [0.07, 0.64]],
-    },
-    {
-      jacket: '#b09a28', trousers: '#4a3f30', lining: '#3a3220', boots: '#3a2c20', gloves: '#6a5a30', skin: '#6b4632',
-      torso: [[0.2, -0.215], [0.22, -0.2], [0.214, -0.08], [0.2, 0.06], [0.196, 0.16], [0.208, 0.28], [0.217, 0.4], [0.211, 0.48], [0.192, 0.545], [0.143, 0.595], [0.093, 0.625], [0.083, 0.66]],
-    },
-  ];
-
   // A figure about 1.85 m tall, facing +x: one smooth skinned body (src/body.js) posed from
   // RH.skeleton, holding the same weapon models as before.
   // Returns { root, body, bones, hold, guns, shadow, type, dead, equip(type), pose(p, dt, floor),
   // hit(dx, dy, dmg, head), die(dx, dy), revive() }.
   // rack (optional): { take(type), give(type, gun) }, where its guns come from and go back to (src/view.js).
   function fighter(kit, id, kind, rack) {
-    return RH.body.fighter(kit, id, { look: look(kit), outfit: OUTFIT[id], team: TEAM[id], weapon: rack ? (k, type) => rack.take(type) : weapon, stow: rack ? rack.give : null, kind });
+    return RH.body.fighter(kit, id, { look: look(kit), outfit: OUTFIT[id], team: TEAM[id], weapon: rack ? (k, type) => rack.take(type) : weapon, stow: rack ? rack.give : null, kind, skin: RH.skins.of(id) });
   }
 
   // An arm of that same body for the first-person view (how: see TAKE in src/body.js).
-  const sleeve = (kit, id, how, kind, m) => RH.body.sleeve(kit, id, how, kind, { look: look(kit), outfit: OUTFIT[id], team: TEAM[id] }, m);
+  const sleeve = (kit, id, how, kind, m) => RH.body.sleeve(kit, id, how, kind, { look: look(kit), outfit: OUTFIT[id], team: TEAM[id], skin: RH.skins.of(id) }, m);
 
   // Name plate that hides behind walls like anything else.
   // tier: a pickup's rarity; the plate gets an edge in its colour and a row of pips, one per step of the ladder.
@@ -39236,7 +39513,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   Object.assign(RH, { TEAM, LABEL, models: { solidBox, weapon, solidWeapon, stencil, fighter, pickup, label, look, profile, scaleUV, sleeve, roundBox, ringCyl, finish, detailMaps, compact } });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.364)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.367)</script>
 <script>
 // The six ordinary guns, each in two makes: the issue one (v 0) and a second make of the same gun (v 1) that looks
 // different but handles, sounds and shoots exactly alike. Grip at the origin, barrel along +x, y up, metres; the muzzle,
@@ -40054,7 +40331,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   RH.guns = { build, tools, bench, MAKE };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.370)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.373)</script>
 <script>
 // Three more plain guns, each in two makes like those in src/guns.js and made with the same tools: the revolver
 // (the Stationmaster and the Boilerman), the burst rifle (the Dispatcher and the Night Mail) and the crossbow
@@ -40426,7 +40703,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.376)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.378)</script>
 <script>
 // The minigun, in two makes like the guns in src/guns.js and made with the same tools: the Turntable (an electric yard
 // tool in signal yellow, six barrels) and the Calliope (a steam organ of a gun, five brass pipes). Both share the
@@ -40659,7 +40936,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   RH.guns.turning = (rotor) => { let a = 0; return (dt, st) => { const k = st.spin; a = (a + dt * (k === undefined ? IDLE : FAST * k * (0.35 + 0.65 * k))) % (TAU * 60); rotor.rotation.x = a; }; };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.382)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.384)</script>
 <script>
 // The jetpack: a cartoon rocket pack. Twin candy-red tanks with cream bands and chrome domes, a little
 // bulb on each, fins and flared bells, and fat layered cartoon flames (red, orange, yellow, a white core,
@@ -40892,7 +41169,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   RH.jetpack = { model, JetView };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.387)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.390)</script>
 <script>
 // The Spring Boots pickup: one fat cartoon sneaker in purple. A striped bumper sole rises over the toe,
 // a puffy vamp sits behind it, a tall tongue and a heel collar with a broad trim stand round the opening,
@@ -41230,7 +41507,7 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
   RH.boots = { model };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.393)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.395)</script>
 <script>
 // The lightning cloud's look: a fat cartoon thunderhead that breathes and rolls, lit from inside when it crackles, with
 // bolts jumping about under its belly. The same cloud and the same bolts serve the pickup on its pad and, much larger, the
@@ -41454,7 +41731,7 @@ void main() { gl_FragColor = vec4(color * alpha, 1.0); }`;
   RH.storm = { model, cloud, Bolt, Crackle };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.399)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.401)</script>
 <script>
 // Key art for the jet's 'key' livery: the two gold key pictures the player supplied, as small
 // transparent images, decoded once at load (src/vehmodels.js scatters them over the camouflage).
@@ -41467,7 +41744,7 @@ void main() { gl_FragColor = vec4(color * alpha, 1.0); }`;
   RH.keyArt = typeof Image === 'undefined' ? [] : SRC.map((s) => { const im = new Image(); im.src = s; return im; });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.405)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.407)</script>
 <script>
 // Military machines for the base mode: tank, fighter jet, drone, missile truck and their munitions, with animation rigs.
 (function (RH) {
@@ -44841,7 +45118,7 @@ void main() { gl_FragColor = vec4(color * alpha, 1.0); }`;
   RH.vehModels = { tank, jet, drone, tel, aam, bomb, missile, flare };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.410)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.412)</script>
 <script>
 // Off-screen skinned bodies skipped, never a visible one.
 //
@@ -44927,7 +45204,7 @@ void main() { gl_FragColor = vec4(color * alpha, 1.0); }`;
   RH.cull = { skinned };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.416, "Dressing the fighters")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.418, "Dressing the fighters")</script>
 <script>
 // The fighters' bodies. They are modelled by tools/fighters (every garment its own piece, three levels of detail)
 // and arrive here packed in RH.FIGHTERS (assets/fighters.bin); this unpacks them, dresses them (one shader paints
@@ -45215,8 +45492,117 @@ diffuseColor.rgb = cRH * mix(0.42, 1.0, smoothstep(0.0, 0.85, seenRH));
 diffuseColor.rgb *= 1.0 + sheenRH * 1.7 * pow(1.0 - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0), 3.0);
 hRH *= clamp(1.5 - distRH * 0.085, 0.0, 1.0);`;
 
+  // ---------- player-made skins (src/skins.js) ----------
+  // The same shader with a few things more: colour and finish per part from the skin, patterns, brush paint
+  // (a colour per vertex) and stickers laid on flat from one sheet.
+  const VERT_SKIN = `\nattribute vec4 aPaint; uniform vec4 uPc[${NM}]; uniform vec4 uPp[${NM}]; varying vec4 vPaint; varying vec4 vPatC; varying vec4 vPatP;`;
+  const FRAG_SKIN = `
+varying vec4 vPaint; varying vec4 vPatC; varying vec4 vPatP;
+uniform float uGrime; uniform sampler2D tDecal; uniform int uDecals; uniform vec4 uDP[16]; uniform vec4 uDT[16]; uniform vec4 uDN[16];`;
+  const PATTERN = `vec3 tintRH = vTint;
+int ptRH = int(vPatC.a + 0.5);
+if (ptRH > 0) {
+  float s = max(vPatP.x, 0.006), ca = cos(vPatP.y), sa = sin(vPatP.y);
+  vec2 q = mat2(ca, sa, -sa, ca) * vec2(roundRH(vObj, runRH, 0.0), vObj.y) / s;
+  float k = 0.0, mean = 0.5;
+  if (ptRH == 1) k = step(0.5, fract(q.y * 0.5));
+  else if (ptRH == 2) { k = step(abs(fract(q.x) - 0.5), 0.09); mean = 0.18; }
+  else if (ptRH == 3) k = mod(floor(q.x) + floor(q.y), 2.0);
+  else if (ptRH == 4) { vec2 d = q; d.x += 0.5 * mod(floor(d.y), 2.0); k = step(length(fract(d) - 0.5), 0.3); mean = 0.28; }
+  else if (ptRH == 5) k = step(0.5, fract(q.y * 0.5 + abs(fract(q.x * 0.5) - 0.5)));
+  else if (ptRH == 6) { float n1 = triRH(vObj, twRH, 0.25 / s).a, n2 = triRH(vObj.zxy + 0.37, twRH.zxy, 0.25 / s).a; k = n1 > 0.54 ? 1.0 : n2 > 0.56 ? 0.45 : 0.0; }
+  else if (ptRH == 7) k = smoothstep(0.64, 0.67, triRH(vObj + 0.21, twRH, 0.2 / s).a);
+  else k = clamp(dot(vec2(vObj.y - 1.0, vObj.x), vec2(ca, sa)) / (s * 6.0) + 0.5, 0.0, 1.0);
+  if (ptRH < 6) k = mix(mean, k, clamp(1.8 - pxRH / s * 3.0, 0.0, 1.0));
+  tintRH = mix(tintRH, vPatC.rgb, k);
+}
+tintRH = tintRH * (1.0 - vPaint.a) + vPaint.rgb;
+`;
+  const DECALS = `
+vec3 dxRH = dFdx(vObj), dyRH = dFdy(vObj);
+for (int i = 0; i < 16; i++) {
+  if (i >= uDecals) break;
+  vec3 d = vObj - uDP[i].xyz, n = uDN[i].xyz, t = uDT[i].xyz, b = cross(n, t);
+  float u = dot(d, t) * uDP[i].w, v = dot(d, b) * uDT[i].w;
+  if (abs(u) < 0.5 && abs(v) < 0.5 && abs(dot(d, n)) < 0.4 / uDP[i].w + 0.015 && dot(onRH, n) > 0.2) {
+    float c = uDN[i].w; vec2 cell = vec2(mod(c, 4.0), 3.0 - floor(c / 4.0));
+    vec4 px = textureGrad(tDecal, (cell + vec2(u, v) + 0.5) * 0.25, vec2(dot(dxRH, t) * uDP[i].w, dot(dxRH, b) * uDT[i].w) * 0.25, vec2(dot(dyRH, t) * uDP[i].w, dot(dyRH, b) * uDT[i].w) * 0.25);
+    cRH = mix(cRH, px.rgb * (0.86 + 0.28 * dtRH.r), px.a);
+  }
+}
+`;
+  const SKIN_COLOR = [
+    ['wearRH = vDat.z * 2.0 - 1.0,', 'wearRH = (vDat.z * 2.0 - 1.0) * uGrime,'],
+    ['float stainRH = grRH.a;', 'float stainRH = mix(0.59, grRH.a, uGrime);'],
+    ['vec3 cRH = vTint; float hRH', PATTERN + 'vec3 cRH = tintRH; float hRH'],
+    ['cRH = mix(cRH, vTint * vec3(0.86, 0.5, 0.46), lip * 0.72)', 'cRH = mix(cRH, tintRH * vec3(0.86, 0.5, 0.46), lip * 0.72)'],
+    ['float mudRH = fRH == 8.0 ? 0.0 : smoothstep', 'float mudRH = fRH == 8.0 ? 0.0 : uGrime * smoothstep'],
+    ['vTint * 1.5 + 0.045', 'tintRH * 1.5 + 0.045'],
+    ['diffuseColor.rgb = cRH * mix(0.42', DECALS + 'diffuseColor.rgb = cRH * mix(0.42'],
+  ].reduce((src, [a, b]) => src.replace(a, () => b), FRAG_COLOR);
+
+  // Puts a compiled skin into a material's uniforms. Also used to change one that is already being drawn.
+  function dress(THREE, U, c) {
+    const s = c.skin, C = (h) => new THREE.Color(h);
+    for (const name in MAT) {
+      const i = MAT[name], p = s.parts[name], col = C(p.c), two = C(p.pc);
+      U.uCol.value[i].set(col.r, col.g, col.b, p.g);
+      U.uFin.value[i].set(p.r, p.m, p.f, 0);
+      U.uPc.value[i].set(two.r, two.g, two.b, p.pt);
+      U.uPp.value[i].set(p.ps, p.pa * Math.PI / 180, 0, 0);
+    }
+    U.uIris.value.set(s.iris); U.uIris2.value.set(s.iris2); U.uFace.value.x = s.beard; U.uGrime.value = s.grime;
+    U.uDecals.value = c.slots.length;
+    c.slots.forEach((d, i) => {
+      const k = 1 / d.size;
+      U.uDP.value[i].set(d.p[0], d.p[1], d.p[2], k);
+      U.uDT.value[i].set(d.t[0], d.t[1], d.t[2], k);
+      U.uDN.value[i].set(d.n[0], d.n[1], d.n[2], d.cell);
+    });
+    if (!c.tex) { c.tex = new THREE.CanvasTexture(c.atlas); c.tex.colorSpace = THREE.SRGBColorSpace; c.tex.anisotropy = 4; }
+    U.tDecal.value = c.tex;
+  }
+
+  // A body's geometry with this skin's paint on it: everything else is the shared one's.
+  function painted(THREE, base, paint) {
+    const geo = new THREE.BufferGeometry();
+    for (const n in base.attributes) geo.setAttribute(n, base.attributes[n]);
+    geo.setIndex(base.index);
+    // The paint goes to the card with its colour in linear light and already weighted by its amount.
+    const a = new Float32Array(paint.length);
+    for (let i = 0; i < paint.length; i += 4) premultiply(a, paint, i, i);
+    geo.setAttribute('aPaint', new THREE.BufferAttribute(a, 4));
+    geo.boundingSphere = base.boundingSphere.clone();
+    geo.userData = base.userData;
+    geo.setDrawRange(base.drawRange.start, base.drawRange.count);
+    return geo;
+  }
+  function premultiply(out, paint, to, from) {
+    const k = paint[from + 3] / 255;
+    for (let c = 0; c < 3; c++) out[to + c] = Math.pow(paint[from + c] / 255, 2.2) * k;
+    out[to + 3] = k;
+  }
+  function skinGeo(THREE, kind, c) {
+    if (!c.geos[kind]) {
+      const G = buildPieces(THREE, kind);
+      c.geos[kind] = painted(THREE, G.geo, RH.skins.decodePaint(c.skin.paint[kind], G.verts));
+    }
+    return c.geos[kind];
+  }
+  function skinArm(THREE, kind, how, c) {
+    const key = kind + how;
+    if (!c.arms[key]) {
+      const base = armShape(THREE, kind, how), all = RH.skins.decodePaint(c.skin.paint[kind], buildPieces(THREE, kind).verts);
+      const mine = new Uint8Array(base.userData.src.length * 4);
+      base.userData.src.forEach((v, q) => { for (let k = 0; k < 4; k++) mine[q * 4 + k] = all[v * 4 + k]; });
+      c.arms[key] = painted(THREE, base, mine);
+    }
+    return c.arms[key];
+  }
+
   // still: for an arm cut out of the body and set in one pose (sleeve), which brings its place in the bind pose along.
-  function bodyMaterial(THREE, L, id, fit, team, kind, still) {
+  // skin: a compiled player-made skin, or nothing for the game's own look.
+  function bodyMaterial(THREE, L, id, fit, team, kind, still, skin) {
     const pal = palette(id, fit, team, kind), col = [], fin = [];
     for (let i = 0; i < NM; i++) {
       const p = pal[i], c = new THREE.Color(p.c);
@@ -45226,20 +45612,26 @@ hRH *= clamp(1.5 - distRH * 0.085, 0.0, 1.0);`;
     }
     const C = (h) => new THREE.Color(h);
     const U = { tDetail: { value: detailMap(THREE) }, uCol: { value: col }, uFin: { value: fin }, uStripe: { value: C(fit.jacket) }, uIris: { value: C(IRIS[id][0]) }, uIris2: { value: C(IRIS[id][1]) }, uFace: { value: new THREE.Vector3(kind === 0 ? 0.62 : kind === 1 ? 0.7 : 0.22, 0, 0) } };
+    if (skin) {
+      const list = (n) => Array.from({ length: n }, () => new THREE.Vector4());
+      Object.assign(U, { uPc: { value: list(NM) }, uPp: { value: list(NM) }, uGrime: { value: 1 }, tDecal: { value: null }, uDecals: { value: 0 }, uDP: { value: list(16) }, uDT: { value: list(16) }, uDN: { value: list(16) } });
+      dress(THREE, U, skin);
+    }
     const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMap: L.env, envMapIntensity: 0.4 });
+    mat.userData.U = U;
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U);
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', VERT_HEAD + (still ? '\nattribute vec3 aBind; attribute vec3 aBindN;' : '')).replace('#include <begin_vertex>', `#include <begin_vertex>
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', VERT_HEAD + (skin ? VERT_SKIN : '') + (still ? '\nattribute vec3 aBind; attribute vec3 aBindN;' : '')).replace('#include <begin_vertex>', `#include <begin_vertex>
 int mRH = int(aDat.x * 255.0 + 0.5); vTint = uCol[mRH].rgb; vFin = vec4(uFin[mRH].xyz, uCol[mRH].w);
-vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj = position; vObjN = normal;'}`);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', FRAG_HEAD).replace('#include <color_fragment>', FRAG_COLOR)
+vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj = position; vObjN = normal;'}${skin ? ' vPaint = aPaint; vPatC = uPc[mRH]; vPatP = uPp[mRH];' : ''}`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', FRAG_HEAD + (skin ? FRAG_SKIN : '')).replace('#include <color_fragment>', () => (skin ? SKIN_COLOR : FRAG_COLOR))
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(roRH, 0.05, 1.0);')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vFin.y > 1.5 ? 0.0 : vFin.y;')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = bumpRH(-vViewPosition, normal, hRH, faceDirection);')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vFin.w;')
         .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= 0.3 + 0.7 * seenRH; reflectedLight.indirectSpecular *= seenRH * seenRH; reflectedLight.directSpecular *= seenRH;');
     };
-    mat.customProgramCacheKey = () => (still ? 'rhsleeve1' : 'rhbody2');
+    mat.customProgramCacheKey = () => (still ? 'rhsleeve1' : 'rhbody2') + (skin ? 'skin' : '');
     return mat;
   }
 
@@ -45292,6 +45684,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
     at('position', pos, 3); at('normal', nor, 4, true); at('aDat', dat, 4, true); at('aRun', run, 1); at('aBind', bp, 3); at('aBindN', bn, 4, true);
     geo.setIndex(new THREE.BufferAttribute(new Uint16Array(idx), 1)); geo.computeBoundingSphere();
     geo.userData.back = dir.clone().negate();
+    geo.userData.src = Uint32Array.from(to.keys());
     return (ARMS[key] = geo);
   }
   const arms = (THREE, kind) => { for (const how in TAKE) armShape(THREE, kind, how); };
@@ -45300,8 +45693,9 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
   // from the hand. m: an arm made before, to put into other clothes.
   function sleeve(kit, id, how, kind, opts, m) {
     let own = SKINS.get(kit); if (!own) SKINS.set(kit, (own = {}));
-    const mat = own[id + '/' + kind] || (own[id + '/' + kind] = bodyMaterial(kit.THREE, opts.look, id, opts.outfit, opts.team, kind, true));
-    const geo = armShape(kit.THREE, kind, how); if (m) { m.geometry = geo; m.material = mat; } else { m = new kit.THREE.Mesh(geo, mat); m.userData.how = how; }
+    const c = opts.skin, key = id + '/' + kind + (c ? '/' + c.key : '');
+    const mat = own[key] || (own[key] = bodyMaterial(kit.THREE, opts.look, id, opts.outfit, opts.team, kind, true, c));
+    const geo = c ? skinArm(kit.THREE, kind, how, c) : armShape(kit.THREE, kind, how); if (m) { m.geometry = geo; m.material = mat; } else { m = new kit.THREE.Mesh(geo, mat); m.userData.how = how; }
     return m;
   }
 
@@ -45331,20 +45725,21 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
   function fighter(kit, id, opts) {
     const { THREE } = kit;
     const L = opts.look, fit = opts.outfit, team = opts.team;
-    const kind = opts.kind === undefined ? KIND(id) : opts.kind;
+    const skin = opts.skin, kind = skin ? skin.kind : opts.kind === undefined ? KIND(id) : opts.kind;
     const G = buildPieces(THREE, kind);
+    const geo = skin ? skinGeo(THREE, kind, skin) : G.geo;
     const root = new THREE.Group();
     const bones = ALL.map((n) => { const b = new THREE.Bone(); b.name = n; b.matrixAutoUpdate = false; root.add(b); return b; });
     const skel = new THREE.Skeleton(bones, BD.inv.map((m) => new THREE.Matrix4().fromArray(m)));
-    const material = bodyMaterial(THREE, L, id, fit, team, kind);
-    const body = new THREE.SkinnedMesh(G.geo, material);
+    const material = bodyMaterial(THREE, L, id, fit, team, kind, false, skin);
+    const body = new THREE.SkinnedMesh(geo, material);
     body.bind(skel, new THREE.Matrix4());
     // As fine as it can be seen: by how tall the figure stands on the screen, scopes and split screens included.
     body.onBeforeRender = (renderer, scene, camera) => {
       const e = camera.matrixWorld.elements, w = root.matrixWorld.elements, far = Math.hypot(e[12] - w[12], e[13] - w[13] - 1, e[14] - w[14]);
       const tall = 1.85 * camera.projectionMatrix.elements[5] / Math.max(0.1, far) * 0.5; // share of the picture's height
       const l = G.lods[model.lod = tall > 0.17 ? 0 : tall > 0.062 ? 1 : 2];
-      G.geo.setDrawRange(l[0], l[1]);
+      geo.setDrawRange(l[0], l[1]);
     };
     // Culled only when no part of it can be on screen (its ball follows the bones: see cull.js).
     if (!(RH.cull && RH.cull.skinned(THREE, body))) body.frustumCulled = false;
@@ -45373,7 +45768,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
     const guns = {}, had = {};
     let again = false;
     const model = {
-      root, body, bones, skeleton: skel, hold, guns, shadow, type: null, dead: 0, rec, kind, drv: d,
+      root, body, bones, skeleton: skel, hold, guns, shadow, type: null, dead: 0, rec, kind, skinKey: skin ? skin.key : '', drv: d,
       stats: { tris: G.tris, verts: G.verts, ms: G.ms },
     };
     const holdM = new THREE.Matrix4(), tmpM = new THREE.Matrix4();
@@ -45989,10 +46384,10 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
     return model;
   }
 
-  RH.body = { fighter, sleeve, arms, KIND, BONES, MAT, buildPieces, BASES, inflate };
+  RH.body = { fighter, sleeve, arms, KIND, BONES, MAT, buildPieces, BASES, inflate, palette, IRIS, material: bodyMaterial, dress, painted, premultiply };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.422)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.424)</script>
 <script>
 // Shapes from signed distances, meshed with surface nets and thinned out: the kit the Leader's statue
 // (src/statue.js) is sculpted with. The fighters use its bigger brother at build time (tools/fighters).
@@ -46395,7 +46790,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
   RH.sculpt = { Sculpt, mesh, decimate };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.428)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.430)</script>
 <script>
 // The Leader's statue on the army base: one skinned bronze figure instead of a kit of balls and tubes.
 //
@@ -47572,7 +47967,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
   RH.statue = { rig, build };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.433, "Packing the sparks")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.435, "Packing the sparks")</script>
 <script>
 // Tracers, rockets, the ray beam, particles, bullet marks and explosions.
 (function (RH) {
@@ -49136,7 +49531,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
   RH.HitboxDebug = HitboxDebug;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.439)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.441)</script>
 <script>
 // How a burning oil drum looks (src/drums.js decides which burn and when they go): the lid torn open from inside, paint
 // scorched off round the top, an oily flame standing out of the hole with embers and black smoke, its light on the ground.
@@ -49332,7 +49727,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
   RH.DrumFire = DrumFire;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.445)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.447)</script>
 <script>
 // Paper in the air: confetti flakes, foil and curled streamers, for the unicorn tank (src/vehview.js). Each piece is thrown
 // once; the graphics card works out the rest of its flight (the throw dying in the air, the flutter down, lying on the ground).
@@ -49427,7 +49822,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
   RH.CONFETTI_HUES = HUES;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.451)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.452)</script>
 <script>
 // What the waking roundhouse looks like (src/hazards.js runs it): slate shadows and falling
 // slates, runaway handcars with a pump handle working itself, crane hooks on chains, steam
@@ -49808,7 +50203,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
   RH.HazardView = HazardView;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.456)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.458)</script>
 <script>
 // What the cinema's boss looks like outside the film (src/tide.js runs it): the cloth of the screen bulging,
 // weeping and tearing, the ferry coming through and falling on her nose, the sea behind the hole, the heavy
@@ -51834,7 +52229,7 @@ void main() {
   RH.TideView = TideView;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.462)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.464)</script>
 <script>
 // The Skeleton Gun's victims, drawn. A hit hides the fighter and puts a skeleton in its place,
 // posed bone for bone from the fighter's own joints. It stands a moment and rattles, falls into
@@ -52303,7 +52698,7 @@ void main() {
   RH.BoneView = BoneView;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.468)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.469)</script>
 <script>
 // Shadow cache: the sun's shadow map without redrawing what has not moved.
 //
@@ -52660,7 +53055,7 @@ void main() {
   RH.shadowCache = install;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.474)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.475)</script>
 <script>
 // Camera angles, a few per map. One table for two things: the slow pan behind the start menu (view.pan in
 // src/view.js) and the stills on the loading screens (tools/stills.js). All in sim units, z is up.
@@ -52725,7 +53120,7 @@ void main() {
   RH.PAN_TIME = 64;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.479)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.481)</script>
 <script>
 // Cameras, the guns in your own hands and the fly-round behind the menu.
 (function (RH) {
@@ -53438,8 +53833,9 @@ void main() {
     // whose character changed. The meshes are made once per character and shared.
     cast(chars, n) {
       for (let i = 0; i < n && i < this.fighters.length; i++) {
-        const kind = chars[i] | 0, old = this.fighters[i];
-        if (old.kind === kind) continue;
+        // A seat with a player-made skin wears its cut, whatever the match rolled.
+        const skin = RH.skins.of(i), kind = skin ? skin.kind : chars[i] | 0, old = this.fighters[i];
+        if (old.kind === kind && old.skinKey === (skin ? skin.key : '')) continue;
         const f = RH.models.fighter(this.gear, i, kind, this.rack);
         f.root.visible = old.root.visible;
         old.root.removeFromParent();
@@ -54805,7 +55201,7 @@ void main() {
   RH.View = View;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.485)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.486)</script>
 <script>
 // Machines on screen: tanks, jets, drones and missile launchers from src/vehicles.js, the
 // ordnance they throw, the smoke, dust, contrails and fire they make, and the cameras a
@@ -56297,7 +56693,7 @@ void main() {
   RH.VehView = VehView;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.491)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.492)</script>
 <script>
 // What sits on top of each player's view: health, ammo, hits, the yard plan.
 (function (RH) {
@@ -57226,7 +57622,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   RH.Hud = Hud;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.497)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.498)</script>
 <script>
 // The read-outs a player sees while driving or flying a machine (src/vehicles.js): a jet's
 // head-up display, a tank's gunner sight, a drone's camera feed and a launcher's strike map.
@@ -58071,7 +58467,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   RH.vehHud = DRAW;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.502, "Tuning the sound")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.503, "Tuning the sound")</script>
 <script>
 // Every sound is synthesised, so the page ships no audio files.
 // With one player on screen, sounds sit around that player: direction, distance, walls between.
@@ -59070,7 +59466,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   RH.Sound = Sound;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.508)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.509)</script>
 <script>
 // Sounds of the army base's machines (src/vehicles.js): engine loops for every tank, jet,
 // drone and launcher, their guns, missiles and blasts, and the cockpit's lock and warning tones.
@@ -59465,7 +59861,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.514)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.515)</script>
 <script>
 // Smile Dog, the part you see and hear: the dog itself (a husky, dark cap and back, white face and
 // chest, a far too wide human grin full of teeth and red gum, round pale staring eyes with pin-prick
@@ -62344,7 +62740,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.525)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.526)</script>
 <script>
 // The Beerput on screen: the launcher somebody built out of a soil pipe, an enamel chamber pot and a plunger, what it
 // fires, what that does to a wall, a coat and above all to the view of whoever gets it in the face, and how it sounds.
@@ -62804,7 +63200,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.531)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.532)</script>
 <script>
 // The Leader brought to life (the sim is src/leader.js): poses the articulated statue that
 // src/basemap.js builds (a body that rolls from step to step on springs, heel-to-toe feet, weight
@@ -65187,7 +65583,7 @@ void main() {
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.548)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.549)</script>
 <script>
 // What Extreme adds, on screen (src/extreme.js has the rules): the marks on the floor that say where and when, what falls
 // or runs there, and what is left. Everything is drawn from the list of things and the match clock, so a guest sees the
@@ -65560,7 +65956,7 @@ void main() {
   RH.EXTREME_SKIN = SKIN;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.554)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.555)</script>
 <script>
 // /tp as you see it: a slab of charge taped to a plate with a big button on it, a little screen, and four coils that
 // lightning keeps jumping between (the bolts are the ones of src/stormcloud.js, in blue). The same model lies on its pad,
@@ -66978,7 +67374,7 @@ void main() {
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.571)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.572)</script>
 <script>
 // Online play for two over the internet: WebRTC data channels through PeerJS and its free
 // public broker (only used to introduce the two browsers). The host runs the match; the
@@ -67242,7 +67638,7 @@ void main() {
         if (!reliable && this._rawUp(end)) { end.raw.send(JSON.stringify(m)); return; }
         const c = reliable ? end.rel : end.fast;
         if (!c || !c.up) return;
-        if (m.t === 'st' || m.t === 'sd' || (m.t === 'ev' && m.e.length > 30)) {
+        if (m.t === 'st' || m.t === 'sd' || m.t === 'skin' || m.t === 'start' || (m.t === 'ev' && m.e.length > 30)) {
           const s = JSON.stringify(m);
           if (s.length >= BIG) {
             const id = this.partNo = (this.partNo || 0) + 1, n = Math.ceil(s.length / PART);
@@ -68614,6 +69010,7 @@ html.touchui .pane .slots div b { top: 9px; }
   // One fact a line, about ten words at most, no filler. The full rules are in CLAUDE.md.
   RH.CHANGELOG = [
     ['7.0', 'New map: Cloudhouse', ['Clouds bounce: jump as you land to go higher', 'Gold rings on the floor launch you to the islands', 'New boss: a spirit of light, five stages, 16 attacks', 'Shoot it apart: feathers heal, its halo protects you', 'The spirit on/off is with the rules', 'New: arrows to scroll through the maps']],
+    ['6.11', 'Skin maker', ['New: Skins button on the start screen', 'Start blank or from the four fighters', 'Colours, patterns, stickers, text, pictures and paint', 'Wear your skin, or give it to bots', 'Online: others see your skin']],
     ['6.10', 'Boss levels', ['New: boss level, on the start screen and in rooms', 'Easy, Normal, Hard and Extreme, for every boss', 'Easy and Normal: every wave, with weaker and slower attacks', 'Hard is the boss as it was', 'Extreme: new attacks in every wave', 'Extreme: marks on the floor show where they hit']],
     ['6.9', '/tp', ['New: /tp (epic), press T to set a spot', 'Press T again to go back to it', 'Three trips, no gun slot needed', 'Plumb: it remembers your gravity', 'Phone: /tp button, gamepad: d-pad down']],
     ['6.8', 'Ladders and start screen', ['New: start screen, loading pictures and close buttons', 'Solo: set the kills, guns, drums and vehicles', 'New: ladders on the Army base, walk into one to climb', 'Missile launcher: click to aim, click to launch, locks on, reloads faster', 'Yaraskyeet: throw the Leader without waiting or using ammo', 'Goo and its lumps stick to walls and edges', 'Kill feed: one blast is one line']],
@@ -68805,6 +69202,8 @@ html.touchui .pane .slots div b { top: 9px; }
       cfg = cfg || {};
       const count = next === '1p' ? 1 + botCount : (next === 'host' || next === 'guest') && cfg.names ? RH.clamp(cfg.names.length, 2, 4) : 2;
       mySeat = next === 'guest' ? RH.clamp(cfg.seat | 0, 1, count - 1) : 0;
+      // Who wears which player-made skin (src/skins.js).
+      RH.skins.deal(next, count, mySeat, cfg.skins);
       // Online the room's rules hold, solo the ones on the start screen (testing: none).
       const rules = online() ? cfg.rules || {} : mode === '1p' && !sandbox ? ownRules(count) : {};
       const live = mode === 'attract' ? { leader: false, hazards: false, tide: false, gravity: false, spirit: false } : mode === 'guest' ? { leader: rules.leader !== 'off', hazards: rules.hazards !== 'off', tide: rules.tide !== 'off', gravity: rules.gravity !== 'off', spirit: rules.spirit !== 'off' } : threats;
@@ -69839,6 +70238,7 @@ html.touchui .pane .slots div b { top: 9px; }
         }
         else if (m.t === 'rematch' && mode === 'host' && game.over) startHosted();
         else if (m.t === 'hello') guestHello(seat, cleanName(m.name), m.v);
+        else if (m.t === 'skin') { const g = link.guests.find((q) => q.seat === seat); if (g && !g.skin) g.skin = RH.skins.sanitize(m.skin); }
       } else {
         if ((m.t === 'start' || m.t === 'room') && m.v !== RH.NET_VERSION) link.close(RH.NET_OTHER_VERSION);
         else if (m.t === 'load') {
@@ -69854,7 +70254,7 @@ html.touchui .pane .slots div b { top: 9px; }
             // The host left while the map was being built.
             if (link !== l) { newGame('attract'); return; }
             room = null;
-            newGame('guest', { names: (Array.isArray(m.names) ? m.names : []).map(cleanName), seat: m.seat | 0, match: m.g, chars: Array.isArray(m.chars) ? m.chars.slice(0, 4) : null, rules: readRules(m.rules) });
+            newGame('guest', { names: (Array.isArray(m.names) ? m.names : []).map(cleanName), seat: m.seat | 0, match: m.g, chars: Array.isArray(m.chars) ? m.chars.slice(0, 4) : null, skins: Array.isArray(m.skins) ? m.skins.slice(0, 4) : null, rules: readRules(m.rules) });
             show('play');
             lock();
           });
@@ -69994,10 +70394,10 @@ html.touchui .pane .slots div b { top: 9px; }
         // Still half way in: too late, and its seat number is about to be given out again.
         for (const g of link.guests.slice()) if (!g.open) link.turnAway(g, { t: 'full' });
         here.forEach((g, i) => { g.seat = i + 1; });
-        hostSeats = [{ name: myName, human: true }].concat(here.map((g) => ({ name: g.name || 'Guest', human: true })));
+        hostSeats = [{ name: myName, human: true, skin: RH.skins.wire(0) }].concat(here.map((g) => ({ name: g.name || 'Guest', human: true, skin: g.skin || null })));
         startRules = ownRules();
         // The bots the host seated take the seats after the people.
-        for (const n of botNames(hostSeats.length, Math.min(roomBots, 4 - hostSeats.length))) hostSeats.push({ name: n, human: false, picked: true });
+        for (const n of botNames(hostSeats.length, Math.min(roomBots, 4 - hostSeats.length))) hostSeats.push({ name: n, human: false, picked: true, skin: RH.skins.wire(hostSeats.length) });
         startMap = room ? room.map : mapName;
         endRoom();
       }
@@ -70020,11 +70420,12 @@ html.touchui .pane .slots div b { top: 9px; }
     function launch() {
       const bot = hostSeats.map((s) => !s.human);
       matchNo++;
-      newGame('host', { names: hostSeats.map((s) => s.name), bot, rules: startRules });
+      const skins = hostSeats.map((s) => s.skin || null);
+      newGame('host', { names: hostSeats.map((s) => s.name), bot, skins, rules: startRules });
       for (const g of link.guests) {
         if (!g.open) continue;
         g.grace = performance.now() + GRACE;
-        link.send({ t: 'start', v: RH.NET_VERSION, g: matchNo, map: mapName, names: hostSeats.map((s) => s.name), seat: g.seat, chars: game.chars, rules: startRules }, true, g.seat);
+        link.send({ t: 'start', v: RH.NET_VERSION, g: matchNo, map: mapName, names: hostSeats.map((s) => s.name), seat: g.seat, chars: game.chars, skins, rules: startRules }, true, g.seat);
       }
       show('play');
     }
@@ -70386,6 +70787,8 @@ html.touchui .pane .slots div b { top: 9px; }
       if (e.code === 'KeyS') { openSheet('settings'); return true; }
       return false;
     }
+    // The skin maker is a page of its own beside this one.
+    $('skinbtn').addEventListener('click', () => { location.href = 'skins.html'; });
     // Browsers with no full screen for pages (iPhones) get no button for it.
     if (!document.documentElement.requestFullscreen) $('full').hidden = $('pfull').hidden = true;
     document.addEventListener('fullscreenchange', () => { $('pfull').querySelector('span').textContent = document.fullscreenElement ? 'Windowed' : 'Full screen'; });
@@ -70765,7 +71168,11 @@ html.touchui .pane .slots div b { top: 9px; }
       const l = newLink('guest');
       l.code = code;
       netMsg(`Joining ${name || code}…`);
-      l.on.ready = () => { l.send({ t: 'hello', v: RH.NET_VERSION, name: myName }, true); };
+      l.on.ready = () => {
+        l.send({ t: 'hello', v: RH.NET_VERSION, name: myName }, true);
+        const skin = RH.skins.wire(0);
+        if (skin) l.send({ t: 'skin', skin }, true);
+      };
       l.join(code).catch((e) => l.close(e.message));
     }
     $('online').addEventListener('click', openOnline);
