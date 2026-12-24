@@ -6,6 +6,7 @@
   // Each entry: version, a short title, then a few very short lines. Newest first.
   // One fact a line, about ten words at most, no filler. The full rules are in CLAUDE.md.
   RH.CHANGELOG = [
+    ['6.9', 'Skin maker', ['New: Skins button on the start screen', 'Start blank or from the four fighters', 'Colours, patterns, stickers, text, pictures and paint', 'Wear your skin, or give it to bots', 'Online: others see your skin']],
     ['6.8', 'Ladders and start screen', ['New: start screen, loading pictures and close buttons', 'Solo: set the kills, guns, drums and vehicles', 'New: ladders on the Army base, walk into one to climb', 'Missile launcher: click to aim, click to launch, locks on, reloads faster', 'Yaraskyeet: throw the Leader without waiting or using ammo', 'Goo and its lumps stick to walls and edges', 'Kill feed: one blast is one line']],
     ['6.7', 'Minigun', ['New: minigun (rare), 20 rounds a second', 'Hold fire or aim to wind it up', 'You walk slower while it spins', 'Two makes: Turntable and Calliope', 'More rare loot on the Army base']],
     ['6.6.1', 'Map names', ['Maps show only their name']],
@@ -193,6 +194,8 @@
       cfg = cfg || {};
       const count = next === '1p' ? 1 + botCount : (next === 'host' || next === 'guest') && cfg.names ? RH.clamp(cfg.names.length, 2, 4) : 2;
       mySeat = next === 'guest' ? RH.clamp(cfg.seat | 0, 1, count - 1) : 0;
+      // Who wears which player-made skin (src/skins.js).
+      RH.skins.deal(next, count, mySeat, cfg.skins);
       // Online the room's rules hold, solo the ones on the start screen (testing: none).
       const rules = online() ? cfg.rules || {} : mode === '1p' && !sandbox ? ownRules(count) : {};
       const live = mode === 'attract' ? { leader: false, hazards: false, tide: false, gravity: false } : mode === 'guest' ? { leader: rules.leader !== 'off', hazards: rules.hazards !== 'off', tide: rules.tide !== 'off', gravity: rules.gravity !== 'off' } : threats;
@@ -1211,6 +1214,7 @@
         }
         else if (m.t === 'rematch' && mode === 'host' && game.over) startHosted();
         else if (m.t === 'hello') guestHello(seat, cleanName(m.name), m.v);
+        else if (m.t === 'skin') { const g = link.guests.find((q) => q.seat === seat); if (g && !g.skin) g.skin = RH.skins.sanitize(m.skin); }
       } else {
         if ((m.t === 'start' || m.t === 'room') && m.v !== RH.NET_VERSION) link.close(RH.NET_OTHER_VERSION);
         else if (m.t === 'load') {
@@ -1226,7 +1230,7 @@
             // The host left while the map was being built.
             if (link !== l) { newGame('attract'); return; }
             room = null;
-            newGame('guest', { names: (Array.isArray(m.names) ? m.names : []).map(cleanName), seat: m.seat | 0, match: m.g, chars: Array.isArray(m.chars) ? m.chars.slice(0, 4) : null, rules: readRules(m.rules) });
+            newGame('guest', { names: (Array.isArray(m.names) ? m.names : []).map(cleanName), seat: m.seat | 0, match: m.g, chars: Array.isArray(m.chars) ? m.chars.slice(0, 4) : null, skins: Array.isArray(m.skins) ? m.skins.slice(0, 4) : null, rules: readRules(m.rules) });
             show('play');
             lock();
           });
@@ -1366,10 +1370,10 @@
         // Still half way in: too late, and its seat number is about to be given out again.
         for (const g of link.guests.slice()) if (!g.open) link.turnAway(g, { t: 'full' });
         here.forEach((g, i) => { g.seat = i + 1; });
-        hostSeats = [{ name: myName, human: true }].concat(here.map((g) => ({ name: g.name || 'Guest', human: true })));
+        hostSeats = [{ name: myName, human: true, skin: RH.skins.wire(0) }].concat(here.map((g) => ({ name: g.name || 'Guest', human: true, skin: g.skin || null })));
         startRules = ownRules();
         // The bots the host seated take the seats after the people.
-        for (const n of botNames(hostSeats.length, Math.min(roomBots, 4 - hostSeats.length))) hostSeats.push({ name: n, human: false, picked: true });
+        for (const n of botNames(hostSeats.length, Math.min(roomBots, 4 - hostSeats.length))) hostSeats.push({ name: n, human: false, picked: true, skin: RH.skins.wire(hostSeats.length) });
         startMap = room ? room.map : mapName;
         endRoom();
       }
@@ -1392,11 +1396,12 @@
     function launch() {
       const bot = hostSeats.map((s) => !s.human);
       matchNo++;
-      newGame('host', { names: hostSeats.map((s) => s.name), bot, rules: startRules });
+      const skins = hostSeats.map((s) => s.skin || null);
+      newGame('host', { names: hostSeats.map((s) => s.name), bot, skins, rules: startRules });
       for (const g of link.guests) {
         if (!g.open) continue;
         g.grace = performance.now() + GRACE;
-        link.send({ t: 'start', v: RH.NET_VERSION, g: matchNo, map: mapName, names: hostSeats.map((s) => s.name), seat: g.seat, chars: game.chars, rules: startRules }, true, g.seat);
+        link.send({ t: 'start', v: RH.NET_VERSION, g: matchNo, map: mapName, names: hostSeats.map((s) => s.name), seat: g.seat, chars: game.chars, skins, rules: startRules }, true, g.seat);
       }
       show('play');
     }
@@ -1757,6 +1762,8 @@
       if (e.code === 'KeyS') { openSheet('settings'); return true; }
       return false;
     }
+    // The skin maker is a page of its own beside this one.
+    $('skinbtn').addEventListener('click', () => { location.href = 'skins.html'; });
     // Browsers with no full screen for pages (iPhones) get no button for it.
     if (!document.documentElement.requestFullscreen) $('full').hidden = $('pfull').hidden = true;
     document.addEventListener('fullscreenchange', () => { $('pfull').querySelector('span').textContent = document.fullscreenElement ? 'Windowed' : 'Full screen'; });
@@ -2095,7 +2102,11 @@
       const l = newLink('guest');
       l.code = code;
       netMsg(`Joining ${name || code}…`);
-      l.on.ready = () => { l.send({ t: 'hello', v: RH.NET_VERSION, name: myName }, true); };
+      l.on.ready = () => {
+        l.send({ t: 'hello', v: RH.NET_VERSION, name: myName }, true);
+        const skin = RH.skins.wire(0);
+        if (skin) l.send({ t: 'skin', skin }, true);
+      };
       l.join(code).catch((e) => l.close(e.message));
     }
     $('online').addEventListener('click', openOnline);
