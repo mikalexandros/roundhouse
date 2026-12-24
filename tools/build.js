@@ -44,7 +44,7 @@ fs.writeFileSync(path.join(root, outFile), html);
 if (outFile === 'roundhouse.html') fs.writeFileSync(path.join(root, 'index.html'), html);
 // The skin maker: a page of its own with the fighters and only the code they need, beside the game.
 if (outFile === 'roundhouse.html') {
-  const parts = ['geom', 'skeleton', 'rig', 'skins', 'body', 'skinlab'].map((f) => [f, read(`src/${f}.js`)]);
+  const parts = ['geom', 'skeleton', 'rig', 'skins', 'body', 'skinideas', 'skinlab'].map((f) => [f, read(`src/${f}.js`)]);
   parts.forEach(([f, s]) => { try { new Function(s); } catch (e) { console.error(`src/${f}.js: ${e.message}`); process.exit(1); } });
   const lab = [`<script>\n(globalThis.RH = globalThis.RH || {}).FIGHTERS = '${fs.readFileSync(path.join(root, 'assets/fighters.bin')).toString('base64')}';</script>`]
     .concat(parts.map(([, s]) => `<script>\n${s}</script>`)).join('\n');

@@ -34,7 +34,7 @@ h1 { font: 900 30px/.9 var(--display); text-transform: uppercase; margin-right: 
 #state { color: var(--dim); font-size: 13px; letter-spacing: .1em; text-transform: uppercase; }
 header .right { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
 
-main { flex: 1; min-height: 0; display: grid; grid-template-columns: 210px minmax(0, 1fr) 330px; }
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: 210px minmax(0, 1fr) 370px; }
 aside { min-height: 0; overflow: auto; background: var(--panel); padding: 12px; }
 h3 { margin: 16px 0 8px; font: 700 12px/1 var(--ui); letter-spacing: .22em; text-transform: uppercase; color: var(--dim); }
 h3:first-child { margin-top: 0; }
@@ -58,8 +58,8 @@ h3:first-child { margin-top: 0; }
 .gap { width: 10px; }
 #hint { position: absolute; left: 0; right: 0; bottom: 94px; text-align: center; font-size: 13px; letter-spacing: .08em; color: var(--dim); pointer-events: none; text-shadow: 0 1px 4px #000; }
 
-.tabs { display: flex; gap: 2px; margin: -12px -12px 12px; position: sticky; top: -12px; z-index: 2; background: var(--panel); padding: 8px 8px 0; }
-.tabs button { flex: 1; padding: 6px 2px; }
+.tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; margin: -12px -12px 12px; position: sticky; top: -12px; z-index: 2; background: var(--panel); padding: 8px 8px 0; }
+.tabs button { padding: 5px 2px; min-height: 30px; }
 .row { display: grid; grid-template-columns: 82px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 36px; }
 .row > label { color: var(--dim); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; }
 .line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
@@ -72,6 +72,25 @@ h3:first-child { margin-top: 0; }
 .grid button { min-height: 34px; padding: 3px; font-size: 18px; }
 .grid canvas { width: 24px; height: 24px; }
 .note { color: var(--dim); font-size: 13px; line-height: 1.35; margin: 8px 0; }
+#panel { min-width: 0; }
+.cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 8px 0; }
+.cards button { flex-direction: column; justify-content: flex-start; gap: 3px; min-height: 0; padding: 3px 3px 5px; font-size: 12px; line-height: 1.05; letter-spacing: .02em; text-transform: none; overflow-wrap: anywhere; }
+.cards canvas { display: block; width: 100%; background: radial-gradient(ellipse at 50% 40%, #3a383c 0, #17161a 100%); }
+.cards.big { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ask { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; }
+.small button { min-height: 28px; padding: 4px 8px; font-size: 12px; }
+.five { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-bottom: 8px; text-align: center; font-size: 12px; color: var(--dim); }
+.five input[type=color] { width: 100%; height: 44px; }
+.strips { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 8px 0; }
+.strips button { flex-direction: column; align-items: stretch; gap: 4px; padding: 5px; font-size: 12px; }
+.strip { display: flex; height: 18px; }
+.strip i { flex: 1; }
+details { margin: 10px 0; border-top: 1px solid var(--faint); }
+summary { padding: 9px 0 5px; cursor: pointer; font: 700 12px/1 var(--ui); letter-spacing: .22em; text-transform: uppercase; color: var(--dim); }
+summary:hover { color: var(--paper); }
+#pad { position: fixed; inset: 0; z-index: 8; display: flex; align-items: center; justify-content: center; padding: 12px; background: rgba(0, 0, 0, .72); overflow: auto; }
+#pad > div { width: 360px; max-width: 100%; padding: 14px; background: var(--panel); border-top: 3px solid var(--signal); }
+#pad canvas { display: block; width: 100%; aspect-ratio: 1; margin: 8px 0; touch-action: none; cursor: crosshair; background: repeating-conic-gradient(#3a3835 0 25%, #2a2826 0 50%) 0 0 / 24px 24px; }
 #msg { position: fixed; left: 50%; top: 66px; transform: translateX(-50%); z-index: 9; max-width: 90vw; padding: 9px 16px; background: var(--paper); color: var(--soot); text-align: center; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
 
 @media (max-width: 900px) {
@@ -119,6 +138,7 @@ h3:first-child { margin-top: 0; }
     <div id="panel"></div>
   </aside>
 </main>
+<div id="pad" role="dialog" aria-label="Draw a sticker" hidden></div>
 <p id="msg" role="status" hidden></p>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script>
@@ -1640,6 +1660,8 @@ h3:first-child { margin-top: 0; }
 //   RH.skins.make(base, kind)   a new skin from a base ('blank' or 0..3, the four fighters)
 //   RH.skins.sanitize(o)        a skin from anywhere (file, another player) made safe, or null
 //   RH.skins.compile(skin)      what the body shader needs; the same object for the same skin
+//   (each part: c colour, f finish, r roughness, m metal, g glow, pt pattern, pc its colour, ps size, pa angle,
+//   pg the pattern's glow, fx effect, fs its speed)
 //   RH.skins.deal(...)          who wears what in the match about to start
 //   RH.skins.of(seat)           the compiled skin of a seat, or null for the game's own look
 (function (RH) {
@@ -1666,10 +1688,14 @@ h3:first-child { margin-top: 0; }
   };
   // [the shader's number, name]. 8 is the eye's own and only the eyes have it.
   const FINISHES = [[0, 'Cloth'], [10, 'Canvas'], [1, 'Leather'], [3, 'Smooth'], [4, 'Rubber'], [5, 'Knit'], [6, 'Corduroy'], [9, 'Wool'], [7, 'Hair'], [2, 'Skin']];
-  const PATTERNS = ['None', 'Stripes', 'Pinstripes', 'Checks', 'Dots', 'Zigzag', 'Camo', 'Splatter', 'Fade'];
+  const PATTERNS = ['None', 'Stripes', 'Pinstripes', 'Checks', 'Dots', 'Zigzag', 'Camo', 'Splatter', 'Fade',
+    'Hexagons', 'Scales', 'Tiger', 'Leopard', 'Bricks', 'Tartan', 'Waves', 'Carbon', 'Circuit', 'Cracks', 'Galaxy', 'Pixel camo', 'Halftone', 'Shards', 'Stars', 'Drips'];
+  // What moves on a part, by the shader's number.
+  const EFFECTS = ['None', 'Pulse', 'Rainbow', 'Flow', 'Flicker', 'Sheen', 'Two-tone'];
   const CUTS = ['Coat and cap', 'Hooded parka', 'Jumper and bush hat'];
-  const SHAPES = ['star', 'heart', 'bolt', 'circle', 'ring', 'target', 'triangle', 'cross', 'bars', 'skull', 'smile', 'paw', 'flame', 'crown', 'eye', 'chevron'];
-  const MAX_DECALS = 12, SLOTS = 16;
+  const SHAPES = ['star', 'heart', 'bolt', 'circle', 'ring', 'target', 'triangle', 'cross', 'bars', 'skull', 'smile', 'paw', 'flame', 'crown', 'eye', 'chevron',
+    'moon', 'sun', 'drop', 'diamond', 'spade', 'club', 'gear', 'arrow', 'ghost', 'alien', 'cat', 'wings', 'sword', 'leaf', 'checker', 'stripe'];
+  const MAX_DECALS = 16, SLOTS = 24;
 
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const num = (v, a, b, d) => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, a, b) : d);
@@ -1682,7 +1708,7 @@ h3:first-child { margin-top: 0; }
     const id = base === 'blank' ? 0 : base, P = RH.body.palette(id, OUTFIT[id], TEAM[id], kind), out = {};
     for (const name in RH.rig.MAT) {
       const p = P[RH.rig.MAT[name]];
-      out[name] = { c: p.c, f: p.f, r: p.r, m: p.m, g: p.glow, pt: 0, pc: '#eee8da', ps: 0.06, pa: 0 };
+      out[name] = { c: p.c, f: p.f, r: p.r, m: p.m, g: p.glow, pt: 0, pc: '#eee8da', ps: 0.06, pa: 0, pg: 0, fx: 0, fs: 1 };
     }
     // The rambler's jumper is striped with the jacket's colour.
     if (kind === 2) Object.assign(out.KNIT, { pt: 1, pc: OUTFIT[id].jacket, ps: 0.04 });
@@ -1717,6 +1743,7 @@ h3:first-child { margin-top: 0; }
     const out = {
       k, s: clean(d.s, k === 'text' ? 16 : 12), c: hex(d.c, '#ffffff'), o: hex(d.o, ''), p: vec(d.p, 3), n: l > 1e-3 ? n.map((v) => v / l) : [1, 0, 0],
       size: num(d.size, 0.02, 0.8, 0.14), rot: num(d.rot, -180, 180, 0), a: num(d.a, 0.1, 1, 1), mirror: !!d.mirror,
+      st: num(d.st, 0.25, 4, 1), g: num(d.g, 0, 3, 0), flip: !!d.flip,
     };
     if (k === 'image') {
       if (typeof d.img !== 'string' || d.img.length > 150000 || !IMG.test(d.img)) return null;
@@ -1745,6 +1772,9 @@ h3:first-child { margin-top: 0; }
       p.pc = hex(q.pc, p.pc);
       p.ps = num(q.ps, 0.008, 0.5, p.ps);
       p.pa = num(q.pa, -180, 180, p.pa);
+      p.pg = num(q.pg, 0, 3, p.pg);
+      p.fx = num(q.fx, 0, EFFECTS.length - 1, p.fx) | 0;
+      p.fs = num(q.fs, 0.1, 3, p.fs);
     }
     s.decals = (Array.isArray(o.decals) ? o.decals : []).slice(0, MAX_DECALS).map(sanitizeDecal).filter(Boolean);
     for (const k of ['0', '1', '2']) {
@@ -1808,6 +1838,32 @@ h3:first-child { margin-top: 0; }
     crown(g) { [[-0.95, 0.6], [-0.95, -0.55], [-0.45, -0.05], [0, -0.85], [0.45, -0.05], [0.95, -0.55], [0.95, 0.6]].forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); g.closePath(); },
     eye(g) { g.moveTo(-1, 0); g.quadraticCurveTo(0, -0.95, 1, 0); g.quadraticCurveTo(0, 0.95, -1, 0); g.moveTo(0.34, 0); g.arc(0, 0, 0.34, 0, Math.PI * 2, true); },
     chevron(g) { for (const y of [-0.55, 0.15]) { g.moveTo(-0.95, y); g.lineTo(0, y + 0.5); g.lineTo(0.95, y); g.lineTo(0.95, y + 0.4); g.lineTo(0, y + 0.9); g.lineTo(-0.95, y + 0.4); g.closePath(); } },
+    moon(g) { g.arc(0, 0, 0.92, 0.9, Math.PI * 2 - 0.9); g.arc(0.42, 0, 0.74, Math.PI * 2 - 1.35, 1.35, true); g.closePath(); },
+    sun(g) { g.arc(0, 0, 0.5, 0, Math.PI * 2); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, p = (r, d) => [Math.cos(a + d) * r, Math.sin(a + d) * r]; g.moveTo(...p(0.6, -0.2)); g.lineTo(...p(0.98, 0)); g.lineTo(...p(0.6, 0.2)); g.closePath(); } },
+    drop(g) { g.moveTo(0, -1); g.bezierCurveTo(0.2, -0.45, 0.68, -0.05, 0.68, 0.36); g.arc(0, 0.32, 0.68, 0, Math.PI); g.bezierCurveTo(-0.68, -0.05, -0.2, -0.45, 0, -1); g.closePath(); },
+    diamond(g) { g.moveTo(0, -0.98); g.lineTo(0.7, 0); g.lineTo(0, 0.98); g.lineTo(-0.7, 0); g.closePath(); },
+    spade(g) { g.moveTo(0, -0.95); g.bezierCurveTo(1.5, 0.15, 0.75, 1, 0.1, 0.4); g.lineTo(0.32, 0.95); g.lineTo(-0.32, 0.95); g.lineTo(-0.1, 0.4); g.bezierCurveTo(-0.75, 1, -1.5, 0.15, 0, -0.95); g.closePath(); },
+    club(g) { for (const [x, y] of [[0, -0.5], [-0.48, 0.18], [0.48, 0.18]]) { g.moveTo(x + 0.42, y); g.arc(x, y, 0.42, 0, Math.PI * 2); } g.moveTo(0.1, -0.1); g.lineTo(0.32, 0.95); g.lineTo(-0.32, 0.95); g.lineTo(-0.1, -0.1); g.closePath(); },
+    gear(g) { for (let i = 0; i < 32; i++) { const a = (i - 0.5) * Math.PI / 16, k = i % 4 < 2 ? 0.96 : 0.72; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * k, Math.sin(a) * k); } g.closePath(); g.moveTo(0.34, 0); g.arc(0, 0, 0.34, 0, Math.PI * 2, true); },
+    arrow(g) { [[-0.95, -0.24], [0.1, -0.24], [0.1, -0.72], [0.95, 0], [0.1, 0.72], [0.1, 0.24], [-0.95, 0.24]].forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); g.closePath(); },
+    ghost(g) {
+      g.arc(0, -0.2, 0.74, Math.PI, 0); g.lineTo(0.74, 0.92); g.lineTo(0.37, 0.64); g.lineTo(0, 0.92); g.lineTo(-0.37, 0.64); g.lineTo(-0.74, 0.92); g.closePath();
+      for (const x of [-0.28, 0.28]) { g.moveTo(x + 0.15, -0.22); g.arc(x, -0.22, 0.15, 0, Math.PI * 2, true); }
+    },
+    alien(g) {
+      g.moveTo(0, 0.96); g.bezierCurveTo(-0.5, 0.75, -0.86, 0.1, -0.8, -0.3); g.bezierCurveTo(-0.7, -1.18, 0.7, -1.18, 0.8, -0.3); g.bezierCurveTo(0.86, 0.1, 0.5, 0.75, 0, 0.96); g.closePath();
+      for (const s of [-1, 1]) { g.moveTo(s * 0.12, 0.3); g.quadraticCurveTo(s * 0.12, -0.12, s * 0.62, -0.16); g.quadraticCurveTo(s * 0.62, 0.26, s * 0.12, 0.3); g.closePath(); }
+    },
+    cat(g) {
+      g.moveTo(-0.85, -0.95); g.lineTo(-0.36, -0.58); g.quadraticCurveTo(0, -0.66, 0.36, -0.58); g.lineTo(0.85, -0.95); g.quadraticCurveTo(0.98, 0, 0.78, 0.36); g.quadraticCurveTo(0.45, 0.88, 0, 0.88); g.quadraticCurveTo(-0.45, 0.88, -0.78, 0.36); g.quadraticCurveTo(-0.98, 0, -0.85, -0.95); g.closePath();
+      for (const x of [-0.36, 0.36]) { g.moveTo(x + 0.17, 0); g.ellipse(x, 0, 0.17, 0.12, 0, 0, Math.PI * 2, true); }
+      g.moveTo(0, 0.5); g.lineTo(0.12, 0.34); g.lineTo(-0.12, 0.34); g.closePath();
+    },
+    wings(g) { for (const s of [-1, 1]) { g.moveTo(s * 0.08, 0.5); g.quadraticCurveTo(s * 0.15, -0.4, s * 0.98, -0.72); g.lineTo(s * 0.84, -0.3); g.lineTo(s * 0.86, -0.02); g.lineTo(s * 0.64, 0.06); g.lineTo(s * 0.62, 0.32); g.lineTo(s * 0.4, 0.32); g.lineTo(s * 0.34, 0.54); g.closePath(); } },
+    sword(g) { [[0, -1], [0.14, -0.78], [0.14, 0.38], [0.42, 0.38], [0.42, 0.54], [0.1, 0.54], [0.1, 0.96], [-0.1, 0.96], [-0.1, 0.54], [-0.42, 0.54], [-0.42, 0.38], [-0.14, 0.38], [-0.14, -0.78]].forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); g.closePath(); },
+    leaf(g) { g.moveTo(0, -0.98); g.bezierCurveTo(0.95, -0.4, 0.75, 0.5, 0.06, 0.62); g.lineTo(0.06, 0.98); g.lineTo(-0.06, 0.98); g.lineTo(-0.06, 0.62); g.bezierCurveTo(-0.75, 0.5, -0.95, -0.4, 0, -0.98); g.closePath(); },
+    checker(g) { for (let y = 0; y < 4; y++) for (let x = y % 2; x < 4; x += 2) g.rect(-0.98 + x * 0.49, -0.98 + y * 0.49, 0.49, 0.49); },
+    stripe(g) { g.rect(-0.62, -1.1, 0.42, 2.2); g.rect(0.2, -1.1, 0.42, 2.2); },
   };
   const IMAGES = new Map();
   function image(url, again) {
@@ -1823,6 +1879,7 @@ h3:first-child { margin-top: 0; }
     g.save();
     g.beginPath(); g.rect(x + 3, y + 3, 250, 250); g.clip();
     g.translate(x + 128, y + 128);
+    if (d.flip) g.scale(-1, 1);
     g.globalAlpha = d.a;
     g.fillStyle = d.c;
     g.textAlign = 'center';
@@ -1855,7 +1912,7 @@ h3:first-child { margin-top: 0; }
     const add = (d, cell, p, n, rot) => {
       if (out.length >= SLOTS) return;
       const up = Math.abs(n[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], T = unit(cross(up, n)), B = cross(n, T), c = Math.cos(rot), s = Math.sin(rot);
-      out.push({ p, n, t: T.map((v, i) => v * c + B[i] * s), size: d.size, cell });
+      out.push({ p, n, t: T.map((v, i) => v * c + B[i] * s), size: d.size, high: d.size * (d.st || 1), glow: d.g || 0, cell });
     };
     skin.decals.forEach((d, i) => {
       const r = d.rot * Math.PI / 180;
@@ -1929,7 +1986,7 @@ h3:first-child { margin-top: 0; }
 
   Object.assign(RH, {
     TEAM, OUTFIT,
-    skins: { LABEL, FINISHES, PATTERNS, CUTS, SHAPES, MAX_DECALS, SLOTS, make, baseParts, sanitize, encodePaint, decodePaint, paintCell, slots, compile, all, get, put, remove, worn, setWorn, wire, deal, of, newId },
+    skins: { LABEL, FINISHES, PATTERNS, EFFECTS, CUTS, SHAPES, MAX_DECALS, SLOTS, make, baseParts, sanitize, encodePaint, decodePaint, paintCell, slots, compile, all, get, put, remove, worn, setWorn, wire, deal, of, newId },
   });
 })(globalThis.RH = globalThis.RH || {});
 </script>
@@ -2222,40 +2279,90 @@ hRH *= clamp(1.5 - distRH * 0.085, 0.0, 1.0);`;
 
   // ---------- player-made skins (src/skins.js) ----------
   // The same shader with a few things more: colour and finish per part from the skin, patterns, brush paint
-  // (a colour per vertex) and stickers laid on flat from one sheet.
+  // (a colour per vertex), stickers laid on flat from one sheet, and things that move and glow.
   const VERT_SKIN = `\nattribute vec4 aPaint; uniform vec4 uPc[${NM}]; uniform vec4 uPp[${NM}]; varying vec4 vPaint; varying vec4 vPatC; varying vec4 vPatP;`;
+  const SLOTS = 24, FX = { get value() { return ((typeof performance !== 'undefined' ? performance.now() : 0) / 1000) % 1000; } };
+  // The materials of the legs: their patterns go round each leg.
+  const LEGS = ['TROUSER', 'BOOT', 'SOLE', 'LACE'];
   const FRAG_SKIN = `
 varying vec4 vPaint; varying vec4 vPatC; varying vec4 vPatP;
-uniform float uGrime; uniform sampler2D tDecal; uniform int uDecals; uniform vec4 uDP[16]; uniform vec4 uDT[16]; uniform vec4 uDN[16];`;
-  const PATTERN = `vec3 tintRH = vTint;
-int ptRH = int(vPatC.a + 0.5);
+uniform float uGrime; uniform float uTime; uniform sampler2D tDecal; uniform int uDecals; uniform vec4 uDP[${SLOTS}]; uniform vec4 uDT[${SLOTS}]; uniform vec4 uDN[${SLOTS}];
+float hashRH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+// Cells: how far to the nearest middle, how far to the edge, the cell's own number.
+vec3 cellRH(vec2 q) {
+  vec2 g = floor(q), f = fract(q); float a = 9.0, b = 9.0, id = 0.0;
+  for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) {
+    vec2 o = vec2(float(x), float(y)), c = g + o, r = o + 0.15 + 0.7 * vec2(hashRH(c), hashRH(c + 71.7)) - f; float d = dot(r, r);
+    if (d < a) { b = a; a = d; id = hashRH(c + 13.1); } else if (d < b) b = d;
+  }
+  return vec3(sqrt(a), sqrt(b) - sqrt(a), id);
+}
+vec3 rainRH(float h) { return pow(clamp(0.5 + 0.5 * cos(6.28318 * (h + vec3(0.0, 0.333, 0.667))), 0.0, 1.0), vec3(1.4)); }`;
+  const PATTERN = `vec3 tintRH = vTint, plusRH = vec3(0.0);
+bool legRH = vPatC.a > 99.0 || (runRH < 0.72 && vObj.y < 0.93 && abs(vObj.z) < 0.3);
+int ptRH = int(mod(vPatC.a + 0.5, 100.0)), fxRH = int(vPatP.z + 0.001);
+float tmRH = uTime * fract(vPatP.z + 0.001) * 4.0, glowRH = vFin.w, kRH = 0.0;
+if (fxRH == 2) tintRH = rainRH(vObj.y * 0.7 + vObj.z * 0.25 - tmRH * 0.12);
 if (ptRH > 0) {
-  float s = max(vPatP.x, 0.006), ca = cos(vPatP.y), sa = sin(vPatP.y);
-  vec2 q = mat2(ca, sa, -sa, ca) * vec2(roundRH(vObj, runRH, 0.0), vObj.y) / s;
-  float k = 0.0, mean = 0.5;
+  float s = max(vPatP.x, 0.006), ca = cos(vPatP.y), sa = sin(vPatP.y), run = fxRH == 3 ? tmRH * 0.7 : 0.0;
+  vec2 q = mat2(ca, sa, -sa, ca) * vec2(roundRH(vObj, runRH, legRH ? 1.0 : 0.0), vObj.y) / s;
+  vec3 o = vObj - vec3(0.0, run * s, 0.0); q.y -= run;
+  float k = 0.0, mean = 0.5, w = clamp(pxRH / s * 1.2, 0.015, 0.4);
   if (ptRH == 1) k = step(0.5, fract(q.y * 0.5));
   else if (ptRH == 2) { k = step(abs(fract(q.x) - 0.5), 0.09); mean = 0.18; }
   else if (ptRH == 3) k = mod(floor(q.x) + floor(q.y), 2.0);
   else if (ptRH == 4) { vec2 d = q; d.x += 0.5 * mod(floor(d.y), 2.0); k = step(length(fract(d) - 0.5), 0.3); mean = 0.28; }
   else if (ptRH == 5) k = step(0.5, fract(q.y * 0.5 + abs(fract(q.x * 0.5) - 0.5)));
-  else if (ptRH == 6) { float n1 = triRH(vObj, twRH, 0.25 / s).a, n2 = triRH(vObj.zxy + 0.37, twRH.zxy, 0.25 / s).a; k = n1 > 0.54 ? 1.0 : n2 > 0.56 ? 0.45 : 0.0; }
-  else if (ptRH == 7) k = smoothstep(0.64, 0.67, triRH(vObj + 0.21, twRH, 0.2 / s).a);
-  else k = clamp(dot(vec2(vObj.y - 1.0, vObj.x), vec2(ca, sa)) / (s * 6.0) + 0.5, 0.0, 1.0);
-  if (ptRH < 6) k = mix(mean, k, clamp(1.8 - pxRH / s * 3.0, 0.0, 1.0));
-  tintRH = mix(tintRH, vPatC.rgb, k);
+  else if (ptRH == 6) { float n1 = triRH(o, twRH, 0.25 / s).a, n2 = triRH(o.zxy + 0.37, twRH.zxy, 0.25 / s).a; k = n1 > 0.54 ? 1.0 : n2 > 0.56 ? 0.45 : 0.0; }
+  else if (ptRH == 7) k = smoothstep(0.64, 0.67, triRH(o + 0.21, twRH, 0.2 / s).a);
+  else if (ptRH == 8) { k = dot(vec2(vObj.y - 1.0, vObj.x), vec2(ca, sa)) / (s * 6.0) + 0.5; k = fxRH == 3 ? 0.5 + 0.5 * sin(k * 3.14159 - run * 1.5) : clamp(k, 0.0, 1.0); }
+  else if (ptRH == 9) { vec2 r = vec2(1.0, 1.732), h = r * 0.5, a = mod(q, r) - h, b = mod(q - h, r) - h, g = abs(dot(a, a) < dot(b, b) ? a : b); k = smoothstep(0.45 - w * 0.6, 0.45 + w * 0.6, max(dot(g, r * 0.5), g.x)); mean = 0.25; }
+  else if (ptRH == 10) { float row = floor(q.y * 2.0); vec2 f = vec2(fract(q.x + 0.5 * mod(row, 2.0)) - 0.5, fract(q.y * 2.0) * 0.5); float d = length(f); if (d > 0.5) d = length(vec2(abs(f.x) - 0.5, f.y - 0.5)); k = pow(clamp(d * 2.0, 0.0, 1.0), 3.0); mean = 0.35; }
+  else if (ptRH == 11) { float n1 = triRH(o, twRH, 0.1 / s).a, n2 = triRH(o.zxy + 0.37, twRH.zxy, 0.16 / s).a; k = smoothstep(-0.1, 0.1, sin((q.y * 0.75 + n1 * 2.2) * 6.28318) - 0.2 - (n2 - 0.5) * 4.5); }
+  else if (ptRH == 12) { vec3 c = cellRH(q); float n = triRH(o, twRH, 0.9 / s).a; float rim = smoothstep(0.17, 0.2, c.x) * smoothstep(0.42, 0.38, c.x + (n - 0.5) * 0.7); k = max(rim * step(0.44, n + 0.12 * c.z), smoothstep(0.2, 0.17, c.x) * 0.35); mean = 0.35; }
+  else if (ptRH == 13) { float row = floor(q.y * 2.0); vec2 f = vec2(fract(q.x + 0.5 * mod(row, 2.0)), fract(q.y * 2.0)); f = 0.5 - abs(f - 0.5); k = max(1.0 - smoothstep(0.035 - w * 0.4, 0.035 + w * 0.6, f.x), 1.0 - smoothstep(0.07 - w * 0.8, 0.07 + w * 1.2, f.y)); mean = 0.2; }
+  else if (ptRH == 14) { vec2 f = fract(q * 0.5); k = 0.42 * step(0.5, f.x) + 0.42 * step(0.5, f.y); k = max(k, max(step(abs(f.x - 0.25), 0.03), step(abs(f.y - 0.25), 0.03)) * 0.9); mean = 0.45; }
+  else if (ptRH == 15) k = smoothstep(-w, w, sin((q.y + 0.35 * sin(q.x * 3.14159)) * 3.14159));
+  else if (ptRH == 16) { vec2 c = floor(q * 2.0), f = fract(q * 2.0); k = mod(c.x + c.y, 4.0) < 1.5 ? 0.35 + 0.65 * sin(f.x * 3.14159) : 0.3 * sin(f.y * 3.14159); mean = 0.4; }
+  else if (ptRH == 17) {
+    vec2 c = floor(q), f = fract(q) - 0.5; float th = 0.05 - w * 0.4, line = 0.0;
+    if (f.x > 0.0 ? hashRH(c) > 0.45 : hashRH(c - vec2(1.0, 0.0)) > 0.45) line = max(line, 1.0 - smoothstep(th, th + w, abs(f.y)));
+    if (f.y > 0.0 ? hashRH(c + 57.0) > 0.45 : hashRH(c + 57.0 - vec2(0.0, 1.0)) > 0.45) line = max(line, 1.0 - smoothstep(th, th + w, abs(f.x)));
+    float d = length(f); if (hashRH(c + 9.0) > 0.62) line = max(line * step(0.2, d), 1.0 - smoothstep(0.05, 0.05 + w, abs(d - 0.16)));
+    k = line; mean = 0.2;
+  }
+  else if (ptRH == 18) { float n = triRH(o, twRH, 0.35 / s).a; k = 1.0 - smoothstep(max(0.0, 0.05 - w * 0.5), 0.07 + w * 0.5, cellRH(q * 0.7 + n * 1.4).y); mean = 0.16; }
+  else if (ptRH == 19) {
+    float n = triRH(o, twRH, 0.09 / s).a; vec2 c = floor(q * 2.0), f = fract(q * 2.0) - 0.5; float h = hashRH(c);
+    k = smoothstep(0.44, 0.7, n) * 0.75; float star = step(0.82, h) * smoothstep(0.05 + 0.2 * fract(h * 41.0), 0.0, length(f - 0.3 * vec2(fract(h * 77.0) - 0.5, fract(h * 131.0) - 0.5)));
+    star *= clamp(1.6 - pxRH / s * 4.0, 0.0, 1.0); plusRH = vec3(star); k = max(k, star); mean = k;
+  }
+  else if (ptRH == 20) { vec2 c = floor(q * 2.0), b = floor(q * 0.5); float n = 0.5 * hashRH(b) + 0.3 * hashRH(floor(q) + 5.0) + 0.2 * hashRH(c + 11.0); k = n > 0.58 ? 1.0 : n > 0.44 ? 0.45 : 0.0; mean = 0.42; }
+  else if (ptRH == 21) { vec2 d = q; d.x += 0.5 * mod(floor(d.y), 2.0); float r = 0.68 * (1.0 - clamp(vObj.y / 1.75, 0.0, 1.0)) + 0.06; k = 1.0 - smoothstep(r - w, r + w, length(fract(d) - 0.5)); mean = clamp(r * r * 3.0, 0.0, 1.0); }
+  else if (ptRH == 22) { vec2 h = vec2(q.x - q.y * 0.577, q.y * 1.155), c = floor(h), f = fract(h); k = hashRH(c * 2.0 + (f.x + f.y > 1.0 ? 1.0 : 0.0) + 3.0); mean = k; }
+  else if (ptRH == 23) { vec2 d = q; d.x += 0.5 * mod(floor(d.y), 2.0); d = fract(d) - 0.5; float a = abs(mod(atan(d.x, d.y) + 0.62832, 1.25664) - 0.62832), r = length(d); vec2 e = vec2(cos(a), sin(a)) * r - vec2(0.4, 0.0); k = smoothstep(-w, w, -dot(e, vec2(0.314, 0.949))); mean = 0.2; }
+  else { float c = q.x * 1.4, i = floor(c), f = fract(c) - 0.5, top = vObj.y > 1.0 ? 1.36 : 0.74, n = hashRH(vec2(i, top)), low = top - (0.04 + 0.22 * n); float d = vObj.y > low ? abs(f) - 0.36 : length(vec2(f, (vObj.y - low) / s * 1.4)) - 0.36; k = max(step(top - 0.02, vObj.y + 0.02 * cos(f * 6.28318)), 1.0 - smoothstep(-w, w, d)); if (vObj.y > 1.0 ? vObj.y < 1.02 : vObj.y < 0.4) k = 0.0; mean = k; }
+  if (ptRH != 6 && ptRH != 7 && ptRH != 8) k = mix(mean, k, clamp(1.8 - pxRH / s * 3.0, 0.0, 1.0));
+  tintRH = mix(tintRH, vPatC.rgb, k) + plusRH * 0.8; glowRH = mix(glowRH, vPatP.w, k); kRH = k;
 }
+if (fxRH == 1) glowRH = max(glowRH, 0.5) * (0.2 + 0.8 * (0.5 + 0.5 * sin(tmRH * 2.4)));
+else if (fxRH == 4) glowRH = max(glowRH, 0.4) * (0.55 + 0.9 * texture2D(tDetail, vec2(tmRH * 0.055, vObj.y * 0.12 + tmRH * 0.02)).a);
+else if (fxRH == 5) { float b = pow(0.5 + 0.5 * sin((vObj.y + vObj.z * 0.4) * 4.5 - tmRH * 1.8), 26.0); tintRH += (tintRH + 0.12) * b; glowRH += 0.5 * b; }
+else if (fxRH == 6) tintRH = mix(tintRH, vPatC.rgb, smoothstep(0.9, 0.35, abs(dot(normalize(vNormal), normalize(vViewPosition)))));
+glowRH *= 1.0 - vPaint.a;
 tintRH = tintRH * (1.0 - vPaint.a) + vPaint.rgb;
 `;
   const DECALS = `
-vec3 dxRH = dFdx(vObj), dyRH = dFdy(vObj);
-for (int i = 0; i < 16; i++) {
+vec3 dxRH = dFdx(vObj), dyRH = dFdy(vObj), lampRH = vec3(0.0);
+for (int i = 0; i < ${SLOTS}; i++) {
   if (i >= uDecals) break;
   vec3 d = vObj - uDP[i].xyz, n = uDN[i].xyz, t = uDT[i].xyz, b = cross(n, t);
   float u = dot(d, t) * uDP[i].w, v = dot(d, b) * uDT[i].w;
-  if (abs(u) < 0.5 && abs(v) < 0.5 && abs(dot(d, n)) < 0.4 / uDP[i].w + 0.015 && dot(onRH, n) > 0.2) {
-    float c = uDN[i].w; vec2 cell = vec2(mod(c, 4.0), 3.0 - floor(c / 4.0));
+  if (abs(u) < 0.5 && abs(v) < 0.5 && abs(dot(d, n)) < 0.4 / min(uDP[i].w, uDT[i].w) + 0.015 && dot(onRH, n) > 0.2) {
+    float c = floor(uDN[i].w + 0.001); vec2 cell = vec2(mod(c, 4.0), 3.0 - floor(c / 4.0));
     vec4 px = textureGrad(tDecal, (cell + vec2(u, v) + 0.5) * 0.25, vec2(dot(dxRH, t) * uDP[i].w, dot(dxRH, b) * uDT[i].w) * 0.25, vec2(dot(dyRH, t) * uDP[i].w, dot(dyRH, b) * uDT[i].w) * 0.25);
     cRH = mix(cRH, px.rgb * (0.86 + 0.28 * dtRH.r), px.a);
+    glowRH *= 1.0 - px.a; lampRH = lampRH * (1.0 - px.a) + px.rgb * px.a * fract(uDN[i].w + 0.001) * 4.0;
   }
 }
 `;
@@ -2276,16 +2383,17 @@ for (int i = 0; i < 16; i++) {
       const i = MAT[name], p = s.parts[name], col = C(p.c), two = C(p.pc);
       U.uCol.value[i].set(col.r, col.g, col.b, p.g);
       U.uFin.value[i].set(p.r, p.m, p.f, 0);
-      U.uPc.value[i].set(two.r, two.g, two.b, p.pt);
-      U.uPp.value[i].set(p.ps, p.pa * Math.PI / 180, 0, 0);
+      U.uPc.value[i].set(two.r, two.g, two.b, p.pt + (LEGS.includes(name) ? 100 : 0));
+      // The effect's number, and its speed behind the point.
+      U.uPp.value[i].set(p.ps, p.pa * Math.PI / 180, p.fx + p.fs / 4, p.pg);
     }
     U.uIris.value.set(s.iris); U.uIris2.value.set(s.iris2); U.uFace.value.x = s.beard; U.uGrime.value = s.grime;
     U.uDecals.value = c.slots.length;
     c.slots.forEach((d, i) => {
       const k = 1 / d.size;
       U.uDP.value[i].set(d.p[0], d.p[1], d.p[2], k);
-      U.uDT.value[i].set(d.t[0], d.t[1], d.t[2], k);
-      U.uDN.value[i].set(d.n[0], d.n[1], d.n[2], d.cell);
+      U.uDT.value[i].set(d.t[0], d.t[1], d.t[2], 1 / d.high);
+      U.uDN.value[i].set(d.n[0], d.n[1], d.n[2], d.cell + d.glow / 4);
     });
     if (!c.tex) { c.tex = new THREE.CanvasTexture(c.atlas); c.tex.colorSpace = THREE.SRGBColorSpace; c.tex.anisotropy = 4; }
     U.tDecal.value = c.tex;
@@ -2342,7 +2450,7 @@ for (int i = 0; i < 16; i++) {
     const U = { tDetail: { value: detailMap(THREE) }, uCol: { value: col }, uFin: { value: fin }, uStripe: { value: C(fit.jacket) }, uIris: { value: C(IRIS[id][0]) }, uIris2: { value: C(IRIS[id][1]) }, uFace: { value: new THREE.Vector3(kind === 0 ? 0.62 : kind === 1 ? 0.7 : 0.22, 0, 0) } };
     if (skin) {
       const list = (n) => Array.from({ length: n }, () => new THREE.Vector4());
-      Object.assign(U, { uPc: { value: list(NM) }, uPp: { value: list(NM) }, uGrime: { value: 1 }, tDecal: { value: null }, uDecals: { value: 0 }, uDP: { value: list(16) }, uDT: { value: list(16) }, uDN: { value: list(16) } });
+      Object.assign(U, { uPc: { value: list(NM) }, uPp: { value: list(NM) }, uGrime: { value: 1 }, uTime: FX, tDecal: { value: null }, uDecals: { value: 0 }, uDP: { value: list(SLOTS) }, uDT: { value: list(SLOTS) }, uDN: { value: list(SLOTS) } });
       dress(THREE, U, skin);
     }
     const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMap: L.env, envMapIntensity: 0.4 });
@@ -2358,10 +2466,10 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(roRH, 0.05, 1.0);')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vFin.y > 1.5 ? 0.0 : vFin.y;')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = bumpRH(-vViewPosition, normal, hRH, faceDirection);')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vFin.w;')
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += ${skin ? 'diffuseColor.rgb * glowRH + lampRH' : 'diffuseColor.rgb * vFin.w'};`)
         .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= 0.3 + 0.7 * seenRH; reflectedLight.indirectSpecular *= seenRH * seenRH; reflectedLight.directSpecular *= seenRH;' + (still ? ' if (!gl_FrontFacing) { reflectedLight.directDiffuse *= 0.2; reflectedLight.indirectDiffuse *= 0.35; reflectedLight.directSpecular *= 0.0; reflectedLight.indirectSpecular *= 0.0; }' : ''));
     };
-    mat.customProgramCacheKey = () => (still ? 'rhsleeve2' : 'rhbody2') + (skin ? 'skin' : '');
+    mat.customProgramCacheKey = () => (still ? 'rhsleeve2' : 'rhbody2') + (skin ? 'skin2' : '');
     return mat;
   }
 
@@ -3118,13 +3226,321 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
 })(globalThis.RH = globalThis.RH || {});
 </script>
 <script>
+// Ideas for the skin maker (skins.html): looks for a part, ready themes, colour sets, a reader of plain words
+// ("frozen samurai", "red tiger 07") and changes on a skin that is there already. Rules only, nothing drawn here.
+//
+//   RH.skinIdeas.fromWords(text, seed, i)   { skin, unknown }: the i-th try at what was asked for
+//   RH.skinIdeas.invent(seed)               a new skin out of nothing
+//   RH.skinIdeas.mutate(skin, seed)         the same skin with a few things changed
+//   RH.skinIdeas.keep(old, now, what)       now, with what must stay taken from old
+// A sticker made here says where it goes by name (at); skinlab.js looks up the spot on the body.
+(function (RH) {
+  'use strict';
+  const S = RH.skins;
+
+  // ---------- colour ----------
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const hexOf = (c) => '#' + c.map((v) => clamp(Math.round(v), 0, 255).toString(16).padStart(2, '0')).join('');
+  const shade = (h, k) => hexOf(rgb(h).map((v) => v * k));
+  function toHsl(h) {
+    const [r, g, b] = rgb(h).map((v) => v / 255), a = Math.max(r, g, b), i = Math.min(r, g, b), d = a - i, l = (a + i) / 2;
+    if (!d) return [0, 0, l];
+    const s = d / (1 - Math.abs(2 * l - 1)), u = a === r ? ((g - b) / d + 6) % 6 : a === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return [u * 60, s, l];
+  }
+  function hsl(h, s, l) {
+    h = ((h % 360) + 360) % 360; s = clamp(s, 0, 1); l = clamp(l, 0, 1);
+    const f = (n) => { const k = (n + h / 30) % 12; return (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1))) * 255; };
+    return hexOf([f(0), f(8), f(4)]);
+  }
+  const shift = (h, dh, ds, dl) => { const c = toHsl(h); return hsl(c[0] + dh, c[1] * (1 + ds), c[2] + dl * (dl > 0 ? 1 - c[2] : c[2])); };
+
+  // ---------- five colours dress everything ----------
+  const ROLES = ['Main', 'Second', 'Accent', 'Leather', 'Metal'];
+  // Which of the five a part takes, and how much darker or lighter.
+  const PART = {
+    JACKET: [0, 1], KNIT: [0, 1], CAP: [0, 0.8], JDARK: [0, 0.62], TROUSER: [1, 1], LINING: [1, 0.8], CANVAS: [1, 1.15], BAND: [2, 1], SCARF: [2, 1], BANDANA: [2, 0.9],
+    BLANKET: [2, 0.75], FLEECE: [2, 1.2], LACE: [2, 1], BOOT: [3, 1], GLOVE: [3, 1], BELT: [3, 0.9], STRAP: [3, 0.85], PATCH: [3, 1.1], SOLE: [3, 0.5], RUBBER: [3, 0.6],
+    METAL: [4, 1], BRASS: [4, 1], LENS: [4, 0.6],
+  };
+  const FIELDS = ['f', 'r', 'm', 'g', 'pt', 'pc', 'ps', 'pa', 'pg', 'fx', 'fs'];
+  const colours = (s) => [s.kind === 2 ? 'KNIT' : 'JACKET', 'TROUSER', 'BAND', 'BOOT', 'BRASS'].map((n) => s.parts[n].c);
+  // The five colours of a skin changed, in patterns and stickers too. locks: parts to leave alone.
+  function recolour(s, pal, locks) {
+    const was = colours(s), swap = (c) => { const i = was.indexOf(c); return i < 0 ? c : pal[i]; };
+    for (const n in PART) {
+      if (locks && locks.has(n)) continue;
+      const p = s.parts[n], [role, k] = PART[n];
+      if (pal[role] !== was[role]) p.c = shade(pal[role], k);
+      p.pc = swap(p.pc);
+    }
+    for (const d of s.decals) { d.c = swap(d.c); if (d.o) d.o = swap(d.o); }
+    return s;
+  }
+  function shiftAll(s, dh, ds, dl, locks) {
+    for (const n in PART) if (!locks || !locks.has(n)) { const p = s.parts[n]; p.c = shift(p.c, dh, ds, dl); p.pc = shift(p.pc, dh, ds, dl); }
+    for (const d of s.decals) { d.c = shift(d.c, dh, ds, dl); if (d.o) d.o = shift(d.o, dh, ds, dl); }
+    return s;
+  }
+  const PALETTES = [
+    ['Ember', '#d8431f', '#2a1a16', '#ffb43a', '#3a2219', '#c98a3a'], ['Lagoon', '#1f8f94', '#123340', '#ffd166', '#2b2622', '#d8c08a'],
+    ['Forest', '#3f5a2c', '#2f2a1c', '#c9b458', '#4a3221', '#8a8468'], ['Midnight', '#1c2a55', '#12131c', '#6fb7ff', '#22222c', '#a9b4c8'],
+    ['Candy', '#ff8fc0', '#7fd8e8', '#fff27a', '#ffffff', '#ffd0e4'], ['Royal', '#4a2a8a', '#1e1636', '#f2c94c', '#2a1a2a', '#e0b040'],
+    ['Desert', '#c9a26a', '#7a5a3a', '#b8452a', '#5a3a22', '#a08a5a'], ['Snow', '#e8eef2', '#8fa3b2', '#3f8fd0', '#4a5058', '#c8d0d8'],
+    ['Toxic', '#2a2f22', '#1a1c16', '#a8ff2a', '#2c2c26', '#6a7a4a'], ['Sunset', '#ff6a4a', '#5a2a5a', '#ffc46a', '#3a1c2c', '#e8a070'],
+    ['Mono', '#2c2c2e', '#161617', '#f0f0f0', '#1c1c1c', '#9a9a9a'], ['Retro', '#e0a030', '#2f6a68', '#d8502a', '#5a3a26', '#c8b080'],
+    ['Cherry', '#a8102a', '#f0e8e0', '#1a1416', '#3a1216', '#d8d0c8'], ['Mint', '#9fe0c0', '#38564e', '#ff8a70', '#f0ead8', '#b8c8b8'],
+    ['Cyber', '#1a1626', '#0e0d16', '#ff2fa0', '#1c1a24', '#2fe8ff'], ['Rust', '#8a4a2a', '#4a4438', '#4fa090', '#32261c', '#8a7a68'],
+  ].map(([name, ...c]) => ({ name, c }));
+
+  // ---------- looks for one part ----------
+  // Only what makes the material: a colour comes along where the material is nothing without it.
+  const plain = { r: 0.9, m: 0, g: 0, pt: 0, pg: 0, fx: 0 };
+  const STYLES = [
+    ['Cotton', { f: 0 }], ['Leather', { f: 1, r: 0.5 }], ['Wool', { f: 9, r: 0.98 }], ['Knit', { f: 5 }], ['Corduroy', { f: 6 }], ['Rubber', { f: 4, r: 0.6 }],
+    ['Plastic', { f: 3, r: 0.25 }], ['Satin', { f: 3, r: 0.4, fx: 6, pc: '#ffffff' }], ['Steel', { f: 3, r: 0.3, m: 0.9, c: '#a5a9ae' }], ['Gold', { f: 3, r: 0.24, m: 1, c: '#f0b83c' }], ['Copper', { f: 3, r: 0.3, m: 1, c: '#d8794a' }], ['Chrome', { f: 3, r: 0.06, m: 1, c: '#e8ecf0' }],
+    ['Neon', { f: 3, r: 0.5, g: 0.9 }], ['Lava', { f: 3, r: 0.8, c: '#1c1210', pt: 18, pc: '#ff5a14', pg: 1.8, ps: 0.08, fx: 4, fs: 1 }], ['Ice', { f: 3, r: 0.12, m: 0.1, c: '#bfe6f5', pt: 18, pc: '#ffffff', pg: 0.3, ps: 0.09 }], ['Galaxy', { f: 3, r: 0.45, c: '#0c0a20', pt: 19, pc: '#7a3fd0', pg: 0.9, ps: 0.05 }],
+    ['Circuit', { f: 3, r: 0.4, c: '#0d1614', pt: 17, pc: '#2fffb0', pg: 1.2, ps: 0.05, fx: 1, fs: 0.6 }], ['Carbon', { f: 3, r: 0.3, m: 0.3, c: '#101113', pt: 16, pc: '#3a3d42', ps: 0.02 }], ['Snake', { f: 1, r: 0.35, c: '#5a7a2a', pt: 10, pc: '#1c2410', ps: 0.03 }], ['Rainbow', { f: 3, r: 0.5, g: 0.35, fx: 2, fs: 1 }],
+    ['Chameleon', { f: 3, r: 0.2, m: 0.5, c: '#5a2fd0', fx: 6, pc: '#20e0b0' }], ['Hologram', { f: 3, r: 0.3, c: '#2a90c8', g: 0.2, pt: 1, pc: '#8ff0ff', pg: 0.6, ps: 0.012, fx: 3, fs: 0.8 }], ['Polished', { f: 3, r: 0.18, m: 0.6, fx: 5, fs: 1 }], ['Bone', { f: 3, r: 0.7, c: '#e2d8be', pt: 18, pc: '#8a7c5e', ps: 0.12 }],
+  ].map(([name, o]) => ({ name, o: Object.assign({}, plain, o) }));
+  const style = (name, more) => Object.assign({}, STYLES.find((s) => s.name === name).o, { c: undefined }, more);
+
+  // ---------- themes ----------
+  // p: the five colours. main, second, accent, leather, metal, skin, hair: what else those parts get. A pattern's
+  // colour (pc) may be the number of one of the five. d: stickers [kind, what, where, size, colour, more].
+  const T = (name, words, p, o) => Object.assign({ name, words: words.split(' '), p }, o);
+  const THEMES = [
+    T('Lava', 'lava magma volcano fire demon hell inferno burning', ['#1c1210', '#241512', '#ff5a14', '#1a100e', '#ff9a3a'], { main: style('Lava', { pc: 2 }), second: style('Lava', { pc: 2, ps: 0.1 }), accent: { g: 1.4, fx: 4 }, skin: { c: '#5a2a1c' }, hair: { c: '#ff5a14', g: 1.2 }, eyes: ['#ff8a1a', '#ffe08a'], d: [['shape', 'flame', 'back', 0.24, 2, { g: 1.8 }]] }),
+    T('Frost', 'ice frost frozen snow winter arctic cold glacier', ['#bfe6f5', '#6f9fc0', '#ffffff', '#3a5a78', '#e8f4fa'], { main: style('Ice'), second: { f: 3, r: 0.3, pt: 8, pc: 2, ps: 0.05 }, accent: { f: 9 }, skin: { c: '#a8c4d8' }, hair: { c: '#f0f8ff' }, eyes: ['#4fc8ff', '#e0f8ff'], kind: 1 }),
+    T('Midas', 'gold golden midas king rich treasure trophy', ['#f0b83c', '#8a5a14', '#fff0b0', '#5a3410', '#ffd060'], { main: style('Gold', { fx: 5, fs: 0.8 }), second: style('Satin', { pc: '#ffd98a' }), accent: { f: 3, r: 0.3, m: 1 }, metal: { r: 0.1, m: 1 }, eyes: ['#c98a10', '#ffe890'], d: [['shape', 'crown', 'back', 0.24, 2, { o: '#5a3410' }]] }),
+    T('Chrome', 'chrome silver steel robot android machine cyborg metal', ['#d8dee4', '#4a5058', '#2fc8ff', '#22262a', '#ffffff'], { main: style('Chrome'), second: { f: 3, r: 0.25, m: 0.9, pt: 9, pc: 3, ps: 0.05 }, accent: { f: 3, g: 0.9, fx: 1 }, skin: { c: '#a8b0b8', f: 3, r: 0.2, m: 0.95 }, hair: { c: '#5a6068', f: 3, m: 0.8 }, eyes: ['#2fc8ff', '#e0ffff'], beard: 0 }),
+    T('Neon', 'neon cyber cyberpunk glow synthwave tron arcade', ['#14101e', '#0e0c16', '#ff2fa0', '#1a1624', '#2fe8ff'], { main: style('Circuit', { pc: 4 }), second: { f: 3, r: 0.4, pt: 22, pc: 0, ps: 0.12 }, accent: style('Neon'), metal: { g: 1.4 }, hair: { c: '#ff2fa0', g: 0.6 }, eyes: ['#2fe8ff', '#ffffff'], d: [['shape', 'triangle', 'back', 0.24, 2, { g: 2 }]] }),
+    T('Galaxy', 'galaxy space cosmic universe nebula astronaut cosmos', ['#0c0a20', '#141030', '#7a3fd0', '#1a1430', '#c8b8ff'], { main: style('Galaxy', { pc: 2 }), second: style('Galaxy', { pc: '#2060c0', ps: 0.07 }), accent: { fx: 6, pc: '#40e0ff', f: 3, r: 0.4 }, hair: { c: '#3a2a80' }, eyes: ['#8a5aff', '#e0d0ff'], d: [['shape', 'moon', 'back', 0.24, '#f0e8c0', { g: 1 }]] }),
+    T('Zombie', 'zombie undead rotten dead corpse infected', ['#5a5a48', '#3f3a30', '#6a1a1a', '#2f2820', '#6a6050'], { main: { pt: 7, pc: 2, ps: 0.09 }, second: { pt: 7, pc: '#2a1a14', ps: 0.07 }, skin: { c: '#7f9a68', pt: 7, pc: '#4a5a38', ps: 0.05 }, hair: { c: '#2a2a22' }, eyes: ['#d8e060', '#f8ffb0'], grime: 1, beard: 0.6 }),
+    T('Skeleton', 'skeleton bones bone skull reaper death ghoul', ['#141414', '#141414', '#e8e0c8', '#1a1a1a', '#c8c0a8'], { main: { pt: 1, pc: 2, ps: 0.035, f: 3 }, second: { f: 0 }, accent: style('Bone'), skin: { c: '#e2dcc8' }, hair: { c: '#141414' }, eyes: ['#e02020', '#ff8080'], d: [['shape', 'skull', 'back', 0.28, 2], ['shape', 'skull', 'cap', 0.06, 2]], beard: 0 }),
+    T('Toxic', 'toxic poison acid slime radioactive nuclear hazard goo', ['#24281c', '#1a1c16', '#a8ff2a', '#20221c', '#6a7a4a'], { main: { pt: 24, pc: 2, ps: 0.045, pg: 0.4, f: 4, r: 0.4 }, second: { pt: 5, pc: 2, ps: 0.05 }, accent: style('Neon'), skin: { c: '#a8b878' }, hair: { c: '#6ac01a' }, eyes: ['#a8ff2a', '#f0ffc0'], kind: 1 }),
+    T('Ninja', 'ninja shadow stealth assassin night rogue thief', ['#17181c', '#121316', '#b01c24', '#0f1012', '#4a4e56'], { main: { f: 10 }, second: { f: 10 }, accent: { f: 0 }, hair: { c: '#0e0e10' }, eyes: ['#5a1010', '#c04040'], kind: 1, grime: 0.3, d: [['shape', 'star', 'back', 0.18, 2]] }),
+    T('Samurai', 'samurai ronin shogun japan warrior', ['#8a1420', '#1c1a22', '#e8c060', '#241a16', '#d8a840'], { main: { f: 3, r: 0.35, pt: 10, pc: 1, ps: 0.05 }, second: { pt: 15, pc: 2, ps: 0.06 }, accent: { f: 3, r: 0.4 }, hair: { c: '#0e0c0c' }, eyes: ['#2a1810', '#6a4020'], d: [['shape', 'circle', 'back', 0.24, '#f0e8d8'], ['shape', 'sun', 'back', 0.18, 0]] }),
+    T('Pirate', 'pirate captain sea sailor buccaneer', ['#1c2a4a', '#6a4a30', '#c8202a', '#3a2418', '#e0b040'], { main: { f: 9 }, second: { pt: 1, pc: '#d8ccb0', ps: 0.05 }, accent: { pt: 4, pc: '#ffffff', ps: 0.03 }, d: [['shape', 'skull', 'back', 0.26, '#f0e8d8'], ['shape', 'skull', 'cap', 0.06, '#f0e8d8']], beard: 1, grime: 0.8, kind: 0 }),
+    T('Tiger', 'tiger wild beast', ['#e87a1c', '#d86a14', '#f8ecd8', '#1c1410', '#c89a50'], { main: { f: 9, pt: 11, pc: 3, ps: 0.07 }, second: { f: 9, pt: 11, pc: 3, ps: 0.07 }, hair: { c: '#e87a1c' }, eyes: ['#6aa020', '#e8f080'] }),
+    T('Leopard', 'leopard cheetah jaguar panther', ['#d8a458', '#c89048', '#1e1610', '#2a1c14', '#c8a050'], { main: { f: 9, pt: 12, pc: 2, ps: 0.045 }, second: { f: 9, pt: 12, pc: 2, ps: 0.045 }, eyes: ['#5a9a2a', '#d8f080'] }),
+    T('Dragon', 'dragon lizard reptile snake dinosaur croc', ['#2a7a4a', '#1c4a34', '#ffb030', '#2a1e14', '#d89030'], { main: { f: 1, r: 0.3, pt: 10, pc: '#0c2a1a', ps: 0.045 }, second: { f: 1, r: 0.35, pt: 10, pc: '#0a1c14', ps: 0.03 }, skin: { c: '#5a9a5a', pt: 10, pc: '#2a5a34', ps: 0.018 }, hair: { c: '#123020' }, eyes: ['#ffb030', '#fff0a0'], d: [['shape', 'wings', 'back', 0.34, 2]], beard: 0 }),
+    T('Candy', 'candy sweet sugar cute kawaii bubblegum pink barbie', ['#ff9ccc', '#8fe0f0', '#fff48a', '#ffffff', '#ffd0e8'], { main: { f: 3, r: 0.35, pt: 4, pc: '#ffffff', ps: 0.05 }, second: { pt: 1, pc: '#ffffff', ps: 0.05, pa: 45 }, accent: { f: 9 }, hair: { c: '#ff6fae' }, eyes: ['#4fb8e8', '#d0f4ff'], d: [['shape', 'heart', 'back', 0.24, '#ff4f90', { o: '#ffffff' }]], grime: 0, beard: 0, kind: 2 }),
+    T('Rainbow', 'rainbow pride unicorn colourful colorful disco party', ['#ffffff', '#f0f0f8', '#ff6fae', '#ffffff', '#ffe08a'], { main: style('Rainbow'), second: { f: 3, r: 0.4 }, accent: style('Rainbow'), hair: { c: '#ff8ad0', fx: 2 }, d: [['shape', 'star', 'back', 0.24, '#ffffff', { g: 0.6 }]], grime: 0, beard: 0 }),
+    T('Soldier', 'soldier army military commando sniper jungle war', ['#5a6040', '#4a4a34', '#2a2c1e', '#3a2c1e', '#4a4c44'], { main: { f: 10, pt: 6, pc: 2, ps: 0.06 }, second: { f: 10, pt: 6, pc: 2, ps: 0.06 }, d: [['shape', 'star', 'cap', 0.05, '#d8d0b0'], ['shape', 'chevron', 'armR', 0.08, '#d8d0b0']], grime: 1 }),
+    T('Digital', 'digital pixel minecraft blocky 8bit gamer marine', ['#4a5a68', '#3a4650', '#9ab0b8', '#22282c', '#8a949a'], { main: { f: 10, pt: 20, pc: 2, ps: 0.05 }, second: { f: 10, pt: 20, pc: 2, ps: 0.05 }, d: [['shape', 'checker', 'back', 0.2, '#dce4e8']] }),
+    T('Racer', 'racer racing driver speed formula motor sport', ['#d01820', '#f4f4f4', '#101012', '#141416', '#c0c4c8'], { main: { f: 3, r: 0.3 }, second: { f: 3, r: 0.35 }, d: [['shape', 'stripe', 'chest', 0.2, '#ffffff', { st: 2.4 }], ['text', '07', 'back', 0.28, '#ffffff', { o: '#101012' }], ['shape', 'checker', 'armR', 0.1, '#ffffff', { mirror: true }]], grime: 0.1, kind: 0 }),
+    T('Knight', 'knight medieval armour armor paladin crusader castle', ['#9aa0a8', '#2a4a9a', '#e8c050', '#3a2a1e', '#d8dce0'], { main: { f: 3, r: 0.28, m: 0.95, pt: 10, pc: '#4a4e54', ps: 0.05 }, second: { f: 3, r: 0.32, m: 0.9 }, accent: { f: 9 }, d: [['shape', 'cross', 'back', 0.24, 2], ['shape', 'sword', 'armR', 0.13, 2]] }),
+    T('Vampire', 'vampire dracula blood gothic goth bat', ['#1a1016', '#120c10', '#a80c20', '#1a0e10', '#c0a8a0'], { main: { f: 3, r: 0.45, fx: 6, pc: 2 }, second: { f: 3, r: 0.6 }, accent: { f: 3, r: 0.35, fx: 6, pc: '#ff5060' }, skin: { c: '#dcd0cc' }, hair: { c: '#0c0a0c' }, eyes: ['#c01020', '#ff6060'], d: [['shape', 'wings', 'back', 0.32, 2]], grime: 0, beard: 0 }),
+    T('Wizard', 'wizard mage magic witch sorcerer spell', ['#3a2a90', '#241a5a', '#f0d060', '#4a3020', '#e8c050'], { main: { f: 9, pt: 23, pc: 2, ps: 0.09, pg: 0.4 }, second: { f: 9 }, accent: { f: 9 }, hair: { c: '#e8e4dc' }, eyes: ['#7a5aff', '#e0d0ff'], d: [['shape', 'moon', 'back', 0.24, 2, { g: 0.8 }]], beard: 0.2, kind: 1 }),
+    T('Lumberjack', 'lumberjack woodcutter flannel tartan farmer hipster plaid', ['#a8241c', '#2a3a58', '#e8dcc0', '#5a3820', '#a08050'], { main: { f: 9, pt: 14, pc: '#1c1210', ps: 0.06 }, second: { f: 0 }, hair: { c: '#6a3a1a' }, beard: 1, kind: 2 }),
+    T('Ghost', 'ghost spirit phantom hologram hologramme spectre', ['#2a90c8', '#1f6f9a', '#c0f4ff', '#2a6080', '#a0e8ff'], { main: style('Hologram', { pc: 2 }), second: style('Hologram', { pc: 2 }), accent: { g: 0.4 }, leather: { g: 0.3 }, skin: { c: '#8fdcf0', g: 0.2 }, hair: { c: '#c0f4ff', g: 0.3 }, eyes: ['#ffffff', '#c0ffff'], d: [['shape', 'ghost', 'back', 0.22, '#ffffff', { g: 1.5 }]], grime: 0, beard: 0 }),
+    T('Alien', 'alien martian ufo invader', ['#5a2fd0', '#2a1a5a', '#6aff8a', '#1e1636', '#b0ffc8'], { main: style('Chameleon'), second: { f: 4, r: 0.35, pt: 9, pc: 2, ps: 0.05, pg: 0.7 }, accent: style('Neon'), skin: { c: '#6ac87a' }, hair: { c: '#2a6a3a' }, eyes: ['#101010', '#6aff8a'], d: [['shape', 'alien', 'back', 0.24, 2, { g: 1.4 }]], grime: 0, beard: 0 }),
+    T('Clown', 'clown joker circus jester harlequin', ['#7a2fa0', '#f0d020', '#30c060', '#d02030', '#f0f0f0'], { main: { f: 3, r: 0.5, pt: 3, pc: 2, ps: 0.09, pa: 45 }, second: { pt: 4, pc: 3, ps: 0.07 }, skin: { c: '#f4f0ec' }, hair: { c: '#30c040' }, eyes: ['#208a30', '#a0ffa0'], d: [['shape', 'smile', 'back', 0.24, 1]], grime: 0, beard: 0 }),
+    T('Desert', 'desert cowboy sand western sheriff nomad', ['#c9a26a', '#7a5a3a', '#b8452a', '#5a3a22', '#c8a858'], { main: { f: 10, pt: 8, pc: 1, ps: 0.06 }, second: { f: 6 }, accent: { pt: 23, pc: '#f0e0c0', ps: 0.03 }, d: [['shape', 'star', 'chest', 0.07, 4, { o: '#5a3a22' }]], grime: 1, beard: 0.9, kind: 2 }),
+    T('Storm', 'storm lightning thunder electric shock zeus', ['#1c2438', '#141a28', '#ffe03a', '#181c26', '#a8c8ff'], { main: { f: 3, r: 0.4, pt: 18, pc: '#9ad0ff', pg: 1.6, ps: 0.15, fx: 4, fs: 1.6 }, second: { f: 3, r: 0.5 }, accent: { g: 1 }, hair: { c: '#e8f0ff' }, eyes: ['#ffe03a', '#ffffff'], d: [['shape', 'bolt', 'back', 0.28, 2, { g: 2 }]] }),
+    T('Ocean', 'ocean water deep shark fish mermaid wave aqua', ['#1a6aa0', '#0e3a5a', '#7fe8e0', '#123048', '#c8e8e8'], { main: { f: 3, r: 0.25, pt: 15, pc: 2, ps: 0.06, fx: 3, fs: 0.5 }, second: { f: 3, r: 0.3, pt: 10, pc: '#1f7a9a', ps: 0.035 }, accent: { f: 3 }, hair: { c: '#2fb0a8' }, eyes: ['#20c0c0', '#d0ffff'] }),
+  ];
+
+  // ---------- words that are not a theme ----------
+  const COLOUR = {
+    red: '#c8202a', crimson: '#8a1420', orange: '#f07a1c', yellow: '#f2d23a', lime: '#a8e02a', green: '#2f9a4a', olive: '#6a7a2a', teal: '#2f8f88', turquoise: '#3fd6c8', cyan: '#2fd8f0', blue: '#2a5fc0', navy: '#1c2a55', purple: '#6c3ab0', violet: '#9a6aff', magenta: '#e02fa0',
+    brown: '#6a4428', tan: '#c9a26a', beige: '#dccfb0', cream: '#f0e6cc', white: '#f4f4f2', grey: '#77777a', gray: '#77777a', black: '#17171a', maroon: '#5a1420', peach: '#ffb898', lavender: '#c0a8f0', bronze: '#a8703a',
+  };
+  const PATTERN = {
+    stripe: 1, striped: 1, line: 1, pinstripe: 2, suit: 2, check: 3, checker: 3, checkered: 3, chess: 3, dot: 4, dotted: 4, spotted: 4, polka: 4, zigzag: 5, camo: 6, camouflage: 6, splatter: 7, paint: 7, splash: 7, fade: 8, gradient: 8, ombre: 8, hexagon: 9, hex: 9, honeycomb: 9, bee: 9, scale: 10, scaly: 10, brick: 13, wall: 13,
+    wavy: 15, carbon: 16, circuit: 17, tech: 17, computer: 17, hacker: 17, crack: 18, cracked: 18, broken: 18, stone: 18, halftone: 21, comic: 21, shard: 22, crystal: 22, geometric: 22, polygon: 22, starry: 23, drip: 24, dripping: 24, melting: 24,
+  };
+  const EFFECT = { glowing: 'glow', bright: 'glow', shiny: 'shiny', glossy: 'shiny', pulsing: 1, pulse: 1, animated: 3, moving: 3, flowing: 3, flicker: 4, flickering: 4, shimmering: 5, sparkling: 5, holographic: 6, chameleon: 6, iridescent: 6 };
+  const TWIST = { dark: [0, 0, -0.5], light: [0, -0.1, 0.35], pastel: [0, -0.35, 0.5], pale: [0, -0.5, 0.4], vivid: [0, 0.6, 0], dull: [0, -0.6, 0] };
+  const CUT = { coat: 0, cap: 0, hood: 1, hooded: 1, hoodie: 1, parka: 1, jumper: 2, sweater: 2, hat: 2, glasses: 2 };
+  const NOISE = new Set('a an the and or with of in on for my me make made like some very skin suit-up fighter guy man woman girl boy person look'.split(' '));
+
+  // ---------- from a recipe to a skin ----------
+  const one = (list, rnd) => list[Math.floor(rnd() * list.length) % list.length];
+  const PATTERNED = { main: ['JACKET', 'KNIT'], second: ['TROUSER'], accent: ['SCARF', 'BANDANA', 'BLANKET'] };
+  function build(t, kind) {
+    const s = S.make(0, kind), fix = (v) => (typeof v === 'number' ? t.p[v] : v);
+    s.parts.KNIT.pt = 0;
+    for (const n in PART) {
+      const [role, k] = PART[n], key = ROLES[role].toLowerCase(), o = t[key] || {}, p = s.parts[n], own = !PATTERNED[key] || PATTERNED[key].includes(n);
+      p.c = shade(t.p[role], k); p.g = 0;
+      for (const f of FIELDS) {
+        if (o[f] === undefined) continue;
+        // Trim takes the material but not the pattern, so the shape of the clothes stays clear.
+        if (!own && (f === 'pt' || f === 'pg' || (f === 'fx' && o.pt))) continue;
+        p[f] = f === 'pc' ? fix(o.pc) : o[f];
+      }
+    }
+    for (const [key, n] of [['skin', 'SKIN'], ['hair', 'HAIR']]) if (t[key]) Object.assign(s.parts[n], t[key]);
+    if (t.eyes) { s.iris = t.eyes[0]; s.iris2 = t.eyes[1]; }
+    s.grime = t.grime === undefined ? 0.4 : t.grime;
+    if (t.beard !== undefined) s.beard = t.beard;
+    s.decals = (t.d || []).map(([k, what, at, size, c, more]) => Object.assign({ k, s: what, at, c: fix(c), o: '', p: [0, 0, 0], n: [1, 0, 0], size, rot: 0, a: 1, mirror: false, st: 1, g: 0, flip: false }, more));
+    s.name = t.name.slice(0, 24);
+    return s;
+  }
+  const theme = (t) => build(t, t.kind === undefined ? 0 : t.kind);
+
+  // Five colours that go together.
+  function harmony(rnd) {
+    const h = rnd() * 360, way = one(['near', 'across', 'three', 'mono', 'pastel', 'dark', 'loud'], rnd), j = () => (rnd() - 0.5) * 14;
+    const [d2, d3] = { near: [30, 60], across: [15, 180], three: [120, 240], mono: [0, 0], pastel: [60, 180], dark: [10, 170], loud: [150, 210] }[way];
+    const sat = way === 'pastel' ? 0.5 : way === 'loud' ? 0.95 : way === 'mono' ? 0.4 : 0.62, l = way === 'pastel' ? 0.78 : way === 'dark' ? 0.13 : 0.3 + rnd() * 0.25;
+    return [hsl(h + j(), sat, l), hsl(h + d2 + j(), sat * 0.6, way === 'pastel' ? 0.62 : clamp(l * 0.55, 0.08, 1)), hsl(h + d3 + j(), Math.min(1, sat + 0.25), way === 'mono' ? 0.85 : 0.6), hsl(rnd() < 0.5 ? 25 : h, 0.25, one([0.1, 0.16, 0.22, 0.85], rnd)), one(['#d8a840', '#c8ccd0', '#c8794a', '#4a4e54'], rnd)];
+  }
+  const SKINS = ['#e8c4a4', '#d2a07c', '#b98466', '#8d5e45', '#6b4632'], HAIRS = ['#15100e', '#33251a', '#6a4a26', '#c9a050', '#a5532f', '#d8d4cc'];
+  const FIRST = ['Lone', 'Silent', 'Electric', 'Royal', 'Wild', 'Broken', 'Velvet', 'Rusty', 'Lucky', 'Savage', 'Hollow', 'Final', 'Turbo', 'Crooked', 'Holy', 'Lost'], LAST = ['Fox', 'Comet', 'Raven', 'Baron', 'Viper', 'Wolf', 'Signal', 'Hunter', 'Mirage', 'Outlaw', 'Echo', 'Titan', 'Bandit', 'Hornet', 'Nomad', 'Bishop'];
+  const EMBLEMS = ['star', 'bolt', 'skull', 'crown', 'flame', 'eye', 'chevron', 'wings', 'gear', 'moon', 'cat', 'paw', 'diamond', 'spade', 'target', 'sword', 'ghost', 'leaf'];
+  const SIZE = { 2: 0.03, 6: 0.06, 8: 0.05, 16: 0.02, 21: 0.03, 22: 0.1, 11: 0.07, 14: 0.06 };
+  const pattern = (rnd) => { const pt = 1 + Math.floor(rnd() * (S.PATTERNS.length - 1)); return { pt, ps: (SIZE[pt] || 0.045) * (0.75 + rnd() * 0.7), pa: [6, 7, 8, 10, 18, 19, 24].includes(pt) ? 0 : one([0, 0, 0, 45, -45, 90], rnd) }; };
+
+  function invent(seed) {
+    const rnd = RH.rng(seed), kind = Math.floor(rnd() * 3), roll = rnd();
+    if (roll < 0.45) {
+      // One theme's colours in another one's cloth.
+      const a = one(THEMES, rnd), b = one(THEMES.filter((t) => t !== a), rnd);
+      return build(Object.assign({}, a, { p: b.p, skin: b.skin, hair: b.hair, eyes: b.eyes, d: rnd() < 0.5 ? a.d : b.d, name: `${b.name} ${a.name}` }), kind);
+    }
+    const t = { name: `${one(FIRST, rnd)} ${one(LAST, rnd)}`, p: harmony(rnd), skin: { c: one(SKINS, rnd) }, hair: { c: one(HAIRS, rnd) }, grime: rnd() < 0.5 ? 0.2 : 0.7 };
+    const cloth = () => ({ f: one([0, 0, 10, 1, 9, 3, 6], rnd), r: one([0.9, 0.9, 0.5, 0.3], rnd) });
+    t.main = cloth(); t.second = cloth(); t.accent = cloth();
+    if (rnd() < 0.7) Object.assign(t.main, pattern(rnd), { pc: rnd() < 0.6 ? 2 : 1 });
+    if (rnd() < 0.4) Object.assign(t.second, pattern(rnd), { pc: rnd() < 0.5 ? 0 : 2 });
+    if (rnd() < 0.3) { t.accent.g = 1.2; if (t.main.pt && t.main.pc === 2) t.main.pg = 1; }
+    if (rnd() < 0.25) { t.main.fx = one([1, 3, 5, 6], rnd); t.main.fs = 0.6 + rnd(); if (!t.main.pt) t.main.pc = 2; }
+    if (rnd() < 0.65) t.d = [['shape', one(EMBLEMS, rnd), 'back', 0.24, 2, { g: t.accent.g ? 1 : 0 }]];
+    return build(t, kind);
+  }
+
+  // Plain words into a skin. The first try keeps to the letter, the later ones wander.
+  function read(text) {
+    const got = { themes: [], colours: [], patterns: [], effects: [], twists: [], shapes: [], styles: [], number: '', kind: undefined, unknown: [] };
+    const words = String(text).toLowerCase().replace(/[^\p{L}\p{N} -]+/gu, ' ').split(/[\s-]+/).filter(Boolean).slice(0, 24);
+    for (const w of words) {
+      if (NOISE.has(w)) continue;
+      const forms = [w, w.replace(/s$/, ''), w.replace(/es$/, ''), w.replace(/y$/, ''), w.replace(/ies$/, 'y')], find = (f) => { for (const q of forms) { const v = q && f(q); if (v !== undefined && v !== false && v !== null) return v; } };
+      const has = (o) => find((q) => (Object.prototype.hasOwnProperty.call(o, q) ? o[q] : undefined));
+      let v;
+      if (/^\d{1,3}$/.test(w)) got.number = w;
+      else if ((v = has(COLOUR)) !== undefined) got.colours.push(v);
+      else if ((v = find((q) => THEMES.find((t) => t.words.includes(q) || t.name.toLowerCase() === q)))) got.themes.push(v);
+      else if ((v = has(PATTERN)) !== undefined) got.patterns.push(v);
+      else if ((v = has(EFFECT)) !== undefined) got.effects.push(v);
+      else if ((v = has(TWIST)) !== undefined) got.twists.push(v);
+      else if ((v = has(CUT)) !== undefined) got.kind = v;
+      else if ((v = find((q) => S.SHAPES.includes(q) && q))) got.shapes.push(v);
+      else if ((v = find((q) => STYLES.find((s) => s.name.toLowerCase() === q)))) got.styles.push(v);
+      else if (w === 'dirty') got.grime = 1; else if (w === 'clean') got.grime = 0; else if (w === 'bearded' || w === 'beard') got.beard = 1;
+      else got.unknown.push(w);
+    }
+    return got;
+  }
+  const hash = (s) => { let a = 2166136261; for (let i = 0; i < s.length; i++) a = Math.imul(a ^ s.charCodeAt(i), 16777619); return a >>> 0; };
+  function fromWords(text, seed, i) {
+    const got = read(text), rnd = RH.rng((hash(String(text).toLowerCase()) ^ Math.imul((seed | 0) + 1, 7919) ^ Math.imul(i + 1, 104729)) >>> 0), [a, b] = got.themes;
+    // The first theme gives the clothes, the second the colours and the emblem.
+    const t = a ? Object.assign({}, a) : { p: harmony(rnd), skin: { c: one(SKINS, rnd) }, hair: { c: one(HAIRS, rnd) }, main: { f: one([0, 10, 3, 9], rnd) }, second: { f: 0 }, accent: {} };
+    if (b) { const [x, y] = i % 2 ? [b, a] : [a, b]; Object.assign(t, x, { p: y.p, skin: y.skin || x.skin, hair: y.hair || x.hair, eyes: y.eyes || x.eyes, d: (y.d || x.d || []).slice(), second: i % 3 === 2 ? y.second : x.second }); }
+    t.p = t.p.slice(); t.d = (t.d || []).slice();
+    for (const k of ['main', 'second', 'accent']) t[k] = Object.assign({}, t[k]);
+    const [c1, c2, c3] = got.colours;
+    if (c1) {
+      const was = t.p[0], dark = a && toHsl(was)[2] < 0.2;
+      // On a dark theme one colour is its light: a blue lava is black rock with blue in it.
+      if (dark && !c2) { t.p[2] = c1; for (const k of ['main', 'second']) if (typeof t[k].pc === 'string') t[k].pc = 2; if (t.hair && t.hair.g) t.hair = Object.assign({}, t.hair, { c: c1 }); if (t.eyes) t.eyes = [c1, shift(c1, 0, 0, 0.6)]; } else {
+        t.p[0] = c1; t.p[1] = c3 ? c2 : shade(c1, 0.45); t.p[2] = c3 || c2 || (toHsl(c1)[2] > 0.5 ? shade(c1, 0.35) : shift(c1, 0, -0.2, 0.6));
+        if (c2 && !c3) t.p[1] = i % 2 ? c2 : shade(c1, 0.45);
+        if (typeof t.main.pc === 'string' && !a) t.main.pc = 2;
+      }
+    }
+    if (got.styles[0]) { const o = got.styles[0].o; Object.assign(t.main, o); if (o.c && !c1) t.p[0] = o.c; }
+    if (got.patterns.length) { Object.assign(t.main, { pt: got.patterns[0], pc: 2, ps: SIZE[got.patterns[0]] || 0.05, pa: 0, pg: t.main.pg || 0 }); const q = got.patterns[1] || (i % 2 ? got.patterns[0] : 0); if (q) Object.assign(t.second, { pt: q, pc: 2, ps: SIZE[q] || 0.05, pa: 0 }); }
+    for (const e of got.effects) {
+      if (e === 'glow') { t.accent.g = 1.6; if (t.main.pt) t.main.pg = 1.5; else t.main.g = 0.5; } else if (e === 'shiny') { for (const k of ['main', 'second', 'accent']) Object.assign(t[k], { f: 3, r: 0.18 }); } else { t.main.fx = e; t.main.fs = 1; if (t.main.pc === undefined) t.main.pc = 2; }
+    }
+    if (got.shapes.length) t.d = got.shapes.slice(0, 2).map((n, k) => ['shape', n, k ? 'chest' : 'back', k ? 0.1 : 0.25, 2, { g: got.effects.includes('glow') ? 1.5 : 0 }]);
+    if (got.number) { t.d = t.d.filter((d) => d[2] !== 'back'); t.d.push(['text', got.number, 'back', 0.27, toHsl(t.p[0])[2] > 0.55 ? '#15130f' : '#f4f0e6', { o: '' }]); }
+    if (got.grime !== undefined) t.grime = got.grime;
+    if (got.beard !== undefined) t.beard = got.beard;
+    t.name = String(text).replace(/[<>]/g, '').trim().replace(/\s+/g, ' ').slice(0, 24).replace(/(^|\s)\p{L}/gu, (m) => m.toUpperCase()) || 'New skin';
+    if (i) {
+      // Wander: another cut, another pattern, the colours turned a little or changed about.
+      const turn = c1 ? 8 : 26;
+      t.p = t.p.map((c, k) => (k > 2 ? c : shift(c, (rnd() - 0.5) * turn * 2, (rnd() - 0.5) * 0.4, (rnd() - 0.5) * 0.3)));
+      if (rnd() < 0.3) [t.p[1], t.p[2]] = [t.p[2], t.p[1]];
+      if (!got.patterns.length && rnd() < (a ? 0.35 : 0.75)) Object.assign(t.main, pattern(rnd), { pc: 2 });
+      if (rnd() < 0.4) Object.assign(t.second, pattern(rnd), { pc: rnd() < 0.5 ? 0 : 2 });
+      for (const k of ['main', 'second']) if (t[k].ps) t[k].ps = clamp(t[k].ps * (0.65 + rnd() * 0.9), 0.012, 0.25);
+      if (!got.shapes.length && !got.number && rnd() < 0.4) t.d = [['shape', one(EMBLEMS, rnd), 'back', 0.25, 2, { g: t.accent.g ? 1.2 : 0 }]];
+    }
+    const s = build(t, got.kind !== undefined ? got.kind : i ? Math.floor(rnd() * 3) : t.kind || 0);
+    for (const q of got.twists) shiftAll(s, q[0], q[1], q[2]);
+    return { skin: s, unknown: got.unknown };
+  }
+
+  function mutate(skin, seed) {
+    const rnd = RH.rng(seed), s = JSON.parse(JSON.stringify(skin)), body = s.parts[s.kind === 2 ? 'KNIT' : 'JACKET'], legs = s.parts.TROUSER, accent = colours(s)[2];
+    const ways = [
+      () => shiftAll(s, one([-60, -35, -20, 20, 35, 60, 180], rnd), 0, 0),
+      () => { const p = colours(s); recolour(s, [p[1], p[0], p[2], p[3], p[4]]); },
+      () => { const p = colours(s); p[2] = harmony(rnd)[2]; recolour(s, p); },
+      () => Object.assign(body, pattern(rnd), { pc: accent }),
+      () => Object.assign(legs, pattern(rnd), { pc: rnd() < 0.5 ? accent : body.c }),
+      () => { for (const p of [body, legs]) if (p.pt) { p.ps = clamp(p.ps * one([0.5, 0.7, 1.5, 2], rnd), 0.012, 0.3); p.pa = one([0, 45, 90, -45], rnd); } else Object.assign(p, pattern(rnd), { pc: accent }); },
+      () => { const o = one(STYLES, rnd).o; for (const k of ['f', 'r', 'm']) body[k] = o[k]; },
+      () => { for (const n of ['BAND', 'SCARF', 'BANDANA', 'LACE']) s.parts[n].g = s.parts[n].g > 0.5 ? 0 : 1.3; if (body.pt) body.pg = body.pg ? 0 : 1.2; },
+    ];
+    for (let n = 1 + Math.floor(rnd() * 2.4); n > 0; n--) ways.splice(Math.floor(rnd() * ways.length), 1)[0]();
+    return s;
+  }
+
+  // what: { locks: Set of parts, body, stickers, paint }: true for what stays as it was.
+  function keep(old, now, what) {
+    const s = JSON.parse(JSON.stringify(now));
+    s.id = old.id;
+    if (what.body) { s.kind = old.kind; s.beard = old.beard; s.iris = old.iris; s.iris2 = old.iris2; for (const n of ['SKIN', 'HAIR', 'EYE']) s.parts[n] = Object.assign({}, old.parts[n]); }
+    for (const n of what.locks || []) if (old.parts[n]) s.parts[n] = Object.assign({}, old.parts[n]);
+    if (what.stickers) s.decals = JSON.parse(JSON.stringify(old.decals));
+    s.paint = what.paint ? Object.assign({}, old.paint) : {};
+    return s;
+  }
+
+  // Five colours out of a picture's pixels (RGBA): the most common ones that differ enough.
+  function fromPixels(a) {
+    const bins = new Map();
+    for (let i = 0; i < a.length; i += 4) {
+      if (a[i + 3] < 128) continue;
+      const k = (a[i] >> 4) << 8 | (a[i + 1] >> 4) << 4 | (a[i + 2] >> 4), b = bins.get(k) || [0, 0, 0, 0];
+      b[0]++; b[1] += a[i]; b[2] += a[i + 1]; b[3] += a[i + 2]; bins.set(k, b);
+    }
+    const list = [...bins.values()].map((b) => { const c = [b[1] / b[0], b[2] / b[0], b[3] / b[0]]; return { c, n: Math.sqrt(b[0]) * (1 + (Math.max(...c) - Math.min(...c)) / 160) }; });
+    if (!list.length) return null;
+    const out = [];
+    while (out.length < 5) {
+      let best = null, top = -1;
+      for (const q of list) { const far = out.length ? Math.min(...out.map((o) => Math.hypot(o[0] - q.c[0], o[1] - q.c[1], o[2] - q.c[2]))) : 100, v = q.n * Math.min(far, 140); if (v > top) { top = v; best = q; } }
+      out.push(best.c);
+    }
+    const cols = out.map(hexOf), main = cols.shift(), sat = (c) => { const h = toHsl(c); return h[1] * (1 - Math.abs(h[2] - 0.5)); };
+    cols.sort((x, y) => sat(y) - sat(x));
+    const accent = cols.shift();
+    cols.sort((x, y) => toHsl(x)[2] - toHsl(y)[2]);
+    return [main, cols[1], accent, cols[0], cols[2]];
+  }
+
+  RH.skinIdeas = { ROLES, PART, PALETTES, STYLES, THEMES, shade, shift, toHsl, hsl, colours, recolour, shiftAll, harmony, theme, invent, read, fromWords, mutate, keep, fromPixels };
+})(globalThis.RH = globalThis.RH || {});
+</script>
+<script>
 // The skin maker (skins.html): the game's own fighters on a stand, to colour, pattern, sticker and paint.
 // What it makes is kept by src/skins.js, where the game picks it up. Editing happens on the figure standing still
 // in the pose its mesh was made in, so a click lands on the same spot of the cloth in every other pose.
 (function (RH) {
   'use strict';
 
-  const S = RH.skins, $ = (id) => document.getElementById(id);
+  const S = RH.skins, I = RH.skinIdeas, $ = (id) => document.getElementById(id);
   const say = (text) => { const m = $('msg'); m.textContent = text; m.hidden = false; clearTimeout(say.t); say.t = setTimeout(() => { m.hidden = true; }, 3200); };
   if (!window.THREE) { say('The 3D library did not load. Check the connection and reload.'); return; }
   const THREE = window.THREE;
@@ -3139,9 +3555,12 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
   // ---------- state ----------
   let doc = null, paint = null, verts = 0;
   let history = [], at = 0, saved = '';
-  let tab = 'parts', tool = 'pick', part = 'JACKET', pose = 'edit', spin = false, day = false, selected = -1;
-  const brush = { c: '#ff4b2b', size: 4, power: 1, soft: 0.5, mirror: false, only: false };
-  const sticker = { k: 'shape', s: 'star', text: 'ACE', emoji: '🔥', img: '', c: '#eee8da', o: '', size: 0.14, rot: 0, a: 1, mirror: false };
+  let tab = 'ideas', tool = 'pick', part = 'JACKET', pose = 'edit', spin = false, day = false, selected = -1;
+  // Every part a change goes to (part is the one shown), the parts ideas must leave alone, and a look to paste.
+  let sel = new Set([part]), more = false, copied = null, autoName = '';
+  const locks = new Set();
+  const brush = { c: '#ff4b2b', size: 4, power: 1, soft: 0.5, mirror: false, only: false, kind: 'soft' };
+  const sticker = { k: 'shape', s: 'star', text: 'ACE', emoji: '🔥', img: '', c: '#eee8da', o: '', size: 0.14, rot: 0, a: 1, mirror: false, st: 1, g: 0, flip: false };
 
   // ---------- the stage ----------
   const canvas = $('view');
@@ -3195,12 +3614,105 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
     // Which parts this cut has at all.
     const dat = geo.attributes.aDat.array, have = new Set();
     for (let i = 0; i < G.verts; i++) have.add(dat[i * 4]);
-    return { kind, G, geo, still, fighter, have, dat, pos: geo.attributes.position.array, nor: geo.attributes.normal.array };
+    return { kind, G, geo, still, fighter, have, dat, pos: geo.attributes.position.array, nor: geo.attributes.normal.array, pieces: null, plain: null };
+  }
+  // Which piece of clothing each point belongs to (one boot, one sleeve): what hangs together in one material.
+  function piecesOf(st) {
+    if (st.pieces) return st.pieces;
+    const n = st.G.verts, up = new Int32Array(n).map((_, i) => i), at = new Map(), ix = st.geo.index.array, [s0, n0] = st.G.lods[0];
+    const top = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, join = (a, b) => { up[top(a)] = top(b); };
+    for (let v = 0; v < n; v++) {
+      const k = st.dat[v * 4] + ':' + [0, 1, 2].map((c) => Math.round(st.pos[v * 3 + c] * 4000)).join(), was = at.get(k);
+      if (was === undefined) at.set(k, v); else join(v, was);
+    }
+    for (let i = s0; i < s0 + n0; i += 3) for (const j of [1, 2]) if (st.dat[ix[i] * 4] === st.dat[ix[i + j] * 4]) join(ix[i], ix[i + j]);
+    return (st.pieces = up.map((_, i) => top(i)));
+  }
+  const standOf = (kind) => stands[kind] || (stands[kind] = makeStand(kind));
+
+  // ---------- places by name ----------
+  const SPOTS = { chest: ['Chest', [1, 1.24, 0], [-1, 0, 0]], pocket: ['Pocket', [1, 1.28, -0.09], [-1, 0, 0]], back: ['Back', [-1, 1.24, 0], [1, 0, 0]], cap: ['Hat', [1, 1.81, 0], [-1, 0, 0]], armR: ['Right arm', [0, 1.33, 1], [0, 0, -1]], armL: ['Left arm', [0, 1.33, -1], [0, 0, 1]], knee: ['Knee', [1, 0.52, 0.11], [-1, 0, 0]] };
+  const found = {}, spotRay = new THREE.Raycaster();
+  function spot(kind, at) {
+    const k = kind + at;
+    if (!found[k]) {
+      const [, o, d] = SPOTS[at] || SPOTS.back, mesh = standOf(kind).still;
+      mesh.updateMatrixWorld();
+      spotRay.set(new THREE.Vector3(...o), new THREE.Vector3(...d));
+      const h = spotRay.intersectObject(mesh, false)[0], p = h ? h.point : new THREE.Vector3(o[0] * 0.15, o[1], o[2] * 0.15);
+      found[k] = { p: [p.x, p.y, p.z], n: d.map((v) => -v || 0) };
+    }
+    return { p: found[k].p.slice(), n: found[k].n.slice() };
+  }
+  // Stickers from src/skinideas.js say where they go by name.
+  function settle(skin) {
+    for (const d of skin.decals) if (d.at) { Object.assign(d, spot(skin.kind, d.at)); delete d.at; }
+    return skin;
+  }
+
+  // ---------- small pictures of skins, a few per frame ----------
+  const shotCanvas = document.createElement('canvas');
+  shotCanvas.width = shotCanvas.height = 1024;
+  const shotG = shotCanvas.getContext('2d'), shotTex = new THREE.CanvasTexture(shotCanvas), shotCam = new THREE.PerspectiveCamera(30, 1, 0.05, 40);
+  shotTex.colorSpace = THREE.SRGBColorSpace;
+  const VIEWS = { front: [0.35, 0.05, 3.65, 0.96], back: [Math.PI + 0.35, 0.05, 3.65, 0.96], cloth: [Math.PI, 0.05, 0.95, 1.2] };
+  const jobs = [];
+  function picture(canvas, skin, view) {
+    const st = standOf(skin.kind), was = stand && stand.still.parent ? [stand.still.visible, stand.fighter.root.visible] : null, ring = ringAt.visible, mine = skin.paint[skin.kind];
+    const shot = { skin, slots: S.slots(skin), atlas: shotCanvas, tex: shotTex };
+    if (skin.decals.length) {
+      shotG.clearRect(0, 0, 1024, 1024);
+      skin.decals.forEach((d, i) => S.paintCell(shotG, i, d));
+      shotTex.needsUpdate = true;
+    }
+    let geo = st.geo, own = false;
+    if (!mine) geo = st.plain || (st.plain = RH.body.painted(THREE, st.G.geo, new Uint8Array(st.G.verts * 4)));
+    else if (st !== stand || mine !== doc.paint[doc.kind]) { geo = RH.body.painted(THREE, st.G.geo, S.decodePaint(mine, st.G.verts)); own = true; }
+    const lod = st.G.lods[view === 'cloth' ? 0 : 1], full = [geo.drawRange.start, geo.drawRange.count];
+    geo.setDrawRange(lod[0], lod[1]);
+    st.still.geometry = geo;
+    RH.body.dress(THREE, st.still.material.userData.U, shot);
+    if (stand) { stand.still.visible = false; stand.fighter.root.visible = false; }
+    if (!st.still.parent) scene.add(st.still);
+    st.still.visible = true; ringAt.visible = false;
+    const [yaw, pitch, dist, y] = VIEWS[view], c = Math.cos(pitch), pr = renderer.getPixelRatio(), w = canvas.width, h = canvas.height, src = renderer.domElement;
+    shotCam.aspect = w / h; shotCam.updateProjectionMatrix();
+    shotCam.position.set(Math.cos(yaw) * c * dist, y + Math.sin(pitch) * dist, Math.sin(yaw) * c * dist);
+    shotCam.lookAt(0, y, 0);
+    renderer.setViewport(0, 0, w / pr, h / pr); renderer.setScissor(0, 0, w / pr, h / pr); renderer.setScissorTest(true);
+    renderer.toneMappingExposure = 1.3;
+    renderer.render(scene, shotCam);
+    renderer.toneMappingExposure = 1;
+    const g = canvas.getContext('2d');
+    g.clearRect(0, 0, w, h);
+    g.drawImage(src, 0, src.height - h, w, h, 0, 0, w, h);
+    renderer.setScissorTest(false); renderer.setViewport(0, 0, src.width / pr, src.height / pr);
+    geo.setDrawRange(full[0], full[1]);
+    st.still.geometry = st.geo;
+    if (own) geo.dispose();
+    if (st !== stand) scene.remove(st.still);
+    if (stand) { RH.body.dress(THREE, stand.still.material.userData.U, live); if (was) [stand.still.visible, stand.fighter.root.visible] = was; }
+    ringAt.visible = ring;
+  }
+  // A canvas that gets its picture when there is time. make: gives the skin to show.
+  function later(w, h, view, make) {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    jobs.push({ c, view, make });
+    return c;
+  }
+  function develop() {
+    const t0 = performance.now();
+    while (jobs.length && performance.now() - t0 < 10) {
+      // What is on the page first; the rest waits its turn.
+      const i = Math.max(0, jobs.findIndex((j) => j.c.isConnected)), [j] = jobs.splice(i, 1);
+      picture(j.c, settle(j.make()), j.view);
+    }
   }
   function useKind(kind) {
     if (stand && stand.kind === kind) return;
     if (stand) scene.remove(stand.still, stand.fighter.root);
-    stand = stands[kind] || (stands[kind] = makeStand(kind));
+    stand = standOf(kind);
     scene.add(stand.still, stand.fighter.root);
     live.kind = kind;
     verts = stand.G.verts;
@@ -3227,7 +3739,10 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
     paint = S.decodePaint(doc.paint[doc.kind], verts);
     paintToCard();
     drawStickers();
+    showPose();
     if (!stand.have.has(RH.rig.MAT[part])) part = ['JACKET', 'KNIT', 'SKIN'].find((n) => stand.have.has(RH.rig.MAT[n]));
+    for (const n of [...sel]) if (!stand.have.has(RH.rig.MAT[n])) sel.delete(n);
+    sel.add(part);
     if (selected >= doc.decals.length) selected = -1;
     $('name').value = doc.name;
     draw();
@@ -3276,14 +3791,9 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
 
   const thumbs = () => { try { return JSON.parse(localStorage.getItem('roundhouse.thumbs')) || {}; } catch (e) { return {}; } };
   function snapshot() {
-    const keep = [cam.yaw, cam.pitch, cam.dist, cam.y], wasPose = pose, ring = ringAt.visible;
-    Object.assign(cam, { yaw: 0.25, pitch: 0.04, dist: 4.1, y: 0.95 });
-    pose = 'edit'; ringAt.visible = false; showPose(); aim(); renderer.render(scene, camera);
-    const c = document.createElement('canvas'); c.width = 72; c.height = 96;
-    const src = renderer.domElement, h = src.height, w = h * 0.75;
-    c.getContext('2d').drawImage(src, (src.width - w) / 2, 0, w, h, 0, 0, 72, 96);
-    [cam.yaw, cam.pitch, cam.dist, cam.y] = keep;
-    pose = wasPose; ringAt.visible = ring; showPose();
+    const c = document.createElement('canvas');
+    c.width = 96; c.height = 128;
+    picture(c, doc, 'front');
     return c.toDataURL('image/png');
   }
   function save(quiet) {
@@ -3364,21 +3874,23 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
     const h = ray.intersectObject(stand.still, false)[0];
     if (!h) return null;
     const n = h.face.normal;
-    return { p: [h.point.x, h.point.y, h.point.z], n: [n.x, n.y, n.z], mat: stand.dat[h.face.a * 4] };
+    return { p: [h.point.x, h.point.y, h.point.z], n: [n.x, n.y, n.z], mat: stand.dat[h.face.a * 4], v: h.face.a };
   }
   const partName = (i) => Object.keys(RH.rig.MAT).find((n) => RH.rig.MAT[n] === i);
 
   // Brush paint. A stroke keeps what was there before it, so going over a spot twice does not build up past its strength.
   let stroke = null;
   function dab(p, n) {
-    const r = brush.size / 100, r2 = r * r, P = stand.pos, N = stand.nor, dat = stand.dat, only = brush.only ? RH.rig.MAT[part] : -1;
+    const r = brush.size / 100, r2 = r * r, P = stand.pos, N = stand.nor, dat = stand.dat, only = brush.only ? new Set([...sel].map((q) => RH.rig.MAT[q])) : null;
     const col = [1, 3, 5].map((i) => parseInt(brush.c.slice(i, i + 2), 16)), touched = [];
     for (let v = 0; v < verts; v++) {
       const x = P[v * 3] - p[0], y = P[v * 3 + 1] - p[1], z = P[v * 3 + 2] - p[2], d2 = x * x + y * y + z * z;
-      if (d2 > r2 || (only >= 0 && dat[v * 4] !== only)) continue;
+      if (d2 > r2 || (only && !only.has(dat[v * 4]))) continue;
       // Not through to the far side of a thin thing.
       if ((N[v * 4] * n[0] + N[v * 4 + 1] * n[1] + N[v * 4 + 2] * n[2]) / 127 < -0.1) continue;
-      const t = Math.sqrt(d2) / r, soft = Math.max(0.001, brush.soft), e = Math.min(1, (1 - t) / soft), w = Math.round(e * e * (3 - 2 * e) * brush.power * 255);
+      const t = Math.sqrt(d2) / r, soft = Math.max(0.001, brush.soft), e = Math.min(1, (1 - t) / soft);
+      if (brush.kind === 'spray' && tool === 'paint' && Math.random() > 0.12) continue;
+      const w = Math.round(e * e * (3 - 2 * e) * brush.power * 255);
       if (w <= stroke.w[v]) continue;
       stroke.w[v] = w;
       const k = w / 255, o = v * 4, a0 = stroke.was[o + 3] / 255;
@@ -3394,22 +3906,98 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
     }
     paintToCard(touched);
   }
+  // Paint of its own spot and what is round it, run together.
+  function smudge(p) {
+    const r2 = (brush.size / 100) ** 2, P = stand.pos, near = [], sum = [0, 0, 0, 0];
+    let all = 0;
+    for (let v = 0; v < verts; v++) {
+      const d2 = (P[v * 3] - p[0]) ** 2 + (P[v * 3 + 1] - p[1]) ** 2 + (P[v * 3 + 2] - p[2]) ** 2;
+      if (d2 > r2 || (brush.only && !sel.has(partName(stand.dat[v * 4])))) continue;
+      const w = 1 - d2 / r2, a = paint[v * 4 + 3];
+      near.push(v, w); all += w; sum[3] += a * w;
+      for (let c = 0; c < 3; c++) sum[c] += paint[v * 4 + c] * a * w;
+    }
+    if (!sum[3]) return;
+    const mean = [sum[0] / sum[3], sum[1] / sum[3], sum[2] / sum[3], sum[3] / all], touched = [];
+    for (let i = 0; i < near.length; i += 2) {
+      const o = near[i] * 4, k = near[i + 1] * brush.power * 0.35, a0 = paint[o + 3], a = a0 * (1 - k) + mean[3] * k;
+      for (let c = 0; c < 3; c++) paint[o + c] = a ? Math.round((paint[o + c] * a0 * (1 - k) + mean[c] * mean[3] * k) / a) : 0;
+      paint[o + 3] = Math.round(a);
+      if (!paint[o + 3]) paint[o] = paint[o + 1] = paint[o + 2] = 0;
+      touched.push(near[i]);
+    }
+    paintToCard(touched);
+  }
+  const brushCol = () => [1, 3, 5].map((i) => parseInt(brush.c.slice(i, i + 2), 16));
+  // Colour over what is there. k: how much of it, 0 to 1.
+  function lay(v, col, k) {
+    const o = v * 4, a0 = paint[o + 3] / 255, a = a0 * (1 - k) + k;
+    if (a <= 0) return;
+    for (let c = 0; c < 3; c++) paint[o + c] = Math.round((paint[o + c] * a0 * (1 - k) + col[c] * k) / a);
+    paint[o + 3] = Math.round(a * 255);
+    if (!paint[o + 3]) paint[o] = paint[o + 1] = paint[o + 2] = 0;
+  }
+  function fillPiece(hit) {
+    const of = piecesOf(stand), ids = new Set([of[hit.v]]), P = stand.pos, col = brushCol();
+    if (brush.mirror) {
+      let best = -1, near = 9;
+      for (let v = 0; v < verts; v++) { if (stand.dat[v * 4] !== hit.mat) continue; const d = (P[v * 3] - hit.p[0]) ** 2 + (P[v * 3 + 1] - hit.p[1]) ** 2 + (P[v * 3 + 2] + hit.p[2]) ** 2; if (d < near) { near = d; best = v; } }
+      if (near < 0.01) ids.add(of[best]);
+    }
+    for (let v = 0; v < verts; v++) if (ids.has(of[v])) lay(v, col, brush.power);
+    paintToCard();
+    commit();
+  }
+  // Colour that fades out over the body, from one end. way: 'feet', 'head', 'left', 'right'.
+  function fadeOver(way) {
+    const P = stand.pos, col = brushCol();
+    for (let v = 0; v < verts; v++) {
+      if (brush.only && !sel.has(partName(stand.dat[v * 4]))) continue;
+      const y = P[v * 3 + 1] / 1.8, z = P[v * 3 + 2] / 0.45, t = way === 'feet' ? y : way === 'head' ? 1 - y : way === 'left' ? (1 + z) / 2 : (1 - z) / 2, k = clamp(1 - t * 1.6, 0, 1);
+      lay(v, col, k * k * (3 - 2 * k) * brush.power);
+    }
+    paintToCard(); done();
+  }
+  function pipette(hit) {
+    const o = hit.v * 4;
+    brush.c = paint[o + 3] > 100 ? '#' + [0, 1, 2].map((c) => paint[o + c].toString(16).padStart(2, '0')).join('') : doc.parts[partName(hit.mat)].c;
+    sticker.c = brush.c;
+    setTool('paint');
+  }
   function brushAt(hit) {
     const from = stroke.last, p = hit.p;
     const gap = from ? Math.hypot(p[0] - from[0], p[1] - from[1], p[2] - from[2]) : 0;
     const steps = from && gap < 0.2 ? Math.min(12, Math.max(1, Math.ceil(gap / (brush.size / 250)))) : 1;
     for (let i = 1; i <= steps; i++) {
       const q = from && steps > 1 ? p.map((v, c) => from[c] + (v - from[c]) * i / steps) : p;
-      dab(q, hit.n);
-      if (brush.mirror) dab([q[0], q[1], -q[2]], [hit.n[0], hit.n[1], -hit.n[2]]);
+      const dabs = brush.kind === 'smooth' && tool === 'paint' ? smudge : dab;
+      dabs(q, hit.n);
+      if (brush.mirror) dabs([q[0], q[1], -q[2]], [hit.n[0], hit.n[1], -hit.n[2]]);
     }
     stroke.last = p;
   }
 
   const stickerSpec = () => ({
     k: sticker.k, s: sticker.k === 'shape' ? sticker.s : sticker.k === 'text' ? sticker.text : sticker.k === 'emoji' ? sticker.emoji : '', c: sticker.c, o: sticker.o,
-    size: sticker.size, rot: sticker.rot, a: sticker.a, mirror: sticker.mirror, ...(sticker.k === 'image' ? { img: sticker.img } : {}),
+    size: sticker.size, rot: sticker.rot, a: sticker.a, mirror: sticker.mirror, st: sticker.st, g: sticker.g, flip: sticker.flip, ...(sticker.k === 'image' ? { img: sticker.img } : {}),
   });
+  function addSticker(at) {
+    if (sticker.k === 'image' && !sticker.img) { say('Choose or draw a picture first'); return false; }
+    if (doc.decals.length >= S.MAX_DECALS) { say(`${S.MAX_DECALS} stickers is the most`); return false; }
+    doc.decals.push(Object.assign(stickerSpec(), { p: at.p, n: at.n }));
+    selected = doc.decals.length - 1;
+    drawStickers();
+    draw();
+    return true;
+  }
+  function removeSticker() { doc.decals.splice(selected, 1); selected = -1; drawStickers(); done(); }
+  function copySticker() {
+    if (doc.decals.length >= S.MAX_DECALS) { say(`${S.MAX_DECALS} stickers is the most`); return; }
+    const d = JSON.parse(JSON.stringify(doc.decals[selected]));
+    d.p[1] -= Math.min(0.1, d.size * 0.6);
+    doc.decals.push(d); selected = doc.decals.length - 1;
+    drawStickers(); done();
+  }
   function stickerAt(hit, fresh) {
     if (fresh) {
       // On one that is there already: take hold of it.
@@ -3417,12 +4005,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
       if (selected < 0 && near >= 0) { selected = near; draw(); return false; }
     }
     if (selected < 0) {
-      if (sticker.k === 'image' && !sticker.img) { say('Choose a picture first'); return false; }
-      if (doc.decals.length >= S.MAX_DECALS) { say(`${S.MAX_DECALS} stickers is the most`); return false; }
-      doc.decals.push(Object.assign(stickerSpec(), { p: hit.p, n: hit.n }));
-      selected = doc.decals.length - 1;
-      drawStickers();
-      draw();
+      if (!addSticker(hit)) return false;
     } else {
       Object.assign(doc.decals[selected], { p: hit.p, n: hit.n });
       live.slots = S.slots(doc);
@@ -3453,7 +4036,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
     }
     const hit = e.button === 0 && pose === 'edit' ? hitAt(e) : null;
     drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, mode: e.button === 1 || e.shiftKey ? 'pan' : 'turn', hit };
-    if (hit && (tool === 'paint' || tool === 'erase')) {
+    if (hit && (tool === 'pipette' || (tool === 'paint' && e.altKey))) { pipette(hit); drag.mode = 'none'; } else if (hit && tool === 'fill') { fillPiece(hit); drag.mode = 'none'; } else if (hit && (tool === 'paint' || tool === 'erase')) {
       drag.mode = 'paint';
       stroke = { was: paint.slice(), w: new Uint8Array(verts), last: null };
       brushAt(hit);
@@ -3471,6 +4054,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     drag.x = e.clientX; drag.y = e.clientY;
     if (drag.mode === 'turn') { cam.yaw += dx * 0.01; cam.pitch = clamp(cam.pitch + dy * 0.006, -0.7, 1.3); }
+    else if (drag.mode === 'none') return;
     else if (drag.mode === 'pan') cam.y = clamp(cam.y + dy * cam.dist * 0.0012, 0.05, 1.85);
     else {
       const hit = hitAt(e);
@@ -3488,7 +4072,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
     fingers.delete(e.pointerId);
     if (fingers.size < 2) pinch = null;
     // A click that did not turn the figure picks the part under it.
-    if (drag && drag.mode === 'turn' && tool === 'pick' && drag.hit && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6) selectPart(partName(drag.hit.mat));
+    if (drag && drag.mode === 'turn' && tool === 'pick' && drag.hit && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6) selectPart(partName(drag.hit.mat), e.ctrlKey || e.metaKey || more);
     finish();
   }
   canvas.addEventListener('pointerup', up);
@@ -3506,9 +4090,11 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
 
   // A part glows for a moment when chosen, to show where it is.
   let flashT = 0;
-  function selectPart(name) {
+  function selectPart(name, add) {
     if (!name) return;
-    part = name; tab = 'parts';
+    if (!add) sel.clear();
+    if (add && sel.has(name) && sel.size > 1) { sel.delete(name); if (part === name) part = [...sel][0]; } else { sel.add(name); part = name; }
+    tab = 'parts';
     draw();
     for (const m of [stand.still.material, stand.fighter.body.material]) m.userData.U.uCol.value[RH.rig.MAT[name]].w = doc.parts[name].g + 1.4;
     clearTimeout(flashT);
@@ -3533,57 +4119,250 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
   const range = (label, min, max, stepBy, value, set, done) => row(label, el('input', { type: 'range', min, max, step: stepBy, value, 'aria-label': label, oninput: (e) => set(Number(e.target.value)), onchange: () => { if (done) done(); } }));
   function color(label, value, set, done) {
     const input = el('input', { type: 'color', value, 'aria-label': label, oninput: (e) => set(e.target.value), onchange: () => { if (done) done(); } });
-    return [row(label, input), el('div', { class: 'line tight' }, SWATCHES.map((c) => button('', () => { input.value = c; set(c); if (done) done(); }, { class: 'sw', style: `background:${c}`, 'aria-label': c })))];
+    return [row(label, input), el('div', { class: 'line tight' }, [...new Set([...(doc && stand ? usedColours() : []), ...SWATCHES])].slice(0, 36).map((c) => button('', () => { input.value = c; set(c); if (done) done(); }, { class: 'sw', style: `background:${c}`, 'aria-label': c })))];
   }
   const change = () => { dressAll(); };
   const done = () => { commit(); draw(); };
+  // A part of the panel that folds, and stays the way it was left.
+  const folds = { looks: true, patterns: true, effect: true, fine: true, place: true, shape: true };
+  const fold = (id, title, ...kids) => { const d = el('details', { open: folds[id] }, el('summary', null, title), kids); d.addEventListener('toggle', () => { folds[id] = d.open; }); return d; };
+
+  // ---------- ideas ----------
+  const idea = { words: '', list: [], from: '', note: '', tries: 0, side: 'front', used: null, keep: { body: false, stickers: false, paint: true } };
+  const WISHES = ['lava ninja', 'frozen samurai', 'red tiger 07', 'glowing robot', 'gold skull king', 'pink hex racer', 'toxic green zombie', 'dark blue dragon', 'candy soldier', 'rainbow knight', 'black and yellow bee 23', 'chrome vampire', 'purple space wizard', 'shiny orange shark'];
+  const wishes = WISHES.slice().sort(() => Math.random() - 0.5).slice(0, 4);
+  const seedNow = () => Math.floor(Math.random() * 2 ** 31);
+  const wrapIdea = (skin) => ({ skin: settle(skin), pics: {} });
+  const ideaPic = (q) => q.pics[idea.side] || (q.pics[idea.side] = later(180, 240, idea.side, () => q.skin));
+  function show(from, list, note) { Object.assign(idea, { from, list: list.map(wrapIdea), note: note || '', used: null }); }
+  function wish(text) {
+    text = text.trim();
+    if (!text) { say('Type what it should look like'); return; }
+    if (text !== idea.words || idea.from !== 'words') idea.tries = 0; else idea.tries++;
+    idea.words = text;
+    const got = Array.from({ length: 9 }, (_, i) => I.fromWords(text, idea.tries, idea.tries ? i + 1 : i)), odd = got[0].unknown;
+    show('words', got.map((q) => q.skin), odd.length ? `Not a word it knows: ${odd.join(', ')}. The rest was used.` : '');
+    draw();
+  }
+  const inventMore = () => { show('invent', Array.from({ length: 9 }, () => I.invent(seedNow()))); };
+  // An idea onto the figure, one step for undo.
+  function wearIdea(q) {
+    pack();
+    const next = I.keep(doc, q.skin, { locks, body: idea.keep.body, stickers: idea.keep.stickers, paint: idea.keep.paint });
+    next.name = doc.name;
+    if (doc.name === autoName) next.name = autoName = q.skin.name;
+    doc = next; selected = -1; idea.used = q;
+    refresh(); commit(); draw();
+  }
+  const card = (q, name) => toggle([ideaPic(q), name], idea.used === q, () => wearIdea(q), { title: name });
+  let themes = null;
+
+  // ---------- small squares of cloth ----------
+  const cloths = {};
+  const cloth = (key, o) => cloths[key] || (cloths[key] = later(150, 100, 'cloth', () => {
+    const s = S.make('blank', 0);
+    for (const n of ['JACKET', 'JDARK', 'STRAP', 'BELT', 'CANVAS']) Object.assign(s.parts[n], { c: '#b8433a' }, o, n === 'JACKET' ? null : { c: '#2a2826', pt: 0, g: 0, fx: 0, m: 0, f: 1 });
+    return s;
+  }));
+
+  const GROUPS = [['All cloth', ['JACKET', 'JDARK', 'TROUSER', 'CAP', 'KNIT', 'SCARF', 'BANDANA', 'BLANKET', 'CANVAS', 'LINING', 'PATCH', 'FLEECE']], ['Top', ['JACKET', 'KNIT', 'JDARK']], ['Accents', ['BAND', 'SCARF', 'BANDANA', 'LACE', 'BLANKET']], ['Leather', ['BOOT', 'GLOVE', 'BELT', 'STRAP']], ['Metal', ['METAL', 'BRASS', 'LENS']]];
+  const usedColours = () => { const c = new Set(I.colours(doc)); for (const n in doc.parts) if (stand.have.has(RH.rig.MAT[n])) { c.add(doc.parts[n].c); if (doc.parts[n].pt) c.add(doc.parts[n].pc); } return [...c].slice(0, 22); };
+  const swatchRow = (list, take) => el('div', { class: 'line tight' }, list.map((c) => button('', () => take(c), { class: 'sw', style: `background:${c}`, 'aria-label': c })));
+
+  const icons = {};
+  const shapeIcon = (s) => {
+    if (icons[s]) return icons[s];
+    const c = el('canvas', { width: 256, height: 256 });
+    S.paintCell(c.getContext('2d'), 0, { k: 'shape', s, c: '#8f8a80', o: '', a: 1 });
+    return (icons[s] = c);
+  };
+
+  // ---------- pictures: the drawing pad, colours out of a photo, cutting out ----------
+  const loadPic = (url, fn) => { const img = new Image(); img.onload = () => fn(img); img.onerror = () => say('That file is not a picture'); img.src = url; };
+  function usePic(data, d) {
+    sticker.img = data; sticker.k = 'image';
+    if (d) { d.img = data; drawStickers(); commit(); }
+    draw();
+  }
+  function coloursFrom(file, use) {
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    loadPic(url, (img) => {
+      const c = document.createElement('canvas'); c.width = c.height = 96;
+      const g = c.getContext('2d'); g.drawImage(img, 0, 0, 96, 96);
+      URL.revokeObjectURL(url);
+      const p = I.fromPixels(g.getImageData(0, 0, 96, 96).data);
+      if (p) use(p);
+    });
+  }
+  // What touches the edge and has the colour of the edge goes.
+  function cutOut(url, d) {
+    loadPic(url, (img) => {
+      const w = img.width, h = img.height, c = document.createElement('canvas'); c.width = w; c.height = h;
+      const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+      const px = g.getImageData(0, 0, w, h), a = px.data, seen = new Uint8Array(w * h), go = [];
+      const push = (i, from) => { if (seen[i]) return; if (from >= 0 && a[i * 4 + 3] > 40 && Math.abs(a[i * 4] - a[from]) + Math.abs(a[i * 4 + 1] - a[from + 1]) + Math.abs(a[i * 4 + 2] - a[from + 2]) > 70) return; seen[i] = 1; go.push(i, from >= 0 ? from : i * 4); };
+      for (const i of [0, w - 1, (h - 1) * w, h * w - 1]) push(i, -1);
+      while (go.length) { const from = go.pop(), i = go.pop(), x = i % w; if (x) push(i - 1, from); if (x < w - 1) push(i + 1, from); if (i >= w) push(i - w, from); if (i < (h - 1) * w) push(i + w, from); }
+      for (let i = 0; i < seen.length; i++) if (seen[i]) a[i * 4 + 3] = 0;
+      g.putImageData(px, 0, 0);
+      usePic(squeeze(c, w, h), d);
+    });
+  }
+  // Only the part of the pad that was drawn on, so a sticker is as large as it says.
+  function trimmed(g, N) {
+    const a = g.getImageData(0, 0, N, N).data;
+    let x0 = N, y0 = N, x1 = -1, y1 = -1;
+    for (let i = 0; i < N * N; i++) if (a[i * 4 + 3] > 8) { const x = i % N, y = (i - x) / N; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0) return null;
+    const c = document.createElement('canvas'), w = x1 - x0 + 1, h = y1 - y0 + 1;
+    c.width = w; c.height = h;
+    c.getContext('2d').drawImage(g.canvas, x0, y0, w, h, 0, 0, w, h);
+    return c;
+  }
+  const pen = { c: '#ff4b2b', size: 14, tool: 'pen', mirror: false };
+  function openPad(url, d) {
+    const N = 256, c = el('canvas', { width: N, height: N }), g = c.getContext('2d', { willReadFrequently: true }), box = $('pad'), past = [];
+    let last = null;
+    const close = () => { box.hidden = true; box.replaceChildren(); };
+    const keepOne = () => { past.push(g.getImageData(0, 0, N, N)); if (past.length > 30) past.shift(); };
+    const at = (e) => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * N, (e.clientY - r.top) / r.height * N]; };
+    const line = (p, q) => {
+      g.globalCompositeOperation = pen.tool === 'rub' ? 'destination-out' : 'source-over';
+      g.strokeStyle = pen.c; g.lineWidth = pen.size; g.lineCap = g.lineJoin = 'round';
+      for (const f of pen.mirror ? [(x) => x, (x) => N - x] : [(x) => x]) { g.beginPath(); g.moveTo(f(p[0]), p[1]); g.lineTo(f(q[0]) + 0.01, q[1]); g.stroke(); }
+      g.globalCompositeOperation = 'source-over';
+    };
+    const flood = (p) => {
+      const px = g.getImageData(0, 0, N, N), a = new Uint32Array(px.data.buffer), i0 = Math.floor(p[0]) + Math.floor(p[1]) * N, from = [...px.data.slice(i0 * 4, i0 * 4 + 4)], [r, gr, b] = [1, 3, 5].map((k) => parseInt(pen.c.slice(k, k + 2), 16)), to = (255 << 24 | b << 16 | gr << 8 | r) >>> 0, seen = new Uint8Array(N * N), go = [i0];
+      while (go.length) {
+        const i = go.pop(); if (seen[i]) continue; seen[i] = 1;
+        const o = i * 4, D = px.data, x = i % N, same = Math.abs(D[o + 3] - from[3]) < 90 && (from[3] < 30 || Math.abs(D[o] - from[0]) + Math.abs(D[o + 1] - from[1]) + Math.abs(D[o + 2] - from[2]) < 90);
+        if (!same) continue;
+        a[i] = to; if (x) go.push(i - 1); if (x < N - 1) go.push(i + 1); if (i >= N) go.push(i - N); if (i < N * (N - 1)) go.push(i + N);
+      }
+      g.putImageData(px, 0, 0);
+    };
+    c.addEventListener('pointerdown', (e) => { e.preventDefault(); c.setPointerCapture(e.pointerId); keepOne(); const p = at(e); if (pen.tool === 'fill') flood(p.map((v) => clamp(v, 0, N - 1))); else { last = p; line(p, p); } });
+    c.addEventListener('pointermove', (e) => { if (!last) return; const p = at(e); line(last, p); last = p; });
+    for (const n of ['pointerup', 'pointercancel']) c.addEventListener(n, () => { last = null; });
+    const bar = el('div', null);
+    const redraw = () => bar.replaceChildren(
+      el('div', { class: 'line' }, [['pen', 'Pen'], ['fill', 'Fill'], ['rub', 'Rub out']].map(([k, n]) => toggle(n, pen.tool === k, () => { pen.tool = k; redraw(); })), toggle('Mirror', pen.mirror, () => { pen.mirror = !pen.mirror; redraw(); })),
+      ...color('Colour', pen.c, (v) => { pen.c = v; if (pen.tool === 'rub') pen.tool = 'pen'; }, redraw),
+      range('Size', 2, 70, 1, pen.size, (v) => { pen.size = v; }));
+    if (url) loadPic(url, (img) => { const k = N / Math.max(img.width, img.height); g.drawImage(img, (N - img.width * k) / 2, (N - img.height * k) / 2, img.width * k, img.height * k); });
+    redraw();
+    box.replaceChildren(el('div', null, el('h3', null, 'Draw a sticker'), c, bar, el('div', { class: 'line tight' },
+      button('Use it', () => { const cut = trimmed(g, N); if (!cut) { say('Draw something first'); return; } close(); usePic(squeeze(cut, cut.width, cut.height), d); if (!d) say('Now click the figure to place it'); }, { class: 'go' }),
+      button('Undo', () => { const p = past.pop(); if (p) g.putImageData(p, 0, 0); }),
+      button('Clear', () => { keepOne(); g.clearRect(0, 0, N, N); }), button('Close', close))));
+    box.hidden = false;
+  }
 
   const PANELS = {
-    parts() {
-      const p = doc.parts[part];
-      const list = el('div', { class: 'parts' }, Object.keys(RH.rig.MAT).filter((n) => stand.have.has(RH.rig.MAT[n])).map((n) =>
-        toggle([el('span', { class: 'chip', style: `background:${doc.parts[n].c}` }), S.LABEL[n]], n === part, () => selectPart(n))));
-      const finish = el('select', { 'aria-label': 'Material', disabled: part === 'EYE', onchange: (e) => { p.f = Number(e.target.value); change(); done(); } },
-        S.FINISHES.map(([v, name]) => el('option', { value: v, selected: v === p.f }, name)));
-      const pattern = el('select', { 'aria-label': 'Pattern', onchange: (e) => { p.pt = Number(e.target.value); change(); done(); } }, S.PATTERNS.map((name, i) => el('option', { value: i, selected: i === p.pt }, name)));
+    ideas() {
+      if (!idea.list.length) inventMore();
+      if (!themes) themes = I.THEMES.map((t) => Object.assign(wrapIdea(I.theme(t)), { name: t.name }));
+      const input = el('input', { type: 'text', maxLength: 60, value: idea.words, placeholder: 'lava ninja', 'aria-label': 'What should it look like?', onkeydown: (e) => { if (e.key === 'Enter') wish(e.target.value); } });
+      const keep = (k, name) => toggle(name, idea.keep[k], () => { idea.keep[k] = !idea.keep[k]; draw(); });
       return [
-        list,
-        el('h3', null, S.LABEL[part]),
-        color('Colour', p.c, (v) => { p.c = v; change(); }, done),
-        row('Material', finish),
-        range('Shine', 0, 0.95, 0.01, 1 - p.r, (v) => { p.r = 1 - v; change(); }, done),
-        range('Metal', 0, 1, 0.01, p.m, (v) => { p.m = v; change(); }, done),
-        range('Glow', 0, 3, 0.05, p.g, (v) => { p.g = v; change(); }, done),
-        row('Pattern', pattern),
-        p.pt ? [
-          color('2nd colour', p.pc, (v) => { p.pc = v; change(); }, done),
-          range('Size', 0.008, 0.25, 0.002, p.ps, (v) => { p.ps = v; change(); }, done),
-          range('Angle', -90, 90, 5, p.pa, (v) => { p.pa = v; change(); }, done),
-        ] : null,
+        el('h3', null, 'What should it look like?'),
+        el('div', { class: 'ask' }, input, button('Make', () => wish(input.value), { class: 'go' })),
+        el('div', { class: 'line tight small' }, wishes.map((w) => button(w, () => wish(w)))),
         el('div', { class: 'line tight' },
-          button('Colour all cloth', () => { for (const n of ['JACKET', 'JDARK', 'TROUSER', 'CAP', 'KNIT', 'SCARF', 'BANDANA', 'BLANKET', 'CANVAS', 'LINING', 'PATCH']) doc.parts[n].c = p.c; change(); done(); }),
-          button('Reset part', () => { Object.assign(p, S.baseParts(doc.base, doc.kind)[part]); change(); done(); })),
+          button('Surprise me', () => { inventMore(); draw(); }),
+          button('More like mine', () => { pack(); show('mine', Array.from({ length: 9 }, () => I.mutate(doc, seedNow()))); draw(); }),
+          idea.from === 'words' ? button('Try again', () => wish(idea.words)) : null,
+          toggle('Backs', idea.side === 'back', () => { idea.side = idea.side === 'back' ? 'front' : 'back'; draw(); })),
+        idea.note ? el('p', { class: 'note' }, idea.note) : null,
+        el('div', { class: 'cards big' }, idea.list.map((q) => card(q, q.skin.name))),
+        el('div', { class: 'row' }, el('label', null, 'Keep my'), el('div', { class: 'line small' }, keep('body', 'Clothes and face'), keep('stickers', 'Stickers'), keep('paint', 'Paint'))),
+        locks.size ? el('p', { class: 'note' }, `Locked parts stay too: ${[...locks].map((n) => S.LABEL[n]).join(', ')}. `, button('Unlock all', () => { locks.clear(); draw(); })) : null,
+        el('h3', null, 'Themes'),
+        el('div', { class: 'cards big' }, themes.map((q) => card(q, q.name))),
+      ];
+    },
+    colours() {
+      const now = I.colours(doc), after = () => { drawStickers(); };
+      const base = JSON.stringify(doc), turn = { h: 0, s: 0, l: 0 };
+      const shifted = (k) => (v) => { turn[k] = v; const s = I.shiftAll(JSON.parse(base), turn.h, turn.s, turn.l, locks); doc.parts = s.parts; doc.decals = s.decals; after(); };
+      const use = (p) => { I.recolour(doc, p, locks); after(); done(); };
+      return [
+        el('h3', null, 'Five colours for the whole outfit'),
+        el('div', { class: 'five' }, I.ROLES.map((name, i) => el('label', null, el('input', { type: 'color', value: now[i], 'aria-label': name, oninput: (e) => { const p = I.colours(doc); p[i] = e.target.value; I.recolour(doc, p, locks); after(); }, onchange: done }), name))),
+        el('div', { class: 'line tight' },
+          button('Mix new colours', () => use(I.harmony(Math.random))),
+          button('Swap around', () => use([now[1], now[2], now[0], now[3], now[4]])),
+          el('label', { class: 'filebtn' }, 'From a picture', el('input', { type: 'file', accept: 'image/*', onchange: (e) => coloursFrom(e.target.files[0], use) }))),
+        el('div', { class: 'strips' }, I.PALETTES.map((p) => button([el('span', { class: 'strip' }, p.c.map((c) => el('i', { style: `background:${c}` }))), p.name], () => use(p.c)))),
+        el('h3', null, 'Change all at once'),
+        range('Hue', -180, 180, 2, 0, shifted('h'), done),
+        range('Strength', -1, 1, 0.02, 0, shifted('s'), done),
+        range('Light', -0.8, 0.8, 0.02, 0, shifted('l'), done),
+        el('p', { class: 'note' }, 'Patterns and stickers follow. Locked parts, skin, hair and paint stay.'),
+      ];
+    },
+    parts() {
+      const p = doc.parts[part], many = sel.size > 1;
+      const each = (fn) => { for (const n of sel) fn(doc.parts[n], n); change(); };
+      const set = (k) => (v) => each((q) => { q[k] = v; });
+      const put = (o) => { each((q, n) => { const f = q.f; Object.assign(q, o); if (n === 'EYE') q.f = f; }); done(); };
+      const have = (n) => stand.have.has(RH.rig.MAT[n]);
+      const list = el('div', { class: 'parts' }, Object.keys(RH.rig.MAT).filter(have).map((n) =>
+        toggle([el('span', { class: 'chip', style: `background:${doc.parts[n].c}` }), S.LABEL[n], locks.has(n) ? ' 🔒' : ''], sel.has(n), (e) => selectPart(n, more || e.ctrlKey || e.metaKey || e.shiftKey))));
+      const locked = [...sel].every((n) => locks.has(n));
+      const pick = (label, list2, key, value) => el('select', { 'aria-label': label, disabled: part === 'EYE' && key === 'f', onchange: (e) => { set(key)(Number(e.target.value)); done(); } }, list2.map(([v, name]) => el('option', { value: v, selected: v === value }, name)));
+      return [
+        el('div', { class: 'line small' }, toggle('Select more', more, () => { more = !more; draw(); }), GROUPS.map(([name, parts]) => button(name, () => { const on = parts.filter(have); if (!on.length) return; sel = new Set(on); part = on[0]; draw(); }))),
+        el('div', { class: 'gap' }), list,
+        el('h3', null, many ? `${sel.size} parts` : S.LABEL[part]),
+        color('Colour', p.c, set('c'), done),
+        el('div', { class: 'line tight small' },
+          toggle(locked ? 'Locked' : 'Lock', locked, () => { for (const n of sel) if (locked) locks.delete(n); else locks.add(n); draw(); }, { title: 'Ideas and colour sets leave a locked part alone' }),
+          button('Copy look', () => { copied = Object.assign({}, p); say('Look copied'); draw(); }),
+          button('Paste look', () => put(copied), { disabled: !copied }),
+          button('Reset', () => { const b = S.baseParts(doc.base, doc.kind); each((q, n) => Object.assign(q, b[n])); done(); })),
+        fold('looks', 'Looks', el('div', { class: 'cards' }, I.STYLES.map((s) => button([cloth('s' + s.name, s.o), s.name], () => put(s.o))))),
+        fold('patterns', 'Patterns', el('div', { class: 'cards' }, S.PATTERNS.map((name, i) => toggle([cloth('p' + i, { c: '#2c3340', pt: i, pc: '#ffb43a', ps: { 2: 0.03, 6: 0.05, 11: 0.06, 14: 0.05, 16: 0.02, 21: 0.03, 8: 0.05 }[i] || 0.04 }), name], i === p.pt, () => { set('pt')(i); done(); }))),
+          p.pt ? [
+            color('Its colour', p.pc, set('pc'), done),
+            range('Size', 0.008, 0.25, 0.002, p.ps, set('ps'), done),
+            range('Angle', -90, 90, 5, p.pa, set('pa'), done),
+            range('Its glow', 0, 3, 0.05, p.pg, set('pg'), done),
+            button('Swap colours', () => { each((q) => { [q.c, q.pc] = [q.pc, q.c]; }); done(); }),
+          ] : null),
+        fold('effect', 'Moving effect', row('Effect', pick('Effect', S.EFFECTS.map((n, i) => [i, n]), 'fx', p.fx)),
+          p.fx && p.fx !== 6 ? range('Speed', 0.1, 3, 0.05, p.fs, set('fs'), done) : null,
+          p.fx === 3 && !p.pt ? el('p', { class: 'note' }, 'Flow moves a pattern. Choose a pattern first.') : null,
+          p.fx === 6 && !p.pt ? color('2nd colour', p.pc, set('pc'), done) : null),
+        fold('fine', 'Material',
+          row('Material', pick('Material', S.FINISHES, 'f', p.f)),
+          range('Shine', 0, 0.95, 0.01, 1 - p.r, (v) => set('r')(1 - v), done),
+          range('Metal', 0, 1, 0.01, p.m, set('m'), done),
+          range('Glow', 0, 3, 0.05, p.g, set('g'), done)),
       ];
     },
     paint() {
+      const names = sel.size > 1 ? `${sel.size} parts` : S.LABEL[part];
+      const onSel = (fn) => { const ids = new Set([...sel].map((n) => RH.rig.MAT[n])); for (let v = 0; v < verts; v++) if (ids.has(stand.dat[v * 4])) fn(v); paintToCard(); done(); };
       return [
-        el('p', { class: 'note' }, 'Drag on the figure to paint. Drag beside it to turn.'),
+        el('div', { class: 'line' }, [['soft', 'Brush'], ['spray', 'Spray'], ['smooth', 'Smooth']].map(([k, name]) => toggle(name, brush.kind === k, () => { brush.kind = k; if (tool !== 'paint') setTool('paint'); else draw(); }))),
         color('Colour', brush.c, (v) => { brush.c = v; if (tool === 'erase') setTool('paint'); }),
         range('Size (cm)', 1, 25, 0.5, brush.size, (v) => { brush.size = v; }),
         range('Strength', 0.05, 1, 0.05, brush.power, (v) => { brush.power = v; }),
         range('Soft edge', 0, 1, 0.05, brush.soft, (v) => { brush.soft = v; }),
         el('div', { class: 'line tight' },
-          toggle('Mirror', brush.mirror, () => { brush.mirror = !brush.mirror; draw(); }),
-          toggle(`Only ${S.LABEL[part]}`, brush.only, () => { brush.only = !brush.only; draw(); })),
+          toggle('Both sides', brush.mirror, () => { brush.mirror = !brush.mirror; draw(); }),
+          toggle(`Only ${names}`, brush.only, () => { brush.only = !brush.only; draw(); })),
+        el('h3', null, 'Fade this colour in'),
+        el('div', { class: 'line tight' }, [['feet', 'From the feet'], ['head', 'From the head'], ['left', 'From the left'], ['right', 'From the right']].map(([w, name]) => button(name, () => fadeOver(w)))),
+        el('h3', null, 'Whole parts'),
         el('div', { class: 'line tight' },
-          button('Fill part', () => {
-            const i = RH.rig.MAT[part], col = [1, 3, 5].map((k) => parseInt(brush.c.slice(k, k + 2), 16));
-            for (let v = 0; v < verts; v++) if (stand.dat[v * 4] === i) paint.set([col[0], col[1], col[2], Math.round(brush.power * 255)], v * 4);
-            paintToCard(); done();
-          }),
-          button('Clear part', () => { const i = RH.rig.MAT[part]; for (let v = 0; v < verts; v++) if (stand.dat[v * 4] === i) paint.fill(0, v * 4, v * 4 + 4); paintToCard(); done(); }),
+          button(`Fill ${names}`, () => { const col = brushCol(); onSel((v) => lay(v, col, brush.power)); }),
+          button(`Clear ${names}`, () => onSel((v) => paint.fill(0, v * 4, v * 4 + 4))),
           button('Clear all paint', () => { paint.fill(0); paintToCard(); done(); })),
-        el('p', { class: 'note' }, 'Paint is soft, like spray. For sharp shapes and letters, use stickers. Pick a part first to fill or keep to it.'),
+        el('p', { class: 'note' }, 'Fill at the top fills one piece, such as one boot. For sharp shapes and letters, use stickers.'),
       ];
     },
     stickers() {
@@ -3599,11 +4378,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
         })));
       let what = null;
       if (v.k === 'shape') {
-        what = el('div', { class: 'grid' }, S.SHAPES.map((s) => {
-          const c = el('canvas', { width: 256, height: 256 });
-          S.paintCell(c.getContext('2d'), 0, { k: 'shape', s, c: '#eee8da', o: '', a: 1 });
-          return toggle(c, v.s === s, () => { sticker.s = s; if (d) { d.s = s; drawStickers(); } after(); }, { 'aria-label': s });
-        }));
+        what = el('div', { class: 'grid' }, S.SHAPES.map((s) => toggle(shapeIcon(s), v.s === s, () => { sticker.s = s; if (d) { d.s = s; drawStickers(); } after(); }, { 'aria-label': s, title: s })));
       } else if (v.k === 'text') {
         what = row('Words', el('input', { type: 'text', maxLength: 16, value: d ? d.s : sticker.text, 'aria-label': 'Words', oninput: (e) => { sticker.text = e.target.value; if (d) { d.s = e.target.value; drawStickers(); } }, onchange: () => { if (d) commit(); } }));
       } else if (v.k === 'emoji') {
@@ -3611,26 +4386,38 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
         what = [el('div', { class: 'grid' }, EMOJI.map((s) => toggle(s, (d ? d.s : sticker.emoji) === s, () => take(s)))),
           row('Or type', el('input', { type: 'text', maxLength: 8, value: d ? d.s : sticker.emoji, 'aria-label': 'Emoji', onchange: (e) => take(e.target.value) }))];
       } else {
-        what = el('div', { class: 'line tight' }, el('label', { class: 'filebtn' }, 'Choose picture', el('input', { type: 'file', accept: 'image/*', onchange: (e) => pickPicture(e.target.files[0], d) })));
+        const img = v.img;
+        what = [el('div', { class: 'line tight' },
+          button(img ? 'Draw on it' : 'Draw one', () => openPad(img, d), { class: img ? '' : 'go' }),
+          img ? button('Draw new', () => openPad('', d)) : null,
+          el('label', { class: 'filebtn' }, 'Choose picture', el('input', { type: 'file', accept: 'image/*', onchange: (e) => pickPicture(e.target.files[0], d) })),
+          img ? button('Cut out background', () => cutOut(img, d)) : null),
+        img ? el('img', { src: img, alt: 'Your picture', style: 'max-width:96px;max-height:96px;display:block;background:#3a3835' }) : null];
       }
+      const order = (to) => { const [x] = doc.decals.splice(selected, 1); doc.decals.splice(to, 0, x); selected = to; drawStickers(); done(); };
       return [
-        el('p', { class: 'note' }, d ? 'Click or drag on the figure to move this sticker.' : 'Click the figure to place a sticker.'),
-        d ? el('div', { class: 'line tight' }, button('Done', () => { selected = -1; draw(); }, { class: 'go' }), button('Remove', () => { doc.decals.splice(selected, 1); selected = -1; drawStickers(); done(); })) : null,
+        el('p', { class: 'note' }, d ? 'Click or drag on the figure to move this sticker.' : 'Click the figure to place a sticker, or choose a place below.'),
+        d ? el('div', { class: 'line tight small' }, button('Done', () => { selected = -1; draw(); }, { class: 'go' }), button('Copy', copySticker, { title: 'Ctrl+D' }), button('Remove', removeSticker, { title: 'Del' }),
+          button('Up', () => order(selected + 1), { disabled: selected >= doc.decals.length - 1, title: 'On top of the next one' }), button('Down', () => order(selected - 1), { disabled: selected === 0, title: 'Under the one before' })) : null,
         kinds, what,
+        fold('place', d ? 'Move to' : 'Put it on', el('div', { class: 'line tight small' }, Object.entries(SPOTS).map(([k, [name]]) => button(name, () => { const at = spot(doc.kind, k); if (d) { Object.assign(d, at); drawStickers(); done(); } else if (addSticker(at)) commit(); view(k === 'back' ? 'back' : k === 'armL' ? 'left' : k === 'armR' ? 'right' : k === 'cap' ? 'head' : 'front'); })))),
         v.k === 'image' || v.k === 'emoji' ? null : [
           color('Colour', v.c, (c) => set('c', c), after),
           row('Outline', toggle(v.o ? 'On' : 'Off', !!v.o, () => { set('o', v.o ? '' : '#15130f'); after(); }),
             v.o ? el('input', { type: 'color', value: v.o, 'aria-label': 'Outline colour', oninput: (e) => set('o', e.target.value), onchange: after }) : null),
         ],
         range('Size', 0.03, 0.6, 0.005, v.size, (x) => set('size', x), after),
+        range('Stretch', 0.25, 4, 0.05, v.st || 1, (x) => set('st', x), after),
         range('Turn', -180, 180, 5, v.rot, (x) => set('rot', x), after),
         range('Solid', 0.1, 1, 0.05, v.a, (x) => set('a', x), after),
-        row('Both sides', toggle(v.mirror ? 'On' : 'Off', v.mirror, () => { set('mirror', !v.mirror); after(); })),
+        range('Glow', 0, 3, 0.05, v.g || 0, (x) => set('g', x), after),
+        row('Options', toggle('Both sides', v.mirror, () => { set('mirror', !v.mirror); after(); }), toggle('Flip', v.flip, () => { set('flip', !v.flip); after(); })),
         doc.decals.length ? [el('h3', null, `On this skin (${doc.decals.length}/${S.MAX_DECALS})`),
           el('div', { class: 'list' }, doc.decals.map((x, i) => toggle(`${i + 1}. ${x.k === 'image' ? 'Picture' : x.s || x.k}`, i === selected, () => { selected = i === selected ? -1 : i; draw(); })))] : null,
       ];
     },
     body() {
+      const tone = (n, c) => { doc.parts[n].c = c; change(); done(); };
       return [
         el('h3', null, 'Clothes'),
         el('div', { class: 'list' }, S.CUTS.map((name, k) => toggle(name, doc.kind === k, () => {
@@ -3642,19 +4429,21 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
           doc.kind = k; selected = -1; refresh(); commit();
         }))),
         el('p', { class: 'note' }, 'Each shape keeps its own paint. Stickers stay where they are.'),
+        el('h3', null, 'Skin'),
+        swatchRow(['#f0d4bc', '#e8c4a4', '#d2a07c', '#b98466', '#8d5e45', '#6b4632', '#4a2e20', '#7f9a68', '#a8c4d8', '#c8a0e0', '#e06a5a'], (c) => tone('SKIN', c)),
+        el('h3', null, 'Hair'),
+        swatchRow(['#15100e', '#33251a', '#6a4a26', '#a5532f', '#c9a050', '#e8d8a8', '#d8d4cc', '#ff6fae', '#2fc8ff', '#6ac01a', '#7a3fd0'], (c) => tone('HAIR', c)),
         el('h3', null, 'Face'),
         row('Eyes', el('input', { type: 'color', value: doc.iris, 'aria-label': 'Eye colour', oninput: (e) => { doc.iris = e.target.value; change(); }, onchange: done }),
           el('input', { type: 'color', value: doc.iris2, 'aria-label': 'Eye inner colour', oninput: (e) => { doc.iris2 = e.target.value; change(); }, onchange: done })),
         range('Stubble', 0, 1, 0.02, doc.beard, (v) => { doc.beard = v; change(); }, done),
         el('h3', null, 'Wear and tear'),
         range('Dirt', 0, 1, 0.02, doc.grime, (v) => { doc.grime = v; change(); }, done),
-        el('h3', null, 'Quick'),
-        el('div', { class: 'line tight' },
-          button('Surprise me', surprise),
-          button('Strip to base', () => {
-            if (!window.confirm('Take off all colours, stickers and paint?')) return;
-            doc.parts = S.baseParts(doc.base, doc.kind); doc.decals = []; doc.paint = {}; selected = -1; refresh(); commit();
-          })),
+        el('h3', null, 'Start over'),
+        button('Strip to base', () => {
+          if (!window.confirm('Take off all colours, stickers and paint?')) return;
+          doc.parts = S.baseParts(doc.base, doc.kind); doc.decals = []; doc.paint = {}; selected = -1; refresh(); commit(); draw();
+        }),
       ];
     },
     save() {
@@ -3677,33 +4466,25 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
     },
   };
 
-  function surprise() {
-    const one = (list) => list[Math.floor(Math.random() * list.length)];
-    const main = one(SWATCHES), two = one(SWATCHES), dark = one(['#15130f', '#3d3f44', '#4a3221', '#1c2a55']);
-    const put = (names, c) => { for (const n of names) if (doc.parts[n]) doc.parts[n].c = c; };
-    put(['JACKET', 'CAP'], main); put(['JDARK', 'LINING', 'CANVAS', 'BLANKET'], dark); put(['BAND', 'SCARF', 'BANDANA', 'PATCH', 'KNIT'], two);
-    put(['TROUSER'], one(SWATCHES)); put(['BOOT', 'GLOVE', 'BELT', 'STRAP'], dark);
-    put(['HAIR'], one(['#15100e', '#33251a', '#6a4a26', '#c9a050', '#a5532f', '#eee8da', main]));
-    put(['SKIN'], one(['#e8c4a4', '#d2a07c', '#b98466', '#8d5e45', '#6b4632']));
-    for (const n of ['JACKET', 'TROUSER']) Object.assign(doc.parts[n], { pt: Math.random() < 0.4 ? 1 + Math.floor(Math.random() * 7) : 0, pc: one(SWATCHES), ps: 0.02 + Math.random() * 0.08, pa: one([0, 45, 90, -45]) });
-    change(); done();
+  // Small enough to keep in the browser and send to the others.
+  function squeeze(from, w, h) {
+    let side = 256, data = '';
+    do {
+      const k = Math.min(1, side / Math.max(w, h)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+      c.getContext('2d').drawImage(from, 0, 0, c.width, c.height);
+      data = c.toDataURL('image/webp', 0.85);
+      if (!data.startsWith('data:image/webp')) data = c.toDataURL('image/png');
+      side = Math.round(side * 0.75);
+    } while (data.length > 60000 && side > 40);
+    return data;
   }
-
   function pickPicture(file, d) {
     if (!file) return;
     const url = URL.createObjectURL(file), img = new Image();
     img.onload = () => {
       URL.revokeObjectURL(url);
-      // Small enough to keep in the browser and send to the others.
-      let side = 256, data = '';
-      do {
-        const k = Math.min(1, side / Math.max(img.width, img.height)), c = document.createElement('canvas');
-        c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        data = c.toDataURL('image/webp', 0.85);
-        if (!data.startsWith('data:image/webp')) data = c.toDataURL('image/png');
-        side = Math.round(side * 0.75);
-      } while (data.length > 60000 && side > 40);
+      const data = squeeze(img, img.width, img.height);
       sticker.img = data;
       if (d) { d.img = data; drawStickers(); commit(); }
       draw();
@@ -3734,11 +4515,12 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
     }).catch(() => say('That file is not a skin'));
   });
 
-  const TOOLS = [['pick', 'Select', 'V'], ['paint', 'Paint', 'B'], ['erase', 'Erase', 'E'], ['sticker', 'Sticker', 'T']];
-  const HINTS = { pick: 'Click a part to change it · drag to turn · wheel to zoom', paint: 'Drag on the figure to paint · right drag to turn · [ ] brush size', erase: 'Drag to rub paint off · right drag to turn', sticker: 'Click the figure to place or move · right drag to turn' };
+  const TOOLS = [['pick', 'Select', 'V'], ['paint', 'Paint', 'B'], ['fill', 'Fill', 'G'], ['erase', 'Erase', 'E'], ['pipette', 'Take colour', 'I'], ['sticker', 'Sticker', 'T']];
+  const HINTS = { pick: 'Click a part to change it · Ctrl+click for more · drag to turn · wheel to zoom', paint: 'Drag on the figure to paint · right drag to turn · [ ] brush size · Alt+click takes a colour', fill: 'Click one piece of clothing to fill it', erase: 'Drag to rub paint off · right drag to turn', pipette: 'Click the figure to take its colour', sticker: 'Click the figure to place or move · right drag to turn · Del removes' };
+  const PAINTING = ['paint', 'erase', 'fill', 'pipette'];
   function setTool(t) {
     tool = t;
-    tab = t === 'paint' || t === 'erase' ? 'paint' : t === 'sticker' ? 'stickers' : 'parts';
+    if (PAINTING.includes(t)) tab = 'paint'; else if (t === 'sticker') tab = 'stickers'; else if (TAB_TOOL[tab] !== 'pick') tab = 'parts';
     if (t !== 'pick' && pose !== 'edit') setPose('edit');
     ringAt.visible = false;
     draw();
@@ -3765,13 +4547,13 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
     $('hint').textContent = HINTS[tool];
   }
 
-  const TABS = [['parts', 'Parts'], ['paint', 'Paint'], ['stickers', 'Stickers'], ['body', 'Body'], ['save', 'Wear']];
-  const TAB_TOOL = { parts: 'pick', paint: 'paint', stickers: 'sticker', body: 'pick', save: 'pick' };
+  const TABS = [['ideas', 'Ideas'], ['colours', 'Colours'], ['parts', 'Parts'], ['paint', 'Paint'], ['stickers', 'Stickers'], ['body', 'Body'], ['save', 'Wear']];
+  const TAB_TOOL = { ideas: 'pick', colours: 'pick', parts: 'pick', paint: 'paint', stickers: 'sticker', body: 'pick', save: 'pick' };
   // The panel and the two bars afresh, the panel kept scrolled where it was.
   function draw() {
     if (!doc || !stand) return;
     const box = $('inspector'), top = box.scrollTop;
-    $('tabs').replaceChildren(...TABS.map(([t, name]) => toggle(name, tab === t, () => { if (tool !== TAB_TOOL[t]) setTool(TAB_TOOL[t]); tab = t; box.scrollTop = 0; draw(); })));
+    $('tabs').replaceChildren(...TABS.map(([t, name]) => toggle(name, tab === t, () => { if (tool !== TAB_TOOL[t] && !(t === 'paint' && PAINTING.includes(tool))) setTool(TAB_TOOL[t]); tab = t; box.scrollTop = 0; draw(); })));
     $('panel').replaceChildren(...PANELS[tab]().flat(Infinity).filter(Boolean));
     box.scrollTop = top;
     drawBars();
@@ -3779,7 +4561,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
 
   function drawLibrary() {
     const worn = S.worn(), pics = thumbs();
-    const start = (base) => { if (!leaveOk()) return; open(S.make(base), false); draw(); };
+    const start = (base) => { if (!leaveOk()) return; open(S.make(base), false); autoName = doc.name; draw(); };
     $('bases').replaceChildren(...['blank', 0, 1, 2, 3].map((base) =>
       button([el('span', { class: 'chip', style: `background:${base === 'blank' ? '#bdb8ae' : RH.TEAM[base].main}` }), el('span', null, base === 'blank' ? 'Empty fighter' : ['Orange', 'Teal', 'Violet', 'Gold'][base])], () => start(base))));
     const list = S.all();
@@ -3799,9 +4581,11 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
   window.addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase(), typing = e.target.matches && e.target.matches('input[type=text]');
     if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); save(); draw(); return; }
-    if (typing) return;
+    if (typing || !$('pad').hidden) return;
     if ((e.ctrlKey || e.metaKey) && (k === 'z' || k === 'y')) { e.preventDefault(); step(k === 'y' || e.shiftKey ? 1 : -1); return; }
+    if ((e.ctrlKey || e.metaKey) && k === 'd' && selected >= 0) { e.preventDefault(); copySticker(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if ((k === 'delete' || k === 'backspace') && selected >= 0) { removeSticker(); return; }
     const t = TOOLS.find((q) => q[2].toLowerCase() === k);
     if (t) setTool(t[0]);
     else if (k === '[' || k === ']') { brush.size = clamp(brush.size + (k === ']' ? 1 : -1), 1, 25); draw(); }
@@ -3815,6 +4599,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
     last = now;
     if (spin && !drag) cam.yaw += dt * 0.6;
     if (pose !== 'edit') move(dt);
+    if (!drag) develop();
     aim();
     renderer.render(scene, camera);
   }
@@ -3826,6 +4611,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
     try { draft = S.sanitize(JSON.parse(localStorage.getItem('roundhouse.draft'))); } catch (e) { /* none */ }
     const kept = draft && S.get(draft.id);
     open(draft || S.make('blank'), false);
+    if (/^Blank$| remix$/.test(doc.name)) autoName = doc.name;
     // The last one worked on may be a saved one, untouched since.
     if (kept && JSON.stringify(kept) === JSON.stringify(doc)) { saved = history[0]; showState(); }
     showPose();
