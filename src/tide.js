@@ -226,7 +226,7 @@
   // Set down on a flooded floor (a spawn, the end of a throw): at the surface instead, if it is that deep.
   P.afloat = function (p) {
     const z = this.waterLevel() - FLOAT;
-    if (z > 0) { p.z = z; p.ground = false; p.swim = p.wet = true; }
+    if (z > 0 && z > p.z) { p.z = z; p.ground = false; p.swim = p.wet = true; }
   };
   // A shot going into the water, or out of it, throws up a little spout.
   P.splish = function (x1, y1, z1, x2, y2, z2) {

@@ -416,7 +416,7 @@
         swapHeld: false, dashHeld: false, jumpHeld: false, reloadHeld: false, cycleHeld: false, ads: 0, bloom: 0, punchP: 0, punchY: 0, shots: 0, reload: 0, pistolMag: 12, blaster: false, blastCool: 0, blastTotal: 8, rewarded: false, walk: 0, stride: 0, recoil: 0, flash: 0, lastHit: -9, shotAt: -9, input: blankInput(),
         fireHeld: false, fireBuf: 0, pulled: false, assist: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null, stun: 0, blind: 0, hand: 0, dance: 0, danceLen: 0, danceMove: 0, bone: 0, boneLen: 0, goo: 0, gooLen: 0, gooOut: 0, muck: 0, muckT: 0, pv: 0,
         slots: [null, null], active: 0, switchAt: -9, slot1Held: false, slot2Held: false,
-        slow: 0, boost: 0, storm: 0, stormCd: 0, stormHeld: false, tp: 0, tpCd: 0, tpHeld: false, jet: 0, jetOn: false, jetPuff: 0, dashV0: 0, selfFly: false, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fx1: 0, fy1: 0, lag: 0,
+        slow: 0, boost: 0, storm: 0, stormCd: 0, stormHeld: false, tp: 0, tpCd: 0, tpHeld: false, jet: 0, jetOn: false, jetPuff: 0, dashV0: 0, selfFly: false, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fz0: 0, fx1: 0, fy1: 0, lag: 0,
         veh: -1, chute: 0, chuteT: 0, seatT: 0, hitBy: -1, hitByT: -99,
         bleedT: 0, bleedBy: -1, bleedTick: 0,
         stance: 0, stanceDir: 1, stanceHeld: false, low: 0, stanceN: 0,
@@ -768,6 +768,8 @@
       if (this.beacons) this.beacons[p.id] = null;
       p.x = spot.x; p.y = spot.y; p.z = 0; p.vx = p.vy = p.vz = 0; p.ground = true; p.soft = p.softT = 0; p.inv = 0; p.lift = 0; p.grip = 0;
       if (spot.up) { p.z = this.plumb.ceil; p.inv = 1; }
+      // A spot on a terrace or a cloud: on top of it, not inside (that shoved you clean out of its side).
+      else if (!this.plumb) { p.z = this.floorUnder(p.x, p.y, STAND_H); this.collide(p); }
       // In a flood (src/tide.js) you come back afloat, with full lungs.
       p.air = this.airMax; p.swim = p.wet = false;
       if (this.afloat) this.afloat(p);
@@ -2265,7 +2267,7 @@
         const v = RH.hypot(s.x - mx, s.y - my) + this.rand() * 80;
         if (v < bv) { bv = v; best = s; }
       }
-      t.fx0 = t.x; t.fy0 = t.y; t.fx1 = best.x; t.fy1 = best.y;
+      t.fx0 = t.x; t.fy0 = t.y; t.fz0 = t.z; t.fx1 = best.x; t.fy1 = best.y;
       t.flyT = FLIGHT;
       t.charge = 0; t.reload = 0; t.ads = 0; t.dashT = 0; t.ground = false;
       t.ladder = -1; t.mantle = 0; t.mantleDir = 0;
@@ -2281,8 +2283,9 @@
       p.vx = (nx - p.x) / Math.max(dt, 1e-4); p.vy = (ny - p.y) / Math.max(dt, 1e-4);
       p.x = nx; p.y = ny;
       // Between two plates there is less room to be thrown in, and from the upper one it goes the other way.
-      const H = this.plumb ? 320 : FLIGHT_H, home = p.inv ? this.plumb.ceil : 0, up = p.inv ? -1 : 1;
-      p.z = home + up * H * 4 * k * (1 - k);
+      const H = this.plumb ? 320 : FLIGHT_H, home = p.inv ? this.plumb.ceil : this.plumb ? 0 : this.floorUnder(p.fx1, p.fy1, STAND_H), up = p.inv ? -1 : 1;
+      // From the height they were thrown at (a roof, a jump) to the floor they come down on.
+      p.z = home + (p.fz0 - home) * (1 - k) + up * H * 4 * k * (1 - k);
       p.vz = up * H * 4 * (1 - 2 * k) / FLIGHT;
       p.ground = false;
       if (p.flyT <= 0) {

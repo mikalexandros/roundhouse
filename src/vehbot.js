@@ -149,7 +149,9 @@
     let dir = [tx - v.x, ty - v.y];
     if (this.nav) {
       st.pathT = (st.pathT || 0) - dt;
-      if (!st.path || st.pathT <= 0) { st.path = this.nav.path(this.game, v.x, v.y, tx, ty); st.pathT = 1.2; }
+      // (A part of the search at a time, driving on along the old way meanwhile: see follow in src/bot.js.)
+      if (!st.quest && (!st.path || st.pathT <= 0)) { st.quest = this.nav.seek(this.game, v.x, v.y, tx, ty, null, this.vehDesk || (this.vehDesk = this.nav.desk())); st.pathT = 1.2; }
+      if (st.quest && this.nav.search(st.quest, st.path ? 4000 : 12000)) { st.path = this.nav.route(st.quest, v.x, v.y, true); st.quest = null; }
       if (st.path) {
         while (st.path.length > 1 && RH.hypot(st.path[0][0] - v.x, st.path[0][1] - v.y) < 140) st.path.shift();
         if (st.path.length) dir = [st.path[0][0] - v.x, st.path[0][1] - v.y];

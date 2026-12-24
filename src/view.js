@@ -555,6 +555,7 @@
         for (const t of MADE) if (t !== 'pistol') this.warmList.push(['pickup', t + '1'], ['pickup', t + '1']);
         for (let i = 0; i < RH.drekview.KINDS; i++) this.warmList.push(['splat', i]);
         for (const type of Object.keys(RECOIL)) this.warmList.push(['spare', type], ['spare', type]);
+        this.warmFirst();
       }
       const job = this.warmList.shift();
       // Everything is made: draw each once (see speck), the shaders have had time to finish by now.
@@ -592,6 +593,22 @@
         }
       } catch (err) { console.error(err); }
     }
+    // What the match about to start hands out (its arsenal) is made ready before everything else.
+    warmFirst() {
+      const want = this.wanted, list = this.warmList;
+      this.warmNeed = 0;
+      if (!want || !list) return;
+      const need = (j) => j[0] === 'kind' || want.has(j[0] === 'splat' ? 'drek' : baseOf(String(j[1])));
+      const first = list.filter(need);
+      // (Of the rest the Beerput's splats first: they take longest, and one can turn up in any match.)
+      const rest = list.filter((j) => !need(j)), splat = (j) => j[0] === 'splat';
+      this.warmList = first.concat(rest.filter(splat), rest.filter((j) => !splat(j)));
+      this.warmNeed = first.length;
+    }
+    prepare(items) {
+      this.wanted = items && new Set(['pistol', 'knol', 'medkit'].concat(items));
+      this.warmFirst();
+    }
     // Draws the given models once: a gun in hand in its own little scene, the rest in the world.
     touch(list) {
       const world = [];
@@ -602,13 +619,16 @@
       }
       if (world.length) this.speck(this.scene, world, false);
     }
-    // On the start screen (set by game.js). Leaving it for a match finishes what prewarm had left, up to a couple of
-    // seconds, behind the card that is up at that moment.
+    // On the start screen (set by game.js). Leaving it for a match finishes what prewarm had left behind the card that is
+    // up at that moment: what this match needs, and the rest as far as a couple of seconds go (see render for what
+    // is still left then).
     get showcase() { return !!this.onShow; }
     set showcase(on) {
       if (this.onShow && !on) {
         const t0 = performance.now();
-        while ((!this.warmList || this.warmList.length) && performance.now() - t0 < 2500) this.prewarm();
+        if (!this.warmList) this.prewarm();
+        const all = this.warmList.length, need = this.warmNeed || 0;
+        while (this.warmList.length && performance.now() - t0 < (all - this.warmList.length < need ? 8000 : 2500)) this.prewarm();
       }
       this.onShow = !!on;
     }
@@ -1958,6 +1978,8 @@
       if (this.fresh) { this.quality.last = 0; if (!this.settle()) return; }
       else if (this.showcase) { if (!this.warmList || this.warmList.length || this.touches.length) this.quality.last = 0; this.prewarm(); }
       else if (this.touches.length) { this.touch(this.touches.splice(0)); this.quality.last = 0; }
+      // What was not ready when the match began is made while the game is paused.
+      else if (ids.length && dt === 0 && this.warmList && this.warmList.length) { this.prewarm(); this.quality.last = 0; }
       renderer.setScissorTest(true);
       if (this.fly) {
         const f = this.fly, cam = this.flyCam;
