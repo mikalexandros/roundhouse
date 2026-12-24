@@ -21,6 +21,9 @@
     'Hold jump to swim. Nine seconds under water is all the air you have.',
     'On Plumb, gravity is the boss. Watch the bob on its line: it moves before anything else does.',
     'Aqua is down, crimson is up. The two columns of light carry you to the other plate.',
+    'In Cloudhouse the clouds bounce. Jump as you land and you go higher.',
+    'The spirit over Cloudhouse is made of light. Shoot it apart and you wear its halo.',
+    'When the hand of the spirit stops above you, keep running.',
     'Karel the seagull draws breath while you hold the trigger.',
     'Press C on the menu for every control, S for look speed.',
   ];

@@ -172,6 +172,8 @@
     cinema: { threshold: 0.62, knee: 0.24, bloom: 0.8, clarity: 0.24, low: [0.95, 0.97, 1.06], high: [1.04, 1.0, 0.94] },
     // Black stone and two colours: only the lines of light and the sunlit edges glow, the darks stay neutral.
     plumb: { threshold: 0.72, knee: 0.2, bloom: 0.55, clarity: 0.22, low: [0.98, 0.99, 1.03], high: [1.0, 1.0, 1.01] },
+    // Bright cloud: only the light of the spirit and the edges against the sun go over.
+    nimbus: { threshold: 0.9, knee: 0.1, bloom: 0.5, clarity: 0.2, low: [0.98, 0.99, 1.04], high: [1.01, 1.0, 0.98] },
   };
 
   class Post {
@@ -870,7 +872,7 @@
       eye.fill.color.copy(eye.hemi.color);
       eye.fill.intensity = night ? 0.55 : 1.1;
       // Night: warm lamp light (it follows the nearest bulbs); day: the bounce off sand and concrete.
-      eye.warm.color.setHex(theme === 'plumb' ? 0x6fd6ea : night ? 0xffa458 : theme === 'beach' ? 0xe8cfa0 : 0xd8b080);
+      eye.warm.color.setHex(theme === 'plumb' ? 0x6fd6ea : theme === 'nimbus' ? 0xffdfae : night ? 0xffa458 : theme === 'beach' ? 0xe8cfa0 : 0xd8b080);
       eye.warm.intensity = night ? 0.6 : 0.7;
       eye.warm.position.set(0.2, -1, -0.3);
       eye.night = night;
@@ -1833,6 +1835,7 @@
       if (this.veh) this.veh.pointScale(s);
       if (this.leader) this.leader.pointScale(s);
       if (this.tide) this.tide.pointScale(s);
+      if (this.spirit) this.spirit.pointScale(s);
       if (this.world.pointScale) this.world.pointScale(s, this.renderer.getPixelRatio());
     }
 
@@ -1906,6 +1909,7 @@
           shove(eye.cr, side * 0.036 * k); shove(eye.cl, -0.012 * k); shove(eye.vr, 0.03 * k);
         }
       }
+      if (this.world.fixed >= 0 && ids.length) this.world.fixed = -1;
       if (this.world.sync(game, this.time)) renderer.shadowMap.needsUpdate = true;
       if (this.haunt && this.haunt.update(game, dt)) renderer.shadowMap.needsUpdate = true;
       this.fx.consume(game);
@@ -1940,6 +1944,8 @@
       if (RH.stormView) RH.stormView(this, game, dt);
       // /tp: what lies on the floor, the flash of a trip (src/tpview.js).
       if (RH.tpView) RH.tpView(this, game, dt);
+      // The spirit over Cloudhouse (src/spiritview.js).
+      if (RH.spiritView) RH.spiritView(this, game, dt);
       if (this.jetView) this.jetView.update(game, this.fighters, this.time, dt);
       this.drawHitboxes(game);
       this.syncPickups(game, dt);
@@ -1971,6 +1977,7 @@
       if (!ids.length) {
         const cam = this.orbit;
         if (!this.shot) this.nextShot();
+        if (this.world.fixed !== undefined) this.world.fixed = this.shot.hour === undefined ? -1 : this.shot.hour;
         // (Asked for less movement: the angle itself, standing still.)
         if (!this.calm) this.panT += dt;
         cam.aspect = this.w / this.h;

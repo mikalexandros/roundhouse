@@ -24,7 +24,7 @@ first number, a feature the second, a fix the third (the list is `RH.CHANGELOG` 
   - The host presses **Start match** once two are in. A full room starts by itself after 8 seconds; every change starts that
     count again. The map is only built then, on all computers at once.
   - **Threat**: the **Leader** (the statue on the Army base), the **Yard** (the Roundhouse's slates, steam, handcars,
-    hooks and hungry crates), the **Ferry** (the Cinema) and **Gravity** (Plumb) each have a switch, on the start screen for solo and in the room for a match you host.
+    hooks and hungry crates), the **Ferry** (the Cinema), **Gravity** (Plumb) and the **Spirit** (Cloudhouse) each have a switch, on the start screen for solo and in the room for a match you host.
     Only the chosen map's own threat shows (the beach house has none). Struck through is off. Guests play with the host's pick.
   - Online games cannot be paused. If a guest leaves mid-match a bot takes their seat and the game goes on; if the host
     leaves, or everyone but the host does, the others go back to the menu.
@@ -481,6 +481,31 @@ Which way things fall is a pure function of the match clock and the place (`src/
 agrees. `src/plumb.js` draws it: every surface comes from one stone shader. `layouts/gen-plumb.js` makes the layout and
 `tools/plumb-test.js` checks it (reach, spawns, landings and falls). The **Gravity** switch turns the boss off; the
 lifts keep running.
+
+## Cloudhouse
+
+A house of cloud in the open sky, 87 by 65 m. Everything on it is soft: you sink in as you land and come up again, and
+whoever jumps just as they land goes higher each time. There is no wall round it, only a wind that blows you back.
+
+In the middle a round dais under a ring of gold on six columns. Past it lie the **terrace** with its gate, the **wave** (a
+curved wall that breaks before it), the **nave** of five arches with a round **chapel** off its side, the **organ** (pipes you
+climb from knee-high to seven metres), the **tower** and the ramparts of the **crescent**, and the **garden**. The other half is
+the same, turned round. Two stairs of loose steps wind up from the dais to the islets, and the islets, bridges and
+ramparts hang together, so you can cross most of the map without touching the floor. Gold rings on the floor are
+**springs**: they throw you up there at once.
+
+The boss is **the spirit**, a creature of gold light. The match brings it on in five stages, and the day goes with them,
+from morning to a last dawn: a dove, a seraph, a wheel of eyes, a throne of six wings, and the glory. It knows sixteen
+attacks and learns more of them with each stage; later on it does two at once. For many it takes on another shape: a
+great eye that judges, a hand that follows you and comes down, a river of light that runs over the floor, a rose window, a sun.
+Shoot it until it flies apart: feathers fall that heal, whoever broke it wears its halo for 18 seconds and is safe from
+it, and then it gathers itself again. The **Spirit** switch in the rules turns it off.
+
+- `layouts/gen-nimbus.js` makes the layout, `src/nimbus.js` draws it (the map is called `nimbus` everywhere in the code).
+- `src/spirit.js` has the rules. All of it is a pure function of the match clock and a short list of what it is doing, so every
+  screen online agrees. `tools/nimbus-test.js` checks that, and that every attack ends, hits and can be got out of the way of.
+- `src/spiritform.js` is its body: up to 65,536 grains, each on a spring to its place in the shape, moved on the graphics
+  card. A slow machine draws fewer. Also its ribbons and the rivers of light. `src/spiritview.js` says what it does with them.
 
 ## Host it on GitHub Pages
 

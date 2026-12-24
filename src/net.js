@@ -315,7 +315,8 @@
   // 12: the aim (src/aim.js): commands carry where the sights were at the click.
   // 13: the room and its rules (kills, guns, machines), which a guest plays by too.
   // 15: ladders, and the launcher that locks on, which a guest works out for itself.
-  const LOBBY_VERSION = 16;
+  // 17: Cloudhouse, its springy floor (the steps of a guest bounce there too) and the spirit.
+  const LOBBY_VERSION = 17;
 
   let sbLoading = null;
   function loadSupabase() {
@@ -411,10 +412,10 @@
     'ads', 'bloom', 'punchP', 'punchY', 'shots', 'reload', 'pistolMag', 'blaster', 'blastCool', 'blastTotal', 'walk', 'stride', 'recoil', 'flash', 'lastHit', 'shotAt', 'shotType',
     'lastHitHead', 'fireBuf', 'semiArmed', 'jumpBuf', 'coyote', 'fireHeld', 'jumpHeld', 'dashHeld', 'swapHeld', 'reloadHeld', 'cycleHeld', 'rewarded', 'stun', 'blind', 'muck', 'muckT', 'pv', 'dance', 'danceLen', 'danceMove', 'bone', 'boneLen', 'goo', 'gooLen', 'gooOut', 'hand',
     'active', 'switchAt', 'slot1Held', 'slot2Held', 'slow', 'linkT', 'linkBy', 'linkHits', 'flyT', 'selfFly', 'fx0', 'fy0', 'fx1', 'fy1', 'veh', 'chute', 'chuteT', 'bleedT', 'bleedBy', 'stance', 'stanceDir', 'stanceHeld', 'low', 'stanceN', 'boost', 'storm', 'stormCd', 'tp', 'tpCd', 'jet', 'jetOn', 'air', 'swim', 'wet', 'ep', 'inv', 'lift', 'grip',
-    'ladder', 'ladderYaw', 'ladderTop', 'ladderCd', 'mantle', 'mantleDir', 'mtx0', 'mty0', 'mtz0', 'mtx1', 'mty1', 'mtz1'];
+    'ladder', 'ladderYaw', 'ladderTop', 'ladderCd', 'mantle', 'mantleDir', 'mtx0', 'mty0', 'mtz0', 'mtx1', 'mty1', 'mtz1', 'soft', 'softT'];
   // What a guest's replay starts from: a thousandth off in one of these grows into a step you can see (a dash
   // goes 860 a second, a throw further), so they travel with two digits more.
-  const P_FINE = new Set(['dashT', 'dashCd', 'dashX', 'dashY', 'fireBuf', 'jumpBuf', 'coyote', 'stun', 'dance', 'bone', 'goo', 'slow', 'flyT', 'low', 'ads', 'stride', 'cool', 'charge', 'spin', 'reload', 'ladderCd', 'mantle']);
+  const P_FINE = new Set(['dashT', 'dashCd', 'dashX', 'dashY', 'fireBuf', 'jumpBuf', 'coyote', 'stun', 'dance', 'bone', 'goo', 'slow', 'flyT', 'low', 'ads', 'stride', 'cool', 'charge', 'spin', 'reload', 'ladderCd', 'mantle', 'softT']);
   const r3 = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 1000) / 1000 : v);
   const r5 = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 100000) / 100000 : v);
   const P_ROUND = P_KEYS.map((k) => (P_FINE.has(k) ? r5 : r3));
@@ -434,7 +435,7 @@
     const tt = game.turntable;
     return { t: 'st', ack: acks, time: r3(game.time), over: game.over, winner: game.winner, players, shots, items, props,
       tt: [r5(tt.angle), r5(tt.from), r5(tt.to), tt.state, Number.isFinite(tt.t) ? r3(tt.t) : -1, tt.turns],
-      hz: game.hazardsPack ? game.hazardsPack() : null, veh: game.vehPack ? game.vehPack() : null, ld: game.leaderPack ? game.leaderPack() : null, pets: game.petPack ? game.petPack() : null, goos: game.gooPack ? game.gooPack() : null, tps: game.tpPack ? game.tpPack() : null };
+      hz: game.hazardsPack ? game.hazardsPack() : null, veh: game.vehPack ? game.vehPack() : null, ld: game.leaderPack ? game.leaderPack() : null, pets: game.petPack ? game.petPack() : null, goos: game.gooPack ? game.gooPack() : null, sp: game.spiritPack ? game.spiritPack() : null, tps: game.tpPack ? game.tpPack() : null };
   }
 
   // v as it looks once it has travelled as JSON (Infinity as null, nothing left undefined), as a copy of its own.
@@ -529,6 +530,7 @@
     if (s.ld && game.leaderUnpack) game.leaderUnpack(s.ld);
     if (s.pets && game.petUnpack) game.petUnpack(s.pets);
     if (s.goos && game.gooUnpack) game.gooUnpack(s.goos);
+    if (s.sp && game.spiritUnpack) game.spiritUnpack(s.sp);
     if (s.tps && game.tpUnpack) game.tpUnpack(s.tps);
   }
 

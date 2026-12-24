@@ -46,6 +46,14 @@
       // The bob on its line.
       { at: [0, -330, 24], to: [0, 140, 330], fov: 72, go: [46, 0, 6], look: [0, 0, 0] },
     ],
+    nimbus: [
+      // The ring on its columns, and the towers behind.
+      { hour: 0.2, at: [-1040, 330, 215], to: [0, 64, 195], fov: 66, go: [60, -50, 10], look: [0, 0, 0] },
+      // From the garden, at dusk.
+      { hour: 1.7, at: [30, 760, 62], to: [-7, 0, 200], fov: 68, go: [-70, -40, 8], look: [0, 0, 0] },
+      // Up to the ring at night.
+      { hour: 3, at: [-925, -75, 62], to: [0, 0, 185], fov: 68, go: [50, 30, 8], look: [0, 0, 0] },
+    ],
   };
   // The two dark maps get more light behind the menu, where nobody has to hide in the shadows.
   RH.PAN_LIGHT = { roundhouse: 1.8, cinema: 1.7 };

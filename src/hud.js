@@ -127,12 +127,12 @@
   const MM_PX = Math.round(MM * MM_DPR);
   const MM_CY = MM * 0.6;                             // where you sit, from the top
   // How much map the window spans (sim units across), per map: big maps show more.
-  const MM_SPAN = { roundhouse: 1180, beach: 1120, base: 3600, cinema: 1250, plumb: 1300 };
+  const MM_SPAN = { roundhouse: 1180, beach: 1120, base: 3600, cinema: 1250, plumb: 1300, nimbus: 1300 };
   const spanOf = (arena) => MM_SPAN[arena.theme] || Math.max(900, Math.min(arena.w, arena.h) * 0.75);
   // The sensing ring, as a share of the span.
   const MM_SENSE = 0.4;
   const INK = '#0c0a09';
-  const GROUND = { roundhouse: '#1d1a17', beach: '#3b3327', base: '#1e211a', cinema: '#1c1818', plumb: '#1b1a21' };
+  const GROUND = { roundhouse: '#1d1a17', beach: '#3b3327', base: '#1e211a', cinema: '#1c1818', plumb: '#1b1a21', nimbus: '#232a3c' };
   const FLOOR = { brickfloor: '#2b2521', concrete: '#292825', asphalt: '#222325', house: '#31291f', veranda: '#3a2f22', deck: '#3a2f22',
     carpet: '#3a2024', stagewood: '#3b2d20', terrazzo: '#302d29', lino: '#27282a', boards: '#33291f', tile: '#2b302f' };
 
@@ -249,6 +249,12 @@
       g.fillStyle = '#070606';
       g.beginPath(); g.arc(0, 0, arena.turntable.radius, 0, RH.TAU); g.fill();
       g.strokeStyle = '#c9971f'; g.lineWidth = Math.max(2 * px, 7); g.stroke();
+    }
+    // Cloudhouse: the springs, and the ring over the middle.
+    if (arena.sky && arena.theme === 'nimbus') {
+      g.strokeStyle = '#f0c052'; g.lineWidth = 2 * px;
+      for (const w of arena.sky.wells) { g.beginPath(); g.arc(w.x, w.y, w.r, 0, RH.TAU); g.fillStyle = 'rgba(240,192,82,.35)'; g.fill(); g.stroke(); }
+      g.strokeStyle = 'rgba(240,192,82,.4)'; g.beginPath(); g.arc(0, 0, arena.sky.ring.r, 0, RH.TAU); g.stroke();
     }
     // The yard's edge.
     g.strokeStyle = 'rgba(201,151,31,.55)'; g.lineWidth = 2 * px;
@@ -488,7 +494,7 @@
             }
             // by is -1 when nobody scores: the death cost a point and no name goes with it.
             const scorer = e.by >= 0 && names[e.by] ? names[e.by] : '';
-            if (e.id === pane.id) this.banner(pane, hazard ? (RH.TIDE_NAMES && RH.TIDE_NAMES[e.weapon] ? RH.TIDE_NAMES[e.weapon] : RH.GRAVITY_NAMES && RH.GRAVITY_NAMES[e.weapon] ? RH.GRAVITY_NAMES[e.weapon] : RH.LEADER_NAMES && RH.LEADER_NAMES[e.weapon] ? 'The Leader' : 'The roundhouse') : e.self ? 'Own goal' : 'Down', hazard ? (scorer ? `${weapon} · point to ${scorer}` : `${weapon} · lost a point`) : e.self ? (scorer ? 'Point to ' + scorer : 'Lost a point') : `${scorer} · ${weapon}`, 2.4);
+            if (e.id === pane.id) this.banner(pane, hazard ? (RH.TIDE_NAMES && RH.TIDE_NAMES[e.weapon] ? RH.TIDE_NAMES[e.weapon] : RH.GRAVITY_NAMES && RH.GRAVITY_NAMES[e.weapon] ? RH.GRAVITY_NAMES[e.weapon] : RH.SPIRIT_NAMES && RH.SPIRIT_NAMES[e.weapon] ? 'The spirit' : RH.LEADER_NAMES && RH.LEADER_NAMES[e.weapon] ? 'The Leader' : 'The roundhouse') : e.self ? 'Own goal' : 'Down', hazard ? (scorer ? `${weapon} · point to ${scorer}` : `${weapon} · lost a point`) : e.self ? (scorer ? 'Point to ' + scorer : 'Lost a point') : `${scorer} · ${weapon}`, 2.4);
             else if (e.by === pane.id) this.banner(pane, e.self ? 'Free point' : 'Kill', e.head ? 'Headshot' : weapon, 1.4);
           } else if (e.type === 'pickup' && e.id === pane.id) {
             const mine = game.players[pane.id], inHand = mine.weapon && mine.weapon.type === e.item;

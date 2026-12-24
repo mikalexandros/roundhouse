@@ -1,8 +1,8 @@
 // node tools/tp-test.js  ->  checks /tp (src/tp.js): set, go back, gravity, the turntable, the wire, the bots.
 'use strict';
-for (const f of ['geom', 'skeleton', 'arena', 'rarity', 'places', 'rotation', 'fits', 'sim', 'aim', 'hazards', 'vehicles', 'nav', 'bot', 'vehbot', 'leader', 'leadermoves', 'tide', 'gravity', 'smile', 'groene', 'drums', 'drek', 'storm', 'tp', 'net']) require(`../src/${f}.js`);
+for (const f of ['geom', 'skeleton', 'arena', 'rarity', 'places', 'rotation', 'fits', 'sim', 'aim', 'hazards', 'vehicles', 'nav', 'bot', 'vehbot', 'leader', 'leadermoves', 'tide', 'gravity', 'smile', 'groene', 'drums', 'drek', 'storm', 'tp', 'sky', 'spirit', 'net']) require(`../src/${f}.js`);
 const RH = globalThis.RH, DT = 1 / 60, maps = {};
-for (const m of ['roundhouse', 'beach', 'base', 'cinema', 'plumb']) maps[m] = RH.buildArena(require(`../layouts/${m}.json`));
+for (const m of ['roundhouse', 'beach', 'base', 'cinema', 'plumb', 'nimbus']) maps[m] = RH.buildArena(require(`../layouts/${m}.json`));
 let n = 0, bad = 0;
 const ok = (yes, what) => { n++; if (!yes) { bad++; console.log('FAILED', what); } };
 const near = (a, b, e) => Math.abs(a - b) <= (e === undefined ? 1 : e);
@@ -22,11 +22,13 @@ for (const m in maps) {
   S.forEach((a, i) => {
     const b = S[(i + 1) % S.length];
     p.tp = 3; p.tpCd = 0;
-    put(g, p, a.x, a.y, !!a.up); p.aim = p.input.aim = 1.1; p.pitch = p.input.pitch = 0.2;
+    put(g, p, a.x, a.y, !!a.up); if (g.arena.sky) p.z = g.floorUnder(a.x, a.y, 100); // some spawns lie on the terraces
+    p.aim = p.input.aim = 1.1; p.pitch = p.input.pitch = 0.2;
     press(g, p);
     const at = { x: p.x, y: p.y, z: p.z };
     ok(!!g.tpOf(0) && p.tp === 3, `${m} ${i}: not put down`);
-    put(g, p, b.x, b.y, !!b.up); p.input.aim = -2;
+    put(g, p, b.x, b.y, !!b.up); if (g.arena.sky) p.z = g.floorUnder(b.x, b.y, 100);
+    p.input.aim = -2;
     run(g, 0.6);
     const ep = p.ep | 0;
     press(g, p);

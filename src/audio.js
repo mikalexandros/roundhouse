@@ -4,7 +4,7 @@
   'use strict';
 
   // Sounds a player makes with their own body or gun, heard dead centre by that player.
-  const OWN = new Set(['shot', 'step', 'rung', 'stance', 'jump', 'land', 'reload', 'dash', 'switch', 'dry', 'charge', 'empty', 'knolready', 'knolhit', 'pickup', 'splash', 'stroke', 'gulp', 'drowning', 'flip']);
+  const OWN = new Set(['shot', 'step', 'rung', 'stance', 'jump', 'land', 'reload', 'dash', 'switch', 'dry', 'charge', 'empty', 'knolready', 'knolhit', 'pickup', 'splash', 'stroke', 'gulp', 'drowning', 'flip', 'soft', 'spring']);
   // Worth a line-of-sight check: heard through a wall, these go dull.
   // ---- distance audio: one curve for every world sound ----
   // ref = distance (units, 40 = 1 m) where a sound is at -6 dB, max = where it is gone.
@@ -14,7 +14,7 @@
     loud: { ref: 1600, max: 12000 },   // explosions, launcher, Knol blast, tank gun: gone at 300 m
     huge: { ref: 3200, max: 24000 },   // jets, the Leader: carries over the whole base
   };
-  const QUIET = new Set(['step', 'rung', 'stance', 'jump', 'land', 'dash', 'reload', 'switch', 'dry', 'empty', 'pickup', 'charge', 'knolready', 'knolhit', 'clink', 'link', 'bleed', 'hop', 'creak', 'bonk', 'hit', 'death', 'kaahtick', 'kaahdrop', 'smilegrowl', 'splash', 'stroke', 'gulp', 'drowning', 'splish']);
+  const QUIET = new Set(['soft', 'spring', 'step', 'rung', 'stance', 'jump', 'land', 'dash', 'reload', 'switch', 'dry', 'empty', 'pickup', 'charge', 'knolready', 'knolhit', 'clink', 'link', 'bleed', 'hop', 'creak', 'bonk', 'hit', 'death', 'kaahtick', 'kaahdrop', 'smilegrowl', 'splash', 'stroke', 'gulp', 'drowning', 'splish']);
   const LOUD = new Set(['looseland', 'looseoff', 'explosion', 'flashbang', 'slate', 'cartcrash', 'vent', 'break', 'screencrack', 'surgewarn', 'surge']);
   const HUGE = new Set(['ferryhorn', 'breach', 'ferryland', 'tidestage', 'gravstage', 'gravwarn', 'gravslam', 'gravlean', 'gravturn']);
   const LOUDGUN = new Set(['launcher', 'drek', 'knol', 'rifle', 'shotgun', 'revolver']);
@@ -730,6 +730,9 @@
           this.hiss((own ? 0.04 : 0.06) * v, 0.1, 4200, 'bandpass', pan, 4, 0.04);
         }
         else if (ev.type === 'jump') { this.wet = 0; this.hiss((own ? 0.05 : 0.1) * v, 0.08, 1100, 'bandpass', pan, 1); this.tone((own ? 0.04 : 0.07) * v, 0.05, 120, 70, 'sine', pan); }
+        else if (ev.type === 'soft') { // down into cloud, and it gives back
+          const k = Math.min(1, (ev.v || 200) / 420); this.hiss((0.1 + 0.22 * k) * v, 0.16 + 0.12 * k, 520, 'lowpass', pan); this.tone((0.05 + 0.12 * k) * v, 0.2, 95, 190, 'sine', pan, 0.04);
+        } else if (ev.type === 'spring') { this.hiss(0.4 * v, 0.7, 900, 'bandpass', pan, 0.7); this.tone(0.16 * v, 0.5, 220, 660, 'sine', pan); this.tone(0.1 * v, 0.7, 440, 990, 'triangle', pan, 0.05); }
         else if (ev.type === 'land') {
           // Heavier the further the drop.
           const k = RH.clamp(((ev.v || 200) - 100) / 380, 0.25, 1) * (own ? 0.8 : 1.3);

@@ -12,7 +12,7 @@
 //   away: how far a walk from each spawn, in the order of arena.spawns, in tens
 'use strict';
 const fs = require('fs'), path = require('path');
-for (const f of ['geom', 'skeleton', 'arena', 'rarity', 'rotation', 'fits', 'sim', 'aim', 'hazards', 'vehicles', 'nav', 'leader', 'tide', 'gravity', 'smile', 'groene', 'drums', 'drek', 'storm', 'tp']) require(`../src/${f}.js`);
+for (const f of ['geom', 'skeleton', 'arena', 'rarity', 'rotation', 'fits', 'sim', 'aim', 'hazards', 'vehicles', 'nav', 'leader', 'tide', 'gravity', 'smile', 'groene', 'drums', 'drek', 'storm', 'tp', 'sky', 'spirit']) require(`../src/${f}.js`);
 const RH = globalThis.RH;
 
 // How many places a side gets (on each plate, for Plumb), how far apart, how far sight counts, and what to stay clear of.
@@ -21,6 +21,7 @@ const MAPS = {
   beach: { want: [11], gap: 225, far: 1300 },
   cinema: { want: [17], gap: 270, far: 1600, no: (x, y) => Math.abs(x) < 150 && y < 560 }, // the ferry comes through there
   plumb: { want: [11, 6], gap: 235, far: 1500 },
+  nimbus: { want: [18], gap: 290, far: 2050, no: (x, y) => RH.hypot(x, y) < 410 },          // under the spirit's own place
   base: { want: [22], gap: 780, far: 3600, no: (x, y) => RH.hypot(x, y) < 700 },          // the Leader's square
 };
 const OUT = path.join(__dirname, '..', 'src', 'places.js');

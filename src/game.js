@@ -6,6 +6,7 @@
   // Each entry: version, a short title, then a few very short lines. Newest first.
   // One fact a line, about ten words at most, no filler. The full rules are in CLAUDE.md.
   RH.CHANGELOG = [
+    ['7.0', 'New map: Cloudhouse', ['Clouds bounce: jump as you land to go higher', 'Gold rings on the floor launch you to the islands', 'New boss: a spirit of light, five stages, 16 attacks', 'Shoot it apart: feathers heal, its halo protects you', 'The spirit on/off is with the rules', 'New: arrows to scroll through the maps']],
     ['6.9', '/tp', ['New: /tp (epic), press T to set a spot', 'Press T again to go back to it', 'Three trips, no gun slot needed', 'Plumb: it remembers your gravity', 'Phone: /tp button, gamepad: d-pad down']],
     ['6.8', 'Ladders and start screen', ['New: start screen, loading pictures and close buttons', 'Solo: set the kills, guns, drums and vehicles', 'New: ladders on the Army base, walk into one to climb', 'Missile launcher: click to aim, click to launch, locks on, reloads faster', 'Yaraskyeet: throw the Leader without waiting or using ammo', 'Goo and its lumps stick to walls and edges', 'Kill feed: one blast is one line']],
     ['6.7', 'Minigun', ['New: minigun (rare), 20 rounds a second', 'Hold fire or aim to wind it up', 'You walk slower while it spins', 'Two makes: Turntable and Calliope', 'More rare loot on the Army base']],
@@ -148,7 +149,7 @@
     // Threats: the Leader on the Army base, the yard's traps on the Roundhouse, the night ferry in the
     // Cinema and gravity itself on Plumb, each on or off.
     // Solo and for a room you host; a guest plays with whatever the host picked.
-    const threats = { leader: store.get('leader', 'on') !== 'off', hazards: store.get('hazards', 'on') !== 'off', tide: store.get('tide', 'on') !== 'off', gravity: store.get('gravity', 'on') !== 'off' };
+    const threats = { leader: store.get('leader', 'on') !== 'off', hazards: store.get('hazards', 'on') !== 'off', tide: store.get('tide', 'on') !== 'off', gravity: store.get('gravity', 'on') !== 'off', spirit: store.get('spirit', 'on') !== 'off' };
     // Online: bots the host has seated in the room's open seats (they sit after the people).
     let roomBots = 0;
     let game, bots, mode = 'attract', screen = 'menu', overAt = 0, names = ['', ''], botsHeld = false, touchSig = '';
@@ -196,8 +197,8 @@
       mySeat = next === 'guest' ? RH.clamp(cfg.seat | 0, 1, count - 1) : 0;
       // Online the room's rules hold, solo the ones on the start screen (testing: none).
       const rules = online() ? cfg.rules || {} : mode === '1p' && !sandbox ? ownRules(count) : {};
-      const live = mode === 'attract' ? { leader: false, hazards: false, tide: false, gravity: false } : mode === 'guest' ? { leader: rules.leader !== 'off', hazards: rules.hazards !== 'off', tide: rules.tide !== 'off', gravity: rules.gravity !== 'off' } : threats;
-      game = new RH.Game(arena, { seed, toWin: mode === 'attract' ? 99 : rules.len ? killsFor(rules.len, rules.seats) : RH.toWinFor(count), count, sandbox: sandbox && mode === '1p', chars: cfg.chars, guns: rules.guns, drums: rules.drums, machines: rules.machines, leader: live.leader, hazards: live.hazards, tide: live.tide, gravity: live.gravity,
+      const live = mode === 'attract' ? { leader: false, hazards: false, tide: false, gravity: false, spirit: false } : mode === 'guest' ? { leader: rules.leader !== 'off', hazards: rules.hazards !== 'off', tide: rules.tide !== 'off', gravity: rules.gravity !== 'off', spirit: rules.spirit !== 'off' } : threats;
+      game = new RH.Game(arena, { seed, toWin: mode === 'attract' ? 99 : rules.len ? killsFor(rules.len, rules.seats) : RH.toWinFor(count), count, sandbox: sandbox && mode === '1p', chars: cfg.chars, guns: rules.guns, drums: rules.drums, machines: rules.machines, leader: live.leader, hazards: live.hazards, tide: live.tide, gravity: live.gravity, spirit: live.spirit,
         // What the last match had is less likely to be in this one.
         before: worn });
       sandboxTag.hidden = !(sandbox && mode === '1p');
@@ -701,6 +702,11 @@
         return { kind: 'gravity', stages: G.STAGES, start: G.STARTS[0], stage: G.stage(t), heat: G.heat(t),
           act: !!(s.warn || s.lean || s.slam || s.split), shake: !!s.slam };
       }
+      if (game.spiritOn && game.spiritOn()) {
+        // Cloudhouse: a wave per shape of the spirit; the thin line under them is how much light it has left.
+        const R = RH.spirit, S = game.spirit, t = game.time, here = !!S && S.stage > 0 && t >= S.gone;
+        return { kind: 'spirit', stages: R.STAGES, start: R.STARTS[0], stage: R.stage(t), heat: R.heat(t), act: here && S.acts.length > 0, shake: false, life: here ? RH.clamp(S.hp / R.TOUGH[S.stage], 0, 1) : 0 };
+      }
       return null;
     }
     function waveBar(dt) {
@@ -726,6 +732,7 @@
         });
       }
       waveEl.classList.add('on');
+      if (src.life !== undefined && wave.life !== src.life) { wave.life = src.life; waveEl.style.setProperty('--life', src.life.toFixed(3)); }
       // Sit under the score, as wide as it (but never narrower than reads well).
       // Measuring makes the browser lay the page out again, so only when something changed, and now and then.
       const look = `${shown}|${screen}|${window.innerWidth}|${window.innerHeight}`;
@@ -786,7 +793,7 @@
     // step was. The host runs each guest's fighter on exactly those commands, so both come to the same place; a
     // snapshot names the newest command it holds, and the guest replays the ones after it on top. The other
     // fighters are drawn a moment in the past, between two snapshots.
-    const OWN = new Set(['jump', 'land', 'step', 'dash', 'stance', 'splash', 'stroke', 'rung']);
+    const OWN = new Set(['jump', 'land', 'step', 'dash', 'stance', 'splash', 'stroke', 'rung', 'soft', 'spring']);
     const INTERP = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'walk', 'low'];
     // remote.by[seat]: the commands of the guest in that seat (host only, see newRemote).
     const remote = { by: {} };
@@ -1187,6 +1194,7 @@
       }
       if (game.tideLoot) game.tideLoot();
       if (game.plumb) game.gravSync();
+      if (game.spiritAdvance) game.spiritAdvance(dt);
       if (!game.netPose) {
         if (game.vehAdvance) game.vehAdvance(dt);
         if (game.petAdvance) game.petAdvance(dt);
@@ -1547,7 +1555,7 @@
     // Building a map holds the page up for a while, so a loading screen for that map goes up
     // first; its animations run off the main thread and keep moving through the build.
     // then(): runs once the new map is in place.
-    const MAP_LABEL = { roundhouse: 'Roundhouse', beach: 'Beach house', base: 'Army base', cinema: 'Cinema', plumb: 'Plumb' };
+    const MAP_LABEL = { roundhouse: 'Roundhouse', beach: 'Beach house', base: 'Army base', cinema: 'Cinema', plumb: 'Plumb', nimbus: 'Cloudhouse' };
     let loadTurn = 0, loadShown = 0, waiting = null;
     const loadEl = $('load');
     // The bar on the loading screen, put straight to f (no slide back from a full bar).
@@ -1748,7 +1756,8 @@
       if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
         const all = Array.from($('solomaps').children), i = all.indexOf(document.activeElement);
         const from = i < 0 ? all.findIndex((b) => b.getAttribute('aria-pressed') === 'true') : i;
-        all[(from + (e.code === 'ArrowRight' ? 1 : -1) + all.length) % all.length].focus();
+        const to = all[RH.clamp(from + (e.code === 'ArrowRight' ? 1 : -1), 0, all.length - 1)];
+        if (!e.defaultPrevented) { to.focus({ preventScroll: true }); mapBar($('solomaps')).show(to, true); }
         e.preventDefault();
         return true;
       }
@@ -1821,6 +1830,7 @@
       { k: 'machines', map: 'base', label: 'Vehicles', list: () => [['all', 'All'], ['ground', 'No jets'], ['none', 'None']] },
       { k: 'tide', map: 'cinema', label: 'Night ferry', icon: 'i-ferry', list: () => ONOFF },
       { k: 'gravity', map: 'plumb', label: 'Gravity', icon: 'i-plumb', list: () => ONOFF },
+      { k: 'spirit', map: 'nimbus', label: 'The spirit', icon: 'i-nimbus', list: () => ONOFF },
     ];
     // Half, the usual, or twice the kills for this many players.
     function killsFor(len, n) { const usual = RH.toWinFor(RH.clamp(Number(n) || 2, 2, 4)); return len === 'short' ? Math.ceil(usual / 2) : len === 'long' ? usual * 2 : usual; }
@@ -1894,6 +1904,44 @@
       b.addEventListener('click', () => { if (m !== now) pick(m); });
       return b;
     });
+    // They stand in a row that slides: an arrow at each end, gone when there is nothing further that way. Swiping works too,
+    // and so do the arrow keys (they walk along the pictures, Enter picks one).
+    const mapBars = new Map();
+    function mapBar(row) {
+      let bar = mapBars.get(row);
+      if (bar) return bar;
+      const go = (d) => { const one = row.firstChild ? row.firstChild.offsetWidth + 4 : row.clientWidth; row.scrollTo({ left: row.scrollLeft + d * Math.max(one, row.clientWidth - 2 * one), behavior: 'smooth' }); };
+      const arrow = (d) => {
+        const b = make('button', 'mapgo ' + (d < 0 ? 'back' : 'on')); b.append(icon('i-chevron')); b.setAttribute('aria-label', d < 0 ? 'Earlier maps' : 'More maps');
+        b.addEventListener('click', () => go(d)); row.parentNode.append(b); return b;
+      };
+      const back = arrow(-1), on = arrow(1);
+      bar = { map: '', wide: 0,
+        look() {
+          const l = row.scrollLeft, end = row.scrollWidth - row.clientWidth;
+          for (const [b, gone] of [[back, l < 4], [on, l > end - 4]]) if (b.classList.contains('gone') !== gone) { b.classList.toggle('gone', gone); b.tabIndex = gone ? -1 : 0; }
+        },
+        // The picked one in sight, without sliding when it is there already.
+        show(e, glide) { if (!e || !row.clientWidth) return; const x = e.offsetLeft - row.offsetLeft, l = row.scrollLeft, w = row.clientWidth; const to = x < l ? x : x + e.offsetWidth > l + w ? x + e.offsetWidth - w : l; if (Math.abs(to - l) > 1) row.scrollTo({ left: to, behavior: glide ? 'smooth' : 'instant' }); },
+      };
+      row.addEventListener('scroll', () => bar.look(), { passive: true });
+      row.addEventListener('keydown', (e) => {
+        const d = e.code === 'ArrowLeft' ? -1 : e.code === 'ArrowRight' ? 1 : 0, all = [...row.children], i = all.indexOf(document.activeElement);
+        if (!d || i < 0) return;
+        const to = all[RH.clamp(i + d, 0, all.length - 1)]; e.preventDefault(); to.focus({ preventScroll: true }); bar.show(to, true);
+      });
+      // It was hidden, or the window changed: look again.
+      new ResizeObserver(() => { if (row.clientWidth !== bar.wide) { bar.wide = row.clientWidth; bar.show(row.querySelector('[aria-pressed="true"]')); } bar.look(); }).observe(row);
+      mapBars.set(row, bar);
+      return bar;
+    }
+    function fillMaps(row, now, pick) {
+      const bar = mapBar(row), at = row.scrollLeft;
+      row.replaceChildren(...(pick ? mapThumbs(now, pick) : []));
+      row.scrollLeft = at;
+      if (bar.map !== now) { bar.map = now; bar.show(row.querySelector('[aria-pressed="true"]')); }
+      bar.look();
+    }
     // One rule as a line: its name and its choices (for a guest only the one that holds).
     function ruleRow(o, q) {
       const seg = make('div', 'seg'), name = make('span', '', o.label);
@@ -1916,13 +1964,13 @@
       const q = { solo: true, host: true, map: mapName, rules: ownRules(1 + botCount) };
       const at = focusKey();
       const rules = RULES.filter((o) => o.k !== 'seats' && (!o.map || o.map === q.map) && (!o.when || o.when(q)));
-      $('solomaps').replaceChildren(...mapThumbs(q.map, (m) => setMap(m)));
+      fillMaps($('solomaps'), q.map, (m) => setMap(m));
       // (How good the bots are goes with how many.)
       const first = ['bots', 'skill'], place = (o) => (first.indexOf(o.k) + 1 || 9);
       $('solorules').replaceChildren(...rules.filter((o) => !o.map).sort((a, b) => place(a) - place(b)).map((o) => ruleRow(o, q)));
       $('solomaprules').replaceChildren(...rules.filter((o) => o.map).map((o) => ruleRow(o, q)));
       const back = at && document.querySelector(`#menu [data-key="${at}"]`);
-      if (back) back.focus();
+      if (back) back.focus({ preventScroll: true });
     }
     renderSolo();
 
@@ -1942,8 +1990,8 @@
       // The map, and the others to pick from.
       $('hero').dataset.shot = q.map;
       $('roommap').textContent = MAP_LABEL[q.map];
-      $('thumbs').hidden = !q.host;
-      $('thumbs').replaceChildren(...(q.host ? mapThumbs(q.map, (m) => { if (room) { room.map = m; roomChanged(); } }) : []));
+      $('thumbs').parentNode.hidden = !q.host;
+      fillMaps($('thumbs'), q.map, q.host ? (m) => { if (room) { room.map = m; roomChanged(); } } : null);
       // The rules: what every map has beside the players, what only this one has under its picture.
       const row = (o) => ruleRow(o, q);
       const rules = RULES.filter((o) => !o.solo && (!o.map || o.map === q.map) && (!o.when || o.when(q)));
@@ -1980,7 +2028,7 @@
       $('room').textContent = q.code;
       startLabel();
       const back = at && document.querySelector(`#roomview [data-key="${at}"]`);
-      if (back) back.focus(); else if (at) $('startnow').focus();
+      if (back) back.focus({ preventScroll: true }); else if (at) $('startnow').focus();
     }
     // The Start button, or for a guest what everybody waits for.
     function startLabel() {

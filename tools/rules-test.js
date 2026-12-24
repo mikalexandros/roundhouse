@@ -2,7 +2,7 @@
 'use strict';
 globalThis.RH = {};
 for (const f of require('fs').readFileSync(__dirname + '/loot-test.js', 'utf8').match(/for \(const f of \[([^\]]+)\]/)[1].match(/\w+/g)) require(`../src/${f}.js`);
-const RH = globalThis.RH, DT = 1 / 60, MAPS = process.argv.length > 2 ? process.argv.slice(2) : ['roundhouse', 'beach', 'cinema', 'plumb', 'base'];
+const RH = globalThis.RH, DT = 1 / 60, MAPS = process.argv.length > 2 ? process.argv.slice(2) : ['roundhouse', 'beach', 'cinema', 'plumb', 'nimbus', 'base'];
 let n = 0, bad = 0;
 const ok = (yes, what) => { n++; if (!yes) { bad++; console.log('  FAIL ' + what); } };
 const rank = (it) => RH.rarityOf(it).rank;

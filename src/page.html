@@ -145,6 +145,8 @@ body { color: var(--paper); font: 500 15px/1.25 var(--body); user-select: none; 
 /* The cinema's sea: cold green water over ship's steel. */
 #wave.tide { --hot: #9fc4b8; --hot2: #3f7a78; --glow: rgba(96,150,146,.55); }
 /* Plumb: the bar is the colour of the way down. */
+#wave.spirit { --hot: #ffd872; --hot2: #d8931f; --glow: rgba(255,200,90,.55); }
+#wave.spirit::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: calc(var(--life, 0) * 100%); height: 2px; background: #fff3cf; box-shadow: 0 0 8px rgba(255, 210, 110, .9); transform: translateX(-50%); transition: width .15s; }
 #wave.gravity { --hot: #6fe3de; --hot2: #1f9aa0; --glow: rgba(70,200,205,.5); }
 #wave.gravity.up { --hot: #e0608e; --hot2: #a32a5c; --glow: rgba(210,60,120,.5); }
 #wave .wn { position: relative; flex: 0 0 auto; min-width: 30px; display: grid; place-items: center; padding: 0 7px 0 6px; background: var(--hot2); color: var(--ink); font: 900 15px/1 var(--display); letter-spacing: .04em; clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%); transition: background-color .4s; }
@@ -198,11 +200,13 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px 
 #menu header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .solo { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 12px 32px; margin-top: auto; padding-top: 24px; animation: rise .55s .12s var(--ease) both; }
 .solo .mapcol, .solo .sidecol { display: contents; }
-#solomaps, #solomaprules { grid-column: 1; }
+#solobar, #solomaprules { grid-column: 1; }
 #solorules, .solo .netgo { grid-column: 2; }
-#solomaps, #solorules { grid-row: 2; }
+#solobar, #solorules { grid-row: 2; }
 #solomaprules, .solo .netgo { grid-row: 3; }
-.solo .thumbs, .solo .rules, .solo .netgo { margin-top: 0; }
+.solo .mapbar, .solo .rules, .solo .netgo { margin-top: 0; }
+.solo .mapbar { display: flex; }
+.solo .thumbs { flex: 1; min-width: 0; }
 .solo .thumbs .thumb { display: flex; flex-direction: column; }
 .solo .thumbs .thumb i { flex: 1; height: auto; min-height: 44px; }
 .solo .rules { display: flex; flex-direction: column; }
@@ -384,7 +388,20 @@ html.touchui .panel .x { width: 52px; height: 52px; }
 .mapcol, .sidecol { min-width: 0; display: flex; flex-direction: column; }
 #hero { display: flex; flex-direction: column; justify-content: flex-end; aspect-ratio: 16 / 9; padding: 18px 22px; border-top: 4px solid var(--signal); text-shadow: 0 1px 10px rgba(0, 0, 0, .8); box-shadow: inset 0 -130px 90px -40px rgba(8, 7, 6, .88); }
 #hero h2 { font: 900 clamp(38px, 4.6vw, 62px)/.86 var(--display); text-transform: uppercase; }
-.thumbs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 4px; }
+.mapbar { position: relative; margin-top: 4px; }
+.thumbs { --per: 5; display: flex; gap: 4px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.thumbs::-webkit-scrollbar { display: none; }
+.thumbs .thumb { flex: 0 0 calc((100% - (var(--per) - 1) * 4px) / var(--per)); scroll-snap-align: start; }
+/* An arrow at each end, only where there is more that way. */
+.mapgo { position: absolute; z-index: 2; top: 0; bottom: 0; width: 46px; display: flex; align-items: center; color: var(--paper); transition: opacity .2s, visibility .2s; }
+.mapgo.on { right: 0; justify-content: flex-end; padding-right: 7px; background: linear-gradient(90deg, rgba(8, 7, 6, 0), rgba(8, 7, 6, .82) 62%); }
+.mapgo.back { left: 0; justify-content: flex-start; padding-left: 7px; background: linear-gradient(270deg, rgba(8, 7, 6, 0), rgba(8, 7, 6, .82) 62%); }
+.mapgo svg { width: 22px; height: 22px; transition: transform .16s, color .16s; }
+.mapgo.back svg { transform: scaleX(-1); }
+.mapgo:hover svg, .mapgo:focus-visible svg { color: var(--amber); transform: translateX(3px); }
+.mapgo.back:hover svg, .mapgo.back:focus-visible svg { transform: translateX(-3px) scaleX(-1); }
+.mapgo:focus-visible { outline-offset: -2px; }
+.mapgo.gone { opacity: 0; visibility: hidden; pointer-events: none; }
 .thumbs .thumb { position: relative; min-width: 0; padding: 0 0 8px; background: rgba(238, 232, 218, .05); text-align: center; color: rgba(238, 232, 218, .7); transition: color .15s, background .15s; }
 .thumbs .thumb i { display: block; height: 58px; opacity: .72; transition: opacity .15s; }
 .thumbs .thumb span { display: block; margin-top: 8px; padding: 0 2px; font: 700 13px/1 var(--ui); letter-spacing: .05em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -528,12 +545,12 @@ html.touchui .pick input[type=range] { min-height: 44px; }
   .lobby .netgo { flex-direction: column; }
   #menu .shade { background: rgba(8, 7, 6, .74); }
   .solo { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  #solomaps, #solomaprules, #solorules, .solo .netgo { grid-column: 1; grid-row: auto; }
+  #solobar, #solomaprules, #solorules, .solo .netgo { grid-column: 1; grid-row: auto; }
   .solo .thumbs .thumb i { min-height: 88px; }
   .solo .maprules .seg, .solo .maprules .seg:first-child { flex: none; }
   #menu .bar { justify-content: space-between; gap: 0 8px; }
   #menu .bar button { font-size: 12px; letter-spacing: .06em; }
-  .solo .thumbs { grid-template-columns: repeat(3, 1fr); }
+  .thumbs { --per: 3; }
   .room { grid-template-columns: 64px 1fr auto auto; gap: 12px; }
   .room time { display: none; }
   .thumbs .thumb span { font-size: 11px; letter-spacing: 0; }
@@ -619,6 +636,8 @@ html.touchui .pick input[type=range] { min-height: 44px; }
   <!-- The Leader: the statue's bust, peaked cap and epaulettes. -->
   <symbol id="i-leader" viewBox="0 0 24 24"><path fill="currentColor" d="M5.5 7.6c0-1.4 2.9-2.9 6.5-2.9s6.5 1.5 6.5 2.9l-1.4.8H6.9z"/><path fill="currentColor" d="M8.2 9.3h7.6c0 2.6-1.7 4.6-3.8 4.6S8.2 11.9 8.2 9.3z"/><path fill="currentColor" d="M3 21c.3-3.4 2.6-5.6 6.1-6.2L12 17l2.9-2.2c3.5.6 5.8 2.8 6.1 6.2z"/><rect x="4.6" y="16.4" width="3.2" height="1.6" fill="#0b0a09"/><rect x="16.2" y="16.4" width="3.2" height="1.6" fill="#0b0a09"/></symbol>
   <!-- The night ferry, nose down in the water. -->
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square" d="M8.5 4.5 16 12l-7.5 7.5"/></symbol>
+  <symbol id="i-nimbus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M7 5.2c0-1.3 2.2-2.2 5-2.2s5 .9 5 2.2-2.2 2.2-5 2.2-5-.9-5-2.2z"/><path fill="currentColor" d="M12 9.4c1 0 1.7.8 1.7 1.8 2.400-1.900 5.600-2.200 8.300-1.200-1.300 1-2 1.800-2.500 3-.7 1.800-2.300 3-4.300 3.300L13.500 21h-3l-1.700-4.700c-2-.3-3.600-1.500-4.300-3.300C4 11.800 3.300 11 2 10c2.700-1 5.900-.7 8.300 1.200 0-1 .7-1.800 1.700-1.800z"/></symbol>
   <symbol id="i-plumb" viewBox="0 0 24 24"><path fill="currentColor" d="M4 2.6h16v2.2H4zM11.3 4.8h1.4v5h-1.4zM9 9.8h6v2.2l1.6 2.4L12 21.8l-4.6-7.4L9 12z"/></symbol>
   <symbol id="i-ferry" viewBox="0 0 24 24"><path fill="currentColor" d="M13.2 2.6l3.4.9-.7 2.7-3.4-.9z"/><path fill="currentColor" d="M8.3 5.6l10.2 2.7-1 3.8L7.3 9.4z"/><path fill="currentColor" d="M2.3 9.3l18.9 5-2.5 3.6c-1.3-1.1-3.4-1-4.7.2-1.4 1.2-3.3 1.2-4.6.1-1.2-1-2.7-1.2-4-.6C3.7 15.5 2.7 12.6 2.3 9.3z"/><g fill="#0b0a09"><circle cx="10.3" cy="8.5" r=".8"/><circle cx="13" cy="9.2" r=".8"/><circle cx="15.7" cy="9.9" r=".8"/></g><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M2 21.2c1.7-1.5 3.3-1.5 5 0s3.3 1.5 5 0 3.3-1.5 5 0 3.3 1.5 5 0"/></symbol>
   <!-- The yard's traps: a swinging crane hook on its chain. -->
@@ -644,7 +663,7 @@ html.touchui .pick input[type=range] { min-height: 44px; }
   <div class="solo">
     <p id="notice" role="status" hidden></p>
     <div class="mapcol">
-      <div id="solomaps" class="thumbs" role="group" aria-label="Map"></div>
+      <div id="solobar" class="mapbar"><div id="solomaps" class="thumbs" role="group" aria-label="Map"></div></div>
       <div id="solomaprules" class="rules maprules"></div>
     </div>
     <div class="sidecol">
@@ -748,6 +767,16 @@ html.touchui .pick input[type=range] { min-height: 44px; }
           <dt>Drop</dt><dd>The bob tightens on its line, then everything in the air slams down. Be on the ground when it lets go</dd>
         </dl>
       </section>
+      <section class="span">
+        <h3 class="k2">Cloudhouse · the spirit in the clouds</h3>
+        <dl>
+          <dt>Bounce</dt><dd>Clouds give way and throw you back. Jump as you land to go higher, crouch to stay down</dd>
+          <dt>Springs</dt><dd>A gold ring on the floor launches you to the islands. You can also climb the loose steps by the columns</dd>
+          <dt>Spirit</dt><dd>Shoot it until it flies apart. Feathers heal, and its halo keeps you safe for 18 seconds</dd>
+          <dt>The hand</dt><dd>It follows you, stops, then comes down. Run on when it stops, or turn round</dd>
+          <dt>Dawn</dt><dd>When the sky goes dark, get something between you and the light</dd>
+        </dl>
+      </section>
     </div>
   </div>
 </div>
@@ -802,7 +831,7 @@ html.touchui .pick input[type=range] { min-height: 44px; }
     <div id="roomview" hidden>
       <div class="mapcol">
         <div id="hero"><h2 id="roommap"></h2></div>
-        <div id="thumbs" class="thumbs" role="group" aria-label="Map"></div>
+        <div class="mapbar"><div id="thumbs" class="thumbs" role="group" aria-label="Map"></div></div>
         <div id="maprules" class="rules maprules"></div>
       </div>
       <div class="sidecol">
