@@ -2346,6 +2346,8 @@ for (int i = 0; i < 16; i++) {
       dress(THREE, U, skin);
     }
     const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMap: L.env, envMapIntensity: 0.4 });
+    // Your own arms are seen from close by and end at the shoulder: look into a cuff or a sleeve and there is cloth, in shadow.
+    if (still) mat.side = THREE.DoubleSide;
     mat.userData.U = U;
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U);
@@ -2357,9 +2359,9 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vFin.y > 1.5 ? 0.0 : vFin.y;')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = bumpRH(-vViewPosition, normal, hRH, faceDirection);')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vFin.w;')
-        .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= 0.3 + 0.7 * seenRH; reflectedLight.indirectSpecular *= seenRH * seenRH; reflectedLight.directSpecular *= seenRH;');
+        .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= 0.3 + 0.7 * seenRH; reflectedLight.indirectSpecular *= seenRH * seenRH; reflectedLight.directSpecular *= seenRH;' + (still ? ' if (!gl_FrontFacing) { reflectedLight.directDiffuse *= 0.2; reflectedLight.indirectDiffuse *= 0.35; reflectedLight.directSpecular *= 0.0; reflectedLight.indirectSpecular *= 0.0; }' : ''));
     };
-    mat.customProgramCacheKey = () => (still ? 'rhsleeve1' : 'rhbody2') + (skin ? 'skin' : '');
+    mat.customProgramCacheKey = () => (still ? 'rhsleeve2' : 'rhbody2') + (skin ? 'skin' : '');
     return mat;
   }
 

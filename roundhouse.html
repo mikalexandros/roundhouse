@@ -35789,6 +35789,9 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
       ]);
       add(new THREE.TubeGeometry(pipe, 40, 0.016, 16), chrome, 0, 0, 0);
       add(new THREE.TorusGeometry(0.019, 0.006, 10, 24), iron, -0.27, 0.075, s * 0.062, 0, Math.PI / 2, -0.6);
+      // Its mouth is black inside, not a way through the wall of the pipe.
+      const end = pipe.getPoint(0.97), soot = add(new THREE.CircleGeometry(0.0162, 20), L.plain(0x070707, 1, 0), end.x, end.y, end.z);
+      soot.lookAt(end.clone().add(pipe.getTangent(0.97)));
     }
 
     // Bolts where the stroke is fixed to the frame, both sides.
@@ -45817,6 +45820,8 @@ for (int i = 0; i < 16; i++) {
       dress(THREE, U, skin);
     }
     const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMap: L.env, envMapIntensity: 0.4 });
+    // Your own arms are seen from close by and end at the shoulder: look into a cuff or a sleeve and there is cloth, in shadow.
+    if (still) mat.side = THREE.DoubleSide;
     mat.userData.U = U;
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U);
@@ -45828,9 +45833,9 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vFin.y > 1.5 ? 0.0 : vFin.y;')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = bumpRH(-vViewPosition, normal, hRH, faceDirection);')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vFin.w;')
-        .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= 0.3 + 0.7 * seenRH; reflectedLight.indirectSpecular *= seenRH * seenRH; reflectedLight.directSpecular *= seenRH;');
+        .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= 0.3 + 0.7 * seenRH; reflectedLight.indirectSpecular *= seenRH * seenRH; reflectedLight.directSpecular *= seenRH;' + (still ? ' if (!gl_FrontFacing) { reflectedLight.directDiffuse *= 0.2; reflectedLight.indirectDiffuse *= 0.35; reflectedLight.directSpecular *= 0.0; reflectedLight.indirectSpecular *= 0.0; }' : ''));
     };
-    mat.customProgramCacheKey = () => (still ? 'rhsleeve1' : 'rhbody2') + (skin ? 'skin' : '');
+    mat.customProgramCacheKey = () => (still ? 'rhsleeve2' : 'rhbody2') + (skin ? 'skin' : '');
     return mat;
   }
 
@@ -53396,11 +53401,12 @@ void main() {
     mini:     { roll: -0.24, pitch: 0.14, hx: -0.17, hy: -0.24, hz: -0.1, slide: 0.84 },
     launcher: { roll: 0.2, pitch: -0.18, hx: -0.3, hy: -0.06, hz: 0.04, slide: 2 },
   };
-  // Aimed: how far out the gun is held, and the near clip that hides the stock lying along the sight line.
+  // Aimed: how far out the gun is held. Nothing is ever clipped away: the whole gun, stock and all, stays in view
+  // under the sight line (a cut stock shows its hollow inside).
   const ADS = {
-    pistol: { z: -0.5, near: 0 }, smg: { z: -0.56, near: 0.38 }, ar: { z: -0.56, near: 0.36 }, revolver: { z: -0.5, near: 0 }, burst: { z: -0.33, near: 0 }, crossbow: { z: -0.56, near: 0.34 }, shotgun: { z: -0.54, near: 0.31 }, rifle: { z: -0.54, near: 0.3 },
-    launcher: { z: -0.64, near: 0.56 }, mini: { z: -0.56, near: 0 }, drek: { z: -0.64, near: 0.56 }, ray: { z: -0.6, near: 0 }, knol: { z: -0.56, near: 0 },
-    stay: { z: -0.5, near: 0 }, bottle: { z: -0.48, near: 0 }, boogie: { z: -0.48, near: 0 }, yeet: { z: -0.6, near: 0 }, bone: { z: -0.56, near: 0 }, groen: { z: -0.6, near: 0 }, meeuw: { z: -0.6, near: 0 },
+    pistol: -0.5, smg: -0.56, ar: -0.56, revolver: -0.5, burst: -0.33, crossbow: -0.56, shotgun: -0.54, rifle: -0.54,
+    launcher: -0.64, mini: -0.56, drek: -0.64, ray: -0.6, knol: -0.56,
+    stay: -0.5, bottle: -0.48, boogie: -0.48, yeet: -0.6, bone: -0.56, groen: -0.6, meeuw: -0.6,
   };
   // Swimming: the free hand's way through your own view, an eighth of a stroke apart (right, up, back from the
   // eye, metres): in ahead, out long, down and past, then round the left side to the front again.
@@ -54878,7 +54884,7 @@ void main() {
       const small = vt === 'pistol' || vt === 'revolver' || vt === 'stay' || vt === 'bottle' || vt === 'boogie';
       const hipX = small ? 0.14 : 0.17, hipY = small ? -0.15 : -0.165, hipZ = small ? -0.52 : -0.5;
       // The sight line runs through the middle of the screen for every gun.
-      const adsY = -gun.sight, adsZ = ADS[vt].z;
+      const adsY = -gun.sight, adsZ = ADS[vt];
       const dash = eye.dash * (1 - a), dF = eye.dashF || 0, dS = eye.dashS || 0;
       // Dash: forward pulls the gun in and down, back pushes it out, sideways it trails and leans the other way.
       const dkx = -0.034 * dS * dash, dky = -0.024 * dash, dkz = (dF > 0 ? 0.04 : 0.022) * dF * dash;
@@ -54906,8 +54912,6 @@ void main() {
       }
       if (eye.brassDue) { eye.brassDue = 0; if (p.alive && BRASS[vt]) this.ejectBrass(eye, vt, gun, a); }
       this.stepBrass(eye, dt);
-      // Aimed with the stock clipped away, the arms sink a little so the clip never cuts through a sleeve in view; hands follow the reload.
-      gun.limbs.position.y = ADS[vt].near ? -a * 0.075 : 0;
       gun.support.position.set(an[6], an[7], an[8]);
       gun.main.position.set(an[9], an[10], an[11]);
       this.swimHand(eye, gun, sPh, a);
@@ -54935,8 +54939,6 @@ void main() {
       }
       eye.ads = a;
       eye.vmCam.fov = 54 - a * (vt === 'rifle' ? 6 : 4);
-      const a4 = a * a * a * a;
-      eye.vmCam.near = 0.02 + Math.max(0, ADS[vt].near - 0.02) * a4;
 
       // Rifle: the eye meets the scope, a blink, then the overlay and the real zoom.
       const wasScoped = eye.scoped;
@@ -67737,6 +67739,9 @@ void main() {
   const PART = 9000, BIG = 15000;
   // More than this still waiting to leave: the line is full, and one more snapshot would only wait behind the rest.
   const BACKLOG = 4000;
+  // ms a room may take to open, or a connection to come up, before we say so instead of waiting for ever.
+  const PATIENCE = 20000;
+  const NO_BROKER = 'Could not reach the matchmaking server.', NO_WAY = 'Could not connect to that room. Try again, or open the room on the other side.';
   class Link {
     constructor() {
       this.peer = null; this.rel = null; this.fast = null; this.raw = null; this.rawAt = -1e9; this.role = '';
@@ -67747,21 +67752,35 @@ void main() {
 
     host(onCode) {
       this.role = 'host';
-      return loadPeer().then(() => this._host(onCode, 0));
+      setTimeout(() => { if (!this.code) this.close(NO_BROKER); }, PATIENCE);
+      return loadPeer().then(() => { if (!this.closed) this._host(onCode, 0); });
+    }
+
+    // The broker only introduces browsers to each other. When the line to it drops, the ones already joined play on,
+    // and it is called again, each time after a longer wait, so that a room still open can be found.
+    _again(peer) {
+      if (this.closed || peer !== this.peer || this.againT) return;
+      const n = (this.calls = (this.calls || 0) + 1);
+      this.againT = setTimeout(() => {
+        this.againT = 0;
+        if (!this.closed && peer === this.peer && peer.disconnected !== false && !peer.destroyed) { try { peer.reconnect(); } catch (err) { /* gone */ } }
+      }, Math.min(15000, 250 * 2 ** (n - 1)));
     }
 
     _host(onCode, tries) {
       const code = newCode();
       const peer = this.peer = new window.Peer(PREFIX + code);
-      peer.on('open', () => { this.code = code; onCode(code); });
+      // (Said again each time the broker is back: the room itself opens once.)
+      peer.on('open', () => { this.calls = 0; if (this.code || this.closed) return; this.code = code; onCode(code); });
       peer.on('connection', (c) => this._incoming(c));
       peer.on('error', (e) => {
+        if (this.closed) return;
+        // A broker hiccup must not end a match that is already running between the browsers, nor close a room.
+        if (this.code) return;
         if (e.type === 'unavailable-id' && tries < 4) { peer.destroy(); this._host(onCode, tries + 1); return; }
-        // A broker hiccup must not end a match that is already running between the browsers.
-        if (this.guests.some((g) => g.open)) return;
         this._fail(e);
       });
-      peer.on('disconnected', () => { if (!this.closed) { try { peer.reconnect(); } catch (err) { /* gone */ } } });
+      peer.on('disconnected', () => { if (this.code) this._again(peer); });
     }
 
     // A guest's channel arrives (two per guest, told apart by label and by the guest's peer id).
@@ -67792,14 +67811,18 @@ void main() {
     join(code) {
       this.role = 'guest';
       code = String(code || '').toUpperCase().replace(/[^A-Z]/g, '');
+      setTimeout(() => { if (!this.open) this.close(NO_WAY); }, PATIENCE);
       return loadPeer().then(() => {
+        if (this.closed) return;
         const peer = this.peer = new window.Peer();
         peer.on('open', () => {
+          if (this.rel || this.closed) return;
           this.rel = peer.connect(PREFIX + code, { label: 'rel', reliable: true, serialization: 'json' });
           this.fast = peer.connect(PREFIX + code, { label: 'fast', reliable: false, serialization: 'json' });
           this._wire(this.rel, null); this._wire(this.fast, null);
         });
-        peer.on('error', (e) => this._fail(e));
+        // Once both channels stand, whatever goes wrong with the broker is no concern of the match.
+        peer.on('error', (e) => { if (!this.open) this._fail(e); });
       });
     }
 
@@ -67826,11 +67849,11 @@ void main() {
         }
       });
       c.on('data', (m) => this._take(m, g));
-      c.on('close', () => { c.up = false; if (g) this._drop(g, 'The other player left.'); else this.close('The host left.'); });
+      c.on('close', () => { c.up = false; if (g) this._drop(g, 'The other player left.'); else this.close(this.open ? 'The host left.' : NO_WAY); });
       c.on('error', (e) => {
         // A message PeerJS would not take is lost; the connection itself is fine.
         if (e && (e.type === 'message-too-big' || e.type === 'not-open-yet')) return;
-        if (g) this._drop(g, 'The connection broke.'); else this.close('The connection broke.');
+        if (g) this._drop(g, 'The connection broke.'); else this.close(this.open ? 'The connection broke.' : NO_WAY);
       });
     }
 
@@ -67931,7 +67954,7 @@ void main() {
 
     _fail(e) {
       const why = e && e.type === 'peer-unavailable' ? 'No game with that code. Check it and try again.'
-        : e && (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error') ? 'Could not reach the matchmaking server.'
+        : e && (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error') ? NO_BROKER
           : e && e.type === 'browser-incompatible' ? 'This browser cannot play online.'
             : 'Online play failed' + (e && e.type ? ` (${e.type}).` : '.');
       this.close(why);
@@ -69325,6 +69348,7 @@ html.touchui .pane .slots div b { top: 9px; }
   // Each entry: version, a short title, then a few very short lines. Newest first.
   // One fact a line, about ten words at most, no filler. The full rules are in CLAUDE.md.
   RH.CHANGELOG = [
+    ['7.0.2', 'Whole guns, steadier online', ['Fix: guns looked cut open and hollow when you aimed', 'Fix: online moves and shots seconds late after a hitch', 'Fix: online match ended when the room server dropped', 'Fix: slow computers thrown out while the map loaded', 'Fix: joining a room could wait forever', 'Fix: guests froze when a new gun came up']],
     ['7.0.1', 'Smoother game', ['Fix: the picture froze after a dash', 'Fix: freeze when you picked up a gun for the first time', 'Fix: stutter while bots looked for a way', 'Fix: Cloudhouse spawns that threw you aside', 'Fix: Yaraskyeet throws from a roof start at the roof', 'Fix: mouse stuck after a quick Esc and Resume', 'Fix: bots stuck at doors in the flooded Cinema']],
     ['7.0', 'New map: Cloudhouse', ['Clouds bounce: jump as you land to go higher', 'Gold rings on the floor launch you to the islands', 'New boss: a spirit of light, five stages, 19 attacks', 'Its heart opens as it attacks: shoot it for double damage', 'Shoot it apart: feathers heal, its halo protects you', 'Four boss levels, or turn it off in the rules', 'New: arrows to scroll through the maps']],
     ['6.11', 'Skin maker', ['New: Skins button on the start screen', 'Start blank or from the four fighters', 'Colours, patterns, stickers, text, pictures and paint', 'Wear your skin, or give it to bots', 'Online: others see your skin']],
@@ -69568,7 +69592,7 @@ html.touchui .pane .slots div b { top: 9px; }
       $('net').hidden = next !== 'net';
       closeSheets();
       // (A guest does not know what the host's match will hand out.)
-      if (view.showcase && next === 'play') view.prepare(game.guest ? null : game.rotation.arsenal);
+      if (view.showcase && next === 'play') view.prepare(game.guest ? guest.guns : game.rotation.arsenal);
       view.showcase = next === 'menu' || next === 'net';
       // Online the match cannot stop: the pause card is only a way out.
       $('pausetitle').textContent = online() ? 'Still playing' : 'Paused';
@@ -70272,8 +70296,18 @@ html.touchui .pane .slots div b { top: 9px; }
         RH.unpackButtons(r.bits | taps, inp);
         if (p.veh >= 0) RH.NET_BUTTONS.forEach((k, i) => { if (taps & (1 << i) && VEH_HELD[k]) p[VEH_HELD[k]] = false; });
       }
-      // Far more than any connection should owe: give up on the oldest.
-      if (r.buf.size > 400) { const upto = Math.max(...r.buf.keys()) - 60; dropCommands(r, (c) => c.s > upto); }
+      // More than it may ever catch up (the line or this page stood still for long): left waiting, everything that guest
+      // does from now on would come that much too late. The oldest goes, and it is up to date again.
+      if (r.buf.size > 6) {
+        const may = r.credit + r.reserve;
+        let owed = 0;
+        for (const c of r.buf.values()) owed += c.dt;
+        if (owed > may + 0.1) {
+          let over = owed - may, upto = 0;
+          for (const c of Array.from(r.buf.values()).sort((a, b) => a.s - b.s)) { if (over <= 0) break; over -= c.dt; upto = c.s; }
+          dropCommands(r, (c) => c.s > upto);
+        }
+      }
       return true;
     }
 
@@ -70591,6 +70625,8 @@ html.touchui .pane .slots div b { top: 9px; }
             if (link !== l) { newGame('attract'); return; }
             room = null;
             newGame('guest', { names: (Array.isArray(m.names) ? m.names : []).map(cleanName), seat: m.seat | 0, match: m.g, chars: Array.isArray(m.chars) ? m.chars.slice(0, 4) : null, skins: Array.isArray(m.skins) ? m.skins.slice(0, 4) : null, rules: readRules(m.rules) });
+            // What the host dealt this match, to have those guns ready before it begins.
+            guest.guns = Array.isArray(m.guns) ? m.guns.filter((t) => typeof t === 'string').slice(0, 30) : null;
             show('play');
             lock();
           });
@@ -70614,8 +70650,9 @@ html.touchui .pane .slots div b { top: 9px; }
       }
     }
 
-    // ms after a start in which the other end may be silent: a slow page can take many seconds to build the map.
-    const GRACE = 20000;
+    // ms after a start in which the other end may be silent: a slow page can take half a minute to build a big map. (Who
+    // closes the page or loses the line in the meantime is noticed all the same: the browser reports it.)
+    const GRACE = 60000;
 
     // Host: one snapshot for every guest, each sent as the change from the newest one that guest has.
     function hostSnapshot() {
@@ -70761,7 +70798,7 @@ html.touchui .pane .slots div b { top: 9px; }
       for (const g of link.guests) {
         if (!g.open) continue;
         g.grace = performance.now() + GRACE;
-        link.send({ t: 'start', v: RH.NET_VERSION, g: matchNo, map: mapName, names: hostSeats.map((s) => s.name), seat: g.seat, chars: game.chars, skins, rules: startRules }, true, g.seat);
+        link.send({ t: 'start', v: RH.NET_VERSION, g: matchNo, map: mapName, names: hostSeats.map((s) => s.name), seat: g.seat, chars: game.chars, skins, rules: startRules, guns: game.rotation.arsenal }, true, g.seat);
       }
       show('play');
     }
@@ -70787,6 +70824,16 @@ html.touchui .pane .slots div b { top: 9px; }
       w.onmessage = () => { if (online() && performance.now() - drawnAt > 120) tick(performance.now(), false); };
     } catch (e) { /* no workers: the host simply holds while hidden */ }
 
+    // Something in one step of the match went wrong. Told once; the match goes on with the next step, and online the
+    // others keep hearing from it: stopping here would leave everybody standing still for good.
+    const slips = new Set();
+    function slip(e) {
+      const key = String((e && e.stack) || e).split('\n').slice(0, 2).join(' ');
+      if (slips.has(key) || slips.size > 50) return;
+      slips.add(key);
+      console.error(e);
+    }
+
     function tick(now, draw) {
       frameNo++;
       // Sim time follows real time exactly, cut into steps no longer than STEP; a long stall
@@ -70798,7 +70845,7 @@ html.touchui .pane .slots div b { top: 9px; }
       const running = (screen !== 'pause' && !(screen === 'play' && sideways())) || online();
       const events = [];
       if (mode === 'guest') {
-        guestFrame(now, Math.min(1, elapsed));
+        try { guestFrame(now, Math.min(1, elapsed)); } catch (e) { slip(e); }
         events.push(...guest.events);
         guest.events.length = 0;
       } else if (running && real > 0) {
@@ -70813,8 +70860,10 @@ html.touchui .pane .slots div b { top: 9px; }
           if (screen === 'play') humanInput(0, dt);
           else if (mode === 'host') quietInput(game.players[0].input);
           if (screen !== 'play') mouse.presses = 0; // menu clicks are not pulls of the trigger
-          if (!botsHeld) for (const b of bots) if (b) b.update(dt);
-          game.step(dt);
+          try {
+            if (!botsHeld) for (const b of bots) if (b) b.update(dt);
+            game.step(dt);
+          } catch (e) { slip(e); }
           tapped.clear();
           touch.endStep();
           mouse.tapped = false;

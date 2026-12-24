@@ -44,6 +44,9 @@
   const PART = 9000, BIG = 15000;
   // More than this still waiting to leave: the line is full, and one more snapshot would only wait behind the rest.
   const BACKLOG = 4000;
+  // ms a room may take to open, or a connection to come up, before we say so instead of waiting for ever.
+  const PATIENCE = 20000;
+  const NO_BROKER = 'Could not reach the matchmaking server.', NO_WAY = 'Could not connect to that room. Try again, or open the room on the other side.';
   class Link {
     constructor() {
       this.peer = null; this.rel = null; this.fast = null; this.raw = null; this.rawAt = -1e9; this.role = '';
@@ -54,21 +57,35 @@
 
     host(onCode) {
       this.role = 'host';
-      return loadPeer().then(() => this._host(onCode, 0));
+      setTimeout(() => { if (!this.code) this.close(NO_BROKER); }, PATIENCE);
+      return loadPeer().then(() => { if (!this.closed) this._host(onCode, 0); });
+    }
+
+    // The broker only introduces browsers to each other. When the line to it drops, the ones already joined play on,
+    // and it is called again, each time after a longer wait, so that a room still open can be found.
+    _again(peer) {
+      if (this.closed || peer !== this.peer || this.againT) return;
+      const n = (this.calls = (this.calls || 0) + 1);
+      this.againT = setTimeout(() => {
+        this.againT = 0;
+        if (!this.closed && peer === this.peer && peer.disconnected !== false && !peer.destroyed) { try { peer.reconnect(); } catch (err) { /* gone */ } }
+      }, Math.min(15000, 250 * 2 ** (n - 1)));
     }
 
     _host(onCode, tries) {
       const code = newCode();
       const peer = this.peer = new window.Peer(PREFIX + code);
-      peer.on('open', () => { this.code = code; onCode(code); });
+      // (Said again each time the broker is back: the room itself opens once.)
+      peer.on('open', () => { this.calls = 0; if (this.code || this.closed) return; this.code = code; onCode(code); });
       peer.on('connection', (c) => this._incoming(c));
       peer.on('error', (e) => {
+        if (this.closed) return;
+        // A broker hiccup must not end a match that is already running between the browsers, nor close a room.
+        if (this.code) return;
         if (e.type === 'unavailable-id' && tries < 4) { peer.destroy(); this._host(onCode, tries + 1); return; }
-        // A broker hiccup must not end a match that is already running between the browsers.
-        if (this.guests.some((g) => g.open)) return;
         this._fail(e);
       });
-      peer.on('disconnected', () => { if (!this.closed) { try { peer.reconnect(); } catch (err) { /* gone */ } } });
+      peer.on('disconnected', () => { if (this.code) this._again(peer); });
     }
 
     // A guest's channel arrives (two per guest, told apart by label and by the guest's peer id).
@@ -99,14 +116,18 @@
     join(code) {
       this.role = 'guest';
       code = String(code || '').toUpperCase().replace(/[^A-Z]/g, '');
+      setTimeout(() => { if (!this.open) this.close(NO_WAY); }, PATIENCE);
       return loadPeer().then(() => {
+        if (this.closed) return;
         const peer = this.peer = new window.Peer();
         peer.on('open', () => {
+          if (this.rel || this.closed) return;
           this.rel = peer.connect(PREFIX + code, { label: 'rel', reliable: true, serialization: 'json' });
           this.fast = peer.connect(PREFIX + code, { label: 'fast', reliable: false, serialization: 'json' });
           this._wire(this.rel, null); this._wire(this.fast, null);
         });
-        peer.on('error', (e) => this._fail(e));
+        // Once both channels stand, whatever goes wrong with the broker is no concern of the match.
+        peer.on('error', (e) => { if (!this.open) this._fail(e); });
       });
     }
 
@@ -133,11 +154,11 @@
         }
       });
       c.on('data', (m) => this._take(m, g));
-      c.on('close', () => { c.up = false; if (g) this._drop(g, 'The other player left.'); else this.close('The host left.'); });
+      c.on('close', () => { c.up = false; if (g) this._drop(g, 'The other player left.'); else this.close(this.open ? 'The host left.' : NO_WAY); });
       c.on('error', (e) => {
         // A message PeerJS would not take is lost; the connection itself is fine.
         if (e && (e.type === 'message-too-big' || e.type === 'not-open-yet')) return;
-        if (g) this._drop(g, 'The connection broke.'); else this.close('The connection broke.');
+        if (g) this._drop(g, 'The connection broke.'); else this.close(this.open ? 'The connection broke.' : NO_WAY);
       });
     }
 
@@ -238,7 +259,7 @@
 
     _fail(e) {
       const why = e && e.type === 'peer-unavailable' ? 'No game with that code. Check it and try again.'
-        : e && (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error') ? 'Could not reach the matchmaking server.'
+        : e && (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error') ? NO_BROKER
           : e && e.type === 'browser-incompatible' ? 'This browser cannot play online.'
             : 'Online play failed' + (e && e.type ? ` (${e.type}).` : '.');
       this.close(why);
