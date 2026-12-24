@@ -1440,6 +1440,21 @@ void main() {
             x = (r() < 0.5 ? -1 : 1) * (60 + r() * 220); y = -412;
           }
           it.x1 = x; it.y1 = y; it.start = it.from + it.fly;
+          list.push(it);
+        }
+        const mesh = new THREE.InstancedMesh(geo[kind], mat, K.n);
+        mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.visible = false;
+        mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        this.root.add(mesh);
+        this.float[kind] = { mesh, list, K, N };
+      }
+      // The way each drifts goes by how high the water stands, and that by the level of the match (src/boss.js).
+      this.drift = () => {
+        const high = T.LEVELS.join();
+        if (high === this.drifted) return;
+        this.drifted = high;
+        for (const kind in this.float) for (const it of this.float[kind].list) {
+          const K = FLOTSAM[kind]; let x = it.x1, y = it.y1;
           for (let j = 0; j < N; j++) {
             it.path[j * 2] = x; it.path[j * 2 + 1] = y;
             const t = it.start + j * STEP, lv = T.level(t), k = fl.at(x, y);
@@ -1451,14 +1466,9 @@ void main() {
             else if (!blocked(nx, y, lv, K.draft)) x = nx;
             else if (!blocked(x, ny, lv, K.draft)) y = ny;
           }
-          list.push(it);
         }
-        const mesh = new THREE.InstancedMesh(geo[kind], mat, K.n);
-        mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.visible = false;
-        mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-        this.root.add(mesh);
-        this.float[kind] = { mesh, list, K, N };
-      }
+      };
+      this.drift();
       this.dummy = new THREE.Object3D();
     }
 
@@ -1984,6 +1994,7 @@ void main() {
 
     // Back to a dry, whole house.
     reset() {
+      if (this.drift) this.drift();
       this.air();
       this.unbend();
       this.crush(false);

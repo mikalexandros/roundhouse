@@ -312,7 +312,7 @@
           break;
         case 'lquakewarn':
           this.eyeFlare = Math.max(this.eyeFlare || 0, 2.2);
-          this.ring(x, z, 420 * M, RH.LEADER_QUAKE.load + RH.LEADER_QUAKE.fly, 'stomp');
+          this.ring(x, z, 420 * M, (RH.LEADER_QUAKE.load + RH.LEADER_QUAKE.fly) / ((game.leader && game.leader.pace) || 1), 'stomp');
           break;
         case 'lquake':
           this.dust(x, 0, z, 120, 22, 3, 4);

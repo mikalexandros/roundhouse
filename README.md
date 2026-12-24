@@ -26,6 +26,8 @@ first number, a feature the second, a fix the third (the list is `RH.CHANGELOG` 
   - **Threat**: the **Leader** (the statue on the Army base), the **Yard** (the Roundhouse's slates, steam, handcars,
     hooks and hungry crates), the **Ferry** (the Cinema) and **Gravity** (Plumb) each have a switch, on the start screen for solo and in the room for a match you host.
     Only the chosen map's own threat shows (the beach house has none). Struck through is off. Guests play with the host's pick.
+  - **Boss level**: Easy, Normal, Hard or Extreme, next to that switch (see [Boss levels](#boss-levels)). Solo and rooms
+    both start at Hard.
   - Online games cannot be paused. If a guest leaves mid-match a bot takes their seat and the game goes on; if the host
     leaves, or everyone but the host does, the others go back to the menu.
   - A death to the building, the Leader or your own blast gives the point to whoever hurt you last in the previous 8 seconds;
@@ -475,6 +477,32 @@ Which way things fall is a pure function of the match clock and the place (`src/
 agrees. `src/plumb.js` draws it: every surface comes from one stone shader. `layouts/gen-plumb.js` makes the layout and
 `tools/plumb-test.js` checks it (reach, spawns, landings and falls). The **Gravity** switch turns the boss off; the
 lifts keep running.
+
+## Boss levels
+
+Every boss keeps its four waves at every level; what is in them changes. The numbers are tables in `src/boss.js`, one row a
+level for each boss.
+
+- **Easy** and **Normal**: the same attacks, told longer before they land, further apart, fewer at a time, with a shorter
+  reach and less damage. The waves also take longer to build up.
+- **Hard**: the boss as it was before there were levels.
+- **Extreme**: the old attacks come faster and in greater number, and every wave adds moves of its own on top.
+
+| Wave | Yard | Leader | Night ferry | Gravity |
+| --- | --- | --- | --- | --- |
+| 1 | Slate march, slates in a ring round you | Tracer fire, shells in a ring round you | Loose cargo, her horn, plaster in a ring | Starfall, stars in a ring |
+| 2 | Ghost train, steam wall | Carpet bombing, firestorm | Falling lamps, live wires | Black star |
+| 3 | Dropped load, crane magnet | Judgement (crossed lines), iron grip | Whirlpool, burning oil | Lightning, crossed threads |
+| 4 | Rush hour, furnace, boilers | Meteors, the plinth breaks | Depth charges, two whirlpools, she breaks up | Eclipse, storm wall, twin stars |
+
+At Extreme the old attacks also leave something new behind (a slate splinters, a missile leaves fire), and whoever stays in
+one place too long gets the next move. It is all marked on the ground and on the minimap before it hits, and a line on the
+screen says what to do about it.
+
+The new moves (`src/extreme.js`) are built from five things: a blast, a ring to jump, a patch that stays, a pull and a
+lane. The host plays them and sends the list; `src/extremeview.js` draws that list with the match clock, so everybody sees
+the same. `node tools/boss-test.js` lets blind wanderers walk every map at every level (each level has to hurt more than
+the one before), tries every move, and checks the warnings and the guest's copy.
 
 ## Host it on GitHub Pages
 

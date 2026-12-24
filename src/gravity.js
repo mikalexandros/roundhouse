@@ -30,11 +30,11 @@
   // The drop: light as a feather, then the slam.
   const DROP = { at: [29, 39.5, 50], warn: 1.8, slam: 0.42, light: 0.13, heavy: 5 };
   // The lean: which way is not told until it starts to tip.
-  const LEAN = { at: [64.5, 75.5, 86.5], warn: 2, hold: 4.4, ground: 78, air: 215 };
+  const LEAN = { at: [64.5, 75.5, 86.5], warn: 2, hold: 4.4, ground: 78, air: 215, sweep: 0 };
   // The turn: down is up between these.
   const TURN = { at: [[102, 116], [129, 143]], warn: 4, back: 3 };
   // The split: one turn of the hand takes this long at first and in the end.
-  const SPLIT = { warn: 4, slow: 42, fast: 27, ramp: 65 };
+  const SPLIT = { warn: 4, slow: 42, fast: 27, ramp: 65, sway: 0 };
   // A lift takes on whoever comes within ON of its middle ring with their feet no higher than STEP, carries them over at
   // PACE and sets them down at SOFT; they have to be OFF past the ring before it will take them again.
   const LIFT = { ON: -4, OFF: 16, STEP: 60, PACE: 460, GAIN: 1500, SOFT: 150, WALL: 14, LET_GO: 70 };
@@ -45,13 +45,27 @@
   const heat = (t) => clamp01((t - STARTS[0]) / (FULL - STARTS[0]));
   const stage = (t) => { let n = 0; while (n < 4 && t >= STARTS[n]) n++; return n; };
 
+  // At another boss level (src/boss.js) the same four stages come with other numbers. The tables are changed in place.
+  let now = '', crush = 1;
+  function use(lv) {
+    if (lv === now) return;
+    const B = RH.BOSS.of('gravity', lv);
+    now = lv; crush = B.slam;
+    PULL.splice(0, 5, ...B.pull);
+    Object.assign(DROP, B.drop); Object.assign(LEAN, B.lean); Object.assign(TURN, B.turn); Object.assign(SPLIT, B.split);
+    memo.fill(null);
+  }
+
   // Where the hand points at time t (radians): the half on that side falls up.
   function hand(t) {
     const e = Math.max(0, t - STARTS[3]), w0 = TAU / SPLIT.slow, w1 = TAU / SPLIT.fast, r = Math.min(e, SPLIT.ramp);
-    return w0 * r + ((w1 - w0) * r * r) / (2 * SPLIT.ramp) + w1 * Math.max(0, e - SPLIT.ramp);
+    const a = w0 * r + ((w1 - w0) * r * r) / (2 * SPLIT.ramp) + w1 * Math.max(0, e - SPLIT.ramp);
+    // At its worst it does not go round evenly: it rushes on, hesitates and comes back a little.
+    return SPLIT.sway ? a + SPLIT.sway * (1 - Math.cos(e * 0.26)) : a;
   }
 
-  const leanDir = (i) => i * 2.39996 + 0.7;
+  // Which way lean i tips at time t: at its worst it swings round while it lasts.
+  const leanDir = (i, t) => { const a = i * 2.39996 + 0.7; return LEAN.sweep && t > LEAN.at[i] ? a + LEAN.sweep * (i % 2 ? -1 : 1) * clamp01((t - LEAN.at[i]) / LEAN.hold) : a; };
 
   // Everything the picture, the sounds and the sums need to know about time t.
   //   stage, g: how hard it pulls; up: all of it falls up; split: null or { a, nx, ny } (up on the side of nx, ny);
@@ -65,7 +79,8 @@
       else if (t >= T && t < T + DROP.slam) { s.g = DROP.heavy; s.slam = true; }
     }
     LEAN.at.forEach((T, i) => {
-      const a = leanDir(i), x = Math.cos(a), y = Math.sin(a);
+      if (t < T - LEAN.warn || t >= T + LEAN.hold) return;
+      const a = leanDir(i, t), x = Math.cos(a), y = Math.sin(a);
       if (t >= T - LEAN.warn && t < T) s.warn = { kind: 'lean', k: 1 - (T - t) / LEAN.warn, x, y };
       else if (t >= T && t < T + LEAN.hold) s.lean = { x, y, k: smooth((t - T) / 0.55) * smooth((T + LEAN.hold - t) / 0.7) };
     });
@@ -124,11 +139,13 @@
       }
       if (w && w.kind === 'split') z = lerp(BOB.low, BOB.mid, smooth(w.k));
       if (s.split) z = BOB.mid;
-      if (w && w.kind === 'drop') z = BOB.low + 70 * smooth(w.k);
-      for (const T of DROP.at) if (t >= T && t < T + 0.9) { const e = t - T; z = e < 0.16 ? lerp(BOB.low + 70, BOB.low - 30, e / 0.16) : lerp(BOB.low - 30, BOB.low, smooth((e - 0.16) / 0.74)); }
+      // (Between the two plates, in the split, it only jerks.)
+      const rest = s.split ? BOB.mid : BOB.low;
+      if (w && w.kind === 'drop') z = rest + 70 * smooth(w.k);
+      for (const T of DROP.at) if (t >= T && t < T + 0.9) { const e = t - T; z = e < 0.16 ? lerp(rest + 70, rest - 30, e / 0.16) : lerp(rest - 30, rest, smooth((e - 0.16) / 0.74)); }
       if (w && w.kind === 'lean') { const k = smooth(w.k) * 34; x = w.x * k; y = w.y * k; }
       if (s.lean) { const k = 34 + 28 * s.lean.k; x = s.lean.x * k; y = s.lean.y * k; }
-      LEAN.at.forEach((T, i) => { const e = t - T - LEAN.hold; if (e >= 0 && e < 3) { const k = 34 * Math.cos(e * 3.4) * Math.pow(1 - e / 3, 1.5); x = Math.cos(leanDir(i)) * k; y = Math.sin(leanDir(i)) * k; } });
+      LEAN.at.forEach((T, i) => { const e = t - T - LEAN.hold; if (e >= 0 && e < 3) { const k = 34 * Math.cos(e * 3.4) * Math.pow(1 - e / 3, 1.5); x = Math.cos(leanDir(i, t)) * k; y = Math.sin(leanDir(i, t)) * k; } });
     }
     return { x, y, z };
   }
@@ -138,7 +155,9 @@
   // worked out once, in fixed little steps of the clock, so it comes out the same whoever asks and whenever.
   const SCAN = 0.1, FALL = 700 * 0.55;
   function turns(plates, i, t) {
-    const all = plates._turns || (plates._turns = []);
+    // (Kept with the map, which outlives a match: only good for the level it was worked out at.)
+    if (!plates._turns || plates._turns.lv !== now) plates._turns = Object.assign([], { lv: now });
+    const all = plates._turns;
     const h = all[i] || (all[i] = { n: 0, up: 0, list: [] }), o = plates.loose[i];
     const at = (T) => upAt(plates, state(T, false), o.x, o.y);
     while (h.n * SCAN < t + SCAN) {
@@ -168,7 +187,7 @@
     const e = smooth((z - BOB.low) / (BOB.high - BOB.low));
     return 0.42 + 0.58 * (split ? 1 : side > 0 ? e : 1 - e);
   }
-  RH.gravity = { LIFT, STARTS, STAGES, FULL, NAMES, DROP, LEAN, TURN, SPLIT, BOB, heat, stage, state, upAt, hand, bob, looseAt, turns, bobPoint };
+  RH.gravity = { use, LIFT, STARTS, STAGES, FULL, NAMES, DROP, LEAN, TURN, SPLIT, BOB, heat, stage, state, upAt, hand, bob, looseAt, turns, bobPoint };
   // Not for a place where the floor comes and goes: a dog at heel cannot follow you on to a ceiling.
   RH.PLUMB_BAN = ['smile'];
 
@@ -394,7 +413,7 @@
       p.landV = 0;
       if (!p.alive || p.flyT > 0) continue;
       // Caught in the air by the slam: the higher, the harder.
-      if (slammed && v > 520) this.hazardHit(p, Math.round(RH.clamp((v - 380) / 21, 10, 45)), 'slam', 0, 1, 0, 0);
+      if (slammed && v > 520) this.hazardHit(p, Math.round(RH.clamp((v - 380) / 21, 10, 45) * crush), 'slam', 0, 1, 0, 0);
       if (!p.alive) continue;
       const deep = p.inv ? p.z - C : -p.z;
       if (deep < LOST) continue;

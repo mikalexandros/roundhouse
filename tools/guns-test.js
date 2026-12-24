@@ -1,7 +1,7 @@
 // node tools/guns-test.js: the revolver, the burst rifle, the crossbow and the minigun (src/sim.js), checked on the rules alone.
 'use strict';
 globalThis.RH = {};
-for (const f of ['geom', 'skeleton', 'arena', 'rarity', 'places', 'rotation', 'fits', 'sim', 'aim', 'hazards', 'vehicles', 'nav', 'bot', 'vehbot', 'leader', 'leadermoves', 'tide', 'gravity', 'smile', 'groene', 'drums', 'drek', 'storm', 'net']) require(`../src/${f}.js`);
+for (const f of ['geom', 'skeleton', 'arena', 'rarity', 'places', 'rotation', 'fits', 'sim', 'aim', 'boss', 'hazards', 'vehicles', 'nav', 'bot', 'vehbot', 'leader', 'leadermoves', 'tide', 'gravity', 'extreme', 'smile', 'groene', 'drums', 'drek', 'storm', 'net']) require(`../src/${f}.js`);
 const RH = globalThis.RH, DT = 1 / 60, W = RH.WEAPONS;
 let n = 0, bad = 0;
 const ok = (yes, what) => { n++; if (!yes) { bad++; console.log('  FAIL ' + what); } };

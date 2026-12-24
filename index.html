@@ -147,6 +147,9 @@ body { color: var(--paper); font: 500 15px/1.25 var(--body); user-select: none; 
 /* Plumb: the bar is the colour of the way down. */
 #wave.gravity { --hot: #6fe3de; --hot2: #1f9aa0; --glow: rgba(70,200,205,.5); }
 #wave.gravity.up { --hot: #e0608e; --hot2: #a32a5c; --glow: rgba(210,60,120,.5); }
+/* The boss at Extreme: hazard stripes round it. */
+#wave.extreme { height: 20px; }
+#wave.extreme::before { content: ''; position: absolute; inset: -4px; z-index: -1; background: repeating-linear-gradient(135deg, #ffb43a 0 7px, #14110f 7px 14px); clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 6px 100%); }
 #wave .wn { position: relative; flex: 0 0 auto; min-width: 30px; display: grid; place-items: center; padding: 0 7px 0 6px; background: var(--hot2); color: var(--ink); font: 900 15px/1 var(--display); letter-spacing: .04em; clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%); transition: background-color .4s; }
 #wave .wn.idle { background: rgba(14,13,12,.82); color: var(--dim); box-shadow: inset 0 0 0 1px rgba(238,232,218,.16); }
 #wave .wt { position: relative; flex: 1 1 auto; display: flex; gap: 3px; padding: 3px; background: var(--iron); clip-path: polygon(6px 0, 100% 0, 100% 100%, 0 100%); overflow: hidden; }
@@ -208,6 +211,7 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px 
 .solo .rules { display: flex; flex-direction: column; }
 .solo .rules .seg, .solo .maprules .seg:first-child { flex: 1; border-top: 1px solid var(--faint); }
 .solo .maprules .seg, .solo .maprules .seg:first-child { flex: 0 0 50%; } /* the first one stays put from map to map */
+.solo .maprules:has(.seg:nth-child(3)) .seg { flex-basis: 33.33%; }
 .solo .seg > span { color: rgba(238, 232, 218, .78); text-shadow: 0 1px 6px rgba(0, 0, 0, .8); }
 /* Every name starts on the left line (its icon comes after it), every last choice ends on the right one. */
 .solo .seg > span svg { order: 1; }
@@ -2858,7 +2862,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { W, H, PLAYER_R, CELL, KINDS, buildArena: build, roofsOf, roofTop, ceilingAt, deckObstacles, onDeck, pitPush, makeRect, makeCircle, eachSide, eachCopy });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.126)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.125)</script>
 <script>
 // The rarity ladder: one table that says how special every item is. Everything else reads it: how often a thing turns up
 // (src/rotation.js), how long it takes to turn up (RH.RESPAWN), what may lie on a roof, and the one colour
@@ -2926,7 +2930,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { MADE, MADE_KEY, baseMake, RARITY: TIERS, RARITY_BY: BY, ITEM_RARITY: ITEMS, ITEM_COLOR, rarityOf, kindOf, noSlot, RARITY_DRAWN: DRAWN, RARITY_RESPAWN: RESPAWN });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.132)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.131)</script>
 <script>
 // Written by tools/survey.js: where loot may lie on each map, and what every place is like. Do not edit by hand.
 (function (RH) {
@@ -3026,7 +3030,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   for (const m in LIST) RH.PLACES[m] = LIST[m].map(([x, y, z, up, solo, view, risk, away]) => ({ x, y, z, up, solo, view, risk, away: away.map((v) => v * 10) }));
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.139)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.138)</script>
 <script>
 // The loot rotation: which guns turn up in a match, where they lie and when. Runs in the background; there is no setting.
 //
@@ -3343,7 +3347,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.LOOT_USE = USE;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.145)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.144)</script>
 <script>
 // Made by tools/fit.js from what the page draws; do not edit. What shots and looks meet where a thing is drawn slimmer
 // than the box that stops feet (Game.barriers, src/sim.js): per solid its parts, [from, to, outline about its middle].
@@ -3568,7 +3572,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.FIT_MARKS = {"roundhouse":781908667,"beach":-971325565,"base":1844165010,"cinema":-1659381089,"plumb":-1291756191};
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.152, "Loading the rules")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.150, "Loading the rules")</script>
 <script>
 // The match itself: players, weapons, projectiles, pickups and the turntable.
 // No DOM here so matches can run headless. Units: 40 = 1 metre. z is up.
@@ -3944,6 +3948,10 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       this.toWin = opts.sandbox ? 99999 : opts.toWin || toWinFor(count);
       this.time = 0;
       this.over = false;
+      // How hard the map's boss hits: 'easy', 'normal', 'hard' or 'extreme' (src/boss.js).
+      this.boss = RH.BOSS ? RH.BOSS.level(opts.boss) : 'hard';
+      if (this.bossUse) this.bossUse();
+      this.airMax = RH.tide ? RH.tide.AIR : 9;
       this.winner = -1;
       this.events = [];
       this.noises = [];
@@ -3987,7 +3995,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         bleedT: 0, bleedBy: -1, bleedTick: 0,
         stance: 0, stanceDir: 1, stanceHeld: false, low: 0, stanceN: 0,
         // Water (the cinema's flood, src/tide.js): seconds of breath, swimming, feet wet.
-        air: 9, swim: false, wet: false,
+        air: this.airMax, swim: false, wet: false,
         // 1 while down is up for this one (Plumb, src/gravity.js): z is still where the feet are, the head is below them.
         inv: 0,
         ladder: -1, ladderYaw: 0, ladderTop: 0, ladderCd: 0, mantle: 0, mantleDir: 0, mtx0: 0, mty0: 0, mtz0: 0, mtx1: 0, mty1: 0, mtz1: 0,
@@ -4332,7 +4340,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       p.x = spot.x; p.y = spot.y; p.z = 0; p.vx = p.vy = p.vz = 0; p.ground = true; p.inv = 0; p.lift = 0; p.grip = 0;
       if (spot.up) { p.z = this.plumb.ceil; p.inv = 1; }
       // In a flood (src/tide.js) you come back afloat, with full lungs.
-      p.air = 9; p.swim = p.wet = false;
+      p.air = this.airMax; p.swim = p.wet = false;
       if (this.afloat) this.afloat(p);
       p.hp = 100; p.alive = true; p.weapon = null; p.slots = [null, null]; p.active = 0; p.cool = 0.2; p.charge = 0; p.spin = 0;
       p.slow = 0; p.boost = 0; p.storm = 0; p.jet = 0; p.jetOn = false; p.linkT = 0; p.linkBy = -1; p.linkHits = 0; p.flyT = 0; p.selfFly = false;
@@ -4358,6 +4366,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     step(dt) {
       if (this.over) return;
       this.time += dt; this.dt = dt;
+      if (this.bossUse) this.bossUse();
       if (this.plumb) this.gravSync();
       while (this.noises.length && this.time - this.noises[0].t > 0.6) this.noises.shift();
       this.stepTurntable(dt);
@@ -4387,6 +4396,8 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       if (this.stepLeader) this.stepLeader(dt);
       if (this.stepTide) this.stepTide(dt);
       if (this.plumb) this.stepGravity(dt);
+      // What extreme adds to all of them (src/extreme.js).
+      if (this.stepExtreme) this.stepExtreme(dt);
     }
 
     stepTurntable(dt) {
@@ -4399,7 +4410,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       } else if (tt.state === 'warn' && tt.t <= 0) {
         tt.state = 'turn'; tt.t = TURN_TIME;
         // Late in a match the table goes wild: it turns twice as far (see hazards.js).
-        const wild = this.hz && this.hz.heat >= (RH.HAZARD_NEED ? RH.HAZARD_NEED.frenzy : 2) ? 2 : 1;
+        const wild = this.tableWild ? this.tableWild() : 1;
         tt.from = tt.angle; tt.to = tt.angle + def.step * wild * Math.PI / 180;
         this.emit('ttstart', { x: 0, y: 0, z: 0 });
       } else if (tt.state === 'turn') {
@@ -4411,7 +4422,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         this.deck = RH.deckObstacles(this.arena, tt.angle);
         if (tt.t <= 0) {
           // ...and waits less and less between turns.
-          tt.state = 'idle'; tt.t = def.period * (this.hz ? 1 - 0.55 * this.hz.heat : 1); tt.turns++;
+          tt.state = 'idle'; tt.t = def.period * (this.tableRest ? this.tableRest() : 1); tt.turns++;
           tt.angle = tt.to % Math.PI;
           this.deck = RH.deckObstacles(this.arena, tt.angle);
           this.emit('ttstop', { x: 0, y: 0, z: 0 });
@@ -4661,11 +4672,11 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         e -= out.t;
         if (out.state === 'idle') { out.state = 'warn'; out.t = TURN_WARN; }
         else if (out.state === 'warn') {
-          const wild = this.hz && this.hz.heat >= (RH.HAZARD_NEED ? RH.HAZARD_NEED.frenzy : 2) ? 2 : 1;
+          const wild = this.tableWild ? this.tableWild() : 1;
           out.state = 'turn'; out.t = TURN_TIME;
           out.from = out.angle; out.to = out.angle + def.step * wild * Math.PI / 180;
         } else {
-          out.state = 'idle'; out.t = def.period * (this.hz ? 1 - 0.55 * this.hz.heat : 1); out.turns++;
+          out.state = 'idle'; out.t = def.period * (this.tableRest ? this.tableRest() : 1); out.turns++;
           out.angle = out.to % Math.PI;
         }
       }
@@ -6164,7 +6175,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { LADDER, eyeZ, midZ, VOID, GRAVITY, GOO, gooTall, kaahReach, pitchLimit, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, JET_FUEL, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, STAND_H, BOOST_JUMP, PIT_DEPTH, LIMB_MULT, eyeOf, bodyOf, STANCE_EYE, STANCE_BODY, STANCE_SPEED, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.158)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.156)</script>
 <script>
 // The aim behind the scenes: what becomes of a person's shot between the trigger and the barrel. The view is never
 // touched, bots get none of it, and the host decides (a guest's page only shows what came of it).
@@ -6321,7 +6332,87 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.165)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.163)</script>
+<script>
+// How hard the boss of a map hits: easy, normal, hard or extreme, picked on the start screen or by the host of a room.
+// Hard is the boss as each file has it (src/hazards.js, leader.js, tide.js, gravity.js). Easy and normal keep all four
+// waves and every attack in them, but slower, smaller, fewer and softer; extreme is quicker and wider than hard, and
+// adds attacks of its own to every wave (src/extreme.js).
+// Only numbers here. Hard must stay all ones and the plain values, so that nothing changes for it. No DOM.
+(function (RH) {
+  'use strict';
+
+  const LIST = ['easy', 'normal', 'hard', 'extreme'];
+
+  // The yard. start, full: the clock of the waves. wait: time between attacks. warn: time to get away. dmg: of every hit.
+  // slates, vents, carts: most at once. more: the chance of several slates. cart, barrel: their speed. hook: how wide it
+  // swings. hop: time between two hops of the crates. shake: the tremors. wild: heat at which the table turns twice as far.
+  // spin: how much shorter its rests get.
+  const YARD = {
+    easy: { start: 45, full: 300, wait: 1.7, warn: 1.45, dmg: 0.5, slates: 1, vents: 1, carts: 1, more: 0, cart: 0.7, barrel: 0.65, hook: 0.55, hop: 1.8, shake: 0.6, wild: 2, spin: 0.25 },
+    normal: { start: 40, full: 275, wait: 1.3, warn: 1.2, dmg: 0.75, slates: 2, vents: 1, carts: 1, more: 0.7, cart: 0.85, barrel: 0.85, hook: 0.8, hop: 1.35, shake: 0.8, wild: 1, spin: 0.4 },
+    hard: { start: 35, full: 250, wait: 1, warn: 1, dmg: 1, slates: 3, vents: 2, carts: 2, more: 1, cart: 1, barrel: 1, hook: 1, hop: 1, shake: 1, wild: 0.8, spin: 0.55 },
+    extreme: { start: 25, full: 195, wait: 0.72, warn: 0.9, dmg: 1.1, slates: 5, vents: 3, carts: 3, more: 1.6, cart: 1.12, barrel: 1.3, hook: 1.1, hop: 0.7, shake: 1.2, wild: 0.6, spin: 0.62 },
+  };
+
+  // The Leader. pace: how fast he does everything. dmg: to people; mach: to machines. cool: wait before the same blow;
+  // rest: wait between blows. lead: how well he aims at where you will be. again: a second blow straight after the first.
+  // medals, shells, lines (from heat `cross` on), quakes, shots [calm, furious], bombs, others (bombs for who he is not
+  // after): how many. clap, crack, roar, charge, reach: how far. beam: its speed. blades: cuts of the sabre that send a
+  // blade out. leapq: heat from which his leap sends a shockwave.
+  const LEADER = {
+    easy: { start: 50, full: 340, pace: 0.8, dmg: 0.5, mach: 0.6, cool: 1.5, rest: 1.6, lead: 0.3, again: 0, medals: 3, shells: 4, lines: 1, cross: 2, quakes: 1, shots: [3, 3], bombs: 2, more: 0, others: 0, clap: 0.65, crack: 0.55, roar: 0.65, charge: 0.56, reach: 0.7, beam: 0.8, blades: 1, leapq: 2 },
+    normal: { start: 45, full: 320, pace: 0.9, dmg: 0.75, mach: 0.8, cool: 1.25, rest: 1.25, lead: 0.7, again: 0.5, medals: 4, shells: 6, lines: 1, cross: 2, quakes: 2, shots: [4, 5], bombs: 2, more: 2, others: 1, clap: 0.83, crack: 0.78, roar: 0.85, charge: 0.78, reach: 0.86, beam: 0.9, blades: 2, leapq: 2 },
+    hard: { start: 40, full: 300, pace: 1, dmg: 1, mach: 1, cool: 1, rest: 1, lead: 1, again: 1, medals: 5, shells: 8, lines: 2, cross: 0.7, quakes: 3, shots: [5, 7], bombs: 3, more: 2, others: 1, clap: 1, crack: 1, roar: 1, charge: 1, reach: 1, beam: 1, blades: 3, leapq: 0.76 },
+    extreme: { start: 30, full: 235, pace: 1.12, dmg: 1.12, mach: 1.1, cool: 0.75, rest: 0.65, lead: 1.1, again: 1.3, medals: 7, shells: 7, lines: 3, cross: 0.55, quakes: 4, shots: [7, 9], bombs: 4, more: 2, others: 2, clap: 1.12, crack: 1, roar: 1.1, charge: 1, reach: 1, beam: 0.9, blades: 3, leapq: 0.3 },
+  };
+
+  // The night ferry. levels: the water at the end of each wave. first, every, warn, run, high: the surges. dmg: of
+  // everything; ram: of the ship herself. push: how far a surge throws you. air: seconds of breath.
+  const TIDE = {
+    easy: { levels: [0, 12, 28, 52, 80], first: 98, every: 28, warn: 3, run: 2.2, high: 28, push: 0.6, dmg: 0.5, ram: 30, air: 14 },
+    normal: { levels: [0, 14, 34, 64, 98], first: 95, every: 23, warn: 2.6, run: 1.95, high: 36, push: 0.8, dmg: 0.75, ram: 48, air: 11 },
+    hard: { levels: [0, 16, 40, 76, 114], first: 92, every: 19, warn: 2.2, run: 1.75, high: 44, push: 1, dmg: 1, ram: 65, air: 9 },
+    extreme: { levels: [0, 22, 54, 92, 132], first: 84, every: 11, warn: 1.8, run: 1.6, high: 58, push: 1.2, dmg: 1.4, ram: 80, air: 7 },
+  };
+
+  // Gravity. pull: how hard, calm and in each wave. drop, lean, turn: when, and how. sweep: how far the lean swings
+  // round while it lasts (radians). split: how fast the hand goes round; sway: how much it hesitates and turns back.
+  const every = (from, step, to) => { const out = []; for (let t = from; t < to; t += step) out.push(t); return out; };
+  const GRAVITY = {
+    easy: { pull: [0.88, 0.6, 0.7, 0.78, 0.85], drop: { at: [30, 46], warn: 2.6, slam: 0.42, light: 0.3, heavy: 3 }, slam: 0.5, lean: { at: [66, 84], warn: 3, hold: 3.2, ground: 45, air: 120, sweep: 0 },
+      turn: { at: [[102, 111], [129, 138]], warn: 6, back: 4 }, split: { warn: 4, slow: 70, fast: 55, ramp: 65, sway: 0 } },
+    normal: { pull: [0.88, 0.52, 0.66, 0.75, 0.82], drop: { at: [29, 39.5, 50], warn: 2.2, slam: 0.42, light: 0.2, heavy: 4 }, slam: 0.75, lean: { at: [64.5, 75.5, 86.5], warn: 2.4, hold: 4, ground: 62, air: 165, sweep: 0 },
+      turn: { at: [[102, 114], [129, 141]], warn: 5, back: 3.5 }, split: { warn: 4, slow: 54, fast: 38, ramp: 65, sway: 0 } },
+    hard: { pull: [0.88, 0.45, 0.62, 0.72, 0.8], drop: { at: [29, 39.5, 50], warn: 1.8, slam: 0.42, light: 0.13, heavy: 5 }, slam: 1, lean: { at: [64.5, 75.5, 86.5], warn: 2, hold: 4.4, ground: 78, air: 215, sweep: 0 },
+      turn: { at: [[102, 116], [129, 143]], warn: 4, back: 3 }, split: { warn: 4, slow: 42, fast: 27, ramp: 65, sway: 0 } },
+    // Drops in pairs, and on through every other wave; a lean that swings round; three quick turns; a hand that turns back.
+    extreme: { pull: [0.88, 0.45, 0.62, 0.72, 0.8], drop: { at: [27, 29.8, 38, 40.8, 49, 51.8, 94, 113, 130, 147].concat(every(164, 32, 900)), warn: 1.7, slam: 0.42, light: 0.12, heavy: 5.5 }, slam: 1.15,
+      lean: { at: [62.5, 70.5, 78.5, 86.5].concat(every(178, 32, 900)), warn: 1.7, hold: 4.4, ground: 88, air: 235, sweep: 1.5 },
+      turn: { at: [[100, 109], [117, 126], [134, 143]], warn: 3, back: 2.4 }, split: { warn: 4, slow: 40, fast: 25, ramp: 65, sway: 1.2 } },
+  };
+
+  const TABLES = { hazards: YARD, leader: LEADER, tide: TIDE, gravity: GRAVITY };
+  // Which boss each map has, by the name of its switch (src/game.js); the beach has none.
+  const ON = { roundhouse: 'hazards', base: 'leader', cinema: 'tide', plumb: 'gravity' };
+  const level = (v) => (LIST.includes(v) ? v : 'hard');
+
+  RH.BOSS = { LIST, ON, level, TABLES, of: (boss, lv) => TABLES[boss][level(lv)] };
+
+  const Game = RH.Game;
+  if (!Game) return;
+  const P = Game.prototype;
+  // The table for one of the bosses at this match's level.
+  P.bossLv = function (boss) { return TABLES[boss][this.boss] || TABLES[boss].hard; };
+  // The sea and gravity are worked out from the clock alone, by functions that know no match: they are told the level
+  // of whichever match is being stepped or drawn.
+  P.bossUse = function () {
+    if (RH.tide) RH.tide.use(this.boss);
+    if (RH.gravity) RH.gravity.use(this.boss);
+  };
+})(globalThis.RH = globalThis.RH || {});
+</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.169)</script>
 <script>
 // The roundhouse wakes up. The longer a match runs, the more the building turns on the players:
 // first it trembles and sheds roof slates, then the machines vent scalding steam and runaway
@@ -6331,12 +6422,11 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
 (function (RH) {
   'use strict';
 
-  const START = 35;  // seconds before the first stirring
-  const FULL = 250;  // seconds until it is at full steam
-  const heatAt = (t) => RH.clamp((t - START) / (FULL - START), 0, 1);
+  // How it goes at each boss level (src/boss.js): when it first stirs, when it is at full steam, and how hard it hits.
+  const heatAt = (t, lv) => { const B = RH.BOSS.of('hazards', lv); return RH.clamp((t - B.start) / (B.full - B.start), 0, 1); };
   // Heat at which each stage is announced, and what each hazard needs before it joins in.
   const STAGES = [0.0001, 0.3, 0.62, 1];
-  const NEED = { tremor: 0, slate: 0.06, vent: 0.14, cart: 0.22, hook: 0.36, crate: 0.5, barrel: 0.72, frenzy: 0.8 };
+  const NEED = { tremor: 0, slate: 0.06, vent: 0.14, cart: 0.22, hook: 0.36, crate: 0.5, barrel: 0.72 };
   // What a hazard is called when it kills (the kill feed and banners).
   const NAMES = { slate: 'Falling slate', vent: 'Steam vent', cart: 'Runaway handcar', hook: 'Crane hook', crate: 'Hungry crate', barrel: 'Waddling barrel' };
 
@@ -6461,7 +6551,8 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   P.stepHazards = function (dt) {
     if (!this.hazardsOn()) return;
     const hz = this.hz || this.hazardsInit();
-    const heat = (hz.heat = heatAt(this.time));
+    const B = this.bossLv('hazards'), D = (v) => Math.max(1, Math.round(v * B.dmg));
+    const heat = (hz.heat = heatAt(this.time, this.boss));
     while (hz.stage < STAGES.length && heat >= STAGES[hz.stage]) {
       hz.stage++;
       this.emit('stir', { x: 0, y: 0, z: 0, stage: hz.stage });
@@ -6473,9 +6564,9 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     // ---- tremors: the whole building shudders, harder and more often ----
     hz.nextTremor -= dt;
     if (hz.nextTremor <= 0) {
-      hz.tremorK = 0.3 + 0.7 * heat;
+      hz.tremorK = (0.3 + 0.7 * heat) * B.shake;
       hz.tremor = 0.9 + 0.9 * heat;
-      hz.nextTremor = 15 - 9 * heat + rand() * 4;
+      hz.nextTremor = (15 - 9 * heat + rand() * 4) * B.wait;
       this.emit('tremor', { x: 0, y: 0, z: 0, k: hz.tremorK, t: hz.tremor });
     }
     hz.tremor = Math.max(0, hz.tremor - dt);
@@ -6484,15 +6575,15 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     if (heat >= NEED.slate) {
       hz.nextSlate -= dt;
       if (hz.nextSlate <= 0 && alive.length) {
-        hz.nextSlate = 6.5 - 5 * heat + rand() * 1.6;
+        hz.nextSlate = (6.5 - 5 * heat + rand() * 1.6) * B.wait;
         const who = alive[Math.floor(rand() * alive.length)];
-        const n = heat > 0.7 && rand() < 0.45 ? 3 : heat > 0.4 && rand() < 0.3 ? 2 : 1;
+        const n = Math.min(B.slates, heat > 0.7 && rand() < 0.45 * B.more ? Math.max(3, B.slates) : heat > 0.4 && rand() < 0.3 * B.more ? Math.max(2, B.slates - 2) : 1);
         for (let i = 0; i < n; i++) {
           const a = rand() * Math.PI * 2, d = 30 + rand() * (190 - 110 * heat);
           const x = RH.clamp(who.x + who.vx * 0.6 + Math.cos(a) * d, -this.arena.w / 2 + 30, this.arena.w / 2 - 30);
           const y = RH.clamp(who.y + who.vy * 0.6 + Math.sin(a) * d, -this.arena.h / 2 + 30, this.arena.h / 2 - 30);
           if (RH.hypot(x, y) < this.arena.turntable.radius + 10) continue;
-          const t = SLATE_WARN + i * 0.22;
+          const t = SLATE_WARN * B.warn + i * 0.22;
           hz.slates.push({ x, y, t, T: t, spin: rand() * 6 });
           this.emit('slatewarn', { x, y, z: 0, t });
         }
@@ -6508,7 +6599,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         const d = RH.hypot(p.x - s.x, p.y - s.y);
         if (d > SLATE_R + RH.PLAYER_R * 0.5 || p.z > 100) continue;
         hit = true;
-        this.hazardHit(p, 24, 'slate', p.x - s.x || 1, p.y - s.y, 260, 120);
+        this.hazardHit(p, D(24), 'slate', p.x - s.x || 1, p.y - s.y, 260, 120);
         p.stun = Math.max(p.stun, 0.25);
       }
       this.emit('slate', { x: s.x, y: s.y, z: 0, hit });
@@ -6518,8 +6609,8 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     if (heat >= NEED.vent && hz.vents.length) {
       hz.nextVent -= dt;
       if (hz.nextVent <= 0) {
-        hz.nextVent = 6 - 4 * heat + rand() * 2;
-        const n = heat > 0.7 ? 2 : 1;
+        hz.nextVent = (6 - 4 * heat + rand() * 2) * B.wait;
+        const n = heat > 0.7 ? B.vents : Math.max(1, B.vents - 1);
         for (let k = 0; k < n; k++) {
           // Mostly a vent near someone; sometimes any.
           const idle = hz.vents.filter((v) => v.state === 0);
@@ -6529,7 +6620,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
             let bd = Infinity;
             for (const v of idle) for (const p of alive) { const d = RH.hypot(v.x - p.x, v.y - p.y) + rand() * 120; if (d < bd) { bd = d; pick = v; } }
           }
-          pick.state = 1; pick.t = 1.0;
+          pick.state = 1; pick.t = B.warn;
           this.emit('ventwarn', { x: pick.x, y: pick.y, z: 40, r: pick.r });
         }
       }
@@ -6547,7 +6638,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
           for (const p of alive) {
             const dx = p.x - v.x, dy = p.y - v.y, d = RH.hypot(dx, dy);
             if (d > v.r + RH.PLAYER_R || p.z > 130) continue;
-            this.hazardHit(p, 7, 'vent', dx || 1, dy, 230, 0);
+            this.hazardHit(p, D(7), 'vent', dx || 1, dy, 230, 0);
             p.blind = Math.max(p.blind, 0.45);
           }
         }
@@ -6558,8 +6649,8 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     // ---- runaway handcars: a bell and a lamp at the end of a line, then it comes ----
     if (heat >= NEED.cart && hz.runs.length) {
       hz.nextCart -= dt;
-      if (hz.nextCart <= 0 && hz.carts.length < (heat > 0.65 ? 2 : 1)) {
-        hz.nextCart = 12 - 7 * heat + rand() * 3;
+      if (hz.nextCart <= 0 && hz.carts.length < (heat > 0.65 ? B.carts : Math.max(1, B.carts - 1))) {
+        hz.nextCart = (12 - 7 * heat + rand() * 3) * B.wait;
         // Lines that pass near someone are likelier.
         const near = hz.runs.filter((r) => alive.some((p) => {
           const rx = p.x - r.x, ry = p.y - r.y, along = rx * r.ux + ry * r.uy;
@@ -6568,7 +6659,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         const pool = near.length && rand() < 0.75 ? near : hz.runs;
         const run = pool[Math.floor(rand() * pool.length)];
         if (!hz.carts.some((c) => c.run === hz.runs.indexOf(run))) {
-          const c = { run: hz.runs.indexOf(run), s: 0, v: 0, state: 1, t: 1.4, x: run.x, y: run.y, ux: run.ux, uy: run.uy, hit: 0, vmax: 380 + 440 * heat };
+          const c = { run: hz.runs.indexOf(run), s: 0, v: 0, state: 1, t: 1.4 * B.warn, x: run.x, y: run.y, ux: run.ux, uy: run.uy, hit: 0, vmax: (380 + 440 * heat) * B.cart };
           hz.carts.push(c);
           this.emit('cartwarn', { x: c.x, y: c.y, z: 20, ux: c.ux, uy: c.uy });
         }
@@ -6601,7 +6692,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         // Thrown forward and to the side it was standing on.
         const side = d > 1 ? 1 / d : 0;
         const sp = c.v / c.vmax;
-        this.hazardHit(p, Math.round(18 + 22 * sp), 'cart', c.ux * 1.2 + ox * side, c.uy * 1.2 + oy * side, 500 + 500 * sp, 260 + 140 * sp);
+        this.hazardHit(p, D(18 + 22 * sp), 'cart', c.ux * 1.2 + ox * side, c.uy * 1.2 + oy * side, 500 + 500 * sp, 260 + 140 * sp);
         this.emit('carthit', { x: p.x, y: p.y, z: 30, id: p.id });
       }
       if (crash) {
@@ -6612,7 +6703,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
 
     // ---- crane hooks: they sway, then swing wider and wider; the deck hook rides the table ----
     for (const h of hz.hooks) {
-      const want = heat < 0.15 ? 0 : heat < NEED.hook ? 0.05 : 0.05 + (h.maxAmp - 0.05) * RH.clamp((heat - NEED.hook) / 0.4, 0, 1);
+      const want = heat < 0.15 ? 0 : heat < NEED.hook ? 0.05 : 0.05 + (h.maxAmp * B.hook - 0.05) * RH.clamp((heat - NEED.hook) / 0.4, 0, 1);
       h.amp += (want - h.amp) * Math.min(1, dt * 0.4);
       h.low = Math.min(1, (h.low || 0) + (heat >= 0.15 ? dt * 0.25 : 0));
       const before = Math.cos(h.phi);
@@ -6635,7 +6726,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         if (dx * dx + dy * dy + dz * dz > (26 + RH.PLAYER_R) * (26 + RH.PLAYER_R)) continue;
         h.hitT[p.id] = 0.9;
         const dir = Math.sign(b.v) || 1;
-        this.hazardHit(p, Math.round(16 + Math.abs(b.v) * 0.08), 'hook', Math.cos(b.psi) * dir, Math.sin(b.psi) * dir, 650 + Math.abs(b.v) * 1.2, 300);
+        this.hazardHit(p, D(16 + Math.abs(b.v) * 0.08), 'hook', Math.cos(b.psi) * dir, Math.sin(b.psi) * dir, 650 + Math.abs(b.v) * 1.2, 300);
         this.emit('hookhit', { x: b.x, y: b.y, z: b.z, id: p.id });
       }
     }
@@ -6644,7 +6735,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     if (heat >= NEED.crate && alive.length) {
       hz.nextHop -= dt;
       if (hz.nextHop <= 0) {
-        hz.nextHop = 2.4 - 1.6 * RH.clamp((heat - NEED.crate) / 0.5, 0, 1) + rand() * 0.8;
+        hz.nextHop = (2.4 - 1.6 * RH.clamp((heat - NEED.crate) / 0.5, 0, 1) + rand() * 0.8) * B.hop;
         const pick = [];
         for (const o of this.crates) {
           if (o.dead || o.hopT > 0) continue;
@@ -6675,7 +6766,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         this.emit('thud', { x: o.x, y: o.y, z: 0 });
         for (const p of alive) {
           if (p.z > o.height || !RH.circleTouches(p.x, p.y, RH.PLAYER_R + 6, o)) continue;
-          this.hazardHit(p, 14, 'crate', p.x - o.x || 1, p.y - o.y, 420, 160);
+          this.hazardHit(p, D(14), 'crate', p.x - o.x || 1, p.y - o.y, 420, 160);
           this.collide(p);
         }
       }
@@ -6683,7 +6774,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
 
     // ---- barrels: they waddle towards the nearest player they can see ----
     if (heat >= NEED.barrel && alive.length) {
-      const speed = 70 + 100 * RH.clamp((heat - NEED.barrel) / (1 - NEED.barrel), 0, 1);
+      const speed = (70 + 100 * RH.clamp((heat - NEED.barrel) / (1 - NEED.barrel), 0, 1)) * B.barrel;
       for (const o of this.barrels) {
         o.rest = Math.max(0, (o.rest || 0) - dt);
         if (o.dead || o.rest > 0) continue;
@@ -6697,7 +6788,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         const sway = Math.sin(o.wad) * 0.5;
         const nx = o.x + (ux - uy * sway) * speed * dt, ny = o.y + (uy + ux * sway) * speed * dt;
         if (bd < o.r + RH.PLAYER_R + 3) {
-          this.hazardHit(tgt, 12, 'barrel', ux, uy, 380, 140);
+          this.hazardHit(tgt, D(12), 'barrel', ux, uy, 380, 140);
           o.rest = 2.6; o.walk = 0;
           this.emit('bonk', { x: o.x, y: o.y, z: 30 });
           continue;
@@ -6706,6 +6797,10 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       }
     }
   };
+
+  // Late in a match the turntable goes wild: it turns twice as far, and waits less and less between turns (src/sim.js).
+  P.tableWild = function () { return this.hz && this.hz.heat >= this.bossLv('hazards').wild ? 2 : 1; };
+  P.tableRest = function () { return this.hz ? 1 - this.bossLv('hazards').spin * this.hz.heat : 1; };
 
   // Can this prop see the player? (Looks past itself.)
   P.propSees = function (o, z, p) {
@@ -6745,7 +6840,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   P.hazardsUnpack = function (s) {
     if (!s || !this.hazardsOn()) return;
     const hz = this.hz || this.hazardsInit();
-    hz.heat = heatAt(this.time);
+    hz.heat = heatAt(this.time, this.boss);
     [hz.stage, hz.tremor, hz.tremorK] = s;
     // What runs by itself also keeps its reported value (t0, s0, phi0, ...), for hazardsCarry.
     hz.tremor0 = hz.tremor;
@@ -6791,10 +6886,10 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     }
   };
 
-  Object.assign(RH, { hazardHeat: heatAt, hookBob, HAZARD_NAMES: NAMES, HAZARD_NEED: NEED, HAZARD_STAGES: STAGES, HAZARD_START: START, SLATE_R, CART_HALF, CART_WIDE, HOP_TIME });
+  Object.assign(RH, { hazardHeat: heatAt, hookBob, HAZARD_NAMES: NAMES, HAZARD_NEED: NEED, HAZARD_STAGES: STAGES, SLATE_R, CART_HALF, CART_WIDE, HOP_TIME });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.171)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.175)</script>
 <script>
 // Machines on the army base: tanks, fighter jets, drones and ballistic-missile launchers.
 // Anyone on foot can climb into any free machine (E). Host-side simulation, no DOM: runs headless.
@@ -8356,7 +8451,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { VEH: KIND, ORD, VEH_NAMES: NAMES, VEH_ARMOR: ARMOR, VEH_LABEL: LABEL, UNICORN, vehSpec: specOf, vehLabelOf: labelOf, vehDirOf: dirOf, vehFrame: orthoFrame });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.178)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.181)</script>
 <script>
 // Grid navigation: walkability per turntable position (if the map has one), A*, and path smoothing.
 (function (RH) {
@@ -8645,7 +8740,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.Nav = Nav;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.184, "Training the bots")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.188, "Training the bots")</script>
 <script>
 // Computer opponent. It only knows what it has seen, heard or felt,
 // and it plays through the same inputs a person has.
@@ -10134,7 +10229,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { Bot, SKILLS });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.191)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.194)</script>
 <script>
 // The computer opponent at the army base: walks to a free machine, climbs in, and fights with
 // it — drives a tank and lays the gun with the shell's drop, flies the jet off the runway and
@@ -10533,7 +10628,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.197)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.200)</script>
 <script>
 // The Leader wakes up. On the army base the colossal statue in the middle stirs after a while,
 // steps down off his plinth and goes to war on every player: he stomps across the base (every
@@ -10551,9 +10646,9 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   if (!Game) return;
   const P = Game.prototype;
 
-  const START = 40;   // seconds before he stirs
-  const FULL = 300;   // seconds until he is at his worst
-  const heatAt = (t) => RH.clamp((t - START) / (FULL - START), 0, 1);
+  // How he fights at each boss level (src/boss.js): when he stirs, when he is at his worst, and how fast, how hard and
+  // how much. B.pace runs his whole clock faster or slower: what he tells the world about it (below) is put right.
+  const heatAt = (t, lv) => { const B = RH.BOSS.of('leader', lv); return RH.clamp((t - B.start) / (B.full - B.start), 0, 1); };
   // Four waves. Each brings more of his blows, and every blow hits harder as the fury builds: early on
   // they hurt a good deal less, and only at his worst (the end of the fourth wave) do they land as hard as ever.
   const STAGES = [0.0001, 0.27, 0.52, 0.76];
@@ -10600,6 +10695,31 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   const ICOOL = { scan: 9, point: 8, salute: 16, laugh: 11, taunt: 12, pound: 14, peer: 12, feint: 15, spin: 6, swat: 5, pose: 18, kick: 7, stumble: 30 };
   const IW = { scan: [3, 1], point: [2.5, 1.5], salute: [2, 0.4], laugh: [0.6, 2], taunt: [0.8, 2.5], pound: [0.5, 2.2], peer: [2, 1], feint: [0.4, 2], pose: [1.8, 0.6], spin: [5, 5], swat: [6, 6], kick: [3, 3.5] };
   const NOISY = { explosion: 1, vboom: 1, vdestroy: 1, vcrash: 1, flashbang: 1, death: 1, shot: 0.3 };
+
+  // Times and speeds he announces are by his own clock; everybody else goes by the real one.
+  const CLOCKED = { lwarn: { t: -1 }, lstrip: { t: -1, T: -1 }, lact: { T: -1 }, lleap: { T: -1 }, lyeet: { T: -1 }, llob: { T: -1 }, lquake: { gap: -1, speed: 1 }, lfissure: { delay: -1, speed: 1 }, lslash: { speed: 1 } };
+  const emit = P.emit, wreckIt = P.damageVehicle;
+  P.emit = function (type, data) {
+    const c = this._pace && CLOCKED[type];
+    if (c) for (const k in c) if (typeof data[k] === 'number') data[k] = c[k] < 0 ? data[k] / this._pace : data[k] * this._pace;
+    return emit.call(this, type, data);
+  };
+  // Machines have their own share of the level. (Whatever he does to one happens inside his own step.)
+  if (wreckIt) P.damageVehicle = function (v, dmg, by, weapon, quiet) { return wreckIt.call(this, v, this._mach && by === -1 && dmg < 9999 ? dmg * this._mach : dmg, by, weapon, quiet); };
+  // Runs fn on his clock.
+  P.leaderClock = function (fn) {
+    const B = this.bossLv('leader');
+    if (B.pace !== 1) this._pace = B.pace;
+    if (B.mach !== 1) this._mach = B.mach;
+    fn(B);
+    this._pace = this._mach = 0;
+  };
+  // How hot he runs, and what goes with it: shots is how many his eyes fire in a row (the view needs it too).
+  P.leaderWarm = function () {
+    const L = this.leader, B = this.bossLv('leader');
+    L.heat = heatAt(this.time, this.boss); L.shots = B.shots[L.heat > 0.88 ? 1 : 0]; L.pace = B.pace;
+    return L.heat;
+  };
 
   P.leaderOn = function () { return !this.noLeader && !!(this.arena.layout && this.arena.layout.theme === 'base' && this.arena.statics.some((o) => o.kind === 'statue')); };
 
@@ -10661,7 +10781,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   };
 
   // What a blow does to a person at this point of the fight (machines take their full share).
-  P.leaderDmg = function (v) { return Math.max(1, Math.round(v * dmgK(this.leader ? this.leader.heat : 1))); };
+  P.leaderDmg = function (v) { return Math.max(1, Math.round(v * dmgK(this.leader ? this.leader.heat : 1) * this.bossLv('leader').dmg)); };
 
   // The person he is after: whoever is ahead, else the nearest; now and then someone else.
   P.leaderPick = function () {
@@ -10691,7 +10811,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     // Which of his ways of doing it, and with which side (the view poses it; the swipe and stomp change side for real).
     L.v = Math.floor(this.rand() * 3); L.side = this.rand() < 0.5 ? 1 : -1;
     if (L.beam) { L.beam = null; this.emit('lbeamoff', { x: L.x, y: L.y, z: 0 }); }
-    L.cool[act] = this.time + (COOL[act] || 4) * (1.2 - 0.5 * L.heat);
+    L.cool[act] = this.time + (COOL[act] || 4) * (1.2 - 0.5 * L.heat) * this.bossLv('leader').cool;
     this.emit('lact', { x: L.x, y: L.y, z: 0, act, tx, ty, T: L.T, n: L.n });
   };
 
@@ -10706,8 +10826,12 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       }
       return;
     }
-    const L = this.leader || this.leaderInit();
-    const heat = (L.heat = heatAt(this.time));
+    if (!this.leader) this.leaderInit();
+    this.leaderClock((B) => this.leaderStep(dt * B.pace));
+  };
+  // dt from here on is his own time.
+  P.leaderStep = function (dt) {
+    const L = this.leader, heat = this.leaderWarm();
     while (L.stage < STAGES.length && heat >= STAGES[L.stage]) {
       L.stage++;
       this.emit('lstage', { x: L.x, y: L.y, z: 0, stage: L.stage });
@@ -10834,8 +10958,10 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     if (L.beam) { L.beam = null; this.emit('lbeamoff', { x: L.x, y: L.y, z: 0 }); }
     L.act = 'yeeted'; L.t = 0; L.T = YEET.T; L.did = 0; L.n++; L.carry = ''; L.swing = -1; L.z = 0;
     L.fx0 = L.x; L.fy0 = L.y; L.tx = tx; L.ty = ty; L.tz = 0;
-    this.emit('lyeet', { x: L.x, y: L.y, z: 1500, tx, ty, from: p.id, T: YEET.fly });
-    this.emit('lact', { x: L.x, y: L.y, z: 0, act: 'yeeted', tx, ty, T: L.T, n: L.n });
+    this.leaderClock(() => {
+      this.emit('lyeet', { x: L.x, y: L.y, z: 1500, tx, ty, from: p.id, T: YEET.fly });
+      this.emit('lact', { x: L.x, y: L.y, z: 0, act: 'yeeted', tx, ty, T: L.T, n: L.n });
+    });
     return true;
   };
   // Where he is at time t of the throw (a pure function: a guest replays it).
@@ -10917,7 +11043,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     if (!tgt) tgt = this.leaderPick();
     const finish = () => {
       if (this.rand() < 0.3 + 0.15 * L.heat && this.leaderBeatPick(tgt)) return;
-      L.act = 'walk'; L.t = 0; L.T = 0; L.swing = -1; L.next = 2.8 - 1.8 * L.heat + this.rand() * 1.5;
+      L.act = 'walk'; L.t = 0; L.T = 0; L.swing = -1; L.next = (2.8 - 1.8 * L.heat + this.rand() * 1.5) * this.bossLv('leader').rest;
     };
     if (!tgt) { L.tx = this.rand() * 4000 - 2000; L.ty = this.rand() * 2400 - 1200; finish(); return; }
     // Only finish a stride before acting.
@@ -10948,7 +11074,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     if (this.leaderMoveStart) this.leaderMoveStart(act, tgt);
     if (act === 'stomp') {
       // Aim where they will be, then plant the boot there after the wind-up.
-      const lead = 0.7;
+      const lead = 0.7 * this.bossLv('leader').lead;
       let sx = tgt.x + (tgt.vx || 0) * lead, sy = tgt.y + (tgt.vy || 0) * lead;
       const dd = RH.hypot(sx - L.x, sy - L.y), reach = 900;
       if (dd > reach) { sx = L.x + (sx - L.x) / dd * reach; sy = L.y + (sy - L.y) / dd * reach; }
@@ -10961,7 +11087,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     if (act === 'beam') this.emit('lbeamwarn', { x: L.x, y: L.y, z: 1700, id: tgt.id });
     if (act === 'roar') this.emit('lroarwarn', { x: L.x, y: L.y, z: 1700 });
     if (act === 'throw') L.carry = this.rand() < 0.6 ? 'jet' : 'tank';
-    if (act === 'quake') this.emit('lquakewarn', { x: L.x, y: L.y, z: 0, r: QUAKE.reach });
+    if (act === 'quake') this.emit('lquakewarn', { x: L.x, y: L.y, z: 0, r: QUAKE.reach * this.bossLv('leader').reach });
   };
 
   // Quake: crouch, a hop that should not be possible for a 40 m statue, and three shockwaves.
@@ -10981,8 +11107,9 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     if (!(L.did & 2)) {
       L.did |= 2;
       this.leaderHurtAt(L.x, L.y, 420, 70, 20, 'lquake', 900, 480, 500, 300, null);
-      for (let i = 0; i < QUAKE.n; i++) L.quakes.push({ x: L.x, y: L.y, t: -i * QUAKE.gap, hit: 0 });
-      this.emit('lquake', { x: L.x, y: L.y, z: 0, n: QUAKE.n, gap: QUAKE.gap, speed: QUAKE.speed, reach: QUAKE.reach });
+      const B = this.bossLv('leader');
+      for (let i = 0; i < B.quakes; i++) L.quakes.push({ x: L.x, y: L.y, t: -i * QUAKE.gap, hit: 0 });
+      this.emit('lquake', { x: L.x, y: L.y, z: 0, n: B.quakes, gap: QUAKE.gap, speed: QUAKE.speed, reach: QUAKE.reach * B.reach });
     }
   };
 
@@ -10990,11 +11117,12 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   P.stepQuakes = function (dt) {
     const L = this.leader;
     if (!L.quakes.length) return;
+    const reach = QUAKE.reach * this.bossLv('leader').reach;
     for (let i = L.quakes.length - 1; i >= 0; i--) {
       const q = L.quakes[i], r0 = Math.max(0, q.t * QUAKE.speed);
       q.t += dt;
       const r1 = q.t * QUAKE.speed;
-      if (r1 > QUAKE.reach + QUAKE.band) { L.quakes.splice(i, 1); continue; }
+      if (r1 > reach + QUAKE.band) { L.quakes.splice(i, 1); continue; }
       if (r1 <= 0 || this.guest) continue;
       for (const p of this.players) {
         if (!p.alive || (q.hit & (1 << p.id))) continue;
@@ -11003,7 +11131,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         const dx = p.x - q.x, dy = p.y - q.y, d = RH.hypot(dx, dy);
         if (d < r0 - QUAKE.band || d > r1 + QUAKE.band) continue;
         q.hit |= 1 << p.id;
-        const k = 1 - 0.5 * d / QUAKE.reach;
+        const k = 1 - 0.5 * d / reach;
         if (this.shielded && this.shielded(p)) { const v = this.vehicles[p.veh]; if (v) this.damageVehicle(v, Math.round(90 * k), -1, 'lquake'); continue; }
         this.hazardHit(p, this.leaderDmg(18 * k), 'lquake', dx || 1, dy, 520 * k, 420);
       }
@@ -11026,7 +11154,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       let gx = p ? p.x + (p.vx || 0) * 0.5 : L.x + fx * 2400, gy = p ? p.y + (p.vy || 0) * 0.5 : L.y + fy * 2400;
       let dx = gx - x0, dy = gy - y0, d = RH.hypot(dx, dy);
       if (d < 1) { dx = fx; dy = fy; d = 1; }
-      const len = RH.clamp(d + 500, FISSURE.min, FISSURE.max);
+      const len = RH.clamp(d + 500, FISSURE.min, FISSURE.max * this.bossLv('leader').crack);
       const hw = this.arena.w / 2 - 60, hh = this.arena.h / 2 - 60;
       const ux = dx / d, uy = dy / d;
       // Stop it at the edge of the base.
@@ -11166,7 +11294,8 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       if (p) {
         const d = RH.hypot(p.x - h[0], p.y - h[1]), T = RH.clamp(1.6 + d / 3500, 1.6, 3.4);
         // Lead them a little, not perfectly.
-        gx = p.x + (p.vx || 0) * T * 0.6; gy = p.y + (p.vy || 0) * T * 0.6;
+        const lead = 0.6 * this.bossLv('leader').lead;
+        gx = p.x + (p.vx || 0) * T * lead; gy = p.y + (p.vy || 0) * T * lead;
         this.leaderLob(L.carry || 'jet', h[0], h[1], h[2], gx, gy, T, (this.rand() - 0.5) * 6);
         this.emit('lwarn', { x: gx, y: gy, z: 0, r: R.throw, t: T, kind: 'throw' });
       }
@@ -11180,12 +11309,12 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     if (L.t > 1.4 && !L.did) {
       L.did = 1;
       const h = this.leaderHand(false);
-      const n = 3 + Math.round(L.heat * 2);
+      const B = this.bossLv('leader'), n = B.bombs + Math.round(L.heat * B.more), lead = 1.2 * B.lead;
       for (const p of this.players) {
         if (!p.alive) continue;
-        for (let i = 0; i < (p.id === L.target ? n : 1); i++) {
+        for (let i = 0; i < (p.id === L.target ? n : B.others); i++) {
           const a = this.rand() * Math.PI * 2, r = i === 0 ? 0 : 200 + this.rand() * 520;
-          const gx = p.x + Math.cos(a) * r + (p.vx || 0) * 1.2, gy = p.y + Math.sin(a) * r + (p.vy || 0) * 1.2;
+          const gx = p.x + Math.cos(a) * r + (p.vx || 0) * lead, gy = p.y + Math.sin(a) * r + (p.vy || 0) * lead;
           const T = 1.9 + this.rand() * 0.9 + RH.hypot(gx - h[0], gy - h[1]) / 9000;
           this.leaderLob('bomb', h[0], h[1], h[2], gx, gy, T, (this.rand() - 0.5) * 8);
           this.emit('lwarn', { x: gx, y: gy, z: 0, r: R.bomb, t: T, kind: 'bomb' });
@@ -11211,7 +11340,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     if (this.guest) return;
     // Slower than a running person, so it can be outrun, but it never gives up.
     if (tgt) {
-      const dx = tgt.x - b.x, dy = tgt.y - b.y, d = RH.hypot(dx, dy), sp = 250 + 60 * L.heat;
+      const dx = tgt.x - b.x, dy = tgt.y - b.y, d = RH.hypot(dx, dy), sp = (250 + 60 * L.heat) * this.bossLv('leader').beam;
       if (d > 1) { const s = Math.min(d, sp * dt); b.x += dx / d * s; b.y += dy / d * s; }
     }
     b.tick = (b.tick || 0) + dt;
@@ -11234,12 +11363,13 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     const L = this.leader;
     if (L.t > 1.0 && !L.did) {
       L.did = 1;
-      this.emit('lroar', { x: L.x, y: L.y, z: 1700, r: 2600 });
+      const reach = 2600 * this.bossLv('leader').roar;
+      this.emit('lroar', { x: L.x, y: L.y, z: 1700, r: reach });
       for (const p of this.players) {
         if (!p.alive) continue;
         const dx = p.x - L.x, dy = p.y - L.y, d = RH.hypot(dx, dy);
-        if (d > 2600) continue;
-        const k = 1 - d / 2600;
+        if (d > reach) continue;
+        const k = 1 - d / reach;
         if (this.shielded && this.shielded(p)) {
           const v = this.vehicles[p.veh];
           if (v) { this.damageVehicle(v, Math.round(140 * k), -1, 'lroar'); v.vx = (v.vx || 0) + dx / (d || 1) * 900 * k; v.vy = (v.vy || 0) + dy / (d || 1) * 900 * k; if (v.kind === 'jet') v.vz = (v.vz || 0) + 300 * k; }
@@ -11512,6 +11642,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   };
   // What he threw, late seconds after the newest report: it flies by its own clock and waits where it lands.
   P.leaderThrown = function (late) {
+    late *= this.leader.pace || 1;
     for (const o of this.leader.thrown) {
       const t = o.t = Math.min(o.T, o.t0 + late);
       o.x = o.sx + o.vx * t; o.y = o.sy + o.vy * t; o.z = o.sz + o.vz * t - 0.5 * G * t * t;
@@ -11546,12 +11677,12 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     L.did = s[18];
     if (s.length > 19) { L.v = s[19]; L.side = s[20]; L.tz = s[21]; }
     if (s.length > 23) { L.fx0 = s[22]; L.fy0 = s[23]; }
-    L.heat = heatAt(this.time);
+    this.leaderWarm();
     this.leaderBody();
   };
 
   if (RH.HAZARD_NAMES) Object.assign(RH.HAZARD_NAMES, NAMES);
-  Object.assign(RH, { LEADER_NAMES: NAMES, LEADER_R: R, LEADER_S: S, LEADER_HIP: HIP, LEADER_PLINTH: PLINTH, leaderHeat: heatAt, LEADER_STAGES: STAGES, LEADER_START: START, LEADER_G: G, LEADER_LEAP: LEAP, LEADER_QUAKE: QUAKE, LEADER_FISSURE: FISSURE, LEADER_YEET: YEET, leaderDmgK: dmgK });
+  Object.assign(RH, { LEADER_NAMES: NAMES, LEADER_R: R, LEADER_S: S, LEADER_HIP: HIP, LEADER_PLINTH: PLINTH, leaderHeat: heatAt, LEADER_STAGES: STAGES, LEADER_G: G, LEADER_LEAP: LEAP, LEADER_QUAKE: QUAKE, LEADER_FISSURE: FISSURE, LEADER_YEET: YEET, leaderDmgK: dmgK });
   // For src/leadermoves.js, which adds to them.
   RH.leaderTables = { NEED, COOL, DUR, IDUR, ICOOL, IW, NAMES, R, FOOT_SIDE, STRIDE };
   // How wide a thrown thing hits.
@@ -11602,7 +11733,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.204)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.206)</script>
 <script>
 // More of the Leader (src/leader.js wakes, walks and fights him; this adds to it and takes nothing away).
 // Eight blows of his own, each wound up in plain sight:
@@ -11672,7 +11803,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     const L = this.leader;
     if ((L.act !== 'stomp' && L.act !== 'swipe') || !tgt || this.guest) { L.again = 0; return false; }
     const d = RH.hypot(tgt.x - L.x, tgt.y - L.y), near = L.act === 'stomp' ? 1300 : 1150;
-    if ((L.again || 0) >= 1 + (L.heat > 0.76 ? 1 : 0) || d > near || L.heat < NEED.leap || this.rand() > 0.25 + 0.4 * L.heat) { L.again = 0; return false; }
+    if ((L.again || 0) >= 1 + (L.heat > 0.76 ? 1 : 0) || d > near || L.heat < NEED.leap || this.rand() > (0.25 + 0.4 * L.heat) * this.bossLv('leader').again) { L.again = 0; return false; }
     L.again = (L.again || 0) + 1;
     L.swing = -1;
     this.leaderDecide(tgt, true, L.act);
@@ -11681,7 +11812,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
 
   P.leaderMoveStart = function (act, tgt) {
     const L = this.leader, fx = Math.cos(L.yaw), fy = Math.sin(L.yaw);
-    if (act === 'clap') this.emit('lwarn', { x: L.x, y: L.y, z: 0, r: CLAP.reach, t: CLAP.at, kind: 'cone', a: L.yaw, half: CLAP.half });
+    if (act === 'clap') this.emit('lwarn', { x: L.x, y: L.y, z: 0, r: CLAP.reach * this.bossLv('leader').clap, t: CLAP.at, kind: 'cone', a: L.yaw, half: CLAP.half });
     if (act === 'leap') {
       const d = RH.hypot(tgt.x - L.x, tgt.y - L.y), fly = RH.clamp(0.85 + d / 3600, 1.05, 1.65);
       [L.tx, L.ty] = inside(this, tgt.x + (tgt.vx || 0) * 0.7, tgt.y + (tgt.vy || 0) * 0.7, 320);
@@ -11697,7 +11828,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     }
     if (act === 'charge') {
       const d = RH.hypot(tgt.x - L.x, tgt.y - L.y), hw = this.arena.w / 2 - 320, hh = this.arena.h / 2 - 320;
-      let len = RH.clamp(d + 750, CHARGE.min, CHARGE.max);
+      let len = RH.clamp(d + 750, CHARGE.min, CHARGE.max * this.bossLv('leader').charge);
       for (let s = 0; s < len; s += 50) if (Math.abs(L.x + fx * s) > hw || Math.abs(L.y + fy * s) > hh) { len = s; break; }
       const n = Math.max(2, Math.round(len / CHARGE.half));
       // Strides that get quicker as he gets going.
@@ -11759,8 +11890,9 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         if (t > MEDALS.at && once(2)) {
           const h = this.leaderHand(false), px = tgt ? tgt.x + (tgt.vx || 0) * 0.6 : L.tx, py = tgt ? tgt.y + (tgt.vy || 0) * 0.6 : L.ty;
           const d = Math.max(500, RH.hypot(px - L.x, py - L.y)), a = Math.atan2(py - L.y, px - L.x);
-          for (let i = 0; i < MEDALS.n; i++) {
-            const k = i - (MEDALS.n - 1) / 2, q = a + k * MEDALS.fan, r = d * (1 - 0.05 * Math.abs(k)) + (this.rand() - 0.5) * 160;
+          const n = this.bossLv('leader').medals;
+          for (let i = 0; i < n; i++) {
+            const k = i - (n - 1) / 2, q = a + k * MEDALS.fan, r = d * (1 - 0.05 * Math.abs(k)) + (this.rand() - 0.5) * 160;
             const [gx, gy] = inside(this, L.x + Math.cos(q) * r, L.y + Math.sin(q) * r, 80), fly = 0.95 + d / 3400 + Math.abs(k) * 0.09;
             this.leaderLob('medal', h[0], h[1], h[2], gx, gy, fly, 14 * (k < 0 ? -1 : 1));
             this.emit('lwarn', { x: gx, y: gy, z: 0, r: R.medal, t: fly, kind: 'bomb' });
@@ -11769,9 +11901,10 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         return true;
       case 'clap':
         if (t > CLAP.at && once(1)) {
-          this.emit('lclap', { x: L.x + Math.cos(L.yaw) * 330, y: L.y + Math.sin(L.yaw) * 330, z: 1250, a: L.yaw, r: CLAP.reach, half: CLAP.half });
+          const reach = CLAP.reach * this.bossLv('leader').clap;
+          this.emit('lclap', { x: L.x + Math.cos(L.yaw) * 330, y: L.y + Math.sin(L.yaw) * 330, z: 1250, a: L.yaw, r: reach, half: CLAP.half });
           // Lying down it goes over you, mostly.
-          this.leaderWedge(L.x, L.y, L.yaw, CLAP.half, 0, CLAP.reach, (p, d, k) => 34 * k * (1 - 0.6 * (p.low > 1 ? 1 : 0.6 * (p.low || 0))), 'lclap', 1250, 430, 260);
+          this.leaderWedge(L.x, L.y, L.yaw, CLAP.half, 0, reach, (p, d, k) => 34 * k * (1 - 0.6 * (p.low > 1 ? 1 : 0.6 * (p.low || 0))), 'lclap', 1250, 430, 260);
         }
         return true;
       case 'leap': {
@@ -11782,10 +11915,10 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
           L.z = 0; this.leaderFeet();
           this.leaderHurtAt(L.x, L.y, R.leapt, Math.round(80 + 20 * L.heat), 18, 'lleapt', 900, 500, 620, 300, 'lland');
           this.leaderHurtAt(L.x, L.y, 1100, 4, 0, 'lleapt', 380, 200, 0, 80, null);
-          if (L.heat >= NEED.quake) {
+          if (L.heat >= this.bossLv('leader').leapq) {
             const Q = RH.LEADER_QUAKE;
             L.quakes.push({ x: L.x, y: L.y, t: 0, hit: 0 });
-            this.emit('lquake', { x: L.x, y: L.y, z: 0, n: 1, gap: Q.gap, speed: Q.speed, reach: Q.reach });
+            this.emit('lquake', { x: L.x, y: L.y, z: 0, n: 1, gap: Q.gap, speed: Q.speed, reach: Q.reach * this.bossLv('leader').reach });
           }
         }
         return true;
@@ -11793,11 +11926,11 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       case 'raid':
         if (t > RAID.at && once(1)) {
           const cx = tgt ? tgt.x + (tgt.vx || 0) * 0.8 : L.tx, cy = tgt ? tgt.y + (tgt.vy || 0) * 0.8 : L.ty;
-          const lines = L.heat > 0.7 ? 2 : 1, a0 = this.rand() * TAU;
+          const B = this.bossLv('leader'), lines = L.heat > B.cross ? B.lines : 1, a0 = this.rand() * TAU;
           for (let k = 0; k < lines; k++) {
-            const a = a0 + k * (Math.PI / 2 + (this.rand() - 0.5) * 0.5), ux = Math.cos(a), uy = Math.sin(a);
-            for (let i = 0; i < RAID.n; i++) {
-              const s = (i - (RAID.n - 1) / 2) * RAID.gap, gx = cx + ux * s + (this.rand() - 0.5) * 70, gy = cy + uy * s + (this.rand() - 0.5) * 70;
+            const a = a0 + k * (Math.PI / Math.max(2, lines) + (this.rand() - 0.5) * 0.5), ux = Math.cos(a), uy = Math.sin(a);
+            for (let i = 0; i < B.shells; i++) {
+              const s = (i - (B.shells - 1) / 2) * RAID.gap, gx = cx + ux * s + (this.rand() - 0.5) * 70, gy = cy + uy * s + (this.rand() - 0.5) * 70;
               if (Math.abs(gx) > this.arena.w / 2 || Math.abs(gy) > this.arena.h / 2) continue;
               const fly = 1.6 + i * RAID.beat + k * 1.1;
               this.leaderLob('shell', gx - ux * 1100, gy - uy * 1100, RAID.high, gx, gy, fly, 0);
@@ -11826,14 +11959,16 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
         if (k >= 0 && t >= SABRE.cuts[k] && once(1 << k)) {
           const chop = k === 2, C = chop ? SABRE.chop : SABRE.slash, side = k === 1 ? -1 : 1;
           this.leaderWedge(L.x, L.y, L.yaw, chop ? 0.16 : SABRE.arc, 120, SABRE.near, () => (chop ? 52 : 36), 'lsabre', 900, 420, 420);
-          (L.arcs || (L.arcs = [])).push({ x: L.x, y: L.y, a: L.yaw, half: C.half, speed: C.speed, r: SABRE.from, reach: SABRE.reach, hit: 0, tall: chop });
-          this.emit('lslash', { x: L.x, y: L.y, z: 0, a: L.yaw, k, side: side * L.side, half: C.half, speed: C.speed, from: SABRE.from, reach: SABRE.reach, tall: chop });
+          // At the lower levels only the last cuts send a blade out; the others are only as long as his arm.
+          const B = this.bossLv('leader'), blade = k >= 3 - B.blades, reach = blade ? SABRE.reach * B.reach : SABRE.near;
+          if (blade) (L.arcs || (L.arcs = [])).push({ x: L.x, y: L.y, a: L.yaw, half: C.half, speed: C.speed, r: SABRE.from, reach, hit: 0, tall: chop });
+          this.emit('lslash', { x: L.x, y: L.y, z: 0, a: L.yaw, k, side: side * L.side, half: C.half, speed: C.speed, from: SABRE.from, reach, tall: chop });
           if (chop) { this.leaderHurtAt(L.x + Math.cos(L.yaw) * 700, L.y + Math.sin(L.yaw) * 700, 260, 20, 4, 'lsabre', 500, 260, 200, 200, null); }
         }
         return true;
       }
       case 'salvo': {
-        const n = L.heat > 0.88 ? 7 : 5;
+        const n = L.shots;
         aimAt(1.6);
         for (let i = 0; i < n; i++) if (t > SALVO.at + i * SALVO.gap - SALVO.warn && once(1 << i)) {
           // Where they will be when it comes, with a guess at a change of mind.
@@ -12007,7 +12142,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { LEADER_LEAPT: LEAP, LEADER_CLAP: CLAP, LEADER_SABRE: SABRE, LEADER_CHARGE: CHARGE, LEADER_PLUCK: PLUCK, LEADER_MEDALS: MEDALS, LEADER_RAID: RAID, LEADER_SALVO: SALVO });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.210)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.213)</script>
 <script>
 // The cinema's boss: the night ferry. The film on Screen 1 follows her across a moonlit sound, side on at first;
 // then the weather turns, she swings her bow round to the house and comes straight at the seats, through the
@@ -12034,6 +12169,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   const FULL = 240;
   // The surface at the end of each stage: over the shoes, to the knees, to the chest, over the head.
   // (Stage floor 30, back of the stalls 60, balcony 162: those stay dry longest.)
+  // (How much water, how strong the surges and how long a breath: src/boss.js, by level; see use.)
   const LEVELS = [0, 16, 40, 76, 114];
   const STAGES = STARTS.map((s) => Math.max(0.0001, (s - BREACH) / (FULL - BREACH)));
   const SCREEN = { x0: -430, x1: 430, z0: 70, z1: 392, y: -281.5 };
@@ -12097,9 +12233,17 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
 
   const heat = (t) => clamp01((t - BREACH) / (FULL - BREACH));
 
-  const AIR = 9; // seconds of breath
+  // At another boss level the same story is told with other water. The tables above are changed in place.
+  let B = RH.BOSS.of('tide', 'hard'), now = '';
+  function use(lv) {
+    if (lv === now) return;
+    now = lv; B = RH.BOSS.of('tide', lv);
+    LEVELS.splice(0, 5, ...B.levels);
+    Object.assign(SURGE, { first: B.first, every: B.every, warn: B.warn, run: B.run, high: B.high });
+    RH.tide.AIR = B.air; // seconds of breath
+  }
 
-  RH.tide = { AIR, TURN, OMEN, BREACH, LAND, REST, STARTS, RISE, FULL, LEVELS, STAGES, SCREEN, FERRY, SURGE, ship, omen, level, stage, spread, surge, heat };
+  RH.tide = { AIR: B.air, use, TURN, OMEN, BREACH, LAND, REST, STARTS, RISE, FULL, LEVELS, STAGES, SCREEN, FERRY, SURGE, ship, omen, level, stage, spread, surge, heat };
 
   const Game = RH.Game;
   if (!Game) return;
@@ -12333,7 +12477,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       const side = p.x < 0 || (p.x === 0 && p.id % 2) ? -1 : 1;
       if (!this._rammed.has(p.id)) {
         this._rammed.add(p.id);
-        strike(this, p, 65, 'ferry', side, -0.45, 620, 300);
+        strike(this, p, B.ram, 'ferry', side, -0.45, 620, 300);
         if (!p.alive) continue;
       }
       p.x += side * Math.min(edge - off, 1400 * dt);
@@ -12358,14 +12502,14 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       if (!p.alive || p.surgeN === n || p.flyT > 0 || Math.abs(p.x) > SURGE.halfW) continue;
       if (p.y > y0 + 12 || p.y < now.y - 6 || p.z > top) continue;
       p.surgeN = n;
-      strike(this, p, Math.round(14 * now.k), 'surge', clamp(p.x / 900, -0.4, 0.4), -1, 380 + 300 * now.k, 90 + 130 * now.k);
+      strike(this, p, Math.max(1, Math.round(14 * now.k * B.dmg)), 'surge', clamp(p.x / 900, -0.4, 0.4), -1, (380 + 300 * now.k) * B.push, 90 + 130 * now.k);
       if (p.alive) this.emit('splash', { x: p.x, y: p.y, z: Math.max(p.z, top - 10), k: 0.9 });
     }
   };
 
   // Breath: counts down while the eyes are under, comes back fast above. Out of it, the sea starts to win.
   P.stepBreath = function (dt) {
-    const lv = this.waterLevel();
+    const lv = this.waterLevel(), AIR = B.air;
     for (const p of this.players) {
       if (!p.alive) continue;
       if (p.air === undefined) p.air = AIR;
@@ -12379,7 +12523,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       if (p.drownT > 0) continue;
       p.drownT = 0.8;
       this.emit('drowning', { x: p.x, y: p.y, z: p.z + 60, id: p.id });
-      this.hazardHit(p, 12, 'drown', 0, -1, 0, 0);
+      this.hazardHit(p, Math.round(12 * B.dmg), 'drown', 0, -1, 0, 0);
     }
   };
 
@@ -12394,7 +12538,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.217)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.219)</script>
 <script>
 // Plumb's boss: gravity. Two plates share one map, a plateau (its floor at z = 0) and a smaller slab hanging face
 // down over the middle of it (its floor is its underside, z = CEIL). Where down is up, bodies drop on to the slab
@@ -12428,11 +12572,11 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   // The drop: light as a feather, then the slam.
   const DROP = { at: [29, 39.5, 50], warn: 1.8, slam: 0.42, light: 0.13, heavy: 5 };
   // The lean: which way is not told until it starts to tip.
-  const LEAN = { at: [64.5, 75.5, 86.5], warn: 2, hold: 4.4, ground: 78, air: 215 };
+  const LEAN = { at: [64.5, 75.5, 86.5], warn: 2, hold: 4.4, ground: 78, air: 215, sweep: 0 };
   // The turn: down is up between these.
   const TURN = { at: [[102, 116], [129, 143]], warn: 4, back: 3 };
   // The split: one turn of the hand takes this long at first and in the end.
-  const SPLIT = { warn: 4, slow: 42, fast: 27, ramp: 65 };
+  const SPLIT = { warn: 4, slow: 42, fast: 27, ramp: 65, sway: 0 };
   // A lift takes on whoever comes within ON of its middle ring with their feet no higher than STEP, carries them over at
   // PACE and sets them down at SOFT; they have to be OFF past the ring before it will take them again.
   const LIFT = { ON: -4, OFF: 16, STEP: 60, PACE: 460, GAIN: 1500, SOFT: 150, WALL: 14, LET_GO: 70 };
@@ -12443,13 +12587,27 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   const heat = (t) => clamp01((t - STARTS[0]) / (FULL - STARTS[0]));
   const stage = (t) => { let n = 0; while (n < 4 && t >= STARTS[n]) n++; return n; };
 
+  // At another boss level (src/boss.js) the same four stages come with other numbers. The tables are changed in place.
+  let now = '', crush = 1;
+  function use(lv) {
+    if (lv === now) return;
+    const B = RH.BOSS.of('gravity', lv);
+    now = lv; crush = B.slam;
+    PULL.splice(0, 5, ...B.pull);
+    Object.assign(DROP, B.drop); Object.assign(LEAN, B.lean); Object.assign(TURN, B.turn); Object.assign(SPLIT, B.split);
+    memo.fill(null);
+  }
+
   // Where the hand points at time t (radians): the half on that side falls up.
   function hand(t) {
     const e = Math.max(0, t - STARTS[3]), w0 = TAU / SPLIT.slow, w1 = TAU / SPLIT.fast, r = Math.min(e, SPLIT.ramp);
-    return w0 * r + ((w1 - w0) * r * r) / (2 * SPLIT.ramp) + w1 * Math.max(0, e - SPLIT.ramp);
+    const a = w0 * r + ((w1 - w0) * r * r) / (2 * SPLIT.ramp) + w1 * Math.max(0, e - SPLIT.ramp);
+    // At its worst it does not go round evenly: it rushes on, hesitates and comes back a little.
+    return SPLIT.sway ? a + SPLIT.sway * (1 - Math.cos(e * 0.26)) : a;
   }
 
-  const leanDir = (i) => i * 2.39996 + 0.7;
+  // Which way lean i tips at time t: at its worst it swings round while it lasts.
+  const leanDir = (i, t) => { const a = i * 2.39996 + 0.7; return LEAN.sweep && t > LEAN.at[i] ? a + LEAN.sweep * (i % 2 ? -1 : 1) * clamp01((t - LEAN.at[i]) / LEAN.hold) : a; };
 
   // Everything the picture, the sounds and the sums need to know about time t.
   //   stage, g: how hard it pulls; up: all of it falls up; split: null or { a, nx, ny } (up on the side of nx, ny);
@@ -12463,7 +12621,8 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       else if (t >= T && t < T + DROP.slam) { s.g = DROP.heavy; s.slam = true; }
     }
     LEAN.at.forEach((T, i) => {
-      const a = leanDir(i), x = Math.cos(a), y = Math.sin(a);
+      if (t < T - LEAN.warn || t >= T + LEAN.hold) return;
+      const a = leanDir(i, t), x = Math.cos(a), y = Math.sin(a);
       if (t >= T - LEAN.warn && t < T) s.warn = { kind: 'lean', k: 1 - (T - t) / LEAN.warn, x, y };
       else if (t >= T && t < T + LEAN.hold) s.lean = { x, y, k: smooth((t - T) / 0.55) * smooth((T + LEAN.hold - t) / 0.7) };
     });
@@ -12522,11 +12681,13 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       }
       if (w && w.kind === 'split') z = lerp(BOB.low, BOB.mid, smooth(w.k));
       if (s.split) z = BOB.mid;
-      if (w && w.kind === 'drop') z = BOB.low + 70 * smooth(w.k);
-      for (const T of DROP.at) if (t >= T && t < T + 0.9) { const e = t - T; z = e < 0.16 ? lerp(BOB.low + 70, BOB.low - 30, e / 0.16) : lerp(BOB.low - 30, BOB.low, smooth((e - 0.16) / 0.74)); }
+      // (Between the two plates, in the split, it only jerks.)
+      const rest = s.split ? BOB.mid : BOB.low;
+      if (w && w.kind === 'drop') z = rest + 70 * smooth(w.k);
+      for (const T of DROP.at) if (t >= T && t < T + 0.9) { const e = t - T; z = e < 0.16 ? lerp(rest + 70, rest - 30, e / 0.16) : lerp(rest - 30, rest, smooth((e - 0.16) / 0.74)); }
       if (w && w.kind === 'lean') { const k = smooth(w.k) * 34; x = w.x * k; y = w.y * k; }
       if (s.lean) { const k = 34 + 28 * s.lean.k; x = s.lean.x * k; y = s.lean.y * k; }
-      LEAN.at.forEach((T, i) => { const e = t - T - LEAN.hold; if (e >= 0 && e < 3) { const k = 34 * Math.cos(e * 3.4) * Math.pow(1 - e / 3, 1.5); x = Math.cos(leanDir(i)) * k; y = Math.sin(leanDir(i)) * k; } });
+      LEAN.at.forEach((T, i) => { const e = t - T - LEAN.hold; if (e >= 0 && e < 3) { const k = 34 * Math.cos(e * 3.4) * Math.pow(1 - e / 3, 1.5); x = Math.cos(leanDir(i, t)) * k; y = Math.sin(leanDir(i, t)) * k; } });
     }
     return { x, y, z };
   }
@@ -12536,7 +12697,9 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   // worked out once, in fixed little steps of the clock, so it comes out the same whoever asks and whenever.
   const SCAN = 0.1, FALL = 700 * 0.55;
   function turns(plates, i, t) {
-    const all = plates._turns || (plates._turns = []);
+    // (Kept with the map, which outlives a match: only good for the level it was worked out at.)
+    if (!plates._turns || plates._turns.lv !== now) plates._turns = Object.assign([], { lv: now });
+    const all = plates._turns;
     const h = all[i] || (all[i] = { n: 0, up: 0, list: [] }), o = plates.loose[i];
     const at = (T) => upAt(plates, state(T, false), o.x, o.y);
     while (h.n * SCAN < t + SCAN) {
@@ -12566,7 +12729,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
     const e = smooth((z - BOB.low) / (BOB.high - BOB.low));
     return 0.42 + 0.58 * (split ? 1 : side > 0 ? e : 1 - e);
   }
-  RH.gravity = { LIFT, STARTS, STAGES, FULL, NAMES, DROP, LEAN, TURN, SPLIT, BOB, heat, stage, state, upAt, hand, bob, looseAt, turns, bobPoint };
+  RH.gravity = { use, LIFT, STARTS, STAGES, FULL, NAMES, DROP, LEAN, TURN, SPLIT, BOB, heat, stage, state, upAt, hand, bob, looseAt, turns, bobPoint };
   // Not for a place where the floor comes and goes: a dog at heel cannot follow you on to a ceiling.
   RH.PLUMB_BAN = ['smile'];
 
@@ -12792,7 +12955,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
       p.landV = 0;
       if (!p.alive || p.flyT > 0) continue;
       // Caught in the air by the slam: the higher, the harder.
-      if (slammed && v > 520) this.hazardHit(p, Math.round(RH.clamp((v - 380) / 21, 10, 45)), 'slam', 0, 1, 0, 0);
+      if (slammed && v > 520) this.hazardHit(p, Math.round(RH.clamp((v - 380) / 21, 10, 45) * crush), 'slam', 0, 1, 0, 0);
       if (!p.alive) continue;
       const deep = p.inv ? p.z - C : -p.z;
       if (deep < LOST) continue;
@@ -12839,7 +13002,586 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.223)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.225)</script>
+<script>
+// The boss at Extreme. On top of a quicker, wider version of itself (src/boss.js) every boss gets attacks it has at no
+// other level, in every wave, of two sorts: answers to its own blows (a stomp sends an aftershock, a crashed handcar
+// burns, a landing loose wall rings the plate) and moves of a director that picks one every few seconds, more often the
+// longer the match runs, and opens every wave with the one that belongs to it.
+//
+// All of it is made of five things, each told well before it can hurt:
+//   blast  a circle that fills, then a hit in it          ring   a front running out (or in) over the floor: jump it
+//   lane   a strip, then something running down it        patch  a stretch of floor that burns, scalds or bites
+//   well   a place that pulls everybody in
+// None of them changes once it is there: where it is and what it does follow from the match clock, so a guest needs to
+// hear of each one once and draws and feels it on time. Only the host lets them hurt.
+// No DOM: runs headless. Units as everywhere in the sim: 40 = 1 m, z up; an angle a points to (cos a, sin a).
+(function (RH) {
+  'use strict';
+  const Game = RH.Game;
+  if (!Game || !RH.BOSS) return;
+  const P = Game.prototype, TAU = Math.PI * 2, R = RH.PLAYER_R;
+
+  const TYPES = ['blast', 'ring', 'patch', 'well', 'lane'];
+  // What there is. n: its name when it kills. dmg: a full hit (a patch: every tick). push, lift: how it throws.
+  // high: how far over its floor it still reaches. wet: only in water; float: on the water, dive under it.
+  const KINDS = {
+    // the yard
+    splinter: { n: 'Slate splinters', dmg: 9, push: 160, lift: 60, high: 90 },
+    slates: { n: 'Falling slates', dmg: 20, push: 240, lift: 110, high: 110 },
+    shudder: { n: 'The shaking yard', dmg: 11, push: 240, lift: 260 },
+    scald: { n: 'Scalding water', dmg: 5, push: 0, lift: 0, high: 30 },
+    steam: { n: 'Wall of steam', dmg: 6, push: 60, lift: 0, high: 130 },
+    wreckage: { n: 'Exploding handcar', dmg: 26, push: 620, lift: 280, high: 120 },
+    fire: { n: 'Burning yard', dmg: 6, push: 0, lift: 0, high: 40 },
+    ghost: { n: 'Ghost train', dmg: 34, push: 950, lift: 340, high: 150 },
+    crateload: { n: 'Hungry crate', dmg: 9, push: 220, lift: 230 },
+    slag: { n: 'Hot slag', dmg: 6, push: 0, lift: 0, high: 34 },
+    load: { n: 'Dropped load', dmg: 32, push: 560, lift: 260, high: 130 },
+    magnet: { n: 'Crane magnet', dmg: 0 },
+    keg: { n: 'Bursting barrel', dmg: 20, push: 480, lift: 240, high: 120 },
+    furnace: { n: 'The furnace', dmg: 14, push: 260, lift: 270 },
+    boiler: { n: 'Boiler burst', dmg: 24, push: 520, lift: 240, high: 140 },
+    // the Leader
+    after: { n: "The Leader's aftershock", dmg: 13, push: 360, lift: 330 },
+    shard: { n: "The Leader's medals", dmg: 9, push: 180, lift: 80, high: 120 },
+    echo: { n: "The Leader's applause", dmg: 11, push: 420, lift: 330 },
+    trace: { n: "The Leader's guns", dmg: 14, push: 220, lift: 120, high: 130 },
+    barrage: { n: "The Leader's guns", dmg: 26, push: 460, lift: 260, high: 160 },
+    blaze: { n: "The Leader's fires", dmg: 7, push: 0, lift: 0, high: 60 },
+    burn: { n: "The Leader's gaze", dmg: 6, push: 0, lift: 0, high: 50 },
+    scrap: { n: 'Thrown machine', dmg: 18, push: 380, lift: 200, high: 140 },
+    crack: { n: "The Leader's fissure", dmg: 22, push: 300, lift: 520, high: 90 },
+    verdict: { n: "The Leader's judgement", dmg: 26, push: 340, lift: 240, high: 260 },
+    grip: { n: "The Leader's iron grip", dmg: 0 },
+    crush: { n: "The Leader's iron grip", dmg: 34, push: 900, lift: 420, high: 200 },
+    stone: { n: 'Falling masonry', dmg: 18, push: 260, lift: 140, high: 140 },
+    meteor: { n: 'The falling sky', dmg: 28, push: 560, lift: 300, high: 160 },
+    plinth: { n: 'The broken plinth', dmg: 14, push: 380, lift: 380 },
+    // the night ferry
+    cargo: { n: 'Her cargo', dmg: 20, push: 360, lift: 180, high: 110 },
+    plaster: { n: 'Falling plaster', dmg: 17, push: 220, lift: 90, high: 110 },
+    horn: { n: "The ferry's horn", dmg: 9, push: 520, lift: 230 },
+    lamp: { n: 'Falling lamp', dmg: 16, push: 180, lift: 80, high: 110 },
+    live: { n: 'Live wire', dmg: 6, push: 0, lift: 0, high: 60, wet: true },
+    whirl: { n: 'The whirlpool', dmg: 0 },
+    spout: { n: 'The whirlpool', dmg: 24, push: 480, lift: 420, high: 150 },
+    oil: { n: 'Burning oil', dmg: 6, push: 0, lift: 0, high: 60, float: true },
+    depth: { n: 'Depth charge', dmg: 26, push: 480, lift: 330, high: 120, deep: 220 },
+    hull: { n: 'The breaking hull', dmg: 13, push: 420, lift: 260, float: true },
+    // gravity
+    slamring: { n: 'The plumb bob', dmg: 13, push: 110, lift: 190 },
+    star: { n: 'Falling star', dmg: 18, push: 110, lift: 120, high: 110 },
+    stones: { n: 'The marching stones', dmg: 17, push: 110, lift: 90, high: 110 },
+    hole: { n: 'The black star', dmg: 0 },
+    nova: { n: 'The black star', dmg: 28, push: 150, lift: 260, high: 130 },
+    bolt: { n: 'Lightning', dmg: 20, push: 70, lift: 60, high: 160 },
+    thread: { n: 'The crossed threads', dmg: 22, push: 90, lift: 160, high: 110 },
+    wallring: { n: 'The falling walls', dmg: 11, push: 90, lift: 190 },
+    eclipse: { n: 'The eclipse', dmg: 14, push: 60, lift: 200 },
+    storm: { n: 'The storm wall', dmg: 6, push: 0, lift: 0, high: 90 },
+  };
+  const KEYS = Object.keys(KINDS);
+  // The deaths, by whose they are (the death screen and the kill feed: src/hud.js). The game knows them as x + kind.
+  const FERRY = ['cargo', 'plaster', 'horn', 'lamp', 'live', 'spout', 'oil', 'depth', 'hull'];
+  for (const k of KEYS) {
+    const id = 'x' + k, n = KINDS[k].n, i = KEYS.indexOf(k);
+    if (RH.HAZARD_NAMES) RH.HAZARD_NAMES[id] = n;
+    if (FERRY.includes(k)) { if (RH.TIDE_NAMES) RH.TIDE_NAMES[id] = 'The sea'; }
+    else if (i >= KEYS.indexOf('slamring')) { if (RH.GRAVITY_NAMES) RH.GRAVITY_NAMES[id] = 'Gravity'; }
+    else if (i >= KEYS.indexOf('after') && i < KEYS.indexOf('cargo')) { if (RH.LEADER_NAMES) RH.LEADER_NAMES[id] = n; }
+  }
+
+  // What a move is called and what to do about it, for the line on the screen.
+  const SAY = {
+    march: ['Slate march', 'step out of the line'], cage: ['Boxed in', 'break out before it closes'], front: ['Steam wall', 'through the gaps'], ghost: ['Ghost train', 'off the line'],
+    load: ['Dropped load', 'out of its shadow, then jump'], magnet: ['Crane magnet', 'run, it lets go with a bang'], rush: ['Rush hour', 'three trains'], furnace: ['Furnace', 'jump the rings'], boiler: ['Boiler burst', 'away from the machines'],
+    tracer: ['Tracer fire', 'keep moving'], carpet: ['Carpet bombing', 'between the rows'], storm: ['Firestorm', 'it drifts after you'], verdict: ['Judgement', 'stand between the lines'], grip: ['Iron grip', 'run from the middle'],
+    meteor: ['The sky falls', 'watch the ground'], plinth: ['The plinth breaks', 'jump the rings'],
+    cargo: ['Loose cargo', 'watch the floor'], horn: ['Her horn', 'jump it'], lamps: ['Falling lamps', 'keep moving, out of the water'], live: ['Live wire', 'out of the water'], whirl: ['Whirlpool', 'swim for it'], oil: ['Burning oil', 'dive under it'],
+    depth: ['Depth charges', 'away from the marks'], twins: ['Two whirlpools', 'keep to the edges'], sink: ['She breaks up', 'jump or dive'],
+    stars: ['Starfall', 'watch the floor'], blackstar: ['Black star', 'run from the middle'], walk: ['Lightning', 'keep moving'], threads: ['Crossed threads', 'stand between the lines'], eclipse: ['Eclipse', 'jump the closing rings'],
+    wall: ['Storm wall', 'through the gaps'], twinstars: ['Twin stars', 'keep off the middle'],
+  };
+
+  const r1 = (v) => Math.round(v * 10) / 10, r3 = (v) => Math.round(v * 1000) / 1000;
+  const SLOTS = 72;
+
+  // Whose match this is, or '' (another level, no boss, or no map with one).
+  P.xBoss = function () {
+    if (this.boss !== 'extreme') return '';
+    if (this.gravOn && this.gravOn()) return 'gravity';
+    if (this.tideOn && this.tideOn()) return 'tide';
+    if (this.leaderOn && this.leaderOn()) return 'leader';
+    return this.hazardsOn && this.hazardsOn() ? 'hazards' : '';
+  };
+  const wave = (g, b) => (b === 'gravity' ? RH.gravity.stage(g.time) : b === 'tide' ? RH.tide.stage(g.time) : b === 'leader' ? (g.leader ? g.leader.stage : 0) : g.hz ? g.hz.stage : 0);
+  const heatOf = (g, b) => (b === 'gravity' ? RH.gravity.heat(g.time) : b === 'tide' ? RH.tide.heat(g.time) : b === 'leader' ? RH.leaderHeat(g.time, g.boss) : RH.hazardHeat(g.time, g.boss));
+
+  // The slots everything lies in: 0 or an entity. A guest gets the same list from the host.
+  const fresh = () => ({ slots: new Array(SLOTS).fill(0), id: 1, jobs: [], wave: 0, next: 0, last: null, mem: [], camp: [], rng: null, count: 0 });
+  P.xList = function () { return this.xt ? this.xt.slots : []; };
+
+  // Puts one down. t: the moment it hits (blast), starts to run (ring, lane) or to work (patch, well). T: how long it is
+  // told before (blast, lane), or how long it lasts (patch, well). a, b, c, d: see the four functions under this.
+  P.xAdd = function (type, kind, x, y, z, up, t, T, a, b, c, d) {
+    const X = this.xt, i = X.slots.indexOf(0);
+    if (i < 0) return null;
+    const o = { id: X.id++, type, kind, x: r1(x), y: r1(y), z: r1(z), up: up ? 1 : 0, t: r3(t), T: r3(T), a: r3(a), b: r3(b || 0), c: r3(c || 0), d: r3(d || 0), hit: 0 };
+    X.slots[i] = o; X.count++;
+    return o;
+  };
+
+  // ---- where things are at time t (host, guest and picture alike) ----
+  const front = (o, t) => (o.a > 0 ? o.c + o.a * (t - o.t) : o.b + o.a * (t - o.t));      // a ring: a speed, b reach, c from
+  const patchAt = (o, t, out) => { const e = Math.max(0, t - o.t); out[0] = o.x + o.b * e; out[1] = o.y + o.c * e; return out; }; // a radius, b c drift
+  const over = (o, t) => t > (o.type === 'blast' ? o.t + 0.6 : o.type === 'ring' ? o.t + (o.b - o.c) / Math.abs(o.a) : o.type === 'lane' ? o.t + o.b / o.d + 0.3 : o.t + o.T); // a lane: a angle, b length, c half width, d speed
+  // How hard a well pulls at distance d from its middle: a radius, b strength.
+  const pull = (o, d, t) => (d >= o.a || t < o.t || t > o.t + o.T ? 0 : o.b * (0.4 + 0.6 * (1 - d / o.a)) * Math.min(1, (t - o.t) / 0.5));
+
+  // A well moves people itself, so a guest's own screen has to do the same: it is part of their movement.
+  const move = P.move;
+  P.move = function (p, dt) {
+    if (this.xt && !(p.lift === 1) && !(p.flyT > 0) && !(p.veh >= 0)) for (const o of this.xt.slots) {
+      if (!o || o.type !== 'well' || (o.up ? 1 : 0) !== (p.inv ? 1 : 0)) continue;
+      const dx = o.x - p.x, dy = o.y - p.y, d = RH.hypot(dx, dy), k = pull(o, d, this.time);
+      if (k > 0 && d > 6) { const s = Math.min(d, k * dt); p.x += (dx / d) * s; p.y += (dy / d) * s; }
+    }
+    return move.call(this, p, dt);
+  };
+
+  // ---- the hits (host) ----
+  const feet = (g, p) => (g.plumb && p.inv ? g.plumb.ceil - p.z : p.z);
+  P.xHit = function (p, o, K, dx, dy, k) {
+    const id = 'x' + o.kind, dmg = Math.max(1, Math.round(K.dmg * k));
+    if (this.shielded && this.shielded(p)) { const v = this.vehicles[p.veh]; if (v) this.damageVehicle(v, dmg * 8, -1, id, o.type === 'patch'); return true; }
+    const ok = this.hazardHit(p, dmg, id, dx || 0.01, dy, K.push * k, p.inv ? 0 : K.lift * k);
+    if (ok && p.alive && p.inv && K.lift) { p.vz = Math.min(p.vz, -K.lift * k); p.ground = false; }
+    return ok;
+  };
+  // Is this body at the height it reaches?
+  const within = (g, o, K, p, low, high) => {
+    if ((o.up ? 1 : 0) !== (p.inv ? 1 : 0)) return false;
+    const h = feet(g, p) - (o.up ? 0 : o.z);
+    return h > -low && h < high;
+  };
+
+  const at = [0, 0];
+  function strike(g, o, was, t) {
+    const K = KINDS[o.kind];
+    if (o.type === 'blast') {
+      if (was >= o.t || t < o.t) return;
+      let hit = 0;
+      for (const p of g.players) {
+        if (!p.alive || p.flyT > 0 || !within(g, o, K, p, K.deep || 90, K.high)) continue;
+        const dx = p.x - o.x, dy = p.y - o.y, d = RH.hypot(dx, dy);
+        if (d < o.a + R * 0.4 && g.xHit(p, o, K, dx, dy, 1 - 0.4 * Math.min(1, d / o.a))) hit++;
+      }
+      for (const q of g.crates.concat(g.barrels)) if (!q.dead && RH.hypot(q.x - o.x, q.y - o.y) < o.a * 0.8) g.damageProp(q, 60, 0);
+      if (g.vehicles) for (const v of g.vehicles) if (v.alive && v.driver < 0 && v.z < 120 && RH.hypot(v.x - o.x, v.y - o.y) < o.a + 50) g.damageVehicle(v, K.dmg * 4, -1, 'x' + o.kind, true);
+      g.emit('xblast', { x: o.x, y: o.y, z: o.z, up: o.up, kind: o.kind, r: o.a, hit });
+    } else if (o.type === 'ring') {
+      if (was < o.t && t >= o.t) g.emit('xring', { x: o.x, y: o.y, z: o.z, up: o.up, kind: o.kind });
+      if (t < o.t) return;
+      const r0 = front(o, Math.max(was, o.t)), r1 = front(o, t), a = Math.min(r0, r1) - 16, b = Math.max(r0, r1) + 16;
+      for (const p of g.players) {
+        if (!p.alive || p.flyT > 0 || (o.hit & (1 << p.id)) || (o.up ? 1 : 0) !== (p.inv ? 1 : 0)) continue;
+        const dx = p.x - o.x, dy = p.y - o.y, d = RH.hypot(dx, dy);
+        if (d < a || d > b) continue;
+        // On its feet on the floor, or at the surface: in the air it passes under, and deep down over.
+        const lv = g.waterLevel ? g.waterLevel() : 0, wet = p.swim;
+        if (wet ? p.z < lv - 92 || p.z > lv - 24 : !p.ground || feet(g, p) > 130) continue;
+        o.hit |= 1 << p.id;
+        const s = o.a < 0 ? -1 : 1;
+        g.xHit(p, o, K, dx * s, dy * s, 1 - 0.35 * Math.min(1, d / o.b));
+      }
+    } else if (o.type === 'lane') {
+      if (was < o.t && t >= o.t) g.emit('xlane', { x: o.x, y: o.y, z: o.z, up: o.up, kind: o.kind, a: o.a, len: o.b, v: o.d });
+      if (t < o.t) return;
+      const ux = Math.cos(o.a), uy = Math.sin(o.a), s0 = (Math.max(was, o.t) - o.t) * o.d, s1 = (t - o.t) * o.d;
+      for (const p of g.players) {
+        if (!p.alive || p.flyT > 0 || (o.hit & (1 << p.id)) || !within(g, o, K, p, 90, K.high)) continue;
+        const rx = p.x - o.x, ry = p.y - o.y, s = rx * ux + ry * uy, side = -rx * uy + ry * ux;
+        if (s < s0 - 30 || s > s1 + 30 || s < 0 || s > o.b || Math.abs(side) > o.c + R * 0.5) continue;
+        o.hit |= 1 << p.id;
+        const sg = side < 0 ? -1 : 1;
+        g.xHit(p, o, K, -uy * sg + ux * 0.7, ux * sg + uy * 0.7, 1);
+      }
+      for (const q of g.crates.concat(g.barrels)) { if (q.dead) continue; const rx = q.x - o.x, ry = q.y - o.y, s = rx * ux + ry * uy; if (s >= s0 && s < s1 && Math.abs(-rx * uy + ry * ux) < o.c) g.damageProp(q, 100, 0); }
+    } else if (o.type === 'patch') {
+      // A moment to be seen before it bites.
+      if (t < o.t + 0.35 || t > o.t + o.T - 0.2 || !K.dmg) return;
+      patchAt(o, t, at);
+      const lv = g.waterLevel ? g.waterLevel() : 0, bite = o.bite || (o.bite = {});
+      for (const p of g.players) {
+        if (!p.alive || p.flyT > 0 || bite[p.id] > t) continue;
+        const dx = p.x - at[0], dy = p.y - at[1];
+        if (dx * dx + dy * dy > o.a * o.a) continue;
+        // In the water, with some part of them; on it, unless they are well under; or on the floor.
+        if (K.wet ? !(lv - p.z > 3) || p.z > lv : K.float ? p.z < lv - 86 || p.z > lv + 14 : !within(g, o, K, p, 30, K.high)) continue;
+        bite[p.id] = t + 0.4;
+        g.xHit(p, o, K, dx, dy, 1);
+      }
+    }
+  }
+
+  // ---- putting them down: what the moves are written with ----
+  // g the match, rand its dice, w who it is after (a fighter), now the clock.
+  class Hand {
+    constructor(g) { this.g = g; this.rand = g.xt.rng; }
+    get now() { return this.g.time; }
+    rnd(a, b) { return a + (b - a) * this.rand(); }
+    // The floor somebody at w's height would stand on there; null: no floor (past the edge of a plate).
+    floor(x, y, w) {
+      const g = this.g;
+      if (g.plumb) return (w.inv ? g.underSlab(x, y, 8) : g.onPlateau(x, y, 8)) ? (w.inv ? g.plumb.ceil : 0) : null;
+      if (Math.abs(x) > g.arena.w / 2 - 20 || Math.abs(y) > g.arena.h / 2 - 20) return null;
+      return Math.min(g.floorUnder(x, y, Math.max(0, w.z) + 30), Math.max(0, w.z) + 38);
+    }
+    // ...or the water over it, if there is any.
+    top(x, y, w) { const f = this.floor(x, y, w); return f === null ? null : Math.max(f, this.g.waterLevel ? this.g.waterLevel() : 0); }
+    // Where w will be in s seconds, if they keep going, k of the way.
+    ahead(w, s, k) { return [w.x + (w.vx || 0) * s * (k === undefined ? 1 : k), w.y + (w.vy || 0) * s * (k === undefined ? 1 : k)]; }
+    blast(kind, x, y, w, wait, r, told) {
+      const z = this.top(x, y, w);
+      return z === null ? null : this.g.xAdd('blast', kind, x, y, z, w.inv, this.now + wait, Math.min(wait, told || wait), r);
+    }
+    ring(kind, x, y, z, up, wait, speed, reach, from) { return this.g.xAdd('ring', kind, x, y, z, up, this.now + wait, 0, speed, reach, from || 20); }
+    patch(kind, x, y, w, wait, life, r, vx, vy) {
+      const z = KINDS[kind].wet || KINDS[kind].float ? this.top(x, y, w) : this.floor(x, y, w);
+      return z === null ? null : this.g.xAdd('patch', kind, x, y, z, w.inv, this.now + wait, life, r, vx, vy);
+    }
+    well(kind, x, y, w, wait, life, r, strength) { const z = this.top(x, y, w); return z === null ? null : this.g.xAdd('well', kind, x, y, z, w.inv, this.now + wait, life, r, strength); }
+    lane(kind, x, y, z, up, angle, len, half, wait, speed) { return this.g.xAdd('lane', kind, x, y, z, up, this.now + wait, wait, angle, len, half, speed); }
+    later(wait, fn) { this.g.xt.jobs.push({ t: this.now + wait, fn }); }
+    // Shapes several bosses use, each in their own stuff.
+    cage(kind, w, n, R1, r, last) {
+      const a0 = this.rand() * TAU, [x, y] = this.ahead(w, 0.35), open = Math.floor(this.rand() * n);
+      // One gap in the fence, and then the middle.
+      for (let i = 0; i < n; i++) if (i !== open) { const a = a0 + (i / n) * TAU; this.blast(kind, x + Math.cos(a) * R1, y + Math.sin(a) * R1, w, 1.25 + (i / n) * 0.35, r); }
+      this.blast(kind, x, y, w, 2.35, last, 1.5);
+    }
+    // One after another, each where they are about to be: whoever keeps changing direction walks out of it.
+    trail(kind, w, n, beat, told, r, then) {
+      for (let i = 0; i < n; i++) this.later(i * beat, () => {
+        if (!w.alive) return;
+        const [x, y] = this.ahead(w, told, 0.35 + 0.5 * this.rand()), a = this.rand() * TAU, d = this.rand() * r * 0.6;
+        const o = this.blast(kind, x + Math.cos(a) * d, y + Math.sin(a) * d, w, told, r);
+        if (o && then) then(o);
+      });
+    }
+    // Scattered over everybody.
+    rain(kind, each, from, to, near, far, r, told, then) {
+      for (const p of this.g.players) if (p.alive) for (let i = 0; i < each; i++) {
+        this.later(this.rnd(from, to), () => {
+          if (!p.alive) return;
+          const a = this.rand() * TAU, d = this.rnd(near, far), [x, y] = this.ahead(p, told, 0.6), o = this.blast(kind, x + Math.cos(a) * d, y + Math.sin(a) * d, p, told, r);
+          if (o && then) then(o, p);
+        });
+      }
+    }
+    // Lines both ways round somebody, with room to stand between them.
+    grid(kind, w, n, gap, half, len, told, speed) {
+      const a = this.rand() * TAU, off = this.rnd(-0.3, 0.3) * gap, z = this.floor(w.x, w.y, w);
+      if (z === null) return;
+      for (let k = 0; k < 2; k++) for (let i = 0; i < n; i++) {
+        const q = a + (k * Math.PI) / 2, s = (i - (n - 1) / 2) * gap + off, ux = Math.cos(q), uy = Math.sin(q);
+        this.lane(kind, w.x - uy * s - ux * len / 2, w.y + ux * s - uy * len / 2, z, w.inv, q, len, half, told + k * 0.55, speed);
+      }
+    }
+    // A row of patches with gaps, drifting across: walk through a gap.
+    front(kind, w, n, r, gap, dist, speed, life) {
+      const a = this.rand() * TAU, ux = Math.cos(a), uy = Math.sin(a);
+      for (let i = 0; i < n; i++) { const s = (i - (n - 1) / 2) * gap; this.patch(kind, w.x - ux * dist - uy * s, w.y - uy * dist + ux * s, w, 0.7, life, r, ux * speed, uy * speed); }
+    }
+  }
+
+  // ---- the moves: w the wave from which it has it; the one marked first opens that wave ----
+  const inYard = (g, m) => [g.arena.w / 2 - m, g.arena.h / 2 - m];
+  // A line down one of the yard's tracks, right across the yard.
+  function track(h, near) {
+    const g = h.g, T = g.hz.runs;
+    if (!T.length) return null;
+    let best = null, bd = Infinity;
+    for (const r of T) { const d = near ? Math.abs((near.x - r.x) * r.uy - (near.y - r.y) * r.ux) + h.rand() * 260 : h.rand(); if (d < bd) { bd = d; best = r; } }
+    const [hw, hh] = inYard(g, 12);
+    let s0 = 0, s1 = 0;
+    const inside = (s) => Math.abs(best.x + best.ux * s) < hw && Math.abs(best.y + best.uy * s) < hh;
+    while (inside(s0 - 20)) s0 -= 20;
+    while (inside(s1 + 20)) s1 += 20;
+    return { x: best.x + best.ux * s0, y: best.y + best.uy * s0, a: Math.atan2(best.uy, best.ux), len: s1 - s0, id: T.indexOf(best) >> 1 };
+  }
+  const train = (h, l, wait) => l && h.lane('ghost', l.x, l.y, 0, 0, l.a, l.len, 44, wait, 1250);
+
+  const MOVES = {
+    hazards: [
+      { k: 'march', w: 1, first: true, go(h, w) {
+        // They come down one after another, along the way you are going.
+        const v = RH.hypot(w.vx, w.vy), a = v > 60 ? Math.atan2(w.vy, w.vx) : h.rand() * TAU;
+        for (let i = 0; i < 8; i++) { const s = (i - 2) * 88; h.blast('slates', w.x + Math.cos(a) * s, w.y + Math.sin(a) * s, w, 1 + i * 0.13, 46); }
+      } },
+      { k: 'cage', w: 1, go(h, w) { h.cage('slates', w, 9, 150, 44, 74); } },
+      { k: 'ghost', w: 2, first: true, go(h, w) { train(h, track(h, w), 1.5); } },
+      { k: 'front', w: 2, go(h, w) { h.front('steam', w, 4, 74, 205, 330, 105, 6.5); } },
+      { k: 'load', w: 3, first: true, go(h, w) {
+        const [x, y] = h.ahead(w, 1, 0.6), z = h.floor(x, y, w);
+        if (z === null) return;
+        h.blast('load', x, y, w, 1.3, 125);
+        h.ring('crateload', x, y, z, 0, 1.3, 430, 430, 90);
+      } },
+      { k: 'magnet', w: 3, go(h, w) {
+        const a = h.rand() * TAU, x = w.x + Math.cos(a) * 150, y = w.y + Math.sin(a) * 150;
+        if (h.well('magnet', x, y, w, 0.6, 3.1, 400, 205)) h.blast('load', x, y, w, 3.8, 140, 2.2);
+      } },
+      { k: 'rush', w: 4, first: true, go(h, w) { const seen = []; for (let i = 0; i < 9 && seen.length < 3; i++) { const l = track(h, i ? null : w); if (l && !seen.includes(l.id)) { seen.push(l.id); train(h, l, 1.5 + (seen.length - 1) * 0.8); } } } },
+      { k: 'furnace', w: 4, go(h, w) {
+        const r = h.g.arena.turntable.radius;
+        for (let i = 0; i < 3; i++) h.ring('furnace', 0, 0, 0, 0, 1 + i * 0.95, 430, 1350, r);
+        for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + 0.2; h.patch('fire', Math.cos(a) * (r + 66), Math.sin(a) * (r + 66), { z: 0, inv: 0 }, 0.8, 5, 46); }
+      } },
+      { k: 'boiler', w: 4, go(h) { for (const v of h.g.hz.vents) { h.blast('boiler', v.x, v.y, { z: 0, inv: 0 }, 1.7, v.r + 26); } } },
+    ],
+    leader: [
+      { k: 'tracer', w: 1, first: true, go(h, w) { h.trail('trace', w, 10, 0.36, 0.95, 105); } },
+      { k: 'cage', w: 1, go(h, w) { h.cage('barrage', w, 10, 400, 115, 230); } },
+      { k: 'carpet', w: 2, first: true, go(h, w) {
+        const a = h.rand() * TAU, ux = Math.cos(a), uy = Math.sin(a), off = h.rnd(-120, 120);
+        for (let k = -1; k <= 1; k++) for (let i = 0; i < 7; i++) { const s = (i - 3) * 235, q = k * 440 + off; h.blast('barrage', w.x + ux * s - uy * q, w.y + uy * s + ux * q, w, 1.35 + i * 0.16 + (k + 1) * 0.28, 145, 1.5); }
+      } },
+      { k: 'storm', w: 2, go(h, w) { for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + h.rand(), d = 720, v = 105; h.patch('blaze', w.x + Math.cos(a) * d, w.y + Math.sin(a) * d, w, 0.7, 10, 165, -Math.cos(a + 0.12) * v, -Math.sin(a + 0.12) * v); } } },
+      { k: 'verdict', w: 3, first: true, go(h, w) { h.grid('verdict', w, 3, 430, 62, 2600, 1.6, 2600); } },
+      { k: 'grip', w: 3, go(h, w) {
+        const a = h.rand() * TAU, x = w.x + Math.cos(a) * 330, y = w.y + Math.sin(a) * 330;
+        if (h.well('grip', x, y, w, 0.7, 3.3, 950, 225)) h.blast('crush', x, y, w, 4, 300, 2.4);
+      } },
+      { k: 'meteor', w: 4, first: true, go(h) { h.rain('meteor', 9, 0, 4.2, 30, 560, 170, 1.35, (o, p) => { if (h.rand() < 0.35) h.patch('blaze', o.x, o.y, p, 1.4, 5, 110); }); } },
+      { k: 'plinth', w: 4, go(h) { for (let i = 0; i < 4; i++) h.ring('plinth', 0, 0, 0, 0, 1 + i * 1.5, 900, 6200, 420); } },
+    ],
+    tide: [
+      { k: 'cargo', w: 1, first: true, go(h) { h.rain('cargo', 4, 0, 2.2, 0, 210, 74, 1.15); } },
+      { k: 'horn', w: 1, go(h) { h.ring('horn', 0, -300, 40, 0, 1.2, 620, 1900, 60); h.g.emit('ferryhorn', { x: 0, y: -281, z: 230, k: 0.9 }); } },
+      { k: 'cage', w: 1, go(h, w) { h.cage('plaster', w, 8, 145, 46, 72); } },
+      { k: 'lamps', w: 2, first: true, go(h, w) { h.trail('lamp', w, 7, 0.45, 0.95, 58, (o) => { h.patch('live', o.x, o.y, w, 1, 4, 88); }); } },
+      { k: 'live', w: 2, go(h, w) { for (let i = 0; i < 3; i++) { const a = h.rand() * TAU, d = h.rnd(150, 330); h.patch('live', w.x + Math.cos(a) * d, w.y + Math.sin(a) * d, w, 0.8, 8, 105, -Math.cos(a) * 34, -Math.sin(a) * 34); } } },
+      { k: 'whirl', w: 3, first: true, go(h, w) { whirl(h, w, 180, 420); } },
+      { k: 'oil', w: 3, go(h, w) { for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + h.rand() * 0.8, d = h.rnd(150, 300); h.patch('oil', w.x + Math.cos(a) * d, w.y + Math.sin(a) * d, w, 0.8, 10, 100, -Math.cos(a) * 27, -Math.sin(a) * 27); } } },
+      { k: 'depth', w: 4, first: true, go(h) { h.rain('depth', 6, 0, 3.6, 0, 260, 108, 1.25); } },
+      { k: 'twins', w: 4, go(h, w) { whirl(h, w, 260, 360); whirl(h, w, 260, 360); } },
+      { k: 'sink', w: 4, go(h) { for (let i = 0; i < 3; i++) h.ring('hull', 0, -628, 40, 0, 1 + i * 1.5, 400, 1700, 110); h.rain('cargo', 3, 0.5, 4, 0, 240, 74, 1.15); } },
+    ],
+    gravity: [
+      { k: 'stars', w: 1, first: true, go(h) { h.rain('star', 5, 0, 2.6, 0, 230, 62, 1.2); } },
+      { k: 'cage', w: 1, go(h, w) { h.cage('star', w, 9, 150, 44, 74); } },
+      { k: 'blackstar', w: 2, first: true, go(h, w) { hole(h, w, 360, 185); } },
+      { k: 'walk', w: 3, first: true, go(h, w) { h.trail('bolt', w, 9, 0.42, 0.9, 58); } },
+      { k: 'threads', w: 3, go(h, w) { h.grid('thread', w, 3, 215, 30, 1500, 1.5, 1500); } },
+      { k: 'eclipse', w: 4, first: true, go(h) { const C = h.g.plumb; for (let i = 0; i < 3; i++) { h.ring('eclipse', 0, 0, 0, 0, 1 + i * 1.35, -330, 1050, C.well); h.ring('eclipse', 0, 0, C.ceil, 1, 1 + i * 1.35, -330, 680, C.well); } } },
+      { k: 'wall', w: 4, go(h, w) { h.front('storm', w, 5, 66, 185, 330, 100, 6.5); } },
+      { k: 'twinstars', w: 4, go(h, w) { hole(h, w, 300, 170); hole(h, { x: -w.x, y: -w.y, z: w.z, inv: w.inv }, 300, 170); } },
+    ],
+  };
+  // A whirlpool where there is water enough; a waterspout when it closes.
+  function whirl(h, w, off, r) {
+    for (let i = 0; i < 12; i++) {
+      const a = h.rand() * TAU, x = w.x + Math.cos(a) * off, y = w.y + Math.sin(a) * off, f = h.floor(x, y, w);
+      if (f === null || h.g.waterLevel() - f < 14) continue;
+      if (h.well('whirl', x, y, w, 0.7, 4.2, r, 195)) h.blast('spout', x, y, w, 4.9, 120, 2);
+      return;
+    }
+  }
+  // Well inside the plate, so it holds people on rather than dragging them off.
+  function hole(h, w, r, strength) {
+    const S = w.inv ? h.g.plumb.up : h.g.plumb.low, a = h.rand() * TAU, x = RH.clamp(w.x + Math.cos(a) * 170, -S.x * 0.62, S.x * 0.62), y = RH.clamp(w.y + Math.sin(a) * 170, -S.y * 0.6, S.y * 0.6);
+    if (h.well('hole', x, y, w, 0.7, 3.2, r, strength)) h.blast('nova', x, y, w, 3.9, 125, 2.2);
+  }
+
+  // ---- the answers: what its own blows bring on top ----
+  const flat = { z: 0, inv: 0, vx: 0, vy: 0 };
+  const near = (g, x, y) => { let best = null, bd = Infinity; for (const p of g.players) if (p.alive) { const d = RH.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = p; } } return best; };
+  const ANSWERS = {
+    hazards: {
+      slate(h, e) { const a = h.rand() * TAU; for (let i = 0; i < 3; i++) { const q = a + (i / 3) * TAU; h.blast('splinter', e.x + Math.cos(q) * 104, e.y + Math.sin(q) * 104, flat, 0.6, 32); } },
+      tremor(h) { if (h.rand() < 0.7) h.ring('shudder', 0, 0, 0, 0, 0.8, 480, 1250, h.g.arena.turntable.radius); },
+      vent(h, e) { const p = near(h.g, e.x, e.y); if (p) { const a = Math.atan2(p.y - e.y, p.x - e.x); h.patch('scald', e.x + Math.cos(a) * (e.r + 40), e.y + Math.sin(a) * (e.r + 40), flat, 0.5, 5, 62); } },
+      cartcrash(h, e) { h.blast('wreckage', e.x, e.y, flat, 0.6, 115); h.patch('fire', e.x, e.y, flat, 0.7, 5.5, 66); },
+      thud(h, e) { h.ring('crateload', e.x, e.y, 0, 0, 0.12, 330, 210, 30); },
+      // The hooks are hot by the third wave: what drips off them at the end of a swing goes on glowing.
+      creak(h, e) { if (h.g.hz.stage >= 3 && h.rand() < 0.45) h.patch('slag', e.x, e.y, flat, 0.45, 4, 40); },
+      bonk(h, e) { h.blast('keg', e.x, e.y, flat, 0.7, 112); h.patch('fire', e.x, e.y, flat, 0.8, 4, 50); },
+    },
+    leader: {
+      lstomp(h, e) { h.ring('after', e.x, e.y, 0, 0, 0.1, 640, 1050, 330); },
+      lpop(h, e) { const a = h.rand() * TAU; for (let i = 0; i < 2; i++) h.blast('shard', e.x + Math.cos(a + i * Math.PI) * 190, e.y + Math.sin(a + i * Math.PI) * 190, flat, 0.65, 90); },
+      lclap(h) { const L = h.g.leader; h.ring('echo', L.x, L.y, 0, 0, 0.55, 900, 2000, 300); },
+      lboom(h, e) { if (h.g.leader.stage >= 2 && h.rand() < 0.55) h.patch('blaze', e.x, e.y, flat, 0.3, 6, 125); },
+      limpact(h, e) { h.patch('blaze', e.x, e.y, flat, 0.4, 8, 190); const a = h.rand() * TAU; for (let i = 0; i < 4; i++) h.blast('scrap', e.x + Math.cos(a + i * 1.571) * 470, e.y + Math.sin(a + i * 1.571) * 470, flat, 0.95, 105); },
+      lland(h, e) { const a = h.g.leader.yaw + 0.4; for (let i = 0; i < 4; i++) h.lane('crack', e.x, e.y, 0, 0, a + i * 1.571, 1500, 55, 0.6, 1700); },
+      // He has stopped running: the lane he took goes on burning, and the skid sends a wave on.
+      lskid(h, e) { h.ring('after', e.x, e.y, 0, 0, 0.2, 640, 1000, 300); },
+      lstep(h, e) { if (h.g.leader.act === 'charge') h.patch('blaze', e.x, e.y, flat, 0.3, 5, 120); },
+      lslash(h, e) { if (e.tall) for (const s of [-0.4, 0.4]) h.lane('crack', e.x + Math.cos(e.a + s) * 500, e.y + Math.sin(e.a + s) * 500, 0, 0, e.a + s, 1700, 50, 0.7, 1600); },
+      lfissure(h, e) {
+        // It forks part of the way along.
+        const s = e.len * 0.42, a = Math.atan2(e.uy, e.ux), x = e.x + e.ux * s, y = e.y + e.uy * s;
+        for (const q of [-0.55, 0.55]) h.lane('crack', x, y, 0, 0, a + q, Math.max(700, e.len * 0.6), 58, e.delay + s / e.speed + 0.15, e.speed);
+      },
+      lquake(h, e) { if (e.n > 1) h.rain('stone', 5, 0.3, 3, 60, 480, 120, 1.15); },
+    },
+    tide: {
+      // What the wave has torn loose comes down after it.
+      surge(h) { for (let i = 0; i < 4; i++) h.blast('cargo', h.rnd(-430, 430), -440 - i * 120 + h.rnd(-40, 40), flat, 1 + i * 0.22, 74); },
+      tidestage(h, e) { if (e.stage > 1) h.ring('hull', 0, -628, 40, 0, 0.8, 440, 1700, 110); },
+    },
+    gravity: {
+      // Both plates ring with it.
+      gravslam(h) { const C = h.g.plumb; for (const up of [0, 1]) for (let i = 0; i < 2; i++) h.ring('slamring', 0, 0, up ? C.ceil : 0, up, 0.5 + i * 0.8, 400, up ? 700 : 1150, C.well + 10); },
+      // Stones roll the way down has tipped, across everybody.
+      gravlean(h) {
+        for (const p of h.g.players) if (p.alive) {
+          const s = h.g.gravState().lean || { x: 1, y: 0 }, l = RH.hypot(s.x, s.y) || 1, ux = s.x / l, uy = s.y / l;
+          for (let k = -1; k <= 1; k++) for (let i = 0; i < 4; i++) { const f = (i - 1.2) * 105, q = k * 165; h.blast('stones', p.x + ux * f - uy * q, p.y + uy * f + ux * q, p, 1.05 + i * 0.24 + Math.abs(k) * 0.3, 50); }
+        }
+      },
+      gravturn(h) { h.later(1.6, () => h.rain('bolt', 3, 0, 1.2, 0, 170, 56, 0.95)); },
+      looseland(h, e) { h.ring('wallring', e.x, e.y, e.z, e.up, 0.05, 330, 260, 30); },
+    },
+  };
+
+  // How long between two moves at first, with one opponent.
+  const PACE = { hazards: 7, leader: 7.5, tide: 7.5, gravity: 7.5 };
+
+  P.stepExtreme = function (dt) {
+    const b = this.xBoss();
+    if (!b) return;
+    const X = this.xt || (this.xt = fresh()), t = this.time, was = t - dt;
+    if (!X.rng) { X.rng = RH.rng((this.seed ^ 0x5eed17) >>> 0); X.next = 1e9; }
+    const h = X.hand || (X.hand = new Hand(this));
+
+    // What has just happened, each thing once (the list is emptied by whoever runs the match).
+    const evs = this.events, from = X.last ? evs.lastIndexOf(X.last) + 1 : 0, n = evs.length, A = ANSWERS[b];
+    for (let i = from; i < n; i++) { const e = evs[i], fn = A[e.type]; if (fn && Object.prototype.hasOwnProperty.call(A, e.type)) fn(h, e); }
+
+    // His gaze leaves the ground burning behind it.
+    const L = this.leader;
+    if (b === 'leader' && L && L.beam && t >= (X.burn || 0)) { X.burn = t + 0.26; h.patch('burn', L.beam.x, L.beam.y, flat, 0.35, 3.6, 78); }
+
+    // A new wave opens with a move of its own; in between one comes every few seconds.
+    const w = wave(this, b), heat = heatOf(this, b);
+    if (w > X.wave) { X.wave = w; X.next = t + (b === 'leader' && w === 1 ? 6 : 2.6); X.open = w; }
+    if (w && t >= X.next) {
+      const alive = this.players.filter((p) => p.alive && !(p.flyT > 0) && p.lift !== 1);
+      let load = 0;
+      for (const o of X.slots) if (o && o.type !== 'patch') load++;
+      if (!alive.length || load > 34) X.next = t + 0.6;
+      else {
+        this.xMove(h, b, w, this.xPick(alive));
+        X.next = t + PACE[b] * (1 - 0.42 * heat) * h.rnd(0.85, 1.2) / (0.7 + 0.15 * alive.length);
+      }
+    }
+    for (let i = X.jobs.length - 1; i >= 0; i--) if (X.jobs[i].t <= t) X.jobs.splice(i, 1)[0].fn();
+    for (let i = 0; i < SLOTS; i++) {
+      const o = X.slots[i];
+      if (!o) continue;
+      strike(this, o, was, t);
+      if (over(o, t)) X.slots[i] = 0;
+    }
+    X.last = evs.length ? evs[evs.length - 1] : null;
+    this.xCampers(X, t);
+  };
+
+  // Mostly whoever is ahead, and whoever sits still.
+  P.xPick = function (alive) {
+    const X = this.xt, top = Math.max(...alive.map((p) => p.score));
+    const ws = alive.map((p) => 1 + (alive.length > 1 && p.score === top ? 0.8 : 0) + (X.camp[p.id] && this.time - X.camp[p.id].t > 4 ? 2.5 : 0));
+    let r = X.rng() * ws.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < alive.length; i++) { r -= ws[i]; if (r <= 0) return alive[i]; }
+    return alive[alive.length - 1];
+  };
+  P.xCampers = function (X, t) {
+    for (const p of this.players) {
+      const c = X.camp[p.id];
+      if (!p.alive || !c || RH.hypot(p.x - c.x, p.y - c.y) > 90) X.camp[p.id] = { x: p.x, y: p.y, t };
+    }
+  };
+  // One of the moves it has by now: the newest wave's most, and never one of the last two again.
+  P.xMove = function (h, b, w, who, force) {
+    const X = this.xt, all = MOVES[b].filter((m) => m.w <= w);
+    let m = force ? MOVES[b].find((q) => q.k === force) : X.open === w ? all.find((q) => q.w === w && q.first) : null;
+    X.open = 0;
+    if (!m) {
+      const ok = all.filter((q) => !X.mem.includes(q.k)), list = ok.length ? ok : all, ws = list.map((q) => (q.w === w ? 2.4 : 1));
+      let r = X.rng() * ws.reduce((x, y) => x + y, 0);
+      m = list[list.length - 1];
+      for (let i = 0; i < list.length; i++) { r -= ws[i]; if (r <= 0) { m = list[i]; break; } }
+    }
+    X.mem.push(m.k);
+    if (X.mem.length > 2) X.mem.shift();
+    this.emit('xcall', { x: who.x, y: who.y, z: who.z, move: m.k, id: who.id });
+    m.go(h, who);
+    return m;
+  };
+
+  // ---- on the wire: the slots, each a flat list that never changes while its thing is there ----
+  P.xPack = function () {
+    return this.xt ? this.xt.slots.map((o) => (o ? [o.id, TYPES.indexOf(o.type), KEYS.indexOf(o.kind), o.x, o.y, o.z, o.up, o.t, o.T, o.a, o.b, o.c, o.d] : 0)) : null;
+  };
+  P.xUnpack = function (s) {
+    if (!s || !Array.isArray(s)) return;
+    const X = this.xt || (this.xt = fresh());
+    for (let i = 0; i < SLOTS; i++) {
+      const a = s[i], o = X.slots[i];
+      if (!a) { X.slots[i] = 0; continue; }
+      if (o && o.id === a[0]) continue;
+      X.slots[i] = { id: a[0], type: TYPES[a[1]], kind: KEYS[a[2]], x: a[3], y: a[4], z: a[5], up: a[6], t: a[7], T: a[8], a: a[9], b: a[10], c: a[11], d: a[12], hit: 0 };
+      if (!X.slots[i].type || !X.slots[i].kind) X.slots[i] = 0;
+    }
+  };
+
+  // ---- bots: most of the time they see it coming ----
+  if (RH.Bot) {
+    const B = RH.Bot.prototype, orig = B.dodgeHazards;
+    B.dodgeHazards = function (me, move, inp) {
+      if (orig) orig.call(this, me, move, inp);
+      const g = this.game, X = g.xt;
+      if (!X) return;
+      const t = g.time, h = feet(g, me);
+      let px = 0, py = 0;
+      const away = (x, y, r, k) => {
+        const dx = me.x - x, dy = me.y - y, d = RH.hypot(dx, dy);
+        if (d > r) return;
+        const w = k * (1 - d / r) + 0.4;
+        px += (d > 1 ? dx / d : 1) * w; py += (d > 1 ? dy / d : 0) * w;
+      };
+      for (const o of X.slots) {
+        if (!o || (o.up ? 1 : 0) !== (me.inv ? 1 : 0)) continue;
+        // Some they do not see at all, the worse the bot the more.
+        if (((o.id * 7919 + this.id * 104729) % 100) / 100 > 0.35 + 0.6 * this.skill.aware) continue;
+        const K = KINDS[o.kind];
+        if (o.type === 'blast') { if (t < o.t && o.t - t < 1.6) away(o.x, o.y, o.a + 34, 2); }
+        else if (o.type === 'patch') { patchAt(o, t, at); if ((!K.wet || me.wet) && t > o.t - 0.6) away(at[0], at[1], o.a + 26, 1.3); }
+        else if (o.type === 'well') { if (t > o.t - 0.6) away(o.x, o.y, o.a, 1.6); }
+        else if (o.type === 'ring') {
+          if (t < o.t) continue;
+          const d = RH.hypot(me.x - o.x, me.y - o.y), gap = (d - front(o, t)) * (o.a < 0 ? -1 : 1);
+          if (gap > 0 && gap < Math.abs(o.a) * 0.22 && me.ground && h < 130 && !(o.hit & (1 << me.id))) inp.jump = this.rand() < 0.85 || inp.jump;
+        } else if (o.type === 'lane') {
+          const ux = Math.cos(o.a), uy = Math.sin(o.a), rx = me.x - o.x, ry = me.y - o.y, s = rx * ux + ry * uy, side = -rx * uy + ry * ux;
+          if (s < Math.max(-40, (t - o.t) * o.d - 40) || s > o.b + 40 || Math.abs(side) > o.c + 46) continue;
+          const sg = side < 0 ? -1 : 1; px += -uy * sg * 1.8; py += ux * sg * 1.8;
+        }
+      }
+      if (!px && !py) return;
+      const l = RH.hypot(px, py), k = Math.min(1, l), nx = move[0] * (1 - k) + (px / l) * k, ny = move[1] * (1 - k) + (py / l) * k;
+      // Rather hit than over the edge.
+      if (g.plumb) { const qx = me.x + nx * 95, qy = me.y + ny * 95; if (!(me.inv ? g.underSlab(qx, qy, 12) : g.onPlateau(qx, qy, 12))) return; }
+      move[0] = nx; move[1] = ny;
+    };
+  }
+
+  RH.extreme = { TYPES, KINDS, KEYS, SAY, MOVES, ANSWERS, SLOTS, front, patchAt, over, pull };
+})(globalThis.RH = globalThis.RH || {});
+</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.231)</script>
 <script>
 // Smile Dog: a pickup that is not a weapon. Walk over it and a husky with a wide human grin comes to
 // heel for 40 seconds. It trots beside its owner, picks the nearest fighter it can see and goes for
@@ -13101,7 +13843,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.SMILE = SMILE;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.230)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.238)</script>
 <script>
 // Die Groene: a gun that spits green slime. Whoever it hits melts into a small green puddle of a creature: no gun,
 // no dash, no jump, only a very slow slide over the floor in any direction. The goo soaks up most of what is shot
@@ -13464,7 +14206,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   GOO.DRY = DRY;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.236)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.244)</script>
 <script>
 // Burning oil drums: now and then a drum's bung has blown out and it stands there alight. It is a fuse with no clock on
 // it: every full second that somebody stands close, there is a one in four chance that it goes up.
@@ -13519,7 +14261,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.DRUM = DRUM;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.243)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.250)</script>
 <script>
 // The Beerput: one launcher in three turns out to have been fed from the cesspit. It lobs a brown glob that hurts far
 // less than a rocket, but whoever it lands on (or close to) gets it in the face: a good quarter of their view goes with
@@ -13602,7 +14344,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.DREK = DREK;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.249)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.256)</script>
 <script>
 // The lightning cloud: a power-up with two strikes in it (no gun slot). Call one and a cloud gathers over one fighter picked
 // at random, wherever they are, and a second later the lightning comes down. One time in ten that fighter is you; the other
@@ -13704,7 +14446,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.STORM = STORM;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.256, "Mixing the paint")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.263, "Mixing the paint")</script>
 <script>
 // Everything painted by code: the ground of the yard and the surface textures.
 // Painters work like a sign writer would: lay the material down, then weather it with noise,
@@ -14829,7 +15571,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { STENCIL, art: { weather, weathering, detail, leafLight, consign, canvas, ground, surface, surfaceBump, finish, sign, puff, smoke, flash, weeds, blob, pad, mirrored, noise, valueNoise, disc, ring, box, line, poly } });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.262)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.269)</script>
 <script>
 // Work saved without changing the picture.
 //
@@ -15006,7 +15748,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.tune = { roomy, keep, matrices, env, single, shades, pin, ready };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.269)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.275)</script>
 <script>
 // Models made of many small parts, drawn in a few calls.
 //
@@ -15279,7 +16021,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.fuse = { start(three) { THREE = /[?&]nofuse\b/.test((globalThis.location && location.search) || '') ? null : three; }, watch, release, step, sweep, watched };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.275, "Drawing the yard")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.281, "Drawing the yard")</script>
 <script>
 // The 3D yard: ground, pit, turntable, rolling stock, buildings, sheds, lamps and sky.
 (function (RH) {
@@ -16908,7 +17650,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { World, M, makeKit, makeBatch, mergeProps });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.282)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.287)</script>
 <script>
 // Things every yard has a heap of, built once properly and used on all the maps: nailed-up crates, oil drums,
 // spoked and flanged wheels, heaps of coal, bolts, valves, gauges, pipes with flanges. All made of real parts
@@ -17184,7 +17926,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { stock, stockPiece: piece });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.288, "Drawing the beach")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.294, "Drawing the beach")</script>
 <script>
 // The beach house map in broad daylight: a timber house nobody came back to, its beach, pier and road.
 //
@@ -20172,7 +20914,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.BeachWorld = BeachWorld;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.295)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.300)</script>
 <script>
 // The night ferry and the film she stars in.
 //
@@ -22230,7 +22972,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.ferry.Film = Film;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.301, "Drawing the cinema")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.306, "Drawing the cinema")</script>
 <script>
 // The cinema map: the Majestic, a picture palace on a high street that died around it, shut for years.
 // Two screens (the big house with its balcony and projection booth, and a small one half fallen in), a
@@ -27887,7 +28629,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.cinemaArt = { painters, caseCanvas, filmCanvas, menuCanvas, neonCanvas, signCanvas, streetCanvas };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.308, "Hanging the bob")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.313, "Hanging the bob")</script>
 <script>
 // Plumb: two plates of pale stone, one lying and one hanging face down over it, high up in an evening sky. Nothing on
 // them but what matters in a fight: plain walls with a line of light along the foot, on the side things are falling to
@@ -28609,7 +29351,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.PlumbWorld = PlumbWorld;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.314, "Drawing the base")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.319, "Drawing the base")</script>
 <script>
 // The army base map in late-afternoon sun: two halves of a forward air base facing each other
 // across a central plaza, each with a runway, a hardened aircraft shelter, a control tower,
@@ -30656,7 +31398,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.BaseWorld = BaseWorld;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.321)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.325)</script>
 <script>
 // Small hand-made detail on every map: drums, pallets, sandbags, rope, shells, stains and the soft dark
 // where things meet the floor. None of it changes play. Solid-looking props only stand where a player
@@ -32540,7 +33282,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.props = { dress, makeSpace, THEMES, MODELS };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.327)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.331)</script>
 <script>
 // The Knol-powerblast: a red engine-driven cannon built from the KP mark.
 // The camera held on the open hand is its sight.
@@ -32787,7 +33529,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { knol: { build: knol, logo, badge } });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.334)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.338)</script>
 <script>
 // The emblem in the middle of every pickup's pad, one per item, all of one size and made the way the Yaraskyeet's wolf is:
 // a flat drawing in a few tones with sharp cuts and a heavy dark outline, on a dark medallion with a rim.
@@ -33041,7 +33783,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.emblem = emblem;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.340)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.344)</script>
 <script>
 // The rare loot: Stay Connected (double eyeball pistol), Fles-Beng (blinding bottle)
 // and the Yaraskyeet (wolf cannon). Weapons point along +x with the grip at the origin.
@@ -34794,7 +35536,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { loot: { build, projectile, stayPattern, wolf, wolfBadge, eyeMap, boneMap, boneKit } });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.347)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.350)</script>
 <script>
 // Karel: a cartoon seagull you hold by its legs. Hold the trigger and it draws breath: the chest
 // puffs, the neck stretches, the beak creeps open and trembles, the eye goes small and mad, and a comic
@@ -35560,7 +36302,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.353, "Carving the guns")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.356, "Carving the guns")</script>
 <script>
 // Fighters, weapons and the things lying around to be picked up.
 (function (RH) {
@@ -36655,7 +37397,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   Object.assign(RH, { TEAM, LABEL, models: { solidBox, weapon, solidWeapon, stencil, fighter, pickup, label, look, profile, scaleUV, sleeve, roundBox, ringCyl, finish, detailMaps, compact } });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.360)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.363)</script>
 <script>
 // The six ordinary guns, each in two makes: the issue one (v 0) and a second make of the same gun (v 1) that looks
 // different but handles, sounds and shoots exactly alike. Grip at the origin, barrel along +x, y up, metres; the muzzle,
@@ -37473,7 +38215,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.guns = { build, tools, bench, MAKE };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.366)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.369)</script>
 <script>
 // Three more plain guns, each in two makes like those in src/guns.js and made with the same tools: the revolver
 // (the Stationmaster and the Boilerman), the burst rifle (the Dispatcher and the Night Mail) and the crossbow
@@ -37845,7 +38587,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.373)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.375)</script>
 <script>
 // The minigun, in two makes like the guns in src/guns.js and made with the same tools: the Turntable (an electric yard
 // tool in signal yellow, six barrels) and the Calliope (a steam organ of a gun, five brass pipes). Both share the
@@ -38078,7 +38820,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.guns.turning = (rotor) => { let a = 0; return (dt, st) => { const k = st.spin; a = (a + dt * (k === undefined ? IDLE : FAST * k * (0.35 + 0.65 * k))) % (TAU * 60); rotor.rotation.x = a; }; };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.379)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.381)</script>
 <script>
 // The jetpack: a cartoon rocket pack. Twin candy-red tanks with cream bands and chrome domes, a little
 // bulb on each, fins and flared bells, and fat layered cartoon flames (red, orange, yellow, a white core,
@@ -38311,7 +39053,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.jetpack = { model, JetView };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.386)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.387)</script>
 <script>
 // The Spring Boots pickup: one fat cartoon sneaker in purple. A striped bumper sole rises over the toe,
 // a puffy vamp sits behind it, a tall tongue and a heel collar with a broad trim stand round the opening,
@@ -38649,7 +39391,7 @@ globalThis.RH.STAY_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wB
   RH.boots = { model };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.392)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.394)</script>
 <script>
 // The lightning cloud's look: a fat cartoon thunderhead that breathes and rolls, lit from inside when it crackles, with
 // bolts jumping about under its belly. The same cloud and the same bolts serve the pickup on its pad and, much larger, the
@@ -38873,7 +39615,7 @@ void main() { gl_FragColor = vec4(color * alpha, 1.0); }`;
   RH.storm = { model, cloud, Bolt, Crackle };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.399)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.400)</script>
 <script>
 // Key art for the jet's 'key' livery: the two gold key pictures the player supplied, as small
 // transparent images, decoded once at load (src/vehmodels.js scatters them over the camouflage).
@@ -38886,7 +39628,7 @@ void main() { gl_FragColor = vec4(color * alpha, 1.0); }`;
   RH.keyArt = typeof Image === 'undefined' ? [] : SRC.map((s) => { const im = new Image(); im.src = s; return im; });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.405)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.406)</script>
 <script>
 // Military machines for the base mode: tank, fighter jet, drone, missile truck and their munitions, with animation rigs.
 (function (RH) {
@@ -42346,7 +43088,7 @@ void main() { gl_FragColor = vec4(color * alpha, 1.0); }`;
   RH.cull = { skinned };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.418, "Dressing the fighters")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.419, "Dressing the fighters")</script>
 <script>
 // The fighters' bodies. They are modelled by tools/fighters (every garment its own piece, three levels of detail)
 // and arrive here packed in RH.FIGHTERS (assets/fighters.bin); this unpacks them, dresses them (one shader paints
@@ -46739,7 +47481,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
   RH.DrumFire = DrumFire;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.451)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.450)</script>
 <script>
 // Paper in the air: confetti flakes, foil and curled streamers, for the unicorn tank (src/vehview.js). Each piece is thrown
 // once; the graphics card works out the rest of its flight (the throw dying in the air, the flutter down, lying on the ground).
@@ -46834,7 +47576,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
   RH.CONFETTI_HUES = HUES;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.457)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.456)</script>
 <script>
 // What the waking roundhouse looks like (src/hazards.js runs it): slate shadows and falling
 // slates, runaway handcars with a pump handle working itself, crane hooks on chains, steam
@@ -47215,7 +47957,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
   RH.HazardView = HazardView;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.464)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.463)</script>
 <script>
 // What the cinema's boss looks like outside the film (src/tide.js runs it): the cloth of the screen bulging,
 // weeping and tearing, the ferry coming through and falling on her nose, the sea behind the hole, the heavy
@@ -48659,6 +49401,21 @@ void main() {
             x = (r() < 0.5 ? -1 : 1) * (60 + r() * 220); y = -412;
           }
           it.x1 = x; it.y1 = y; it.start = it.from + it.fly;
+          list.push(it);
+        }
+        const mesh = new THREE.InstancedMesh(geo[kind], mat, K.n);
+        mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.visible = false;
+        mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        this.root.add(mesh);
+        this.float[kind] = { mesh, list, K, N };
+      }
+      // The way each drifts goes by how high the water stands, and that by the level of the match (src/boss.js).
+      this.drift = () => {
+        const high = T.LEVELS.join();
+        if (high === this.drifted) return;
+        this.drifted = high;
+        for (const kind in this.float) for (const it of this.float[kind].list) {
+          const K = FLOTSAM[kind]; let x = it.x1, y = it.y1;
           for (let j = 0; j < N; j++) {
             it.path[j * 2] = x; it.path[j * 2 + 1] = y;
             const t = it.start + j * STEP, lv = T.level(t), k = fl.at(x, y);
@@ -48670,14 +49427,9 @@ void main() {
             else if (!blocked(nx, y, lv, K.draft)) x = nx;
             else if (!blocked(x, ny, lv, K.draft)) y = ny;
           }
-          list.push(it);
         }
-        const mesh = new THREE.InstancedMesh(geo[kind], mat, K.n);
-        mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.visible = false;
-        mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-        this.root.add(mesh);
-        this.float[kind] = { mesh, list, K, N };
-      }
+      };
+      this.drift();
       this.dummy = new THREE.Object3D();
     }
 
@@ -49203,6 +49955,7 @@ void main() {
 
     // Back to a dry, whole house.
     reset() {
+      if (this.drift) this.drift();
       this.air();
       this.unbend();
       this.crush(false);
@@ -49230,7 +49983,7 @@ void main() {
   RH.TideView = TideView;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.470)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.469)</script>
 <script>
 // The Skeleton Gun's victims, drawn. A hit hides the fighter and puts a skeleton in its place,
 // posed bone for bone from the fighter's own joints. It stands a moment and rattles, falls into
@@ -49699,7 +50452,7 @@ void main() {
   RH.BoneView = BoneView;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.477)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.475)</script>
 <script>
 // Shadow cache: the sun's shadow map without redrawing what has not moved.
 //
@@ -50056,7 +50809,7 @@ void main() {
   RH.shadowCache = install;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.483)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.481)</script>
 <script>
 // Camera angles, a few per map. One table for two things: the slow pan behind the start menu (view.pan in
 // src/view.js) and the stills on the loading screens (tools/stills.js). All in sim units, z is up.
@@ -50113,7 +50866,7 @@ void main() {
   RH.PAN_TIME = 64;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.490)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.488)</script>
 <script>
 // Cameras, the guns in your own hands and the fly-round behind the menu.
 (function (RH) {
@@ -52052,6 +52805,8 @@ void main() {
       if (RH.drekview) RH.drekview.world(this, game, dt);
       // Lightning clouds over whoever they were sent to (src/stormview.js).
       if (RH.stormView) RH.stormView(this, game, dt);
+      // What the boss does at Extreme (src/extremeview.js).
+      if (RH.extremeView) RH.extremeView(this, game, dt);
       if (this.jetView) this.jetView.update(game, this.fighters, this.time, dt);
       this.drawHitboxes(game);
       this.syncPickups(game, dt);
@@ -52179,7 +52934,7 @@ void main() {
   RH.View = View;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.496)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.494)</script>
 <script>
 // Machines on screen: tanks, jets, drones and missile launchers from src/vehicles.js, the
 // ordnance they throw, the smoke, dust, contrails and fire they make, and the cameras a
@@ -53671,7 +54426,7 @@ void main() {
   RH.VehView = VehView;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.503)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.500)</script>
 <script>
 // What sits on top of each player's view: health, ammo, hits, the yard plan.
 (function (RH) {
@@ -54585,7 +55340,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   RH.Hud = Hud;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.509)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.506)</script>
 <script>
 // The read-outs a player sees while driving or flying a machine (src/vehicles.js): a jet's
 // head-up display, a tank's gunner sight, a drone's camera feed and a launcher's strike map.
@@ -55430,7 +56185,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   RH.vehHud = DRAW;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.516, "Tuning the sound")</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.512, "Tuning the sound")</script>
 <script>
 // Every sound is synthesised, so the page ships no audio files.
 // With one player on screen, sounds sit around that player: direction, distance, walls between.
@@ -56426,7 +57181,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   RH.Sound = Sound;
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.522)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.519)</script>
 <script>
 // Sounds of the army base's machines (src/vehicles.js): engine loops for every tank, jet,
 // drone and launcher, their guns, missiles and blasts, and the cockpit's lock and warning tones.
@@ -56821,7 +57576,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.529)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.525)</script>
 <script>
 // Smile Dog, the part you see and hear: the dog itself (a husky, dark cap and back, white face and
 // chest, a far too wide human grin full of teeth and red gum, round pale staring eyes with pin-prick
@@ -58317,7 +59072,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.535)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.531)</script>
 <script>
 // Die Groene to look at and listen to: the gun (a slime with a smug face, wedged into a worn spray gun), the glob it
 // spits, the goo a victim turns into with that same face, the lumps it loses, how those crawl home and how the goo
@@ -59700,7 +60455,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.542)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.537)</script>
 <script>
 // The Beerput on screen: the launcher somebody built out of a soil pipe, an enamel chamber pot and a plunger, what it
 // fires, what that does to a wall, a coat and above all to the view of whoever gets it in the face, and how it sounds.
@@ -60160,7 +60915,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.548)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.544)</script>
 <script>
 // The Leader brought to life (the sim is src/leader.js): poses the articulated statue that
 // src/basemap.js builds (a body that rolls from step to step on springs, heel-to-toe feet, weight
@@ -60476,7 +61231,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
           break;
         case 'lquakewarn':
           this.eyeFlare = Math.max(this.eyeFlare || 0, 2.2);
-          this.ring(x, z, 420 * M, RH.LEADER_QUAKE.load + RH.LEADER_QUAKE.fly, 'stomp');
+          this.ring(x, z, 420 * M, (RH.LEADER_QUAKE.load + RH.LEADER_QUAKE.fly) / ((game.leader && game.leader.pace) || 1), 'stomp');
           break;
         case 'lquake':
           this.dust(x, 0, z, 120, 22, 3, 4);
@@ -61703,7 +62458,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.555)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.550)</script>
 <script>
 // How the rest of the Leader looks and sounds: the blows and beats of src/leadermoves.js, and under everything he does
 // (old and new) a body with weight: hips that turn with the stride and tip onto the standing leg, a pelvis that goes back
@@ -61849,7 +62604,7 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
         return { R: HILT, re: -1.35, rf: 1, Lf: [-0.1, 0, 0.45], le: -0.9, tw: 0.3, tb: 0.08, hxo: 0.2, w: 9 };
       }
       case 'salvo': {
-        const Z = RH.LEADER_SALVO, n = L.heat > 0.88 ? 7 : 5;
+        const Z = RH.LEADER_SALVO, n = L.shots || 5;
         const k = t < Z.at - 0.1 ? 0 : Math.exp(-((t - Z.at + 0.1) % Z.gap) * 9) * (t < Z.at + n * Z.gap ? 1 : 0), i = Math.floor((t - Z.at + 0.1) / Z.gap);
         const o = { tb: 0.2 - 0.2 * k, hxo: -0.2 * k, hr: 0.09 * k * (i & 1 ? 1 : -1), tl: 0.03 * k * (i & 1 ? 1 : -1), crouch: 0.07 + 0.03 * k, w: 16, z: 0.5, headW: 9, eye: t < Z.at + n * Z.gap ? 1.5 + 2.6 * sm(0, 0.8) + 2.5 * k : 1.2, jitter: 0.004 };
         if (v === 0) { o.R = [-0.3, 0, -0.5]; o.re = -1.3; o.rf = 1; o.Lf = [-0.3, 0, 0.5]; o.le = -1.3; } else if (v === 1) { o.R = EAR_R; o.re = -2.5; o.rf = 0; o.Lf = BELT_L; } else { o.R = [0.45, 0, -0.55]; o.re = -0.5; o.rf = 1; o.Lf = [0.45, 0, 0.55]; o.le = -0.5; o.tb += 0.1; }
@@ -62310,7 +63065,7 @@ void main() {
       else if (Math.random() < dt * 50) this.smoke.add(this.x + rnd(-6, 6), rnd(0.5, 6), this.z + rnd(-6, 6), rnd(-2, 2), rnd(0.5, 3), rnd(-2, 2), { color: 0xb8a688, size: 2, end: 7, life: 1.6, alpha: 0.4, drag: 1.2 });
     }
     // His eyes load up before each shot.
-    if (act === 'salvo' && t < RH.LEADER_SALVO.at + 5 * RH.LEADER_SALVO.gap && Math.random() < dt * 40) for (const s of [-1, 1]) { const p = rig.head.localToWorld(this.tmpV.set(s * 0.036, 0.113, 0.11)); this.glows.add(p.x, p.y, p.z, rnd(-1, 1), rnd(-1, 1), rnd(-1, 1), { color: 0xff3010, size: 1.6, end: 0.1, life: 0.2 }); }
+    if (act === 'salvo' && t < RH.LEADER_SALVO.at + (L.shots || 5) * RH.LEADER_SALVO.gap && Math.random() < dt * 40) for (const s of [-1, 1]) { const p = rig.head.localToWorld(this.tmpV.set(s * 0.036, 0.113, 0.11)); this.glows.add(p.x, p.y, p.z, rnd(-1, 1), rnd(-1, 1), rnd(-1, 1), { color: 0xff3010, size: 1.6, end: 0.1, life: 0.2 }); }
     if (act === 'leap' && L.z > 60) for (let i = 0; i < 2; i++) this.smoke.add(this.x + rnd(-5, 5), this.h + rnd(0, 8), this.z + rnd(-5, 5), 0, rnd(-2, 1), 0, { color: 0xa89878, size: 1.4, end: 5, life: 1.2, alpha: 0.35, drag: 1 });
   };
   V.showHome = function () {
@@ -62347,7 +63102,7 @@ void main() {
   RH.leaderSay = { medals: 'Medals incoming · keep moving', clap: 'Get out of the wedge, or lie down', leap: 'He jumps · get off the ring', raid: 'Air raid on you · run across the line', pluck: 'Get out from under his hand', charge: 'He charges · off the lane', sabre: 'Sabre · jump two cuts, step aside for the third', salvo: 'His eyes snap at you · keep changing direction' };
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.561)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.556)</script>
 <script>
 // The lightning cloud at work: a thunderhead boils up over whoever it was sent to and follows them about, growling; then the
 // bolt comes down through them, the light goes white, and the cloud thins out. Also its sounds and what the HUD says.
@@ -62543,7 +63298,380 @@ void main() {
   }
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.568)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.563)</script>
+<script>
+// What Extreme adds, on screen (src/extreme.js has the rules): the marks on the floor that say where and when, what falls
+// or runs there, and what is left. Everything is drawn from the list of things and the match clock, so a guest sees the
+// same; the bangs come from events. Also its sounds, its lines on the HUD and its marks on the minimap.
+(function (RH) {
+  'use strict';
+  const X = RH.extreme, TAU = Math.PI * 2;
+  if (!X) return;
+  const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // c: the colour of its mark. fall: what comes down on it, and from how high (metres). boom: what it does when it hits:
+  // 'fire' an explosion, 'dust', 'steam', 'glass', 'water', 'spark'.
+  const SKIN = {
+    splinter: { c: 0xffa040, fall: 'slate', h: 3, s: 0.3, boom: 'dust' }, slates: { c: 0xff8a30, fall: 'slate', h: 11, s: 0.85, boom: 'dust' }, shudder: { c: 0xffb060 }, scald: { c: 0xdfeee8, patch: 'steam' }, steam: { c: 0xf0f4f0, patch: 'steam', high: 2.6 },
+    wreckage: { c: 0xff5a20, boom: 'fire' }, fire: { c: 0xff7a20, patch: 'fire' }, ghost: { c: 0x8fe8d8, run: 'train' }, crateload: { c: 0xffc070 }, slag: { c: 0xff5010, patch: 'slag' }, load: { c: 0xffb020, fall: 'crate', h: 13, s: 2.1, boom: 'dust' },
+    magnet: { c: 0xffd040, well: 'magnet' }, keg: { c: 0xff5a20, boom: 'fire' }, furnace: { c: 0xff6a18 }, boiler: { c: 0xffd8a0, boom: 'steam' },
+    after: { c: 0xffb060 }, shard: { c: 0xffc040, fall: 'medal', h: 12, s: 1.1, boom: 'spark' }, echo: { c: 0xffd8a0 }, trace: { c: 0xff4020, fall: 'shell', h: 60, s: 0.8, boom: 'fire' }, barrage: { c: 0xff3a18, fall: 'shell', h: 80, s: 1.3, boom: 'fire' }, blaze: { c: 0xff6a18, patch: 'fire' }, burn: { c: 0xff3010, patch: 'slag' },
+    scrap: { c: 0xffa040, fall: 'plate', h: 22, s: 1.7, boom: 'dust' }, crack: { c: 0xff7a30, run: 'crack' }, verdict: { c: 0xff2010, run: 'wall' }, grip: { c: 0xff3018, well: 'grip' }, crush: { c: 0xff3018, boom: 'fire' }, stone: { c: 0xffb070, fall: 'rock', h: 45, s: 1.5, boom: 'dust' }, meteor: { c: 0xff6a20, fall: 'meteor', h: 95, s: 1.5, boom: 'fire' }, plinth: { c: 0xffa050 },
+    cargo: { c: 0xffb050, fall: 'crate', h: 6, s: 0.9, boom: 'water' }, plaster: { c: 0xf0e0c8, fall: 'rock', h: 6, s: 0.55, boom: 'dust' }, horn: { c: 0xbfe0f0 }, lamp: { c: 0xffe090, fall: 'lamp', h: 6, s: 0.55, boom: 'glass' }, live: { c: 0x9fd8ff, patch: 'live' }, whirl: { c: 0x8fd0e0, well: 'whirl' }, spout: { c: 0x9fe0f0, boom: 'water' }, oil: { c: 0xff7a20, patch: 'fire' }, depth: { c: 0xff9a40, fall: 'keg', h: 6, s: 0.55, boom: 'water' }, hull: { c: 0x9fe0f0 },
+    slamring: { c: 0xc8a0ff }, star: { c: 0xd8c0ff, fall: 'star', h: 9, s: 0.4, boom: 'spark' }, stones: { c: 0xb8a0e8, fall: 'rock', h: 8, s: 0.75, boom: 'dust' }, hole: { c: 0xb080ff, well: 'hole' }, nova: { c: 0xe0c8ff, boom: 'spark' }, bolt: { c: 0xd8c8ff, boom: 'bolt' }, thread: { c: 0xe8b0ff, run: 'line' }, wallring: { c: 0xd0c0f0 }, eclipse: { c: 0x9060ff }, storm: { c: 0xa888ff, patch: 'live', high: 2.2 },
+  };
+
+  // Every flat mark is one square with this on it: mode 0 a blast filling up, 1 fire and slag, 2 a whirl, 3 a lane, 4 a ring,
+  // 5 sparks over water. size: its half width and half length in metres, so lines keep their thickness.
+  // lift: how much nearer the depth test thinks it is, as a part of the distance, so waves do not swallow it.
+  const VERT = 'varying vec2 q; uniform float lift; void main() { q = position.xy * 2.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z += lift * projectionMatrix[3][2]; }';
+  const FRAG = `
+    varying vec2 q; uniform vec3 c; uniform float mode, k, time, a, seed; uniform vec2 size;
+    float h2(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+    float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+    void main() {
+      vec2 m = q * size; float d = length(q), dm = d * size.x, o = 0.0; vec3 col = c;
+      if (mode < 0.5) {
+        float R = size.x, w = clamp(R * 0.06, 0.05, 0.22);
+        if (d > 1.0) discard;
+        float edge = smoothstep(R - w * 1.6, R - w, dm), ang = atan(q.y, q.x);
+        float dash = step(0.38, fract(ang / 6.28318 * floor(8.0 + R * 2.0) + time * 0.5));
+        float grow = smoothstep(k * R + 0.03, k * R - 0.03, dm), lip = smoothstep(w * 1.5, 0.0, abs(dm - k * R));
+        float late = smoothstep(0.72, 1.0, k);
+        o = edge * (0.55 + 0.45 * dash) + grow * (0.13 + 0.25 * late * (0.6 + 0.4 * sin(time * 40.0))) + lip * 0.6;
+      } else if (mode < 1.5) {
+        if (d > 1.0) discard;
+        float f = n2(m * 1.7 + vec2(seed, time * 0.9)) * 0.6 + n2(m * 4.1 - vec2(time * 1.3, seed)) * 0.4;
+        float body = smoothstep(1.0, 0.55, d + (f - 0.5) * 0.35);
+        col = mix(c, vec3(1.0, 0.85, 0.45), smoothstep(0.55, 0.85, f)); o = body * (0.25 + 0.95 * f * f) + smoothstep(0.1, 0.0, abs(d - 0.93)) * 0.45;
+      } else if (mode < 2.5) {
+        if (d > 1.0) discard;
+        float ang = atan(q.y, q.x), s = sin(ang * 3.0 + log(d + 0.03) * 5.0 + time * 7.0);
+        o = smoothstep(0.1, 0.95, s) * (1.0 - d) * 0.9 + smoothstep(0.05, 0.0, abs(d - 0.97)) * 0.5 + smoothstep(0.25, 0.0, d) * 0.5;
+      } else if (mode < 3.5) {
+        float L = size.x * 2.0, s = (q.x + 1.0) * size.x, y = abs(q.y), e = (1.0 - y) * size.y;
+        float edge = smoothstep(0.14, 0.04, e), chev = step(0.62, fract(s * 0.35 - time * 1.6 - y * 0.5));
+        float run = k > 1.0 ? smoothstep(3.0, 0.0, abs(s - (k - 1.0) * L)) : 0.0;
+        o = edge * 0.85 + chev * 0.28 * min(1.0, k * 1.5) + 0.07 + 0.2 * step(s, k * L) * step(k, 1.0) + run * 0.8;
+      } else if (mode < 4.5) {
+        float e = size.x - dm; if (e < 0.0 || e > 1.6) discard;
+        o = smoothstep(1.6, 0.25, e) * smoothstep(0.0, 0.12, e) * 0.9;
+      } else {
+        if (d > 1.0) discard;
+        float ang = atan(q.y, q.x), t = floor(time * 14.0), z = 0.0;
+        for (int i = 0; i < 4; i++) { float fi = float(i), b = h2(vec2(t + seed, fi)) * 6.28318, w = (n2(vec2(dm * 2.6 + fi * 9.0, t)) - 0.5) * 1.1; float df = abs(mod(ang - b - w + 3.14159, 6.28318) - 3.14159) * dm; z += smoothstep(0.09, 0.0, df); }
+        col = mix(c, vec3(1.0), clamp(z, 0.0, 1.0) * 0.7); o = z * (1.0 - d * 0.5) + smoothstep(0.08, 0.0, abs(d - 0.95)) * (0.35 + 0.3 * h2(vec2(t, 3.0))) + 0.07;
+      }
+      gl_FragColor = vec4(col * o * a, 1.0);
+    }`;
+  // The standing part of a ring, a wall or a low flame: brightest at the foot.
+  const WALL_V = 'varying float y; varying float u; void main() { y = position.y + 0.5; u = uv.x; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
+  const WALL_F = 'varying float y; varying float u; uniform vec3 c; uniform float a, time; void main() { float f = pow(1.0 - y, 1.6) * (0.75 + 0.25 * sin(u * 180.0 + time * 9.0)); gl_FragColor = vec4(c * f * a, 1.0); }';
+  const MODE = { fire: 1, slag: 1, steam: 1, live: 5 };
+
+  class ExtremeView {
+    constructor(view) {
+      const T = (this.T = view.THREE), M = RH.M;
+      this.view = view; this.M = M; this.game = null;
+      this.root = new T.Group(); this.root.name = 'extreme';
+      view.scene.add(this.root);
+      this.geo = {
+        flat: new T.PlaneGeometry(1, 1), hoop: new T.CylinderGeometry(1, 1, 1, 96, 1, true), wall: new T.PlaneGeometry(1, 1), ball: new T.SphereGeometry(1, 24, 16),
+        slate: new T.BoxGeometry(1, 0.08, 0.7), crate: new T.BoxGeometry(1, 0.9, 1), medal: new T.CylinderGeometry(0.5, 0.5, 0.12, 10), shell: new T.ConeGeometry(0.28, 1.5, 10).rotateX(Math.PI), plate: new T.BoxGeometry(1.3, 0.12, 0.8), rock: new T.DodecahedronGeometry(0.55, 0),
+        lamp: new T.CylinderGeometry(0.16, 0.5, 0.5, 12, 1, true), keg: new T.CylinderGeometry(0.38, 0.38, 1, 12).rotateZ(Math.PI / 2), star: new T.OctahedronGeometry(0.6, 0),
+        boiler: new T.CylinderGeometry(0.72, 0.72, 4.4, 16).rotateZ(Math.PI / 2), cab: new T.BoxGeometry(1.7, 2.4, 1.9), stack: new T.CylinderGeometry(0.3, 0.2, 0.9, 12), bed: new T.BoxGeometry(6.6, 0.35, 1.7),
+      };
+      const solid = (color, o) => new T.MeshStandardMaterial(Object.assign({ color, roughness: 0.85, metalness: 0.05 }, o));
+      this.mat = { slate: solid(0x3c4148), crate: solid(0x7a5532), medal: solid(0xd8a838, { metalness: 0.8, roughness: 0.35, emissive: 0x402800 }), shell: solid(0x2c2e2a, { metalness: 0.5 }), plate: solid(0x5a5f4a, { metalness: 0.5, roughness: 0.6 }), rock: solid(0x8a8074, { flatShading: true }),
+        lamp: solid(0xffe0a0, { emissive: 0xffc060, emissiveIntensity: 1.6, side: T.DoubleSide }), keg: solid(0x4a4e52, { metalness: 0.6, roughness: 0.5 }), star: new T.MeshBasicMaterial({ color: 0xf0e4ff }), meteor: solid(0x3a2018, { emissive: 0xff5010, emissiveIntensity: 1.4, flatShading: true }),
+        black: new T.MeshBasicMaterial({ color: 0x050308 }), ghost: new T.MeshBasicMaterial({ color: 0x7fe0d0, transparent: true, opacity: 0.34, blending: T.AdditiveBlending, depthWrite: false }) };
+      // One set of pieces for every slot, made when first needed.
+      this.slots = new Array(X.SLOTS).fill(null);
+      this.t = 0; this.budget = 0;
+    }
+    // additive: what is drawn with the shader above.
+    shade(vs, fs, uniforms) { return new this.T.ShaderMaterial({ uniforms, vertexShader: vs, fragmentShader: fs, transparent: true, depthWrite: false, side: this.T.DoubleSide, blending: this.T.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }); }
+    slot(i) {
+      let s = this.slots[i];
+      if (s) return s;
+      const T = this.T, g = new T.Group();
+      const fm = this.shade(VERT, FRAG, { c: { value: new T.Color() }, mode: { value: 0 }, k: { value: 0 }, time: { value: 0 }, a: { value: 1 }, seed: { value: 0 }, lift: { value: 0 }, size: { value: new T.Vector2(1, 1) } });
+      const flat = new T.Mesh(this.geo.flat, fm); flat.rotation.x = -Math.PI / 2; flat.renderOrder = 4;
+      const wm = this.shade(WALL_V, WALL_F, { c: { value: new T.Color() }, a: { value: 1 }, time: { value: 0 } });
+      const hoop = new T.Mesh(this.geo.hoop, wm), wall = new T.Mesh(this.geo.wall, wm), body = new T.Mesh(this.geo.rock, this.mat.rock);
+      for (const m of [flat, hoop, wall, body]) { m.frustumCulled = false; g.add(m); }
+      g.visible = false; this.root.add(g);
+      return (this.slots[i] = s = { g, flat, hoop, wall, body, fu: fm.uniforms, wu: wm.uniforms, id: -1, puff: 0, train: null });
+    }
+    train(s) {
+      if (s.train) return s.train;
+      const T = this.T, t = new T.Group(), add = (geo, x, y) => { const m = new T.Mesh(this.geo[geo], this.mat.ghost); m.position.set(x, y, 0); t.add(m); return m; };
+      add('bed', 0, 0.55); add('boiler', 0.9, 1.5); add('cab', -2.2, 1.75); add('stack', 2.4, 2.5);
+      const lamp = new T.Mesh(this.geo.ball, new T.MeshBasicMaterial({ color: 0xf4fff0 })); lamp.scale.setScalar(0.2); lamp.position.set(3.25, 1.6, 0); t.add(lamp);
+      s.g.add(t);
+      return (s.train = t);
+    }
+
+    update(game, dt) {
+      const list = game.xList ? game.xList() : [], t = game.time, M = this.M, V = this.view, fx = V.fx;
+      this.t += dt; this.budget = Math.min(60, this.budget + dt * 420);
+      let any = false;
+      for (const o of list) if (o) { any = true; break; }
+      this.root.visible = any;
+      for (let i = 0; i < X.SLOTS; i++) {
+        const o = list[i];
+        if (!o) { if (this.slots[i]) { this.slots[i].g.visible = false; this.slots[i].id = -1; } continue; }
+        const s = this.slot(i), K = SKIN[o.kind];
+        if (s.id !== o.id) { s.id = o.id; s.puff = 0; s.fu.c.value.setHex(K.c); s.wu.c.value.setHex(K.c); s.fu.seed.value = (o.id * 7.31) % 97; if (s.train) s.train.visible = false; this.dress(s, o, K); }
+        s.g.visible = true;
+        s.g.position.set(o.x * M, o.z * M + (o.up ? -0.05 : 0.05), o.y * M);
+        s.g.rotation.set(0, 0, 0); s.g.scale.set(1, o.up ? -1 : 1, 1);
+        s.fu.time.value = s.wu.time.value = this.t;
+        // On the water: over the waves, with a rim that stands up out of them.
+        const sea = this.sea(game, o);
+        s.fu.lift.value = sea ? 0.09 : 0.002; s.sea = sea;
+        s.flat.visible = true; s.hoop.visible = s.wall.visible = s.body.visible = false;
+        this[o.type](s, o, K, t, dt, game);
+      }
+      this.bangs(game, fx);
+    }
+    sea(game, o) { const lv = game.waterLevel ? game.waterLevel() : 0; return lv > 12 && o.z < lv + 25; }
+    // The rim of a mark on the water.
+    rim(s, r, h, a) { s.hoop.visible = true; s.hoop.scale.set(r, h, r); s.hoop.position.y = h / 2 - 0.1; s.wu.a.value = a; }
+    dress(s, o, K) {
+      const kind = K.fall === 'meteor' ? 'rock' : K.fall || (o.type === 'well' ? 'ball' : 'rock');
+      s.body.geometry = this.geo[kind];
+      s.body.material = K.well === 'hole' ? this.mat.black : K.well === 'magnet' ? this.mat.keg : this.mat[K.fall] || this.mat.rock;
+      s.body.castShadow = false;
+    }
+    puff(n) { if (this.budget < n) return false; this.budget -= n; return true; }
+    // Runs fn with the effects turned over for the underside of a slab: y in it is height over that floor.
+    on(o, fn) { const fx = this.view.fx; fx.over = o.up ? o.z * this.M : 0; fn(o.up ? 0 : o.z * this.M); fx.over = 0; }
+
+    blast(s, o, K, t) {
+      const M = this.M, r = o.a * M, from = o.t - o.T, k = clamp((t - from) / o.T, 0, 1), left = o.t - t, near = (o.kind === 'load' || o.kind === 'crush' || o.kind === 'nova' || o.kind === 'spout') && o.T > 1.8;
+      if (t < from || left <= 0) { s.g.visible = false; return; }
+      s.fu.mode.value = 0; s.fu.k.value = k; s.fu.a.value = Math.min(1, (t - from) * 6) * (near ? 0.9 : 0.8); s.fu.size.value.set(r, r); s.flat.scale.set(r * 2, r * 2, 1);
+      if (s.sea) this.rim(s, r, 0.45, 0.5 + 0.7 * k);
+      if (!K.fall) return;
+      // It comes into view late and fast, and lands when the circle is full.
+      const fly = Math.min(o.T, K.h > 30 ? 1 : 0.7);
+      if (left > fly) return;
+      const q = left / fly, b = s.body;
+      b.visible = true;
+      b.scale.setScalar(K.s); b.position.set(K.h > 30 ? q * K.h * 0.25 : 0, K.s * 0.4 + K.h * q * (0.35 + 0.65 * q), 0);
+      if (K.fall === 'shell') b.rotation.set(0, 0, -0.24); else b.rotation.set(t * 5 + o.id, t * 3.1, t * 2.3);
+      if ((K.fall === 'meteor' || K.fall === 'shell' || K.fall === 'star') && this.puff(1.5)) this.on(o, (y) => {
+        const fx = this.view.fx, x = o.x * M + b.position.x, h = y + b.position.y;
+        fx.glows.add(x, h, o.y * M, rnd(-0.4, 0.4), rnd(0, 2), rnd(-0.4, 0.4), { color: K.fall === 'star' ? 0xd0b0ff : 0xff7a20, size: K.s * (K.fall === 'meteor' ? 1.1 : 0.45), end: 0.05, life: 0.4 });
+        if (K.fall === 'meteor') fx.smoke.add(x, h + 0.6, o.y * M, 0, 1, 0, { color: 0x2a2220, size: 1.1, end: 3, life: 1, alpha: 0.5 });
+      });
+    }
+    ring(s, o, K, t) {
+      const M = this.M, r = X.front(o, t) * M;
+      if (t < o.t || r <= 0.05) {
+        // It is told where it starts: a circle that beats faster.
+        const w = o.t - t;
+        if (w > 1.3 || w < 0) { s.g.visible = false; return; }
+        const R = (o.a > 0 ? Math.max(o.c, 60) : o.b) * M;
+        s.fu.mode.value = 4; s.fu.size.value.set(R, R); s.fu.a.value = 0.35 + 0.35 * Math.sin((1.3 - w) * (1.3 - w) * 22); s.flat.scale.set(R * 2, R * 2, 1);
+        return;
+      }
+      const reach = o.b * M, fade = o.a > 0 ? clamp((reach - r) / (reach * 0.18), 0, 1) : clamp((r - o.c * M) / 1.5, 0.15, 1), high = reach > 60 ? 2.2 : reach > 20 ? 1.15 : 0.7;
+      s.fu.mode.value = 4; s.fu.size.value.set(r, r); s.fu.a.value = 0.9 * fade; s.flat.scale.set(r * 2, r * 2, 1);
+      s.hoop.visible = true; s.hoop.scale.set(r, high, r); s.hoop.position.y = high / 2; s.wu.a.value = 1.15 * fade;
+      if (this.puff(3)) this.on(o, (y) => {
+        const fx = this.view.fx, water = o.kind === 'hull' || o.kind === 'horn', v = (Math.abs(o.a) * M) * 0.4 * Math.sign(o.a);
+        for (let i = 0; i < 3; i++) { const a = Math.random() * TAU; fx.smoke.add((o.x * M) + Math.cos(a) * r, y + 0.15, (o.y * M) + Math.sin(a) * r, Math.cos(a) * v, rnd(0.5, 2.2), Math.sin(a) * v, { color: water ? 0xc8dce0 : o.up || K.c === 0xc8a0ff || K.c === 0x9060ff ? 0x8a80a0 : 0xb09a7c, size: 0.25 * high + 0.1, end: 0.9 * high, life: 0.7, alpha: 0.4 * fade, drag: 2 }); }
+      });
+    }
+    patch(s, o, K, t) {
+      const M = this.M, e = t - o.t, left = o.t + o.T - t, r = o.a * M * (0.75 + 0.25 * clamp(e / 0.35, 0, 1)), at = X.patchAt(o, t, this.at || (this.at = [0, 0]));
+      if (left <= 0) { s.g.visible = false; return; }
+      const game = this.view.lastGame, wet = K.patch === 'live' && o.kind === 'live', lv = game && game.waterLevel ? game.waterLevel() : 0;
+      // What lies on the water goes up with it; a live wire in a dry spot is only a wire.
+      const z = Math.max(o.z, X.KINDS[o.kind].wet || X.KINDS[o.kind].float ? lv : 0);
+      s.g.position.set(at[0] * M, z * M + (o.up ? -0.05 : 0.06), at[1] * M);
+      const a = (e < 0 ? 0.35 + 0.25 * Math.sin(this.t * 22) : 1) * clamp(left / 0.7, 0, 1);
+      s.fu.mode.value = e < 0 ? 0 : MODE[K.patch]; s.fu.k.value = 0; s.fu.size.value.set(r, r); s.fu.a.value = a * (K.patch === 'steam' ? 0.4 : wet && lv - o.z < -1 ? 0.25 : 1); s.flat.scale.set(r * 2, r * 2, 1);
+      if (e < 0) return;
+      if (K.high || K.patch === 'fire') { s.hoop.visible = true; const h = K.high || 0.55 + 0.12 * Math.sin(this.t * 11 + o.id); s.hoop.scale.set(r * 0.94, h, r * 0.94); s.hoop.position.y = h / 2; s.wu.a.value = a * (K.patch === 'steam' ? 0.3 : 0.5); }
+      const big = Math.min(4, 1 + (r / 2 | 0));
+      if (!this.puff(big * 1.2)) return;
+      this.on(Object.assign({}, o, { z }), (y) => {
+        const fx = this.view.fx;
+        for (let i = 0; i < big; i++) {
+          const q = Math.random() * TAU, d = Math.sqrt(Math.random()) * r * 0.9, x = at[0] * M + Math.cos(q) * d, w = at[1] * M + Math.sin(q) * d;
+          if (K.patch === 'fire') { fx.glows.add(x, y + 0.1, w, rnd(-0.3, 0.3), rnd(1, 2.6), rnd(-0.3, 0.3), { color: Math.random() < 0.5 ? 0xff7a20 : 0xffb040, size: 0.35 + r * 0.06, end: 0.04, life: rnd(0.35, 0.7) }); if (i === 0 && Math.random() < 0.3) fx.smoke.add(x, y + 0.9, w, 0, rnd(1, 2), 0, { color: 0x241e1a, size: 0.5, end: 1.8, life: 1.4, alpha: 0.35 }); }
+          else if (K.patch === 'steam') fx.smoke.add(x, y + 0.2, w, rnd(-0.3, 0.3), rnd(0.8, 2.2), rnd(-0.3, 0.3), { color: 0xe8ecea, size: 0.5, end: 1.7, life: rnd(0.6, 1.1), alpha: 0.42 });
+          else if (K.patch === 'slag') fx.glows.add(x, y + 0.05, w, rnd(-0.2, 0.2), rnd(0.3, 1.2), rnd(-0.2, 0.2), { color: 0xff6a20, size: 0.12, end: 0.02, life: 0.6 });
+          else if (Math.random() < 0.6) fx.sparks.add(x, y + 0.1, w, rnd(-2, 2), rnd(1, 4), rnd(-2, 2), { color: K.c, life: 0.35, len: 0.03 });
+        }
+      });
+    }
+    well(s, o, K, t) {
+      const M = this.M, e = t - o.t, left = o.t + o.T - t, r = o.a * M;
+      if (e < -0.8 || left <= 0) { s.g.visible = false; return; }
+      const a = clamp((e + 0.8) / 0.8, 0, 1) * clamp(left / 0.3, 0, 1), b = s.body;
+      s.fu.mode.value = 2; s.fu.size.value.set(r, r); s.fu.a.value = 0.85 * a; s.flat.scale.set(r * 2, r * 2, 1);
+      if (s.sea) this.rim(s, r, 0.5, 0.9 * a);
+      if (K.well === 'hole') { b.visible = true; b.scale.setScalar(0.75 * a + 0.04 * Math.sin(this.t * 17)); b.position.set(0, 1.5, 0); s.hoop.visible = true; s.hoop.scale.set(1.05 * a, 0.12, 1.05 * a); s.hoop.position.y = 1.5; s.wu.a.value = 2 * a; }
+      if (K.well === 'magnet') { b.visible = true; b.scale.set(1.1, 0.28, 1.1); b.position.set(0, 4.2 + 0.05 * Math.sin(this.t * 30), 0); }
+      if (e > 0 && this.puff(3)) this.on(o, (y) => {
+        const fx = this.view.fx;
+        for (let i = 0; i < 3; i++) {
+          const q = Math.random() * TAU, d = r * rnd(0.35, 0.95), v = 3 + r * 0.35, x = o.x * M + Math.cos(q) * d, w = o.y * M + Math.sin(q) * d;
+          (K.well === 'hole' || K.well === 'magnet' ? fx.glows : fx.smoke).add(x, y + rnd(0.1, 1.2), w, -Math.cos(q) * v - Math.sin(q) * v * 0.6, rnd(0, 0.8), -Math.sin(q) * v + Math.cos(q) * v * 0.6, { color: K.well === 'whirl' ? 0xd8f0f4 : K.well === 'grip' ? 0x9a7a5c : K.c, size: K.well === 'grip' ? 1.2 : 0.16, end: K.well === 'grip' ? 2.4 : 0.03, life: 0.6, alpha: 0.5 });
+        }
+      });
+    }
+    lane(s, o, K, t) {
+      const M = this.M, len = o.b * M, w = o.c * M, from = o.t - o.T, run = (t - o.t) * o.d / o.b;
+      if (t < from || run > 1.15) { s.g.visible = false; return; }
+      s.g.rotation.y = -o.a * (o.up ? 1 : 1);
+      s.flat.position.set(len / 2, 0, 0); s.flat.scale.set(len, w * 2, 1);
+      s.fu.mode.value = 3; s.fu.size.value.set(len / 2, w); s.fu.k.value = run > 0 ? 1 + run : clamp((t - from) / o.T, 0, 1); s.fu.a.value = run > 0 ? clamp(1.15 - run, 0, 1) * 0.8 : 0.75;
+      if (run <= 0) return;
+      const at = Math.min(1, run) * len, c = Math.cos(o.a), n = Math.sin(o.a), px = o.x * M + c * at, pz = o.y * M + n * at;
+      if (K.run === 'train') { const T = this.train(s); T.visible = run < 1; T.position.set(at - 3, 0, 0); this.mat.ghost.opacity = 0.3 + 0.08 * Math.sin(this.t * 40); }
+      else if (K.run !== 'crack') { const h = K.run === 'wall' ? 7 : 1.5; s.wall.visible = true; s.wall.position.set(at / 2, h / 2, 0); s.wall.rotation.y = 0; s.wall.scale.set(at, h, 1); s.wu.a.value = 1.3 * clamp(1.1 - run, 0, 1); }
+      if (run < 1 && this.puff(5)) this.on(o, (y) => {
+        const fx = this.view.fx;
+        for (let i = 0; i < 5; i++) {
+          const q = rnd(-w, w) * 0.8, x = px - n * q, z = pz + c * q;
+          if (K.run === 'train') fx.smoke.add(x, y + rnd(0.2, 2.8), z, rnd(-1, 1), rnd(0.5, 2), rnd(-1, 1), { color: 0xa8dcd4, size: 0.6, end: 2.2, life: 0.9, alpha: 0.35 });
+          else if (K.run === 'crack') { fx.sparks.add(x, y + 0.2, z, rnd(-3, 3), rnd(4, 12), rnd(-3, 3), { color: i % 2 ? 0xff7a30 : 0x9a8468, life: rnd(0.4, 1), len: 0.07 }); fx.smoke.add(x, y + 0.2, z, rnd(-1, 1), rnd(3, 8), rnd(-1, 1), { color: 0x6a5a48, size: 0.9, end: 3, life: 1.1, alpha: 0.55, drag: 1.5 }); }
+          else fx.sparks.add(x, y + 0.1, z, rnd(-3, 3), rnd(2, 7), rnd(-3, 3), { color: K.c, life: 0.4, len: 0.05 });
+        }
+        if (K.run === 'crack' && Math.random() < 0.35) fx.decal(px, y, pz, 0, 1, 0, w * 2.4, true);
+      });
+    }
+
+    // ---- the moment it hits ----
+    bangs(game, fx) {
+      const M = this.M;
+      let big = 0;
+      for (const e of game.events) {
+        if (e.type !== 'xblast') continue;
+        const K = SKIN[e.kind], r = e.r * M, x = e.x * M, z = e.y * M;
+        this.on(e, (y) => {
+          const dust = (color, n, v, size) => { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, q = rnd(0.3, 1) * v; fx.smoke.add(x + Math.cos(a) * r * 0.3, y + 0.2, z + Math.sin(a) * r * 0.3, Math.cos(a) * q, rnd(0.6, 3), Math.sin(a) * q, { color, size: size * 0.5, end: size * 1.7, life: rnd(0.7, 1.4), alpha: 0.55, drag: 2 }); } };
+          const spark = (color, n, v) => { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, q = rnd(0.2, 1) * v; fx.sparks.add(x, y + 0.15, z, Math.cos(a) * q, rnd(1, v), Math.sin(a) * q, { color, life: rnd(0.3, 0.9), len: 0.04 }); } };
+          fx.wave(x, y + 0.06, z, r * 1.05, 0.35, null, K.c);
+          if (K.boom === 'fire' && !e.up) {
+            if (big++ < 2) fx.explosion(x, y + 0.7, z, clamp(r * 0.9, 1.4, 4.2), false);
+            else { fx.light(x, y + 0.6, z, 0xff8a30, 120, 0.3); dust(0x3a302a, 14, 6, 1 + r * 0.2); spark(0xff8a28, 24, 9); }
+          } else if (K.boom === 'dust') { dust(e.up || K.c === 0xb8a0e8 ? 0x8a80a0 : 0xa89a88, 12 + r * 2, 3 + r, 0.6 + r * 0.15); spark(0x9a8a78, 14, 4 + r); fx.decal(x, y, z, 0, 1, 0, r * 0.9, true); }
+          else if (K.boom === 'steam') { dust(0xeef2f0, 34, 7, 1.6); fx.light(x, y + 1, z, 0xffe0b0, 60, 0.3); }
+          else if (K.boom === 'glass') { spark(0xfff0c0, 34, 6); fx.light(x, y + 0.5, z, 0xffe090, 80, 0.2); }
+          else if (K.boom === 'water') { const wet = game.waterLevel && game.waterLevel() > e.z - 2 && game.waterLevel() > 3; if (wet) { for (let i = 0; i < 40; i++) { const a = Math.random() * TAU, d = Math.random() * r * 0.6; fx.smoke.add(x + Math.cos(a) * d, y + 0.1, z + Math.sin(a) * d, Math.cos(a) * 2, rnd(3, 8.5), Math.sin(a) * 2, { color: 0xd4e6ea, size: 0.2, end: 0.7, life: rnd(0.6, 1.1), alpha: 0.6, gravity: 9 }); } } else { dust(0xa89a88, 14, 4, 0.8); spark(0xb09070, 16, 5); } if (e.kind === 'depth' || e.kind === 'spout') fx.light(x, y + 0.4, z, e.kind === 'depth' ? 0xffa050 : 0x9fe0f0, 110, 0.3); }
+          else if (K.boom === 'bolt') { fx.light(x, y + 1.5, z, 0xd8c8ff, 300, 0.3); spark(0xd8c8ff, 40, 8); fx.decal(x, y, z, 0, 1, 0, r * 1.2, true); for (let i = 0; i < 26; i++) fx.glows.add(x + rnd(-0.14, 0.14), y + i * 0.42, z + rnd(-0.14, 0.14), 0, 0, 0, { color: 0xe8dcff, size: 0.42, end: 0.05, life: 0.22 }); }
+          else { fx.light(x, y + 0.8, z, K.c, 90 + r * 20, 0.3); spark(K.c, 24, 4 + r * 1.5); }
+        });
+        fx.quakes.push({ x, z, k: clamp(r * 0.16, 0.15, 1.4) });
+      }
+    }
+  }
+
+  RH.extremeView = function (view, game, dt) {
+    if (!game.xt) { if (view.extreme) view.extreme.root.visible = false; return; }
+    if (view.extremeScene !== view.scene) { view.extremeScene = view.scene; view.extreme = new ExtremeView(view); }
+    view.lastGame = game;
+    view.extreme.update(game, dt);
+  };
+
+  // ---- sounds ----
+  if (RH.Sound) {
+    const S = RH.Sound.prototype, orig = S.consume;
+    // What a hit sounds like, by what it does.
+    const BOOM = {
+      fire(v, pan, dl) { this.wet = 0.3; this.tone(0.8 * v, 0.5, 92, 30, 'sine', pan, dl); this.hiss(0.7 * v, 0.5, 900, 'lowpass', pan, 0, dl); },
+      dust(v, pan, dl) { this.tone(0.55 * v, 0.22, 130, 48, 'sine', pan, dl); this.hiss(0.5 * v, 0.18, 1500, 'bandpass', pan, 0.8, dl); },
+      steam(v, pan, dl) { this.wet = 0.25; this.hiss(0.6 * v, 0.8, 3800, 'bandpass', pan, 0.6, dl); this.tone(0.5 * v, 0.4, 80, 34, 'sine', pan, dl); },
+      glass(v, pan, dl) { for (let i = 0; i < 4; i++) this.tone(0.14 * v, 0.14, rnd(2400, 5200), rnd(1800, 3000), 'triangle', pan, dl + i * 0.03); this.hiss(0.4 * v, 0.16, 5200, 'highpass', pan, 0, dl); },
+      water(v, pan, dl) { this.hiss(0.6 * v, 0.6, 1100, 'lowpass', pan, 0, dl); this.tone(0.45 * v, 0.4, 100, 36, 'sine', pan, dl); },
+      bolt(v, pan, dl) { this.wet = 0.3; this.hiss(0.9 * v, 0.08, 6800, 'lowpass', pan, 0, dl); this.tone(0.7 * v, 0.8, 72, 26, 'sine', pan, dl + 0.02); this.hiss(0.5 * v, 0.7, 420, 'lowpass', pan, 0, dl + 0.03); },
+      spark(v, pan, dl) { this.wet = 0.3; this.tone(0.3 * v, 0.3, 900, 180, 'triangle', pan, dl); this.tone(0.4 * v, 0.3, 120, 44, 'sine', pan, dl); },
+    };
+    const LS = {
+      xblast(v, pan, dl, e) { (BOOM[SKIN[e.kind].boom] || BOOM.spark).call(this, v * clamp(0.45 + e.r / 260, 0.45, 1), pan, dl); },
+      xring(v, pan, dl) { this.wet = 0.3; this.tone(0.6 * v, 0.7, 64, 30, 'sine', pan, dl); this.hiss(0.4 * v, 0.8, 300, 'lowpass', pan, 0, dl, 0.05); },
+      xlane(v, pan, dl, e) {
+        this.wet = 0.3;
+        if (e.kind === 'ghost') { for (const f of [311, 370, 466]) this.tone(0.12 * v, 0.9, f, f * 0.94, 'triangle', pan, dl, 0.08); this.hiss(0.5 * v, 0.9, 520, 'bandpass', pan, 0.8, dl); }
+        else if (e.kind === 'crack') { this.hiss(0.6 * v, 0.8, 460, 'lowpass', pan, 0, dl); this.tone(0.5 * v, 0.6, 58, 28, 'sawtooth', pan, dl); }
+        else { this.tone(0.2 * v, 0.4, 1400, 240, 'sawtooth', pan, dl); this.hiss(0.35 * v, 0.35, 2400, 'bandpass', pan, 1, dl); }
+      },
+      // A new move: two low notes and a tick, the same for every boss, so it is known without looking.
+      xcall(v, pan) { this.wet = 0.3; this.tone(0.26 * v, 0.28, 147, 144, 'square', pan, 0, 0.01); this.tone(0.3 * v, 0.5, 104, 98, 'square', pan, 0.16, 0.01); this.hiss(0.2 * v, 0.1, 2200, 'bandpass', pan, 1.2, 0.16); },
+    };
+    S.consume = function (events, width, quiet, ids, game) {
+      orig.call(this, events, width, quiet, ids, game);
+      if (!this.ctx || !this.on || !game || !game.xt) return;
+      const ear = ids && ids.length === 1 ? game.players[ids[0]] : null;
+      let left = 6;
+      for (const e of events) {
+        const fn = LS[e.type];
+        if (!fn || left <= 0) continue;
+        let v = quiet ? 0.2 : 0.9, pan = 0, dl = 0;
+        this.mf = 0; this.wet = 0.15;
+        if (ear && e.type !== 'xcall') { const s = RH.spatial(e, ear, e.type === 'xblast' && e.r < 90 ? RH.audioRange.loud : RH.audioRange.huge, null, false); v *= s.gain; pan = s.pan; dl = s.delay; this.mf = s.mf; }
+        if (v > 0.02) { left--; fn.call(this, v, pan, dl, e); }
+      }
+    };
+  }
+
+  // ---- HUD ----
+  if (RH.Hud) {
+    const H = RH.Hud.prototype, consume = H.consume;
+    H.consume = function (game, names) {
+      consume.call(this, game, names);
+      if (!game.xt) return;
+      for (const e of game.events) {
+        const say = e.type === 'xcall' && X.SAY[e.move];
+        if (!say) continue;
+        for (const pane of this.panes) {
+          const me = game.players[pane.id];
+          // On the base the other end of the map is somebody else's trouble.
+          if (!me || !me.alive || (e.id !== pane.id && e.move !== 'plinth' && RH.hypot(e.x - me.x, e.y - me.y) > 3600)) continue;
+          pane.toast = `${say[0]}  ·  ${say[1]}`; pane.toastT = 2.2; pane.toastFor = null; pane.toastTier = null;
+        }
+      }
+    };
+    const css = (c, a) => `rgba(${c >> 16},${(c >> 8) & 255},${c & 255},${a})`;
+    RH.Hud.layers.push(function (pane, game, me, g) {
+      if (!game.xt) return;
+      const t = game.time, A = this._xa || (this._xa = {}), B = this._xb || (this._xb = {}), at = [0, 0];
+      for (const o of game.xList()) {
+        if (!o || (o.up ? 1 : 0) !== (me.inv ? 1 : 0)) continue;
+        const c = SKIN[o.kind].c;
+        if (o.type === 'blast') {
+          if (t < o.t - o.T || t > o.t) continue;
+          this.mapXY(pane, o.x, o.y, A); const r = Math.max(2, this.mapLen(pane, o.a));
+          if (!this.mapIn(A, r)) continue;
+          g.fillStyle = css(c, 0.25 + 0.5 * (1 - (o.t - t) / o.T)); g.beginPath(); g.arc(A.x, A.y, r, 0, TAU); g.fill();
+        } else if (o.type === 'ring') {
+          if (t < o.t) continue;
+          this.mapXY(pane, o.x, o.y, A); g.strokeStyle = css(c, 0.8); g.lineWidth = 1.5; g.beginPath(); g.arc(A.x, A.y, Math.max(0, this.mapLen(pane, X.front(o, t))), 0, TAU); g.stroke();
+        } else if (o.type === 'lane') {
+          if (t < o.t - o.T) continue;
+          this.mapXY(pane, o.x, o.y, A); this.mapXY(pane, o.x + Math.cos(o.a) * o.b, o.y + Math.sin(o.a) * o.b, B);
+          g.strokeStyle = css(c, t < o.t ? 0.45 : 0.9); g.lineWidth = Math.max(1.5, this.mapLen(pane, o.c * 2)); g.beginPath(); g.moveTo(A.x, A.y); g.lineTo(B.x, B.y); g.stroke();
+        } else {
+          if (t < o.t - 0.6) continue;
+          if (o.type === 'patch') X.patchAt(o, t, at); else { at[0] = o.x; at[1] = o.y; }
+          this.mapXY(pane, at[0], at[1], A); const r = Math.max(2, this.mapLen(pane, o.a));
+          if (!this.mapIn(A, r)) continue;
+          g.beginPath(); g.arc(A.x, A.y, r, 0, TAU);
+          if (o.type === 'patch') { g.fillStyle = css(c, 0.5); g.fill(); } else { g.strokeStyle = css(c, 0.9); g.lineWidth = 1.5; g.stroke(); }
+        }
+      }
+    });
+  }
+  RH.EXTREME_SKIN = SKIN;
+})(globalThis.RH = globalThis.RH || {});
+</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.569)</script>
 <script>
 // Online play for two over the internet: WebRTC data channels through PeerJS and its free
 // public broker (only used to introduce the two browsers). The host runs the match; the
@@ -62862,7 +63990,8 @@ void main() {
   // 12: the aim (src/aim.js): commands carry where the sights were at the click.
   // 13: the room and its rules (kills, guns, machines), which a guest plays by too.
   // 15: ladders, and the launcher that locks on, which a guest works out for itself.
-  const LOBBY_VERSION = 15;
+  // 16: boss levels, and what the bosses add at Extreme.
+  const LOBBY_VERSION = 16;
 
   let sbLoading = null;
   function loadSupabase() {
@@ -62981,7 +64110,7 @@ void main() {
     const tt = game.turntable;
     return { t: 'st', ack: acks, time: r3(game.time), over: game.over, winner: game.winner, players, shots, items, props,
       tt: [r5(tt.angle), r5(tt.from), r5(tt.to), tt.state, Number.isFinite(tt.t) ? r3(tt.t) : -1, tt.turns],
-      hz: game.hazardsPack ? game.hazardsPack() : null, veh: game.vehPack ? game.vehPack() : null, ld: game.leaderPack ? game.leaderPack() : null, pets: game.petPack ? game.petPack() : null, goos: game.gooPack ? game.gooPack() : null };
+      hz: game.hazardsPack ? game.hazardsPack() : null, veh: game.vehPack ? game.vehPack() : null, ld: game.leaderPack ? game.leaderPack() : null, pets: game.petPack ? game.petPack() : null, goos: game.gooPack ? game.gooPack() : null, xt: game.xPack ? game.xPack() : null };
   }
 
   // v as it looks once it has travelled as JSON (Infinity as null, nothing left undefined), as a copy of its own.
@@ -63076,6 +64205,7 @@ void main() {
     if (s.ld && game.leaderUnpack) game.leaderUnpack(s.ld);
     if (s.pets && game.petUnpack) game.petUnpack(s.pets);
     if (s.goos && game.gooUnpack) game.gooUnpack(s.goos);
+    if (s.xt && game.xUnpack) game.xUnpack(s.xt);
   }
 
   // Only what changed: the host sends each guest the difference between this snapshot and the newest one that
@@ -63146,7 +64276,7 @@ void main() {
     NET_BUTTONS: BUTTONS, packButtons, unpackButtons, netCommand: command, packCommands, unpackCommands });
 })(globalThis.RH = globalThis.RH || {});
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.574)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.575)</script>
 <script>
 // Online guest: machines, what they fire, the Leader, the dogs and the moving props, made smooth.
 // The host reports about 30 times a second. Two ways to fill the time between:
@@ -63446,9 +64576,11 @@ void main() {
   P.poseLeader = function (w, A, B, k, gap, viewTime, raw) {
     const L = this.leader, a = A.ld, b = B.ld;
     const same = a.act === b.act && a.n === b.n && b.t >= a.t - 0.011;
-    let q = b, t = b.t + (viewTime - B.time);
+    // His clock runs at the pace of his level.
+    const pace = L.pace || 1;
+    let q = b, t = b.t + (viewTime - B.time) * pace;
     if (same) { if (k < 1) q = a; }
-    else if (viewTime < B.time - b.t && A !== B) { q = a; t = a.t + (viewTime - A.time); }
+    else if (viewTime < B.time - b.t / pace && A !== B) { q = a; t = a.t + (viewTime - A.time) * pace; }
     L.act = q.act; L.n = q.n; L.T = q.T; L.did = q.did; L.v = q.v; L.side = q.side; L.swing = q.swing; L.fx0 = q.fx0; L.fy0 = q.fy0;
     L.t = q.act === 'dormant' ? q.t : clamp(t, 0, q.T > 0 ? Math.max(q.T, q.t) : Infinity);
     // What he lets go of leaves the hand as it appears in the air.
@@ -63719,7 +64851,7 @@ void main() {
   RH.wheelPixels = wheelPixels;
 })((globalThis.RH = globalThis.RH || {}));
 </script>
-<script>globalThis.RH && RH.bootStep && RH.bootStep(0.587)</script>
+<script>globalThis.RH && RH.bootStep && RH.bootStep(0.588)</script>
 <script>
 // On-screen controls for phones and tablets: a floating stick under the left thumb, look by dragging
 // anywhere on the right, and a ring of signal-lamp buttons under the right thumb. Nothing here knows the
@@ -64169,6 +65301,7 @@ html.touchui .pane .slots div b { top: 9px; }
   // Each entry: version, a short title, then a few very short lines. Newest first.
   // One fact a line, about ten words at most, no filler. The full rules are in CLAUDE.md.
   RH.CHANGELOG = [
+    ['6.9', 'Boss levels', ['New: boss level, on the start screen and in rooms', 'Easy, Normal, Hard and Extreme, for all four bosses', 'Easy and Normal: every wave, with weaker and slower attacks', 'Hard is the boss as it was', 'Extreme: new attacks in every wave', 'Extreme: marks on the floor show where they hit']],
     ['6.8', 'Ladders and start screen', ['New: start screen, loading pictures and close buttons', 'Solo: set the kills, guns, drums and vehicles', 'New: ladders on the Army base, walk into one to climb', 'Missile launcher: click to aim, click to launch, locks on, reloads faster', 'Yaraskyeet: throw the Leader without waiting or using ammo', 'Goo and its lumps stick to walls and edges', 'Kill feed: one blast is one line']],
     ['6.7', 'Minigun', ['New: minigun (rare), 20 rounds a second', 'Hold fire or aim to wind it up', 'You walk slower while it spins', 'Two makes: Turntable and Calliope', 'More rare loot on the Army base']],
     ['6.6.1', 'Map names', ['Maps show only their name']],
@@ -64305,7 +65438,9 @@ html.touchui .pane .slots div b { top: 9px; }
     let seats = RH.clamp(Math.floor(Number(store.get('seats', '2'))) || 2, 2, 4);
     // ...and the other rules of a room you host (see RULES): how long a match is, which guns lie about, what burns on
     // the beach, which machines stand on the base. listed: is the room in everybody's list, or only for who has the code?
-    const extra = { len: store.get('len', 'normal'), guns: store.get('guns', 'all'), drums: store.get('drums', 'some'), machines: store.get('machines', 'all') };
+    const extra = { len: store.get('len', 'normal'), guns: store.get('guns', 'all'), drums: store.get('drums', 'some'), machines: store.get('machines', 'all'),
+      // How hard the map's boss hits (src/boss.js).
+      boss: store.get('boss', 'hard') };
     let listed = store.get('listed', 'on') !== 'off';
     // Threats: the Leader on the Army base, the yard's traps on the Roundhouse, the night ferry in the
     // Cinema and gravity itself on Plumb, each on or off.
@@ -64359,7 +65494,7 @@ html.touchui .pane .slots div b { top: 9px; }
       // Online the room's rules hold, solo the ones on the start screen (testing: none).
       const rules = online() ? cfg.rules || {} : mode === '1p' && !sandbox ? ownRules(count) : {};
       const live = mode === 'attract' ? { leader: false, hazards: false, tide: false, gravity: false } : mode === 'guest' ? { leader: rules.leader !== 'off', hazards: rules.hazards !== 'off', tide: rules.tide !== 'off', gravity: rules.gravity !== 'off' } : threats;
-      game = new RH.Game(arena, { seed, toWin: mode === 'attract' ? 99 : rules.len ? killsFor(rules.len, rules.seats) : RH.toWinFor(count), count, sandbox: sandbox && mode === '1p', chars: cfg.chars, guns: rules.guns, drums: rules.drums, machines: rules.machines, leader: live.leader, hazards: live.hazards, tide: live.tide, gravity: live.gravity,
+      game = new RH.Game(arena, { seed, toWin: mode === 'attract' ? 99 : rules.len ? killsFor(rules.len, rules.seats) : RH.toWinFor(count), count, sandbox: sandbox && mode === '1p', chars: cfg.chars, guns: rules.guns, boss: rules.boss || (mode === '1p' ? extra.boss : undefined), drums: rules.drums, machines: rules.machines, leader: live.leader, hazards: live.hazards, tide: live.tide, gravity: live.gravity,
         // What the last match had is less likely to be in this one.
         before: worn });
       sandboxTag.hidden = !(sandbox && mode === '1p');
@@ -64815,7 +65950,7 @@ html.touchui .pane .slots div b { top: 9px; }
     // The pause card's head: the map, what it takes to win, and everybody's score.
     function pauseHead(scores) {
       const rule = game.sandbox ? 'Sandbox' : `First to ${game.toWin}`;
-      $('pausesub').textContent = [MAP_LABEL[mapName] || mapName, rule].concat(mode === '1p' ? [difficulty] : []).join(' · ');
+      $('pausesub').textContent = [MAP_LABEL[mapName] || mapName, rule].concat(mode === '1p' ? [difficulty + ' bots'] : [], waveSource() ? [game.boss + ' boss'] : []).join(' · ');
       $('pausescore').replaceChildren(...scores.map((n, i) => {
         const b = document.createElement('b'), who = document.createElement('small');
         b.style.setProperty('--c', `var(--p${i + 1})`);
@@ -64836,13 +65971,13 @@ html.touchui .pane .slots div b { top: 9px; }
     function waveSource() {
       if (game.leaderOn && game.leaderOn()) {
         const L = game.leader;
-        return { kind: 'leader', stages: RH.LEADER_STAGES, start: RH.LEADER_START || 40, stage: L ? L.stage : 0,
-          heat: RH.leaderHeat ? RH.leaderHeat(game.time) : L ? L.heat : 0, act: !!(L && WAVE_ACTS.has(L.act)), shake: false };
+        return { kind: 'leader', stages: RH.LEADER_STAGES, start: RH.BOSS.of('leader', game.boss).start, stage: L ? L.stage : 0,
+          heat: RH.leaderHeat(game.time, game.boss), act: !!(L && WAVE_ACTS.has(L.act)), shake: false };
       }
       if (game.hazardsOn && game.hazardsOn()) {
         const hz = game.hz;
-        return { kind: 'rh', stages: RH.HAZARD_STAGES, start: RH.HAZARD_START || 35, stage: hz ? hz.stage : 0,
-          heat: RH.hazardHeat ? RH.hazardHeat(game.time) : hz ? hz.heat : 0, act: false, shake: !!(hz && hz.tremor > 0) };
+        return { kind: 'rh', stages: RH.HAZARD_STAGES, start: RH.BOSS.of('hazards', game.boss).start, stage: hz ? hz.stage : 0,
+          heat: RH.hazardHeat(game.time, game.boss), act: false, shake: !!(hz && hz.tremor > 0) };
       }
       if (game.tideOn && game.tideOn()) {
         // The cinema: grey until the ferry comes through the screen, then a wave per stage of water.
@@ -64882,6 +66017,7 @@ html.touchui .pane .slots div b { top: 9px; }
         });
       }
       waveEl.classList.add('on');
+      waveEl.classList.toggle('extreme', game.boss === 'extreme');
       // Sit under the score, as wide as it (but never narrower than reads well).
       // Measuring makes the browser lay the page out again, so only when something changed, and now and then.
       const look = `${shown}|${screen}|${window.innerWidth}|${window.innerHeight}`;
@@ -65970,11 +67106,13 @@ html.touchui .pane .slots div b { top: 9px; }
       { k: 'guns', label: 'Guns', list: () => [['all', 'All'], ['plain', 'Plain'], ['none', 'Sidearm']] },
       { k: 'skill', label: 'Bot level', when: (q) => q.solo || q.bots > 0, list: () => [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']] },
       { k: 'hazards', map: 'roundhouse', label: 'Yard traps', icon: 'i-yard', list: () => ONOFF },
-      { k: 'drums', map: 'beach', label: 'Burning drums', list: () => [['none', 'None'], ['some', 'Some'], ['all', 'All']] },
       { k: 'leader', map: 'base', label: 'The Leader', icon: 'i-leader', list: () => ONOFF },
-      { k: 'machines', map: 'base', label: 'Vehicles', list: () => [['all', 'All'], ['ground', 'No jets'], ['none', 'None']] },
       { k: 'tide', map: 'cinema', label: 'Night ferry', icon: 'i-ferry', list: () => ONOFF },
       { k: 'gravity', map: 'plumb', label: 'Gravity', icon: 'i-plumb', list: () => ONOFF },
+      // Whichever of those four this map has, as long as it is on. (here: with the map's own rules.)
+      { k: 'boss', here: true, label: 'Boss level', when: (q) => q.rules[RH.BOSS.ON[q.map]] === 'on', list: () => [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard'], ['extreme', 'Extreme']] },
+      { k: 'drums', map: 'beach', label: 'Burning drums', list: () => [['none', 'None'], ['some', 'Some'], ['all', 'All']] },
+      { k: 'machines', map: 'base', label: 'Vehicles', list: () => [['all', 'All'], ['ground', 'No jets'], ['none', 'None']] },
     ];
     // Half, the usual, or twice the kills for this many players.
     function killsFor(len, n) { const usual = RH.toWinFor(RH.clamp(Number(n) || 2, 2, 4)); return len === 'short' ? Math.ceil(usual / 2) : len === 'long' ? usual * 2 : usual; }
@@ -65986,7 +67124,7 @@ html.touchui .pane .slots div b { top: 9px; }
     }
     // Rules from the outside (another page, or storage): anything unknown becomes the usual.
     function readRules(from) {
-      const r = {}, usual = { bots: '1', seats: '2', len: 'normal', guns: 'all', skill: 'hard', drums: 'some', machines: 'all' };
+      const r = {}, usual = { bots: '1', seats: '2', len: 'normal', guns: 'all', skill: 'hard', drums: 'some', machines: 'all', boss: 'hard' };
       for (const o of RULES) { const v = from ? String(from[o.k]) : ''; r[o.k] = o.list(r).some((c) => c[0] === v) ? v : usual[o.k] || 'on'; }
       return r;
     }
@@ -66073,8 +67211,8 @@ html.touchui .pane .slots div b { top: 9px; }
       $('solomaps').replaceChildren(...mapThumbs(q.map, (m) => setMap(m)));
       // (How good the bots are goes with how many.)
       const first = ['bots', 'skill'], place = (o) => (first.indexOf(o.k) + 1 || 9);
-      $('solorules').replaceChildren(...rules.filter((o) => !o.map).sort((a, b) => place(a) - place(b)).map((o) => ruleRow(o, q)));
-      $('solomaprules').replaceChildren(...rules.filter((o) => o.map).map((o) => ruleRow(o, q)));
+      $('solorules').replaceChildren(...rules.filter((o) => !o.map && !o.here).sort((a, b) => place(a) - place(b)).map((o) => ruleRow(o, q)));
+      $('solomaprules').replaceChildren(...rules.filter((o) => o.map || o.here).map((o) => ruleRow(o, q)));
       const back = at && document.querySelector(`#menu [data-key="${at}"]`);
       if (back) back.focus();
     }
@@ -66105,8 +67243,8 @@ html.touchui .pane .slots div b { top: 9px; }
       const seatRow = row(RULES.find((o) => o.k === 'seats'));
       seatRow.firstChild.remove();
       $('seatpick').replaceChildren(...(q.host ? [seatRow] : []));
-      $('rules').replaceChildren(...rules.filter((o) => !o.map && o.k !== 'seats').map(row));
-      $('maprules').replaceChildren(...rules.filter((o) => o.map).map(row));
+      $('rules').replaceChildren(...rules.filter((o) => !o.map && !o.here && o.k !== 'seats').map(row));
+      $('maprules').replaceChildren(...rules.filter((o) => o.map || o.here).map(row));
       // The seats: people, then the host's bots, then the open ones.
       const max = Number(q.rules.seats), names = q.people.concat(botNames(q.people.length, q.bots));
       $('roomcrowd').textContent = `${names.length} of ${max}`;

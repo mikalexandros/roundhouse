@@ -296,9 +296,11 @@
   P.poseLeader = function (w, A, B, k, gap, viewTime, raw) {
     const L = this.leader, a = A.ld, b = B.ld;
     const same = a.act === b.act && a.n === b.n && b.t >= a.t - 0.011;
-    let q = b, t = b.t + (viewTime - B.time);
+    // His clock runs at the pace of his level.
+    const pace = L.pace || 1;
+    let q = b, t = b.t + (viewTime - B.time) * pace;
     if (same) { if (k < 1) q = a; }
-    else if (viewTime < B.time - b.t && A !== B) { q = a; t = a.t + (viewTime - A.time); }
+    else if (viewTime < B.time - b.t / pace && A !== B) { q = a; t = a.t + (viewTime - A.time) * pace; }
     L.act = q.act; L.n = q.n; L.T = q.T; L.did = q.did; L.v = q.v; L.side = q.side; L.swing = q.swing; L.fx0 = q.fx0; L.fy0 = q.fy0;
     L.t = q.act === 'dormant' ? q.t : clamp(t, 0, q.T > 0 ? Math.max(q.T, q.t) : Infinity);
     // What he lets go of leaves the hand as it appears in the air.

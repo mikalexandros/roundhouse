@@ -1,7 +1,7 @@
 // node tools/aim-test.js: the aim (src/aim.js), what shots meet (src/fits.js), and what a guest's shot carries.
 'use strict';
 const path = require('path');
-for (const f of ['geom', 'skeleton', 'arena', 'rarity', 'places', 'rotation', 'fits', 'sim', 'aim', 'hazards', 'vehicles', 'nav', 'bot', 'vehbot', 'leader', 'leadermoves', 'tide', 'gravity', 'smile', 'groene', 'drums', 'drek', 'storm', 'net']) require(`../src/${f}.js`);
+for (const f of ['geom', 'skeleton', 'arena', 'rarity', 'places', 'rotation', 'fits', 'sim', 'aim', 'boss', 'hazards', 'vehicles', 'nav', 'bot', 'vehbot', 'leader', 'leadermoves', 'tide', 'gravity', 'extreme', 'smile', 'groene', 'drums', 'drek', 'storm', 'net']) require(`../src/${f}.js`);
 const RH = globalThis.RH, W = RH.WEAPONS, DT = 1 / 60, { mark } = require('./fit.js');
 let n = 0, bad = 0;
 const ok = (c, what) => { n++; if (!c) { bad++; console.log('  FAIL ' + what); } };

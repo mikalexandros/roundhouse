@@ -372,6 +372,10 @@
       this.toWin = opts.sandbox ? 99999 : opts.toWin || toWinFor(count);
       this.time = 0;
       this.over = false;
+      // How hard the map's boss hits: 'easy', 'normal', 'hard' or 'extreme' (src/boss.js).
+      this.boss = RH.BOSS ? RH.BOSS.level(opts.boss) : 'hard';
+      if (this.bossUse) this.bossUse();
+      this.airMax = RH.tide ? RH.tide.AIR : 9;
       this.winner = -1;
       this.events = [];
       this.noises = [];
@@ -415,7 +419,7 @@
         bleedT: 0, bleedBy: -1, bleedTick: 0,
         stance: 0, stanceDir: 1, stanceHeld: false, low: 0, stanceN: 0,
         // Water (the cinema's flood, src/tide.js): seconds of breath, swimming, feet wet.
-        air: 9, swim: false, wet: false,
+        air: this.airMax, swim: false, wet: false,
         // 1 while down is up for this one (Plumb, src/gravity.js): z is still where the feet are, the head is below them.
         inv: 0,
         ladder: -1, ladderYaw: 0, ladderTop: 0, ladderCd: 0, mantle: 0, mantleDir: 0, mtx0: 0, mty0: 0, mtz0: 0, mtx1: 0, mty1: 0, mtz1: 0,
@@ -760,7 +764,7 @@
       p.x = spot.x; p.y = spot.y; p.z = 0; p.vx = p.vy = p.vz = 0; p.ground = true; p.inv = 0; p.lift = 0; p.grip = 0;
       if (spot.up) { p.z = this.plumb.ceil; p.inv = 1; }
       // In a flood (src/tide.js) you come back afloat, with full lungs.
-      p.air = 9; p.swim = p.wet = false;
+      p.air = this.airMax; p.swim = p.wet = false;
       if (this.afloat) this.afloat(p);
       p.hp = 100; p.alive = true; p.weapon = null; p.slots = [null, null]; p.active = 0; p.cool = 0.2; p.charge = 0; p.spin = 0;
       p.slow = 0; p.boost = 0; p.storm = 0; p.jet = 0; p.jetOn = false; p.linkT = 0; p.linkBy = -1; p.linkHits = 0; p.flyT = 0; p.selfFly = false;
@@ -786,6 +790,7 @@
     step(dt) {
       if (this.over) return;
       this.time += dt; this.dt = dt;
+      if (this.bossUse) this.bossUse();
       if (this.plumb) this.gravSync();
       while (this.noises.length && this.time - this.noises[0].t > 0.6) this.noises.shift();
       this.stepTurntable(dt);
@@ -815,6 +820,8 @@
       if (this.stepLeader) this.stepLeader(dt);
       if (this.stepTide) this.stepTide(dt);
       if (this.plumb) this.stepGravity(dt);
+      // What extreme adds to all of them (src/extreme.js).
+      if (this.stepExtreme) this.stepExtreme(dt);
     }
 
     stepTurntable(dt) {
@@ -827,7 +834,7 @@
       } else if (tt.state === 'warn' && tt.t <= 0) {
         tt.state = 'turn'; tt.t = TURN_TIME;
         // Late in a match the table goes wild: it turns twice as far (see hazards.js).
-        const wild = this.hz && this.hz.heat >= (RH.HAZARD_NEED ? RH.HAZARD_NEED.frenzy : 2) ? 2 : 1;
+        const wild = this.tableWild ? this.tableWild() : 1;
         tt.from = tt.angle; tt.to = tt.angle + def.step * wild * Math.PI / 180;
         this.emit('ttstart', { x: 0, y: 0, z: 0 });
       } else if (tt.state === 'turn') {
@@ -839,7 +846,7 @@
         this.deck = RH.deckObstacles(this.arena, tt.angle);
         if (tt.t <= 0) {
           // ...and waits less and less between turns.
-          tt.state = 'idle'; tt.t = def.period * (this.hz ? 1 - 0.55 * this.hz.heat : 1); tt.turns++;
+          tt.state = 'idle'; tt.t = def.period * (this.tableRest ? this.tableRest() : 1); tt.turns++;
           tt.angle = tt.to % Math.PI;
           this.deck = RH.deckObstacles(this.arena, tt.angle);
           this.emit('ttstop', { x: 0, y: 0, z: 0 });
@@ -1089,11 +1096,11 @@
         e -= out.t;
         if (out.state === 'idle') { out.state = 'warn'; out.t = TURN_WARN; }
         else if (out.state === 'warn') {
-          const wild = this.hz && this.hz.heat >= (RH.HAZARD_NEED ? RH.HAZARD_NEED.frenzy : 2) ? 2 : 1;
+          const wild = this.tableWild ? this.tableWild() : 1;
           out.state = 'turn'; out.t = TURN_TIME;
           out.from = out.angle; out.to = out.angle + def.step * wild * Math.PI / 180;
         } else {
-          out.state = 'idle'; out.t = def.period * (this.hz ? 1 - 0.55 * this.hz.heat : 1); out.turns++;
+          out.state = 'idle'; out.t = def.period * (this.tableRest ? this.tableRest() : 1); out.turns++;
           out.angle = out.to % Math.PI;
         }
       }

@@ -1935,6 +1935,8 @@
       if (RH.drekview) RH.drekview.world(this, game, dt);
       // Lightning clouds over whoever they were sent to (src/stormview.js).
       if (RH.stormView) RH.stormView(this, game, dt);
+      // What the boss does at Extreme (src/extremeview.js).
+      if (RH.extremeView) RH.extremeView(this, game, dt);
       if (this.jetView) this.jetView.update(game, this.fighters, this.time, dt);
       this.drawHitboxes(game);
       this.syncPickups(game, dt);

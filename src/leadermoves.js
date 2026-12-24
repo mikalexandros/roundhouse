@@ -66,7 +66,7 @@
     const L = this.leader;
     if ((L.act !== 'stomp' && L.act !== 'swipe') || !tgt || this.guest) { L.again = 0; return false; }
     const d = RH.hypot(tgt.x - L.x, tgt.y - L.y), near = L.act === 'stomp' ? 1300 : 1150;
-    if ((L.again || 0) >= 1 + (L.heat > 0.76 ? 1 : 0) || d > near || L.heat < NEED.leap || this.rand() > 0.25 + 0.4 * L.heat) { L.again = 0; return false; }
+    if ((L.again || 0) >= 1 + (L.heat > 0.76 ? 1 : 0) || d > near || L.heat < NEED.leap || this.rand() > (0.25 + 0.4 * L.heat) * this.bossLv('leader').again) { L.again = 0; return false; }
     L.again = (L.again || 0) + 1;
     L.swing = -1;
     this.leaderDecide(tgt, true, L.act);
@@ -75,7 +75,7 @@
 
   P.leaderMoveStart = function (act, tgt) {
     const L = this.leader, fx = Math.cos(L.yaw), fy = Math.sin(L.yaw);
-    if (act === 'clap') this.emit('lwarn', { x: L.x, y: L.y, z: 0, r: CLAP.reach, t: CLAP.at, kind: 'cone', a: L.yaw, half: CLAP.half });
+    if (act === 'clap') this.emit('lwarn', { x: L.x, y: L.y, z: 0, r: CLAP.reach * this.bossLv('leader').clap, t: CLAP.at, kind: 'cone', a: L.yaw, half: CLAP.half });
     if (act === 'leap') {
       const d = RH.hypot(tgt.x - L.x, tgt.y - L.y), fly = RH.clamp(0.85 + d / 3600, 1.05, 1.65);
       [L.tx, L.ty] = inside(this, tgt.x + (tgt.vx || 0) * 0.7, tgt.y + (tgt.vy || 0) * 0.7, 320);
@@ -91,7 +91,7 @@
     }
     if (act === 'charge') {
       const d = RH.hypot(tgt.x - L.x, tgt.y - L.y), hw = this.arena.w / 2 - 320, hh = this.arena.h / 2 - 320;
-      let len = RH.clamp(d + 750, CHARGE.min, CHARGE.max);
+      let len = RH.clamp(d + 750, CHARGE.min, CHARGE.max * this.bossLv('leader').charge);
       for (let s = 0; s < len; s += 50) if (Math.abs(L.x + fx * s) > hw || Math.abs(L.y + fy * s) > hh) { len = s; break; }
       const n = Math.max(2, Math.round(len / CHARGE.half));
       // Strides that get quicker as he gets going.
@@ -153,8 +153,9 @@
         if (t > MEDALS.at && once(2)) {
           const h = this.leaderHand(false), px = tgt ? tgt.x + (tgt.vx || 0) * 0.6 : L.tx, py = tgt ? tgt.y + (tgt.vy || 0) * 0.6 : L.ty;
           const d = Math.max(500, RH.hypot(px - L.x, py - L.y)), a = Math.atan2(py - L.y, px - L.x);
-          for (let i = 0; i < MEDALS.n; i++) {
-            const k = i - (MEDALS.n - 1) / 2, q = a + k * MEDALS.fan, r = d * (1 - 0.05 * Math.abs(k)) + (this.rand() - 0.5) * 160;
+          const n = this.bossLv('leader').medals;
+          for (let i = 0; i < n; i++) {
+            const k = i - (n - 1) / 2, q = a + k * MEDALS.fan, r = d * (1 - 0.05 * Math.abs(k)) + (this.rand() - 0.5) * 160;
             const [gx, gy] = inside(this, L.x + Math.cos(q) * r, L.y + Math.sin(q) * r, 80), fly = 0.95 + d / 3400 + Math.abs(k) * 0.09;
             this.leaderLob('medal', h[0], h[1], h[2], gx, gy, fly, 14 * (k < 0 ? -1 : 1));
             this.emit('lwarn', { x: gx, y: gy, z: 0, r: R.medal, t: fly, kind: 'bomb' });
@@ -163,9 +164,10 @@
         return true;
       case 'clap':
         if (t > CLAP.at && once(1)) {
-          this.emit('lclap', { x: L.x + Math.cos(L.yaw) * 330, y: L.y + Math.sin(L.yaw) * 330, z: 1250, a: L.yaw, r: CLAP.reach, half: CLAP.half });
+          const reach = CLAP.reach * this.bossLv('leader').clap;
+          this.emit('lclap', { x: L.x + Math.cos(L.yaw) * 330, y: L.y + Math.sin(L.yaw) * 330, z: 1250, a: L.yaw, r: reach, half: CLAP.half });
           // Lying down it goes over you, mostly.
-          this.leaderWedge(L.x, L.y, L.yaw, CLAP.half, 0, CLAP.reach, (p, d, k) => 34 * k * (1 - 0.6 * (p.low > 1 ? 1 : 0.6 * (p.low || 0))), 'lclap', 1250, 430, 260);
+          this.leaderWedge(L.x, L.y, L.yaw, CLAP.half, 0, reach, (p, d, k) => 34 * k * (1 - 0.6 * (p.low > 1 ? 1 : 0.6 * (p.low || 0))), 'lclap', 1250, 430, 260);
         }
         return true;
       case 'leap': {
@@ -176,10 +178,10 @@
           L.z = 0; this.leaderFeet();
           this.leaderHurtAt(L.x, L.y, R.leapt, Math.round(80 + 20 * L.heat), 18, 'lleapt', 900, 500, 620, 300, 'lland');
           this.leaderHurtAt(L.x, L.y, 1100, 4, 0, 'lleapt', 380, 200, 0, 80, null);
-          if (L.heat >= NEED.quake) {
+          if (L.heat >= this.bossLv('leader').leapq) {
             const Q = RH.LEADER_QUAKE;
             L.quakes.push({ x: L.x, y: L.y, t: 0, hit: 0 });
-            this.emit('lquake', { x: L.x, y: L.y, z: 0, n: 1, gap: Q.gap, speed: Q.speed, reach: Q.reach });
+            this.emit('lquake', { x: L.x, y: L.y, z: 0, n: 1, gap: Q.gap, speed: Q.speed, reach: Q.reach * this.bossLv('leader').reach });
           }
         }
         return true;
@@ -187,11 +189,11 @@
       case 'raid':
         if (t > RAID.at && once(1)) {
           const cx = tgt ? tgt.x + (tgt.vx || 0) * 0.8 : L.tx, cy = tgt ? tgt.y + (tgt.vy || 0) * 0.8 : L.ty;
-          const lines = L.heat > 0.7 ? 2 : 1, a0 = this.rand() * TAU;
+          const B = this.bossLv('leader'), lines = L.heat > B.cross ? B.lines : 1, a0 = this.rand() * TAU;
           for (let k = 0; k < lines; k++) {
-            const a = a0 + k * (Math.PI / 2 + (this.rand() - 0.5) * 0.5), ux = Math.cos(a), uy = Math.sin(a);
-            for (let i = 0; i < RAID.n; i++) {
-              const s = (i - (RAID.n - 1) / 2) * RAID.gap, gx = cx + ux * s + (this.rand() - 0.5) * 70, gy = cy + uy * s + (this.rand() - 0.5) * 70;
+            const a = a0 + k * (Math.PI / Math.max(2, lines) + (this.rand() - 0.5) * 0.5), ux = Math.cos(a), uy = Math.sin(a);
+            for (let i = 0; i < B.shells; i++) {
+              const s = (i - (B.shells - 1) / 2) * RAID.gap, gx = cx + ux * s + (this.rand() - 0.5) * 70, gy = cy + uy * s + (this.rand() - 0.5) * 70;
               if (Math.abs(gx) > this.arena.w / 2 || Math.abs(gy) > this.arena.h / 2) continue;
               const fly = 1.6 + i * RAID.beat + k * 1.1;
               this.leaderLob('shell', gx - ux * 1100, gy - uy * 1100, RAID.high, gx, gy, fly, 0);
@@ -220,14 +222,16 @@
         if (k >= 0 && t >= SABRE.cuts[k] && once(1 << k)) {
           const chop = k === 2, C = chop ? SABRE.chop : SABRE.slash, side = k === 1 ? -1 : 1;
           this.leaderWedge(L.x, L.y, L.yaw, chop ? 0.16 : SABRE.arc, 120, SABRE.near, () => (chop ? 52 : 36), 'lsabre', 900, 420, 420);
-          (L.arcs || (L.arcs = [])).push({ x: L.x, y: L.y, a: L.yaw, half: C.half, speed: C.speed, r: SABRE.from, reach: SABRE.reach, hit: 0, tall: chop });
-          this.emit('lslash', { x: L.x, y: L.y, z: 0, a: L.yaw, k, side: side * L.side, half: C.half, speed: C.speed, from: SABRE.from, reach: SABRE.reach, tall: chop });
+          // At the lower levels only the last cuts send a blade out; the others are only as long as his arm.
+          const B = this.bossLv('leader'), blade = k >= 3 - B.blades, reach = blade ? SABRE.reach * B.reach : SABRE.near;
+          if (blade) (L.arcs || (L.arcs = [])).push({ x: L.x, y: L.y, a: L.yaw, half: C.half, speed: C.speed, r: SABRE.from, reach, hit: 0, tall: chop });
+          this.emit('lslash', { x: L.x, y: L.y, z: 0, a: L.yaw, k, side: side * L.side, half: C.half, speed: C.speed, from: SABRE.from, reach, tall: chop });
           if (chop) { this.leaderHurtAt(L.x + Math.cos(L.yaw) * 700, L.y + Math.sin(L.yaw) * 700, 260, 20, 4, 'lsabre', 500, 260, 200, 200, null); }
         }
         return true;
       }
       case 'salvo': {
-        const n = L.heat > 0.88 ? 7 : 5;
+        const n = L.shots;
         aimAt(1.6);
         for (let i = 0; i < n; i++) if (t > SALVO.at + i * SALVO.gap - SALVO.warn && once(1 << i)) {
           // Where they will be when it comes, with a guess at a change of mind.

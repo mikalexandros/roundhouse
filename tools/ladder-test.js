@@ -4,7 +4,7 @@
 'use strict';
 const path = require('path');
 const S = (f) => require(path.join(__dirname, '../src', f + '.js'));
-for (const f of ['geom', 'skeleton', 'rig', 'arena', 'rarity', 'places', 'rotation', 'fits', 'sim', 'aim', 'hazards', 'vehicles', 'leader', 'leadermoves', 'groene', 'networld', 'net']) S(f);
+for (const f of ['geom', 'skeleton', 'rig', 'arena', 'rarity', 'places', 'rotation', 'fits', 'sim', 'aim', 'boss', 'hazards', 'vehicles', 'leader', 'leadermoves', 'groene', 'networld', 'net']) S(f);
 const RH = globalThis.RH, DT = 1 / 60;
 let checks = 0, fails = 0;
 const check = (ok, what) => { checks++; if (!ok) { fails++; console.log('FAIL ' + what); } };

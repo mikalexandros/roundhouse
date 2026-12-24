@@ -142,7 +142,7 @@
         return { R: HILT, re: -1.35, rf: 1, Lf: [-0.1, 0, 0.45], le: -0.9, tw: 0.3, tb: 0.08, hxo: 0.2, w: 9 };
       }
       case 'salvo': {
-        const Z = RH.LEADER_SALVO, n = L.heat > 0.88 ? 7 : 5;
+        const Z = RH.LEADER_SALVO, n = L.shots || 5;
         const k = t < Z.at - 0.1 ? 0 : Math.exp(-((t - Z.at + 0.1) % Z.gap) * 9) * (t < Z.at + n * Z.gap ? 1 : 0), i = Math.floor((t - Z.at + 0.1) / Z.gap);
         const o = { tb: 0.2 - 0.2 * k, hxo: -0.2 * k, hr: 0.09 * k * (i & 1 ? 1 : -1), tl: 0.03 * k * (i & 1 ? 1 : -1), crouch: 0.07 + 0.03 * k, w: 16, z: 0.5, headW: 9, eye: t < Z.at + n * Z.gap ? 1.5 + 2.6 * sm(0, 0.8) + 2.5 * k : 1.2, jitter: 0.004 };
         if (v === 0) { o.R = [-0.3, 0, -0.5]; o.re = -1.3; o.rf = 1; o.Lf = [-0.3, 0, 0.5]; o.le = -1.3; } else if (v === 1) { o.R = EAR_R; o.re = -2.5; o.rf = 0; o.Lf = BELT_L; } else { o.R = [0.45, 0, -0.55]; o.re = -0.5; o.rf = 1; o.Lf = [0.45, 0, 0.55]; o.le = -0.5; o.tb += 0.1; }
@@ -603,7 +603,7 @@ void main() {
       else if (Math.random() < dt * 50) this.smoke.add(this.x + rnd(-6, 6), rnd(0.5, 6), this.z + rnd(-6, 6), rnd(-2, 2), rnd(0.5, 3), rnd(-2, 2), { color: 0xb8a688, size: 2, end: 7, life: 1.6, alpha: 0.4, drag: 1.2 });
     }
     // His eyes load up before each shot.
-    if (act === 'salvo' && t < RH.LEADER_SALVO.at + 5 * RH.LEADER_SALVO.gap && Math.random() < dt * 40) for (const s of [-1, 1]) { const p = rig.head.localToWorld(this.tmpV.set(s * 0.036, 0.113, 0.11)); this.glows.add(p.x, p.y, p.z, rnd(-1, 1), rnd(-1, 1), rnd(-1, 1), { color: 0xff3010, size: 1.6, end: 0.1, life: 0.2 }); }
+    if (act === 'salvo' && t < RH.LEADER_SALVO.at + (L.shots || 5) * RH.LEADER_SALVO.gap && Math.random() < dt * 40) for (const s of [-1, 1]) { const p = rig.head.localToWorld(this.tmpV.set(s * 0.036, 0.113, 0.11)); this.glows.add(p.x, p.y, p.z, rnd(-1, 1), rnd(-1, 1), rnd(-1, 1), { color: 0xff3010, size: 1.6, end: 0.1, life: 0.2 }); }
     if (act === 'leap' && L.z > 60) for (let i = 0; i < 2; i++) this.smoke.add(this.x + rnd(-5, 5), this.h + rnd(0, 8), this.z + rnd(-5, 5), 0, rnd(-2, 1), 0, { color: 0xa89878, size: 1.4, end: 5, life: 1.2, alpha: 0.35, drag: 1 });
   };
   V.showHome = function () {

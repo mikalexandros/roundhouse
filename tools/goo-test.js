@@ -4,7 +4,7 @@
 'use strict';
 const path = require('path');
 const S = (f) => require(path.join(__dirname, '../src', f + '.js'));
-for (const f of ['geom', 'skeleton', 'rig', 'arena', 'rarity', 'places', 'rotation', 'fits', 'sim', 'gravity', 'groene']) S(f);
+for (const f of ['geom', 'skeleton', 'rig', 'arena', 'rarity', 'places', 'rotation', 'fits', 'sim', 'boss', 'gravity', 'groene']) S(f);
 const RH = globalThis.RH;
 let checks = 0, fails = 0;
 const said = [];

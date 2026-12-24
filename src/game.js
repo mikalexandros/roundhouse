@@ -6,6 +6,7 @@
   // Each entry: version, a short title, then a few very short lines. Newest first.
   // One fact a line, about ten words at most, no filler. The full rules are in CLAUDE.md.
   RH.CHANGELOG = [
+    ['6.9', 'Boss levels', ['New: boss level, on the start screen and in rooms', 'Easy, Normal, Hard and Extreme, for all four bosses', 'Easy and Normal: every wave, with weaker and slower attacks', 'Hard is the boss as it was', 'Extreme: new attacks in every wave', 'Extreme: marks on the floor show where they hit']],
     ['6.8', 'Ladders and start screen', ['New: start screen, loading pictures and close buttons', 'Solo: set the kills, guns, drums and vehicles', 'New: ladders on the Army base, walk into one to climb', 'Missile launcher: click to aim, click to launch, locks on, reloads faster', 'Yaraskyeet: throw the Leader without waiting or using ammo', 'Goo and its lumps stick to walls and edges', 'Kill feed: one blast is one line']],
     ['6.7', 'Minigun', ['New: minigun (rare), 20 rounds a second', 'Hold fire or aim to wind it up', 'You walk slower while it spins', 'Two makes: Turntable and Calliope', 'More rare loot on the Army base']],
     ['6.6.1', 'Map names', ['Maps show only their name']],
@@ -142,7 +143,9 @@
     let seats = RH.clamp(Math.floor(Number(store.get('seats', '2'))) || 2, 2, 4);
     // ...and the other rules of a room you host (see RULES): how long a match is, which guns lie about, what burns on
     // the beach, which machines stand on the base. listed: is the room in everybody's list, or only for who has the code?
-    const extra = { len: store.get('len', 'normal'), guns: store.get('guns', 'all'), drums: store.get('drums', 'some'), machines: store.get('machines', 'all') };
+    const extra = { len: store.get('len', 'normal'), guns: store.get('guns', 'all'), drums: store.get('drums', 'some'), machines: store.get('machines', 'all'),
+      // How hard the map's boss hits (src/boss.js).
+      boss: store.get('boss', 'hard') };
     let listed = store.get('listed', 'on') !== 'off';
     // Threats: the Leader on the Army base, the yard's traps on the Roundhouse, the night ferry in the
     // Cinema and gravity itself on Plumb, each on or off.
@@ -196,7 +199,7 @@
       // Online the room's rules hold, solo the ones on the start screen (testing: none).
       const rules = online() ? cfg.rules || {} : mode === '1p' && !sandbox ? ownRules(count) : {};
       const live = mode === 'attract' ? { leader: false, hazards: false, tide: false, gravity: false } : mode === 'guest' ? { leader: rules.leader !== 'off', hazards: rules.hazards !== 'off', tide: rules.tide !== 'off', gravity: rules.gravity !== 'off' } : threats;
-      game = new RH.Game(arena, { seed, toWin: mode === 'attract' ? 99 : rules.len ? killsFor(rules.len, rules.seats) : RH.toWinFor(count), count, sandbox: sandbox && mode === '1p', chars: cfg.chars, guns: rules.guns, drums: rules.drums, machines: rules.machines, leader: live.leader, hazards: live.hazards, tide: live.tide, gravity: live.gravity,
+      game = new RH.Game(arena, { seed, toWin: mode === 'attract' ? 99 : rules.len ? killsFor(rules.len, rules.seats) : RH.toWinFor(count), count, sandbox: sandbox && mode === '1p', chars: cfg.chars, guns: rules.guns, boss: rules.boss || (mode === '1p' ? extra.boss : undefined), drums: rules.drums, machines: rules.machines, leader: live.leader, hazards: live.hazards, tide: live.tide, gravity: live.gravity,
         // What the last match had is less likely to be in this one.
         before: worn });
       sandboxTag.hidden = !(sandbox && mode === '1p');
@@ -652,7 +655,7 @@
     // The pause card's head: the map, what it takes to win, and everybody's score.
     function pauseHead(scores) {
       const rule = game.sandbox ? 'Sandbox' : `First to ${game.toWin}`;
-      $('pausesub').textContent = [MAP_LABEL[mapName] || mapName, rule].concat(mode === '1p' ? [difficulty] : []).join(' · ');
+      $('pausesub').textContent = [MAP_LABEL[mapName] || mapName, rule].concat(mode === '1p' ? [difficulty + ' bots'] : [], waveSource() ? [game.boss + ' boss'] : []).join(' · ');
       $('pausescore').replaceChildren(...scores.map((n, i) => {
         const b = document.createElement('b'), who = document.createElement('small');
         b.style.setProperty('--c', `var(--p${i + 1})`);
@@ -673,13 +676,13 @@
     function waveSource() {
       if (game.leaderOn && game.leaderOn()) {
         const L = game.leader;
-        return { kind: 'leader', stages: RH.LEADER_STAGES, start: RH.LEADER_START || 40, stage: L ? L.stage : 0,
-          heat: RH.leaderHeat ? RH.leaderHeat(game.time) : L ? L.heat : 0, act: !!(L && WAVE_ACTS.has(L.act)), shake: false };
+        return { kind: 'leader', stages: RH.LEADER_STAGES, start: RH.BOSS.of('leader', game.boss).start, stage: L ? L.stage : 0,
+          heat: RH.leaderHeat(game.time, game.boss), act: !!(L && WAVE_ACTS.has(L.act)), shake: false };
       }
       if (game.hazardsOn && game.hazardsOn()) {
         const hz = game.hz;
-        return { kind: 'rh', stages: RH.HAZARD_STAGES, start: RH.HAZARD_START || 35, stage: hz ? hz.stage : 0,
-          heat: RH.hazardHeat ? RH.hazardHeat(game.time) : hz ? hz.heat : 0, act: false, shake: !!(hz && hz.tremor > 0) };
+        return { kind: 'rh', stages: RH.HAZARD_STAGES, start: RH.BOSS.of('hazards', game.boss).start, stage: hz ? hz.stage : 0,
+          heat: RH.hazardHeat(game.time, game.boss), act: false, shake: !!(hz && hz.tremor > 0) };
       }
       if (game.tideOn && game.tideOn()) {
         // The cinema: grey until the ferry comes through the screen, then a wave per stage of water.
@@ -719,6 +722,7 @@
         });
       }
       waveEl.classList.add('on');
+      waveEl.classList.toggle('extreme', game.boss === 'extreme');
       // Sit under the score, as wide as it (but never narrower than reads well).
       // Measuring makes the browser lay the page out again, so only when something changed, and now and then.
       const look = `${shown}|${screen}|${window.innerWidth}|${window.innerHeight}`;
@@ -1807,11 +1811,13 @@
       { k: 'guns', label: 'Guns', list: () => [['all', 'All'], ['plain', 'Plain'], ['none', 'Sidearm']] },
       { k: 'skill', label: 'Bot level', when: (q) => q.solo || q.bots > 0, list: () => [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']] },
       { k: 'hazards', map: 'roundhouse', label: 'Yard traps', icon: 'i-yard', list: () => ONOFF },
-      { k: 'drums', map: 'beach', label: 'Burning drums', list: () => [['none', 'None'], ['some', 'Some'], ['all', 'All']] },
       { k: 'leader', map: 'base', label: 'The Leader', icon: 'i-leader', list: () => ONOFF },
-      { k: 'machines', map: 'base', label: 'Vehicles', list: () => [['all', 'All'], ['ground', 'No jets'], ['none', 'None']] },
       { k: 'tide', map: 'cinema', label: 'Night ferry', icon: 'i-ferry', list: () => ONOFF },
       { k: 'gravity', map: 'plumb', label: 'Gravity', icon: 'i-plumb', list: () => ONOFF },
+      // Whichever of those four this map has, as long as it is on. (here: with the map's own rules.)
+      { k: 'boss', here: true, label: 'Boss level', when: (q) => q.rules[RH.BOSS.ON[q.map]] === 'on', list: () => [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard'], ['extreme', 'Extreme']] },
+      { k: 'drums', map: 'beach', label: 'Burning drums', list: () => [['none', 'None'], ['some', 'Some'], ['all', 'All']] },
+      { k: 'machines', map: 'base', label: 'Vehicles', list: () => [['all', 'All'], ['ground', 'No jets'], ['none', 'None']] },
     ];
     // Half, the usual, or twice the kills for this many players.
     function killsFor(len, n) { const usual = RH.toWinFor(RH.clamp(Number(n) || 2, 2, 4)); return len === 'short' ? Math.ceil(usual / 2) : len === 'long' ? usual * 2 : usual; }
@@ -1823,7 +1829,7 @@
     }
     // Rules from the outside (another page, or storage): anything unknown becomes the usual.
     function readRules(from) {
-      const r = {}, usual = { bots: '1', seats: '2', len: 'normal', guns: 'all', skill: 'hard', drums: 'some', machines: 'all' };
+      const r = {}, usual = { bots: '1', seats: '2', len: 'normal', guns: 'all', skill: 'hard', drums: 'some', machines: 'all', boss: 'hard' };
       for (const o of RULES) { const v = from ? String(from[o.k]) : ''; r[o.k] = o.list(r).some((c) => c[0] === v) ? v : usual[o.k] || 'on'; }
       return r;
     }
@@ -1910,8 +1916,8 @@
       $('solomaps').replaceChildren(...mapThumbs(q.map, (m) => setMap(m)));
       // (How good the bots are goes with how many.)
       const first = ['bots', 'skill'], place = (o) => (first.indexOf(o.k) + 1 || 9);
-      $('solorules').replaceChildren(...rules.filter((o) => !o.map).sort((a, b) => place(a) - place(b)).map((o) => ruleRow(o, q)));
-      $('solomaprules').replaceChildren(...rules.filter((o) => o.map).map((o) => ruleRow(o, q)));
+      $('solorules').replaceChildren(...rules.filter((o) => !o.map && !o.here).sort((a, b) => place(a) - place(b)).map((o) => ruleRow(o, q)));
+      $('solomaprules').replaceChildren(...rules.filter((o) => o.map || o.here).map((o) => ruleRow(o, q)));
       const back = at && document.querySelector(`#menu [data-key="${at}"]`);
       if (back) back.focus();
     }
@@ -1942,8 +1948,8 @@
       const seatRow = row(RULES.find((o) => o.k === 'seats'));
       seatRow.firstChild.remove();
       $('seatpick').replaceChildren(...(q.host ? [seatRow] : []));
-      $('rules').replaceChildren(...rules.filter((o) => !o.map && o.k !== 'seats').map(row));
-      $('maprules').replaceChildren(...rules.filter((o) => o.map).map(row));
+      $('rules').replaceChildren(...rules.filter((o) => !o.map && !o.here && o.k !== 'seats').map(row));
+      $('maprules').replaceChildren(...rules.filter((o) => o.map || o.here).map(row));
       // The seats: people, then the host's bots, then the open ones.
       const max = Number(q.rules.seats), names = q.people.concat(botNames(q.people.length, q.bots));
       $('roomcrowd').textContent = `${names.length} of ${max}`;

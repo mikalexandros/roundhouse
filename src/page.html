@@ -147,6 +147,9 @@ body { color: var(--paper); font: 500 15px/1.25 var(--body); user-select: none; 
 /* Plumb: the bar is the colour of the way down. */
 #wave.gravity { --hot: #6fe3de; --hot2: #1f9aa0; --glow: rgba(70,200,205,.5); }
 #wave.gravity.up { --hot: #e0608e; --hot2: #a32a5c; --glow: rgba(210,60,120,.5); }
+/* The boss at Extreme: hazard stripes round it. */
+#wave.extreme { height: 20px; }
+#wave.extreme::before { content: ''; position: absolute; inset: -4px; z-index: -1; background: repeating-linear-gradient(135deg, #ffb43a 0 7px, #14110f 7px 14px); clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 6px 100%); }
 #wave .wn { position: relative; flex: 0 0 auto; min-width: 30px; display: grid; place-items: center; padding: 0 7px 0 6px; background: var(--hot2); color: var(--ink); font: 900 15px/1 var(--display); letter-spacing: .04em; clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%); transition: background-color .4s; }
 #wave .wn.idle { background: rgba(14,13,12,.82); color: var(--dim); box-shadow: inset 0 0 0 1px rgba(238,232,218,.16); }
 #wave .wt { position: relative; flex: 1 1 auto; display: flex; gap: 3px; padding: 3px; background: var(--iron); clip-path: polygon(6px 0, 100% 0, 100% 100%, 0 100%); overflow: hidden; }
@@ -208,6 +211,7 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px 
 .solo .rules { display: flex; flex-direction: column; }
 .solo .rules .seg, .solo .maprules .seg:first-child { flex: 1; border-top: 1px solid var(--faint); }
 .solo .maprules .seg, .solo .maprules .seg:first-child { flex: 0 0 50%; } /* the first one stays put from map to map */
+.solo .maprules:has(.seg:nth-child(3)) .seg { flex-basis: 33.33%; }
 .solo .seg > span { color: rgba(238, 232, 218, .78); text-shadow: 0 1px 6px rgba(0, 0, 0, .8); }
 /* Every name starts on the left line (its icon comes after it), every last choice ends on the right one. */
 .solo .seg > span svg { order: 1; }
