@@ -359,6 +359,8 @@
       this.arena = arena;
       // The map where gravity turns over (src/gravity.js), or null: down is down.
       this.plumb = arena.plumb || null;
+      // The map in the clouds (src/sky.js), or null: floors are hard.
+      this.sky = (this.skyMove && arena.sky) || null;
       this.seed = opts.seed || 1234;
       this.rand = RH.rng(this.seed);
       // Who plays whom: each seat gets one of the three fighters at random every match (its own
@@ -414,7 +416,7 @@
         swapHeld: false, dashHeld: false, jumpHeld: false, reloadHeld: false, cycleHeld: false, ads: 0, bloom: 0, punchP: 0, punchY: 0, shots: 0, reload: 0, pistolMag: 12, blaster: false, blastCool: 0, blastTotal: 8, rewarded: false, walk: 0, stride: 0, recoil: 0, flash: 0, lastHit: -9, shotAt: -9, input: blankInput(),
         fireHeld: false, fireBuf: 0, pulled: false, assist: 0, jumpBuf: 0, coyote: 0, lastHitHead: false, dealt: null, stun: 0, blind: 0, hand: 0, dance: 0, danceLen: 0, danceMove: 0, bone: 0, boneLen: 0, goo: 0, gooLen: 0, gooOut: 0, muck: 0, muckT: 0, pv: 0,
         slots: [null, null], active: 0, switchAt: -9, slot1Held: false, slot2Held: false,
-        slow: 0, boost: 0, storm: 0, stormCd: 0, stormHeld: false, jet: 0, jetOn: false, jetPuff: 0, dashV0: 0, selfFly: false, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fx1: 0, fy1: 0, lag: 0,
+        slow: 0, boost: 0, storm: 0, stormCd: 0, stormHeld: false, tp: 0, tpCd: 0, tpHeld: false, jet: 0, jetOn: false, jetPuff: 0, dashV0: 0, selfFly: false, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fx1: 0, fy1: 0, lag: 0,
         veh: -1, chute: 0, chuteT: 0, seatT: 0, hitBy: -1, hitByT: -99,
         bleedT: 0, bleedBy: -1, bleedTick: 0,
         stance: 0, stanceDir: 1, stanceHeld: false, low: 0, stanceN: 0,
@@ -440,6 +442,8 @@
       this.noTide = opts.tide === false;
       // ...and gravity's own moods (Plumb, src/gravity.js).
       this.noGravity = opts.gravity === false;
+      // ...and the spirit over Cloudhouse (src/spirit.js).
+      this.noSpirit = opts.spirit === false;
       if (this.sandbox) this.stockSandbox();
     }
 
@@ -493,7 +497,7 @@
       // A gallery in the order of the rarity ladder, nearest row first.
       const rows = [
         ['smg', 'shotgun', 'revolver', 'ar', 'rifle', 'burst', 'crossbow', 'bottle', 'medkit'],
-        ['launcher', 'mini', 'drek', 'boots', 'jetpack', 'boogie', 'storm', 'stay'],
+        ['launcher', 'mini', 'drek', 'boots', 'jetpack', 'boogie', 'storm', 'stay', 'tp'],
         ['meeuw', 'yeet', 'ray', 'groen', 'smile', 'bone', 'knol'],
       ];
       const GAP = 120, ROW = 130, NEAR = 190, MIN = 100;
@@ -555,9 +559,9 @@
       const base = (w.hip * 0.8 + (w.aim - w.hip * 0.8) * p.ads) * (still && p.shots === 0 ? 0.55 : still ? 0.85 : 1) * lowLerp(STANCE_AIM, p.low);
       // Dazzled by a Fles-Beng: shots reel about.
       const reel = (p.blind > 0 ? Math.min(0.09, p.blind * 0.03) : 0) + (this.hz && this.hz.tremor > 0 ? this.hz.tremorK * 0.018 : 0);
-      if (!p.assist) return base + w.move * 0.75 * Math.pow(speed, 1.3) * (1 - p.ads * 0.45) + (p.ground ? 0 : 0.025) + (p.jetOn ? JET_SPREAD : 0) + p.bloom * 0.8 * (1 - p.ads * 0.35) + reel;
+      if (!p.assist) return base + w.move * 0.75 * Math.pow(speed, 1.3) * (1 - p.ads * 0.45) + (p.ground || p.soft > 0 ? 0 : 0.025) + (p.jetOn ? JET_SPREAD : 0) + p.bloom * 0.8 * (1 - p.ads * 0.35) + reel;
       // In a person's hands (src/aim.js): less of it all, and with the sights up running hardly matters.
-      return (base + w.move * 0.75 * Math.pow(speed, 1.3) * (1 - p.ads * 0.9) + (p.ground ? 0 : 0.025) + p.bloom * 0.8 * (1 - p.ads * 0.35)) * RH.AIM.stray(heldType(p), p.ads) + (p.jetOn ? JET_SPREAD : 0) + reel;
+      return (base + w.move * 0.75 * Math.pow(speed, 1.3) * (1 - p.ads * 0.9) + (p.ground || p.soft > 0 ? 0 : 0.025) + p.bloom * 0.8 * (1 - p.ads * 0.35)) * RH.AIM.stray(heldType(p), p.ads) + (p.jetOn ? JET_SPREAD : 0) + reel;
     }
 
     startReload(p) {
@@ -761,13 +765,14 @@
         }).sort((a, b) => b.v - a.v);
         spot = ranked[0].s;
       }
-      p.x = spot.x; p.y = spot.y; p.z = 0; p.vx = p.vy = p.vz = 0; p.ground = true; p.inv = 0; p.lift = 0; p.grip = 0;
+      if (this.beacons) this.beacons[p.id] = null;
+      p.x = spot.x; p.y = spot.y; p.z = 0; p.vx = p.vy = p.vz = 0; p.ground = true; p.soft = p.softT = 0; p.inv = 0; p.lift = 0; p.grip = 0;
       if (spot.up) { p.z = this.plumb.ceil; p.inv = 1; }
       // In a flood (src/tide.js) you come back afloat, with full lungs.
       p.air = this.airMax; p.swim = p.wet = false;
       if (this.afloat) this.afloat(p);
       p.hp = 100; p.alive = true; p.weapon = null; p.slots = [null, null]; p.active = 0; p.cool = 0.2; p.charge = 0; p.spin = 0;
-      p.slow = 0; p.boost = 0; p.storm = 0; p.jet = 0; p.jetOn = false; p.linkT = 0; p.linkBy = -1; p.linkHits = 0; p.flyT = 0; p.selfFly = false;
+      p.slow = 0; p.boost = 0; p.storm = 0; p.tp = 0; p.tpCd = 0; p.jet = 0; p.jetOn = false; p.linkT = 0; p.linkBy = -1; p.linkHits = 0; p.flyT = 0; p.selfFly = false;
       p.dashT = 0; p.dashCd = 0; p.invuln = 1.4; p.flash = 0; p.recoil = 0;
       p.ads = 0; p.bloom = 0; p.punchP = 0; p.punchY = 0; p.shots = 0; p.reload = 0; p.pistolMag = WEAPONS.pistol.mag;
       p.blaster = false; p.blastCool = 0; p.blastTotal = 8;
@@ -820,6 +825,8 @@
       if (this.stepLeader) this.stepLeader(dt);
       if (this.stepTide) this.stepTide(dt);
       if (this.plumb) this.stepGravity(dt);
+      if (this.stepTp) this.stepTp(dt);
+      if (this.stepSpirit) this.stepSpirit(dt);
       // What extreme adds to all of them (src/extreme.js).
       if (this.stepExtreme) this.stepExtreme(dt);
     }
@@ -867,6 +874,7 @@
         if (p.alive && carry(p)) { p.aim = RH.wrapAngle(p.aim + da); p.input.aim = RH.wrapAngle(p.input.aim + da); p.carried = (p.carried || 0) + da; }
       }
       for (const k of this.pickups) if (k.dropped) carry(k);
+      if (this.beacons) for (const b of this.beacons) if (b && carry(b)) b.aim = RH.wrapAngle(b.aim + da);
     }
 
     stepPlayer(p, dt) {
@@ -893,6 +901,8 @@
       if (p.linkT > 0) { p.linkT = Math.max(0, p.linkT - dt); if (p.linkT <= 0) { p.linkBy = -1; p.linkHits = 0; } }
       // The lightning cloud answers on foot and in a machine.
       if (this.stormUse) this.stormUse(p, dt);
+      // The /tp button: puts it down, or goes back to it (src/tp.js).
+      if (this.tpUse) this.tpUse(p, dt);
       // Driving or flying something: the machine does the moving (src/vehicles.js).
       if (p.veh >= 0 && this.stepRider) {
         this.stepRider(p, dt);
@@ -1163,14 +1173,14 @@
       if (jumpPress) p.jumpBuf = JUMP_BUFFER;
       else p.jumpBuf = Math.max(0, p.jumpBuf - dt);
       p.jumpHeld = !!inp.jump;
-      p.coyote = p.ground ? COYOTE : Math.max(0, p.coyote - dt);
+      p.coyote = p.ground || p.soft > 0 ? COYOTE : Math.max(0, p.coyote - dt);
       // Jump: crouched, straight up out of it; lying down, it only gets the fighter back on their feet.
       if (p.jumpBuf > 0 && !stunned && p.stance > 0) {
         if (flat) p.jumpBuf = 0;
         p.stance = 0; p.stanceDir = 1;
       }
-      if (p.jumpBuf > 0 && !stunned && (p.ground || (p.coyote > 0 && p.vz <= 0))) {
-        p.vz = JUMP; p.ground = false; p.jumpBuf = 0; p.coyote = 0; p.swim = false;
+      if (p.jumpBuf > 0 && !stunned && (p.ground || p.soft > 0 || (p.coyote > 0 && p.vz <= 0))) {
+        p.vz = JUMP + (this.sky ? this.skyJump(p) : 0); p.ground = false; p.jumpBuf = 0; p.coyote = 0; p.swim = false;
         this.emit('jump', { x: p.x, y: p.y, z: p.z, id: p.id });
         this.noise(p.x, p.y, p.id, 420);
       } else if (jumpPress && p.swim && deep < 70 && !stunned) {
@@ -1230,7 +1240,7 @@
           const v2 = p.vx * p.vx + p.vy * p.vy;
           const braking = tx * p.vx + ty * p.vy < 0 || tx * tx + ty * ty < v2 - 1;
           const dx = tx - p.vx, dy = ty - p.vy, d = RH.hypot(dx, dy);
-          const m = (braking ? BRAKE : ACCEL) * (p.ground ? 1 : p.jetOn ? 0.7 : p.swim ? 0.5 : AIR) * dt;
+          const m = (braking ? BRAKE : ACCEL) * (p.ground || p.soft > 0 ? 1 : p.jetOn ? 0.7 : p.swim ? 0.5 : AIR) * dt;
           if (d <= m) { p.vx = tx; p.vy = ty; } else { p.vx += (dx / d) * m; p.vy += (dy / d) * m; }
         }
       }
@@ -1238,9 +1248,11 @@
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       if (deep > 0) this.current(p, deep, dt);
+      if (this.sky) this.skyMove(p, dt);
       this.collide(p);
       const vz0 = p.vz;
       this.fall(p, dt);
+      if (this.sky) this.skySpring(p);
       if (this.ladders.length && !stunned && this.grabLadder(p, mx, my, ml)) return;
       const moved = RH.hypot(p.x - ox, p.y - oy);
       p.walk += moved;
@@ -1394,7 +1406,7 @@
       p.stanceHeld = !!inp.stance;
       // Goo is as low as someone lying flat, so it fits under what they fit under.
       if (busy) { p.stance = p.goo > GOO.RISE && !p.swim ? 2 : 0; p.stanceDir = 1; }
-      else if (press && p.ground) {
+      else if (press && (p.ground || p.soft > 0)) {
         const from = p.stance | 0;
         const to = from === 0 ? 1 : from === 2 ? 1 : p.stanceDir > 0 ? 2 : 0;
         if (to === 1) p.stanceDir = from === 0 ? 1 : -1;
@@ -1532,6 +1544,8 @@
           this.emit('land', { x: p.x, y: p.y, z: floor, id: p.id, v: -p.vz });
           this.noise(p.x, p.y, p.id, 380);
         }
+        // Cloud gives, and throws the feet up again (src/sky.js).
+        if (this.sky && !p.ground && this.skyLand(p, floor)) return;
         p.z = floor; p.vz = 0; p.ground = true;
       } else if (slope && p.ground && p.vz <= 0 && p.z - floor <= 8) {
         // Walking down a roof the feet keep to the slope instead of hopping down it.
@@ -1945,6 +1959,10 @@
         const vh = this.vehicleRay(x1, y1, z1, x1 + (ex - x1) * end, y1 + (ey - y1) * end, z1 + (ez - z1) * end, -1, 4);
         if (vh) { end *= vh.t; this.hitVehicleWith(vh.v, w.dmg, p.id, 'ray'); }
       }
+      if (this.spirit) {
+        const sh = this.spiritRay(x1, y1, z1, x1 + (ex - x1) * end, y1 + (ey - y1) * end, z1 + (ez - z1) * end, 4);
+        if (sh) this.spiritHurt(sh, w.dmg, p.id, x1 + (ex - x1) * end * sh.t, y1 + (ey - y1) * end * sh.t, z1 + (ez - z1) * end * sh.t);
+      }
       for (const t of this.players) {
         if (t.id === p.id || !t.alive) continue;
         // The beam is a thick bolt: a few units of slack around every part.
@@ -1980,6 +1998,11 @@
           // Bullets get a little slack round every part; rockets are fat and graze sooner.
           const h = this.bodyHit(back ? this.ghost(t, back) : t, b.x, b.y, b.z, x2, y2, z2, b.n ? kaahReach(b.n) : WEAPONS[b.type].rocket ? 9 : WEAPONS[b.type].fat || 2.5);
           if (h && (!hit || h.t < hit.t)) hit = { t: h.t, player: t, z: h.z, body: h };
+        }
+        // The spirit over Cloudhouse, and the wisps it sends out (src/spirit.js).
+        if (this.spirit) {
+          const sh = this.spiritRay(b.x, b.y, b.z, x2, y2, z2, WEAPONS[b.type].rocket ? 9 : WEAPONS[b.type].fat || 2.5);
+          if (sh && (!hit || sh.t < hit.t)) hit = { t: sh.t, spirit: sh };
         }
         // Machines are hit too (the army base).
         if (this.vehicleRay) {
@@ -2022,7 +2045,8 @@
           continue;
         }
         let took = false;
-        if (hit.player) {
+        if (hit.spirit) this.spiritHurt(hit.spirit, b.dmg * fall, b.owner, hx, hy, hz);
+        else if (hit.player) {
           // Rockets do the same damage wherever they land; bullets care which part they hit.
           const w = WEAPONS[b.type], h = hit.body;
           // (A head it was not aimed at.)
@@ -2047,9 +2071,11 @@
           this._skipVeh = null;
         } else if (b.type === 'meeuw') {
           // A hit word bursts into flying letters; a miss drops to the floor and lies there flapping.
-          if (hit.player || hit.veh) this.emit('kaahhit', { x: hx, y: hy, z: hz, n: b.n, a: Math.atan2(b.vy, b.vx), id: hit.player ? hit.player.id : -1 });
+          if (hit.player || hit.veh || hit.spirit) this.emit('kaahhit', { x: hx, y: hy, z: hz, n: b.n, a: Math.atan2(b.vy, b.vx), id: hit.player ? hit.player.id : -1 });
           // Under a roof the word drops from just below it, so it falls to the floor inside, not onto the roof.
           else this.dropKaah({ x: hx, y: hy, z: hit.under && hit.roof ? hz - 10 : hz, n: b.n, a: Math.atan2(b.vy, b.vx), nx: hit.nx || 0, ny: hit.ny || 0, up: hit.roof ? !!hit.top : !hit.o || !!hit.top }, b.owner);
+        } else if (hit.spirit) {
+          // Straight into the light: nothing to leave a mark on.
         } else if (b.type === 'drek') {
           const up = hit.veh ? false : hit.roof ? !!hit.top : !hit.o || !!hit.top;
           this.emit('dreksplat', { x: hx, y: hy, z: hz, nx: hit.nx || 0, ny: hit.ny || 0, up, under: !!hit.under, dx: ux, dy: uy, body: !!(hit.player || hit.veh), id: hit.player ? hit.player.id : -1 });
@@ -2417,7 +2443,7 @@
       p.alive = false;
       // Killed as goo: whatever was lying about dries up on its own.
       if (p.goo > 0) { this.emit('goodie', { x: p.x, y: p.y, z: p.z, id: p.id }); p.goo = 0; p.gooOut = 0; if (this.gooDrop) this.gooDrop(p.id); }
-      p.charge = 0; p.reload = 0; p.ads = 0; p.boost = 0; p.storm = 0; p.jetOn = false;
+      p.charge = 0; p.reload = 0; p.ads = 0; p.boost = 0; p.storm = 0; p.tp = 0; p.jetOn = false;
       p.respawn = RESPAWN_TIME;
       // The gun in hand falls; the Knol never does.
       if (p.weapon && p.weapon.ammo > 0 && p.weapon.type !== 'knol') this.drop(p.x, p.y, p.weapon, p.z);
@@ -2502,6 +2528,12 @@
         // Lightning cloud: no slot, two strikes (src/storm.js). Another one fills it up again.
         if (k.item === 'storm') {
           if (!this.stormTake || !this.stormTake(p)) continue;
+          this.take(k, p);
+          continue;
+        }
+        // /tp: no slot, three trips back to where you put it down (src/tp.js). Another one fills it up again.
+        if (k.item === 'tp') {
+          if (!this.tpTake || !this.tpTake(p)) continue;
           this.take(k, p);
           continue;
         }

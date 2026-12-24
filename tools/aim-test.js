@@ -1,7 +1,7 @@
 // node tools/aim-test.js: the aim (src/aim.js), what shots meet (src/fits.js), and what a guest's shot carries.
 'use strict';
 const path = require('path');
-for (const f of ['geom', 'skeleton', 'arena', 'rarity', 'places', 'rotation', 'fits', 'sim', 'aim', 'boss', 'hazards', 'vehicles', 'nav', 'bot', 'vehbot', 'leader', 'leadermoves', 'tide', 'gravity', 'extreme', 'smile', 'groene', 'drums', 'drek', 'storm', 'net']) require(`../src/${f}.js`);
+for (const f of ['geom', 'skeleton', 'arena', 'rarity', 'places', 'rotation', 'fits', 'sim', 'aim', 'boss', 'hazards', 'vehicles', 'nav', 'bot', 'vehbot', 'leader', 'leadermoves', 'tide', 'gravity', 'smile', 'groene', 'drums', 'drek', 'storm', 'tp', 'sky', 'spirit', 'extreme', 'net']) require(`../src/${f}.js`);
 const RH = globalThis.RH, W = RH.WEAPONS, DT = 1 / 60, { mark } = require('./fit.js');
 let n = 0, bad = 0;
 const ok = (c, what) => { n++; if (!c) { bad++; console.log('  FAIL ' + what); } };
@@ -11,7 +11,7 @@ const deg = Math.PI / 180;
 // An empty floor with walls where asked: [x, y, w, h, height].
 const layout = JSON.parse(JSON.stringify(require('../layouts/roundhouse.json')));
 const arenas = {};
-for (const m of ['roundhouse', 'beach', 'base', 'cinema', 'plumb']) arenas[m] = RH.buildArena(require(`../layouts/${m}.json`));
+for (const m of ['roundhouse', 'beach', 'base', 'cinema', 'plumb', 'nimbus']) arenas[m] = RH.buildArena(require(`../layouts/${m}.json`));
 function open(count, walls = []) {
   const A = Object.assign({}, arenas.roundhouse, { statics: walls.map(([x, y, w, h, z]) => RH.makeRect('wall', x, y, w, h, 0, { height: z || 200 })), crates: [], barrels: [], shots: [], turntable: null });
   const g = new RH.Game(A, { seed: 7, count });
@@ -124,7 +124,7 @@ const help = (g, p, type, a, q) => g.assist(p, W[type], a, q, p.x, p.y, RH.eyeZ(
 }
 
 { // The shapes: made for these maps, and never outside the solid they are part of.
-  const names = { roundhouse: 1, beach: 1, base: 1, cinema: 1, plumb: 1 };
+  const names = { roundhouse: 1, beach: 1, base: 1, cinema: 1, plumb: 1, nimbus: 1 };
   for (const m in names) {
     const A = arenas[m], F = RH.FITS[A.theme] || {}, keys = new Set(A.statics.map(RH.fitKey));
     ok(RH.FIT_MARKS[A.theme] === mark(A, m), `${m}: src/fits.js is out of date; run node tools/fit.js`);

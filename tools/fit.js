@@ -6,7 +6,7 @@
 const fs = require('fs'), path = require('path'), os = require('os'), root = path.join(__dirname, '..');
 globalThis.RH = globalThis.RH || {};
 for (const f of ['geom', 'arena']) require(path.join(root, 'src', f + '.js'));
-const RH = globalThis.RH, MAPS = ['roundhouse', 'beach', 'base', 'cinema', 'plumb'];
+const RH = globalThis.RH, MAPS = ['roundhouse', 'beach', 'base', 'cinema', 'plumb', 'nimbus'];
 // What is drawn clearly slimmer than the box or drum that stops feet. Walls, crates, drums and roofs are right as they are.
 const PICK = {
   roundhouse: ['post', 'coal', 'loco', 'flatbed', 'machine'],
@@ -14,6 +14,7 @@ const PICK = {
   base: ['mast', 'wtower', 'ctower', 'plinth', 'radome', 'bunker', 'truck', 'blast', 'deflector', 'sandbag', 'jersey', 'generator'],
   cinema: ['furniture', 'kiosk', 'counter', 'rubble', 'shelf', 'car', 'standee', 'table', 'speaker', 'cabinet'],
   plumb: ['fin'],
+  nimbus: [],
 };
 // How far outside its box a thing may be drawn: palms lean.
 const EXTRA = { palm: 30, pile: 8, post: 1 };

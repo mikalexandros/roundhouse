@@ -1,11 +1,11 @@
 // node tools/loot-test.js [map ...]: what lies about, where and when (src/rotation.js, src/places.js), on the rules alone.
 'use strict';
 globalThis.RH = {};
-for (const f of ['geom', 'skeleton', 'arena', 'rarity', 'places', 'rotation', 'fits', 'sim', 'aim', 'boss', 'hazards', 'vehicles', 'nav', 'bot', 'vehbot', 'leader', 'leadermoves', 'tide', 'gravity', 'extreme', 'smile', 'groene', 'drums', 'drek', 'storm', 'net']) require(`../src/${f}.js`);
+for (const f of ['geom', 'skeleton', 'arena', 'rarity', 'places', 'rotation', 'fits', 'sim', 'aim', 'boss', 'hazards', 'vehicles', 'nav', 'bot', 'vehbot', 'leader', 'leadermoves', 'tide', 'gravity', 'smile', 'groene', 'drums', 'drek', 'storm', 'tp', 'sky', 'spirit', 'extreme', 'net']) require(`../src/${f}.js`);
 const RH = globalThis.RH, DT = 1 / 60, U = RH.LOOT_USE;
 let n = 0, bad = 0;
 const ok = (yes, what) => { n++; if (!yes) { bad++; if (bad < 40) console.log('  FAIL ' + what); } };
-const MAPS = process.argv.length > 2 ? process.argv.slice(2) : ['roundhouse', 'beach', 'cinema', 'plumb', 'base'];
+const MAPS = process.argv.length > 2 ? process.argv.slice(2) : ['roundhouse', 'beach', 'cinema', 'plumb', 'nimbus', 'base'];
 const rank = (it) => RH.rarityOf(it).rank, tier = (it) => RH.ITEM_RARITY[it], plain = (it) => rank(it) <= 2, avg = (a) => a.reduce((x, y) => x + y, 0) / (a.length || 1);
 const { survey } = require('./survey.js');
 

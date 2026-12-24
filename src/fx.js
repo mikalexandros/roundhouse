@@ -200,7 +200,7 @@
 
   // Which floor patch a point is on, for the right kind of dust.
   function floorKind(arena, x, y) {
-    let kind = arena.theme === 'beach' ? 'sand' : arena.theme === 'base' ? 'berm' : arena.theme === 'cinema' ? 'concrete' : arena.theme === 'plumb' ? 'plate' : 'ground';
+    let kind = arena.theme === 'beach' ? 'sand' : arena.theme === 'base' ? 'berm' : arena.theme === 'cinema' ? 'concrete' : arena.theme === 'plumb' ? 'plate' : arena.theme === 'nimbus' ? 'cloud' : 'ground';
     if (!RH.eachCopy || !arena.layout) return kind;
     RH.eachCopy(arena.layout, arena.layout.floors || [], (f) => {
       const a = -((f.a || 0) * Math.PI) / 180, dx = x - f.x, dy = y - f.y;
@@ -213,7 +213,10 @@
   // What a bullet kicks off a surface: [dust colour, chip colour, class].
   // Classes: metal (sparks), wood (splinters), stone (grit and dust), sand (a spray), ground (dirt).
   const WOOD = [0x6a5a48, 0x9a7a50, 'wood'], DARKWOOD = [0x5a4634, 0x8a6a44, 'wood'], METAL = [0x4a4640, 0x2a2826, 'metal'], BLACK = [0x4c4854, 0x625c6c, 'stone'];
+  const VAPOUR = [0xf2ece6, 0xdfe2f2, 'cloud'];
   const SURFACE = {
+    // Cloudhouse: a shot goes into cloud and leaves a dimple.
+    cloud: VAPOUR, puff: VAPOUR, pillow: VAPOUR, spire: VAPOUR, arch: VAPOUR, islet: VAPOUR, pipe: VAPOUR, bridge: VAPOUR, terrace: VAPOUR, cloudstep: VAPOUR,
     brick: [0x7a5040, 0x6a3426, 'stone'], coal: [0x1a1a1e, 0x0c0c0e, 'stone'], chimney: [0x7a5040, 0x6a3426, 'stone'],
     rock: [0x6a665e, 0x4a4640, 'stone'], stone: [0x77726a, 0x55504a, 'stone'], road: [0x5a5650, 0x3a3834, 'stone'],
     brickfloor: [0x6a4a3a, 0x5a3426, 'stone'], concrete: [0x77726a, 0x55504a, 'stone'],
@@ -241,7 +244,7 @@
     terrazzo: [0x8a857a, 0x5a564e, 'stone'], tile: [0x9a9a92, 0x6a6a62, 'stone'], lino: [0x5a5650, 0x3a3834, 'stone'],
   };
   // Bullet holes by class: [colour, opacity, size].
-  const HOLE = { metal: [0x0a0a0a, 0.7, 0.07], wood: [0x0c0805, 0.8, 0.1], stone: [0x14100e, 0.75, 0.11], sand: [0x3a2c18, 0.32, 0.22], ground: [0x0a0806, 0.55, 0.13] };
+  const HOLE = { cloud: [0x7d8cc0, 0.4, 0.2], metal: [0x0a0a0a, 0.7, 0.07], wood: [0x0c0805, 0.8, 0.1], stone: [0x14100e, 0.75, 0.11], sand: [0x3a2c18, 0.32, 0.22], ground: [0x0a0806, 0.55, 0.13] };
 
   // Shows a thing that is mostly not there, or puts it away: out of the scene, not just hidden, because the renderer
   // works out the place of every part of a hidden model each frame all the same.
@@ -1135,6 +1138,12 @@
             this.glows.add(x + Math.cos(a) * 0.2, y + 0.05, z + Math.sin(a) * 0.2, Math.cos(a) * v, rnd(-1.6, -0.4), Math.sin(a) * v, { color: i % 3 ? 0xb48cff : 0xffffff, size: 0.07, end: 0.01, life: 0.45, drag: 3 });
           }
           for (let i = 0; i < 8; i++) this.smoke.add(x + rnd(-0.2, 0.2), y + 0.05, z + rnd(-0.2, 0.2), rnd(-0.9, 0.9), rnd(-0.6, -0.1), rnd(-0.9, 0.9), { color: 0xd8d0f0, size: 0.18, end: 0.7, life: 0.55, alpha: 0.25, drag: 2.5, soft: true });
+        } else if (e.type === 'soft' || (e.type === 'dash' && this.arena.theme === 'nimbus')) {
+          // Cloud pushed out from under the feet: a low ring of it, that hangs.
+          const k = e.type === 'dash' ? 0.7 : Math.min(1, (e.v || 200) / 420), n = Math.round(6 + 12 * k);
+          for (let i = 0; i < n; i++) { const a = (i / n) * TAU + rnd(-0.2, 0.2), s = rnd(1, 2.4) * (0.4 + k); this.smoke.add(x + Math.cos(a) * 0.25, y + 0.1, z + Math.sin(a) * 0.25, Math.cos(a) * s - (e.dx || 0), rnd(0.2, 0.7) * k, Math.sin(a) * s - (e.dy || 0), { color: i % 3 ? 0xf6f0ea : 0xdfe4f6, size: 0.16, end: 0.45 + 0.5 * k, life: rnd(0.6, 1.2), alpha: 0.5, drag: 2.6, soft: true }); }
+        } else if (e.type === 'spring') {
+          for (let i = 0; i < 22; i++) { const a = rnd(0, TAU), r = rnd(0.2, 1); this.smoke.add(x + Math.cos(a) * r, y + rnd(0, 0.5), z + Math.sin(a) * r, Math.cos(a) * 0.5, rnd(2.5, 8), Math.sin(a) * 0.5, { color: i % 3 ? 0xf6f0ea : 0xffe6b4, size: 0.2, end: 0.9, life: rnd(0.7, 1.5), alpha: 0.55, drag: 1.8, soft: true }); }
         } else if ((e.type === 'dash' || e.type === 'land') && !(game.waterLevel && game.waterLevel() > (e.z || 0) + 3)) { // no dust off a flooded floor
           for (let i = 0; i < 9; i++) this.smoke.add(x + rnd(-0.3, 0.3), y + 0.08, z + rnd(-0.3, 0.3), rnd(-0.8, 0.8) - (e.dx || 0), rnd(0.1, 0.4), rnd(-0.8, 0.8) - (e.dy || 0), { color: game.plumb ? 0x55515c : 0x6c645a, size: 0.2, end: 0.8, life: 0.7, alpha: 0.3, drag: 2, soft: true });
         }
@@ -1171,6 +1180,9 @@
           this.smoke.add(ox, oy, oz, nx * 1.5 + Math.cos(a) * s, ny * rnd(1.8, 3.6) + rnd(0.6, 1.6), nz * 1.5 + Math.sin(a) * s, { color: i % 3 ? surf[1] : surf[0], size: rnd(0.02, 0.04), end: 0.015, life: rnd(0.5, 0.9), gravity: 9.8, floor: true, alpha: 0.9 });
         }
         for (let i = 0; i < 3; i++) this.smoke.add(ox + rnd(-0.05, 0.05), oy, oz + rnd(-0.05, 0.05), nx * 0.5 + rnd(-0.3, 0.3), ny * 0.6 + rnd(0.2, 0.6), nz * 0.5 + rnd(-0.3, 0.3), { color: surf[0], size: 0.1, end: rnd(0.6, 0.9), life: rnd(0.9, 1.5), alpha: 0.45, drag: 2.8, gravity: 0.15, soft: true });
+      } else if (cls === 'cloud') {
+        // A puff thrown back out, that spreads and is gone.
+        for (let i = 0; i < 5; i++) this.smoke.add(ox, oy, oz, nx * rnd(0.5, 1.8) + rnd(-0.4, 0.4), ny * rnd(0.5, 1.5) + rnd(-0.2, 0.5), nz * rnd(0.5, 1.8) + rnd(-0.4, 0.4), { color: surf[i % 2], size: 0.07, end: rnd(0.35, 0.6), life: rnd(0.5, 1), alpha: 0.6, drag: 3.4, soft: true });
       } else {
         // Stone and dirt: grit, a heavier dust plume, and now and then a dull spark off stone.
         if (cls === 'stone' && Math.random() < 0.35) for (let i = 0; i < 3; i++) this.sparks.add(ox, oy, oz, (nx + rnd(-0.8, 0.8)) * 3, (ny + rnd(0, 0.8)) * 3, (nz + rnd(-0.8, 0.8)) * 3, { color: 0xff9a50, life: rnd(0.08, 0.2), len: 0.012 });
@@ -1182,7 +1194,7 @@
         const h = HOLE[cls];
         // Wood and stone get a pale ring of torn surface under the hole.
         if (cls === 'wood' || cls === 'stone') this.decal(x, y, z, nx, ny, nz, h[2] * 2.1, false, surf[1], 0.22, true);
-        this.decal(x + nx * 0.003, y + ny * 0.003, z + nz * 0.003, nx, ny, nz, h[2] * rnd(0.85, 1.2), false, h[0], h[1], cls === 'sand' || cls === 'ground');
+        this.decal(x + nx * 0.003, y + ny * 0.003, z + nz * 0.003, nx, ny, nz, h[2] * rnd(0.85, 1.2), false, h[0], h[1], cls === 'sand' || cls === 'ground' || cls === 'cloud');
       }
     }
 

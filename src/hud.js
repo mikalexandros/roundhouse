@@ -77,6 +77,13 @@
 .pane .storm u { display: block; height: 100%; background: linear-gradient(90deg, var(--rar), #e6bcff); }
 .pane .storm.ready u { box-shadow: 0 0 7px var(--rar); }
 .pane.narrow .storm { bottom: 192px; }
+.pane .tp { --rar: #b152ff; zoom: var(--hs, 1); position: absolute; right: calc(12px + var(--ix, 0px)); bottom: 254px; min-width: 176px; padding: 5px 8px 6px; background: var(--iron); border-bottom: 2px solid var(--rar); color: #dff6ff; font: 700 13px/1 var(--ui); letter-spacing: .06em; white-space: nowrap; pointer-events: none; opacity: 0; transform: translateY(6px); transition: opacity .15s, transform .2s cubic-bezier(.3,1.6,.5,1); }
+.pane .tp.on { opacity: 1; transform: none; }
+.pane .tp b { display: inline-block; width: 9px; height: 9px; margin-right: 4px; border-radius: 50%; background: #ff4a36; box-shadow: 0 0 5px #ff4a36; transition: opacity .2s; }
+.pane .tp.set b { background: #4dff94; box-shadow: 0 0 5px #4dff94; }
+.pane .tp b.spent { opacity: .2; box-shadow: none; }
+.pane .tp span { margin-left: 4px; }
+.pane.narrow .tp { bottom: 234px; }
 .pane .slots div { box-shadow: inset 4px 0 0 var(--rar, transparent); }
 .pane .slots div i u { background: var(--rar, currentColor); }
 .pane .jet { zoom: var(--hs, 1); position: absolute; right: calc(12px + var(--ix, 0px)); bottom: 178px; width: 150px; padding: 4px 8px 6px; background: var(--iron); border-bottom: 2px solid #ff8a2a; color: #ffe6cc; font: 700 13px/1 var(--ui); letter-spacing: .06em; text-transform: uppercase; pointer-events: none; opacity: 0; transition: opacity .15s; }
@@ -120,12 +127,12 @@
   const MM_PX = Math.round(MM * MM_DPR);
   const MM_CY = MM * 0.6;                             // where you sit, from the top
   // How much map the window spans (sim units across), per map: big maps show more.
-  const MM_SPAN = { roundhouse: 1180, beach: 1120, base: 3600, cinema: 1250, plumb: 1300 };
+  const MM_SPAN = { roundhouse: 1180, beach: 1120, base: 3600, cinema: 1250, plumb: 1300, nimbus: 1300 };
   const spanOf = (arena) => MM_SPAN[arena.theme] || Math.max(900, Math.min(arena.w, arena.h) * 0.75);
   // The sensing ring, as a share of the span.
   const MM_SENSE = 0.4;
   const INK = '#0c0a09';
-  const GROUND = { roundhouse: '#1d1a17', beach: '#3b3327', base: '#1e211a', cinema: '#1c1818', plumb: '#1b1a21' };
+  const GROUND = { roundhouse: '#1d1a17', beach: '#3b3327', base: '#1e211a', cinema: '#1c1818', plumb: '#1b1a21', nimbus: '#232a3c' };
   const FLOOR = { brickfloor: '#2b2521', concrete: '#292825', asphalt: '#222325', house: '#31291f', veranda: '#3a2f22', deck: '#3a2f22',
     carpet: '#3a2024', stagewood: '#3b2d20', terrazzo: '#302d29', lino: '#27282a', boards: '#33291f', tile: '#2b302f' };
 
@@ -242,6 +249,12 @@
       g.fillStyle = '#070606';
       g.beginPath(); g.arc(0, 0, arena.turntable.radius, 0, RH.TAU); g.fill();
       g.strokeStyle = '#c9971f'; g.lineWidth = Math.max(2 * px, 7); g.stroke();
+    }
+    // Cloudhouse: the springs, and the ring over the middle.
+    if (arena.sky && arena.theme === 'nimbus') {
+      g.strokeStyle = '#f0c052'; g.lineWidth = 2 * px;
+      for (const w of arena.sky.wells) { g.beginPath(); g.arc(w.x, w.y, w.r, 0, RH.TAU); g.fillStyle = 'rgba(240,192,82,.35)'; g.fill(); g.stroke(); }
+      g.strokeStyle = 'rgba(240,192,82,.4)'; g.beginPath(); g.arc(0, 0, arena.sky.ring.r, 0, RH.TAU); g.stroke();
     }
     // The yard's edge.
     g.strokeStyle = 'rgba(201,151,31,.55)'; g.lineWidth = 2 * px;
@@ -362,7 +375,9 @@
         const storm = el('storm', node), stormBolts = [0, 1].map(() => el('', storm, 'b'));
         const stormTxt = el('', storm, 'span');
         const stormFill = el('', el('', storm, 'i'), 'u');
-        for (const [n, it] of [[boost, 'boots'], [storm, 'storm']]) n.style.setProperty('--rar', RH.rarityOf(it).main);
+        // /tp: the trips left, red until it is put down, and how far off it is (src/tpview.js fills it in).
+        const tpBox = el('tp', node), tpPips = [0, 1, 2].map(() => el('', tpBox, 'b')), tpEl = { box: tpBox, pips: tpPips, txt: el('', tpBox, 'span'), was: '' };
+        for (const [n, it] of [[boost, 'boots'], [storm, 'storm'], [tpBox, 'tp']]) n.style.setProperty('--rar', RH.rarityOf(it).main);
         // Jetpack: the fuel left, burning while Space is held in the air.
         const jet = el('jet', node);
         el('', jet, 'b').textContent = '▲';
@@ -381,7 +396,7 @@
           return { d, name, fill, key: '' };
         });
         return {
-          id: info.id, name: info.name, swapKey: info.swapKey, switchKey: info.switchKey, stormKey: info.stormKey || 'G', switchNote: info.switchNote, touch: !!info.touch, useHint: false, cold, air, airTxt, airMarks, airWas: [], swimTip: 0, swimTold: false, scope, reserve, chip, node, vig, blind, stun, disco, danceTag, xray, boneTag, cross, mark, arcs: [], arcRoot: arcs, nums, numbers: [], map, g: map.getContext('2d'), banner, bannerTop, bannerSub, prompt, hpn, bar, dash, count, gun, hurt: 0, markT: 0, bannerT: 0, toast: '', toastT: 0,
+          id: info.id, name: info.name, swapKey: info.swapKey, switchKey: info.switchKey, stormKey: info.stormKey || 'G', tpKey: info.tpKey || 'T', tpEl, switchNote: info.switchNote, touch: !!info.touch, useHint: false, cold, air, airTxt, airMarks, airWas: [], swimTip: 0, swimTold: false, scope, reserve, chip, node, vig, blind, stun, disco, danceTag, xray, boneTag, cross, mark, arcs: [], arcRoot: arcs, nums, numbers: [], map, g: map.getContext('2d'), banner, bannerTop, bannerSub, prompt, hpn, bar, dash, count, gun, hurt: 0, markT: 0, bannerT: 0, toast: '', toastT: 0,
           ammo, reloadBar, feed, slotEls, boost, storm, stormBolts, stormTxt, stormFill, jet, jetTxt, jetFill, lastSwitch: -9, lines: [], markDur: 0.2, markKind: '', gap: 8, kick: 0, hot: 0, state: {},
         };
       });
@@ -479,11 +494,11 @@
             }
             // by is -1 when nobody scores: the death cost a point and no name goes with it.
             const scorer = e.by >= 0 && names[e.by] ? names[e.by] : '';
-            if (e.id === pane.id) this.banner(pane, hazard ? (RH.TIDE_NAMES && RH.TIDE_NAMES[e.weapon] ? RH.TIDE_NAMES[e.weapon] : RH.GRAVITY_NAMES && RH.GRAVITY_NAMES[e.weapon] ? RH.GRAVITY_NAMES[e.weapon] : RH.LEADER_NAMES && RH.LEADER_NAMES[e.weapon] ? 'The Leader' : 'The roundhouse') : e.self ? 'Own goal' : 'Down', hazard ? (scorer ? `${weapon} · point to ${scorer}` : `${weapon} · lost a point`) : e.self ? (scorer ? 'Point to ' + scorer : 'Lost a point') : `${scorer} · ${weapon}`, 2.4);
+            if (e.id === pane.id) this.banner(pane, hazard ? (RH.TIDE_NAMES && RH.TIDE_NAMES[e.weapon] ? RH.TIDE_NAMES[e.weapon] : RH.GRAVITY_NAMES && RH.GRAVITY_NAMES[e.weapon] ? RH.GRAVITY_NAMES[e.weapon] : RH.SPIRIT_NAMES && RH.SPIRIT_NAMES[e.weapon] ? 'The spirit' : RH.LEADER_NAMES && RH.LEADER_NAMES[e.weapon] ? 'The Leader' : 'The roundhouse') : e.self ? 'Own goal' : 'Down', hazard ? (scorer ? `${weapon} · point to ${scorer}` : `${weapon} · lost a point`) : e.self ? (scorer ? 'Point to ' + scorer : 'Lost a point') : `${scorer} · ${weapon}`, 2.4);
             else if (e.by === pane.id) this.banner(pane, e.self ? 'Free point' : 'Kill', e.head ? 'Headshot' : weapon, 1.4);
           } else if (e.type === 'pickup' && e.id === pane.id) {
             const mine = game.players[pane.id], inHand = mine.weapon && mine.weapon.type === e.item;
-const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'hold jump in the air', storm: `${pane.stormKey} calls it down · two strikes` }[e.item];
+const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'hold jump in the air', storm: `${pane.stormKey} calls it down · two strikes`, tp: `${pane.tpKey} sets it · ${pane.tpKey} again takes you back` }[e.item];
             pane.toast = what ? `${RH.LABEL[e.item]}  ·  ${what}` : e.item === 'medkit' || inHand ? RH.LABEL[e.item] : `${RH.LABEL[e.item]}  ·  ${pane.switchNote || pane.switchKey + ' / wheel to switch'}`;
             // Named by its rarity, in its colour.
             pane.toastTier = RH.rarityOf(e.item);

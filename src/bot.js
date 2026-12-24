@@ -761,6 +761,9 @@
         } else if (k.item === 'storm') {
           // Two strikes, most of them on somebody else.
           gain = me.storm >= 2 ? 0 : me.storm > 0 ? 0.8 : 1.9;
+        } else if (k.item === 'tp') {
+          // A way out of a lost fight.
+          gain = me.tp > 0 ? 0 : 1.4;
         } else if (k.item === 'boots') {
           // Spring Boots: one charge at a time, so worth the walk only without one.
           gain = me.boost > 0 ? 0 : 1.1;

@@ -1,12 +1,12 @@
 // Turns a layout description (one half, copied to the other side) into obstacles.
-// Layout keys: name, title, theme ('roundhouse' | 'beach' | 'base' | 'cinema' | 'plumb'), symmetry ('rotate' = 180-degree copy,
+// Layout keys: name, title, theme ('roundhouse' | 'beach' | 'base' | 'cinema' | 'plumb' | 'nimbus'), symmetry ('rotate' = 180-degree copy,
 // the default; 'mirror' = reflected x -> -x, the half is the west side), turntable (omit for none),
 // center (omit or null for none), knol [{x,y}], size {w,h}, deckCover, half {...}, ceilings [{x0,x1,y0,y1,h}]
 // (indoor maps: flat ceilings over the whole floor), plus free theme data. Pickups may carry z (a raised floor).
 // Any item with solo: true is placed once, with no copy. Any wall or low item may set base and height.
 // open: true leaves out the outer walls: past the edge there is nothing. plumb: the two plates of the map where
 // gravity turns over (src/gravity.js); there an item with up: true belongs to the upper one, whose floor is its
-// underside.
+// underside. sky: the springs and the wind of the map in the clouds (src/sky.js).
 (function (RH) {
   'use strict';
 
@@ -116,6 +116,16 @@
     pier:     { move: true, height: 520 },  // from one plate to the other
     loose:    { move: true, height: 130 },  // a wall that falls the way everything falls
     bob:      { move: true, height: 170 },  // the plumb bob on its line (round)
+    // Cloudhouse: all of it cloud, thick enough to stop a shot.
+    puff:     { move: true, height: 150 },  // a bank as tall as a wall, wide enough to stand on
+    pillow:   { move: true, height: 44 },   // low bank: crouch behind it, shoot over it
+    spire:    { move: true, height: 262 },  // column (round)
+    arch:     { move: true, height: 176, base: 112 }, // the head of an arch
+    islet:    { move: true, height: 190, base: 150 }, // a cloud that hangs over a lane (round)
+    terrace:  { move: true, height: 48, walk: true }, // raised floor
+    cloudstep:{ move: true, height: 6, walk: true },  // one step up to it
+    pipe:     { move: true, height: 110 },            // a round pipe of cloud: the organ, and the first steps of the stair
+    bridge:   { move: true, height: 164, base: 126 }, // a floor from one top to another
   };
 
   const DEG = Math.PI / 180;
@@ -286,7 +296,15 @@
       // Where things in the air may go (jets, drones, missiles); the fence otherwise.
       air: layout.air ? { w: layout.air.w, h: layout.air.h, ceiling: layout.air.ceiling } : null,
       plumb: layout.plumb ? platesOf(layout) : null,
+      sky: layout.sky ? skyOf(layout) : null,
     };
+  }
+
+  // Cloudhouse: its springs, copies and all, and how far in from the edge the wind turns you back.
+  function skyOf(layout) {
+    const wells = [];
+    eachSide(layout, layout.sky.wells, (it, x, y, a, side) => wells.push({ x, y, r: it.r, v: it.v, side }));
+    return { wells, wind: layout.sky.wind || 90, ring: layout.sky.ring || { r: 322, z: 300 } };
   }
 
   // The two plates of Plumb as solids (each one outline, its round hole cut in along a slit), its loose walls, its
