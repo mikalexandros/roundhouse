@@ -82,16 +82,15 @@
       b.p('#efe3c4', 'M-34 22H38V70H-34Z'); b.p('#c9b88f', 'M24 22H38V70H18Z'); b.p('#b52420', 'M-34 22H38V30H-34ZM-34 62H38V70H-34Z');
       b.g.fillStyle = '#1a120c'; b.g.font = `900 25px ${RH.STENCIL || 'sans-serif'}`; b.g.textAlign = 'center'; b.g.textBaseline = 'middle'; b.g.fillText('BENG', 2, 47, 66);
     } },
-    // The machine itself, coming at you: the snarl, the lamps, the gun over the rim, the fan's wash under it.
-    mgx: { disc: '#33383d', rim: '#ff7a2e', ink: '#0c0b0b', turn: 0, hard: true, draw(b) {
-      b.p('#ff7a2e', 'M-34 78H-18L-26 104ZM-8 78H8L0 114ZM18 78H34L26 104Z');
-      b.p('#6d767d', 'M-104-8H-74V14H-104ZM74-8H104V14H74Z'); b.p('#c9d1d6', 'M-104-8H-74V-1H-104ZM74-8H104V-1H74Z');
-      b.p('#8b949b', 'M-58-34H58L84-2V30L56 70H-56L-84 30V-2Z'); b.p('#e2e7ea', 'M-58-34H58L66-24H-40L-72 4V24L-84 30V-2Z'); b.p('#555e65', 'M84 10V30L56 70H-56L-66 56H44L70 24Z');
-      b.p('#4a5258', 'M-66-46H66V-32H-66Z'); b.p('#aeb7bd', 'M-66-46H66V-41H-66Z'); for (const x of [-54, -36, 36, 54]) b.c('#0c0b0b', x, -36, 2.6);
-      b.p('#ffd36b', 'M-60-18L-16-2V14H-44ZM60-18L16-2V14H44Z'); b.p('#fff4cf', 'M-50-9L-34-3L-38 10H-44ZM50-9L34-3L38 10H44Z'); b.p('#2a2f33', 'M-68-30L-10-8V2L-66-18ZM68-30L10-8V2L66-18Z');
-      b.p('#0c0b0b', 'M-56 24H56L44 58H-44Z'); for (let i = 0; i < 6; i++) { const x = -48 + i * 16.4; b.p('#f1ecdc', `M${x} 24h14l-3 14h-8Z`); if (i > 0 && i < 5) b.p('#cfc8b4', `M${x + 1} 58h13l-3-12h-7Z`); }
-      b.p('#4a5258', 'M-46-60L-20-72V-46H-46ZM46-60L20-72V-46H46Z'); b.p('#aeb7bd', 'M-46-60L-20-72V-66L-46-54ZM46-60L20-72V-66L46-54Z');
-      b.c('#4a5258', 0, -74, 32); b.c('#aeb7bd', 0, -74, 26); b.c('#3a4146', 0, -74, 21); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU, x = Math.cos(a) * 13.5, y = -74 + Math.sin(a) * 13.5; b.c('#c9d1d6', x, y, 6.4); b.c('#ff7a2e', x, y, 4); b.c('#ffe9b0', x, y, 1.7); }
+    // The machine itself, coming at you: the steel bowl with its shark's mouth, the gun over the rim, the skids under it.
+    mgx: { disc: '#33383d', rim: '#d9dfe3', ink: '#0c0b0b', turn: 0, hard: true, draw(b) {
+      b.l('#4a5258', 8, 'M-34 58L-60 92M34 58L60 92'); b.l('#4a5258', 10, 'M-76 94H-46M46 94H76'); b.p('#4a5258', 'M-42 54H42L34 82H-34Z'); b.p('#d8432a', 'M-37 71H37L34 82H-34Z');
+      b.p('#4a5258', 'M-22-58H22V-36H-22Z');
+      b.p('#aab4ba', 'M-62-40H62C92-22 102 4 92 26C82 48 60 64 38 66H-38C-60 64-82 48-92 26C-102 4-92-22-62-40Z'); b.p('#e9eef0', 'M-62-40H62C74-33 82-25 88-15C50-27-40-28-74 6C-82 14-88 20-91 24C-101 2-90-23-62-40Z'); b.p('#4a5258', 'M-66-46H66V-36H-66Z');
+      b.p('#0c0b0b', 'M-86 12C-50 28 50 28 86 12C78 44 50 60 0 60C-50 60-78 44-86 12Z'); b.p('#a8261b', 'M-40 57C-30 42 30 42 40 57C20 61-20 61-40 57Z');
+      b.p('#f4efe0', 'M-80 15L-60 21L-65 36ZM-57 22L-33 25L-43 43ZM-29 25L-2 26L-15 46ZM2 26L29 25L15 46ZM33 25L57 22L43 43ZM60 21L80 15L65 36Z'); b.l('#d8432a', 5, 'M-88 11C-50 28 50 28 88 11C79 46 50 62 0 62C-50 62-79 46-88 11Z');
+      b.p('#0c0b0b', 'M-72-26L-18-4C-24 10-54 12-66-4ZM72-26L18-4C24 10 54 12 66-4Z'); b.p('#f4efe0', 'M-64-18L-26-3C-32 5-52 6-60-5ZM64-18L26-3C32 5 52 6 60-5Z'); b.c('#0c0b0b', -43, -4, 6.5); b.c('#0c0b0b', 43, -4, 6.5);
+      b.c('#4a5258', 0, -76, 29); b.c('#c9d1d6', 0, -76, 23); for (let i = 0; i < 6; i++) { const a = (i + 0.5) / 6 * TAU, x = Math.cos(a) * 13.5, y = -76 + Math.sin(a) * 13.5; b.c('#0c0b0b', x, y, 5.4); }
     } },
     // Looking into the four of them, a bomb coming out of each.
     quad: { disc: '#5a2a12', rim: '#f0a04a', ink: '#140703', turn: -0.2, hard: true, draw(b) {

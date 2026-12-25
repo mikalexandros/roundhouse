@@ -937,7 +937,7 @@
     const info = new Map(), all = new THREE.Box3();
     for (const it of part.items) {
       if (it.opt && it.opt.keepUV && it.geo.type === 'PlaneGeometry') continue;
-      if (it.mat.isMeshBasicMaterial || it.mat.transparent) continue;
+      if (it.mat.isMeshBasicMaterial || it.mat.transparent || it.geo.userData.shell) continue; // (a shell's box is mostly air)
       if (!it.geo.boundingBox) it.geo.computeBoundingBox();
       const bb = it.geo.boundingBox, aabb = bb.clone().applyMatrix4(it.m);
       info.set(it, { bb, aabb, mi: it.m.clone().invert(), near: null });
