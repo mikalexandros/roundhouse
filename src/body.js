@@ -761,7 +761,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
       lf.ey += (lf.wy * aim + lead - lf.ey) * ek; lf.ep += (lf.wp * aim - 0.04 - lf.ep) * ek;
       X.eyeY = clamp(lf.ey, -0.5, 0.5); X.eyeP = clamp(lf.ep, -0.25, 0.25);
       // Hands: shut round the gun, the finger along the guard until it fires; the free hand opens for whatever it does.
-      const e = 1 - Math.exp(-18 * dt), away = d.danceK > 0.5 ? 1 : 0, off = clamp(Math.max(d.swim * d.swimArm, d.climbK, d.blindK, d.flail, (d.brace || 0) * 0.9), 0, 1);
+      const e = 1 - Math.exp(-18 * dt), away = d.danceK > 0.5 || d.bareK > 0.5 ? 1 : 0, off = clamp(Math.max(d.swim * d.swimArm, d.climbK, d.blindK, d.flail, (d.brace || 0) * 0.9), 0, 1);
       X.trig += (clamp((p.recoil || 0) * 3, 0, 1) - X.trig) * (1 - Math.exp(-50 * dt));
       X.gripR += ((away ? 0.35 : 1) - X.gripR) * e; X.flatR += ((d.flail * 0.0) - X.flatR) * e;
       const rl = d.reload >= 0 ? 0.6 + 0.4 * Math.cos(d.reload * 25) : 1;
@@ -789,7 +789,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
       model.equip(RH.heldMake ? RH.heldMake(p) : RH.heldType(p));
       const held = guns[model.type];
       // Dancing to a Booget bomb: the weapon is put away while the hands are busy.
-      held.visible = !(RH.skeleton.danceK && RH.skeleton.danceK(p) > 0.5);
+      held.visible = !(RH.skeleton.danceK && RH.skeleton.danceK(p) > 0.5) && !(RH.vapor && RH.vapor.gone(p));
       if (held.userData.animate) held.userData.animate(dt, 1 - p.blastCool / p.blastTotal, p.charge / RH.WEAPONS.knol.charge);
       // The loot guns animate themselves from the same state the first-person view uses.
       if (held.userData.tick) {
@@ -833,6 +833,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
       const zd = st.z;
       root.position.set(p.x * M, zd * M, p.y * M);
       d.aim = st.aim; d.pitch = st.pitch; d.ads = raw.ads; d.recoil = raw.recoil; d.reload = raw.reload; d.type = raw.type; d.vz = raw.vz; d.danceK = raw.danceK; d.danceT = raw.danceT;
+      d.bareK = (d.bareK || 0) + ((raw.bareK || 0) - (d.bareK || 0)) * ease(raw.bareK > (d.bareK || 0) ? 8 : 16);
       // On a ladder: the climbing body eases in and out over a tenth of a second or so; the hand-over-hand
       // cycle and the climb over the top come straight from the sim (so the hands keep to the rungs).
       st.climb = (st.climb || 0) + ((raw.climb || 0) - (st.climb || 0)) * ease(raw.climb > (st.climb || 0) ? 14 : 10);

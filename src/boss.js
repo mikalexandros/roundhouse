@@ -60,11 +60,13 @@
   // the way it flies). size: of every blow. less: how many stages behind it is in how much it sends at once. wait: time
   // between two attacks. pairs: how often it does two at once. tough: how much it takes before it flies apart; gone: how
   // long it stays away then; grace: how long its halo is worn; heal: what one feather gives.
+  // cloud: when it turns everything they carry to cloud: [seconds into the late part of the match before the first, then from .. to seconds between
+  // two, how long there is not even a sidearm]; 0: never.
   const SPIRIT = {
-    easy: { start: 30, full: 320, pace: 0.74, dmg: 0.5, size: 0.85, less: 2, wait: 1.6, pairs: 0, tough: 0.6, gone: 10, grace: 26, heal: 45 },
-    normal: { start: 26, full: 285, pace: 0.87, dmg: 0.75, size: 0.93, less: 1, wait: 1.25, pairs: 0.5, tough: 0.8, gone: 8, grace: 22, heal: 35 },
-    hard: { start: 22, full: 250, pace: 1, dmg: 1, size: 1, less: 0, wait: 1, pairs: 1, tough: 1, gone: 7, grace: 18, heal: 30 },
-    extreme: { start: 16, full: 195, pace: 1.12, dmg: 1.12, size: 1.05, less: -1, wait: 0.65, pairs: 1.3, tough: 1.3, gone: 5, grace: 12, heal: 30 },
+    easy: { start: 30, full: 320, pace: 0.74, dmg: 0.5, size: 0.85, less: 2, wait: 1.6, pairs: 0, tough: 0.6, gone: 10, grace: 26, heal: 45, cloud: 0 },
+    normal: { start: 26, full: 285, pace: 0.87, dmg: 0.75, size: 0.93, less: 1, wait: 1.25, pairs: 0.5, tough: 0.8, gone: 8, grace: 22, heal: 35, cloud: [10, 34, 46, 14] },
+    hard: { start: 22, full: 250, pace: 1, dmg: 1, size: 1, less: 0, wait: 1, pairs: 1, tough: 1, gone: 7, grace: 18, heal: 30, cloud: [8, 28, 38, 17] },
+    extreme: { start: 16, full: 195, pace: 1.12, dmg: 1.12, size: 1.05, less: -1, wait: 0.65, pairs: 1.3, tough: 1.3, gone: 5, grace: 12, heal: 30, cloud: [6, 30, 40, 20] },
   };
 
   const TABLES = { hazards: YARD, leader: LEADER, tide: TIDE, gravity: GRAVITY, spirit: SPIRIT };

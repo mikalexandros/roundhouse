@@ -157,6 +157,8 @@
     // Caught by a Booget bomb: the time left is the clock, so the dance (and the hitboxes on it)
     // is the same on every screen. k fades it in and out; beat runs about two steps a second.
     d.danceK = danceK(p);
+    // Nothing to hold (src/spirit.js): the arms hang and swing.
+    d.bareK = RH.vapor && p.alive ? RH.vapor.empty(p) : 0;
     d.danceT = d.danceK > 0 ? Math.max(0, (p.danceLen || 0) - p.dance) : 0;
     d.danceM = p.danceMove | 0;
     stanceShape(d, p);
@@ -898,6 +900,18 @@
       const tl = place(T[4], chest, FC, DP.wl[0], DP.wl[1], DP.wl[2]);
       for (let i = 0; i < 3; i++) { wR[i] += (tr[i] - wR[i]) * dk; wL[i] += (tl[i] - wL[i]) * dk; }
     }
+    // Empty hands: they hang a little ahead of the hips, and running they pump, each against the leg on its side.
+    const bh = (d.bareK || 0) * (1 - dk) * (1 - fl) * (1 - bk) * (1 - pf) * (1 - sw);
+    if (bh > 0) {
+      const L0 = R.upperArm + R.foreArm, sg = gm * slowK * fwdK * Math.cos(two * (d.phase + 0.04)), rn = gm * run, jp = d.air || 0;
+      for (let si = 0; si < 2; si++) {
+        const side = si ? 1 : -1, w = si ? wR : wL, s0 = si ? shR : shL, g = sg * side, f = Math.max(0, g), b = Math.max(0, -g);
+        const x = 2.6 + 2 * cr + rn * (2.5 + 7.5 * f - 8.5 * b) + (1 - rn) * 4.5 * g + 3 * jp + 0.25 * breathe;
+        const y = side * (1.8 - rn * (1.5 + 2.6 * f) + 5 * jp + 1.5 * cr);
+        const z = -L0 * (0.94 - 0.1 * cr - rn * (0.24 + 0.24 * f - 0.05 * b) - 0.28 * jp);
+        w[0] += (s0[0] + x - w[0]) * bh; w[1] += (s0[1] + y - w[1]) * bh; w[2] += (s0[2] + z - w[2]) * bh;
+      }
+    }
     // Swimming with the gun held clear of the water, the free arm does the work: ahead it is a crawl stroke
     // (strokeAt), astern the same turned round to push the water forwards, sideways the hand sweeps under from
     // the leading side. On the spot it sculls to and fro just under the surface, drifts up while sinking, and
@@ -962,7 +976,7 @@
     ik(out.elbowR, wR, shR, wR, R.upperArm, R.foreArm, pr);
     ik(out.elbowL, wL, shL, wL, R.upperArm, R.foreArm, pl);
     // Free hands: knuckles run on down the forearm, palms in and a little down.
-    if (dk > 0.5) {
+    if (dk > 0.5 || bh > 0.5) {
       for (let si = 0; si < 2; si++) {
         const side = si ? 1 : -1, el = si ? out.elbowR : out.elbowL, w = si ? wR : wL;
         const v = norm(T[5], sub(T[5], w, el));

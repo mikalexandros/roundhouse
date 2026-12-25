@@ -67,7 +67,7 @@
   P.summonPet = function (p) {
     const pets = this.pets || (this.pets = []);
     const old = pets.find((d) => d.owner === p.id);
-    if (old) { old.t = LIFE; old.leaps = 0; this.emit('smile', { x: old.x, y: old.y, z: old.z, id: p.id, pet: old.id, again: true }); return old; }
+    if (old && !(old.vapT > 0)) { old.t = LIFE; old.leaps = 0; this.emit('smile', { x: old.x, y: old.y, z: old.z, id: p.id, pet: old.id, again: true }); return old; }
     const a = p.aim + Math.PI * 0.75;
     const d = { id: (this.nextPetId = (this.nextPetId || 0) + 1), owner: p.id, x: p.x + Math.cos(a) * 50, y: p.y + Math.sin(a) * 50, z: Math.max(p.z, this.petAfloat()), vx: 0, vy: 0, vz: 0, yaw: p.aim, state: 0, t: LIFE, target: -1, cd: 0.8, lungeT: 0, bit: false, run: 0 };
     const q = { x: d.x, y: d.y, z: d.z, veh: -1 };
@@ -85,6 +85,14 @@
       const d = pets[i], owner = this.players[d.owner];
       d.t -= dt;
       if (d.t <= 0) { pets.splice(i, 1); this.emit('smilegone', { x: d.x, y: d.y, z: d.z, id: d.owner, pet: d.id }); continue; }
+      // Turning to cloud (src/spirit.js): it stands and wonders where its feet went, and then there is no dog.
+      if (d.vapT > 0) {
+        d.vapT -= dt; d.t = Math.max(d.t, 1); d.target = -1; d.state = 0;
+        const k = Math.exp(-dt * 7); d.vx *= k; d.vy *= k;
+        this.petMove(d, dt);
+        if (d.vapT <= 0) { pets.splice(i, 1); this.emit('vapdog', { x: d.x, y: d.y, z: d.z, id: d.owner, pet: d.id }); }
+        continue;
+      }
       d.cd = Math.max(0, d.cd - dt);
       if (d.state === 2) { this.petLeap(d, dt); continue; }
       // Keep the victim while it stays in reach and in sight; else the nearest one in sight.
@@ -243,14 +251,14 @@
   // ---- on the wire ----
   const r2 = (v) => Math.round(v * 100) / 100;
   P.petPack = function () {
-    return (this.pets || []).map((d) => [d.id, d.owner, r2(d.x), r2(d.y), r2(d.z), r2(d.vx), r2(d.vy), r2(d.vz), r2(d.yaw), d.state, r2(d.t), d.target, r2(d.lungeT), r2(d.run)]);
+    return (this.pets || []).map((d) => [d.id, d.owner, r2(d.x), r2(d.y), r2(d.z), r2(d.vx), r2(d.vy), r2(d.vz), r2(d.yaw), d.state, r2(d.t), d.target, r2(d.lungeT), r2(d.run), r2(d.vapT || 0)]);
   };
   // A dog keeps its object from one snapshot to the next; between them src/networld.js moves it (t0: its clock as reported).
   P.petUnpack = function (a) {
     const old = this.pets || [];
     this.pets = a.map((o) => {
       const d = old.find((q) => q.id === o[0]) || { id: o[0] };
-      d.owner = o[1]; d.x = o[2]; d.y = o[3]; d.z = o[4]; d.vx = o[5]; d.vy = o[6]; d.vz = o[7]; d.yaw = o[8]; d.state = o[9]; d.t = d.t0 = o[10]; d.target = o[11]; d.lungeT = o[12]; d.run = o[13];
+      d.owner = o[1]; d.x = o[2]; d.y = o[3]; d.z = o[4]; d.vx = o[5]; d.vy = o[6]; d.vz = o[7]; d.yaw = o[8]; d.state = o[9]; d.t = d.t0 = o[10]; d.target = o[11]; d.lungeT = o[12]; d.run = o[13]; d.vapT = d.vap0 = o[14] || 0;
       return d;
     });
   };

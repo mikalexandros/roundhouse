@@ -61,6 +61,10 @@
 .pane .slots div i u { display: block; height: 100%; background: currentColor; }
 .pane .slots div.on { color: #f6f0da; border-color: var(--team); opacity: 1; transform: translateY(-4px) scale(1); }
 .pane .slots div.on b { color: var(--team); }
+.pane .slots div.vap { animation: slotvap 2.1s ease-in both; }
+.pane .slots div.none { color: #cfd9e8; --rar: #cfe0f4; background: linear-gradient(90deg, rgba(226,236,250,.24), rgba(226,236,250,.08)); transition: background .4s; }
+.pane .slots div.none i { opacity: 0; }
+@keyframes slotvap { 0% { filter: none; } 35% { filter: blur(.6px) brightness(1.5); text-shadow: 0 0 6px #fff; } 70% { filter: blur(3px) brightness(2.2); text-shadow: 0 -5px 10px #fff, 6px -9px 14px #dfeaff; letter-spacing: .16em; opacity: .8; } 100% { filter: blur(8px) brightness(2.6); text-shadow: 0 -12px 16px #fff, -8px -16px 20px #dfeaff; letter-spacing: .28em; opacity: .15; } }
 .pane .slots div.flash { animation: slotflash .35s ease-out; }
 @keyframes slotflash { 0% { background-color: rgba(255,240,200,.5); } 100% { background-color: transparent; } }
 .pane .chip { display: none; }
@@ -589,7 +593,9 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
         const wait = me.blastCool > 0 ? Math.ceil(me.blastCool) + 's' : 'Ready';
         // The long wait between shots of the Yaraskyeet and the Beerput shows as a countdown.
         const yeetWait = (type === 'yeet' || type === 'drek') && me.cool > 0.05 ? Math.ceil(me.cool) + 's' : '';
-        text(pane.count, power ? wait : yeetWait || (me.weapon ? me.weapon.mag : me.pistolMag));
+        // Nothing in hand, not even the sidearm (src/spirit.js).
+        const none = me.alive && !me.weapon && me.bare > 0;
+        text(pane.count, none ? '' : power ? wait : yeetWait || (me.weapon ? me.weapon.mag : me.pistolMag));
         // Blinded: white that holds, then fades over the last second and a half.
         css(pane.blind, 'opacity', me.alive && me.blind > 0 ? Math.min(1, me.blind / 1.5).toFixed(3) : 0);
         css(pane.stun, 'opacity', me.alive && me.stun > 0 ? Math.min(1, me.stun / 0.2).toFixed(2) : 0);
@@ -628,13 +634,16 @@ const what = { smile: 'at heel 40s', boots: 'jump again in the air', jetpack: 'h
           pane.cross.style.opacity = 0;
         } else if (pane.wasBoned) { pane.xray.style.opacity = 0; pane.boneTag.style.opacity = 0; if (!dancing) pane.cross.style.opacity = ''; }
         pane.wasBoned = boned;
-        text(pane.gun, w.name);
-        text(pane.reserve, power || (me.weapon && !w.mag) ? '' : me.weapon ? '/ ' + (me.weapon.ammo - me.weapon.mag) : '/ ∞');
+        text(pane.gun, none ? 'Empty hands' : w.name);
+        text(pane.reserve, none ? `Sidearm ${Math.ceil(me.bare)}s` : power || (me.weapon && !w.mag) ? '' : me.weapon ? '/ ' + (me.weapon.ammo - me.weapon.mag) : '/ ∞');
         // Slots: name, a fill bar (ammo, or the Knol's recharge) and which one is up.
         pane.slotEls.forEach((s, i) => {
           const wp = me.slots && me.slots[i];
           const t = wp ? wp.type : 'pistol';
-          const name = t === 'knol' ? 'Knol' : RH.WEAPONS[t].name;
+          const nil = !wp && me.alive && me.bare > 0, vap = me.alive && me.vapT > 0;
+          if (s.nil !== nil) { s.nil = nil; s.d.classList.toggle('none', nil); }
+          if (s.vap !== vap) { s.vap = vap; s.d.classList.toggle('vap', vap); }
+          const name = nil ? 'Empty' : t === 'knol' ? 'Knol' : RH.WEAPONS[t].name;
           text(s.name, name);
           const full = t === 'knol' ? 1 - me.blastCool / me.blastTotal : wp ? wp.ammo / RH.WEAPONS[t].ammo : 1;
           css(s.fill, 'width', (RH.clamp(full, 0, 1) * 100).toFixed(0) + '%');

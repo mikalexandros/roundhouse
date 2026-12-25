@@ -1548,6 +1548,12 @@
       const onLadder = p.alive && p.ladder >= 0;
       eye.climbK = follow(eye.climbK || 0, onLadder ? 1 : 0, onLadder ? 11 : 7, dt);
       if (eye.climbK > 0.001) low = Math.max(low, Math.min(1, eye.climbK * 1.25));
+      // Everything has turned to cloud (src/spirit.js): the hands come away with nothing in them (src/vaporview.js).
+      const none = RH.vapor && p.alive ? RH.vapor.empty(p) : 0;
+      eye.bareK = follow(eye.bareK || 0, none > 0.3 ? 1 : 0, none > 0.3 ? 9 : 12, dt);
+      if (eye.bareK > 0.002) low = Math.max(low, Math.min(1, eye.bareK * 1.2));
+      const shown = !(RH.vapor && p.alive && RH.vapor.gone(p));
+      if (gun.gun.visible !== shown) gun.gun.visible = shown;
       // Once it has dropped out of sight on a ladder it is put away, hands and all.
       eye.rig.visible = eye.climbK < 0.8;
       this.climbHands(eye, p, dt);
@@ -1588,6 +1594,7 @@
       gun.main.position.set(an[9], an[10], an[11]);
       this.swimHand(eye, gun, sPh, a);
       if (RH.tpHand) RH.tpHand(this, eye, p, dt);
+      if (RH.vaporHand) RH.vaporHand(this, eye, p, dt);
       if (gun.tick) {
         const wp = p.weapon && p.weapon.type === vt ? p.weapon : null;
         const st = eye.tickState || (eye.tickState = {});
@@ -1967,6 +1974,8 @@
       // The spirit over Cloudhouse (src/spiritview.js).
       if (RH.spiritView) RH.spiritView(this, game, dt);
       if (this.jetView) this.jetView.update(game, this.fighters, this.time, dt);
+      // What people carry turning to cloud (src/vaporview.js).
+      if (RH.vaporView) RH.vaporView(this, game, dt, ids);
       this.drawHitboxes(game);
       this.syncPickups(game, dt);
 
