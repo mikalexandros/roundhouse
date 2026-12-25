@@ -7399,8 +7399,8 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
     // Heat runs from 0 to 1. shot: what a round adds; cool: what a second off the trigger takes away, after wait; soak: how
     // much of it creeps into the steel per round, and dry: how much of that a second gives back. The more has crept in, the
     // faster it heats, the slower it cools and the longer it stays shut when it overheats: lock[0], and up to lock[1] more.
-    mgx: { hp: 560, len: 92, wid: 92, top: 58, reach: 135, speed: 780, climb: 460, accel: 1500, turn: 4.6, swing: 10, gunMin: -1.15, gunMax: 1.15, r: 44, tall: 104, floor: 18, rim: 58, hover: 26, ceiling: 2400,
-      gunRate: 0.07, spool: 0.28, shot: 1 / 64, cool: 0.42, wait: 0.3, soak: 1 / 170, dry: 0.045, lock: [1.8, 3.6], circles: [[0, 0, 44]], makes: 3 },
+    mgx: { hp: 560, len: 124, wid: 104, top: 58, reach: 135, speed: 780, climb: 460, accel: 1500, turn: 4.6, swing: 10, gunMin: -1.15, gunMax: 1.15, r: 52, tall: 104, floor: 18, rim: 58, hover: 26, ceiling: 2400,
+      gunRate: 0.07, spool: 0.28, shot: 1 / 64, cool: 0.42, wait: 0.3, soak: 1 / 170, dry: 0.045, lock: [1.8, 3.6], circles: [[0, 0, 52]], makes: 3 },
   };
   // The Red Comet: the one hot-rodded jet each side keeps in its own hangar (livery 'comet' in the layout).
   // The same machine to everything else (kind 'jet'), with more push, less drag, a quicker roll and thinner skin.
@@ -8913,10 +8913,10 @@ globalThis.RH.NIMBUS_PUFFS = 'data:image/webp;base64,UklGRgJLAABXRUJQVlA4WAoAAAA
       } else if (v.kind === 'drone') {
         t = RH.segCapsule(x1, y1, z1, dx, dy, dz, v.x, v.y, v.z, v.x, v.y, v.z, 22 + pad);
       } else if (v.kind === 'mgx') {
-        // The bowl as an eight-sided drum from the skids to the rim: two boxes across each other.
+        // The belly as an eight-sided drum, longer than it is wide, and the narrower collar under the rim.
         const c = Math.cos(v.yaw), s = Math.sin(v.yaw), a = ox * c + oy * s, b = -ox * s + oy * c, e = dx * c + dy * s, f = -dx * s + dy * c;
-        const t1 = segBox(a, b, oz, e, f, dz, 0, 0, 31, 44 + pad, 24 + pad, 27 + pad), t2 = segBox(a, b, oz, e, f, dz, 0, 0, 31, 24 + pad, 44 + pad, 27 + pad), t3 = segBox(a, b, oz, e, f, dz, 0, 0, 31, 35 + pad, 35 + pad, 26 + pad);
-        for (const q of [t1, t2, t3]) if (q >= 0 && (t < 0 || q < t)) t = q;
+        const t1 = segBox(a, b, oz, e, f, dz, -1, 0, 28, 62 + pad, 26 + pad, 19 + pad), t2 = segBox(a, b, oz, e, f, dz, 0, 0, 28, 30 + pad, 50 + pad, 19 + pad), t3 = segBox(a, b, oz, e, f, dz, 0, 0, 28, 48 + pad, 40 + pad, 20 + pad), t4 = segBox(a, b, oz, e, f, dz, 0, 0, 49, 38 + pad, 36 + pad, 9 + pad);
+        for (const q of [t1, t2, t3, t4]) if (q >= 0 && (t < 0 || q < t)) t = q;
       } else {
         const c = Math.cos(v.yaw), s = Math.sin(v.yaw);
         const lo = [ox * c + oy * s, -ox * s + oy * c, oz], ld = [dx * c + dy * s, -dx * s + dy * c, dz];
@@ -45929,7 +45929,7 @@ void main() { gl_FragColor = vec4(color * alpha, 1.0); }`;
   });
   function steels(kit) {
     const L = lib(kit), T = (key, n, f) => L.tex('mgx-' + key, n, n, f), own = RH.tune.env(kit.THREE, 'chrome', studio);
-    return {
+    const S = {
       L,
       steel: L.std('mgx steel', { map: T('steel', 256, ground('#b4b8bb', 1)), roughness: 0.32, metalness: 0.9, envMap: own, envMapIntensity: 0.8 }, false, 0.9),
       plate: L.std('mgx plate', { map: T('plate', 256, ground('#8b8f93', 0.8)), roughness: 0.4, metalness: 0.85, envMap: own, envMapIntensity: 0.75 }, true, 0.7),
@@ -45945,6 +45945,9 @@ void main() { gl_FragColor = vec4(color * alpha, 1.0); }`;
       floor: L.std('mgx floor', { map: T('tread', 256, deck), roughness: 0.6, metalness: 0.5 }, true, 0.42),
       hole: L.flat(0x070708, 1, 0), glassRed: L.lens(0x5a0d08),
     };
+    // Ground smooth: no dents worked into it from the picture.
+    for (const k of ['steel', 'plate', 'dark', 'forge', 'edge']) S[k].bumpScale = 0.1;
+    return S;
   }
   // The barrels' own metal: it glows (each machine its own, see instance in src/vehmodels.js).
   const hotMetal = (L, key, o) => L.std('mgx hot ' + key, Object.assign({ roughness: 0.38, metalness: 0.85, emissive: 0xff3c08, emissiveIntensity: 0, envMapIntensity: 1 }, o), false, 0.5);
@@ -46068,9 +46071,9 @@ void main() { gl_FragColor = vec4(color * alpha, 1.0); }`;
   function skids(p, S, m) {
     const { THREE } = p.kit;
     for (const s of TWO) {
-      p.add(wire(THREE, [[-0.92, 0.036, s * 0.74], [-0.5, 0.032, s * 0.74], [0.5, 0.032, s * 0.74], [0.86, 0.045, s * 0.74], [1.05, 0.13, s * 0.735], [1.13, 0.25, s * 0.725]], 0.032, 44, 12), m);
-      for (const x of [-0.92, 1.13]) p.add(new THREE.SphereGeometry(0.032, 12, 8), m, x, x < 0 ? 0.036 : 0.25, s * (x < 0 ? 0.74 : 0.725));
-      for (const x of [-0.52, 0.5]) { p.add(wire(THREE, [[x, 0.035, s * 0.74], [x * 0.98, 0.2, s * 0.77], [x * 0.94, 0.4, s * 0.72], [x * 0.88, 0.56, s * 0.58]], 0.027, 20, 10), m); p.add(cylX(THREE, 0.043, 0.043, 0.11, 14), S.dark, x, 0.034, s * 0.74); }
+      p.add(wire(THREE, [[-1.2, 0.04, s * 0.96], [-0.6, 0.036, s * 0.96], [0.62, 0.036, s * 0.96], [1.06, 0.05, s * 0.96], [1.3, 0.14, s * 0.95], [1.4, 0.27, s * 0.94]], 0.037, 44, 12), m);
+      for (const x of [-1.2, 1.4]) p.add(new THREE.SphereGeometry(0.037, 12, 8), m, x, x < 0 ? 0.04 : 0.27, s * (x < 0 ? 0.96 : 0.94));
+      for (const x of [-0.68, 0.68]) { p.add(wire(THREE, [[x, 0.04, s * 0.96], [x * 0.98, 0.17, s * 0.985], [x * 0.94, 0.33, s * 0.9], [x * 0.88, 0.45, s * 0.7]], 0.034, 20, 12), m); p.add(cylX(THREE, 0.05, 0.05, 0.13, 14), S.dark, x, 0.038, s * 0.96); }
     }
   }
   // The carriage on the ring: a shoe on the race, two cheeks up to the pin. Ring frame: gun ahead (+x).
@@ -46124,7 +46127,8 @@ void main() { gl_FragColor = vec4(color * alpha, 1.0); }`;
   const collar = (THREE, surf, y) => { const g = sheet(THREE, (a, h) => lerp(surf(a, y), 0.87, clamp((h - y) / 0.02, 0, 1)), patch(-Math.PI, Math.PI, y, y + 0.02), { nu: 72, nv: 1 }); return g; };
 
   // ---------- 0: Anvil ----------
-  const ANVIL = [[0.44, 0.66, 0.66, 0.66], [0.6, 0.96, 0.88, 0.86], [0.8, 1.16, 1.06, 0.99], [1.0, 1.2, 1.14, 1.03], [1.22, 1.08, 1.1, 1.0], [1.42, 0.9, 0.9, 0.9]];
+  // Heavy in the belly and long in the tail; above that it slopes in, so that the gun can be tipped down over it.
+  const ANVIL = [[0.28, 0.86, 0.86, 0.84], [0.46, 1.27, 1.28, 1.1], [0.68, 1.49, 1.56, 1.25], [0.86, 1.5, 1.56, 1.27], [1.07, 1.32, 1.35, 1.17], [1.27, 1.1, 1.12, 1.04], [1.42, 0.95, 0.95, 0.95]];
   // The shark, as somebody with a tin of paint and an afternoon does it: black mouth, red tongue, white teeth, an eye.
   // Spread over the front from -1.3 to 1.3 and from 0.56 to 1.3.
   const shark = (team) => painted('mgx shark' + team, 2048, 582, (g, r, w, h) => {
@@ -46147,19 +46151,19 @@ void main() { gl_FragColor = vec4(color * alpha, 1.0); }`;
   function anvil(kit, S, team) {
     const { THREE } = kit, L = S.L, T = W.teamOf(team), paint = L.flat(W.hexNum(T.main), 0.5, 0.15), hull = new Part(kit), H = roundHull(ANVIL), I = new THREE.Matrix4(), piece = (m, map, o) => hull.addM(sheet(THREE, H, map, o), m, I);
     // Two strakes: the lower one goes under the upper one all round, with one line of rivets where they lap.
-    piece(S.steel, patch(-Math.PI, Math.PI, 0.44, 1.1), { nu: 96, nv: 16 }); piece(S.steel, patch(-Math.PI, Math.PI, 1.05, 1.42), { nu: 96, nv: 10, out: 0.014, thick: 0.016 }); hull.add(collar(THREE, H, 1.42), S.steel);
-    const rv = rivet(THREE, 0.0105); for (let i = 0; i < 84; i++) { const a = i / 84 * TAU; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) > 1.2) hull.addM(rv, S.steel, seat(THREE, H, a, 1.078, 0.014)); }
+    piece(S.steel, patch(-Math.PI, Math.PI, 0.28, 1.1), { nu: 96, nv: 20 }); piece(S.steel, patch(-Math.PI, Math.PI, 1.05, 1.42), { nu: 96, nv: 10, out: 0.014, thick: 0.016 }); hull.add(collar(THREE, H, 1.42), S.steel);
+    const rv = rivet(THREE, 0.0105); for (let i = 0; i < 104; i++) { const a = i / 104 * TAU; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) > 1.2) hull.addM(rv, S.steel, seat(THREE, H, a, 1.078, 0.014)); }
     // Butt joints in the lower strake: a fine dark line, a rivet line on one side of it.
-    for (const a of [1.42]) for (const s of TWO) { hull.add(wire(THREE, along(H, (t) => [s * a, lerp(0.5, 1.05, t)], 10, 0), 0.0032, 20, 5), S.hole); for (let k = 0; k < 9; k++) hull.addM(rv, S.steel, seat(THREE, H, s * (a + 0.035), 0.53 + k * 0.06, 0)); }
+    for (const a of [1.42]) for (const s of TWO) { hull.add(wire(THREE, along(H, (t) => [s * a, lerp(0.36, 1.05, t)], 12, 0), 0.0032, 20, 5), S.hole); for (let k = 0; k < 12; k++) hull.addM(rv, S.steel, seat(THREE, H, s * (a + 0.03), 0.38 + k * 0.057, 0)); }
     piece(L.decal('mgx shark' + team, shark(team), 0.55), patch(1.3, -1.3, 0.56, 1.3), { unit: true, out: 0.016, nu: 64, nv: 22 });
-    number(hull, S, H, 'a' + team, team ? 'EX-07' : 'EX-04', '#1c1b1a', 2.2, 0.93, 0.4, 0.16);
+    number(hull, S, H, 'a' + team, team ? 'EX-07' : 'EX-04', '#1c1b1a', 2.12, 0.84, 0.42, 0.2);
     tub(hull, S, { pad: S.hide, trim: S.dark, race: S.plate }); duct(hull, S, { duct: S.plate, band: paint }); skids(hull, S, S.dark);
     // Lamps, sunk in their rings.
     const eyes = TWO.map((s) => seat(THREE, H, s * 0.46, 1.14, 0.0)); for (const m of eyes) hull.addM(latheX(THREE, [[-0.02, 0.083], [0.04, 0.083], [0.05, 0.078], [0.05, 0.069], [0.02, 0.064]], 34), S.dark, m);
     // The engine sits in the tail under a pressed cowl: louvres in it, one fat pipe out of each side.
-    const cowl = (a, y) => H(a, y) + 0.13 * sstep(0.62, 0.36, Math.abs(Math.abs(a) - Math.PI) * 1) * sstep(0.62, 0.76, y) * sstep(1.27, 1.12, y); hull.addM(sheet(THREE, cowl, patch(Math.PI - 0.64, Math.PI + 0.64, 0.6, 1.29), { nu: 40, nv: 24, out: 0.016 }), S.steel, I);
-    for (let i = 0; i < 6; i++) { const y = 0.82 + i * 0.05; hull.addM(sheet(THREE, cowl, patch(Math.PI - 0.27, Math.PI + 0.27, y, y + 0.02), { nu: 14, nv: 1, out: 0.019 }), S.hole, I); hull.addM(sheet(THREE, cowl, patch(Math.PI - 0.28, Math.PI + 0.28, y + 0.018, y + 0.034), { nu: 14, nv: 1, out: 0.034, thick: 0.018 }), S.steel, I); }
-    for (const s of TWO) { hull.add(wire(THREE, [[-0.9, 0.8, s * 0.5], [-1.05, 0.79, s * 0.62], [-1.2, 0.84, s * 0.66], [-1.27, 0.98, s * 0.665], [-1.3, 1.2, s * 0.67]], 0.057, 30, 16), S.copper); hull.add(latheX(THREE, [[-0.04, 0.06], [0.0, 0.065], [0.06, 0.065], [0.06, 0.052], [-0.02, 0.05]], 22), S.dark, -1.302, 1.2, s * 0.67, 0, 0, Math.PI / 2 + 0.1); hull.add(new THREE.CircleGeometry(0.052, 18), S.hole, -1.304, 1.215, s * 0.67, -Math.PI / 2, 0, 0); }
+    const cowl = (a, y) => H(a, y) + 0.13 * sstep(0.62, 0.36, Math.abs(Math.abs(a) - Math.PI) * 1) * sstep(0.44, 0.6, y) * sstep(1.2, 0.98, y); hull.addM(sheet(THREE, cowl, patch(Math.PI - 0.64, Math.PI + 0.64, 0.42, 1.22), { nu: 40, nv: 24, out: 0.016 }), S.steel, I);
+    for (let i = 0; i < 6; i++) { const y = 0.64 + i * 0.052; hull.addM(sheet(THREE, cowl, patch(Math.PI - 0.27, Math.PI + 0.27, y, y + 0.02), { nu: 14, nv: 1, out: 0.019 }), S.hole, I); hull.addM(sheet(THREE, cowl, patch(Math.PI - 0.28, Math.PI + 0.28, y + 0.018, y + 0.034), { nu: 14, nv: 1, out: 0.034, thick: 0.018 }), S.steel, I); }
+    for (const s of TWO) { hull.add(wire(THREE, [[-1.05, 0.74, s * 0.66], [-1.42, 0.73, s * 0.82], [-1.58, 0.8, s * 0.86], [-1.65, 0.96, s * 0.865], [-1.68, 1.18, s * 0.87]], 0.07, 30, 16), S.copper); hull.add(latheX(THREE, [[-0.05, 0.073], [0.0, 0.08], [0.07, 0.08], [0.07, 0.065], [-0.02, 0.062]], 22), S.dark, -1.682, 1.18, s * 0.87, 0, 0, Math.PI / 2 + 0.1); hull.add(new THREE.CircleGeometry(0.065, 18), S.hole, -1.684, 1.2, s * 0.87, -Math.PI / 2, 0, 0); }
 
     // Six barrels in three plates, a motor behind them, a drum of rounds on the left.
     const hot = hotMetal(L, 'anvil', { color: 0x4a4e54 }), gun = new Part(kit), bar = new Part(kit);
@@ -46178,38 +46182,38 @@ void main() { gl_FragColor = vec4(color * alpha, 1.0); }`;
     for (let i = 0; i < 6; i++) { const a = i / 6 * TAU, y = Math.cos(a) * 0.05, z = Math.sin(a) * 0.05; bar.add(latheX(THREE, [[0.1, 0.0185], [0.55, 0.0175], [0.56, 0.015], [1.0, 0.0145]], 14), S.dark, 0, y, z); bar.add(latheX(THREE, [[1.0, 0.0145], [1.25, 0.0145], [1.255, 0.0185], [1.39, 0.0185], [1.4, 0.0155], [1.4, 0.0105], [1.36, 0.0095]], 16), hot, 0, y, z); bar.add(new THREE.CircleGeometry(0.0102, 12), S.hole, 1.368, y, z, 0, Math.PI / 2, 0); }
     for (const [x, t] of [[0.2, 0.03], [0.62, 0.02], [1.02, 0.02], [1.27, 0.026]]) { bar.add(latheX(THREE, [[x, 0.02], [x, 0.071], [x + 0.004, 0.076], [x + t - 0.004, 0.076], [x + t, 0.071], [x + t, 0.02]], 30), x > 1.2 ? hot : S.plate); for (let i = 0; i < 6; i++) { const a = (i + 0.5) / 6 * TAU; bar.add(nut(THREE, 0.0075, 0.008), S.steel, x + t, Math.cos(a) * 0.06, Math.sin(a) * 0.06); } }
     bar.add(cylX(THREE, 0.022, 0.022, 1.0, 14), S.dark, 0.66, 0, 0);
-    return { hull, gun, bar, hot, lamp: { mat: L.light(0xffe2a0), at: eyes.map((m) => [m.clone().multiply(new THREE.Matrix4().makeTranslation(0.022, 0, 0)), 0.066]), pupil: S.hole }, fan: { blade: S.plate, hub: S.dark, blades: 7 }, carr: { shoe: S.plate, cheek: S.plate, trim: S.dark }, exhaust: TWO.map((s) => [-1.31, 1.27, s * 0.67]), pods: { shell: S.steel, band: paint, blade: S.dark } };
+    return { hull, gun, bar, hot, lamp: { mat: L.light(0xffe2a0), at: eyes.map((m) => [m.clone().multiply(new THREE.Matrix4().makeTranslation(0.022, 0, 0)), 0.066]), pupil: S.hole }, fan: { blade: S.plate, hub: S.dark, blades: 7 }, carr: { shoe: S.plate, cheek: S.plate, trim: S.dark }, exhaust: TWO.map((s) => [-1.69, 1.27, s * 0.87]), pods: { shell: S.steel, band: paint, blade: S.dark } };
   }
 
   // ---------- 1: Black Forge ----------
-  const FOLDS = [0, 0.8, 1.66, 2.5, Math.PI], FORGE = [[0.44, 0.7, 0.7, 0.7, 0.7, 0.7], [0.7, 1.2, 1.04, 1.0, 1.0, 1.02], [0.96, 1.4, 1.15, 1.08, 1.1, 1.12], [1.2, 1.26, 1.1, 1.06, 1.1, 1.14], [1.42, 1.0, 0.99, 1.0, 0.99, 0.99]];
+  const FOLDS = [0, 0.8, 1.66, 2.5, Math.PI], FORGE = [[0.28, 0.98, 0.94, 0.92, 0.94, 0.98], [0.54, 1.46, 1.32, 1.24, 1.32, 1.42], [0.84, 1.68, 1.42, 1.3, 1.42, 1.56], [1.1, 1.36, 1.22, 1.17, 1.22, 1.3], [1.42, 0.99, 0.99, 1.0, 0.99, 0.99]];
   function blackForge(kit, S, team) {
     const { THREE } = kit, L = S.L, T = W.teamOf(team), paint = L.flat(W.hexNum(T.main), 0.5, 0.15), hull = new Part(kit), H = foldedHull(FORGE, FOLDS), I = new THREE.Matrix4(), ember = L.light(0xff7a22), Yk = FORGE.map((q) => q[0]);
     // Stands off by scale, so folds stay folds.
-    const put = (m, a0, a1, y0, y1, o) => { const k = 1 + ((o && o.out) || 0) / 1.12, Q = (a, y) => H(a, y) * k; for (const s of TWO) hull.addM(sheet(THREE, Q, patch(s * a0, s * a1, y0, y1), Object.assign({ flat: true, nu: 1, nv: 1 }, o, { out: 0 })), m, I); };
+    const put = (m, a0, a1, y0, y1, o) => { const k = 1 + ((o && o.out) || 0) / 1.35, Q = (a, y) => H(a, y) * k; for (const s of TWO) hull.addM(sheet(THREE, Q, patch(s * a0, s * a1, y0, y1), Object.assign({ flat: true, nu: 1, nv: 1 }, o, { out: 0 })), m, I); };
     for (let i = 0; i + 1 < FOLDS.length; i++) for (let j = 0; j + 1 < Yk.length; j++) put(S.forge, FOLDS[i], FOLDS[i + 1], Yk[j], Yk[j + 1]); hull.add(collar(THREE, H, 1.42), S.forge);
     // The visor. The brow above and the faceplate below stand off the hull; between them, deep in, it burns.
-    const e = 0.0005, up = (a) => 1.07 + 0.13 * a, lo = (a) => up(a) - 0.052 - 0.05 * a;
+    const e = 0.0005, up = (a) => 0.995 + 0.125 * a, lo = (a) => up(a) - 0.058 - 0.045 * a;
     put(ember, e, 0.72, (a) => lo(a) - 0.02, (a) => up(a) + 0.02, { out: 0.02, nu: 8 });
     // Brow: two folds, the lower edge ground bright. Nothing else on it.
-    put(S.forge, e, 0.8, up, 1.2, { out: 0.06, thick: 0.062, nu: 8 }); put(S.forge, e, 0.8, 1.2, 1.36, { out: 0.06, thick: 0.062, nu: 8 }); put(S.edge, e, 0.8, (a) => up(a), (a) => up(a) + 0.011, { out: 0.063, nu: 8 });
-    put(S.forge, e, 0.8, 0.96, lo, { out: 0.05, thick: 0.052, nu: 8 }); put(S.forge, e, 0.8, 0.58, 0.96, { out: 0.05, thick: 0.052, nu: 8, nv: 3 }); put(S.edge, e, 0.8, (a) => lo(a) - 0.011, lo, { out: 0.053, nu: 8 });
+    put(S.forge, e, 0.8, up, 1.1, { out: 0.06, thick: 0.062, nu: 8 }); put(S.forge, e, 0.8, 1.1, 1.35, { out: 0.06, thick: 0.062, nu: 8 }); put(S.edge, e, 0.8, (a) => up(a), (a) => up(a) + 0.011, { out: 0.063, nu: 8 });
+    put(S.forge, e, 0.8, 0.84, lo, { out: 0.05, thick: 0.052, nu: 8 }); put(S.forge, e, 0.8, 0.54, 0.84, { out: 0.05, thick: 0.052, nu: 8 }); put(S.forge, e, 0.8, 0.4, 0.54, { out: 0.05, thick: 0.052, nu: 8 }); put(S.edge, e, 0.8, (a) => lo(a) - 0.011, lo, { out: 0.053, nu: 8 });
     // Breaths: cuts in the faceplate, shorter towards the cheek.
-    for (let i = 0; i < 5; i++) { const a = 0.13 + i * 0.115; put(S.hole, a, a + 0.05, 0.7 + i * 0.012, 0.915 - i * 0.012, { out: 0.0525 }); }
+    for (let i = 0; i < 5; i++) { const a = 0.13 + i * 0.115; put(S.hole, a, a + 0.05, 0.575 + i * 0.012, 0.81 - i * 0.012, { out: 0.0525 }); }
     // The prow: one bright edge from brow to chin.
-    for (const [k, ys] of [[0.05, [0.585, 0.7, 0.96, 1.016]], [0.06, [1.07, 1.2, 1.36]]]) for (let i = 0; i + 1 < ys.length; i++) hull.rod(...[ys[i], ys[i + 1]].map((y) => [H(0, y) * (1 + k / 1.12) - 0.002, y, 0]), 0.0095, S.edge, 8);
+    for (const [k, ys] of [[0.05, [0.4, 0.54, 0.84, 0.936]], [0.06, [0.995, 1.1, 1.35]]]) for (let i = 0; i + 1 < ys.length; i++) hull.rod(...[ys[i], ys[i + 1]].map((y) => [H(0, y) * (1 + k / 1.35) - 0.002, y, 0]), 0.0095, S.edge, 8);
     // A long plate down each flank, the owner's colour across its end and the number in it.
-    put(S.forge, 0.9, 1.63, 0.64, 0.95, { out: 0.026, thick: 0.028, nu: 2, nv: 2 }); put(S.forge, 1.69, 2.42, 0.64, 0.95, { out: 0.026, thick: 0.028, nu: 2, nv: 2 }); put(paint, 2.2, 2.42, 0.71, 0.94, { out: 0.028 });
-    number(hull, S, (a, y) => H(a, y) + 0.028, 'f' + team, team ? '66' : '13', '#d8d3c6', 2.02, 0.8, 0.24, 0.15);
+    put(S.forge, 0.88, 1.63, 0.565, 0.825, { out: 0.034, thick: 0.036, nu: 6 }); put(S.forge, 1.69, 2.44, 0.565, 0.825, { out: 0.034, thick: 0.036, nu: 6 }); put(paint, 2.24, 2.44, 0.575, 0.815, { out: 0.042, nu: 4 });
+    number(hull, S, (a, y) => H(a, y) + 0.036, 'f' + team, team ? '66' : '13', '#d8d3c6', 2.04, 0.69, 0.24, 0.18);
     // Horns: smooth, short, swept back along the rim instead of standing out from it.
     for (const s of TWO) {
-      const cv = new THREE.CatmullRomCurve3([[0.5, 1.2, 0.76], [0.46, 1.29, 1.0], [0.22, 1.42, 1.2], [-0.12, 1.53, 1.24], [-0.42, 1.68, 1.18]].map(([x, y, z]) => new THREE.Vector3(x, y, z * s)), false, 'centripetal'), N = 26, fr = cv.computeFrenetFrames(N, false), R = [], tip = [];
-      for (let i = 0; i <= N; i++) { const t = i / N, q = cv.getPointAt(t), rr = 0.092 * Math.pow(1 - t, 0.7) + 0.001, ring = []; for (let k = 0; k < 14; k++) { const a = k / 14 * TAU, c = Math.cos(a) * rr, d = Math.sin(a) * rr; ring.push([q.x + fr.normals[i].x * c + fr.binormals[i].x * d, q.y + fr.normals[i].y * c + fr.binormals[i].y * d, q.z + fr.normals[i].z * c + fr.binormals[i].z * d]); } if (i <= 17) R.push(ring); if (i >= 17) tip.push(ring); }
+      const cv = new THREE.CatmullRomCurve3([[0.56, 1.06, 0.78], [0.52, 1.17, 1.08], [0.26, 1.31, 1.32], [-0.14, 1.44, 1.38], [-0.5, 1.62, 1.28]].map(([x, y, z]) => new THREE.Vector3(x, y, z * s)), false, 'centripetal'), N = 26, fr = cv.computeFrenetFrames(N, false), R = [], tip = [];
+      for (let i = 0; i <= N; i++) { const t = i / N, q = cv.getPointAt(t), rr = 0.118 * Math.pow(1 - t, 0.7) + 0.001, ring = []; for (let k = 0; k < 14; k++) { const a = k / 14 * TAU, c = Math.cos(a) * rr, d = Math.sin(a) * rr; ring.push([q.x + fr.normals[i].x * c + fr.binormals[i].x * d, q.y + fr.normals[i].y * c + fr.binormals[i].y * d, q.z + fr.normals[i].z * c + fr.binormals[i].z * d]); } if (i <= 17) R.push(ring); if (i >= 17) tip.push(ring); }
       hull.add(W.loft(THREE, R, { caps: 'start' }), S.forge); hull.add(W.loft(THREE, tip, { caps: 'end' }), S.edge);
     }
     tub(hull, S, { pad: S.black, trim: S.dark, race: S.forge, bolt: S.edge }); duct(hull, S, { duct: S.forge, band: paint }); skids(hull, S, S.forge);
     // The tail: three slots with the fire behind them.
-    put(S.forge, 2.54, Math.PI - e, 0.66, 1.19, { out: 0.07, thick: 0.072, nu: 2, nv: 4 }); for (let i = 0; i < 3; i++) put(ember, 2.66, Math.PI - e, 0.79 + i * 0.105, 0.822 + i * 0.105, { out: 0.0725 });
+    for (const [a, b] of [[0.42, 0.54], [0.54, 0.84], [0.84, 1.06]]) put(S.forge, 2.54, Math.PI - e, a, b, { out: 0.08, thick: 0.082, nu: 6 }); for (let i = 0; i < 3; i++) put(ember, 2.66, Math.PI - e, 0.585 + i * 0.085, 0.617 + i * 0.085, { out: 0.088, nu: 6 });
 
     // Two heavy barrels in slotted square jackets, side by side, breech like a safe.
     const hot = hotMetal(L, 'forge', { color: 0x3b3d45 }), gun = new Part(kit), P = [0.066, -0.066];
@@ -46225,35 +46229,35 @@ void main() { gl_FragColor = vec4(color * alpha, 1.0); }`;
     gun.add(box(THREE, 0.05, 0.05, 0.19), S.edge, 1.0, 0, 0); spade(gun, S, { arm: S.edge, grip: S.black, trigger: L.flat(0xb8401c, 0.5, 0.2) }); sights(gun, S, { web: S.edge, top: 0.11 }); gauge(gun, S, { trim: S.edge }, -0.3, 0.135, 0); gun.add(box(THREE, 0.04, 0.06, 0.05), S.forge, -0.285, 0.09, 0);
     // A box of rounds on each side, a chain over the top of each.
     for (const s of TWO) { gun.add(box(THREE, 0.25, 0.2, 0.14), S.forge, -0.05, -0.06, s * 0.285); gun.add(box(THREE, 0.262, 0.018, 0.152), S.edge, -0.05, 0.045, s * 0.285); gun.add(box(THREE, 0.262, 0.018, 0.152), S.edge, -0.05, -0.13, s * 0.285); gun.add(chipOut(THREE, [[-0.05, -0.035], [0.01, -0.035], [0.05, 0.035], [-0.01, 0.035]], 0.004), paint, -0.05, -0.045, s * 0.355, 0, s > 0 ? -Math.PI / 2 : Math.PI / 2, 0); for (let i = 0; i < 6; i++) { const a = Math.PI * (i / 5), y = Math.sin(a) * 0.055 + 0.055, z = s * (0.205 + Math.cos(a) * 0.075); gun.add(cylX(THREE, 0.014, 0.014, 0.085, 10), S.brass, -0.02, y, z); gun.add(cylX(THREE, 0.011, 0.002, 0.034, 10), S.dark, 0.04, y, z); } }
-    return { hull, gun, bar: null, hot, twin: P, lamp: { mat: ember, at: [], pupil: null }, fan: { blade: S.edge, hub: S.forge, blades: 5 }, carr: { shoe: S.forge, cheek: S.forge, trim: S.edge }, exhaust: [-0.2, 0.2].map((z) => [-1.24, 1.1, z]), pods: { shell: S.forge, band: paint, blade: S.edge, sides: 8 }, embers: [ember] };
+    return { hull, gun, bar: null, hot, twin: P, lamp: { mat: ember, at: [], pupil: null }, fan: { blade: S.edge, hub: S.forge, blades: 5 }, carr: { shoe: S.forge, cheek: S.forge, trim: S.edge }, exhaust: [-0.2, 0.2].map((z) => [-1.5, 1.0, z]), pods: { shell: S.forge, band: paint, blade: S.edge, sides: 8 }, embers: [ember] };
   }
 
   // ---------- 2: Chrome Maw ----------
-  const MAW = [[0.44, 0.66, 0.66, 0.66], [0.56, 0.98, 0.86, 0.84], [0.74, 1.24, 1.08, 0.98], [0.92, 1.34, 1.18, 1.03], [1.1, 1.22, 1.16, 1.01], [1.28, 1.02, 1.02, 0.95], [1.42, 0.9, 0.9, 0.9]];
+  const MAW = [[0.28, 0.86, 0.86, 0.84], [0.46, 1.32, 1.28, 1.1], [0.68, 1.6, 1.58, 1.24], [0.85, 1.6, 1.56, 1.25], [1.07, 1.35, 1.35, 1.15], [1.27, 1.1, 1.12, 1.03], [1.42, 0.95, 0.95, 0.95]];
   function chromeMaw(kit, S, team) {
-    const { THREE } = kit, L = S.L, T = W.teamOf(team), paint = L.std('mgx candy' + team, { color: W.hexNum(T.main), roughness: 0.22, metalness: 0.35, envMap: S.chrome.envMap, envMapIntensity: 0.8 }, false), hull = new Part(kit), jaw = new Part(kit), H = roundHull(MAW), I = new THREE.Matrix4(), J = [0.4, 0.86];
+    const { THREE } = kit, L = S.L, T = W.teamOf(team), paint = L.std('mgx candy' + team, { color: W.hexNum(T.main), roughness: 0.22, metalness: 0.35, envMap: S.chrome.envMap, envMapIntensity: 0.8 }, false), hull = new Part(kit), jaw = new Part(kit), H = roundHull(MAW), I = new THREE.Matrix4(), J = [0.5, 0.8];
     const gum = L.flat(0x7c1814, 0.45, 0.05), dark = L.std('mgx throat', { color: 0x1a0606, roughness: 0.9, metalness: 0, side: THREE.DoubleSide }, false), ivory = L.flat(0xeee7d6, 0.35, 0.05), put = (p, m, map, o) => p.addM(sheet(THREE, H, map, o), m, p === jaw ? new THREE.Matrix4().makeTranslation(-J[0], -J[1], 0) : I);
     // One shape, cut along a grin: everything under the line and forward of the cheeks swings down.
-    const A = 1.02, line = (a) => 0.79 + 0.15 * Math.pow(Math.abs(a) / A, 2.2), chin = 0.53;
-    put(hull, S.chrome, patch(A, TAU - A, 0.44, 1.42), { nu: 84, nv: 30 }); put(hull, S.chrome, patch(-A, A, line, 1.42), { nu: 48, nv: 20, thick: 0.03 }); put(hull, S.chrome, patch(-A, A, 0.44, chin), { nu: 48, nv: 3 }); hull.add(collar(THREE, H, 1.42), S.chrome);
+    const A = 1.02, line = (a) => 0.71 + 0.17 * Math.pow(Math.abs(a) / A, 2.2), chin = 0.4;
+    put(hull, S.chrome, patch(A, TAU - A, 0.28, 1.42), { nu: 84, nv: 30 }); put(hull, S.chrome, patch(-A, A, line, 1.42), { nu: 48, nv: 20, thick: 0.03 }); put(hull, S.chrome, patch(-A, A, 0.28, chin), { nu: 48, nv: 3 }); hull.add(collar(THREE, H, 1.42), S.chrome);
     put(jaw, S.chrome, patch(-A + 0.006, A - 0.006, chin + 0.004, (a) => line(a) - 0.007), { nu: 48, nv: 12, thick: 0.03 });
     // Behind it: throat, gums, two even rows of teeth that pass each other when it shuts.
-    hull.addM(sheet(THREE, (a, y) => H(a, y) * 0.84, patch(-A, A, 0.48, 1.0), { nu: 30, nv: 4 }), dark, I); put(jaw, dark, patch(-A + 0.01, A - 0.01, chin + 0.01, (a) => line(a) - 0.012), { nu: 40, nv: 6, out: -0.026 });
+    hull.addM(sheet(THREE, (a, y) => H(a, y) * 0.84, patch(-A, A, 0.36, 0.95), { nu: 30, nv: 4 }), dark, I); put(jaw, dark, patch(-A + 0.01, A - 0.01, chin + 0.01, (a) => line(a) - 0.012), { nu: 40, nv: 6, out: -0.026 });
     hull.addM(sheet(THREE, H, patch(-A + 0.05, A - 0.05, (a) => line(a) - 0.012, (a) => line(a) + 0.05), { nu: 40, nv: 2, out: -0.045 }), gum, I); put(jaw, gum, patch(-A + 0.05, A - 0.05, (a) => line(a) - 0.09, (a) => line(a) - 0.02), { nu: 40, nv: 2, out: -0.05 });
     const tooth = (h, w) => { const g = new THREE.ConeGeometry(w, h, 16, 3); g.scale(0.55, 1, 1); return g; };
-    for (let i = 0; i < 15; i++) { const a = (i - 7) / 7 * (A - 0.13), h = 0.115 - 0.035 * Math.abs(i - 7) / 7, q = spot(H, a, line(a) - h / 2 + 0.012, -0.045).p; hull.add(tooth(h, 0.043), ivory, ...q, Math.PI, a, 0); }
-    for (let i = 0; i < 14; i++) { const a = (i - 6.5) / 6.5 * (A - 0.2), h = 0.1 - 0.03 * Math.abs(i - 6.5) / 6.5, q = spot(H, a, line(a) + h / 2 - 0.03, -0.085).p; jaw.add(tooth(h, 0.04), ivory, q[0] - J[0], q[1] - J[1], q[2], 0, -a, 0); }
+    for (let i = 0; i < 15; i++) { const a = (i - 7) / 7 * (A - 0.13), h = 0.135 - 0.04 * Math.abs(i - 7) / 7, q = spot(H, a, line(a) - h / 2 + 0.012, -0.045).p; hull.add(tooth(h, 0.053), ivory, ...q, Math.PI, a, 0); }
+    for (let i = 0; i < 14; i++) { const a = (i - 6.5) / 6.5 * (A - 0.2), h = 0.12 - 0.035 * Math.abs(i - 6.5) / 6.5, q = spot(H, a, line(a) + h / 2 - 0.03, -0.085).p; jaw.add(tooth(h, 0.05), ivory, q[0] - J[0], q[1] - J[1], q[2], 0, -a, 0); }
     // The one ornament: a spear of paint from the corner of the mouth to the tail, a thin bright line round it.
-    const E = Math.PI - 0.22, mid = (a) => 0.965 + 0.05 * (a - A), wide = (a) => 0.088 * Math.sqrt(clamp((a - A - 0.05) / 0.35, 0, 1)) * (1 - sstep(1.5, E, a)) ;
+    const E = Math.PI - 0.22, mid = (a) => 0.9 + 0.03 * (a - A), wide = (a) => 0.088 * Math.sqrt(clamp((a - A - 0.05) / 0.35, 0, 1)) * (1 - sstep(1.5, E, a)) ;
     for (const s of TWO) { put(hull, paint, (u, v) => { const a = lerp(A + 0.06, E, u); return [s * a, mid(a) + (v * 2 - 1) * wide(a)]; }, { nu: 60, nv: 3, out: 0.0035 }); for (const e of TWO) hull.add(wire(THREE, along(H, (t) => { const a = lerp(A + 0.06, E, t); return [s * a, mid(a) + e * wide(a)]; }, 40, 0.004), 0.0062, 90, 7), S.chrome); }
     tub(hull, S, { pad: S.hide, trim: S.satin, race: S.satin, bolt: S.satin }); duct(hull, S, { duct: S.satin, band: paint }); skids(hull, S, S.satin);
     // Lamps for eyes, faired into the body, half shut.
-    const eyes = TWO.map((s) => seat(THREE, H, s * 0.5, 1.13, -0.02));
+    const eyes = TWO.map((s) => seat(THREE, H, s * 0.47, 1.06, -0.02));
     TWO.forEach((s, i) => { hull.addM(latheX(THREE, [[-0.03, 0.128], [0.03, 0.118], [0.056, 0.104], [0.06, 0.096], [0.05, 0.09], [0.02, 0.088]], 40), S.chrome, eyes[i]); const lid = new THREE.SphereGeometry(0.104, 32, 14, 0, TAU, 0, Math.PI / 2); lid.scale(0.72, 1, 1); hull.addM(lid, S.chrome, eyes[i].clone().multiply(new THREE.Matrix4().makeTranslation(0.022, 0.026, 0)).multiply(new THREE.Matrix4().makeRotationX(s * 0.36))); });
     // A single tail fin with the lamp let into its edge, and a pair of pipes under it.
-    const prof = new THREE.Shape(); prof.moveTo(-0.72, 1.12); prof.bezierCurveTo(-0.95, 1.3, -1.12, 1.42, -1.42, 1.5); prof.bezierCurveTo(-1.44, 1.3, -1.36, 1.05, -1.12, 0.8); prof.lineTo(-0.8, 0.8); prof.closePath();
-    const fin = new THREE.ExtrudeGeometry(prof, { depth: 0.012, bevelEnabled: true, bevelThickness: 0.022, bevelSize: 0.022, bevelSegments: 4, curveSegments: 18 }); fin.translate(0, 0, -0.006); hull.add(fin, paint); hull.add(wire(THREE, [[-1.43, 1.42, 0], [-1.435, 1.32, 0], [-1.415, 1.2, 0]], 0.017, 14, 10), L.light(0xff3a24));
-    for (const s of TWO) { hull.add(latheX(THREE, [[0, 0.055], [0.3, 0.055], [0.36, 0.07], [0.37, 0.066], [0.33, 0.05], [0.2, 0.046]], 28), S.chrome, -0.92, 0.72, s * 0.3, 0, Math.PI, 0); hull.add(new THREE.CircleGeometry(0.05, 20), S.hole, -1.2, 0.72, s * 0.3, 0, -Math.PI / 2, 0); }
+    const prof = new THREE.Shape(); prof.moveTo(-0.95, 1.16); prof.bezierCurveTo(-1.25, 1.22, -1.5, 1.34, -1.84, 1.5); prof.bezierCurveTo(-1.84, 1.25, -1.76, 0.95, -1.5, 0.66); prof.lineTo(-1.1, 0.7); prof.closePath();
+    const fin = new THREE.ExtrudeGeometry(prof, { depth: 0.012, bevelEnabled: true, bevelThickness: 0.022, bevelSize: 0.022, bevelSegments: 4, curveSegments: 18 }); fin.translate(0, 0, -0.006); hull.add(fin, paint); hull.add(wire(THREE, [[-1.855, 1.4, 0], [-1.845, 1.28, 0], [-1.81, 1.15, 0]], 0.017, 14, 10), L.light(0xff3a24));
+    for (const s of TWO) { hull.add(latheX(THREE, [[0, 0.055], [0.3, 0.055], [0.36, 0.07], [0.37, 0.066], [0.33, 0.05], [0.2, 0.046]], 28), S.chrome, -1.08, 0.5, s * 0.4, 0, Math.PI, 0, 1.25); hull.add(new THREE.CircleGeometry(0.062, 20), S.hole, -1.42, 0.5, s * 0.4, 0, -Math.PI / 2, 0); }
 
     // Four slim barrels in a square, each in a polished water jacket with brass rings; two flat pans of rounds.
     const hot = hotMetal(L, 'maw', { color: 0x9aa0a6, roughness: 0.2 }), gun = new Part(kit), Q = [[0.044, 0.05], [0.044, -0.05], [-0.044, 0.05], [-0.044, -0.05]];
@@ -46264,7 +46268,7 @@ void main() { gl_FragColor = vec4(color * alpha, 1.0); }`;
     for (const s of TWO) gun.add(wire(THREE, [[0.82, 0.05, s * 0.085], [0.78, 0.095, s * 0.115], [0.5, 0.115, s * 0.125], [0.2, 0.11, s * 0.13], [0.06, 0.07, s * 0.12]], 0.0105, 40, 8), S.satin);
     for (const s of TWO) { gun.add(cylZ(THREE, 0.125, 0.07, 36), S.chrome, -0.02, 0.035, s * 0.215); gun.add(new THREE.TorusGeometry(0.125, 0.011, 8, 36), S.satin, -0.02, 0.035, s * 0.252); gun.add(cylZ(THREE, 0.034, 0.1, 16), S.satin, -0.02, 0.035, s * 0.215); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; gun.add(cylZ(THREE, 0.0105, 0.012, 10), S.satin, -0.02 + Math.cos(a) * 0.087, 0.035 + Math.sin(a) * 0.087, s * 0.252); } gun.rod([-0.02, 0.02, s * 0.1], [-0.02, 0.03, s * 0.19], 0.03, S.satin, 14); }
     spade(gun, S, { arm: S.satin, grip: S.hide, trigger: paint }); sights(gun, S, { web: S.satin, top: 0.11 }); gauge(gun, S, { trim: S.satin }, -0.3, 0.14, 0); gun.add(box(THREE, 0.03, 0.07, 0.04), S.satin, -0.285, 0.095, 0);
-    return { hull, gun, bar: null, jaw, jawAt: J, hot, quad: Q, lamp: { mat: L.light(0xffe9a8), at: eyes.map((m) => [m.clone().multiply(new THREE.Matrix4().makeTranslation(0.026, 0, 0)), 0.088]), pupil: S.hole, slit: true }, fan: { blade: S.satin, hub: S.chrome, blades: 9 }, carr: { shoe: S.satin, cheek: S.satin, trim: S.dark }, exhaust: TWO.map((s) => [-1.3, 0.72, s * 0.3]), pods: { shell: S.chrome, band: paint, blade: S.satin } };
+    return { hull, gun, bar: null, jaw, jawAt: J, hot, quad: Q, lamp: { mat: L.light(0xffe9a8), at: eyes.map((m) => [m.clone().multiply(new THREE.Matrix4().makeTranslation(0.026, 0, 0)), 0.088]), pupil: S.hole, slit: true }, fan: { blade: S.satin, hub: S.chrome, blades: 9 }, carr: { shoe: S.satin, cheek: S.satin, trim: S.dark }, exhaust: TWO.map((s) => [-1.54, 0.5, s * 0.4]), pods: { shell: S.chrome, band: paint, blade: S.satin } };
   }
 
   // ---------- put together ----------
@@ -46289,7 +46293,7 @@ void main() { gl_FragColor = vec4(color * alpha, 1.0); }`;
     bake(D.hull, root, dust);
     const f = group(THREE, 'fan', 0, 0.3, 0); bake(fan(kit, S, D.fan), f, null); root.add(f);
     const blur = new THREE.Mesh(new THREE.CircleGeometry(0.58, 40), S.L.basic('mgx blur', { map: S.L.tex('vm-propdisc', 128, 128, W.paintPropDisc), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide })); blur.rotation.x = -Math.PI / 2; blur.position.y = 0.27; blur.name = 'blur'; root.add(blur);
-    for (const s of TWO) { const g = group(THREE, s > 0 ? 'podR' : 'podL', -0.12, 0.98, s * 1.27), h = group(THREE, s > 0 ? 'pfR' : 'pfL'); bake(pod(kit, S, D.pods, s), g, null); bake(podFan(kit, S, D.pods), h, null); g.add(h); root.add(g); }
+    for (const s of TWO) { const g = group(THREE, s > 0 ? 'podR' : 'podL', -0.15, 0.9, s * 1.53), h = group(THREE, s > 0 ? 'pfR' : 'pfL'); bake(pod(kit, S, D.pods, s), g, null); bake(podFan(kit, S, D.pods), h, null); g.add(h); root.add(g); }
     if (D.jaw) { const j = group(THREE, 'jaw', D.jawAt[0], D.jawAt[1], 0); bake(D.jaw, j, null, [D.jawAt[0], D.jawAt[1], 0]); root.add(j); }
     // Eyes: a glass that shines and something that looks about in it.
     D.lamp.at.forEach(([m, r], i) => {
@@ -46334,7 +46338,7 @@ void main() { gl_FragColor = vec4(color * alpha, 1.0); }`;
         // Steel that has had enough: dull red first, then orange, the more the deeper the heat sits.
         if (hot) { const h = Math.max(st.heat || 0, st.lock || 0), g = sstep(0.28, 1, h); hot.emissive.copy(RED).lerp(WHITE, sstep(0.75, 1, h) * 0.45); hot.emissiveIntensity = dead ? 0 : g * (0.95 + (st.soak || 0) * 0.5) * (0.93 + 0.07 * Math.sin(t * 23)); }
         for (const [m, c] of fire) m.color.copy(c).multiplyScalar(dead ? 0 : (0.62 + 0.75 * Math.max(st.heat || 0, st.lock || 0)) * (0.94 + 0.06 * Math.sin(t * 5.3)));
-        if (N.needle) N.needle.rotation.x = -(-0.75 + 1.5 * clamp(st.lock > 0 ? 1 : st.heat || 0, 0, 1)) * Math.PI + (st.lock > 0 ? Math.sin(t * 60) * 0.05 : 0);
+        if (N.needle) N.needle.rotation.x = (-0.75 + 1.5 * clamp(st.lock > 0 ? 1 : st.heat || 0, 0, 1)) * Math.PI + (st.lock > 0 ? Math.sin(t * 60) * 0.05 : 0);
         // It looks where the gun looks; with nobody in it, about.
         idle = st.look ? 0 : idle + dt; const wx = st.look ? clamp((st.tur || 0) * 0.8, -1, 1) : Math.sin(t * 0.7) * Math.sin(t * 0.31) * 0.8, wy = st.look ? clamp((st.gun || 0) * 1.6, -1, 1) : Math.sin(t * 0.43) * 0.35;
         px += (wx - px) * Math.min(1, dt * 12); py += (wy - py) * Math.min(1, dt * 12);

@@ -31,8 +31,8 @@
     // Heat runs from 0 to 1. shot: what a round adds; cool: what a second off the trigger takes away, after wait; soak: how
     // much of it creeps into the steel per round, and dry: how much of that a second gives back. The more has crept in, the
     // faster it heats, the slower it cools and the longer it stays shut when it overheats: lock[0], and up to lock[1] more.
-    mgx: { hp: 560, len: 92, wid: 92, top: 58, reach: 135, speed: 780, climb: 460, accel: 1500, turn: 4.6, swing: 10, gunMin: -1.15, gunMax: 1.15, r: 44, tall: 104, floor: 18, rim: 58, hover: 26, ceiling: 2400,
-      gunRate: 0.07, spool: 0.28, shot: 1 / 64, cool: 0.42, wait: 0.3, soak: 1 / 170, dry: 0.045, lock: [1.8, 3.6], circles: [[0, 0, 44]], makes: 3 },
+    mgx: { hp: 560, len: 124, wid: 104, top: 58, reach: 135, speed: 780, climb: 460, accel: 1500, turn: 4.6, swing: 10, gunMin: -1.15, gunMax: 1.15, r: 52, tall: 104, floor: 18, rim: 58, hover: 26, ceiling: 2400,
+      gunRate: 0.07, spool: 0.28, shot: 1 / 64, cool: 0.42, wait: 0.3, soak: 1 / 170, dry: 0.045, lock: [1.8, 3.6], circles: [[0, 0, 52]], makes: 3 },
   };
   // The Red Comet: the one hot-rodded jet each side keeps in its own hangar (livery 'comet' in the layout).
   // The same machine to everything else (kind 'jet'), with more push, less drag, a quicker roll and thinner skin.
@@ -1545,10 +1545,10 @@
       } else if (v.kind === 'drone') {
         t = RH.segCapsule(x1, y1, z1, dx, dy, dz, v.x, v.y, v.z, v.x, v.y, v.z, 22 + pad);
       } else if (v.kind === 'mgx') {
-        // The bowl as an eight-sided drum from the skids to the rim: two boxes across each other.
+        // The belly as an eight-sided drum, longer than it is wide, and the narrower collar under the rim.
         const c = Math.cos(v.yaw), s = Math.sin(v.yaw), a = ox * c + oy * s, b = -ox * s + oy * c, e = dx * c + dy * s, f = -dx * s + dy * c;
-        const t1 = segBox(a, b, oz, e, f, dz, 0, 0, 31, 44 + pad, 24 + pad, 27 + pad), t2 = segBox(a, b, oz, e, f, dz, 0, 0, 31, 24 + pad, 44 + pad, 27 + pad), t3 = segBox(a, b, oz, e, f, dz, 0, 0, 31, 35 + pad, 35 + pad, 26 + pad);
-        for (const q of [t1, t2, t3]) if (q >= 0 && (t < 0 || q < t)) t = q;
+        const t1 = segBox(a, b, oz, e, f, dz, -1, 0, 28, 62 + pad, 26 + pad, 19 + pad), t2 = segBox(a, b, oz, e, f, dz, 0, 0, 28, 30 + pad, 50 + pad, 19 + pad), t3 = segBox(a, b, oz, e, f, dz, 0, 0, 28, 48 + pad, 40 + pad, 20 + pad), t4 = segBox(a, b, oz, e, f, dz, 0, 0, 49, 38 + pad, 36 + pad, 9 + pad);
+        for (const q of [t1, t2, t3, t4]) if (q >= 0 && (t < 0 || q < t)) t = q;
       } else {
         const c = Math.cos(v.yaw), s = Math.sin(v.yaw);
         const lo = [ox * c + oy * s, -ox * s + oy * c, oz], ld = [dx * c + dy * s, -dx * s + dy * c, dz];
