@@ -17,7 +17,7 @@
   const QUIET = new Set(['soft', 'spring', 'step', 'rung', 'stance', 'jump', 'land', 'dash', 'reload', 'switch', 'dry', 'empty', 'pickup', 'charge', 'knolready', 'knolhit', 'clink', 'link', 'bleed', 'hop', 'creak', 'bonk', 'hit', 'death', 'kaahtick', 'kaahdrop', 'smilegrowl', 'splash', 'stroke', 'gulp', 'drowning', 'splish']);
   const LOUD = new Set(['looseland', 'looseoff', 'explosion', 'flashbang', 'slate', 'cartcrash', 'vent', 'break', 'screencrack', 'surgewarn', 'surge']);
   const HUGE = new Set(['ferryhorn', 'breach', 'ferryland', 'tidestage', 'gravstage', 'gravwarn', 'gravslam', 'gravlean', 'gravturn']);
-  const LOUDGUN = new Set(['launcher', 'drek', 'knol', 'rifle', 'shotgun', 'revolver']);
+  const LOUDGUN = new Set(['launcher', 'quad', 'drek', 'knol', 'rifle', 'shotgun', 'revolver']);
   function soundClass(ev) {
     if (!ev) return 'normal';
     if (ev.type === 'shot') return LOUDGUN.has(ev.weapon) ? 'loud' : 'normal';
@@ -441,6 +441,11 @@
         out(long * 0.14); this.hiss(0.18 * v, 0.12, 1100, 'bandpass', null, 2, long * 0.2); this.tone(0.14 * v, 0.09, 130, 70, 'sine', null, long * 0.62); into(long * 0.63);
         for (let i = 0; i < 6; i++) shell(long * 0.7 + i * 0.05);
         slide(long * 0.86);
+      } else if (weapon === 'quad') {
+        // Swung open, four bombs dropped home one after the other, shut with a clank.
+        out(long * 0.12); this.hiss(0.16 * v, 0.24, 900, 'bandpass', null, 1.5, long * 0.14);
+        for (let i = 0; i < 4; i++) { const t = long * (0.3 + i * 0.12); this.tone(0.13 * v, 0.07, 240 - i * 14, 96, 'sine', null, t); this.hiss(0.13 * v, 0.03, 1700 + i * 160, 'bandpass', null, 4, t + 0.01); }
+        slide(long * 0.84);
       } else if (weapon === 'launcher') {
         this.hiss(0.2 * v, 0.3, 900, 'bandpass', null, 1.5, long * 0.25); into(long * 0.62); slide(long * 0.85);
       } else {
@@ -463,6 +468,8 @@
       else if (weapon === 'ar') { this.hiss(0.4 * v, 0.09, 4000, 'lowpass'); this.tone(0.22 * v, 0.07, 260, 60, 'square'); this.hiss(0.15 * v, 0.012, 7600, 'highpass'); this.hiss(0.07 * v, 0.2, 1100, 'lowpass', null, 0, 0.05); }
       else if (weapon === 'shotgun') { this.hiss(0.72 * v, 0.26, 1500, 'lowpass'); this.tone(0.42 * v, 0.2, 140, 38, 'sawtooth'); this.hiss(0.2 * v, 0.02, 5000, 'highpass'); }
       else if (weapon === 'rifle') { this.hiss(0.62 * v, 0.2, 4400, 'lowpass'); this.tone(0.36 * v, 0.15, 210, 44, 'square'); this.hiss(0.22 * v, 0.015, 8000, 'highpass'); this.hiss(0.14 * v, 0.4, 900, 'lowpass', null, 0, 0.08); }
+      // Four hollow thumps so close together that they are one, and four little motors catching.
+      else if (weapon === 'quad') { for (let i = 0; i < 4; i++) { const t = i * 0.013; this.tone(0.17 * v, 0.17, 175 - i * 13, 52, 'square', null, t); this.hiss(0.16 * v, 0.06, 1500 + i * 420, 'bandpass', null, 1.6, t); } this.hiss(0.4 * v, 0.26, 850, 'lowpass'); this.hiss(0.14 * v, 0.55, 3100, 'bandpass', null, 0.8, 0.05); this.tone(0.24 * v, 0.24, 82, 36, 'sine'); }
       else if (weapon === 'launcher') { this.hiss(0.42 * v, 0.38, 700, 'lowpass'); this.tone(0.3 * v, 0.3, 110, 50, 'sawtooth'); this.hiss(0.16 * v, 0.5, 2400, 'bandpass', null, 0.7, 0.04); }
       else if (weapon === 'knol') { this.hiss(1 * v, 0.6, 900, 'lowpass'); this.tone(0.8 * v, 0.7, 170, 24, 'sawtooth'); this.tone(0.6 * v, 0.9, 70, 22, 'sine'); this.tone(0.3 * v, 0.4, 1800, 130, 'square'); this.hiss(0.3 * v, 0.5, 5000, 'highpass'); }
       else if (weapon === 'ray') { this.tone(0.42 * v, 0.4, 1700, 90, 'sawtooth'); this.tone(0.3 * v, 0.5, 760, 50, 'square'); this.hiss(0.26 * v, 0.28, 6000, 'highpass'); this.tone(0.2 * v, 0.3, 90, 40, 'sine'); }
@@ -586,7 +593,12 @@
           this.wet = 0.2;
           this.hiss(0.6 * v, 0.34, 1500, 'bandpass', pan, 0.8); this.tone(0.4 * v, 0.32, 90, 420, 'sawtooth', pan, 0, 0.18); this.tone(0.2 * v, 0.3, 640, 380, 'triangle', pan, 0.02);
         } else if (ev.type === 'drumout') { this.hiss(0.4 * v, 0.9, 3800, 'highpass', pan); this.hiss(0.25 * v, 0.6, 900, 'bandpass', pan, 1); }
-        else if (ev.type === 'explosion') {
+        else if (ev.type === 'explosion' && ev.small) {
+          // A quarter of a rocket: short, dry and higher. No two of the four alike.
+          this.wet = 0.3;
+          const d = Math.random() * 0.045, k = 0.85 + Math.random() * 0.35;
+          this.hiss(0.42 * v, 0.34, 980 * k, 'lowpass', pan, 0, d); this.tone(0.32 * v, 0.27, 165 * k, 36, 'sine', pan, d); this.hiss(0.15 * v, 0.1, 3600 * k, 'lowpass', pan, 0, d); this.hiss(0.05 * v, 0.6, 420, 'lowpass', pan, 0, d + 0.08);
+        } else if (ev.type === 'explosion') {
           this.wet = 0.4;
           this.hiss(0.95 * v, 0.8, 620, 'lowpass', pan); this.tone(0.7 * v, 0.6, 110, 24, 'sine', pan); this.hiss(0.25 * v, 0.3, 2800, 'lowpass', pan);
           this.hiss(0.12 * v, 1.1, 300, 'lowpass', pan, 0, 0.12);

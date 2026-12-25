@@ -1814,7 +1814,7 @@
       }
       // Oil under every parked machine, cracks and stains on the concrete, tracks on the dirt.
       for (const v of arena.vehicles || []) {
-        const s = v.kind === 'jet' ? [5, 3] : v.kind === 'drone' ? [1, 1] : [3.4, 2.2];
+        const s = v.kind === 'jet' ? [5, 3] : v.kind === 'drone' ? [1, 1] : v.kind === 'mgx' ? [1.4, 1.1] : [3.4, 2.2];
         P.decal(v.x, v.y, s[0], s[1], v.a, 'oil2', 0xffffff, 0.55, 0.03);
       }
       const onFloor = ctx.onFloor;

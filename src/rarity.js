@@ -30,13 +30,16 @@
     pistol: 'common', smg: 'common', shotgun: 'common', revolver: 'common',
     ar: 'uncommon', rifle: 'uncommon', burst: 'uncommon', crossbow: 'uncommon', bottle: 'uncommon',
     launcher: 'rare', mini: 'rare', drek: 'rare', boots: 'rare', jetpack: 'rare',
-    boogie: 'epic', meeuw: 'epic', stay: 'epic', yeet: 'epic', storm: 'epic', tp: 'epic',
+    quad: 'epic', boogie: 'epic', meeuw: 'epic', stay: 'epic', yeet: 'epic', storm: 'epic', tp: 'epic',
     ray: 'legendary', groen: 'legendary', smile: 'legendary', bone: 'legendary',
     knol: 'mythic', medkit: 'supply',
   };
   // The plain guns come in two makes, 'smg' and 'smg1': the same gun, another look (src/guns.js, src/guns2.js, src/guns3.js).
-  const MADE = ['pistol', 'smg', 'ar', 'shotgun', 'rifle', 'launcher', 'revolver', 'burst', 'crossbow', 'mini'];
-  const MADE_KEY = new RegExp(`^(${MADE.join('|')})(1?)$`);
+  const MADE = ['pistol', 'smg', 'ar', 'shotgun', 'rifle', 'launcher', 'revolver', 'burst', 'crossbow', 'mini', 'quad'];
+  // How many makes each has, and the keys of all but the first; one the quad launcher has three of.
+  const MANY = { quad: 3 }, makesOf = (item) => (MADE.includes(item) ? MANY[item] || 2 : 1);
+  const MADE_MORE = MADE.flatMap((t) => Array.from({ length: makesOf(t) - 1 }, (_, i) => t + (i + 1)));
+  const MADE_KEY = new RegExp(`^(${MADE.join('|')})(1?|(?<=quad)2)$`);
   // 'smg1' -> 'smg'; anything else as it is.
   const baseMake = (key) => { const m = MADE_KEY.exec(key); return m ? m[1] : key; };
   const BY = {};
@@ -57,9 +60,9 @@
   for (const t of TIERS) DRAWN[t.id] = Object.keys(ITEMS).filter((it) => ITEMS[it] === t.id && !['pistol', 'drek', 'knol'].includes(it));
 
   // Within a step the stronger ones take a little longer to come back.
-  const LONGER = { bone: 8, jetpack: 6, yeet: 4, shotgun: 1, launcher: 2, drek: 2, bottle: 1 };
+  const LONGER = { bone: 8, quad: 3, jetpack: 6, yeet: 4, shotgun: 1, launcher: 2, drek: 2, bottle: 1 };
   const RESPAWN = {};
   for (const it in ITEMS) if (it !== 'pistol') RESPAWN[it] = rarityOf(it).wait + (LONGER[it] || 0);
 
-  Object.assign(RH, { MADE, MADE_KEY, baseMake, RARITY: TIERS, RARITY_BY: BY, ITEM_RARITY: ITEMS, ITEM_COLOR, rarityOf, kindOf, noSlot, RARITY_DRAWN: DRAWN, RARITY_RESPAWN: RESPAWN });
+  Object.assign(RH, { MADE, MADE_MORE, makesOf, MADE_KEY, baseMake, RARITY: TIERS, RARITY_BY: BY, ITEM_RARITY: ITEMS, ITEM_COLOR, rarityOf, kindOf, noSlot, RARITY_DRAWN: DRAWN, RARITY_RESPAWN: RESPAWN });
 })(globalThis.RH = globalThis.RH || {});

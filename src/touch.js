@@ -99,6 +99,7 @@ html.touchui .pane .slots div b { top: 9px; }
     // The Red Comet: a jet whose Reload button is the Thunderclap.
     comet: { ads: 'Missile', jump: 'Bomb', dash: 'Flares', swap: 'Eject', cycle: null, reload: 'Boom', stance: null },
     drone: { ads: 'Strike', jump: 'Up', dash: 'Down', cycle: 'Grenade', reload: 'Dive', stance: null },
+    mgx: { ads: 'Sight', jump: 'Up', dash: 'Down', cycle: null, reload: null, stance: null },
     tel: { ads: 'Set up', jump: null, dash: null, cycle: null, reload: null, stance: null },
   };
   // Sights are held on foot and in a tank; in the others the button is a one-off command.

@@ -20,7 +20,8 @@
   P.makeOf = function (item) {
     if (!MAKES.has(item)) return [item, 0];
     if (item === 'launcher' && this.makeDice() < DREK.odds) return ['drek', 0];
-    return [item, this.makeDice() < DREK.other ? 1 : 0];
+    const n = RH.makesOf(item);
+    return [item, n > 2 ? Math.floor(this.makeDice() * n) : this.makeDice() < DREK.other ? 1 : 0];
   };
 
   // ---------- the glob ----------
@@ -74,7 +75,7 @@
   // Too dirty to see anything through?
   RH.mucky = (p) => p.muckT > 0.3 && p.muck > 0.75;
   // The model of the gun in hand: its type, and a 1 behind it for the second make.
-  RH.gunMake = (type, v) => (v && MAKES.has(type) ? type + '1' : type);
+  RH.gunMake = (type, v) => (v && MAKES.has(type) ? type + Math.min(v, RH.makesOf(type) - 1) : type);
   RH.heldMake = (p) => (p.weapon ? RH.gunMake(p.weapon.type, p.weapon.v) : p.pv ? 'pistol1' : 'pistol');
   RH.DREK = DREK;
 })(globalThis.RH = globalThis.RH || {});

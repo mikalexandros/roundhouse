@@ -25,6 +25,14 @@
     // An eight-wheeled launcher with one ballistic missile on its erector.
     tel: { hp: 650, len: 440, wid: 122, top: 140, maxF: 330, maxB: 150, accel: 150, brake: 420, turn: 0.55, reach: 260, reload: 22, rig: 0.55, erect: 1.15, minR: 900, maxR: 16000, lockR: 560,
       circles: [[-150, 0, 62], [0, 0, 62], [150, 0, 62]], seatZ: 110 },
+    // The Machine-Gun Extreme: a steel bowl on a fan with a heavy machine gun on a ring round its rim. It goes where the
+    // stick says and hangs still without it. The gunner stands in it: the hull covers the legs, the rest can be hit.
+    // floor: how high they stand in it; rim: how high it comes; hover: how far off the ground it hangs by itself.
+    // Heat runs from 0 to 1. shot: what a round adds; cool: what a second off the trigger takes away, after wait; soak: how
+    // much of it creeps into the steel per round, and dry: how much of that a second gives back. The more has crept in, the
+    // faster it heats, the slower it cools and the longer it stays shut when it overheats: lock[0], and up to lock[1] more.
+    mgx: { hp: 560, len: 92, wid: 92, top: 58, reach: 135, speed: 780, climb: 460, accel: 1500, turn: 4.6, swing: 10, gunMin: -1.15, gunMax: 1.15, r: 44, tall: 104, floor: 18, rim: 58, hover: 26, ceiling: 2400,
+      gunRate: 0.07, spool: 0.28, shot: 1 / 64, cool: 0.42, wait: 0.3, soak: 1 / 170, dry: 0.045, lock: [1.8, 3.6], circles: [[0, 0, 44]], makes: 3 },
   };
   // The Red Comet: the one hot-rodded jet each side keeps in its own hangar (livery 'comet' in the layout).
   // The same machine to everything else (kind 'jet'), with more push, less drag, a quicker roll and thinner skin.
@@ -35,11 +43,12 @@
     boom: { t: 1.3, cd: 14, vmax: 4800, sonic: 3950, low: 200, high: 700, reach: 820, dmg: 62, vdmg: 165, stun: 0.6 } });
   // What this very machine can do: its kind's numbers, or the Red Comet's own.
   const specOf = (v) => (v.comet ? COMET : KIND[v.kind]);
-  const RESPAWN = { tank: 30, jet: 40, drone: 20, tel: 45 };
+  const RESPAWN = { tank: 30, jet: 40, drone: 20, tel: 45, mgx: 30 };
   // Now and then the depot sends the unicorn (UNICORN: how often) in place of a tank: the same machine to drive, with a
   // horn for a gun that fires confetti, a little weaker than the real thing.
   const UNICORN = 0.32;
-  const LABEL = { tank: 'Tank', jet: 'Jet', drone: 'Drone', tel: 'Missile launcher' };
+  const LABEL = { tank: 'Tank', jet: 'Jet', drone: 'Drone', tel: 'Missile launcher', mgx: 'Machine-Gun Extreme' };
+  const MGX_NAME = ['Anvil', 'Black Forge', 'Chrome Maw'];
   // A machine's name for the player to read.
   const labelOf = (v) => (v && v.comet ? 'Red Comet' : v && v.uni ? 'Unicorn tank' : v ? LABEL[v.kind] || v.kind : '');
 
@@ -52,6 +61,7 @@
     sprinkle: { speed: 15000, grav: 0, life: 0.24, dmg: 12.5, vdmg: 12.5, inflate: 2.5, bullet: true },
     mg:      { speed: 15000, grav: 0, life: 0.24, dmg: 14, vdmg: 14, inflate: 2.5, bullet: true },
     cannon:  { speed: 26000, grav: 0, life: 0.6, dmg: 30, vdmg: 30, r: 46, splash: 8, vsplash: 0, inflate: 6, bullet: true },
+    xmg:     { speed: 15000, grav: 0, life: 0.3, dmg: 15, vdmg: 15, inflate: 2.5, bullet: true },
     dgun:    { speed: 13000, grav: 0, life: 0.32, dmg: 11, vdmg: 11, inflate: 2.5, bullet: true },
     aam:     { speed: 0, grav: 0, life: 6.5, dmg: 70, vdmg: 420, r: 230, splash: 70, vsplash: 300, inflate: 14, fuse: 120 },
     bomb:    { speed: 0, grav: G, life: 14, dmg: 230, vdmg: 700, r: 360, splash: 230, vsplash: 560, inflate: 10 },
@@ -64,12 +74,13 @@
     tank:  { bullet: 0.15, rifle: 0.3, cannon: 0.35, rocket: 5, knol: 4, ray: 2, beam: 2, blast: 1 },
     tel:   { bullet: 0.4, rifle: 0.6, cannon: 0.8, rocket: 6, knol: 4, ray: 2, beam: 2, blast: 1.1 },
     jet:   { bullet: 0.85, rifle: 1.4, cannon: 1, rocket: 6, knol: 4, ray: 2, beam: 2, blast: 1.3 },
+    mgx:   { bullet: 0.35, rifle: 0.6, cannon: 0.8, rocket: 5, knol: 4, ray: 2, beam: 2, blast: 1.2 },
     drone: { bullet: 1, rifle: 1, cannon: 1, rocket: 3, knol: 3, ray: 2, beam: 2, blast: 1 },
   };
-  const NAMES = { shell: 'Tank shell', mg: 'Tank MG', konfetti: 'Confetti cannon', sprinkle: 'Sprinkle gun', cannon: 'Jet cannon', aam: 'Missile', bomb: 'Bomb', dgun: 'Drone gun', grenade: 'Drone grenade', kamikaze: 'Kamikaze drone',
+  const NAMES = { shell: 'Tank shell', mg: 'Tank MG', konfetti: 'Confetti cannon', sprinkle: 'Sprinkle gun', cannon: 'Jet cannon', aam: 'Missile', bomb: 'Bomb', dgun: 'Drone gun', xmg: 'Machine-Gun Extreme', grenade: 'Drone grenade', kamikaze: 'Kamikaze drone',
     icbm: 'Ballistic missile', crush: 'Run over', crash: 'Crash', wreck: 'Exploding wreck', thunder: 'Thunderclap' };
-  const BULLETS = new Set(['pistol', 'revolver', 'burst', 'crossbow', 'mini', 'smg', 'ar', 'shotgun', 'stay', 'bone', 'meeuw', 'groen', 'drek', 'mg', 'sprinkle', 'dgun']);
-  const armorClass = (type) => (BULLETS.has(type) ? 'bullet' : type === 'rifle' ? 'rifle' : type === 'cannon' ? 'cannon' : type === 'launcher' ? 'rocket'
+  const BULLETS = new Set(['pistol', 'revolver', 'burst', 'crossbow', 'mini', 'smg', 'ar', 'shotgun', 'stay', 'bone', 'meeuw', 'groen', 'drek', 'mg', 'sprinkle', 'dgun', 'xmg']);
+  const armorClass = (type) => (BULLETS.has(type) ? 'bullet' : type === 'rifle' ? 'rifle' : type === 'cannon' ? 'cannon' : type === 'launcher' || type === 'quad' ? 'rocket'
     : type === 'knol' ? 'knol' : type === 'ray' ? 'ray' : 'blast');
 
   // ---- Small vector helpers (arrays [x, y, z]) ----------------------------------------------
@@ -114,6 +125,7 @@
     const a = this.arena;
     // Its own dice, from the match's seed: nothing else rolls differently for it.
     this.uniDice = RH.rng(((this.seed || 1234) ^ 0x71c3a5e9) >>> 0);
+    this.mkDice = RH.rng(((this.seed || 1234) ^ 0x2f6e2b1d) >>> 0);
     // Which machines stand ready: 'all', 'ground' (no jets) or 'none' (this.machines, from the room's rules).
     const homes = (a.vehicles || []).filter((h) => this.machines !== 'none' && (this.machines !== 'ground' || h.kind !== 'jet'));
     this.vehicles = homes.map((h, i) => this.makeVehicle(h, i));
@@ -148,12 +160,23 @@
       orthoFrame(v);
     }
     if (v.kind === 'drone') Object.assign(v, { cam: h.a, camP: -0.25, battery: KIND.drone.battery, ammo: KIND.drone.ammo, grenades: KIND.drone.grenades, rotor: 0, docked: true, home: h, auto: '', striking: 0, strike: null, sx: 0, sy: 0, sz: 0, strikeT: 0 });
+    // mk: which of its three makes stands there. quiet: seconds since the last round; lockT: how long this overheating lasts in all.
+    if (v.kind === 'mgx') Object.assign(v, { mk: Math.floor(this.mkDice() * k.makes), tur: 0, gun: 0, spool: 0, heat: 0, soak: 0, overheat: 0, lockT: 0, quiet: 9, accel: 0, rotor: 0, floorZ: 0 });
     if (v.kind === 'tel') Object.assign(v, { mode: 0, erect: 0, rig: 0, loaded: true, reload: 0, lock: -1, queued: false, tx: h.x + Math.cos(h.a) * 2000, ty: h.y + Math.sin(h.a) * 2000, steer: 0, missile: -1 });
   };
 
   // ---- Who is where ---------------------------------------------------------------------------
-  // In a tank, jet or launcher the body is inside and cannot be hit; a drone pilot stands in the open.
-  P.shielded = function (p) { return p.veh >= 0 && this.vehicles[p.veh] && this.vehicles[p.veh].kind !== 'drone'; };
+  // In a tank, jet or launcher the body is inside and cannot be hit; a drone pilot stands in the open, and whoever flies
+  // the Machine-Gun Extreme sticks out of the top of it.
+  P.shielded = function (p) { const v = p.veh >= 0 && this.vehicles[p.veh]; return !!v && v.kind !== 'drone' && v.kind !== 'mgx'; };
+  // In a machine that carries the body along (all but the drone, whose pilot stays behind).
+  P.seated = function (p) { const v = p.veh >= 0 && this.vehicles && this.vehicles[p.veh]; return !!v && v.kind !== 'drone'; };
+  // Puts whoever is in a machine where it is.
+  P.seatRider = function (p, v) { p.x = v.x; p.y = v.y; p.z = v.kind === 'mgx' ? v.z + KIND.mgx.floor : v.z; p.vx = v.vx; p.vy = v.vy; p.vz = v.vz; p.ground = true;
+    // At the gun of a Machine-Gun Extreme: where it points (src/skeleton.js puts the hands on it).
+    p.mount = v.kind === 'mgx' ? 1 : 0; if (p.mount) { p.mountA = v.yaw + v.tur; p.mountG = v.gun; } };
+  // Standing at the gun of a Machine-Gun Extreme: that machine, else null.
+  P.gunnerOf = function (p) { const v = p.veh >= 0 && this.vehicles && this.vehicles[p.veh]; return v && v.kind === 'mgx' ? v : null; };
   P.vehOf = function (p) { return p.veh >= 0 ? this.vehicles[p.veh] : null; };
 
   // The machine a person on foot could climb into right now, if any.
@@ -194,6 +217,7 @@
     p.input.pitch = p.pitch = look[1];
     if (v.kind === 'drone') { p.droneX = p.x; p.droneY = p.y; v.docked = false; v.auto = ''; v.cam = p.aim; }
     else { p.vx = p.vy = p.vz = 0; }
+    if (v.kind === 'mgx') { p.stance = 0; p.low = 0; this.seatRider(p, v); }
     p.invuln = 0;
     this.emit('venter', { x: v.x, y: v.y, z: v.z, id: p.id, vid: v.id, kind: v.kind });
     this.noise(v.x, v.y, p.id, 700);
@@ -201,8 +225,8 @@
 
   // Which way someone climbing in finds the machine looking: [aim, pitch].
   P.vehLook = function (v) {
-    const look = v.kind === 'tank' ? v.yaw + v.tur : v.kind === 'drone' ? v.cam : v.kind === 'tel' && v.mode ? Math.atan2(v.ty - v.y, v.tx - v.x) : v.yaw;
-    return [RH.wrapAngle(look), v.kind === 'tank' ? v.gun : v.kind === 'drone' ? v.camP : 0];
+    const look = v.kind === 'tank' || v.kind === 'mgx' ? v.yaw + v.tur : v.kind === 'drone' ? v.cam : v.kind === 'tel' && v.mode ? Math.atan2(v.ty - v.y, v.tx - v.x) : v.yaw;
+    return [RH.wrapAngle(look), v.kind === 'tank' || v.kind === 'mgx' ? v.gun : v.kind === 'drone' ? v.camP : 0];
   };
 
   // Out on foot, beside the machine; out of a jet in the air means ejecting under a parachute.
@@ -218,6 +242,22 @@
       p.aim = p.input.aim = Math.atan2(v.y - p.y, v.x - p.x);
       p.pitch = p.input.pitch = 0;
       if (v.alive) v.auto = 'home';
+      if (!quiet) this.emit('vexit', { x: p.x, y: p.y, z: p.z, id: p.id, vid: v.id, kind: v.kind });
+      return;
+    }
+    if (v.kind === 'mgx') {
+      const drop = v.z - (v.floorZ || 0), a = v.yaw + v.tur;
+      p.aim = p.input.aim = RH.wrapAngle(a); p.pitch = p.input.pitch = 0;
+      p.invuln = Math.max(p.invuln, 0.4); p.swapHeld = true;
+      if (drop < 44 && v.z < 44) {
+        const spot = this.exitSpot(v);
+        p.x = spot[0]; p.y = spot[1]; p.z = 0; p.vx = p.vy = p.vz = 0; p.ground = true;
+      } else {
+        // Out over the back of the rim; from any height, under a parachute.
+        p.x = v.x; p.y = v.y; p.z = v.z + KIND.mgx.rim + 34;
+        p.vx = v.vx * 0.5 - Math.cos(a) * 190; p.vy = v.vy * 0.5 - Math.sin(a) * 190; p.vz = 240; p.ground = false;
+        if (drop > 240) { p.chute = 1; p.chuteT = 0; }
+      }
       if (!quiet) this.emit('vexit', { x: p.x, y: p.y, z: p.z, id: p.id, vid: v.id, kind: v.kind });
       return;
     }
@@ -271,7 +311,7 @@
       this.fall(p, dt);
       return;
     }
-    p.x = v.x; p.y = v.y; p.z = v.z; p.vx = v.vx; p.vy = v.vy; p.vz = v.vz; p.ground = true;
+    this.seatRider(p, v);
   };
 
   // ---- All machines, every step ---------------------------------------------------------------
@@ -282,7 +322,7 @@
       const p = v.driver >= 0 ? this.players[v.driver] : null;
       const inp = p && p.alive ? p.input : null;
       this.vehStep(v, inp, p, dt);
-      if (p && v.kind !== 'drone') { p.x = v.x; p.y = v.y; p.z = v.z; p.vx = v.vx; p.vy = v.vy; p.vz = v.vz; }
+      if (p && p.veh === v.id && v.kind !== 'drone') this.seatRider(p, v);
       // Burning below a fifth: it cooks off on its own.
       if (v.alive && v.hp < v.maxHp * 0.2 && v.kind !== 'drone') {
         v.burn += dt;
@@ -303,6 +343,7 @@
     else if (v.kind === 'jet') this.stepJet(v, inp, p, dt);
     else if (v.kind === 'drone') this.stepDrone(v, inp, p, dt);
     else if (v.kind === 'tel') this.stepTel(v, inp, p, dt);
+    else if (v.kind === 'mgx') this.stepMgx(v, inp, p, dt);
   };
   // Edge flags for the next step.
   P.vehHeld = function (p, inp) {
@@ -440,7 +481,7 @@
 
   // Called from collide(): people are pushed out of machines; a fast one runs them over.
   P.vehPush = function (p) {
-    if (!this.vehicles || p.veh >= 0 && this.shielded(p)) return false;
+    if (!this.vehicles || this.seated(p)) return false;
     let hit = false;
     for (const v of this.vehicles) {
       if (v.kind === 'drone') continue;
@@ -455,6 +496,20 @@
         const dx = p.x - cx, dy = p.y - cy, d = RH.hypot(dx, dy), m = r + RH.PLAYER_R;
         if (d >= m) continue;
         const speed = v.alive ? Math.abs(v.speed || 0) : 0;
+        // A flying steel bowl knocks down whoever it meets; it does not run them over.
+        if (v.kind === 'mgx') {
+          if (speed > 330 && p.alive && p.invuln <= 0 && !this.guest && !(p.ramT > this.time)) {
+            p.ramT = this.time + 0.9;
+            const by = v.driver >= 0 ? v.driver : p.id, l = speed || 1;
+            this.emit('vbump', { x: p.x, y: p.y, z: p.z + 40, vid: v.id, v: speed });
+            this.hurt(p, 42, by, v.vx / l, v.vy / l, 'crush', false, null);
+            p.vx += v.vx * 0.9; p.vy += v.vy * 0.9; p.vz += 190; p.ground = false;
+            if (!p.alive) return true;
+          }
+          if (d < 1e-6) p.x += m; else { p.x = cx + dx / d * m; p.y = cy + dy / d * m; }
+          hit = true;
+          continue;
+        }
         if (speed > 170 && p.alive && v.alive && p.invuln <= 0 && !this.guest) {
           const by = v.driver >= 0 ? v.driver : v.lastDriver >= 0 && v.lastDriver !== p.id ? v.lastDriver : p.id;
           this.hurt(p, 250, by, c, s, 'crush', false, null);
@@ -719,6 +774,132 @@
     if (v.z > Math.min(lim.top, 2400)) { v.z = Math.min(lim.top, 2400); v.vz = Math.min(0, v.vz); }
     v.speed = RH.hypot(v.vx, v.vy);
     if (RH.hypot(v.x - ox, v.y - oy) < 0.01 && Math.abs(v.z - oz) < 0.01) v.speed = 0;
+  };
+
+  // ---- Machine-Gun Extreme ---------------------------------------------------------------------
+  P.stepMgx = function (v, inp, p, dt) {
+    const k = KIND.mgx, oz = v.z;
+    // What is under it: the ground, or the highest top it is over.
+    const near = [];
+    let floor = 0;
+    for (const o of this.solids()) {
+      if (o.dead || o.bound) continue;
+      const b = o.bbox;
+      if (b[2] < v.x - 70 || b[0] > v.x + 70 || b[3] < v.y - 70 || b[1] > v.y + 70) continue;
+      near.push(o);
+      if (o.height <= oz + 14 && o.height > floor && RH.circleTouches(v.x, v.y, k.r * 0.8, o)) floor = o.height;
+    }
+    v.floorZ = floor;
+    let tvx = 0, tvy = 0, tvz = 0;
+    if (inp) {
+      const [fwd, side] = fwdSide(inp), c = Math.cos(inp.aim), s = Math.sin(inp.aim), l = Math.max(1, RH.hypot(fwd, side));
+      tvx = (c * fwd - s * side) / l * k.speed; tvy = (s * fwd + c * side) / l * k.speed;
+      tvz = ((inp.jump ? 1 : 0) - (inp.dash ? 1 : 0)) * k.climb;
+      const up = v.z - floor;
+      // Down eases off near the ground and sets it on its skids; let go, and it lifts itself to where it hangs.
+      if (tvz < 0) tvz = Math.max(tvz, -Math.max(50, up * 3.2));
+      else if (!tvz && up < k.hover) tvz = Math.max(18, (k.hover - up) * 5);
+      v.rotor = Math.min(1, v.rotor + dt * 2.2);
+      // The hull comes round after the eyes; the gun on its ring is there almost at once.
+      v.yaw = RH.wrapAngle(v.yaw + RH.clamp(RH.wrapAngle(inp.aim - v.yaw) * 5, -k.turn, k.turn) * dt);
+      const off = RH.wrapAngle(inp.aim - v.yaw - v.tur), g = RH.clamp(inp.pitch || 0, k.gunMin, k.gunMax) - v.gun, e = 1 - Math.exp(-dt * 26);
+      v.tur = RH.wrapAngle(v.tur + RH.clamp(off * e, -k.swing * dt, k.swing * dt));
+      v.gun += RH.clamp(g * e, -k.swing * dt, k.swing * dt);
+    } else if (v.z > floor) {
+      // Nobody in it: it comes down by itself, softly.
+      tvz = -Math.max(40, Math.min(300, (v.z - floor) * 2.4));
+      v.rotor = Math.max(0.45, v.rotor - dt * 0.5);
+    } else v.rotor = Math.max(0, v.rotor - dt * 0.6);
+    const a = k.accel * dt, ax = tvx - v.vx, ay = tvy - v.vy, al = RH.hypot(ax, ay), m = al > a ? a / al : 1;
+    v.vx += ax * m; v.vy += ay * m; v.vz += RH.clamp(tvz - v.vz, -a * 1.1, a * 1.1);
+    v.accel = Math.min(al, a) / Math.max(dt, 1e-4);
+    v.x += v.vx * dt; v.y += v.vy * dt; v.z += v.vz * dt;
+    // Walls turn it along themselves; a top holds it, what hangs over it stops it.
+    const q = { x: v.x, y: v.y };
+    for (const o of near) {
+      const base = o.base > 0 ? o.base : 0;
+      if (v.z >= o.height || v.z + k.tall <= base || !RH.circleTouches(q.x, q.y, k.r, o)) continue;
+      if (o.height <= oz + 14) { if (RH.circleTouches(q.x, q.y, k.r * 0.8, o)) { v.z = o.height; if (v.vz < 0) v.vz = 0; } continue; }
+      if (base > 0 && oz + k.tall <= base + 10) { v.z = Math.min(v.z, base - k.tall); if (v.vz > 0) v.vz = 0; continue; }
+      if (o.kind === 'crate' && RH.hypot(v.vx, v.vy) > 300) { if (!this.guest) this.damageProp(o, 999, v.driver >= 0 ? v.driver : Math.max(0, v.lastDriver)); continue; }
+      const bx = q.x, by = q.y;
+      RH.pushOut(q, k.r, o);
+      let nx = q.x - bx, ny = q.y - by;
+      const nl = RH.hypot(nx, ny);
+      if (nl < 1e-6) continue;
+      nx /= nl; ny /= nl;
+      const into = -(v.vx * nx + v.vy * ny);
+      if (into > 0) {
+        if (into > 420 && !(v.knockT > this.time)) { v.knockT = this.time + 0.6; this.emit('vbump', { x: q.x - nx * k.r, y: q.y - ny * k.r, z: v.z + 34, vid: v.id, v: into }); }
+        v.vx += nx * into * 1.15; v.vy += ny * into * 1.15;
+      }
+    }
+    v.x = q.x; v.y = q.y;
+    if (v.z <= 0) { v.z = 0; if (v.vz < 0) v.vz = 0; }
+    const lim = this.airBox, top = Math.min(lim.top, k.ceiling);
+    v.x = RH.clamp(v.x, -this.arena.w / 2 - 1600, this.arena.w / 2 + 1600);
+    v.y = RH.clamp(v.y, -this.arena.h / 2 - 1600, this.arena.h / 2 + 1600);
+    if (v.z > top) { v.z = top; v.vz = Math.min(0, v.vz); }
+    v.speed = RH.hypot(v.vx, v.vy);
+    v.ground = v.z - floor < 1;
+    this.mgxGun(v, p, inp, dt);
+  };
+
+  // Its gun: the barrels run up, then it fires for as long as the steel can take it.
+  P.mgxGun = function (v, p, inp, dt) {
+    const k = KIND.mgx, want = !!(inp && inp.fire && p);
+    v.quiet += dt;
+    if (v.overheat > 0) {
+      // Shut: the gauge runs back with the time that is left.
+      v.overheat = Math.max(0, v.overheat - dt);
+      v.heat = v.lockT > 0 ? v.overheat / v.lockT : 0;
+      if (v.overheat <= 0) { v.heat = 0; v.lockT = 0; if (!this.guest) this.emit('vcool', { x: v.x, y: v.y, z: v.z + 60, vid: v.id, id: v.driver }); }
+    } else if (v.quiet > k.wait) v.heat = Math.max(0, v.heat - dt * k.cool * (1 - 0.5 * v.soak));
+    if (v.quiet > k.wait) v.soak = Math.max(0, v.soak - dt * k.dry);
+    v.spool = RH.clamp(v.spool + (want && v.overheat <= 0 ? dt / k.spool : -dt * 1.4), 0, 1);
+    if (!want || v.overheat > 0 || v.spool < 1 || v.cool > 0 || this.guest) return;
+    v.cool = Math.max(v.cool, -dt) + k.gunRate;
+    v.fired = this.time; v.firedType = 'xmg'; v.recoil = 1; v.quiet = 0;
+    v.soak = Math.min(1, v.soak + k.soak);
+    v.heat = Math.min(1, v.heat + k.shot * (1 + 0.35 * v.soak));
+    const d = this.mgxGunDir(v), b = this.mgxMuzzle(v, d), dir = this.mgxAim(v, p, b, d);
+    this.vlaunch('xmg', b[0], b[1], b[2], this.airAssist(v, p, b, dir, 'xmg', null), ORD.xmg.speed, v, p.id, 0.0065);
+    this.emit('vfire', { x: b[0], y: b[1], z: b[2], vid: v.id, id: p.id, weapon: 'xmg', dx: dir[0], dy: dir[1], dz: dir[2] });
+    this.noise(v.x, v.y, p.id, 1700);
+    if (v.heat >= 1) {
+      v.lockT = v.overheat = k.lock[0] + k.lock[1] * v.soak;
+      this.emit('voverheat', { x: v.x, y: v.y, z: v.z + 66, vid: v.id, id: p.id, t: v.lockT });
+    }
+  };
+  P.mgxGunDir = function (v) { return dirOf(v.yaw + v.tur, v.gun); };
+  // The pin the gun tips on, over the rim in front of the gunner, and the muzzle.
+  const PIN = [29, 69], SIGHT = [34, 13], REACH = 56, OVER = 134;
+  P.mgxPin = function (v) { const a = v.yaw + v.tur; return [v.x + Math.cos(a) * PIN[0], v.y + Math.sin(a) * PIN[0], v.z + PIN[1]]; };
+  P.mgxMuzzle = function (v, dir) { const q = this.mgxPin(v); return [q[0] + dir[0] * REACH, q[1] + dir[1] * REACH, q[2] + dir[2] * REACH]; };
+  // Where the line of sight runs through: a point over the gunner's head, or down on the sights the eye behind the gun.
+  P.mgxEye = function (v, ads) {
+    if (!ads) return [v.x, v.y, v.z + OVER];
+    const a = v.yaw + v.tur, q = this.mgxPin(v), c = Math.cos(v.gun), s = Math.sin(v.gun);
+    const f = -SIGHT[0] * c - SIGHT[1] * s, u = -SIGHT[0] * s + SIGHT[1] * c;
+    return [q[0] + Math.cos(a) * f, q[1] + Math.sin(a) * f, q[2] + u];
+  };
+  // From the muzzle at whatever the crosshair is on.
+  P.mgxAim = function (v, p, b, d) {
+    const e = this.mgxEye(v, !!p.input.ads), look = dirOf(p.aim, RH.clamp(p.pitch, KIND.mgx.gunMin, KIND.mgx.gunMax)), R = ORD.xmg.speed * ORD.xmg.life;
+    const x = e[0] + look[0] * R, y = e[1] + look[1] * R, z = e[2] + look[2] * R, h = this.raycast3(e[0], e[1], e[2], x, y, z);
+    let t = h ? h.t : 1;
+    if (look[2] < 0) t = Math.min(t, e[2] / (-look[2] * R));
+    const m = this.vehicleRay(e[0], e[1], e[2], x, y, z, v.id, 3);
+    if (m) t = Math.min(t, m.t);
+    for (const q of this.players) {
+      if (q.id === p.id || !q.alive || this.shielded(q)) continue;
+      const g = this.bodyHit(q, e[0], e[1], e[2], x, y, z, 5);
+      if (g) t = Math.min(t, g.t);
+    }
+    t = Math.max(t, 170 / R);
+    const o = norm([e[0] + look[0] * R * t - b[0], e[1] + look[1] * R * t - b[1], e[2] + look[2] * R * t - b[2]]);
+    // Never far from where the barrels point.
+    return dot(o, d) > 0.8 ? o : d;
   };
 
   P.droneWeapons = function (v, p, inp, dt) {
@@ -1043,7 +1224,7 @@
       v.boomHit.add('v' + o.id);
       // What flies is thrown about: a jet rolls and loses speed, a drone is blown off its line.
       if (o.kind === 'jet' && !o.ground) { o.rollRate += (o.r[0] * h.px + o.r[1] * h.py > 0 ? 1 : -1) * 4 * h.k; o.speed *= 1 - 0.18 * h.k; }
-      else if (o.kind === 'drone') { o.vx += h.px * 700 * h.k; o.vy += h.py * 700 * h.k; }
+      else if (o.kind === 'drone' || o.kind === 'mgx') { o.vx += h.px * 700 * h.k; o.vy += h.py * 700 * h.k; }
       this.damageVehicle(o, b.vdmg * h.k, p.id, 'thunder');
     }
   };
@@ -1151,7 +1332,7 @@
   // A quiet helping hand for the guns fired from the air (jet cannon, drone gun). A shot that leaves within a
   // small cone of an enemy machine or body is turned most of the way onto it, led for both sides' motion.
   // Nothing is shown and nothing locks: aim near enough and the stream simply finds it a little more often.
-  const ASSIST = { cannon: { cone: 0.035, pull: 0.8 }, dgun: { cone: 0.045, pull: 0.75 } };
+  const ASSIST = { cannon: { cone: 0.035, pull: 0.8 }, dgun: { cone: 0.045, pull: 0.75 }, xmg: { cone: 0.028, pull: 0.55 } };
   P.airAssist = function (v, p, m, dir, type, inherit) {
     const a = ASSIST[type], def = ORD[type];
     if (!a) return dir;
@@ -1174,7 +1355,7 @@
     };
     for (const o of this.vehicles) {
       if (o === v || !o.alive || o.driver < 0 || o.driver === p.id) continue;
-      consider(o.x, o.y, o.z + (o.kind === 'drone' ? 0 : o.kind === 'jet' ? 70 : 50), o.vx || 0, o.vy || 0, o.vz || 0);
+      consider(o.x, o.y, o.z + (o.kind === 'drone' ? 0 : o.kind === 'jet' ? 70 : o.kind === 'mgx' ? 34 : 50), o.vx || 0, o.vy || 0, o.vz || 0);
     }
     for (const t of this.players) {
       if (t.id === p.id || !t.alive || this.shielded(t)) continue;
@@ -1271,7 +1452,7 @@
   };
 
   P.targetPos = function (t) {
-    if (t.kind === 'veh') { const v = this.vehicles[t.ref]; return v && v.alive ? [v.x, v.y, v.z + (v.kind === 'jet' ? 70 : 40)] : null; }
+    if (t.kind === 'veh') { const v = this.vehicles[t.ref]; return v && v.alive ? [v.x, v.y, v.z + (v.kind === 'jet' ? 70 : v.kind === 'mgx' ? 34 : 40)] : null; }
     if (t.kind === 'ord') { const o = this.ord.find((q) => q.id === t.ref); return o ? [o.x, o.y, o.z] : null; }
     if (t.kind === 'flare') return [t.x, t.y, t.z];
     return null;
@@ -1349,7 +1530,7 @@
     for (const v of this.vehicles) {
       if (!v.alive || v.id === skip) continue;
       // Shots at what flies get a little hidden slack round it (the HUD's own probe passes 0 and gets none).
-      const pad = !inflate ? 0 : inflate + (v.kind === 'drone' ? 8 : v.kind === 'jet' && !v.ground ? 12 : 0);
+      const pad = !inflate ? 0 : inflate + (v.kind === 'drone' ? 8 : v.kind === 'jet' && !v.ground ? 12 : v.kind === 'mgx' && !v.ground ? 4 : 0);
       const mx = Math.min(x1, x2) - 400, Mx = Math.max(x1, x2) + 400, my = Math.min(y1, y2) - 400, My = Math.max(y1, y2) + 400;
       if (v.x < mx || v.x > Mx || v.y < my || v.y > My) continue;
       let t = -1;
@@ -1363,6 +1544,11 @@
         for (const q of [t1, t2, t3]) if (q >= 0 && (t < 0 || q < t)) t = q;
       } else if (v.kind === 'drone') {
         t = RH.segCapsule(x1, y1, z1, dx, dy, dz, v.x, v.y, v.z, v.x, v.y, v.z, 22 + pad);
+      } else if (v.kind === 'mgx') {
+        // The bowl as an eight-sided drum from the skids to the rim: two boxes across each other.
+        const c = Math.cos(v.yaw), s = Math.sin(v.yaw), a = ox * c + oy * s, b = -ox * s + oy * c, e = dx * c + dy * s, f = -dx * s + dy * c;
+        const t1 = segBox(a, b, oz, e, f, dz, 0, 0, 31, 44 + pad, 24 + pad, 27 + pad), t2 = segBox(a, b, oz, e, f, dz, 0, 0, 31, 24 + pad, 44 + pad, 27 + pad), t3 = segBox(a, b, oz, e, f, dz, 0, 0, 31, 35 + pad, 35 + pad, 26 + pad);
+        for (const q of [t1, t2, t3]) if (q >= 0 && (t < 0 || q < t)) t = q;
       } else {
         const c = Math.cos(v.yaw), s = Math.sin(v.yaw);
         const lo = [ox * c + oy * s, -ox * s + oy * c, oz], ld = [dx * c + dy * s, -dx * s + dy * c, dz];
@@ -1417,6 +1603,7 @@
       }
     }
     if (v.kind === 'drone') this.vehBlast(v.x, v.y, v.z, 120, 35, 30, killer >= 0 ? killer : v.lastDriver, 'wreck', v);
+    else if (v.kind === 'mgx') this.vehBlast(v.x, v.y, v.z + 30, 220, 80, 90, killer >= 0 ? killer : (v.lastDriver >= 0 ? v.lastDriver : 0), 'wreck', v);
     else this.vehBlast(v.x, v.y, v.z + 40, v.kind === 'jet' ? 380 : 300, v.kind === 'tel' ? 160 : 120, 150, killer >= 0 ? killer : (v.lastDriver >= 0 ? v.lastDriver : 0), 'wreck', v);
     v.vx = v.vx || 0; v.vy = v.vy || 0;
     this.noise(v.x, v.y, killer, 4000);
@@ -1439,7 +1626,7 @@
     }
     if (vdmg > 0) for (const v of this.vehicles) {
       if (!v.alive || v === skip) continue;
-      const d = Math.max(0, Math.sqrt((v.x - x) ** 2 + (v.y - y) ** 2 + (v.z + 50 - z) ** 2) - (v.kind === 'drone' ? 20 : 110));
+      const d = Math.max(0, Math.sqrt((v.x - x) ** 2 + (v.y - y) ** 2 + (v.z + 50 - z) ** 2) - (v.kind === 'drone' ? 20 : v.kind === 'mgx' ? 44 : 110));
       if (d > r) continue;
       const k = 1 - 0.7 * (d / r);
       this.damageVehicle(v, vdmg * k * (v.kind === 'drone' ? 1.5 : 1), owner, weapon);
@@ -1496,13 +1683,14 @@
   const r2 = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 100) / 100 : v);
   // Directions and angles take a digit more: a hundredth of a radian is 6 cm at the nose of a jet.
   const r3 = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 1000) / 1000 : v);
-  const FINE = new Set(['yaw', 'tur', 'gun', 'cam', 'camP', 'roll', 'turnRate', 'pitchRate', 'rollRate', 'yawRate']);
+  const FINE = new Set(['yaw', 'tur', 'gun', 'cam', 'camP', 'heat', 'soak', 'spool', 'roll', 'turnRate', 'pitchRate', 'rollRate', 'yawRate']);
   const pk = (v, k) => (FINE.has(k) ? r3 : r2)(v[k]);
   const VKEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'yaw', 'speed', 'alive', 'hp', 'driver', 'lastDriver', 'respawn', 'wreck', 'cool', 'fired', 'firedType', 'recoil', 'ground', 'burn', 'dmgT', 'version', 'accel', 'turnRate'];
   const XKEYS = {
     tank: ['tur', 'gun', 'weapon', 'heat', 'overheat', 'smokeCd', 'trackL', 'trackR', 'turnRate', 'accel', 'uni'],
     jet: ['throttle', 'burner', 'gear', 'ammo', 'missiles', 'bombs', 'flares', 'lock', 'lockT', 'lockKind', 'roll', 'g', 'stall', 'out', 'ail', 'elev', 'rud', 'pitchRate', 'rollRate', 'yawRate', 'boomT', 'boomCd', 'sonic'],
     drone: ['cam', 'camP', 'battery', 'ammo', 'grenades', 'rotor', 'docked', 'auto', 'signal', 'striking', 'sx', 'sy', 'sz', 'strikeT'],
+    mgx: ['tur', 'gun', 'spool', 'heat', 'soak', 'overheat', 'lockT', 'mk', 'accel', 'rotor', 'floorZ'],
     tel: ['mode', 'erect', 'rig', 'loaded', 'reload', 'tx', 'ty', 'steer', 'missile', 'turnRate', 'accel', 'lock', 'queued'],
   };
   P.vehPack = function () {
@@ -1550,10 +1738,11 @@
     if (!v) return 1;
     if (v.kind === 'tank') return p.input.ads ? 0.32 : 1;
     if (v.kind === 'drone') return p.input.ads ? 0.35 : 0.9;
+    if (v.kind === 'mgx') return p.input.ads ? 0.5 : 0.95;
     if (v.kind === 'tel') return v.mode ? 0.5 : 1;
     return 0.85;
   };
 
   RH.partMultOf = (kind, head) => (kind === 'head' ? head : kind === 'limb' ? RH.LIMB_MULT : 1);
-  Object.assign(RH, { VEH: KIND, ORD, VEH_NAMES: NAMES, VEH_ARMOR: ARMOR, VEH_LABEL: LABEL, UNICORN, vehSpec: specOf, vehLabelOf: labelOf, vehDirOf: dirOf, vehFrame: orthoFrame });
+  Object.assign(RH, { VEH: KIND, ORD, MGX_NAME, VEH_NAMES: NAMES, VEH_ARMOR: ARMOR, VEH_LABEL: LABEL, UNICORN, vehSpec: specOf, vehLabelOf: labelOf, vehDirOf: dirOf, vehFrame: orthoFrame });
 })(globalThis.RH = globalThis.RH || {});

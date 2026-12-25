@@ -18,6 +18,7 @@
     tel: { back: 15, up: 5.2, fov: 66 },
     jet: { back: 19, up: 4.2, fov: 72 },
     drone: { fov: 74, zoomFov: 22 },
+    mgx: { back: 5.75, fov: 74, sightFov: 46 },
   };
 
   // The unicorn's seven colours: its powder, its paper and its tracers.
@@ -289,6 +290,9 @@
       (arena.vehicles || []).forEach((h, i) => { if (h.kind === 'jet' && h.livery === 'comet') this.comets.set(i, new CometFx(THREE, scene, world.sunDir)); });
       // The unicorn's paper.
       this.confetti = RH.Confetti && (arena.vehicles || []).some((h) => h.kind === 'tank') ? new RH.Confetti(THREE, scene, world.sunDir) : null;
+      // The landing pads of the Machine-Gun Extremes, with its emblem on them: there whether it is home or not.
+      this.pads = [];
+      if (RH.vehModels && RH.vehModels.mgxPad) (arena.vehicles || []).forEach((h) => { if (h.kind !== 'mgx') return; const g = RH.vehModels.mgxPad(kit, h.side === undefined ? 0 : h.side); g.position.set(h.x * M, 0.032, h.y * M); g.rotation.y = -(h.a || 0) - Math.PI / 2; scene.add(g); this.pads.push(g); });
       this.far = world.far || Math.max(600, (arena.air ? Math.max(arena.air.w, arena.air.h) : arena.w * 3) * M * 1.1);
       this.tmpV = new THREE.Vector3();
       this.tmpQ = new THREE.Quaternion();
@@ -358,7 +362,7 @@
     standIn(kind, team) {
       const THREE = this.THREE;
       const g = new THREE.Group();
-      const S = { tank: [7.6, 2.4, 3.6], jet: [15, 2.2, 3], drone: [0.9, 0.3, 0.9], tel: [12, 3, 3] }[kind] || [2, 2, 2];
+      const S = { tank: [7.6, 2.4, 3.6], jet: [15, 2.2, 3], drone: [0.9, 0.3, 0.9], tel: [12, 3, 3], mgx: [2.1, 1.45, 2.1] }[kind] || [2, 2, 2];
       const m = new THREE.Mesh(new THREE.BoxGeometry(S[0], S[1], S[2]), new THREE.MeshStandardMaterial({ color: team ? 0x4a5a40 : 0x5a5040, roughness: 0.8 }));
       m.position.y = S[1] / 2;
       m.castShadow = true;
@@ -383,16 +387,18 @@
 
     // ---- Machines -----------------------------------------------------------------------------
     entry(v) {
+      // Which of its looks a machine came with: a tank or the unicorn, one of the three makes of the Machine-Gun Extreme.
+      const look = (v) => (v.kind === 'mgx' ? v.mk | 0 : +!!v.uni);
       let e = this.models.get(v.id);
       if (e && e.kind === v.kind) {
         // This time the depot sent the other tank: the hull on this spot is swapped for its twin.
-        if (v.kind === 'tank' && e.uni !== !!v.uni) { e.uni = !!v.uni; e.model.root.visible = false; e.model = e.pair[+e.uni]; e.model.root.visible = true; }
+        if (e.pair && e.uni !== look(v)) { e.uni = look(v); e.model.root.visible = false; e.model = e.pair[e.uni]; e.model.root.visible = true; }
         return e;
       }
       const team = v.side === undefined ? 0 : v.side;
       const make = RH.vehModels && RH.vehModels[v.kind];
       let model;
-      try { model = make ? make(this.kit, team, v.home && v.home.livery) : this.standIn(v.kind, team); } catch (err) { console.error(err); model = this.standIn(v.kind, team); }
+      try { model = make ? make(this.kit, team, v.kind === 'mgx' ? 0 : v.home && v.home.livery) : this.standIn(v.kind, team); } catch (err) { console.error(err); model = this.standIn(v.kind, team); }
       const add = (m) => { m.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); this.scene.add(m.root); RH.fuse.watch(m.root); };
       add(model);
       // Both tanks stand ready from the start: building the unicorn in the middle of a match would hold up the picture.
@@ -400,8 +406,12 @@
       if (v.kind === 'tank' && make) {
         try { const u = make(this.kit, team, 'unicorn'); add(u); pair = [model, u]; pair[+!v.uni].root.visible = false; model = pair[+!!v.uni]; } catch (err) { console.error(err); }
       }
+      if (v.kind === 'mgx' && make) {
+        try { pair = [model]; for (let i = 1; i < RH.VEH.mgx.makes; i++) { const m = make(this.kit, team, i); add(m); pair.push(m); } } catch (err) { console.error(err); pair = null; }
+        if (pair) { for (const m of pair) m.root.visible = false; model = pair[look(v)]; model.root.visible = true; }
+      }
       e = {
-        pair, uni: pair ? !!v.uni : undefined,
+        pair, uni: pair ? look(v) : undefined,
         kind: v.kind, model, version: v.version,
         x: v.x, y: v.y, z: v.z, yaw: v.yaw, pitch: 0, roll: 0, pv: 0, rv: 0, tur: 0, gun: 0, recoil: 0,
         trackL: 0, trackR: 0, wheel: 0, rotor: 0, flapT: 0, gear: 1, canopy: 0, hatch: 0, smoothE: 0, burn: 0,
@@ -427,6 +437,7 @@
       const M = RH.M;
       this.time += dt;
       const t = this.time;
+      for (const g of this.pads) g.visible = !!game.vehicles && game.vehicles.some((v) => v.kind === 'mgx');
       if (!game.vehicles) return;
       this.fleet(game.machines || 'all');
       for (const ev of game.events) this.event(game, ev);
@@ -532,6 +543,45 @@
       e.model.update({ rotor: e.rotor, spin: v.rotor || 0, gimbal: v.camP || 0, gimbalYaw: gim, grenades: v.grenades, time: this.time, dead: e.dead, docked: v.docked, light: v.driver >= 0 ? 1 : 0 }, dt);
     }
 
+    pose_mgx(e, v, game, dt) {
+      const M = RH.M, c = Math.cos(e.yaw), s = Math.sin(e.yaw), fwd = v.vx * c + v.vy * s, side = -v.vx * s + v.vy * c, up = RH.clamp((v.z - (v.floorZ || 0)) / 26, 0, 1);
+      // It leans into the way it goes about its rim, and hangs a little uneasily when it hangs. The gun stays level.
+      const wob = up * (v.rotor || 0) * 0.012, wantP = v.alive ? -RH.clamp(fwd / 780, -1, 1) * 0.095 * up + Math.sin(this.time * 1.7 + v.id) * wob : 0.16, wantR = v.alive ? RH.clamp(side / 780, -1, 1) * 0.095 * up + Math.sin(this.time * 1.3 + v.id * 2) * wob : 0.12;
+      const kick = (e.kick || 0) * 0.012; e.kick = Math.max(0, (e.kick || 0) - dt * 14);
+      e.pitch = follow(e.pitch, wantP, 6, dt); e.roll = follow(e.roll, wantR, 6, dt);
+      this.orient(e, e.yaw, e.pitch + kick, e.roll);
+      const r = e.model.root, h = this.tmpV.set(0, 1.45, 0).applyQuaternion(r.quaternion);
+      r.position.set(e.x * M - h.x, e.z * M + 1.45 - h.y, e.y * M - h.z);
+      e.rotor = follow(e.rotor, v.rotor || 0, 5, dt);
+      e.model.update({ tur: v.tur || 0, gun: v.gun || 0, spool: v.spool || 0, heat: v.heat || 0, soak: v.soak || 0, lock: v.overheat > 0 && v.lockT > 0 ? v.overheat / v.lockT : 0, shot: this.time - (e.shotT || -9), rotor: e.rotor, pitch: e.pitch + kick, roll: e.roll, vx: fwd * M, dmg: 1 - v.hp / v.maxHp, dead: e.dead, look: v.driver >= 0 ? 1 : 0, time: this.time }, dt);
+    }
+
+    emit_mgx(e, v, game, dt) {
+      const M = RH.M, p = e.model.root.position, rot = e.rotor, h = (v.z - (v.floorZ || 0)) * M, vx = v.vx * M, vz = v.vy * M;
+      // The wash of the fan flattens out on whatever is below it.
+      if (rot > 0.25 && h < 5 && Math.random() < dt * 46 * rot * (1 - h / 5)) {
+        const a = rnd(0, TAU), k = rnd(3.5, 7), y = (v.floorZ || 0) * M + 0.12;
+        this.smoke.add(e.x * M + Math.cos(a) * 0.9, y, e.y * M + Math.sin(a) * 0.9, Math.cos(a) * k + vx * 0.3, rnd(0.1, 0.7), Math.sin(a) * k + vz * 0.3, { color: pick([0x9a8a72, 0xa8987c]), size: 0.35, end: rnd(1.4, 2.4), life: rnd(0.6, 1.2), alpha: 0.26, drag: 2.2, soft: true });
+      }
+      // Stacks: a puff each turn, thicker under power. The Black Forge spits sparks.
+      e.emitT -= dt * (0.4 + rot + v.speed / 700);
+      if (rot > 0.1 && e.emitT <= 0) {
+        e.emitT = 0.09;
+        const i = (e.stack = ((e.stack || 0) + 1) % (e.model.exhausts || 1)), q = this.anchor(e, 'ex' + i, [-1.1, 1.4, 0]);
+        this.smoke.add(q.x, q.y, q.z, vx * 0.35 + rnd(-0.2, 0.2), rnd(0.8, 1.5), vz * 0.35 + rnd(-0.2, 0.2), { color: pick([0x3a3834, 0x55524c]), size: 0.13, end: rnd(0.6, 1), life: rnd(0.5, 1), alpha: 0.26, drag: 1.4, gravity: -0.3, soft: true });
+        if (e.model.mk === 1 && Math.random() < 0.5) this.sparks.add(q.x, q.y, q.z, vx * 0.5 + rnd(-0.8, 0.8), rnd(1.5, 3.5), vz * 0.5 + rnd(-0.8, 0.8), { color: 0xff8030, life: rnd(0.3, 0.7), len: 0.02 });
+      }
+      // Hot barrels smoke; shut by the heat, they pour steam until they are ready again.
+      const lock = v.overheat > 0;
+      if ((lock || (v.heat > 0.45 && this.time - (e.shotT || -9) > 0.12)) && Math.random() < dt * (lock ? 55 : 26 * v.heat)) {
+        const a = this.anchor(e, 'vent', [1.3, 1.8, 0]), b = this.anchor(e, 'muzzle', [2.1, 1.7, 0]), k = Math.random();
+        this.smoke.add(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k + 0.04, a.z + (b.z - a.z) * k, vx * 0.4 + rnd(-0.25, 0.25), rnd(0.7, 1.7), vz * 0.4 + rnd(-0.25, 0.25), { color: lock ? pick([0xf2f2ee, 0xdcdcd8]) : 0xb8b4ac, size: 0.09, end: lock ? rnd(0.6, 1.1) : 0.45, life: rnd(0.5, 1.1), alpha: lock ? 0.42 : 0.2, drag: 1.5, gravity: -0.3, soft: true });
+      }
+    }
+
+    // Whether player id has an eye down the sights of the gun they stand at: their own body is then in the way.
+    downSights(id) { const s = this.cams[id]; return !!(s && s.on && s.kind === 'mgx' && s.sight > 0.35); }
+
     pose_jet(e, v, game, dt) {
       const THREE = this.THREE;
       this.place(e);
@@ -569,7 +619,7 @@
       // Damage: thin grey smoke under half, black smoke and flames when nearly gone, a pyre when dead.
       if (v.alive && hpK < 0.55 && Math.random() < dt * (hpK < 0.2 ? 40 : 14)) {
         const p = root.position;
-        const up = v.kind === 'drone' ? 0.1 : v.kind === 'jet' ? 0.6 : 2.2;
+        const up = v.kind === 'drone' ? 0.1 : v.kind === 'jet' ? 0.6 : v.kind === 'mgx' ? 0.9 : 2.2;
         const dark = hpK < 0.25;
         this.smoke.add(p.x + rnd(-0.6, 0.6), p.y + up, p.z + rnd(-0.6, 0.6), rnd(-0.3, 0.3) - v.vx * M * 0.2, rnd(1.2, 2.4), rnd(-0.3, 0.3) - v.vy * M * 0.2,
           { color: dark ? pick([0x141210, 0x1e1a16]) : pick([0x5a5650, 0x6a665e]), size: 0.8, end: dark ? 5 : 3.2, life: rnd(2, 3.6), alpha: dark ? 0.75 : 0.45, drag: 0.5, gravity: -0.3, soft: true });
@@ -866,6 +916,10 @@
             // The engine catches: a cough of black smoke and the hull shudders on its springs.
             e.start = 1.1;
             e.pv = (e.pv || 0) - 0.35; e.rv = (e.rv || 0) + (Math.random() < 0.5 ? -0.25 : 0.25);
+          } else if (ev.kind === 'mgx') {
+            // The fan bites: dust thrown out all round, both stacks cough.
+            for (let i = 0; i < 26; i++) { const a = (i / 26) * TAU; this.smoke.add(X + Math.cos(a) * 0.8, Y * 0 + 0.12, Z + Math.sin(a) * 0.8, Math.cos(a) * 7, 0.3, Math.sin(a) * 7, { color: 0x9a8a72, size: 0.4, end: 2, life: rnd(0.8, 1.3), alpha: 0.36, drag: 2.3, soft: true }); }
+            for (let i = 0; i < 8; i++) { const q = this.anchor(e, 'ex' + (i % (e.model.exhausts || 1)), [-1.1, 1.4, 0]); this.smoke.add(q.x, q.y, q.z, rnd(-0.4, 0.4), rnd(1, 2.4), rnd(-0.4, 0.4), { color: 0x24211e, size: 0.2, end: 1.2, life: rnd(0.8, 1.4), alpha: 0.5, drag: 1.2, soft: true }); }
           } else if (ev.kind === 'drone') {
             // Rotors spin up: a ring of dust blown flat off the pad.
             for (let i = 0; i < 18; i++) {
@@ -886,6 +940,23 @@
           for (let i = 0; i < 20; i++) this.smoke.add(X + rnd(-0.3, 0.3), Y - i * 0.4, Z + rnd(-0.3, 0.3), rnd(-0.4, 0.4), rnd(0, 1), rnd(-0.4, 0.4), { color: 0xcac6be, size: 0.4, end: 2, life: rnd(1.5, 3), alpha: 0.5, drag: 1, soft: true });
           this.glows.add(X, Y, Z, 0, -2, 0, { color: 0xffc070, size: 2.2, end: 0.3, life: 0.25 });
           this.fx.light(X, Y, Z, 0xffa040, 80, 0.3);
+          break;
+        }
+        case 'voverheat': {
+          // Too much: the whole gun goes up in steam.
+          const e = this.models.get(ev.vid);
+          if (!e || e.kind !== 'mgx') break;
+          const a = this.anchor(e, 'vent', [1.3, 1.8, 0]), b = this.anchor(e, 'muzzle', [2.1, 1.7, 0]);
+          for (let i = 0; i < 34; i++) { const k = Math.random(); this.smoke.add(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, a.z + (b.z - a.z) * k, rnd(-2.4, 2.4), rnd(0.6, 3.4), rnd(-2.4, 2.4), { color: pick([0xffffff, 0xe6e6e2]), size: 0.14, end: rnd(0.9, 1.7), life: rnd(0.6, 1.3), alpha: 0.5, drag: 2.6, soft: true }); }
+          for (let i = 0; i < 12; i++) this.sparks.add(b.x, b.y, b.z, rnd(-3, 3), rnd(0, 4), rnd(-3, 3), { color: 0xff7a30, life: rnd(0.3, 0.7), len: 0.02 });
+          this.fx.light(a.x, a.y, a.z, 0xff5a20, 26, 0.35);
+          this.kick(ev.vid, 0.8);
+          break;
+        }
+        case 'vcool': {
+          const e = this.models.get(ev.vid); if (!e || e.kind !== 'mgx') break;
+          const b = this.anchor(e, 'muzzle', [2.1, 1.7, 0]);
+          for (let i = 0; i < 6; i++) this.smoke.add(b.x, b.y, b.z, rnd(-0.8, 0.8), rnd(0.2, 1.2), rnd(-0.8, 0.8), { color: 0xe6e6e2, size: 0.08, end: 0.6, life: 0.6, alpha: 0.35, drag: 2, soft: true });
           break;
         }
         case 'vdrop': break;
@@ -954,6 +1025,21 @@
           if (this.confetti && Math.random() < 0.6) this.confetti.pop(X, Y, Z, dx, dy, dz, 2, 9);
           break;
         }
+        case 'xmg': {
+          // Each barrel in turn, where there is more than one mouth: a star of flame, the case thrown out to the right.
+          const q = e && e.model.bores, n = e ? (e.bore = (e.bore || 0) + 1) : 0, l = Math.hypot(dx, dz) || 1, rx = -dz / l, rz = dx / l;
+          if (q) { const o = q[n % q.length], u = Array.isArray(o) ? o[0] : 0, w = Array.isArray(o) ? o[1] : o; X += rx * w; Z += rz * w; Y += u; }
+          this.fx.sprite(X + dx * 0.16, Y + dy * 0.16, Z + dz * 0.16, 0xffe2a4, 0.3, rnd(0.7, 1), 0.045, 1, true);
+          this.fx.sprite(X + dx * 0.55, Y + dy * 0.55, Z + dz * 0.55, 0xff8a30, 0.22, 0.6, 0.05, 0.8);
+          if (n % 2) this.fx.light(X, Y, Z, 0xffb050, 26, 0.05, true);
+          if (n % 3 === 0) this.smoke.add(X, Y, Z, dx * 2.5, dy * 2.5 + 0.3, dz * 2.5, { color: 0x9a948a, size: 0.14, end: 0.8, life: 0.55, alpha: 0.2, drag: 2, soft: true });
+          if (e) {
+            e.shotT = this.time; e.kick = Math.min(1, (e.kick || 0) + 0.6); this.kick(ev.vid, 0.22);
+            const j = this.anchor(e, 'eject', [0.7, 1.65, 0.13]);
+            this.sparks.add(j.x, j.y, j.z, rx * rnd(2, 3.4) + rnd(-0.3, 0.3), rnd(0.8, 1.8), rz * rnd(2, 3.4) + rnd(-0.3, 0.3), { color: 0xd8a040, life: rnd(0.5, 0.8), len: 0.022, gravity: 9 });
+          }
+          break;
+        }
         case 'mg':
         case 'dgun': {
           const s = ev.weapon === 'mg' ? 1 : 0.5;
@@ -988,9 +1074,9 @@
         if (this.confetti) this.confetti.burst(X, Y + 0.02, Z, 3, 3);
         return;
       }
-      if (ev.weapon === 'cannon' || ev.weapon === 'mg' || ev.weapon === 'dgun') {
+      if (ev.weapon === 'cannon' || ev.weapon === 'mg' || ev.weapon === 'dgun' || ev.weapon === 'xmg') {
         // Cannon shells kick up a fountain of dirt; on metal they spark.
-        const big = ev.weapon === 'cannon' ? 1 : 0.5;
+        const big = ev.weapon === 'cannon' ? 1 : ev.weapon === 'xmg' ? 0.7 : 0.5;
         if (ev.veh || ev.kind === 'metal') {
           for (let i = 0; i < 8; i++) this.sparks.add(X, Y, Z, nx * 3 + rnd(-3, 3), ny * 3 + rnd(0, 3), nz * 3 + rnd(-3, 3), { color: 0xffc070, life: rnd(0.15, 0.35), len: 0.02 });
         } else {
@@ -1051,7 +1137,7 @@
 
     destroyed(game, ev, X, Y, Z) {
       const kind = ev.kind;
-      const r = kind === 'drone' ? 3 : kind === 'jet' ? 10 : kind === 'tel' ? 12 : 9;
+      const r = kind === 'drone' ? 3 : kind === 'mgx' ? 6 : kind === 'jet' ? 10 : kind === 'tel' ? 12 : 9;
       this.blast(X, Math.max(0.6, Y + (kind === 'drone' ? 0 : 1.5)), Z, r, 'destroy');
       // A tank's ammunition cooks off: a jet of flame straight up out of the turret ring.
       if (kind === 'tank') {
@@ -1155,19 +1241,19 @@
         const sp = Math.hypot(o.vx, o.vy, o.vz) || 1;
         const dx = o.vx / sp, dy = o.vz / sp, dz = o.vy / sp;
         const uni = o.type === 'konfetti' || o.type === 'sprinkle';
-        if (o.type === 'shell' || o.type === 'mg' || o.type === 'cannon' || o.type === 'dgun' || uni) {
+        if (o.type === 'shell' || o.type === 'mg' || o.type === 'cannon' || o.type === 'dgun' || o.type === 'xmg' || uni) {
           if (tracer >= this.tracerPool.length) continue;
           const m = this.tracerPool[tracer++];
           // The streak trails the round by a frame or two of travel, clipped near the muzzle.
           const travelled = Math.hypot(o.x - o.ox, o.y - o.oy, o.z - o.oz) * M;
-          const len = Math.min(travelled, o.type === 'shell' ? 9 : o.type === 'konfetti' ? 7 : o.type === 'cannon' ? 14 : 5);
+          const len = Math.min(travelled, o.type === 'shell' ? 9 : o.type === 'konfetti' ? 7 : o.type === 'cannon' ? 14 : o.type === 'xmg' ? 8 : 5);
           if (len < 0.05) { m.visible = false; continue; }
           m.position.set(X - dx * len / 2, Y - dy * len / 2, Z - dz * len / 2);
           m.lookAt(X, Y, Z);
-          const w = o.type === 'shell' ? 0.14 : o.type === 'konfetti' ? 0.2 : o.type === 'cannon' ? 0.07 : 0.045;
+          const w = o.type === 'shell' ? 0.14 : o.type === 'konfetti' ? 0.2 : o.type === 'cannon' ? 0.07 : o.type === 'xmg' ? 0.055 : 0.045;
           m.scale.set(w, w, len);
           m.material.color.setHex(uni ? PARTY[(o.type === 'sprinkle' ? o.id : Math.floor(this.time * 40) + o.id) % 7] : o.type === 'shell' ? 0xffd090 : o.type === 'cannon' ? 0xffb060 : 0xff9040);
-          m.material.opacity = o.type === 'mg' || o.type === 'dgun' ? (o.id % 3 === 0 ? 1 : 0.25) : 1;
+          m.material.opacity = o.type === 'xmg' ? (o.id % 2 ? 1 : 0.4) : o.type === 'mg' || o.type === 'dgun' ? (o.id % 3 === 0 ? 1 : 0.25) : 1;
           m.visible = true;
           if (o.type === 'konfetti') {
             // It leaks on the way: a line of paper left hanging, one colour after another.
@@ -1405,6 +1491,20 @@
         const buzz = (v.rotor || 0) * 0.004;
         look.x += (Math.random() - 0.5) * buzz * 50; look.y += (Math.random() - 0.5) * buzz * 50;
         fov = CAM.drone.fov + (CAM.drone.zoomFov - CAM.drone.fov) * s.sight;
+      } else if (v.kind === 'mgx') {
+        // Over the gunner's head, on the very line the shots are aimed along (P.mgxEye): so the crosshair never lies.
+        // Aiming, the eye goes down behind the ring sight.
+        s.sight = follow(s.sight, p.input.ads ? 1 : 0, 13, dt); s.kick = Math.max(0, (s.kick || 0) - dt * 5);
+        const k = RH.VEH.mgx, q = RH.clamp(pitch, k.gunMin, k.gunMax), d = dirTo(aim, q), a = game.mgxEye(v, false), b = game.mgxEye(v, true), pivot = new THREE.Vector3(a[0] * M, a[2] * M, a[1] * M);
+        // Looking up, the camera comes in before it would dig into the ground.
+        const back = d.y > 0.05 ? Math.min(CAM.mgx.back, Math.max(0.6, (pivot.y - (v.floorZ || 0) * M - 0.5) / d.y)) : CAM.mgx.back;
+        pos = this.pullIn(game, pivot, pivot.clone().addScaledVector(d, -back));
+        const t = s.sight * s.sight * (3 - 2 * s.sight);
+        pos.lerp(this.tmpV.set(b[0] * M, b[2] * M, b[1] * M), t > 0.995 ? 1 : t);
+        if (t > 0.3) cam.near = 0.04;
+        look = pos.clone().addScaledVector(d, 100);
+        pos.addScaledVector(d, -s.kick * 0.05); pos.y += (Math.random() - 0.5) * s.kick * 0.02;
+        fov = CAM.mgx.fov + (CAM.mgx.sightFov - CAM.mgx.fov) * t + Math.min(6, v.speed / 160) * (1 - t);
       } else if (v.kind === 'jet') {
         // Chase camera behind the mouse-aim direction: the jet flies toward the centre of the
         // screen and the camera rolls a little with it.

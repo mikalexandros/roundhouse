@@ -3368,4 +3368,6 @@
   // ---------- exports ----------
 
   RH.vehModels = { tank, jet, drone, tel, aam, bomb, missile, flare };
+  // The workshop, for machines with a file of their own (src/mgxmodel.js).
+  RH.vehShop = { TAU, DEG, clamp, sstep, lerp, rng, rgbOf, css, tint, mixc, painted, noise, normalise, blot, scratches, streak, chip, decalText, teamOf, hexNum, lib, loft, block, latheX, cylX, cylZ, extrudeZ, extrudeY, gearGeo, paintPropDisc, Part, bake, template, instance, ownMaterial, applySoot, group, plume, drivePlume, bladeGeo };
 })(globalThis.RH = globalThis.RH || {});

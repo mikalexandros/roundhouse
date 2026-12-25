@@ -49,6 +49,7 @@
     mini:     { w: 30, back: 0.011, up: 0.0022, side: 0.0032, pitch: 0.016, yaw: 0.011, roll: 0.016, camP: 0.0015, camY: 0.0012, camR: 0.002 },
     rifle:    { w: 16, back: 0.075, up: 0.012, side: 0.005, pitch: 0.19, yaw: 0.03, roll: 0.06, camP: 0.017, camY: 0.003, camR: 0.01 },
     launcher: { w: 12, back: 0.1, up: 0.028, side: 0.006, pitch: 0.12, yaw: 0.03, roll: 0.05, camP: 0.022, camY: 0.004, camR: 0.012 },
+    quad:     { w: 11, back: 0.115, up: 0.032, side: 0.008, pitch: 0.15, yaw: 0.035, roll: 0.07, camP: 0.026, camY: 0.005, camR: 0.015 },
     ray:      { w: 16, back: 0.05, up: 0.01, side: 0.004, pitch: 0.13, yaw: 0.02, roll: 0.05, camP: 0.012, camY: 0.002, camR: 0.008 },
     stay:     { w: 22, back: 0.03, up: 0.008, side: 0.006, pitch: 0.1, yaw: 0.03, roll: 0.07, camP: 0.005, camY: 0.002, camR: 0.004 },
     bottle:   { w: 12, back: -0.06, up: 0.05, side: 0.0, pitch: -0.3, yaw: 0.0, roll: 0.05, camP: 0.002, camY: 0, camR: 0 },
@@ -72,12 +73,13 @@
     rifle:    { roll: 0.62, pitch: 0.08, hx: -0.12, hy: -0.15, hz: 0.03, slide: 0.76 },
     mini:     { roll: -0.24, pitch: 0.14, hx: -0.17, hy: -0.24, hz: -0.1, slide: 0.84 },
     launcher: { roll: 0.2, pitch: -0.18, hx: -0.3, hy: -0.06, hz: 0.04, slide: 2 },
+    quad:     { roll: -0.2, pitch: 0.2, hx: -0.05, hy: -0.16, hz: 0.02, slide: 0.8 },
   };
   // Aimed: how far out the gun is held. Nothing is ever clipped away: the whole gun, stock and all, stays in view
   // under the sight line (a cut stock shows its hollow inside).
   const ADS = {
     pistol: -0.5, smg: -0.56, ar: -0.56, revolver: -0.5, burst: -0.33, crossbow: -0.56, shotgun: -0.54, rifle: -0.54,
-    launcher: -0.64, mini: -0.56, drek: -0.64, ray: -0.6, knol: -0.56,
+    launcher: -0.64, quad: -0.6, mini: -0.56, drek: -0.64, ray: -0.6, knol: -0.56,
     stay: -0.5, bottle: -0.48, boogie: -0.48, yeet: -0.6, bone: -0.56, groen: -0.6, meeuw: -0.6,
   };
   // Swimming: the free hand's way through your own view, an eighth of a stroke apart (right, up, back from the
@@ -551,9 +553,9 @@
         this.warmList = [];
         // The three cuts of clothes, so the random character a player is dealt never has to be sculpted mid-match.
         for (const k of [0, 1, 2]) this.warmList.push(['kind', k]);
-        for (const type of Object.keys(RECOIL).concat(MADE.map((t) => t + '1'))) this.warmList.push(['hand', type]);
+        for (const type of Object.keys(RECOIL).concat(RH.MADE_MORE)) this.warmList.push(['hand', type]);
         for (const item of Object.keys(RH.LABEL || {})) this.warmList.push(['pickup', item], ['pickup', item]);
-        for (const t of MADE) if (t !== 'pistol') this.warmList.push(['pickup', t + '1'], ['pickup', t + '1']);
+        for (const t of RH.MADE_MORE) if (t !== 'pistol1') this.warmList.push(['pickup', t], ['pickup', t]);
         for (let i = 0; i < RH.drekview.KINDS; i++) this.warmList.push(['splat', i]);
         for (const type of Object.keys(RECOIL)) this.warmList.push(['spare', type], ['spare', type]);
         this.warmFirst();
@@ -1012,7 +1014,7 @@
       const gun = ready || RH.models.weapon(kit, type);
       type = baseOf(type);
       // Guns are drawn smaller in hand so they do not fill the view.
-      const size = { pistol: 0.86, revolver: 0.86, burst: 0.74, crossbow: 0.72, smg: 0.74, ar: 0.72, shotgun: 0.74, rifle: 0.7, mini: 0.6, launcher: 0.68, ray: 0.66, knol: 0.58, stay: 0.86, bottle: 0.9, boogie: 0.9, yeet: 0.64, bone: 0.72, meeuw: 0.56, groen: 0.62, drek: 0.68 }[type] || 0.74;
+      const size = { pistol: 0.86, revolver: 0.86, burst: 0.74, crossbow: 0.72, smg: 0.74, ar: 0.72, shotgun: 0.74, rifle: 0.7, mini: 0.6, launcher: 0.68, quad: 0.66, ray: 0.66, knol: 0.58, stay: 0.86, bottle: 0.9, boogie: 0.9, yeet: 0.64, bone: 0.72, meeuw: 0.56, groen: 0.62, drek: 0.68 }[type] || 0.74;
       gun.scale.setScalar(size);
       group.add(gun);
       const limbs = new THREE.Group();
@@ -1186,7 +1188,7 @@
         if (passed(prev, rt, m.slide + 0.06)) { shove(eye.kz, -0.016); shove(eye.kp, 0.04); }
         const rack = hump(rt, m.slide - 0.09, m.slide + 0.1);
         if (vt === 'rifle') { o[9] -= 0.05 * rack; o[10] += 0.05 * rack; o[11] += 0.045 * rack; }
-        else if (vt !== 'launcher') { o[6] -= 0.05 * rack; o[7] += 0.045 * rack; }
+        else if (vt !== 'launcher' && vt !== 'quad') { o[6] -= 0.05 * rack; o[7] += 0.045 * rack; }
       }
       eye.reloadT = rt;
 
@@ -1330,7 +1332,7 @@
         if (vt === 'pistol') { o[5] -= 1.1 * off; o[3] += 0.3 * off; }
         // The revolver comes up in a half twirl.
         else if (vt === 'revolver') { o[3] += 1.5 * off; o[1] -= 0.03 * off; o[5] -= 0.3 * off; }
-        else if (vt === 'smg' || vt === 'ar' || vt === 'burst' || vt === 'crossbow' || vt === 'rifle' || vt === 'shotgun' || vt === 'launcher' || vt === 'mini' || vt === 'drek') { o[4] += 0.55 * off; o[5] += 0.4 * off; o[0] += 0.05 * off; }
+        else if (vt === 'smg' || vt === 'ar' || vt === 'burst' || vt === 'crossbow' || vt === 'rifle' || vt === 'shotgun' || vt === 'launcher' || vt === 'quad' || vt === 'mini' || vt === 'drek') { o[4] += 0.55 * off; o[5] += 0.4 * off; o[0] += 0.05 * off; }
         else if (vt === 'bottle') { o[1] += 0.09 * hump(dk, 0, 0.8); o[3] += 1.2 * off; }
         else if (vt === 'boogie') {
           // Up from below, then the free hand reaches over and yanks the ring off the top.
@@ -1354,7 +1356,7 @@
         else if (vt === 'stay') { o[1] -= 0.02 * off; }
         if (passed(eye.drawK === undefined ? 1 : eye.drawK, dk, 0.78)) {
           if (vt === 'pistol' || vt === 'revolver' || vt === 'smg' || vt === 'ar' || vt === 'burst' || vt === 'crossbow' || vt === 'rifle' || vt === 'shotgun') { shove(eye.kz, 0.016); shove(eye.kp, 0.05); }
-          else if (vt === 'yeet' || vt === 'launcher' || vt === 'mini' || vt === 'drek' || vt === 'knol') { shove(eye.ky, -0.012); shove(eye.kr, 0.05); }
+          else if (vt === 'yeet' || vt === 'launcher' || vt === 'quad' || vt === 'mini' || vt === 'drek' || vt === 'knol') { shove(eye.ky, -0.012); shove(eye.kr, 0.05); }
           else { shove(eye.kp, 0.035); }
         }
       }
@@ -1627,7 +1629,7 @@
       // Brightest on the first frame, then it shrinks and fades over its short life.
       const fk = firing ? RH.clamp((game.time - p.shotAt) / (power ? 0.16 : 0.055), 0, 1) : 1;
       if (eye.flash.visible) {
-        const size = (power ? 0.7 : vt === 'shotgun' || vt === 'launcher' ? 0.34 : vt === 'revolver' ? 0.3 : 0.2) * (eye.flashSize || 1) * (1 - a * 0.5) * (1 - 0.45 * fk);
+        const size = (power ? 0.7 : vt === 'shotgun' || vt === 'launcher' ? 0.34 : vt === 'quad' ? 0.42 : vt === 'revolver' ? 0.3 : 0.2) * (eye.flashSize || 1) * (1 - a * 0.5) * (1 - 0.45 * fk);
         eye.flash.material.color.setHex(power ? 0xff3818 : 0xffc068);
         eye.flash.material.opacity = 1 - fk * fk;
         eye.flash.position.set(0, gun.bore + 0.005, -gun.muzzle - 0.04);
@@ -2056,7 +2058,7 @@
           this.fighters[i].root.visible = i < count && !this.boneHides(i) && !inside(i);
           this.boneShow(i, true);
         }
-        this.fighters[id].root.visible = outside && !this.boneHides(id) && !inside(id);
+        this.fighters[id].root.visible = outside && !this.boneHides(id) && !inside(id) && !(this.veh && this.veh.downSights(id));
         // Your own skeleton only from outside; a dead heap always.
         this.boneShow(id, outside || !alive);
         const y = this.h - r.y - r.h;

@@ -10,9 +10,9 @@
 
   // How much each machine appeals, by skill; easy bots stay out of the jet.
   const LIKE = {
-    easy: { tank: 1.3, jet: 0, drone: 0.4, tel: 0.7 },
-    normal: { tank: 1.6, jet: 1.3, drone: 0.6, tel: 1.0 },
-    hard: { tank: 1.8, jet: 1.7, drone: 0.7, tel: 1.2 },
+    easy: { mgx: 1.2, tank: 1.3, jet: 0, drone: 0.4, tel: 0.7 },
+    normal: { mgx: 1.6, tank: 1.6, jet: 1.3, drone: 0.6, tel: 1.0 },
+    hard: { mgx: 1.9, tank: 1.8, jet: 1.7, drone: 0.7, tel: 1.2 },
   };
 
   const origDecide = B.decide;
@@ -27,6 +27,7 @@
       if (!v.alive || v.driver >= 0 || !like[v.kind]) continue;
       if (v.kind === 'jet' && (!v.ground || Math.abs(v.speed) > 100)) continue;
       if (v.kind === 'drone' && !v.docked) continue;
+      if (v.kind === 'mgx' && !v.ground) continue;
       if (v.kind === 'tel' && !v.loaded) continue;
       const d = RH.hypot(v.x - me.x, v.y - me.y);
       const travel = d / RH.SPEED;
@@ -258,6 +259,44 @@
     else { inp.aim = v.yaw; setDrive(inp, 0, 0); }
   };
 
+  // The Machine-Gun Extreme: hang at a good distance a little above them, drift from side to side, fire in bursts and let
+  // the gun cool before it shuts. Hurt badly it backs off behind something and lands.
+  B.drive_mgx = function (me, v, tgt, see, dt) {
+    const game = this.game, inp = me.input, skill = this.skill, st = this.inVeh;
+    let vx = 0, vy = 0, high = 330;
+    if (st.side === undefined) { st.side = this.rand() < 0.5 ? -1 : 1; st.sideT = 0; }
+    // How long they have been in sight (the walking bot's own count stands still in a machine).
+    st.lock = see ? (st.lock || 0) + dt : Math.max(0, (st.lock || 0) - dt * 3);
+    if (tgt) {
+      const dx = tgt.x - v.x, dy = tgt.y - v.y, d = RH.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+      const like = tgt.veh && !tgt.veh.ground ? 700 : 620, tz = (tgt.z || 0) + (tgt.veh ? 34 : 44);
+      st.sideT -= dt;
+      if (st.sideT <= 0) { st.side = -st.side; st.sideT = 1.1 + this.rand() * 2.2; }
+      const go = see ? RH.clamp((d - like) / 260, -1, 1) : d > 260 ? 1 : 0, drift = see && d < 1700 ? st.side * (0.35 + 0.5 * skill.dodge) : 0;
+      vx = ux * go - uy * drift; vy = uy * go + ux * drift;
+      high = see ? Math.max(150, tz + RH.clamp(d * 0.28, 90, 300)) : 560;
+      // Badly shot up: away and down behind whatever there is.
+      if (me.hp < 40 && skill.dodge > 0.3 && game.time - me.lastHit < 3) { vx = -ux; vy = -uy; high = 760; }
+      const lead = d / RH.ORD.xmg.speed * skill.lead, e = game.mgxPin(v), lx = tgt.x + tgt.vx * lead, ly = tgt.y + tgt.vy * lead, ld = RH.hypot(lx - v.x, ly - v.y);
+      this.errTick(dt);
+      const yaw = Math.atan2(ly - v.y, lx - v.x) + this.errNow * 0.75, pitch = Math.atan2(tz - (see ? v.z + 134 : e[2]), Math.max(60, ld)) + this.errUp * 0.6;
+      this.turnToward(me, yaw, RH.clamp(pitch, -1.1, 1.1), dt);
+      if (v.heat > 0.84) st.rest = 1; else if (v.heat < 0.35) st.rest = 0;
+      const on = Math.abs(RH.wrapAngle(yaw - inp.aim)) < Math.atan(26 / Math.max(80, ld)) + 0.03 && Math.abs(pitch - inp.pitch) < 0.09;
+      if (see && on && d < 2300 && v.overheat <= 0 && st.lock > skill.react && !(st.rest && skill.tricks)) inp.fire = true;
+    } else {
+      // Nobody about: a slow round over the base.
+      const a = Math.atan2(-v.y, -v.x), far = RH.hypot(v.x, v.y) > 1500;
+      this.turnToward(me, far ? a : v.yaw + 0.5, -0.12, dt);
+      vx = Math.cos(inp.aim) * 0.6; vy = Math.sin(inp.aim) * 0.6; high = 560;
+    }
+    // Something tall in the way: over it.
+    const s = RH.hypot(vx, vy);
+    if (s > 0.1) { const h = game.raycast3(v.x, v.y, v.z + 20, v.x + vx / s * 420, v.y + vy / s * 420, v.z + 20); if (h && h.o) { high = Math.max(high, v.z + 200); if (h.t < 0.3) { vx *= 0.1; vy *= 0.1; } } }
+    inp.mx = vx; inp.my = vy;
+    inp.jump = v.z < high - 40; inp.dash = !inp.jump && v.z > high + 70;
+  };
+
   B.drive_drone = function (me, v, tgt, see, dt) {
     const game = this.game, inp = me.input;
     const cruise = 520;
@@ -307,7 +346,7 @@
     let boom = false;
     st.low = false;
     if (tgt) {
-      const air = tgt.veh && (tgt.veh.kind === 'jet' || tgt.veh.kind === 'drone') && !tgt.veh.ground;
+      const air = tgt.veh && (tgt.veh.kind === 'jet' || tgt.veh.kind === 'drone' || tgt.veh.kind === 'mgx') && !tgt.veh.ground;
       const dx = tgt.x - v.x, dy = tgt.y - v.y, dz = (tgt.z || 0) + (air ? 0 : 60) - v.z;
       const d = Math.hypot(dx, dy, dz);
       const tt = d / RH.ORD.cannon.speed * skill.lead;

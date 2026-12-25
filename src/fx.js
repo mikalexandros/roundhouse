@@ -352,6 +352,19 @@
         this.rockets.push(g);
       }
 
+      // The quad launcher's bombs: small, round-nosed, with a tail ring and a band in the colour of their fuse.
+      this.bomblets = [];
+      const steel = new THREE.MeshStandardMaterial({ color: 0x4a5058, roughness: 0.45, metalness: 0.6 }), nose = new THREE.MeshBasicMaterial({ color: 0xffb02e }), belly = new THREE.MeshBasicMaterial({ color: 0xff5a24 });
+      const shape = new THREE.LatheGeometry([[0, -0.085], [0.017, -0.085], [0.02, -0.045], [0.036, -0.025], [0.04, 0.01], [0.037, 0.035]].map(([r, y]) => new THREE.Vector2(r, y)), 12);
+      const tipGeo = new THREE.SphereGeometry(0.037, 12, 6, 0, TAU, 0, Math.PI / 2), bandGeo = new THREE.CylinderGeometry(0.0412, 0.0412, 0.012, 12, 1, true), ringGeo = new THREE.CylinderGeometry(0.037, 0.037, 0.026, 12, 1, true), finGeo = new THREE.BoxGeometry(0.072, 0.03, 0.003);
+      for (let i = 0; i < 24; i++) {
+        const g = new THREE.Group(), b = new THREE.Group(), tip = new THREE.Mesh(tipGeo, nose), belt = new THREE.Mesh(bandGeo, belly), ring = new THREE.Mesh(ringGeo, steel), f1 = new THREE.Mesh(finGeo, steel), f2 = new THREE.Mesh(finGeo, steel);
+        tip.position.y = 0.035; belt.position.y = 0.008; ring.position.y = f1.position.y = f2.position.y = -0.072; f2.rotation.y = Math.PI / 2;
+        b.add(new THREE.Mesh(shape, steel), tip, belt, ring, f1, f2); b.rotation.x = Math.PI / 2; b.scale.setScalar(1.25);
+        g.add(b); g.visible = false; scene.add(g);
+        this.bomblets.push(g);
+      }
+
       this.beams = [];
       this.beamGeo = new THREE.CylinderGeometry(1, 1, 1, 10, 1, true);
       this.additive = additive;
@@ -928,7 +941,7 @@
           if (e.weapon === 'yeet') { this.light(m.x, m.y, m.z, 0x40b8ff, 40, 0.3); this.sprite(m.x, m.y, m.z, 0x60c8ff, 0.5, 1.2, 0.18, 1, false, p); continue; }
           if (e.weapon === 'ray') { this.light(m.x, m.y, m.z, 0xc0ff50, 30, 0.25); this.sprite(m.x, m.y, m.z, 0xd0ff70, 0.6, 1.1, 0.16, 1, false, p); continue; }
           if (e.weapon === 'crossbow') continue; // a string and a stick: nothing to see
-          const big = e.weapon === 'shotgun' || e.weapon === 'launcher', rifle = e.weapon === 'rifle' || e.weapon === 'revolver';
+          const big = e.weapon === 'shotgun' || e.weapon === 'launcher' || e.weapon === 'quad', rifle = e.weapon === 'rifle' || e.weapon === 'revolver';
           const dir = { x: Math.cos(e.a) * Math.cos(e.q), y: Math.sin(e.q), z: Math.sin(e.a) * Math.cos(e.q) };
           // A hard, short light pulse that lights the walls around the shooter.
           this.light(m.x + dir.x * 0.2, m.y + 0.05, m.z + dir.z * 0.2, 0xffb058, big ? 40 : rifle ? 34 : 20, big || rifle ? 0.11 : 0.07, true);
@@ -945,7 +958,16 @@
           const wisps = big ? 3 : e.weapon === 'mini' ? (p.shots % 3 ? 0 : 1) : p.shots > 6 ? 2 : 1;
           if (p.ads < 0.5 || big) for (let i = 0; i < wisps; i++) this.smoke.add(m.x, m.y, m.z, fx * rnd(0.4, 1.2), rnd(0.1, 0.35), fz * rnd(0.4, 1.2), { color: 0x8a867e, size: 0.08, end: big ? 0.8 : 0.42, life: rnd(0.8, 1.4), alpha: 0.26, drag: 2.5, gravity: -0.25, soft: true });
           if ((e.weapon === 'revolver' || (e.weapon === 'mini' && p.shots % 8 === 1)) && p.weapon && p.weapon.v) this.steam(m, dir, p);
-          if (e.weapon !== 'launcher' && e.weapon !== 'stay' && e.weapon !== 'revolver') this.eject(p, m, e.weapon, game);
+          if (e.weapon === 'quad') {
+            // A tongue out of each tube and a ring of smoke pushed ahead of the four.
+            const rx = -Math.sin(e.a), rz = Math.cos(e.a);
+            for (let n = 0; n < 4; n++) {
+              const s = (n & 1 ? 0.045 : -0.045), u = (n & 2 ? 0.045 : -0.045);
+              this.sprite(m.x + rx * s + dir.x * 0.08, m.y + u, m.z + rz * s + dir.z * 0.08, 0xffd080, 0.16, 0.34, 0.07, 1, false, p);
+              for (let i = 0; i < 3; i++) this.smoke.add(m.x + rx * s, m.y + u, m.z + rz * s, fx * rnd(1.5, 3.4) + rx * s * 14, u * 12 + rnd(-0.1, 0.3), fz * rnd(1.5, 3.4) + rz * s * 14, { color: 0xa09a90, size: 0.06, end: 0.5, life: rnd(0.5, 1), alpha: 0.3, drag: 4, soft: true });
+            }
+          }
+          if (e.weapon !== 'launcher' && e.weapon !== 'quad' && e.weapon !== 'stay' && e.weapon !== 'revolver') this.eject(p, m, e.weapon, game);
           if (e.weapon === 'rifle') {
             // The round leaves a faint line through the air.
             const range = 3200, c = Math.cos(e.q), ex = e.x + Math.cos(e.a) * c * range, ey = e.y + Math.sin(e.a) * c * range, ez = e.z + Math.sin(e.q) * range;
@@ -965,7 +987,7 @@
         } else if (e.type === 'boltstick') { this.over = 0; this.stickBolt(e);
         } else if (e.type === 'impact') {
           this.impact(game, e, x, y, z);
-        } else if (e.type === 'explosion') this.explosion(x, y, z, e.radius * M, e.power);
+        } else if (e.type === 'explosion') { if (e.small) this.pop(x, y, z, e.radius * M); else this.explosion(x, y, z, e.radius * M, e.power); }
         else if (e.type === 'flashbang') {
           // A white burst and glass: no fire.
           this.light(x, y + 0.3, z, 0xffffff, 320, 0.5);
@@ -1198,6 +1220,23 @@
       }
     }
 
+    // One of the quad launcher's bombs: a hard flash, a ball of fire and a puff. Four of them go off at once, so each is a
+    // quarter of the work of a rocket.
+    pop(x, y, z, r) {
+      this.light(x, y + 0.3, z, 0xffa040, 80, 0.26);
+      this.sprite(x, y, z, 0xfff0c8, r * 0.35, r * 1.25, 0.12);
+      this.sprite(x, y, z, 0xff7a24, r * 0.5, r * 1.05, 0.28, 0.8);
+      for (let i = 0; i < 16; i++) {
+        const a = Math.random() * TAU, u = rnd(-0.1, 1), q = Math.sqrt(1 - u * u), v = r * rnd(2, 6);
+        this.sparks.add(x, y + 0.05, z, Math.cos(a) * q * v, u * v, Math.sin(a) * q * v, { color: 0xffb040, life: rnd(0.2, 0.7), len: 0.025 });
+      }
+      this.burst(this.glows, x, y, z, 8, r * 1.3, { color: 0xff7a20, size: 0.4, end: 0.1, life: 0.3, drag: 3 });
+      for (let i = 0; i < 9; i++) this.smoke.add(x + rnd(-0.25, 0.25), y + rnd(-0.1, 0.35), z + rnd(-0.25, 0.25), rnd(-1.1, 1.1), rnd(0.3, 1.4), rnd(-1.1, 1.1), { color: i % 3 ? 0x332c27 : 0x6a625a, size: rnd(0.2, 0.35), end: rnd(0.9, 1.5), life: rnd(0.8, 1.5), alpha: 0.45, drag: 1.8, gravity: -0.4, soft: true });
+      for (let i = 0; i < 3; i++) { const a = Math.random() * TAU, v = rnd(1.5, 4); this.debris.add(x, y + 0.1, z, Math.cos(a) * v, rnd(2, 5), Math.sin(a) * v, { life: rnd(1.4, 2.2), floor: Math.max(y < 0.9 ? Math.min(0, y) : y - 0.5, -3.5), r: 0.025, spin: 16, scale: rnd(0.5, 1) }); }
+      if (y < 0.9 && y > -0.2) this.decal(x, 0, z, 0, 1, 0, r * 0.8, true);
+      this.quakes.push({ x, z, k: 0.3 });
+    }
+
     explosion(x, y, z, r, power) {
       this.light(x, y + 0.5, z, power ? 0xff2810 : 0xff8a30, power ? 280 : 160, power ? 0.7 : 0.45);
       this.sprite(x, y, z, power ? 0xffffff : 0xffe0a0, r * 0.8, r * (power ? 3.4 : 2.6), power ? 0.24 : 0.18);
@@ -1289,7 +1328,7 @@
     update(game, dt) {
       const M = RH.M;
       this.game = game;
-      let used = 0, rocket = 0, ball = 0, flying = 0;
+      let used = 0, rocket = 0, bomb = 0, ball = 0, flying = 0;
       const lootUsed = this.lootUsed || (this.lootUsed = {});
       lootUsed.stay = lootUsed.bottle = lootUsed.boogie = lootUsed.yeet = lootUsed.bone = lootUsed.groen = lootUsed.drek = 0;
       this.time = (this.time || 0) + dt;
@@ -1380,6 +1419,18 @@
           g.visible = travelled > 0.5; g.position.set(x, y, z); g.lookAt(x + ux, y + uy, z + uz);
           continue;
         }
+        if (b.type === 'quad') {
+          // The four fly in a square as wide as the tubes from the start (which of the four: by number).
+          const g = this.bomblets[bomb++];
+          if (!g) continue;
+          const n = b.id % 4, l = Math.hypot(ux, uz) || 1, s = n & 1 ? 0.055 : -0.055, u = n & 2 ? 0.055 : -0.055;
+          const px = x - (uz / l) * s, py = y + u, pz = z + (ux / l) * s;
+          g.visible = travelled > 0.35;
+          g.position.set(px, py, pz); g.lookAt(px + ux, py + uy, pz + uz); g.rotateZ(b.id + b.life * 14);
+          this.glows.add(px - ux * 0.12, py - uy * 0.12, pz - uz * 0.12, -ux * 1.5 + rnd(-0.2, 0.2), rnd(-0.2, 0.2), -uz * 1.5 + rnd(-0.2, 0.2), { color: n % 3 ? 0xffa030 : 0xffd070, size: 0.14, end: 0.02, life: 0.14 });
+          if (Math.random() < dt * 34) this.smoke.add(px - ux * 0.2, py, pz - uz * 0.2, rnd(-0.12, 0.12), rnd(0.05, 0.25), rnd(-0.12, 0.12), { color: 0x99938a, size: 0.08, end: 0.38, life: 0.8, alpha: 0.32, drag: 1 });
+          continue;
+        }
         if (b.type === 'launcher') {
           const g = this.rockets[rocket++];
           if (!g) continue;
@@ -1414,6 +1465,7 @@
       }
       for (let i = used; i < this.tracers.length; i++) this.tracers[i].visible = false;
       for (let i = rocket; i < this.rockets.length; i++) this.rockets[i].visible = false;
+      for (let i = bomb; i < this.bomblets.length; i++) this.bomblets[i].visible = false;
       this.stepBolts(flying, dt);
       for (let i = ball; i < this.orbs.length; i++) this.orbs[i].visible = false;
       if (this.loot) for (const t in this.loot) for (let i = lootUsed[t] || 0; i < this.loot[t].length; i++) if (this.loot[t][i] && this.loot[t][i].visible) RH.shelve(this.scene, this.loot[t][i], false);

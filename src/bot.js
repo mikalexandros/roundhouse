@@ -1309,7 +1309,7 @@
 
       const eye = RH.eyeZ(me);
       if (!see) {
-        if (type === 'launcher' && skill.tricks && seen.age < 2) {
+        if ((type === 'launcher' || type === 'quad') && skill.tricks && seen.age < 2) {
           const p = this.splashSpot(me, seen);
           if (p) {
             const off = this.aimAt(me, p[0], p[1], 24, dt);
@@ -1361,7 +1361,7 @@
       // Fire when the crosshair is on the body: torso half-width across, chest height up and down.
       const tol = Math.atan((this.headAim && !w.rocket ? 7 : 12) / Math.max(30, d)) + spread * 0.6;
       const tolUp = Math.atan((this.headAim && !w.rocket ? 8 : 22) / Math.max(30, d)) + spread * 0.6;
-      const range = { pistol: 1100, revolver: 1300, burst: 1700, crossbow: 1500, mini: 900, smg: 800, ar: 1500, shotgun: 400, rifle: 2600, launcher: 1100, drek: 900, ray: 3000, knol: 900, stay: 900, bottle: 650, boogie: 620, yeet: 1600, bone: 1100, meeuw: 1500, groen: 900 }[type] || 900;
+      const range = { pistol: 1100, revolver: 1300, burst: 1700, crossbow: 1500, mini: 900, smg: 800, ar: 1500, shotgun: 400, rifle: 2600, launcher: 1100, quad: 900, drek: 900, ray: 3000, knol: 900, stay: 900, bottle: 650, boogie: 620, yeet: 1600, bone: 1100, meeuw: 1500, groen: 900 }[type] || 900;
       let ok = off[0] < tol && off[1] < tolUp && d < range;
       // A bottle thrown too close blinds the thrower too.
       if (type === 'bottle' && d < 320) ok = false;
@@ -1405,7 +1405,7 @@
 
     barrelShot(me, seen) {
       const type = this.game.weaponOf(me);
-      if (type === 'shotgun' || type === 'launcher' || type === 'drek' || type === 'knol' || type === 'bottle' || type === 'boogie' || type === 'yeet') return null;
+      if (type === 'shotgun' || type === 'launcher' || type === 'quad' || type === 'drek' || type === 'knol' || type === 'bottle' || type === 'boogie' || type === 'yeet') return null;
       for (const b of this.game.barrels) {
         if (b.dead || RH.hypot(b.x - seen.x, b.y - seen.y) > 105) continue;
         const d = RH.hypot(b.x - me.x, b.y - me.y);

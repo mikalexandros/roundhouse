@@ -25,6 +25,9 @@
     // without a shot. Heavy to carry (heavy), heavier with the barrels going round (drag): shares of the pace it costs.
     mini:     { name: 'Minigun',  dmg: 8.8, rate: 0.05, spin: 0.7, coast: 1.2, heavy: 0.06, drag: 0.34, speed: 12000, pellets: 1, ammo: 240, life: 0.17, kick: 0.6, value: 4.0, ideal: 300, hip: 0.04, aim: 0.013, move: 0.014, bloom: 0.0012, punch: 0.0055, drift: 0.005, zoom: 0.78, adsTime: 0.22, adsMove: 0.85, mag: 120, reload: 3.0, head: 1.4, draw: 0.5 },
     launcher: { name: 'Launcher', dmg: 33.25, rate: 1.0,   speed: 1350, pellets: 1, ammo: 6,  life: 2.6,  kick: 3.0, value: 4.0, ideal: 420, rocket: true, splash: 68, radius: 140, hip: 0.01, aim: 0.002, move: 0.015, bloom: 0, punch: 0.06, drift: 0.01, zoom: 0.75, adsTime: 0.2, adsMove: 0.65, mag: 1, reload: 1.3 },
+    // The quad launcher: four small bombs with every pull, side by side in a square. All four on one target do exactly one
+    // and a half times what the launcher does with a rocket (4 x 0.375 of its hit and of its blast); one of them does little.
+    quad:     { name: 'Quad launcher', dmg: 33.25 * 0.375, rate: 1.05, speed: 1450, pellets: 1, four: 0.011, ammo: 4, life: 2.4, kick: 3.4, value: 4.7, ideal: 400, rocket: true, small: true, splash: 68 * 0.375, radius: 95, hip: 0.012, aim: 0.002, move: 0.016, bloom: 0, punch: 0.075, drift: 0.012, zoom: 0.78, adsTime: 0.22, adsMove: 0.6, mag: 1, reload: 2.1 },
     // Beerput: the launcher that was filled at the cesspit. Little damage, but every hit covers a quarter of what the
     // target sees (src/drek.js). Three globs, a long wait between, a fourth if all three were hits.
     drek:     { name: 'Beerput', dmg: 24, rate: 2.5, speed: 1500, pellets: 1, ammo: 3, life: 2.3, kick: 2.6, value: 4.0, ideal: 400, splash: 14, fat: 6, gravity: 420, hip: 0.01, aim: 0.002, move: 0.015, bloom: 0, punch: 0.06, drift: 0.01, zoom: 0.75, adsTime: 0.2, adsMove: 0.65, head: 1 },
@@ -498,7 +501,7 @@
       const rows = [
         ['smg', 'shotgun', 'revolver', 'ar', 'rifle', 'burst', 'crossbow', 'bottle', 'medkit'],
         ['launcher', 'mini', 'drek', 'boots', 'jetpack', 'boogie', 'storm', 'stay', 'tp'],
-        ['meeuw', 'yeet', 'ray', 'groen', 'smile', 'bone', 'knol'],
+        ['quad', 'meeuw', 'yeet', 'ray', 'groen', 'smile', 'bone', 'knol'],
       ];
       const GAP = 120, ROW = 130, NEAR = 190, MIN = 100;
       // A spot is free when nothing pushes a body standing there (walls, props, the pit, machines).
@@ -1059,7 +1062,7 @@
       for (const o of near) {
         if (!o || !o.alive) continue;
         if (!(o.veh >= 0) && !(o.flyT > 0) && o.age < 0.25) { o.age += dt; o.x += o.vx * dt; o.y += o.vy * dt; }
-        if (Math.abs(midZ(p) - midZ(o)) > BODY || (this.shielded && this.shielded(o)) || p.goo > GOO.RISE || o.goo > GOO.RISE) continue;
+        if (Math.abs(midZ(p) - midZ(o)) > BODY || (this.seated && this.seated(o)) || p.goo > GOO.RISE || o.goo > GOO.RISE) continue;
         const dx = o.x - p.x, dy = o.y - p.y, d = RH.hypot(dx, dy);
         if (d >= m || d < 1e-6) continue;
         const k = (m - d) / 2 / d;
@@ -1492,7 +1495,7 @@
       const KICK = {
         pistol: [1, 1.15, 0.7, 2, 0.9, 0.5], smg: [1.25, 0.3, 1.5, 7, 0.42, 0.25], ar: [1.2, 0.45, 1.1, 6, 0.5, 0.3], shotgun: [1, 1, 0.5, 1, 1.4, 1.6],
         revolver: [1, 1.1, 0.7, 1, 1.2, 1], burst: [1, 0.9, 0.8, 3, 0.8, 0.35], crossbow: [1, 1, 0.3, 1, 1.4, 0.8], mini: [1.1, 0.2, 1.4, 12, 0.24, 0.5],
-        rifle: [1, 1, 0.4, 1, 1.4, 1.6], launcher: [1, 1, 0.4, 1, 1.4, 1.6], drek: [1, 1, 0.4, 1, 1.4, 1.6], ray: [1, 1, 0.4, 1, 1.4, 1.6], knol: [1, 1, 0.6, 1, 1.4, 1.6],
+        rifle: [1, 1, 0.4, 1, 1.4, 1.6], launcher: [1, 1, 0.4, 1, 1.4, 1.6], quad: [1, 1, 0.4, 1, 1.4, 1.4], drek: [1, 1, 0.4, 1, 1.4, 1.6], ray: [1, 1, 0.4, 1, 1.4, 1.6], knol: [1, 1, 0.6, 1, 1.4, 1.6],
         stay: [1, 0.8, 0.9, 2, 1.6, 0.8], bottle: [0.5, 0.5, 0.2, 1, 1, 0.5], boogie: [0.5, 0.5, 0.2, 1, 1, 0.5], yeet: [1, 1, 0.5, 1, 1.4, 1.2], bone: [1, 1, 0.5, 1, 1.4, 1.1],
         meeuw: [1, 1, 0.5, 1, 1.4, 1.2], groen: [1, 1, 0.5, 1, 1.4, 1.1],
       };
@@ -1601,7 +1604,7 @@
           if (!b.alive || Math.abs(midZ(a) - midZ(b)) > BODY) continue;
           // Goo is stepped over, until it stands up.
           if (a.goo > GOO.RISE || b.goo > GOO.RISE) continue;
-          if (this.shielded && (this.shielded(a) || this.shielded(b))) continue;
+          if (this.seated && (this.seated(a) || this.seated(b))) continue;
           const dx = b.x - a.x, dy = b.y - a.y, d = RH.hypot(dx, dy);
           if (d >= m || d < 1e-6) continue;
           const k = (m - d) / 2 / d;
@@ -1722,6 +1725,18 @@
         if (i === 0 && p.assist) help = w.pellets > 1 ? this.assist(p, w, p.aim + ky, tilt(p, kp), sx, sy, eye) : this.assist(p, w, a, q, sx, sy, eye);
         if (help) { a += help.da; q += help.dq; }
         const sp = w.speed * (w.pellets > 1 ? 0.92 + this.rand() * 0.16 : 1);
+        // Four at once, a little apart both ways and all as fast, so they arrive together.
+        if (w.four) {
+          for (let n = 0; n < 4; n++) {
+            const b = a + (n & 1 ? w.four : -w.four), r = q + (n & 2 ? w.four : -w.four), c = Math.cos(r) * sp;
+            this.projectiles.push({
+              id: this.shotNo = (this.shotNo || 0) + 1, x: sx, y: sy, z: eye, ox: sx, oy: sy, oz: eye,
+              vx: Math.cos(b) * c, vy: Math.sin(b) * c, vz: Math.sin(r) * sp,
+              owner: p.id, type, dmg: w.dmg, life: w.life, max: w.life, born: this.time, lag: p.lag || 0,
+            });
+          }
+          continue;
+        }
         const ch = Math.cos(q) * sp;
         this.projectiles.push({
           id: this.shotNo = (this.shotNo || 0) + 1, x: sx, y: sy, z: eye, ox: sx, oy: sy, oz: eye,
@@ -2096,8 +2111,9 @@
     }
 
     explode(x, y, z, radius, damage, owner, source) {
-      const power = source === 'knol';
-      this.emit('explosion', { x, y, z, radius, power });
+      // small: one of the quad launcher's bombs, which shoves a third as hard.
+      const power = source === 'knol', small = !!(WEAPONS[source] && WEAPONS[source].small), shove = small ? 0.33 : 1;
+      this.emit('explosion', { x, y, z, radius, power, small });
       this.noise(x, y, owner, 2000);
       for (const p of this.players) {
         if (!p.alive || (this.shielded && this.shielded(p))) continue;
@@ -2111,8 +2127,8 @@
         const lip = p.inv ? -2 : 2;
         if (d > 4 && !this.clear3(x, y, z + lip, p.x, p.y, p.z + lip * 20) && !this.clear3(x, y, z + lip, p.x, p.y, eyeZ(p)) && !this.clear3(x, y, z + lip, near.x, near.y, near.z)) continue;
         const k = 1 - 0.65 * (d / radius);
-        p.vx += (dx / flat) * (power ? 900 : 420) * k; p.vy += (dy / flat) * (power ? 900 : 420) * k;
-        p.vz += (power ? 260 : 170) * (p.inv ? -k : k); p.ground = false;
+        p.vx += (dx / flat) * (power ? 900 : 420) * shove * k; p.vy += (dy / flat) * (power ? 900 : 420) * shove * k;
+        p.vz += (power ? 260 : 170) * shove * (p.inv ? -k : k); p.ground = false;
         const done = this.hurt(p, damage * k * (p.id === owner ? (power ? 0.35 : 0.55) : 1), owner, dx / flat, dy / flat, power ? 'knol' : 'blast', false, near);
         if (done && power && p.id !== owner) this.reward(owner);
       }
@@ -2123,7 +2139,7 @@
       // Machines in the blast (the one a rocket struck has already taken its hit).
       if (this.vehicles) for (const v of this.vehicles) {
         if (!v.alive || v === this._skipVeh) continue;
-        const d = Math.max(0, Math.sqrt((v.x - x) ** 2 + (v.y - y) ** 2 + (v.z + 50 - z) ** 2) - (v.kind === 'drone' ? 20 : 100));
+        const d = Math.max(0, Math.sqrt((v.x - x) ** 2 + (v.y - y) ** 2 + (v.z + 50 - z) ** 2) - (v.kind === 'drone' ? 20 : v.kind === 'mgx' ? 44 : 100));
         if (d > radius) continue;
         this.hitVehicleWith(v, damage * (1 - 0.65 * d / radius), owner, source || 'blast');
       }
@@ -2606,8 +2622,8 @@
           k.timer -= dt;
           if (k.timer <= 0) {
             k.active = true;
-            // The gallery shows both makes in turn.
-            if (k.sandbox) k.v = k.v ? 0 : 1;
+            // The gallery shows every make in turn.
+            if (k.sandbox) k.v = ((k.v || 0) + 1) % RH.makesOf(k.item);
             // A sky spot matches its copy if that still lies there, else both draw anew.
             if (k.sky) { const o = this.pickups.find((q) => q.id === k.pair); k.item = o && o.active ? o.item : this.rotation.high(); }
             this.emit('restock', { x: k.x, y: k.y, z: (k.z || 0) + (k.up ? -20 : 20), item: k.item });

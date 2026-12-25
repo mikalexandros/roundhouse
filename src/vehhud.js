@@ -93,7 +93,7 @@
       if (!v && me.alive && pane.toastT <= 0) {
         const near = game.vehNear && game.vehNear(me);
         if (near) {
-          const msg = `${pane.swapKey}  ${near.kind === 'drone' ? 'Fly' : near.kind === 'jet' ? 'Fly' : 'Drive'} ${RH.vehLabelOf(near)}`;
+          const msg = `${pane.swapKey}  ${near.kind === 'drone' || near.kind === 'mgx' ? 'Fly' : near.kind === 'jet' ? 'Fly' : 'Drive'} ${RH.vehLabelOf(near)}`;
           if (pane.prompt.textContent !== msg) pane.prompt.textContent = msg;
           pane.prompt.style.opacity = 1;
           pane.useHint = true;
@@ -156,6 +156,7 @@
       if (v.kind === 'jet') { g.moveTo(8, 0); g.lineTo(-6, -7); g.lineTo(-3, 0); g.lineTo(-6, 7); g.closePath(); }
       else if (v.kind === 'drone') { g.arc(0, 0, 3.5, 0, TAU); }
       else if (v.kind === 'tel') { g.rect(-8, -3, 16, 6); }
+      else if (v.kind === 'mgx') { g.arc(0, 0, 4.6, 0, TAU); g.moveTo(0, 0); g.lineTo(9.5 * Math.cos(v.tur || 0), 9.5 * Math.sin(v.tur || 0)); }
       else { g.rect(-6, -4, 12, 8); g.moveTo(0, 0); g.lineTo(9 * Math.cos(v.tur || 0), 9 * Math.sin(v.tur || 0)); }
       g.stroke(); g.fill();
       g.restore();
@@ -238,7 +239,7 @@
     const out = [];
     for (const foe of c.game.players) {
       if (foe.id === c.me.id) continue;
-      for (const v of c.game.vehicles) if (v.alive && v.driver === foe.id) out.push({ x: v.x, y: v.y, z: v.z + (v.kind === 'jet' ? 40 : v.kind === 'drone' ? 0 : 90), vx: v.vx, vy: v.vy, vz: v.vz, veh: v });
+      for (const v of c.game.vehicles) if (v.alive && v.driver === foe.id) out.push({ x: v.x, y: v.y, z: v.z + (v.kind === 'jet' ? 40 : v.kind === 'drone' ? 0 : v.kind === 'mgx' ? 60 : 90), vx: v.vx, vy: v.vy, vz: v.vz, veh: v });
       if (foe.alive && !(foe.veh >= 0 && c.game.shielded(foe))) out.push({ x: foe.x, y: foe.y, z: foe.z + 50, vx: foe.vx, vy: foe.vy, vz: foe.vz || 0, person: true });
     }
     return out;
@@ -650,6 +651,49 @@
     g.fillRect(0, -2.5, L * 1.4, 5); g.strokeRect(0, -2.5, L * 1.4, 5);
     g.restore();
     label(c, compassName(me.input.aim) + '  ' + String(Math.round(heading(me.input.aim))).padStart(3, '0'), ix, iy - 50 * c.scale, WHITE, 'center', 12);
+    hullBar(c, 16, H - 20, Math.min(150, W * 0.18));
+    if (game.time - (v.dmgT || -9) < 0.4) label(c, 'HIT', cx, cy - 60, RED, 'center', 18);
+  };
+
+  // Machine-Gun Extreme: the crosshair, and round it a gauge of the gun's heat. The band outside it is the heat that has crept
+  // into the steel: the longer it is, the longer the gun stays shut when it overheats.
+  DRAW.mgx = function (c) {
+    const { g, W, H, v, game, me, s } = c, k = RH.VEH.mgx, cx = W / 2, cy = H / 2, z = c.scale, shut = v.overheat > 0, heat = RH.clamp(v.heat || 0, 0, 1), soak = RH.clamp(v.soak || 0, 0, 1);
+    const pulse = 0.5 + 0.5 * Math.sin(game.time * 16), hue = (t) => (t > 0.8 ? '#ff4a26' : t > 0.55 ? '#ffab35' : '#f3e6c4');
+    g.save(); g.lineCap = 'butt';
+    // The gauge: 26 cells from lower left to lower right, over the top of nothing you aim at.
+    const N = 26, A0 = Math.PI * 0.94, A1 = Math.PI * 0.06, r = (me.input.ads ? 92 : 58) * z, st = (A1 - A0) / N, lit = heat * N;
+    for (let i = 0; i < N; i++) {
+      const a = A0 + st * (i + 0.14), b = A0 + st * (i + 0.86), on = i < Math.ceil(lit);
+      g.lineWidth = 9 * z; g.strokeStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.arc(cx, cy, r, a, b, true); g.stroke();
+      g.lineWidth = 6.5 * z; g.strokeStyle = shut ? (on ? `rgba(255,74,38,${(0.55 + 0.45 * pulse).toFixed(2)})` : 'rgba(255,120,90,.16)') : on ? hue((i + 1) / N) : 'rgba(255,255,255,.13)'; g.beginPath(); g.arc(cx, cy, r, a, b, true); g.stroke();
+    }
+    if (soak > 0.01) { g.lineWidth = 2.5 * z; g.strokeStyle = '#ff6a3a'; g.beginPath(); g.arc(cx, cy, r + 9 * z, A0, A0 + (A1 - A0) * soak, true); g.stroke(); }
+    // The crosshair opens while it fires; shut, it is a cross in red.
+    s.open = (s.open || 0) + ((game.time - v.fired < 0.12 ? 1 : 0) - (s.open || 0)) * Math.min(1, c.dt * 14);
+    const o = (7 + 7 * s.open) * z, l = 9 * z, col = shut ? RED : WHITE;
+    if (!me.input.ads || shut) for (const [w, q] of [[4, 'rgba(0,0,0,.6)'], [2, col]]) {
+      g.lineWidth = w; g.strokeStyle = q; g.beginPath();
+      if (shut) { g.moveTo(cx - 7 * z, cy - 7 * z); g.lineTo(cx + 7 * z, cy + 7 * z); g.moveTo(cx + 7 * z, cy - 7 * z); g.lineTo(cx - 7 * z, cy + 7 * z); }
+      else { g.moveTo(cx - o - l, cy); g.lineTo(cx - o, cy); g.moveTo(cx + o, cy); g.lineTo(cx + o + l, cy); g.moveTo(cx, cy - o - l); g.lineTo(cx, cy - o); g.moveTo(cx, cy + o); g.lineTo(cx, cy + o + l); }
+      g.stroke();
+    }
+    if (!shut && !me.input.ads) { g.fillStyle = WHITE; g.beginPath(); g.arc(cx, cy, 1.6, 0, TAU); g.fill(); }
+    g.restore();
+    if (shut) { label(c, v.overheat.toFixed(1), cx, cy + r + 24 * z, RED, 'center', 26); label(c, 'OVERHEATED', cx, cy + r + 46 * z, pulse > 0.4 ? RED : 'rgba(255,130,110,.8)', 'center', 13); }
+    else if (heat > 0.8) label(c, 'HOT', cx, cy + r + 20 * z, pulse > 0.4 ? '#ff4a26' : AMBER, 'center', 15);
+    // Read-outs, bottom right: what an overheat would cost now, height, speed.
+    const px = W - 20, py = H - 104 * z, up = Math.max(0, v.z - (v.floorZ || 0)) / 40;
+    label(c, RH.MGX_NAME ? RH.MGX_NAME[v.mk | 0].toUpperCase() : 'EXTREME', px, py, WHITE, 'right', 16);
+    label(c, shut ? 'GUN SHUT ' + v.overheat.toFixed(1) + ' s' : 'OVERHEAT COSTS ' + (k.lock[0] + k.lock[1] * soak).toFixed(1) + ' s', px, py + 20 * z, shut ? RED : soak > 0.5 ? AMBER : '#d8d0b8', 'right', 12);
+    label(c, 'ALT ' + up.toFixed(up < 10 ? 1 : 0) + ' m', px, py + 42 * z, WHITE, 'right', 14); label(c, Math.round(v.speed * KMH) + ' km/h', px, py + 62 * z, WHITE, 'right', 14);
+    label(c, c.pane.touch ? 'Up  ·  Down' : 'Space up  ·  Shift down', px, py + 82 * z, '#bfb49c', 'right', 11);
+    // The tub from above, view pointing up: hull and gun.
+    const ix = 58 * z + 10, iy = H - 78 * z, hk = v.hp / v.maxHp, R = 17 * z;
+    g.save(); g.translate(ix, iy); g.rotate(-me.input.aim - Math.PI / 2 + v.yaw); g.fillStyle = hk > 0.5 ? 'rgba(160,220,120,.75)' : hk > 0.25 ? 'rgba(255,190,60,.8)' : 'rgba(255,60,40,.85)'; g.strokeStyle = '#0c0a09'; g.lineWidth = 2;
+    for (const q of [-1, 1]) { g.beginPath(); g.arc(-2 * z, q * 22 * z, 6 * z, 0, TAU); g.fill(); g.stroke(); }
+    g.beginPath(); g.arc(0, 0, R, 0, TAU); g.arc(0, 0, R * 0.58, 0, TAU, true); g.fill(); g.stroke(); g.rotate(v.tur || 0); g.fillRect(R * 0.5, -2.5 * z, R * 1.3, 5 * z); g.strokeRect(R * 0.5, -2.5 * z, R * 1.3, 5 * z); g.restore();
+    label(c, compassName(me.input.aim) + '  ' + String(Math.round(heading(me.input.aim))).padStart(3, '0'), ix, iy - 40 * z, WHITE, 'center', 12);
     hullBar(c, 16, H - 20, Math.min(150, W * 0.18));
     if (game.time - (v.dmgT || -9) < 0.4) label(c, 'HIT', cx, cy - 60, RED, 'center', 18);
   };
