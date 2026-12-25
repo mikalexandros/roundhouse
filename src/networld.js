@@ -336,6 +336,7 @@
       d.state = q.state;
       d.lungeT = a.state === b.state ? a.lungeT + (b.lungeT - a.lungeT) * h : q.lungeT;
       d.t = d.t0 - late;
+      if (d.vap0 > 0) d.vapT = Math.max(0.001, d.vap0 - late);
     }
   };
 

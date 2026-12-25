@@ -511,6 +511,8 @@ h3:first-child { margin-top: 0; }
     // Caught by a Booget bomb: the time left is the clock, so the dance (and the hitboxes on it)
     // is the same on every screen. k fades it in and out; beat runs about two steps a second.
     d.danceK = danceK(p);
+    // Nothing to hold (src/spirit.js): the arms hang and swing.
+    d.bareK = RH.vapor && p.alive ? RH.vapor.empty(p) : 0;
     d.danceT = d.danceK > 0 ? Math.max(0, (p.danceLen || 0) - p.dance) : 0;
     d.danceM = p.danceMove | 0;
     stanceShape(d, p);
@@ -1252,6 +1254,18 @@ h3:first-child { margin-top: 0; }
       const tl = place(T[4], chest, FC, DP.wl[0], DP.wl[1], DP.wl[2]);
       for (let i = 0; i < 3; i++) { wR[i] += (tr[i] - wR[i]) * dk; wL[i] += (tl[i] - wL[i]) * dk; }
     }
+    // Empty hands: they hang a little ahead of the hips, and running they pump, each against the leg on its side.
+    const bh = (d.bareK || 0) * (1 - dk) * (1 - fl) * (1 - bk) * (1 - pf) * (1 - sw);
+    if (bh > 0) {
+      const L0 = R.upperArm + R.foreArm, sg = gm * slowK * fwdK * Math.cos(two * (d.phase + 0.04)), rn = gm * run, jp = d.air || 0;
+      for (let si = 0; si < 2; si++) {
+        const side = si ? 1 : -1, w = si ? wR : wL, s0 = si ? shR : shL, g = sg * side, f = Math.max(0, g), b = Math.max(0, -g);
+        const x = 2.6 + 2 * cr + rn * (2.5 + 7.5 * f - 8.5 * b) + (1 - rn) * 4.5 * g + 3 * jp + 0.25 * breathe;
+        const y = side * (1.8 - rn * (1.5 + 2.6 * f) + 5 * jp + 1.5 * cr);
+        const z = -L0 * (0.94 - 0.1 * cr - rn * (0.24 + 0.24 * f - 0.05 * b) - 0.28 * jp);
+        w[0] += (s0[0] + x - w[0]) * bh; w[1] += (s0[1] + y - w[1]) * bh; w[2] += (s0[2] + z - w[2]) * bh;
+      }
+    }
     // Swimming with the gun held clear of the water, the free arm does the work: ahead it is a crawl stroke
     // (strokeAt), astern the same turned round to push the water forwards, sideways the hand sweeps under from
     // the leading side. On the spot it sculls to and fro just under the surface, drifts up while sinking, and
@@ -1316,7 +1330,7 @@ h3:first-child { margin-top: 0; }
     ik(out.elbowR, wR, shR, wR, R.upperArm, R.foreArm, pr);
     ik(out.elbowL, wL, shL, wL, R.upperArm, R.foreArm, pl);
     // Free hands: knuckles run on down the forearm, palms in and a little down.
-    if (dk > 0.5) {
+    if (dk > 0.5 || bh > 0.5) {
       for (let si = 0; si < 2; si++) {
         const side = si ? 1 : -1, el = si ? out.elbowR : out.elbowL, w = si ? wR : wL;
         const v = norm(T[5], sub(T[5], w, el));
@@ -2697,7 +2711,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
       lf.ey += (lf.wy * aim + lead - lf.ey) * ek; lf.ep += (lf.wp * aim - 0.04 - lf.ep) * ek;
       X.eyeY = clamp(lf.ey, -0.5, 0.5); X.eyeP = clamp(lf.ep, -0.25, 0.25);
       // Hands: shut round the gun, the finger along the guard until it fires; the free hand opens for whatever it does.
-      const e = 1 - Math.exp(-18 * dt), away = d.danceK > 0.5 ? 1 : 0, off = clamp(Math.max(d.swim * d.swimArm, d.climbK, d.blindK, d.flail, (d.brace || 0) * 0.9), 0, 1);
+      const e = 1 - Math.exp(-18 * dt), away = d.danceK > 0.5 || d.bareK > 0.5 ? 1 : 0, off = clamp(Math.max(d.swim * d.swimArm, d.climbK, d.blindK, d.flail, (d.brace || 0) * 0.9), 0, 1);
       X.trig += (clamp((p.recoil || 0) * 3, 0, 1) - X.trig) * (1 - Math.exp(-50 * dt));
       X.gripR += ((away ? 0.35 : 1) - X.gripR) * e; X.flatR += ((d.flail * 0.0) - X.flatR) * e;
       const rl = d.reload >= 0 ? 0.6 + 0.4 * Math.cos(d.reload * 25) : 1;
@@ -2725,7 +2739,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
       model.equip(RH.heldMake ? RH.heldMake(p) : RH.heldType(p));
       const held = guns[model.type];
       // Dancing to a Booget bomb: the weapon is put away while the hands are busy.
-      held.visible = !(RH.skeleton.danceK && RH.skeleton.danceK(p) > 0.5);
+      held.visible = !(RH.skeleton.danceK && RH.skeleton.danceK(p) > 0.5) && !(RH.vapor && RH.vapor.gone(p));
       if (held.userData.animate) held.userData.animate(dt, 1 - p.blastCool / p.blastTotal, p.charge / RH.WEAPONS.knol.charge);
       // The loot guns animate themselves from the same state the first-person view uses.
       if (held.userData.tick) {
@@ -2769,6 +2783,7 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
       const zd = st.z;
       root.position.set(p.x * M, zd * M, p.y * M);
       d.aim = st.aim; d.pitch = st.pitch; d.ads = raw.ads; d.recoil = raw.recoil; d.reload = raw.reload; d.type = raw.type; d.vz = raw.vz; d.danceK = raw.danceK; d.danceT = raw.danceT;
+      d.bareK = (d.bareK || 0) + ((raw.bareK || 0) - (d.bareK || 0)) * ease(raw.bareK > (d.bareK || 0) ? 8 : 16);
       // On a ladder: the climbing body eases in and out over a tenth of a second or so; the hand-over-hand
       // cycle and the climb over the top come straight from the sim (so the hands keep to the rungs).
       st.climb = (st.climb || 0) + ((raw.climb || 0) - (st.climb || 0)) * ease(raw.climb > (st.climb || 0) ? 14 : 10);

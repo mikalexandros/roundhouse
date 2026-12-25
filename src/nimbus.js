@@ -240,6 +240,9 @@
     #endif
     return s * .2; }`;
 
+  // (The clouds that things turn into take the light the same way: src/vaporview.js.)
+  RH.NIMBUS_GLSL = HEAD + AIR + CLOUD.split('vec3 lamps')[0];
+
   const LIT_PARS = '#include <common>\n#include <packing>\n#include <lights_pars_begin>\n#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>\n';
 
   class NimbusWorld {

@@ -533,12 +533,18 @@ ramparts hang together, so you can cross most of the map without touching the fl
 **springs**: they throw you up there at once.
 
 The boss is **the spirit**, a creature of gold light. The match brings it on in five stages, and the day goes with them,
-from morning to a last dawn: a dove, a seraph, a wheel of eyes, a throne of six wings, and the glory. It knows nineteen
+from morning to a last dawn: a dove, a seraph, a wheel of eyes, a throne of six wings, and the glory. It knows twenty
 attacks and learns more of them with each stage; later on it does two at once. For many it takes on another shape: a
 great eye that judges, a hand that follows you and comes down, a river of light that runs over the floor, a rose window, a sun.
 Shoot it until it flies apart: feathers fall that heal, whoever broke it wears its halo for a while (26 seconds at Easy, 12 at Extreme) and is safe from
 it, and then it gathers itself again. While it gathers for a big attack its **heart** is open, and shots there do double damage. Below a
 third of its light it gets quicker. The **Spirit** switch in the rules turns it off, and the boss level sets how hard it is.
+
+From stage three on, at Normal and up, it now and then draws in the clouds and breathes out. Everything anyone carries turns to
+cloud and blows away: both guns, the sidearm, boots, jetpack, the rest of the gear, and Smile Dog. Break its heart in the
+three and a half seconds before that and nothing happens; whoever wears its halo keeps everything, their dog too. For two seconds nobody can pick
+anything up, and the sidearm comes back after 14, 17 or 20 seconds (Normal, Hard, Extreme; the `cloud` rows in `src/boss.js`).
+`src/vaporview.js` draws it: it picks spots all over the surface of any model and grows cloud out of them, so a new gun needs nothing extra.
 
 - `layouts/gen-nimbus.js` makes the layout, `src/nimbus.js` draws it (the map is called `nimbus` everywhere in the code).
 - `src/spirit.js` has the rules. All of it is a pure function of the match clock and a short list of what it is doing, so every

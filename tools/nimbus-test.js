@@ -84,10 +84,23 @@ for (const k of KINDS) {
       }
       ok(!S.acts.length && !S.motes.length, `${k} ${stage}: never ends`);
     }
-    ok(k === 'mercy' ? !hurt && seen.has('spgift') : hurt > 0, `${k} ${stage}: ${hurt} damage to people who stand still`);
+    ok(k === 'mercy' ? !hurt && seen.has('spgift') : k === 'vapor' ? !hurt && seen.has('vapgone') : hurt > 0, `${k} ${stage}: ${hurt} damage to people who stand still`);
   }
 }
-// The levels: the same nineteen attacks at each, all of which end; a guest is where the host is; the numbers go up.
+// Cloud breath: everything they carry is gone, then the sidearm comes back; a halo keeps it; Easy never has it.
+{
+  const g = game({ count: 3 }), [p, h] = g.players;
+  g.time = X.STARTS[2] + 0.01; g.stepSpirit(DT); const S = g.spirit; S.quiet = 1; run(g, 4); S.hp = 1e9; g.pickups.length = 0;
+  for (const q of g.players) { q.alive = true; q.hp = 100; q.invuln = 9; q.slots = [{ type: 'ar', v: 0, ammo: 60, mag: 30 }, { type: 'knol', v: 0, ammo: 3, mag: 3 }]; q.weapon = q.slots[0]; q.active = 0; q.jet = 20; q.boost = 1; q.tp = 2; q.storm = 1; }
+  S.grace = [h.id, g.time + 60]; g.spiritDo('vapor', 0);
+  let gone = 0; for (let t = 0; t < 9 && !gone; t += DT) { g.pickups.length = 0; g.step(DT); if (g.events.some((e) => e.type === 'vapgone' && e.id === p.id)) gone = g.time; g.events.length = 0; }
+  ok(gone && !p.slots[0] && !p.slots[1] && !p.weapon && !p.jet && !p.boost && !p.tp && !p.storm && RH.unarmed(p), 'vapor: something is left'); ok(h.weapon && h.slots[1], 'vapor: a halo keeps things');
+  const was = p.bare; ok(was > 10, `vapor: sidearm back after ${was}`);
+  for (let t = 0; t < was + 0.2; t += DT) { g.pickups.length = 0; p.alive = true; p.hp = 100; g.step(DT); g.events.length = 0; }
+  ok(!RH.unarmed(p), 'vapor: the sidearm never comes back');
+  ok(!RH.BOSS.of('spirit', 'easy').cloud[0], 'vapor: at Easy');
+}
+// The levels: the same twenty attacks at each, all of which end; a guest is where the host is; the numbers go up.
 {
   const say = [];
   for (const lv of RH.BOSS.LIST) {

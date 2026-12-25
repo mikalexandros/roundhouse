@@ -49,6 +49,7 @@
     bond: { from: 2, w: 1.9, dmg: 36, r: 190, name: 'The bond' },
     mirror: { from: 3, w: 2.1, dmg: 24, r: 32, near: 70, splash: 10, name: 'Its reflection' },
     swords: { from: 4, w: 2.3, dmg: 28, r: 60, half: 40, name: 'The swords' },
+    vapor: { from: 3, w: 0 }, // everything they carry turns to cloud. Never picked: it has a clock of its own (VAPOR)
   };
   const SPOT_HIGH = 64; // a blast from above reaches this far up from what it strikes
   // Light in the hand while something else is going on: these go together without shutting every way out.
@@ -68,8 +69,12 @@
   const BOND = { tie: 0.9, at: 3.7, T: 4.4, slack: 50, pull: 150 };   // tied to where they stood, and that place goes up
   const MIRROR = { n: 3, come: 1.1, first: 2.7, every: 0.45, lock: 0.55 };
   const SWORDS = { first: 1.35, every: 0.22, stand: 1.25, run: 0.55 }; // they come down, stand, and fly back to the middle
+  // It breathes in, and out: a ring runs over the map from the middle, v units a second, and what it passes turns to cloud.
+  // turn: how long that takes. back: how long before the sidearm is whole again it starts to gather. numb: how long the hands stay full of mist after.
+  // It is for the late part of a match: from stage `first` on, or a stage sooner once somebody has `score` of the kills it takes.
+  const VAPOR = { first: 3, score: 0.5, at: 3.5, T: 6, v: 1500, turn: 2.1, numb: 2.2, back: 1.5, again: 11 };
   // When its heart is open, in each of what it does.
-  const OPEN = { lance: [0.4, 1.95], judge: [0.6, 3.45], nova: [0.8, 3.7], choir: [1, 3.2], rapture: [1.2, 4.2], mirror: [1.1, 3.7], swords: [0.3, 1.6], gust: [0.3, 1.15], bond: [1, 3.6] };
+  const OPEN = { lance: [0.4, 1.95], judge: [0.6, 3.45], nova: [0.8, 3.7], choir: [1, 3.2], rapture: [1.2, 4.2], mirror: [1.1, 3.7], swords: [0.3, 1.6], gust: [0.3, 1.15], bond: [1, 3.6], vapor: [0.5, 3.4] };
 
   // The level of the match that is being stepped or drawn. What a blow does and how wide it is, is changed in place: the
   // picture goes by the same numbers.
@@ -149,7 +154,7 @@
     return false;
   }
 
-  RH.spirit = { use, STARTS, STAGES, NAMES, RISE, SIZE, TOUGH, HEART, OPEN, heartOpen, since, BOND, MIRROR, SWORDS, swordRun, ACTS, GUST_AT, GUST_ON, LANCE, JUDGE, RAPT, NOVA, RIVER, HAND, riverAt, SWEEP, HALO, VEIL, CHOIR, SPOT_HIGH, stage: stageAt, heat: heatAt, place, diver, armTurn, armOut, choirAt, veilAt, inDoor, smooth };
+  RH.spirit = { use, STARTS, STAGES, NAMES, RISE, SIZE, TOUGH, HEART, OPEN, heartOpen, since, BOND, MIRROR, SWORDS, VAPOR, swordRun, ACTS, GUST_AT, GUST_ON, LANCE, JUDGE, RAPT, NOVA, RIVER, HAND, riverAt, SWEEP, HALO, VEIL, CHOIR, SPOT_HIGH, stage: stageAt, heat: heatAt, place, diver, armTurn, armOut, choirAt, veilAt, inDoor, smooth };
   use('hard');
 
   const P = RH.Game && RH.Game.prototype;
@@ -160,7 +165,7 @@
   RH.SPIRIT_NAMES = who;
 
   P.spiritOn = function () { return !this.noSpirit && this.arena.theme === 'nimbus'; };
-  const init = (game) => (game.spirit = { pace: B.pace, stage: 0, hp: TOUGH[1], gone: 0, since: 0, look: -1, mo: [0, 0, 0.01, 0, 0, 900, 0, 0, 900], acts: [], motes: [], gifts: [], grace: [-1, 0], n: 0, at: { x: 0, y: 0, z: 900 }, next: 0, idle: 0, last: [], heat: 0 });
+  const init = (game) => (game.spirit = { pace: B.pace, stage: 0, hp: TOUGH[1], gone: 0, since: 0, look: -1, mo: [0, 0, 0.01, 0, 0, 900, 0, 0, 900], acts: [], motes: [], gifts: [], grace: [-1, 0], n: 0, at: { x: 0, y: 0, z: 900 }, next: 0, idle: 0, last: [], heat: 0, cloudAt: 0 });
   // Is it there to be seen (and shot at)?
   const here = (S, t) => S.stage > 0 && t >= S.gone;
 
@@ -217,6 +222,7 @@
   // The light flies apart: what it was doing is over, and it owes them something.
   function scatter(game, S, by) {
     const t = game.time, a = S.at, last = game.players[by];
+    cut(game, S, B.gone + VAPOR.again);
     S.gone = t + B.gone; S.since = t;
     S.acts = []; S.motes = []; S.then = null;
     S.hp = TOUGH[S.stage];
@@ -228,6 +234,8 @@
     S.mo = [0, S.gone, 0.01, Math.cos(w) * r, Math.sin(w) * r, HIGH[S.stage] + 120, Math.cos(w) * r, Math.sin(w) * r, HIGH[S.stage]];
     game.emit('spscatter', { x: a.x, y: a.y, z: a.z, id: by, stage: S.stage });
   }
+  // Broken off before the ring ran: it tries again soon.
+  function cut(game, S, wait) { if (S.acts.some((a) => a.k === 'vapor' && since(a, game.time) < VAPOR.at)) S.cloudAt = game.time + wait; }
   // Feathers that heal, sinking to the floor round (x, y).
   function gifts(game, S, n, x, y, z) {
     const w0 = game.rand() * TAU;
@@ -380,6 +388,7 @@
       hold(game, S, 0.8, HIGH[S.stage]);
       a.T = a.p[2] + SWORDS.run + 0.8;
     },
+    vapor(game, S, a) { S.look = -1; go(game, S, [2, 1.9, 0, 0, HIGH[S.stage] - 60]); a.T = VAPOR.T; },
   };
 
   // Sets it moving from where it is: [kind, blend, ...what that kind of line needs].
@@ -427,14 +436,29 @@
   }
   P.spiritDo = function (k, id) { const S = this.spirit || init(this); return begin(this, S, k, this.players[id || 0]); };
 
+  // Everything they carry turns to cloud: a few times a match, late on, and never on easy. Not so close to the next
+  // stage that its change of shape would cut it short.
+  function clouds(game, S) {
+    const C = B.cloud, t = game.time;
+    if (!C || S.stage < VAPOR.first - 1 || (S.stage < VAPOR.first && !game.players.some((p) => p.score >= game.toWin * VAPOR.score))) return false;
+    if (!S.cloudAt) S.cloudAt = t + C[0];
+    if (t < S.cloudAt || STARTS.some((s) => s > t && s < t + VAPOR.T / S.pace)) return false;
+    const p = game.players.find((q) => q.alive);
+    if (!p) return false;
+    const a = begin(game, S, 'vapor', p), end = a.T / S.pace;
+    S.cloudAt = t + C[1] + game.rand() * (C[2] - C[1]);
+    S.next = t + end + 1.5; S.idle = t + end;
+    return true;
+  }
   function choose(game, S) {
+    if (clouds(game, S)) return;
     const p = target(game, S);
     if (!p) { S.next = game.time + 0.6; return; }
     let sum = 0;
     const list = [];
     for (const k in ACTS) {
       const d = ACTS[k];
-      if (d.from > S.stage || S.last.includes(k)) continue;
+      if (!d.w || d.from > S.stage || S.last.includes(k)) continue;
       // What is new at this stage comes a little more often.
       const w = d.w * (d.from === S.stage ? 1.7 : 1) * (S.stage >= 4 && d.from === 1 && k !== 'mercy' ? 0.7 : 1);
       list.push([k, w]); sum += w;
@@ -489,6 +513,15 @@
   }
 
   const run = {
+    vapor(game, S, a, e, was) {
+      const V = VAPOR, A = S.at, r = (e - V.at) * V.v;
+      if (was < V.at && e >= V.at) { game.emit('spvapor', { x: A.x, y: A.y, z: A.z }); game.noise(A.x, A.y, -1, 2000); }
+      if (r <= 0) return;
+      // Whoever wears its halo keeps what they have, and so does their dog.
+      const safe = (p) => p.id === S.grace[0] && game.time < S.grace[1];
+      for (const p of game.players) if (p.alive && !safe(p) && !a.hit.has(p.id) && hypot(p.x - A.x, p.y - A.y) < r) { a.hit.add(p.id); game.vaporise(p); }
+      for (const d of game.pets || []) { const p = game.players[d.owner]; if (!(d.vapT > 0) && !(p && safe(p)) && hypot(d.x - A.x, d.y - A.y) < r) { d.vapT = V.turn; d.state = 0; } }
+    },
     feathers(game, S, a, e, was) { for (const q of a.s) if (was < q[3] && e >= q[3]) strike(game, a, 'feathers', q[0], q[1], q[2], ACTS.feathers.r, ACTS.feathers.dmg, 90); },
     pillars(game, S, a, e, was) {
       const H = a.hunt;
@@ -706,6 +739,43 @@
     },
   };
 
+  // What someone carries starts to turn. The guns stop working at once; p.vapT is what is left of the turning.
+  P.vaporise = function (p) {
+    if (!p.alive || p.vapT > 0) return false;
+    p.vapT = VAPOR.turn;
+    p.reload = 0; p.charge = 0; p.burstN = 0; p.fireBuf = 0; p.ads = 0; p.semiArmed = false;
+    this.emit('vapor', { x: p.x, y: p.y, z: p.z + 40, id: p.id });
+    return true;
+  };
+  // Nothing is picked up while it turns, nor for a moment after: not even by someone who stands right on a gun.
+  P.vaporNumb = function (p) { return p.vapT > 0 || (p.bare > 0 && !!B.cloud && p.bare > B.cloud[3] - VAPOR.numb); };
+  // Both clocks run on the host: the turning, and then how long there is no sidearm either.
+  P.stepVapor = function (p, dt) {
+    if (p.vapT > 0) {
+      if ((p.vapT -= dt) > 0) return;
+      p.vapT = 0;
+      p.weapon = null; p.slots = [null, null]; p.blaster = false;
+      p.boost = 0; p.storm = 0; p.tp = 0; p.jet = 0; p.jetOn = false;
+      p.bare = B.cloud ? B.cloud[3] : 15;
+      p.shots = 0; p.spin = 0;
+      this.emit('vapgone', { x: p.x, y: p.y, z: p.z + 40, id: p.id });
+    } else if ((p.bare -= dt) <= 0) {
+      p.bare = 0; p.pistolMag = RH.WEAPONS.pistol.mag;
+      if (!p.weapon) p.cool = Math.max(p.cool, 0.15);
+      this.emit('vapback', { x: p.x, y: p.y, z: p.z + 40, id: p.id });
+    }
+  };
+
+  // For the drawing, from the player alone, so that a guest sees the same. gone: is the gun out of sight (inside the cloud it
+  // has become, or not there at all)? empty: how far the hands have let go, 0 to 1.
+  RH.vapor = {
+    HIDE: 0.57, SHOW: 0.75,
+    turn: (p) => (p.vapT > 0 ? clamp01(1 - p.vapT / VAPOR.turn) : 0),
+    back: (p) => (!(p.vapT > 0) && !p.weapon && p.bare > 0 ? clamp01(1 - p.bare / VAPOR.back) : 0),
+    gone: (p) => (p.vapT > 0 ? 1 - p.vapT / VAPOR.turn > RH.vapor.HIDE : !p.weapon && p.bare > 0 && RH.vapor.back(p) < RH.vapor.SHOW),
+    empty: (p) => (p.vapT > 0 ? smooth((RH.vapor.turn(p) - 0.74) / 0.26) : !p.weapon && p.bare > 0 ? 1 - smooth(RH.vapor.back(p) / 0.5) : 0),
+  };
+
   // How hard the gust blows on p now (0: not at all): less far away, and not behind something as tall as they are.
   function gustOn(game, a, p) {
     const G = ACTS.gust, dx = p.x - a.p[1], dy = p.y - a.p[2], d = hypot(dx, dy), c = Math.cos(a.p[0]), s = Math.sin(a.p[0]);
@@ -767,6 +837,7 @@
     const st = stageAt(t);
     if (st > S.stage) {
       const first = S.stage === 0;
+      cut(this, S, RISE + VAPOR.again);
       S.stage = st; S.since = t; S.hp = TOUGH[st]; S.acts = []; S.motes = []; S.last = []; S.then = null;
       if (first || S.gone > t) { S.gone = first ? 0 : Math.min(S.gone, t + 0.1); if (first) { S.at = { x: 0, y: 0, z: 900 }; } }
       go(this, S, first ? [0, 3.4, 0, 0, HIGH[1] + 60] : [5, 1.6, 0, 0, 200, Math.atan2(S.at.y, S.at.x), HIGH[st]]);

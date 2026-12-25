@@ -464,6 +464,12 @@
           else { want.fold = 0; want.lift = 0.4; }
           break;
         }
+        case 'vapor': { // it fills itself with cloud, and breathes out (the clouds themselves: src/vaporview.js)
+          const k = clamp01(e / R.VAPOR.at), after = e - R.VAPOR.at; out.tilt = -0.12;
+          if (after < 0) { want.lift = 0.35 + 0.6 * k; want.fold = 0.55 * k; want.beat = 0.05; want.hot = 0.9 * k * k; want.wild = 0.5 * k; want.spin = 0.6 + 2.2 * k; this.dark = Math.max(this.dark, 0.3 * smooth(k * 1.4)); this.glows.set(P.x, P.y, P.z, 2 + 4 * k, 1, 1, 0, 0, 0.35 * k, 0.2, 5); }
+          else { want.lift = -0.35; want.fold = 0; want.beat = after < 0.7 ? 0.95 : 0.4; want.wing = 1; want.hot = 0.7 * (1 - smooth(after)); }
+          break;
+        }
         case 'bond': { // a thread of light from where they stood; that place is going up
           const B = R.BOND, q = a.s[0], r = D.r * M; out.face = who; want.hot = 0.3; want.lift = 0.3; if (!who) break;
           if (!q) { if (e > B.tie || !who.alive) break; const k = e / B.tie, x = who.x * M, z = who.y * M, y = who.z * M; this.rivers.add(P.x, P.y, P.z, P.x, P.y - 4, P.z, x, y + 8, z, x, y + 0.6, z, { flow: k, wide: 0.5, fast: 30, hue: 0.1 }); this.marks.set(x, y + y0, z, r * (1.5 - 0.5 * k), 1, r * (1.5 - 0.5 * k), this.t * 0.6, 1, k * 0.4, a.id, 0.8 * k); break; }
@@ -552,6 +558,7 @@
           case 'spriver': this.waves.push({ x, y, z, r: 9, t: 0, T: 0.7, k: 0.8, s: 5 }); gr.burst(x, y, z, 120, 11, { life: 1.2, size: 0.1 }); break;
           case 'spnova': this.body.bang(0, 0, 0, 16); this.flash = 1; this.dark = 0; shake(x, z, 3); this.waves.push({ x, y, z, r: 80, t: 0, T: 1.5, k: 1.3, s: 1 }, { x, y, z, r: 46, t: 0, T: 1.1, k: 1, s: 4 }); gr.burst(x, y, z, 700, 34, { life: 2.2, size: 0.16 }); break;
           case 'spscatter': this.body.bang(0, 0, 0, 30); this.burst = 0; this.burstAt = this.pos.clone(); this.flash = Math.max(this.flash, 0.5); this.waves.push({ x: P.x, y: P.y, z: P.z, r: 30, t: 0, T: 1, k: 0.5, s: 2 }); gr.burst(P.x, P.y, P.z, 500, 22, { life: 2.6, size: 0.13 }); for (let i = 0; i < 16; i++) this.drop(P.x + rnd(-2, 2), P.y + rnd(-2, 2), P.z + rnd(-2, 2), rnd(-6, 6), 0, rnd(-6, 6)); { const p = game.players[e.id]; if (p) gr.stream(P.x, P.y, P.z, p.x * M, p.z * M + 1.7, p.y * M, 120, { life: 1.5, over: 0.7 }); } break;
+          case 'spvapor': this.body.bang(0, 0, 0, 9); shake(x, z, 1); this.waves.push({ x: P.x, y: P.y, z: P.z, r: 52, t: 0, T: 1.4, k: 0.45, s: 3 }); this.flash = Math.max(this.flash, 0.25); break;
           case 'spback': this.waves.push({ x, y, z, r: 14, t: 0, T: 1, k: 0.8, s: 3 }); break;
         }
       }
@@ -599,7 +606,7 @@
     const CHORD = [[], [392, 494, 587], [349, 440, 587, 698], [311, 392, 466, 622], [277, 349, 415, 554, 698], [262, 330, 392, 523, 659, 784]];
     const chord = (s, st, v, T, pan, at) => { const c = CHORD[st] || CHORD[1]; c.forEach((f, i) => sing(s, v / c.length * 1.7, f, T, pan + (i / c.length - 0.5) * 0.5, (at || 0) + i * 0.05)); };
     const bell = (s, v, f, pan, at) => { s.tone(v, 1.4, f, f, 'sine', pan, at); s.tone(v * 0.45, 0.9, f * 2.76, f * 2.75, 'sine', pan, at); s.tone(v * 0.25, 0.4, f * 5.4, f * 5.4, 'sine', pan, at); };
-    const FAR = new Set(['spdawn', 'spstage', 'spnova', 'spscatter', 'spback', 'spact', 'spsweep']);
+    const FAR = new Set(['spdawn', 'spstage', 'spnova', 'spscatter', 'spback', 'spact', 'spsweep', 'spvapor']);
     const LS = {
       spdawn(v, pan) { this.wet = 0.9; [196, 294, 392].forEach((f, i) => sing(this, 0.12 * v, f, 7, (i - 1) * 0.4, i * 1.4)); },
       spstage(v, pan, dl, e) { this.wet = 0.95; chord(this, e.stage, 0.34 * v, 4.5, 0); this.tone(0.5 * v, 2.6, 65, 49, 'sine', 0, 0, 0.3); this.hiss(0.2 * v, 3, 2600, 'bandpass', 0, 0.7); for (let i = 0; i < 5; i++) bell(this, 0.08 * v, CHORD[e.stage][i % CHORD[e.stage].length] * 2, rnd(-0.6, 0.6), 0.2 + i * 0.16); },
@@ -613,6 +620,7 @@
         else if (e.k === 'bond') { for (let i = 0; i < 8; i++) this.tone(0.2 * v, 0.12, 196 + i * 18, 190 + i * 18, 'triangle', pan, (0.9 + 2.8 * (1 - Math.pow(1 - i / 8, 1.6))) * slow); sing(this, 0.16 * v, CHORD[st][0], 1, pan); }
         else if (e.k === 'mirror') { [0, 1, 2].forEach((i) => sing(this, 0.18 * v, CHORD[st][i], 2.4, (i - 1) * 0.6, i * 0.2)); }
         else if (e.k === 'swords') { for (let i = 0; i < 5; i++) { bell(this, 0.1 * v, 880 + i * 110, (i - 2) * 0.25, i * 0.12); } chord(this, st, 0.18 * v, 1.8, pan); }
+        else if (e.k === 'vapor') { this.hiss(0.5 * v, 3.3 * slow, 500, 'bandpass', 0, 0.7); this.tone(0.3 * v, 3.3 * slow, 60, 120, 'sine', 0, 0, 2 * slow); [330, 392, 494, 587, 740, 880].forEach((f, i) => sing(this, 0.12 * v, f, (3.3 - i * 0.45) * slow, (i - 2.5) * 0.25, i * 0.45 * slow)); }
         else if (e.k === 'gust') { this.hiss(0.4 * v, 1.2, 420, 'bandpass', pan, 0.6, 0.2); }
         else if (e.k === 'swoop') { this.tone(0.2 * v, 0.7, 880, 1500, 'sine', pan, 0, 0.1); this.tone(0.16 * v, 0.5, 1500, 900, 'sine', pan, 0.55, 0.1); }
         else sing(this, 0.16 * v, CHORD[st][1] * 1.5, 1.1, pan);
@@ -669,7 +677,7 @@
   if (RH.Hud) {
     const H = RH.Hud.prototype, consume = H.consume, update = H.update;
     // What to do about it, said once when it starts. Only where it is not plain to see.
-    const TELL = { nova: ['Hide', 'Get something between you and the light'], sweep: ['Jump', 'Over the turning light'], hand: ['The hand', 'Run. When it stops, run on'], river: ['River of light', 'Get off its path'], halo: ['Jump', 'Over the ring'], veil: ['Find a door', 'The curtain has gaps'], mirror: ['Three of it', 'Shoot the false ones'], swords: ['Swords', 'Keep out of the middle'] };
+    const TELL = { vapor: ['Cloud breath', 'Break its heart, or lose all you carry'], nova: ['Hide', 'Get something between you and the light'], sweep: ['Jump', 'Over the turning light'], hand: ['The hand', 'Run. When it stops, run on'], river: ['River of light', 'Get off its path'], halo: ['Jump', 'Over the ring'], veil: ['Find a door', 'The curtain has gaps'], mirror: ['Three of it', 'Shoot the false ones'], swords: ['Swords', 'Keep out of the middle'] };
     H.consume = function (game, names) {
       consume.call(this, game, names);
       const S = game.spirit;
@@ -681,7 +689,7 @@
           if (e.k === 'judge' && a && a.p.includes(me)) this.banner(pane, 'Judged', 'Run when the light stops', 2);
           else if (e.k === 'bond' && a && a.p[0] === me) this.banner(pane, 'Tied', 'Run out, or put a wall between', 2);
           else if (!t && R.OPEN[e.k] && e.k !== 'gust' && e.k !== 'judge' && e.k !== 'bond' && !pane.spHeart) { pane.spHeart = true; this.banner(pane, 'Its heart is open', 'Shoot it for double damage', 2); }
-          else if (t && !(pane.spTold && pane.spTold[e.k] > (e.k === 'nova' ? 99 : 1))) { (pane.spTold || (pane.spTold = {}))[e.k] = ((pane.spTold || {})[e.k] || 0) + 1; this.banner(pane, t[0], t[1], 2); }
+          else if (t && !(pane.spTold && pane.spTold[e.k] > (e.k === 'nova' || e.k === 'vapor' ? 99 : 1))) { (pane.spTold || (pane.spTold = {}))[e.k] = ((pane.spTold || {})[e.k] || 0) + 1; this.banner(pane, t[0], t[1], 2); }
         } else if (e.type === 'spscatter') this.banner(pane, e.id === me ? 'You broke it' : `${names[e.id] || ''} broke it`, e.id === me ? `Its halo is yours for ${R.GRACE}s` : 'Feathers fall. They heal', 2.4);
         else if (e.type === 'spheal' && e.id === me) { pane.toast = `+${R.HEAL} health`; pane.toastT = 1.2; pane.toastFor = pane.toast; pane.toastTier = 0; }
       }

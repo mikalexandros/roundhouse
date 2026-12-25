@@ -71,6 +71,9 @@
   // How far a minigun's barrels have wound up, dt later (0 to 1): up while the trigger or the sights are held, else running down.
   const wind = (spin, w, on, dt) => RH.clamp((spin || 0) + (on ? dt / w.spin : -dt / w.coast), 0, 1);
   const heldType = (p) => (p.weapon ? p.weapon.type : 'pistol');
+  // Nothing in hand, not even the sidearm: what they carry is turning to cloud (p.vapT), or it has gone (p.bare: seconds
+  // until the sidearm is back; src/spirit.js). heldType still says 'pistol' then: that is the hand they would draw it with.
+  const unarmed = (p) => p.vapT > 0 || (!p.weapon && p.bare > 0);
   const hasType = (p, type) => !!(p.slots && p.slots.some((w) => w && w.type === type));
   // Karel: how many A's a held breath is worth (one more every half second, 30 at most) and what they do.
   const kaahN = (held) => RH.clamp(1 + Math.floor(held * 2), 1, 30);
@@ -418,7 +421,7 @@
         slots: [null, null], active: 0, switchAt: -9, slot1Held: false, slot2Held: false,
         slow: 0, boost: 0, storm: 0, stormCd: 0, stormHeld: false, tp: 0, tpCd: 0, tpHeld: false, jet: 0, jetOn: false, jetPuff: 0, dashV0: 0, selfFly: false, linkT: 0, linkBy: -1, linkHits: 0, flyT: 0, fx0: 0, fy0: 0, fz0: 0, fx1: 0, fy1: 0, lag: 0,
         veh: -1, chute: 0, chuteT: 0, seatT: 0, hitBy: -1, hitByT: -99,
-        bleedT: 0, bleedBy: -1, bleedTick: 0,
+        bleedT: 0, bleedBy: -1, bleedTick: 0, vapT: 0, bare: 0,
         stance: 0, stanceDir: 1, stanceHeld: false, low: 0, stanceN: 0,
         // Water (the cinema's flood, src/tide.js): seconds of breath, swimming, feet wet.
         air: this.airMax, swim: false, wet: false,
@@ -566,7 +569,7 @@
 
     startReload(p) {
       const type = heldType(p), w = WEAPONS[type];
-      if (!w.mag || p.reload > 0) return;
+      if (!w.mag || p.reload > 0 || unarmed(p)) return;
       if (this.loaded(p) >= Math.min(w.mag, p.weapon ? p.weapon.ammo : w.mag)) return;
       p.reload = w.reload;
       this.emit('reload', { x: p.x, y: p.y, z: p.z, id: p.id, weapon: type });
@@ -782,7 +785,7 @@
       p.burstN = 0; p.burstT = 0; p.kicks = 0;
       // Which make of sidearm this life comes with.
       p.pv = this.makeOf ? this.makeOf('pistol')[1] : 0;
-      p.bleedT = 0; p.bleedBy = -1; p.bleedTick = 0;
+      p.bleedT = 0; p.bleedBy = -1; p.bleedTick = 0; p.vapT = 0; p.bare = 0;
       p.fireHeld = !!p.input.fire; p.jumpHeld = !!p.input.jump;
       p.veh = -1; p.chute = 0;
       p.ladder = -1; p.mantle = 0; p.mantleDir = 0; p.ladderCd = 0;
@@ -901,6 +904,8 @@
       p.goo = Math.max(0, p.goo - dt);
       p.slow = Math.max(0, p.slow - dt);
       if (p.linkT > 0) { p.linkT = Math.max(0, p.linkT - dt); if (p.linkT <= 0) { p.linkBy = -1; p.linkHits = 0; } }
+      // Their things turning to cloud, and the sidearm on its way back (src/spirit.js).
+      if (this.stepVapor && (p.vapT > 0 || p.bare > 0)) this.stepVapor(p, dt);
       // The lightning cloud answers on foot and in a machine.
       if (this.stormUse) this.stormUse(p, dt);
       // The /tp button: puts it down, or goes back to it (src/tp.js).
@@ -947,7 +952,7 @@
       else this.stepWeapon(p, dt);
       if (back) { p.x = nx; p.y = ny; p.z = nz; }
       // (Goo has no hands.)
-      if (!(p.goo > 0)) this.stepPickups(p);
+      if (!(p.goo > 0) && !(this.vaporNumb && this.vaporNumb(p))) this.stepPickups(p);
       p.swapHeld = inp.swap;
     }
 
@@ -1021,26 +1026,26 @@
       else if (inp.slot2 && !p.slot2Held) to = 1;
       else if (inp.cycle && !p.cycleHeld) to = 1 - p.activeP;
       p.cycleHeld = inp.cycle; p.slot1Held = !!inp.slot1; p.slot2Held = !!inp.slot2;
-      if (to >= 0 && to !== p.activeP) {
+      if (to >= 0 && to !== p.activeP && !(p.vapT > 0)) {
         p.activeP = to;
         p.typeP = p.slots[to] ? p.slots[to].type : 'pistol';
         p.ads = 0; p.reloadP = 0; p.chargeP = 0; p.spinP = 0; p.fireBuf = 0;
         p.coolP = Math.max(p.coolP, WEAPONS[p.typeP].draw || 0.28);
       }
-      if (inp.reload && !p.reloadHeld && !p.typeP && !(p.reloadP > 0)) {
+      if (inp.reload && !p.reloadHeld && !p.typeP && !(p.reloadP > 0) && !unarmed(p)) {
         const w = WEAPONS[heldType(p)];
         if (w.mag && this.loaded(p) < Math.min(w.mag, p.weapon ? p.weapon.ammo : w.mag)) p.reloadP = w.reload;
       }
       p.reloadHeld = inp.reload;
       if (p.reloadP > 0) p.reloadP = Math.max(0, p.reloadP - dt);
-      const want = inp.ads && p.dashT <= 0 && p.reloadP <= 0 && !(p.dance > 0) && !(p.bone > 0) && !(p.goo > 0) && !(p.ladder >= 0);
+      const want = inp.ads && p.dashT <= 0 && p.reloadP <= 0 && !(p.dance > 0) && !(p.bone > 0) && !(p.goo > 0) && !(p.ladder >= 0) && !unarmed(p);
       p.ads = RH.clamp(p.ads + ((want ? 1 : -1) * dt) / WEAPONS[p.typeP || heldType(p)].adsTime, 0, 1);
     }
 
     predictTrigger(p, dt) {
       const type = p.typeP || heldType(p), w = WEAPONS[type];
-      const out = p.stun > 0 || p.dance > 0 || p.bone > 0 || p.goo > 0 || p.ladder >= 0;
-      if (p.ladder >= 0) p.fireBuf = 0;
+      const out = p.stun > 0 || p.dance > 0 || p.bone > 0 || p.goo > 0 || p.ladder >= 0 || unarmed(p);
+      if (p.ladder >= 0 || unarmed(p)) p.fireBuf = 0;
       p.spinP = w.spin ? wind(p.spinP, w, !out && p.reloadP <= 0 && (p.input.fire || p.input.ads), dt) : 0;
       if (out || !(w.hold || w.charge)) { p.chargeP = 0; return; }
       const want = p.input.fire || p.fireBuf > 0;
@@ -1075,7 +1080,7 @@
     settle(p, e, own) {
       if (!p.alive || !e) return;
       const run = (k, rate) => { const v = p[k]; if (v > 0) p[k] = Math.max(Math.min(v, 0.001), v - e * rate); };
-      run('invuln', 1); run('blind', 1); run('muckT', 1); run('reload', 1); run('blastCool', 1); run('linkT', 1); run('cool', 1);
+      run('invuln', 1); run('blind', 1); run('muckT', 1); run('reload', 1); run('blastCool', 1); run('linkT', 1); run('cool', 1); run('vapT', 1); run('bare', 1);
       run('flash', 4); run('recoil', 6);
       p.flash = Math.min(1, p.flash); p.recoil = Math.min(1, p.recoil);
       if (!own) { run('stun', 1); run('dance', 1); run('bone', 1); run('goo', 1); run('slow', 1); run('dashT', 1); }
@@ -1455,7 +1460,7 @@
       else if (inp.slot2 && !p.slot2Held) to = 1;
       else if (inp.cycle && !p.cycleHeld) to = 1 - p.active;
       p.cycleHeld = inp.cycle; p.slot1Held = !!inp.slot1; p.slot2Held = !!inp.slot2;
-      if (to >= 0 && to !== p.active) this.selectSlot(p, to);
+      if (to >= 0 && to !== p.active && !(p.vapT > 0)) this.selectSlot(p, to);
       if (inp.reload && !p.reloadHeld) this.startReload(p);
       p.reloadHeld = inp.reload;
       const w = WEAPONS[heldType(p)];
@@ -1468,7 +1473,7 @@
           else if (!p.weapon) p.pistolMag = WEAPONS.pistol.mag;
         }
       }
-      const want = inp.ads && p.dashT <= 0 && p.reload <= 0 && !(p.dance > 0) && !(p.bone > 0) && !(p.goo > 0) && !(p.ladder >= 0);
+      const want = inp.ads && p.dashT <= 0 && p.reload <= 0 && !(p.dance > 0) && !(p.bone > 0) && !(p.goo > 0) && !(p.ladder >= 0) && !unarmed(p);
       p.ads = RH.clamp(p.ads + ((want ? 1 : -1) * dt) / w.adsTime, 0, 1);
       p.bloom *= Math.exp(-dt * 7);
       // The sights hold up while firing, then come back down; the change of pace is eased over
@@ -1614,7 +1619,8 @@
 
     stepWeapon(p, dt) {
       const type = this.weaponOf(p), w = WEAPONS[type];
-      const out = p.stun > 0 || p.dance > 0 || p.bone > 0 || p.goo > 0;
+      const none = unarmed(p), out = p.stun > 0 || p.dance > 0 || p.bone > 0 || p.goo > 0 || none;
+      if (none) { p.fireBuf = 0; p.semiArmed = false; }
       if (w.spin) {
         const was = p.spin;
         p.spin = wind(was, w, !out && p.reload <= 0 && (p.input.fire || p.input.ads), dt);
@@ -2449,8 +2455,8 @@
       p.charge = 0; p.reload = 0; p.ads = 0; p.boost = 0; p.storm = 0; p.tp = 0; p.jetOn = false;
       p.respawn = RESPAWN_TIME;
       // The gun in hand falls; the Knol never does.
-      if (p.weapon && p.weapon.ammo > 0 && p.weapon.type !== 'knol') this.drop(p.x, p.y, p.weapon, p.z);
-      p.weapon = null; p.slots = [null, null]; p.blaster = false; p.flyT = 0;
+      if (p.weapon && p.weapon.ammo > 0 && p.weapon.type !== 'knol' && !(p.vapT > 0)) this.drop(p.x, p.y, p.weapon, p.z);
+      p.weapon = null; p.slots = [null, null]; p.blaster = false; p.flyT = 0; p.vapT = 0; p.bare = 0;
       p.ladder = -1; p.mantle = 0; p.mantleDir = 0;
       // Blowing yourself up gives the point away: to the other player, or in a crowd to whoever
       // hurt you last (within 8 s). With nobody to credit, the fall costs you a point instead.
@@ -2631,5 +2637,5 @@
 
   // A solid's name in src/fits.js.
   RH.fitKey = (o) => `${o.kind}@${o.x.toFixed(0)},${o.y.toFixed(0)}`;
-  Object.assign(RH, { LADDER, eyeZ, midZ, VOID, GRAVITY, GOO, gooTall, kaahReach, pitchLimit, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, FLIGHT, RESPAWN, JET_FUEL, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, STAND_H, BOOST_JUMP, PIT_DEPTH, LIMB_MULT, eyeOf, bodyOf, STANCE_EYE, STANCE_BODY, STANCE_SPEED, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
+  Object.assign(RH, { LADDER, eyeZ, midZ, VOID, GRAVITY, GOO, gooTall, kaahReach, pitchLimit, KAAH_FLOOR, Game, toWinFor, WEAPONS, heldType, hasType, unarmed, FLIGHT, RESPAWN, JET_FUEL, BLIND_MAX, SPEED, DASH_COOLDOWN, TURN_WARN, TURN_TIME, PICK_R, EYE, BODY, STAND_H, BOOST_JUMP, PIT_DEPTH, LIMB_MULT, eyeOf, bodyOf, STANCE_EYE, STANCE_BODY, STANCE_SPEED, HIT_PARTS, HIT_REACH, buildHitboxes, hitboxRay, hitboxDist });
 })(globalThis.RH = globalThis.RH || {});

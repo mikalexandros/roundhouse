@@ -750,10 +750,12 @@
     decide(me, foe, seen, see) {
       const game = this.game, skill = this.skill;
       // Two slots: how strong the best one is, and what the weakest (or an empty one) is worth.
+      // (Their things gone to cloud: an empty hand is worth nothing, and any gun is worth the run.)
+      const bare = RH.unarmed(me), none = bare ? 0 : 1;
       const carried = me.slots.filter((w) => w && w.type !== 'knol');
-      const powers = me.slots.map((w) => (w && w.type !== 'knol' ? this.power(w.type, w.ammo) : 1));
+      const powers = me.slots.map((w) => (w && w.type !== 'knol' ? this.power(w.type, w.ammo) : none));
       // The Knol is never traded away, so the slot it sits in is not one a gun could go into.
-      const tradeable = me.slots.filter((w) => !(w && w.type === 'knol')).map((w) => (w ? this.power(w.type, w.ammo) : 1));
+      const tradeable = me.slots.filter((w) => !(w && w.type === 'knol')).map((w) => (w ? this.power(w.type, w.ammo) : none));
       const mine = Math.max(...powers), weakest = tradeable.length ? Math.min(...tradeable) : Infinity;
       const myType = me.weapon && me.weapon.type;
       const theirs = seen.weapon ? RH.WEAPONS[seen.weapon].value : 1;
@@ -799,6 +801,7 @@
           if (k.item === 'ray' && gain > 0) gain += 0.4;
           if (gain > 0) gain += (this.killedBy[k.item] || 0) * 0.15;
         }
+        if (bare && RH.WEAPONS[k.item] && gain > 0) gain = gain * 1.6 + 1.2;
         if (gain <= 0) continue;
         if (seen.alive) {
           const lead = travel - this.reach(seen.x, seen.y, k.x, k.y) / RH.SPEED;
@@ -817,6 +820,7 @@
         if (me.weapon && !seen.weapon) score += 0.45;
         if (seen.hp <= 30) score += 0.8;
         if (!me.weapon && !see) score -= 0.3;
+        if (bare) { score -= 2; if (seen.weapon && seen.age < 2.5) options.push({ kind: 'hide', score: 1.1 }); }
         // Dancing, stunned or blinded in sight: go and finish it.
         if (see && helpless(foe)) score += 1.2 * skill.punish;
         options.push({ kind: 'fight', score: Math.max(0.15, score) });
@@ -1263,6 +1267,7 @@
       const type = game.weaponOf(me), w = RH.WEAPONS[type];
       inp.fire = false;
       inp.ads = false;
+      if (RH.unarmed(me)) { if (seen.alive) this.aimAt(me, seen.x, seen.y, seen.z + 48, dt); return; }
 
       this.errTimer -= dt;
       if (this.errTimer <= 0) {
