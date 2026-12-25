@@ -338,7 +338,8 @@
   // 15: ladders, and the launcher that locks on, which a guest works out for itself.
   // 18: Cloudhouse and the spirit, /tp, boss levels, and skins people made themselves.
   // 19: the height a throw starts from.
-  const LOBBY_VERSION = 19;
+  // 20: the quad launcher and the Machine-Gun Extreme.
+  const LOBBY_VERSION = 20;
 
   let sbLoading = null;
   function loadSupabase() {

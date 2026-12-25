@@ -758,12 +758,12 @@
     const head = [L.x, L.y, L.z + 1.7 * S];
     for (const v of this.vehicles) {
       if (!v.alive || v.ground) continue;
-      if (v.kind !== 'jet' && v.kind !== 'drone') continue;
+      if (v.kind !== 'jet' && v.kind !== 'drone' && !(v.kind === 'mgx' && v.z > 500)) continue;
       const d = Math.hypot(v.x - head[0], v.y - head[1], v.z - head[2]);
       if (d > (v.kind === 'jet' ? 1250 : 700)) continue;
       // Caught.
       const pilot = v.driver >= 0 ? this.players[v.driver] : null;
-      if (v.kind === 'jet' && pilot) this.exitVehicle(pilot);
+      if ((v.kind === 'jet' || v.kind === 'mgx') && pilot) this.exitVehicle(pilot);
       this.emit('lcatch', { x: v.x, y: v.y, z: v.z, kind: v.kind, vid: v.id, id: pilot ? pilot.id : -1 });
       this.damageVehicle(v, 99999, -1, 'lsnatch', true);
       L.yaw = Math.atan2(v.y - L.y, v.x - L.x);
@@ -808,7 +808,7 @@
       let fly = null, fd = 3400;
       const hz = L.z + 1.7 * S;
       for (const v of this.vehicles) {
-        if (!v.alive || v.ground || (v.kind !== 'jet' && v.kind !== 'drone')) continue;
+        if (!v.alive || v.ground || (v.kind !== 'jet' && v.kind !== 'drone' && !(v.kind === 'mgx' && v.z > 500))) continue;
         const d = Math.hypot(v.x - L.x, v.y - L.y, v.z - hz);
         if (d < fd && d > (v.kind === 'jet' ? 1250 : 700)) { fd = d; fly = v; }
       }

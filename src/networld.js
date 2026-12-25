@@ -27,6 +27,7 @@
     tank: { n: ['x', 'y', 'z', 'gun'], c: ['vx', 'vy', 'vz', 'speed', 'accel', 'turnRate', 'trackL', 'trackR'], a: ['yaw', 'tur'] },
     jet: { n: ['x', 'y', 'z'], c: ['vx', 'vy', 'vz', 'speed', 'throttle', 'burner', 'gear', 'g', 'ail', 'elev', 'rud', 'pitchRate', 'rollRate', 'yawRate'], a: ['yaw', 'roll'], frame: true },
     drone: { n: ['x', 'y', 'z'], c: ['vx', 'vy', 'vz', 'speed', 'accel', 'camP', 'rotor'], a: ['yaw', 'cam'] },
+    mgx: { n: ['x', 'y', 'z', 'gun'], c: ['vx', 'vy', 'vz', 'speed', 'accel', 'spool', 'heat', 'soak', 'rotor'], a: ['yaw', 'tur'] },
     tel: { n: ['x', 'y', 'z'], c: ['vx', 'vy', 'vz', 'speed', 'accel', 'turnRate', 'erect', 'rig', 'steer'], a: ['yaw'] },
   };
   // What the own machine's prediction carries. m: motion, a: angles, s: levers and rates, h: clocks and gauges,
@@ -35,10 +36,11 @@
     tank: { m: ['vx', 'vy', 'vz', 'speed'], a: ['yaw', 'tur'], s: ['gun'], h: ['accel', 'turnRate', 'trackL', 'trackR', 'cool', 'recoil', 'heat', 'overheat', 'smokeCd'], f: ['weapon'] },
     jet: { m: ['vx', 'vy', 'vz', 'speed'], a: ['yaw', 'roll'], s: ['throttle', 'burner', 'gear', 'pitchRate', 'rollRate', 'yawRate'], h: ['g', 'out', 'ail', 'elev', 'rud', 'cool', 'recoil', 'boomT', 'boomCd'], f: ['ground', 'stall', 'sonic'], frame: true },
     drone: { m: ['vx', 'vy', 'vz', 'speed'], a: ['yaw', 'cam'], s: ['camP', 'rotor'], h: ['accel', 'cool', 'recoil', 'battery', 'signal', 'strikeT'], f: [] },
+    mgx: { m: ['vx', 'vy', 'vz', 'speed'], a: ['yaw', 'tur'], s: ['gun', 'rotor'], h: ['accel', 'cool', 'recoil', 'spool', 'heat', 'soak', 'overheat'], f: [] },
     tel: { m: ['vx', 'vy', 'vz', 'speed'], a: ['yaw'], s: ['steer', 'erect', 'rig'], h: ['accel', 'turnRate', 'cool', 'recoil', 'reload', 'tx', 'ty'], f: ['mode'] },
   };
   // Clocks and levers that stop at nought.
-  const FLOOR = new Set(['recoil', 'heat', 'overheat', 'smokeCd', 'throttle', 'burner', 'gear', 'boomT', 'boomCd', 'rotor', 'battery', 'strikeT', 'erect', 'rig', 'reload']);
+  const FLOOR = new Set(['recoil', 'heat', 'overheat', 'smokeCd', 'throttle', 'burner', 'gear', 'boomT', 'boomCd', 'rotor', 'battery', 'strikeT', 'erect', 'rig', 'reload', 'spool', 'soak']);
   for (const kind of Object.keys(POSE)) {
     const d = POSE[kind];
     d.size = d.n.length + d.c.length + d.a.length + (d.frame ? 6 : 0);
@@ -212,7 +214,7 @@
     for (const p of this.players) {
       const v = p.alive && p.veh >= 0 && this.vehicles ? this.vehicles[p.veh] : null;
       if (!v || v.kind === 'drone') continue;
-      p.x = v.x; p.y = v.y; p.z = v.z; p.vx = v.vx; p.vy = v.vy; p.vz = v.vz; p.ground = true;
+      this.seatRider(p, v);
     }
     this.takeLook(w);
     const late = clamp(this.time - last.time, 0, LATE);
@@ -284,6 +286,8 @@
       if (type === 'cannon') m = this.jetPoint(v, 300, 22, 52);
       else if (type === 'aam') { const n = pylon === undefined ? RH.vehSpec(v).missiles - v.missiles - 1 : pylon; m = this.jetPoint(v, -20, (Math.abs(n) % 2 ? 1 : -1) * (n < 2 ? 180 : 110), 50); }
       else if (type === 'bomb') m = this.jetPoint(v, 0, v.bombs % 2 ? -40 : 40, 20);
+    } else if (v.kind === 'mgx') {
+      if (type === 'xmg') { d = this.mgxGunDir(v); m = this.mgxMuzzle(v, d); }
     } else if (v.kind === 'drone') {
       if (type === 'dgun') { d = RH.vehDirOf(v.cam, v.camP); m = [v.x + d[0] * 20, v.y + d[1] * 20, v.z - 10 + d[2] * 20]; }
       else if (type === 'grenade') { d = [0, 0, -1]; m = [v.x, v.y, v.z - 16]; }
@@ -406,7 +410,7 @@
     if (!v || !p || !p.alive || p.veh >= 0) return true;
     const d = OWN[v.kind], b = own.b, yaw = b[d.aa];
     w.pid = p.id;
-    w.look = v.kind === 'drone' ? [Math.atan2(b[1] - p.y, b[0] - p.x), 0] : [v.kind === 'tank' ? wrap(yaw + b[d.aa + 1]) : yaw, 0];
+    w.look = v.kind === 'drone' ? [Math.atan2(b[1] - p.y, b[0] - p.x), 0] : [v.kind === 'tank' || v.kind === 'mgx' ? wrap(yaw + b[d.aa + 1]) : yaw, 0];
     if (v.alive && v.version === own.ver) w.leave = { vid: v.id, ver: v.version, x: b[0] + own.off[0], y: b[1] + own.off[1], z: b[2] + own.off[2], set: false };
     return true;
   };
@@ -438,7 +442,7 @@
     }
     inp.hullDrive = hull;
     this.vehHeld(p, inp);
-    if (v.kind !== 'drone') { p.x = v.x; p.y = v.y; p.z = v.z; p.vx = v.vx; p.vy = v.vy; p.vz = v.vz; p.ground = true; }
+    if (v.kind !== 'drone') this.seatRider(p, v);
     const e = own.hist.length >= HIST ? own.hist.shift() : own.pool.pop() || { seq: 0, b: new Float64Array(d.size) };
     e.seq = seq; e.b.set(own.b);
     own.hist.push(e);
@@ -448,7 +452,7 @@
   // had then is compared with it, and the difference put on everything predicted since.
   // The host steps machines on its own clock, not per command, so a few hundredths of a second of way along the
   // path are no error: small differences are only leaned on.
-  const NOW = new Set(['recoil', 'heat', 'overheat', 'smokeCd']);
+  const NOW = new Set(['recoil', 'heat', 'overheat', 'smokeCd', 'spool', 'soak']);
   const E = new Float64Array(64), rot = [0, 0, 0];
   P.vehReconcile = function (p, ack) {
     const w = world(this);

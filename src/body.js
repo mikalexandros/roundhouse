@@ -786,10 +786,12 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
 
     // ---- alive ----
     function alive(p, dt, floor) {
+      const seat = p;
+      p = RH.skeleton.mounted(p);
       model.equip(RH.heldMake ? RH.heldMake(p) : RH.heldType(p));
       const held = guns[model.type];
       // Dancing to a Booget bomb: the weapon is put away while the hands are busy.
-      held.visible = !(RH.skeleton.danceK && RH.skeleton.danceK(p) > 0.5);
+      held.visible = !(RH.skeleton.danceK && RH.skeleton.danceK(p) > 0.5) && !p.gunner;
       if (held.userData.animate) held.userData.animate(dt, 1 - p.blastCool / p.blastTotal, p.charge / RH.WEAPONS.knol.charge);
       // The loot guns animate themselves from the same state the first-person view uses.
       if (held.userData.tick) {
@@ -827,12 +829,13 @@ vDat = vec4(aRun, aDat.yzw); ${still ? 'vObj = aBind; vObjN = aBindN;' : 'vObj =
       // ledges while grounded. Damping only, so it composes with any interpolation upstream.
       st.aim += RH.wrapAngle(raw.aim - st.aim) * ease(30);
       st.pitch += (raw.pitch - st.pitch) * ease(30);
+      if (p.gunner) { st.aim = raw.aim; st.pitch = raw.pitch; }
       if (Math.abs(RH.wrapAngle(raw.aim - st.aim)) > 1.2) st.aim = RH.wrapAngle(raw.aim - Math.sign(RH.wrapAngle(raw.aim - st.aim)) * 1.2);
       const grounded = p.ground !== false && st.ground;
-      st.z = grounded && Math.abs(pz - st.z) < 24 ? st.z + (pz - st.z) * ease(22) : pz;
+      st.z = grounded && !p.gunner && Math.abs(pz - st.z) < 24 ? st.z + (pz - st.z) * ease(22) : pz;
       const zd = st.z;
       root.position.set(p.x * M, zd * M, p.y * M);
-      d.aim = st.aim; d.pitch = st.pitch; d.ads = raw.ads; d.recoil = raw.recoil; d.reload = raw.reload; d.type = raw.type; d.vz = raw.vz; d.danceK = raw.danceK; d.danceT = raw.danceT;
+      d.aim = st.aim; d.pitch = st.pitch; d.ads = raw.ads; d.recoil = raw.recoil; d.reload = raw.reload; d.type = raw.type; d.vz = raw.vz; d.danceK = raw.danceK; d.danceT = raw.danceT; d.gunner = raw.gunner;
       // On a ladder: the climbing body eases in and out over a tenth of a second or so; the hand-over-hand
       // cycle and the climb over the top come straight from the sim (so the hands keep to the rungs).
       st.climb = (st.climb || 0) + ((raw.climb || 0) - (st.climb || 0)) * ease(raw.climb > (st.climb || 0) ? 14 : 10);

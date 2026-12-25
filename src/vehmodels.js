@@ -937,7 +937,7 @@
     const info = new Map(), all = new THREE.Box3();
     for (const it of part.items) {
       if (it.opt && it.opt.keepUV && it.geo.type === 'PlaneGeometry') continue;
-      if (it.mat.isMeshBasicMaterial || it.mat.transparent) continue;
+      if (it.mat.isMeshBasicMaterial || it.mat.transparent || it.geo.userData.shell) continue; // (a shell's box is mostly air)
       if (!it.geo.boundingBox) it.geo.computeBoundingBox();
       const bb = it.geo.boundingBox, aabb = bb.clone().applyMatrix4(it.m);
       info.set(it, { bb, aabb, mi: it.m.clone().invert(), near: null });
@@ -3368,4 +3368,6 @@
   // ---------- exports ----------
 
   RH.vehModels = { tank, jet, drone, tel, aam, bomb, missile, flare };
+  // The workshop, for machines with a file of their own (src/mgxmodel.js).
+  RH.vehShop = { TAU, DEG, clamp, sstep, lerp, rng, rgbOf, css, tint, mixc, painted, noise, normalise, blot, scratches, streak, chip, decalText, teamOf, hexNum, lib, loft, block, latheX, cylX, cylZ, extrudeZ, extrudeY, gearGeo, paintPropDisc, Part, bake, template, instance, ownMaterial, applySoot, group, plume, drivePlume, bladeGeo };
 })(globalThis.RH = globalThis.RH || {});

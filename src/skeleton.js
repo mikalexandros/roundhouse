@@ -71,6 +71,7 @@
     shotgun: { scale: 0.78, twist: 0.42, hip: [12.5, -2, -4.5], ads: [12, -6.8, 4.2], sup: [0.27, 0.032, 0] },
     rifle: { scale: 0.74, twist: 0.42, hip: [13.5, -2, -4.5], ads: [13, -6.8, 3.8], sup: [0.3, 0.032, 0] },
     launcher: { scale: 0.78, twist: 0.35, hip: [12, -1.4, -0.2], ads: [11.5, -5.6, 1.4], sup: [0.24, -0.07, 0], vgrip: true },
+    quad: { scale: 0.76, twist: 0.35, hip: [12.5, -1.8, -0.6], ads: [12, -5.6, 1], sup: [0.24, -0.075, 0], vgrip: true },
     mini: { scale: 0.76, twist: 0.3, hip: [16, -2, -9], ads: [15, -5.5, -1], sup: [0.24, -0.075, 0], vgrip: true },
     drek: { scale: 0.78, twist: 0.35, hip: [12, -1.4, -0.2], ads: [11.5, -5.6, 1.4], sup: [0.24, -0.09, 0], vgrip: true },
     stay: { scale: 0.85, twist: 0.08, hip: [19.5, -8, -6.5], ads: [21, -8.4, 4.4], sup: [-0.005, -0.045, -0.03], two: true },
@@ -84,9 +85,25 @@
     knol: { scale: 0.72, twist: 0.3, hip: [9.5, -1.5, -5], ads: [9.5, -5.2, -2], sup: [0.25, -0.12, -0.01] },
   };
 
+  // Somebody standing at a mounted gun (p.mount, src/vehicles.js seatRider), seen as standing still behind it: the machine's
+  // speed is not theirs, and what they carry is put away.
+  const STILL = { vx: 0, vy: 0, vz: 0, ground: true, dashT: 0, jetOn: false, reload: 0, charge: 0, stance: 0, low: 0, walk: 0, stride: 0, ads: 0, recoil: 0, swim: false, ladder: -1, switchAt: 0 };
+  const still = new WeakMap();
+  function mounted(p) {
+    if (!p.mount || !(p.veh >= 0) || !p.alive) return p;
+    let q = still.get(p);
+    if (!q) { q = Object.create(p); for (const k in STILL) q[k] = STILL[k]; still.set(p, q); }
+    q.aim = p.mountA; q.pitch = p.mountG; q.mount = 0; q.gunner = true;
+    return q;
+  }
+  // Its grips, from where the gunner stands (forward, right, up): the pin 29 ahead and 51 up, the grips 16.2 behind it.
+  const SPADE = { pin: [29, 51], back: 16.2, side: 5 };
+
   // Raw drivers straight from the player. The body keeps its own smoothed copy.
   function drivers(p, d) {
     d = d || {};
+    p = mounted(p);
+    d.gunner = p.gunner ? 1 : 0;
     const a = p.aim, c = Math.cos(a), s = Math.sin(a);
     const fwd = (p.vx * c + p.vy * s) / SPEED, side = (-p.vx * s + p.vy * c) / SPEED;
     const speed = Math.sqrt(fwd * fwd + side * side);
@@ -935,6 +952,16 @@
       const tl = place(T[3], pelvis, FP, 5.5, -5, 7 + Math.sin((d.stunT || 0) * 2.3) * 0.4);
       for (let i = 0; i < 3; i++) wL[i] += (tl[i] - wL[i]) * ck;
     }
+    // At a mounted gun: both fists round its upright grips, tipping with it.
+    if (d.gunner) {
+      const gc = Math.cos(q), gs2 = Math.sin(q), f = SPADE.pin[0] - SPADE.back * gc, u = SPADE.pin[1] - SPADE.back * gs2;
+      for (let si = 0; si < 2; si++) {
+        const side = si ? 1 : -1, F = si ? hr : hl;
+        set(T[0], 0.25 * gc, -side * 0.97, 0.25 * gs2); set(T[1], si ? gs2 : gs2, 0, -gc); if (!si) { T[1][0] = -gs2; T[1][2] = gc; }
+        handFrame(F, T[0], T[1]);
+        place(si ? wR : wL, set(T[5], f, side * SPADE.side, u), F, -HAND_A, -HAND_B, 0);
+      }
+    }
     // Shoulders shrug towards the hands a little.
     for (let si = 0; si < 2; si++) {
       const sh = si ? shR : shL, w = si ? wR : wL;
@@ -1008,6 +1035,6 @@
     return F;
   }
 
-  RH.skeleton = { stanceShape, cycleOf, stanceOf, stanceFor, HAND_A, HAND_B, REST, JOINTS, FRAMES, HOLD, create, drivers, solve, pose, ik, frame, danceK };
+  RH.skeleton = { stanceShape, cycleOf, stanceOf, stanceFor, mounted, HAND_A, HAND_B, REST, JOINTS, FRAMES, HOLD, create, drivers, solve, pose, ik, frame, danceK };
   if (typeof module !== 'undefined' && module.exports) module.exports = RH.skeleton;
 })(globalThis.RH = globalThis.RH || {});

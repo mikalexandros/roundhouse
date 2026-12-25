@@ -108,7 +108,7 @@ What lies about, where and when follows a loot rotation that runs in the backgro
   | Common | grey | 32% | 10 s | SMG, shotgun, revolver (and the sidearm) | |
   | Uncommon | green | 27% | 13 s | AR, rifle, burst rifle, crossbow, Fles-Beng | |
   | Rare | blue | 21% | 20 s | launcher, minigun, Beerput | Spring Boots, jetpack |
-  | Epic | purple | 14% | 29 s | Booget Bomb, Karel, Stay Connected, Yaraskyeet | lightning cloud |
+  | Epic | purple | 14% | 29 s | quad launcher, Booget Bomb, Karel, Stay Connected, Yaraskyeet | lightning cloud |
   | Legendary | gold | 6% | 40 s | ray gun, Die Groene, Skeleton Gun | Smile Dog |
   | Mythic | red | spots of its own | 45 s | Knol-powerblast | |
 
@@ -209,6 +209,9 @@ out; run the survey again after changing a layout.
 - **Two makes**: the sidearm, SMG, shotgun, assault rifle, rifle, launcher, revolver, burst rifle, crossbow and minigun each come in two makes that look different
   and do exactly the same (models in `src/guns.js`, `src/guns2.js` and `src/guns3.js`). Pads change make as they restock; the sidearm is drawn anew every
   life. `node tools/makes-test.js` checks this and the Beerput.
+- **Quad launcher** (epic): four small bombs from one shot, close together. Each does 0.375 of a rocket, so all four on one
+  target do 1.5 times what the launcher does; a miss with some of them does less. One shot in the tube, four in all.
+  Three makes (`src/guns4.js`): Kwartet, Klavertje Vier and Four Chimneys.
 - **Die Groene** (legendary): a cartoon face as a blaster, drawn in its own flat green with thick ink lines round
   everything and the same on every map, day or night. One smooth block carries the face across each flank (heavy lids,
   eyes up and ahead, a crooked grin cut into it) and ends in a fat round barrel; grip, rail and sights are black, a few
@@ -362,6 +365,11 @@ Walk up to a machine and press **E** to get in; **E** again gets out (in the air
   `node tools/jet-test.js` checks how both jets fly, offline and as an online guest sees it.
 - **Drone**: WASD fly, Space up, Shift down, mouse looks. Click fires the gun, right click zooms, Q drops a grenade,
   R turns it into a kamikaze. Your body stays behind, so hide it first. The battery runs down.
+- **Machine-Gun Extreme**: two per side on marked pads, a steel bowl on a fan with a heavy machine gun on its rim. WASD
+  flies the way you look, letting go hovers, Space up, Shift down; right click aims down the ring sight. The top is
+  open, so the gunner can be shot. Fire heats the gun; at full heat it shuts for 1.8 s, and up to 5.4 s when long fire
+  has soaked the steel. Short bursts keep it going. Three makes (`src/mgxmodel.js`): Anvil, Black Forge and Chrome Maw.
+  Getting out high up opens a parachute. `node tools/mgx-test.js` checks it and the quad launcher.
 - **Missile launcher**: drive it like a truck; click (or right click) stops it and opens targeting (jacks down,
   missile up). Move the strike reticle with the mouse or WASD, straight across the map. Click to launch: click before the
   missile is up and it goes the moment it is ready. Put the reticle near a fighter and it locks on (red brackets): the

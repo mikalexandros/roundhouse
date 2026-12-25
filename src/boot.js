@@ -15,6 +15,7 @@
     'E picks up a gun. Q or the wheel swaps between your two.',
     'A death to the building counts for whoever hurt you last.',
     'On the army base, E climbs into a tank, jet, drone or launcher.',
+    'Machine-Gun Extreme: short bursts. The more heat it soaks up, the longer it stays shut.',
     'In a jet, Shift drops flares. In a tank, it lays smoke.',
     'Shoot the waddling barrels before they reach you.',
     'In the Cinema the film gets out. When the horn sounds, leave the seats in front of the screen.',

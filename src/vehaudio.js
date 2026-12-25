@@ -60,6 +60,15 @@
       // Four props: a buzzing saw and its beat.
       voice.a = osc('triangle', 0.35); voice.b = osc('triangle', 0.3);
     }
+    if (kind === 'mgx') {
+      // A big ducted fan: a low beat, a hum an octave and a bit up, and the whine of the gun's barrels when they turn.
+      voice.a = osc('sawtooth', 0.26); voice.b = osc('triangle', 0.34); voice.c = osc('triangle', 0);
+      voice.cg = oscs[2].g;
+      const chop = c.createOscillator(); chop.type = 'sine';
+      const depth = c.createGain(); depth.gain.value = 170;
+      chop.connect(depth); depth.connect(lp.frequency);
+      chop.start(); voice.chop = chop;
+    }
     noise.start();
     return voice;
   };
@@ -99,7 +108,7 @@
       const k = v.kind;
       if (v.driver >= 0 && v.alive) v.soundT = now;
       const spool = v.soundT !== undefined && now - v.soundT < 3 && now >= v.soundT;
-      const running2 = this.on && running && ids.length > 0 && v.alive && (v.driver >= 0 || (spool && ((k === 'drone' && (v.rotor || 0) > 0.05) || (k === 'jet' && (v.throttle || 0) > 0.02))));
+      const running2 = this.on && running && ids.length > 0 && v.alive && (v.driver >= 0 || (spool && (((k === 'drone' || k === 'mgx') && (v.rotor || 0) > 0.05) || (k === 'jet' && (v.throttle || 0) > 0.02))));
       let voice = this.vehVoices.get(v.id);
       if (!running2) {
         if (voice) { voice.vol.gain.setTargetAtTime(0, t, v.alive ? 0.25 : 0.06); voice.idle = (voice.idle || 0) + 1; if (voice.idle > 90) { this.vehStopVoice(voice); this.vehVoices.delete(v.id); } }
@@ -111,7 +120,7 @@
       const inside = ear && ear.veh === v.id;
       let pan = RH.clamp(v.x / (width / 2) * 0.7, -0.8, 0.8), far = 1, mf = 0;
       if (ear && !inside) {
-        const reach = k === 'jet' ? 3000 : k === 'drone' ? 400 : 1000;
+        const reach = k === 'jet' ? 3000 : k === 'drone' ? 400 : k === 'mgx' ? 850 : 1000;
         const src = { x: v.x, y: v.y, z: v.z || 0 };
         const s = placeFar(this, src, ear, reach);
         pan = s.pan; far = s.gain; mf = s.mf;
@@ -153,6 +162,17 @@
           if (burst && v.sonic && dx * f[0] + dy * f[1] > 0) ahead = 0.04;
         }
         voice.vol.gain.setTargetAtTime((inside ? 0.11 : 0.3 * far * ahead) * (0.5 + thr * 0.4 + ab * 0.4), t, 0.15);
+      } else if (k === 'mgx') {
+        const rot = v.rotor || 0, load = RH.clamp((v.speed || 0) / 780 + Math.max(0, v.vz || 0) / 500, 0, 1.3), spin = v.spool || 0, f = (52 + load * 26) * (0.35 + 0.65 * rot);
+        voice.a.frequency.setTargetAtTime(f, t, 0.1);
+        voice.b.frequency.setTargetAtTime(f * 2.52, t, 0.1);
+        voice.c.frequency.setTargetAtTime(180 + spin * 520, t, 0.05);
+        voice.cg.gain.setTargetAtTime(spin * 0.22, t, 0.05);
+        voice.chop.frequency.setTargetAtTime(9 + load * 7, t, 0.1);
+        voice.nf.frequency.setTargetAtTime(420 + load * 700, t, 0.12);
+        voice.ng.gain.setTargetAtTime(0.5 + load * 0.35, t, 0.12);
+        voice.lp.frequency.setTargetAtTime(Math.min(mf || 20000, 720 + load * 900 + spin * 500), t, 0.1);
+        voice.vol.gain.setTargetAtTime(rot * (inside ? 0.11 : 0.17 * far) * (0.7 + load * 0.4), t, 0.1);
       } else if (k === 'drone') {
         const sp = Math.hypot(v.vx, v.vy), rot = v.rotor || 0;
         const f = 150 + sp / 6 + Math.max(0, v.vz) / 4;
@@ -259,6 +279,14 @@
           this.hiss(0.32 * v, 0.05, 2600, 'lowpass', pan);
           this.tone(0.22 * v, 0.05, 160, 60, 'square', pan);
           break;
+        case 'xmg':
+          // Heavier than the tank's: a crack, a thud under it, the case ringing now and then.
+          this.wet = 0.16;
+          this.hiss(0.4 * v, 0.055, 3400, 'lowpass', pan);
+          this.tone(0.34 * v, 0.075, 150 + Math.random() * 14, 46, 'square', pan);
+          this.tone(0.2 * v, 0.1, 74, 40, 'sine', pan);
+          if (own && Math.random() < 0.3) this.tone(0.022, 0.12, 2600 + Math.random() * 900, 2300, 'triangle', 0, 0.12);
+          break;
         case 'cannon':
           // A rotary cannon's rounds blur into a saw-tooth buzz.
           this.wet = 0.05;
@@ -339,6 +367,7 @@
       this.hiss(0.15 * v, 0.08, 1800, 'bandpass', pan, 2);
       this.tone(0.12 * v, 0.12, 180, 120, 'square', pan, 0.08);
       if (ev.kind === 'tank' || ev.kind === 'tel') this.tone(0.2 * v, 0.9, 30, 55, 'sawtooth', pan, 0.25, 0.3);
+      if (ev.kind === 'mgx') { this.tone(0.2 * v, 0.9, 24, 60, 'sawtooth', pan, 0.12, 0.3); this.hiss(0.16 * v, 1.1, 700, 'bandpass', pan, 0.8, 0.15); }
       if (ev.kind === 'jet') this.tone(0.1 * v, 1.6, 300, 1800, 'sine', pan, 0.2, 0.6);
     },
     vexit(ev, v, pan) { this.hiss(0.15 * v, 0.08, 1800, 'bandpass', pan, 2); },
@@ -348,7 +377,14 @@
     },
     chuteland(ev, v, pan) { this.hiss(0.15 * v, 0.2, 600, 'lowpass', pan); },
     vsmoke(ev, v, pan) { for (let i = 0; i < 6; i++) this.tone(0.14 * v, 0.07, 200, 90, 'square', pan, i * 0.06); this.hiss(0.2 * v, 1.4, 1600, 'bandpass', pan, 0.8, 0.5); },
-    voverheat(ev, v, pan) { this.hiss(0.2 * v, 0.8, 5000, 'highpass', pan); },
+    voverheat(ev, v, pan, delay, own) {
+      this.hiss(0.2 * v, 0.8, 5000, 'highpass', pan);
+      if (!(ev.t > 0)) return;
+      // The Machine-Gun Extreme boils over: a clank, then steam for as long as it stays shut.
+      this.tone(0.3 * v, 0.16, 240, 70, 'square', pan); this.hiss(0.34 * v, 0.7, 2600, 'highpass', pan); this.hiss(0.13 * v, ev.t, 4200, 'highpass', pan, 0, 0.3);
+      if (own) for (let i = 0; i < 3; i++) this.tone(0.1, 0.09, 880, 620, 'square', 0, 0.12 + i * 0.16);
+    },
+    vcool(ev, v, pan, delay, own) { this.tone(0.16 * v, 0.05, 520, 380, 'square', pan); this.hiss(0.14 * v, 0.07, 2200, 'bandpass', pan, 2, 0.05); if (own) { this.tone(0.09, 0.08, 780, 780, 'triangle', 0, 0.08); this.tone(0.1, 0.14, 1170, 1170, 'triangle', 0, 0.17); } },
     vreload(ev, v, pan, delay, own) { if (own) { this.tone(0.15, 0.06, 500, 380, 'square', 0); this.hiss(0.2, 0.1, 1400, 'bandpass', 0, 2, 0.08); } },
     vmode(ev, v, pan, delay, own) { if (own) this.tone(0.12, 0.1, ev.mode ? 700 : 500, ev.mode ? 1000 : 350, 'sine', 0); },
     tellock(ev, v, pan, delay, own) { if (own) { this.tone(0.14, 0.07, 1250, 1250, 'square', 0); this.tone(0.14, 0.07, 1650, 1650, 'square', 0, 0.09); } },

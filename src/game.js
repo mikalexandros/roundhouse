@@ -6,6 +6,7 @@
   // Each entry: version, a short title, then a few very short lines. Newest first.
   // One fact a line, about ten words at most, no filler. The full rules are in CLAUDE.md.
   RH.CHANGELOG = [
+    ['7.1', 'Machine-Gun Extreme', ['New: Machine-Gun Extreme, a flyer on the Army base', 'WASD flies, let go to hover, Space up, Shift down', 'Open top: the gunner can be hit', 'Its gun overheats, and stays shut longer the hotter it got', 'New: quad launcher (epic), four small bombs a shot', 'All four hit: 1.5 times a launcher hit', 'Three looks for each']],
     ['7.0.2', 'Whole guns, steadier online', ['Fix: guns looked cut open and hollow when you aimed', 'Fix: online moves and shots seconds late after a hitch', 'Fix: online match ended when the room server dropped', 'Fix: slow computers thrown out while the map loaded', 'Fix: joining a room could wait forever', 'Fix: guests froze when a new gun came up']],
     ['7.0.1', 'Smoother game', ['Fix: the picture froze after a dash', 'Fix: freeze when you picked up a gun for the first time', 'Fix: stutter while bots looked for a way', 'Fix: Cloudhouse spawns that threw you aside', 'Fix: Yaraskyeet throws from a roof start at the roof', 'Fix: mouse stuck after a quick Esc and Resume', 'Fix: bots stuck at doors in the flooded Cinema']],
     ['7.0', 'New map: Cloudhouse', ['Clouds bounce: jump as you land to go higher', 'Gold rings on the floor launch you to the islands', 'New boss: a spirit of light, five stages, 19 attacks', 'Its heart opens as it attacks: shoot it for double damage', 'Shoot it apart: feathers heal, its halo protects you', 'Four boss levels, or turn it off in the rules', 'New: arrows to scroll through the maps']],
@@ -1213,7 +1214,7 @@
         guest.drawn[f.id] = [spot.x, spot.y, spot.z];
         f.aim = spot.aim; f.pitch = spot.pitch;
         // Inside a machine they are where the machine is (src/networld.js).
-        if (f.veh >= 0 && game.netPose && game.shielded && game.shielded(f)) { e[0] = e[1] = e[2] = 0; continue; }
+        if (f.veh >= 0 && game.netPose && game.seated && game.seated(f)) { e[0] = e[1] = e[2] = 0; continue; }
         e[0] *= k; e[1] *= k; e[2] *= k;
         for (const key of INTERP) f[key] = spot[key];
         f.stride = spot.stride;

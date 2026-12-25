@@ -7,7 +7,7 @@
   // Team colours and what each fighter wears live in src/skins.js, which the skin maker shares.
   const TEAM = RH.TEAM, OUTFIT = RH.OUTFIT;
 
-  const LABEL = { knol: 'KNOL-POWERBLAST', smg: 'SMG', ar: 'AR', shotgun: 'SHOTGUN', rifle: 'RIFLE', revolver: 'REVOLVER', burst: 'BURST RIFLE', crossbow: 'CROSSBOW', mini: 'MINIGUN', launcher: 'LAUNCHER', ray: 'RAY GUN', medkit: 'MEDKIT', pistol: 'SIDEARM', stay: 'STAY CONNECTED', bottle: 'FLES-BENG', boogie: 'BOOGET BOMB', yeet: 'YARASKYEET', bone: 'SKELETON GUN', groen: 'DIE GROENE', drek: 'BEERPUT', meeuw: 'KAREL', smile: 'SMILE DOG', boots: 'SPRING BOOTS', jetpack: 'JETPACK', storm: 'LIGHTNING CLOUD', tp: '/tp' };
+  const LABEL = { knol: 'KNOL-POWERBLAST', smg: 'SMG', ar: 'AR', shotgun: 'SHOTGUN', rifle: 'RIFLE', revolver: 'REVOLVER', burst: 'BURST RIFLE', crossbow: 'CROSSBOW', mini: 'MINIGUN', launcher: 'LAUNCHER', quad: 'QUAD LAUNCHER', ray: 'RAY GUN', medkit: 'MEDKIT', pistol: 'SIDEARM', stay: 'STAY CONNECTED', bottle: 'FLES-BENG', boogie: 'BOOGET BOMB', yeet: 'YARASKYEET', bone: 'SKELETON GUN', groen: 'DIE GROENE', drek: 'BEERPUT', meeuw: 'KAREL', smile: 'SMILE DOG', boots: 'SPRING BOOTS', jetpack: 'JETPACK', storm: 'LIGHTNING CLOUD', tp: '/tp' };
   // ---------- painted textures ----------
   // Small tiles painted once and shared. They wrap, so UVs can be in metres.
 
@@ -692,7 +692,7 @@
     if (type === 'drek') return RH.drekview.build(kit);
     // The ordinary guns and their second makes ('smg' and 'smg1'): src/guns.js and src/guns2.js. What is left below is the ray gun.
     const plain = RH.MADE_KEY.exec(type);
-    if (plain) return RH.guns.build(kit, plain[1], plain[2] ? 1 : 0);
+    if (plain) return RH.guns.build(kit, plain[1], +plain[2] || 0);
     const { THREE } = kit;
     const L = look(kit);
     const T = 0.12; // texture tile in metres
